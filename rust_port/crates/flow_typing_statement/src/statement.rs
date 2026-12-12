@@ -190,7 +190,6 @@ mod optional_chain {
     use flow_typing_context::Cx;
     use flow_typing_errors::intermediate_error_types::ExpressionReferenceData;
     use flow_typing_flow_common::flow_js_utils::FlowJsException;
-    use flow_typing_type::type_::DepthTrace;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::UseT;
     use flow_typing_type::type_::type_collector::TypeCollector;
@@ -206,7 +205,6 @@ mod optional_chain {
     ) -> Result<(), FlowJsException> {
         flow_typing_flow_js::optional_chain_kit::run(
             cx,
-            DepthTrace::unit_trace(),
             lhs,
             reason,
             lhs_reason,
@@ -14221,6 +14219,7 @@ pub fn jsx_mk_props<'a>(
                 implicit_instantiation::bounds_of_subtyping(
                     cx,
                     &FlowJsEnv::entry(),
+                    None,
                     &elem_reason,
                     1,
                     |_, markers| (atype.dupe(), arr_t(markers[0].dupe())),

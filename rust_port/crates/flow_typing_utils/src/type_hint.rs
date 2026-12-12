@@ -802,7 +802,7 @@ fn instantiate_callee<'cx>(
                                         let env = &env.solving_implicit_instantiation();
                                         let (targ_map, _) =
                                         implicit_instantiation::instantiation_solver::solve_targs(
-                                            cx,env,  unknown_use(), false, false, return_hint, &check
+                                            cx,env, None,  unknown_use(), false, false, return_hint, &check
                                         )?;
                                         let map: FlowOrdMap<SubstName, Type> = targ_map
                                             .into_iter()
@@ -969,7 +969,7 @@ fn overload_takes_call<'cx>(
     // param per element.
     let (params, rest_param) =
         subtyping_kit::subtyping_params(cx, &fun.params, fun.rest_param.as_ref(), |cx, t| {
-            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)
+            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t)
         })?;
     let has_rest = rest_param.is_some();
     // As TypeScript's `getMinArgumentCount`, trailing parameters that accept `void` can be left out.
@@ -981,6 +981,7 @@ fn overload_takes_call<'cx>(
         let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
             cx,
             env,
+            None,
             reason,
             &params[min_arg_count - 1].t,
         )?;
@@ -1000,7 +1001,7 @@ fn overload_takes_call<'cx>(
             let mut min_arg_count = min_arg_count;
             if let Some(FunRestParam(_, _, rest_t)) = &rest_param
                 && let [t] = FlowJs::possible_concrete_types_for_inspection_with_env(
-                    cx, env, reason, rest_t,
+                    cx, env, None, reason, rest_t,
                 )?
                 .as_slice()
                 && let TypeInner::NominalT { nominal_type, .. } = t.deref()
@@ -1152,6 +1153,7 @@ fn instantiate_component<'cx>(
                     let (targ_map, _) = implicit_instantiation::instantiation_solver::solve_targs(
                         cx,
                         env,
+                        None,
                         unknown_use(),
                         false,
                         false,
@@ -1226,7 +1228,7 @@ fn functions_taking_param<'cx>(
             None
         }
     };
-    let ts = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)?;
+    let ts = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t)?;
     if !ts.iter().any(|t| fun_params(t) == Some(true)) {
         return Ok(t.dupe());
     }
@@ -1562,6 +1564,7 @@ fn type_of_hint_decomposition<'cx>(
                         FlowJs::possible_concrete_types_for_inspection_with_env(
                             cx,
                             env,
+                            None,
                             type_util::reason_of_t(t),
                             t,
                         )
@@ -1689,7 +1692,7 @@ fn type_of_hint_decomposition<'cx>(
                 // the call does not check elements past the last param.
                 let rest_t = func_rest_t(cx, &t, vec![None; *i as usize], None)?;
                 if FlowJs::possible_concrete_types_for_inspection_with_env(
-                    cx, env, reason, &rest_t,
+                    cx, env, None, reason, &rest_t,
                 )?
                 .iter()
                 .all(is_empty_tuple)
@@ -1717,8 +1720,9 @@ fn type_of_hint_decomposition<'cx>(
                 )?)
             }
             ConcrHintDecompositionInner::DecompFuncReturn => {
-                let concrete_types =
-                    FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, &t)?;
+                let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx, env, None, reason, &t,
+                )?;
                 let rest_param = if let [single_t] = concrete_types.as_slice()
                     && let TypeInner::DefT(_, def) = single_t.deref()
                     && let DefTInner::FunT(_, func) = def.deref()
@@ -1904,7 +1908,7 @@ fn type_of_hint_decomposition<'cx>(
                     [first, rest @ ..] => {
                         let concrete_types =
                             FlowJs::possible_concrete_types_for_inspection_with_env(
-                                cx, env, reason, &t,
+                                cx, env, None, reason, &t,
                             )?;
                         match concrete_types.as_slice() {
                             [] => Ok(t.dupe()),
@@ -2071,7 +2075,7 @@ fn collect_decomposition<'cx>(
     let bounds = if speculative {
         implicit_instantiation::bounds_of_speculative_subtyping(cx, env, reason, 1, mk)?
     } else {
-        implicit_instantiation::bounds_of_subtyping(cx, env, reason, 1, mk)?
+        implicit_instantiation::bounds_of_subtyping(cx, env, None, reason, 1, mk)?
     };
     let mut found = false;
     for t in bounds.into_iter().flat_map(MarkerBounds::into_lowers) {
@@ -2152,7 +2156,7 @@ fn call_arg_hint_for_spread_tuple_rest<'cx>(
         t: &Type,
         out: &mut Vec<Rc<FunType>>,
     ) -> Result<(), FlowJsException> {
-        let ts = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)?;
+        let ts = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t)?;
         for member in ts {
             match member.deref() {
                 TypeInner::DefT(_, def) if let DefTInner::FunT(_, fun) = def.deref() => {
@@ -2192,7 +2196,7 @@ fn call_arg_hint_for_spread_tuple_rest<'cx>(
             continue;
         };
         let concrete_rest =
-            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, rest_t)?;
+            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, rest_t)?;
         let spread_tuple = match concrete_rest.as_slice() {
             [t] if let TypeInner::NominalT { nominal_type, .. } = t.deref()
                 && let nominal::Id::StuckEval(

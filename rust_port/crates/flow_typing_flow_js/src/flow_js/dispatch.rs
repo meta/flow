@@ -530,15 +530,22 @@ fn dict_key_at_key_set(keys_reason: &Reason, key: &Type) -> Type {
 pub(super) fn is_not_object<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     t: &Type,
 ) -> Result<bool, FlowJsException> {
     Ok(match t.deref() {
         GenericT(deref!(GenericTData { bound, .. })) => {
-            let bounds = helpers::possible_concrete_types_for_inspection(cx, env, reason, bound)?;
+            let bounds = helpers::possible_concrete_types_for_inspection(
+                cx,
+                env,
+                Some(trace),
+                reason,
+                bound,
+            )?;
             let mut not_object = !bounds.is_empty();
             for bound in &bounds {
-                not_object = not_object && is_not_object(cx, env, reason, bound)?;
+                not_object = not_object && is_not_object(cx, env, trace, reason, bound)?;
             }
             not_object
         }
@@ -587,7 +594,13 @@ fn monomorphize_intersection_members<'cx>(
     let mut members = vec![];
     let mut changed = false;
     for t in rep.members_iter() {
-        let ts = helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)?;
+        let ts = helpers::possible_concrete_types_for_inspection(
+            cx,
+            env,
+            Some(trace),
+            reason_of_t(t),
+            t,
+        )?;
         let member = match ts.as_slice() {
             [concrete] => match concrete.deref() {
                 DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))) => {
@@ -722,13 +735,14 @@ fn concretize_intersection_members<'cx>(
 fn object_part_of_member<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
-    let ts = helpers::possible_concrete_types_for_inspection(cx, env, reason, t)?;
+    let ts = helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)?;
     let mut objects = vec![];
     for t in &ts {
-        if !is_not_object(cx, env, reason, t)? {
+        if !is_not_object(cx, env, trace, reason, t)? {
             objects.push(t.dupe());
         }
     }
@@ -798,11 +812,12 @@ fn reaches_marker(t: &Type, markers: &BTreeSet<SubstName>) -> bool {
 fn has_array_member<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     rep: &InterRep,
 ) -> Result<bool, FlowJsException> {
     for member in rep.members_iter() {
-        if maps_as_array(cx, env, reason, member)? {
+        if maps_as_array(cx, env, trace, reason, member)? {
             return Ok(true);
         }
     }
@@ -814,14 +829,17 @@ fn has_array_member<'cx>(
 fn maps_as_array<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     t: &Type,
 ) -> Result<bool, FlowJsException> {
-    match possible_concrete_types_for_inspection(cx, env, reason, t)?.as_slice() {
+    match possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)?.as_slice() {
         [t] => match t.deref() {
             DefT(_, deref!(ArrT(_))) => Ok(true),
-            GenericT(deref!(GenericTData { bound, .. })) => maps_as_array(cx, env, reason, bound),
-            IntersectionT(_, rep) => has_array_member(cx, env, reason, rep),
+            GenericT(deref!(GenericTData { bound, .. })) => {
+                maps_as_array(cx, env, trace, reason, bound)
+            }
+            IntersectionT(_, rep) => has_array_member(cx, env, trace, reason, rep),
             _ => Ok(false),
         },
         _ => Ok(false),
@@ -843,7 +861,7 @@ fn specialize_constructor<'cx>(
     upper: &Cont<Cx>,
 ) -> Result<(), FlowJsException> {
     let concretize = |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+        helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(t), t)
     };
     if !flow_js_utils::is_inheritable(&concretize, cx, l)? {
         flow_js_utils::add_output_with_env(
@@ -934,10 +952,17 @@ fn this_specialize_constructor<'cx>(
     k: &Cont<Cx>,
 ) -> Result<(), FlowJsException> {
     let concretize = |cx: &mut Context<'_>, t: &Type, this_t: Option<&Type>| match this_t {
-        Some(this_t) => {
-            helpers::possible_concrete_types_for_class_extends(cx, env, reason_of_t(t), t, this_t)
+        Some(this_t) => helpers::possible_concrete_types_for_class_extends(
+            cx,
+            env,
+            Some(trace),
+            reason_of_t(t),
+            t,
+            this_t,
+        ),
+        None => {
+            helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(t), t)
         }
-        None => helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t),
     };
     match flow_js_utils::construct_base_instance(&concretize, cx, l, this)? {
         Some(base) => continue_repos(cx, env, trace, r, false, &base, k),
@@ -1504,6 +1529,7 @@ fn __flow_impl<'cx>(
                 let types = possible_concrete_types_for_inspection(
                     cx,
                     env,
+                    Some(trace),
                     reason,
                     renders_structural_type,
                 )?;
@@ -2726,7 +2752,8 @@ fn __flow_impl<'cx>(
                 && ts1.len() == ts2.len()
                 && !flow_js_utils::wraps_utility_type(cx, t1)
                 && fv1 == fv2
-                && (check_polarity::ts_alias_noncovariant_type_params(cx, poly1)?.is_empty()
+                && (check_polarity::ts_alias_noncovariant_type_params(cx, Some(trace), poly1)?
+                    .is_empty()
                     || ts1
                         .iter()
                         .zip(ts2.iter())
@@ -3219,8 +3246,16 @@ fn __flow_impl<'cx>(
                     },
                 )
                 .collect::<Result<Vec<_>, _>>()?;
-            let result =
-                build_tuple_from_items(cx, env, use_op, lreason, mapped, strictness_kind, literal)?;
+            let result = build_tuple_from_items(
+                cx,
+                env,
+                Some(trace),
+                use_op,
+                lreason,
+                mapped,
+                strictness_kind,
+                literal,
+            )?;
             tout.add(result);
         }
 
@@ -3389,7 +3424,9 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
-                |reason, t| helpers::possible_concrete_types_for_inspection(cx, env, reason, t),
+                |reason, t| {
+                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
+                },
                 obj,
             )?;
             let has_prop = |cx: &mut Context<'cx>, name: &Name| {
@@ -3488,7 +3525,9 @@ fn __flow_impl<'cx>(
         {
             let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
                 cx,
-                |cx, reason, t| helpers::possible_concrete_types_for_inspection(cx, env, reason, t),
+                |cx, reason, t| {
+                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
+                },
                 instance_t,
             )?;
             if prop_ids
@@ -3537,7 +3576,9 @@ fn __flow_impl<'cx>(
         ) => {
             let (_, dict_keys) = flow_js_utils::key_sources_of_instance_t(
                 cx,
-                |cx, reason, t| helpers::possible_concrete_types_for_inspection(cx, env, reason, t),
+                |cx, reason, t| {
+                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
+                },
                 instance_t,
             )?;
             // Same as for objects above: if we have a dictionary, try that.
@@ -3598,7 +3639,9 @@ fn __flow_impl<'cx>(
             },
         ) => {
             let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
-                |reason, t| helpers::possible_concrete_types_for_inspection(cx, env, reason, t),
+                |reason, t| {
+                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
+                },
                 obj,
             )?;
             // Type-level `keyof` includes symbols, while runtime key
@@ -3630,7 +3673,9 @@ fn __flow_impl<'cx>(
         ) => {
             let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
                 cx,
-                |cx, reason, t| helpers::possible_concrete_types_for_inspection(cx, env, reason, t),
+                |cx, reason, t| {
+                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
+                },
                 instance_t,
             )?;
             let keylist =
@@ -3849,7 +3894,13 @@ fn __flow_impl<'cx>(
             let checks_values = bounded_id.lower_t().is_some();
             let bound =
                 if checks_values && rep.members_iter().any(|t| matches!(t.deref(), OpenT(_))) {
-                    let ts = helpers::possible_concrete_types_for_inspection(cx, env, reason, l)?;
+                    let ts = helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason,
+                        l,
+                    )?;
                     type_util::union_of_ts(reason.dupe(), ts, None)
                 } else {
                     l.dupe()
@@ -3885,9 +3936,13 @@ fn __flow_impl<'cx>(
             let first_keys = Type::new(KeysT(reason_op.dupe(), first.dupe()));
             let union_keys = Type::new(KeysT(reason_op.dupe(), l.dupe()));
             let mut shared_keys = vec![];
-            for key in
-                helpers::possible_concrete_types_for_inspection(cx, env, reason_op, &first_keys)?
-            {
+            for key in helpers::possible_concrete_types_for_inspection(
+                cx,
+                env,
+                Some(trace),
+                reason_op,
+                &first_keys,
+            )? {
                 if speculative_subtyping_succeeds(cx, env, &key, &union_keys)? {
                     shared_keys.push(key);
                 }
@@ -4334,7 +4389,7 @@ fn __flow_impl<'cx>(
                 .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
             let mut member_keys = vec![];
             for t in rep.members_iter() {
-                let Some(t) = object_part_of_member(cx, env, &reason, t)? else {
+                let Some(t) = object_part_of_member(cx, env, trace, &reason, t)? else {
                     continue;
                 };
                 member_keys.push(tvar_resolver::collect_and_fully_resolve_where(
@@ -4372,7 +4427,7 @@ fn __flow_impl<'cx>(
                 .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
             let mut member_values = vec![];
             for t in rep.members_iter() {
-                let Some(t) = object_part_of_member(cx, env, &reason, t)? else {
+                let Some(t) = object_part_of_member(cx, env, trace, &reason, t)? else {
                     continue;
                 };
                 member_values.push(tvar_resolver::collect_and_fully_resolve_where(
@@ -4440,7 +4495,7 @@ fn __flow_impl<'cx>(
                 }))),
                 tout,
             ),
-        ) if has_array_member(cx, env, reason_op, rep)? => {
+        ) if has_array_member(cx, env, trace, reason_op, rep)? => {
             let mapped = flow_js_utils::map_inter(
                 |cx, trace, t| {
                     tvar_resolver::collect_and_fully_resolve_where(
@@ -4633,7 +4688,13 @@ fn __flow_impl<'cx>(
             let members = rep
                 .members_iter()
                 .map(|t| {
-                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
                 })
                 .collect::<Result<Vec<_>, _>>()?
                 .concat();
@@ -4672,7 +4733,13 @@ fn __flow_impl<'cx>(
         ) => {
             let concretize =
                 |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
                 };
             let specialize = |cx: &mut Context<'_>, t: &Type| -> Result<Type, FlowJsException> {
                 let collector = type_collector::TypeCollector::create();
@@ -4712,7 +4779,13 @@ fn __flow_impl<'cx>(
         (IntersectionT(_, rep), ThisSpecializeT(r, this, k)) => {
             let concretize =
                 |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
                 };
             if flow_js_utils::is_inheritable(&concretize, cx, l)? {
                 this_specialize_constructor(cx, env, trace, l, r, this, k)?;
@@ -5146,6 +5219,7 @@ fn __flow_impl<'cx>(
                     let bounds = implicit_instantiation::bounds_of_subtyping(
                         cx,
                         env,
+                        Some(trace),
                         reason,
                         1,
                         |cx, markers| (l.dupe(), resolve_to_type(cx, markers[0].dupe())),
@@ -5828,7 +5902,13 @@ fn __flow_impl<'cx>(
                 };
                 let concretize =
                     |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                        helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                        helpers::possible_concrete_types_for_inspection(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason_of_t(t),
+                            t,
+                        )
                     };
                 let construct_ts = flow_js_utils::collect_construct_ts(&concretize, cx, l)?;
                 // Each overload that accepts the type arguments is specialized on its own,
@@ -7239,7 +7319,13 @@ fn __flow_impl<'cx>(
             // typing still produces sensible results.
             let concretize =
                 |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
                 };
             if flow_js_utils::is_class_abstract(cx, &concretize, this)? {
                 flow_js_utils::add_output_with_env(
@@ -7303,9 +7389,13 @@ fn __flow_impl<'cx>(
             )?;
             let annot_r = reason_op.dupe().reposition_and_annotate(annot_loc);
             // return this
-            for ret_t in
-                helpers::possible_concrete_types_for_constructor_return(cx, env, reason_op, &ret)?
-            {
+            for ret_t in helpers::possible_concrete_types_for_constructor_return(
+                cx,
+                env,
+                Some(trace),
+                reason_op,
+                &ret,
+            )? {
                 if let AnyT(_, _) | PlaceholderT(_) = ret_t.deref() {
                     t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));
                 } else {
@@ -7359,7 +7449,13 @@ fn __flow_impl<'cx>(
             let specialized_ctor = &ctor_data.specialized_ctor;
             let concretize =
                 |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
                 };
             if flow_js_utils::is_class_abstract(cx, &concretize, l)? {
                 flow_js_utils::add_output_with_env(
@@ -7978,7 +8074,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if name.matches_str("constructor") => {
-            let t = match helpers::constructor_field(cx, env, l)? {
+            let t = match helpers::constructor_field(cx, env, trace, l)? {
                 Some(p) if let Some(t) = property::read_t(&p) => t,
                 _ => type_util::class_type(l.dupe(), r.annot_loc().map(|a| a.dupe())),
             };
@@ -8894,8 +8990,13 @@ fn __flow_impl<'cx>(
             // What the walk finds for the marker in place of `T`: the lower bounds a tvar in its
             // place would get.
             let iterable_reason = reason.dupe().replace_desc_new(None);
-            let bounds =
-                implicit_instantiation::bounds_of_subtyping(cx, env, reason, 1, |cx, markers| {
+            let bounds = implicit_instantiation::bounds_of_subtyping(
+                cx,
+                env,
+                Some(trace),
+                reason,
+                1,
+                |cx, markers| {
                     let targs = vec![
                         markers[0].dupe(),
                         unsoundness::unresolved_any(reason.dupe()),
@@ -8904,7 +9005,8 @@ fn __flow_impl<'cx>(
                     let iterable =
                         get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs);
                     (obj.dupe(), iterable)
-                })?;
+                },
+            )?;
             for t in
                 (bounds.into_iter()).flat_map(implicit_instantiation::MarkerBounds::into_lowers)
             {
@@ -9222,7 +9324,16 @@ fn __flow_impl<'cx>(
                         }
                     })
                     .collect();
-                build_tuple_from_items(cx, env, use_op, reason, sliced, strictness_kind, literal)?
+                build_tuple_from_items(
+                    cx,
+                    env,
+                    Some(trace),
+                    use_op,
+                    reason,
+                    sliced,
+                    strictness_kind,
+                    literal,
+                )?
             } else {
                 let ts: Vec<Type> = items[fixed_len..]
                     .iter()

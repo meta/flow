@@ -122,6 +122,7 @@ pub fn err_incompatible<'cx>(
 pub fn component_class<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     props: &Type,
 ) -> Result<Type, FlowJsException> {
@@ -132,6 +133,7 @@ pub fn component_class<'cx>(
             FlowJs::get_builtin_react_typeapp_with_env(
                 cx,
                 env,
+                Some(trace),
                 reason,
                 None,
                 ExpectedModulePurpose::ReactModuleForReactClassComponent,
@@ -401,6 +403,7 @@ fn add_optional_ref_prop_to_props<'cx>(
     let ref_setter_type = FlowJs::get_builtin_react_typeapp_with_env(
         cx,
         env,
+        Some(trace),
         reason_op,
         None,
         ExpectedModulePurpose::ReactModuleForReactRefSetterType,
@@ -452,6 +455,7 @@ fn function_component_props<'cx>(
             FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 env,
+                Some(trace),
                 type_util::reason_of_t(t),
                 t,
             )
@@ -500,7 +504,7 @@ fn props_to_tout<'cx>(
                         name: Name::new("props"),
                     },
                 )?;
-                let class = component_class(cx, env, r, &props)?;
+                let class = component_class(cx, env, trace, r, &props)?;
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), component, &class)?;
                 add_optional_ref_prop_to_props(cx, env, trace, &props, reason_op, i, tout)?;
                 Ok(())
@@ -661,7 +665,7 @@ pub fn get_config<'cx>(
             },
         )?;
         // The class must be a React class component.
-        let class = component_class(cx, env, reason_class, &props)?;
+        let class = component_class(cx, env, trace, reason_class, &props)?;
         FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), component, &class)?;
         // Same fields as {...Props, ref?: Ref}, with exactness inherited from Props.
         let props = {
@@ -671,6 +675,7 @@ pub fn get_config<'cx>(
                 let ref_setter = FlowJs::get_builtin_react_typeapp_with_env(
                     cx,
                     env,
+                    Some(trace),
                     reason_op,
                     None,
                     ExpectedModulePurpose::ReactModuleForReactRefSetterType,
@@ -710,6 +715,7 @@ pub fn get_config<'cx>(
         let config = FlowJs::get_builtin_react_typeapp_with_env(
             cx,
             env,
+            Some(trace),
             // References to the config point at the class, not into the libdef.
             &reason_op.dupe().annotate(reason_component.def_loc().dupe()),
             None,
@@ -1185,6 +1191,7 @@ pub(super) fn run_with_env<'cx>(
         let concrete_renders = FlowJs::possible_concrete_types_for_inspection_with_env(
             cx,
             env,
+            Some(trace),
             &elem_reason,
             &component_renders,
         )?;
@@ -1194,7 +1201,13 @@ pub(super) fn run_with_env<'cx>(
                 TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::RendersT(_, _)),
                 _ => false,
             }) {
-            renders_kit::try_synthesize_render_type_with_env(cx, env, false, &component_renders)?
+            renders_kit::try_synthesize_render_type_with_env(
+                cx,
+                env,
+                Some(trace),
+                false,
+                &component_renders,
+            )?
         } else if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
             cx,
             env,

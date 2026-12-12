@@ -1348,13 +1348,16 @@ fn is_wide_string_template_match(
 fn concrete_types_of_placeholder<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &reason::Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
     if matches!(t.deref(), TypeInner::PlaceholderT(_)) {
         Ok(vec![t.dupe()])
     } else {
-        crate::flow_js::FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)
+        crate::flow_js::FlowJs::possible_concrete_types_for_inspection_with_env(
+            cx, env, trace, reason, t,
+        )
     }
 }
 
@@ -1364,6 +1367,7 @@ fn concrete_types_of_placeholder<'cx>(
 pub(crate) fn template_of_placeholder<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     l_reason: &reason::Reason,
     l_from_annot: bool,
     l: &Type,
@@ -1378,7 +1382,7 @@ pub(crate) fn template_of_placeholder<'cx>(
         ))
     };
     let mut members = Vec::new();
-    for t in concrete_types_of_placeholder(cx, env, l_reason, l)? {
+    for t in concrete_types_of_placeholder(cx, env, trace, l_reason, l)? {
         match t.deref() {
             TypeInner::TemplateLiteralT { .. } => members.push(t),
             TypeInner::DefT(_, def)
@@ -1459,7 +1463,7 @@ fn flow_matched_placeholder<'cx>(
             let r = if fits(cx, r, bound, l)? {
                 r.dupe()
             } else {
-                template_of_placeholder(cx, env, type_util::reason_of_t(r), true, r)?
+                template_of_placeholder(cx, env, Some(trace), type_util::reason_of_t(r), true, r)?
             };
             crate::flow_js::FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &r)
         }
@@ -1467,7 +1471,7 @@ fn flow_matched_placeholder<'cx>(
             let l = if fits(cx, l, bound, r)? {
                 l.dupe()
             } else {
-                template_of_placeholder(cx, env, l_reason, l_from_annot, l)?
+                template_of_placeholder(cx, env, Some(trace), l_reason, l_from_annot, l)?
             };
             crate::flow_js::FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &l, r)
         }
@@ -1538,7 +1542,7 @@ pub fn try_subtype_template_to_template<'cx>(
     let mut lt_concrete = Vec::with_capacity(lt_raw.len());
     for t in lt_raw {
         let reason = type_util::reason_of_t(t);
-        let ts = concrete_types_of_placeholder(cx, env, reason, t)?;
+        let ts = concrete_types_of_placeholder(cx, env, Some(trace), reason, t)?;
         match &ts[..] {
             [concrete] if matches!(concrete.deref(), TypeInner::TemplateLiteralT { .. }) => {
                 lt_concrete.push(concrete.dupe())
@@ -1698,7 +1702,13 @@ pub fn subtype_template_to_other<'cx>(
 ) -> Result<(), FlowJsException> {
     match try_resolve_to_strings_concretized(
         &|cx, env, r, t| {
-            crate::flow_js::FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, t)
+            crate::flow_js::FlowJs::possible_concrete_types_for_inspection_with_env(
+                cx,
+                env,
+                Some(trace),
+                r,
+                t,
+            )
         },
         cx,
         env,

@@ -513,7 +513,8 @@ pub(super) fn write_computed_obj_prop<'cx>(
             }
         }
     }
-    let ts = possible_concrete_types_for_computed_object_keys(cx, env, reason, elem_t)?;
+    let ts =
+        possible_concrete_types_for_computed_object_keys(cx, env, Some(trace), reason, elem_t)?;
     for t in &ts {
         loop_(cx, env, trace, use_op, t, reason, obj_t, tin)?;
     }

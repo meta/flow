@@ -607,6 +607,7 @@ pub mod callee_finder {
                             implicit_instantiation::bounds_of_subtyping(
                                 cx,
                                 &FlowJsEnv::entry(),
+                                None,
                                 &ctor_reason,
                                 1,
                                 |_, markers| (class_t.dupe(), class_def(&markers[0])),

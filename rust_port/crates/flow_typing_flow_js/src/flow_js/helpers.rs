@@ -130,13 +130,15 @@ pub(super) fn inherited_method(name: &Name) -> bool {
 pub(super) fn constructor_field<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     t: &Type,
 ) -> Result<Option<Property>, FlowJsException> {
     let name = Name::new(FlowSmolStr::new_inline("constructor"));
     let mut seen_classes = BTreeSet::new();
     let mut ts = VecDeque::from([t.dupe()]);
     while let Some(t) = ts.pop_front() {
-        for t in possible_concrete_types_for_inspection(cx, env, reason_of_t(&t), &t)? {
+        for t in possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(&t), &t)?
+        {
             match t.deref() {
                 TypeInner::IntersectionT(_, rep) => ts.extend(rep.members_iter().duped()),
                 TypeInner::DefT(_, def_t)
@@ -533,6 +535,7 @@ fn is_concrete(t: &Type) -> bool {
 fn keys_of_type_param<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     keys_reason: &Reason,
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
@@ -541,10 +544,13 @@ fn keys_of_type_param<'cx>(
         // Concretizing would add an upper bound to the placeholders of the type arguments being
         // inferred.
         _ if env.in_implicit_instantiation() => return Ok(None),
-        _ => match &possible_concrete_types_for_inspection(cx, env, keys_reason, t)?[..] {
-            [t] => t.dupe(),
-            _ => return Ok(None),
-        },
+        _ => {
+            match &possible_concrete_types_for_inspection(cx, env, Some(trace), keys_reason, t)?[..]
+            {
+                [t] => t.dupe(),
+                _ => return Ok(None),
+            }
+        }
     };
     let TypeInner::GenericT(
         deref!(GenericTData {
@@ -560,7 +566,7 @@ fn keys_of_type_param<'cx>(
     let Some(id) = GenericId::make_op_id(subst_name::OpKind::Keys, vec![param.clone()]) else {
         return Ok(None);
     };
-    if !param.generic.recursive && !dispatch::is_not_object(cx, env, keys_reason, &t)? {
+    if !param.generic.recursive && !dispatch::is_not_object(cx, env, trace, keys_reason, &t)? {
         return Ok(None);
     }
     let name = SubstName::name(format!("keyof {}", name.string_of_subst_name()).into());
@@ -696,7 +702,13 @@ pub(super) fn handle_bounded<'cx>(
                         cx,
                         bound,
                         |cx, member_reason, member| {
-                            possible_concrete_types_for_inspection(cx, env, member_reason, member)
+                            possible_concrete_types_for_inspection(
+                                cx,
+                                env,
+                                Some(trace),
+                                member_reason,
+                                member,
+                            )
                         },
                     )?
                     else {
@@ -797,7 +809,7 @@ pub(super) fn handle_bounded<'cx>(
         TypeInner::KeysT(_, o1) => {
             if let UseTInner::UseT(_, upper) = u.deref()
                 && let TypeInner::KeysT(_, o2) = upper.deref()
-                && crate::subtyping_kit::has_keys_of(cx, env, o1, o2)?
+                && crate::subtyping_kit::has_keys_of(cx, env, trace, o1, o2)?
             {
                 return Ok(true);
             }
@@ -1195,7 +1207,7 @@ pub(super) fn handle_bounded<'cx>(
                 && let TypeInner::DefT(_, def_t) = bound.deref()
                 && let DefTInner::MixedT(..) = def_t.deref()
                 && let Some(keys) =
-                    keys_of_type_param(cx, env, reason, &make_generic(bound.dupe()))? =>
+                    keys_of_type_param(cx, env, trace, reason, &make_generic(bound.dupe()))? =>
         {
             let slice = object_kit::slice_of_keys(reason_op, *strictness_kind, &[], &[keys]);
             let t = object_kit::mapped_type_of_slice(
@@ -1257,14 +1269,14 @@ pub(super) fn handle_bounded<'cx>(
             t_out,
             include_symbols: true,
         } if let Some(keys) =
-            keys_of_type_param(cx, env, keys_reason, &make_generic(bound.dupe()))? =>
+            keys_of_type_param(cx, env, trace, keys_reason, &make_generic(bound.dupe()))? =>
         {
             rec_flow(cx, env, trace, (&keys, t_out))?;
             Ok(true)
         }
         UseTInner::UseT(use_op, t)
             if let TypeInner::KeysT(keys_reason, o) = t.deref()
-                && let Some(keys) = keys_of_type_param(cx, env, keys_reason, o)? =>
+                && let Some(keys) = keys_of_type_param(cx, env, trace, keys_reason, o)? =>
         {
             let l = make_generic(bound.dupe());
             rec_flow_t(cx, env, trace, use_op.dupe(), (&l, &keys))?;
@@ -1277,7 +1289,9 @@ pub(super) fn handle_bounded<'cx>(
                 type_: key,
                 ..
             }),
-        ) if let Some(keys) = keys_of_type_param(cx, env, reason, &make_generic(bound.dupe()))? => {
+        ) if let Some(keys) =
+            keys_of_type_param(cx, env, trace, reason, &make_generic(bound.dupe()))? =>
+        {
             rec_flow_t(cx, env, trace, use_op.dupe(), (key, &keys))?;
             Ok(true)
         }
@@ -1294,7 +1308,7 @@ pub(super) fn handle_bounded<'cx>(
         ) if let TypeInner::DefT(_, def_t) = bound.deref()
             && let DefTInner::MixedT(..) = def_t.deref()
             && let Some(keys) =
-                keys_of_type_param(cx, env, reason, &make_generic(bound.dupe()))? =>
+                keys_of_type_param(cx, env, trace, reason, &make_generic(bound.dupe()))? =>
         {
             rec_flow_t(cx, env, trace, use_op.dupe(), (key_t, &keys))?;
             tout.add(mixed_t::make(reason_op.dupe()));
@@ -1731,7 +1745,7 @@ pub(super) fn apply_method_action<'cx>(
         ) => crate::optional_chain_kit::run_with_env(
             cx,
             env,
-            trace,
+            Some(trace),
             l,
             exp_reason,
             lhs_reason,
@@ -1869,6 +1883,7 @@ pub(super) fn get_builtin_typeapp<'cx>(
 pub(super) fn get_builtin_react_typeapp<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     use_desc: Option<bool>,
     purpose: ExpectedModulePurpose,
@@ -1883,6 +1898,7 @@ pub(super) fn get_builtin_react_typeapp<'cx>(
                 ConcretizationKind::ConcretizeForImportsExports,
                 cx,
                 env,
+                trace,
                 &reason,
                 &t,
             )
@@ -2530,6 +2546,7 @@ pub(super) fn get_builtin_react_type<'cx>(
                 ConcretizationKind::ConcretizeForImportsExports,
                 cx,
                 env,
+                trace,
                 &reason,
                 &t,
             )
@@ -3304,23 +3321,21 @@ pub(super) fn possible_concrete_types<'cx>(
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    flow(
-        cx,
-        env,
-        (
-            t,
-            &UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
-                reason: reason.dupe(),
-                kind,
-                seen: concretize_seen::ConcretizeSeen::new(),
-                collector: collector.dupe(),
-            }))),
-        ),
-    )?;
+    let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+        reason: reason.dupe(),
+        kind,
+        seen: concretize_seen::ConcretizeSeen::new(),
+        collector: collector.dupe(),
+    })));
+    match trace {
+        Some(trace) => rec_flow(cx, env, trace, (t, &u))?,
+        None => flow(cx, env, (t, &u))?,
+    }
     Ok(collector.collect_to_vec())
 }
 
@@ -3328,10 +3343,11 @@ pub(super) fn singleton_concrete_type<'cx>(
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    let types = possible_concrete_types(kind, cx, env, reason, t)?;
+    let types = possible_concrete_types(kind, cx, env, trace, reason, t)?;
     match types.len() {
         0 => Ok(empty_t::make(reason.dupe())),
         1 => Ok(types.into_iter().next().unwrap()),
@@ -3383,6 +3399,7 @@ pub(super) fn drop_resolved<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
 pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3390,6 +3407,7 @@ pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
         ConcretizationKind::ConcretizeForOptionalChain,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3398,6 +3416,7 @@ pub(super) fn possible_concrete_types_for_optional_chain<'cx>(
 pub(super) fn possible_concrete_types_for_inspection<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3405,6 +3424,7 @@ pub(super) fn possible_concrete_types_for_inspection<'cx>(
         ConcretizationKind::ConcretizeForInspection,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3413,6 +3433,7 @@ pub(super) fn possible_concrete_types_for_inspection<'cx>(
 pub(super) fn possible_concrete_types_for_walk<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
     markers: Arc<BTreeSet<SubstName>>,
@@ -3421,6 +3442,7 @@ pub(super) fn possible_concrete_types_for_walk<'cx>(
         ConcretizationKind::ConcretizeForWalk(markers),
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3429,6 +3451,7 @@ pub(super) fn possible_concrete_types_for_walk<'cx>(
 pub(super) fn possible_concrete_types_for_class_extends<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
     this_t: &Type,
@@ -3437,6 +3460,7 @@ pub(super) fn possible_concrete_types_for_class_extends<'cx>(
         ConcretizationKind::ConcretizeForClassExtends(this_t.dupe()),
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3445,6 +3469,7 @@ pub(super) fn possible_concrete_types_for_class_extends<'cx>(
 pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3452,6 +3477,7 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3460,6 +3486,7 @@ pub(super) fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
 pub(super) fn possible_concrete_types_for_enum_type<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3467,6 +3494,7 @@ pub(super) fn possible_concrete_types_for_enum_type<'cx>(
         ConcretizationKind::ConcretizeForEnumType,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3475,6 +3503,7 @@ pub(super) fn possible_concrete_types_for_enum_type<'cx>(
 pub(super) fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
@@ -3482,6 +3511,7 @@ pub(super) fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exp
         ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3490,6 +3520,7 @@ pub(super) fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exp
 pub(super) fn singleton_concretize_type_for_imports_exports<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
@@ -3497,6 +3528,7 @@ pub(super) fn singleton_concretize_type_for_imports_exports<'cx>(
         ConcretizationKind::ConcretizeForImportsExports,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3505,6 +3537,7 @@ pub(super) fn singleton_concretize_type_for_imports_exports<'cx>(
 pub(super) fn possible_concrete_types_for_imports_exports<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3512,6 +3545,7 @@ pub(super) fn possible_concrete_types_for_imports_exports<'cx>(
         ConcretizationKind::ConcretizeForImportsExports,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3520,6 +3554,7 @@ pub(super) fn possible_concrete_types_for_imports_exports<'cx>(
 pub(super) fn singleton_concrete_type_for_inspection<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
@@ -3527,6 +3562,7 @@ pub(super) fn singleton_concrete_type_for_inspection<'cx>(
         ConcretizationKind::ConcretizeForInspection,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3535,6 +3571,7 @@ pub(super) fn singleton_concrete_type_for_inspection<'cx>(
 pub(super) fn singleton_concrete_type_for_type_cast<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
@@ -3542,6 +3579,7 @@ pub(super) fn singleton_concrete_type_for_type_cast<'cx>(
         ConcretizationKind::ConcretizeForTypeCast,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3584,6 +3622,7 @@ pub(super) fn possible_concrete_types_for_predicate<'cx>(
     predicate_concretizer_variant: PredicateConcretetizerVariant,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3591,6 +3630,7 @@ pub(super) fn possible_concrete_types_for_predicate<'cx>(
         ConcretizationKind::ConcretizeForPredicate(predicate_concretizer_variant),
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3599,6 +3639,7 @@ pub(super) fn possible_concrete_types_for_predicate<'cx>(
 pub(super) fn possible_concrete_types_for_sentinel_prop_test<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3606,6 +3647,7 @@ pub(super) fn possible_concrete_types_for_sentinel_prop_test<'cx>(
         ConcretizationKind::ConcretizeForSentinelPropTest,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3614,15 +3656,17 @@ pub(super) fn possible_concrete_types_for_sentinel_prop_test<'cx>(
 pub(super) fn all_possible_concrete_types<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(ConcretizationKind::ConcretizeAll, cx, env, reason, t)
+    possible_concrete_types(ConcretizationKind::ConcretizeAll, cx, env, trace, reason, t)
 }
 
 pub(super) fn possible_concrete_types_for_constructor_return<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3630,6 +3674,7 @@ pub(super) fn possible_concrete_types_for_constructor_return<'cx>(
         ConcretizationKind::ConcretizeForConstructorReturn,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3638,6 +3683,7 @@ pub(super) fn possible_concrete_types_for_constructor_return<'cx>(
 pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3645,6 +3691,7 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
         ConcretizationKind::ConcretizeForUnusedPromiseCheck,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3653,6 +3700,7 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
 pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3660,6 +3708,7 @@ pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
         ConcretizationKind::ConcretizeForOperatorsChecking,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3668,6 +3717,7 @@ pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
 pub(super) fn possible_concrete_types_for_object_assign<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3675,6 +3725,7 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
         ConcretizationKind::ConcretizeForObjectAssign,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3683,6 +3734,7 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
 pub(super) fn possible_concrete_types_for_destructuring<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3690,6 +3742,7 @@ pub(super) fn possible_concrete_types_for_destructuring<'cx>(
         ConcretizationKind::ConcretizeForDestructuring,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3698,6 +3751,7 @@ pub(super) fn possible_concrete_types_for_destructuring<'cx>(
 pub(super) fn possible_concrete_types_for_default_props<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
     keep_opaque: bool,
@@ -3706,6 +3760,7 @@ pub(super) fn possible_concrete_types_for_default_props<'cx>(
         ConcretizationKind::ConcretizeForDefaultProps { keep_opaque },
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3714,6 +3769,7 @@ pub(super) fn possible_concrete_types_for_default_props<'cx>(
 pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
@@ -3721,6 +3777,7 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
         ConcretizationKind::ConcretizeForComputedObjectKeys,
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3729,6 +3786,7 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
 pub(super) fn singleton_concrete_type_for_match_arg<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     keep_bounded: bool,
     reason: &Reason,
     t: &Type,
@@ -3741,6 +3799,7 @@ pub(super) fn singleton_concrete_type_for_match_arg<'cx>(
         },
         cx,
         env,
+        trace,
         reason,
         t,
     )
@@ -3749,6 +3808,7 @@ pub(super) fn singleton_concrete_type_for_match_arg<'cx>(
 pub(super) fn possible_concrete_types_for_match_arg<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     unions: Option<type_collector::TypeCollector>,
     keep_bounded: bool,
     intersections: MatchArgIntersections,
@@ -3763,6 +3823,7 @@ pub(super) fn possible_concrete_types_for_match_arg<'cx>(
         },
         cx,
         env,
+        trace,
         reason,
         t,
     )

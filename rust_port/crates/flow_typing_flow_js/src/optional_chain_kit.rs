@@ -31,7 +31,7 @@ use crate::speculation_kit;
 fn run_on_concretized<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: DepthTrace,
+    trace: Option<DepthTrace>,
     l: &Type,
     reason: &flow_common::reason::Reason,
     lhs_reason: &flow_common::reason::Reason,
@@ -180,7 +180,6 @@ fn run_on_concretized<'cx>(
 
 pub fn run<'cx>(
     cx: &mut Context<'cx>,
-    trace: DepthTrace,
     lhs: &Type,
     reason: &flow_common::reason::Reason,
     lhs_reason: &flow_common::reason::Reason,
@@ -191,7 +190,7 @@ pub fn run<'cx>(
     run_with_env(
         cx,
         &FlowJsEnv::entry(),
-        trace,
+        None,
         lhs,
         reason,
         lhs_reason,
@@ -201,10 +200,11 @@ pub fn run<'cx>(
     )
 }
 
+/// `trace` is that of the flow the optional chain runs in, if any.
 pub(super) fn run_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: DepthTrace,
+    trace: Option<DepthTrace>,
     lhs: &Type,
     reason: &flow_common::reason::Reason,
     lhs_reason: &flow_common::reason::Reason,
@@ -212,8 +212,9 @@ pub(super) fn run_with_env<'cx>(
     upper: &UseT<Cx>,
     voided_out_collector: &Option<TypeCollector>,
 ) -> Result<(), FlowJsException> {
-    let concrete_types =
-        FlowJs::possible_concrete_types_for_optional_chain_with_env(cx, env, lhs_reason, lhs)?;
+    let concrete_types = FlowJs::possible_concrete_types_for_optional_chain_with_env(
+        cx, env, trace, lhs_reason, lhs,
+    )?;
     for t in &concrete_types {
         run_on_concretized(
             cx,

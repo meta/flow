@@ -214,8 +214,13 @@ impl ConcretizedType {
         t: &Type,
         f: &dyn Fn(&mut Context<'cx>, &ConcretizedType) -> bool,
     ) -> Result<bool, FlowJsException> {
-        let ts =
-            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason_of_t(t), t)?;
+        let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
+            cx,
+            env,
+            None,
+            reason_of_t(t),
+            t,
+        )?;
         Ok(ts.iter().all(|t| f(cx, &ConcretizedType(t.dupe()))))
     }
 
@@ -1098,6 +1103,7 @@ fn call_latent_pred<'cx>(
     let mut ts = FlowJs::possible_concrete_types_for_inspection_with_env(
         cx,
         env,
+        None,
         reason_of_t(fun_t),
         fun_t,
     )?;
@@ -1483,7 +1489,7 @@ fn concrete_types_for_inspection<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, JobError> {
-    match FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t) {
+    match FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t) {
         Ok(ts) => Ok(ts),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
         Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
@@ -2400,6 +2406,7 @@ fn has_prop<'cx>(
                 let super_ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                     cx,
                     env,
+                    None,
                     reason_of_t(super_t),
                     super_t,
                 )?;
@@ -2440,8 +2447,9 @@ fn has_prop<'cx>(
         TypeInner::FunProtoT(_) => Ok(Some(flow_js_utils::is_function_prototype(key))),
         TypeInner::IntersectionT(reason, rep) => {
             let member_has_prop = try_some_has_prop(rep.members_iter(), |t| {
-                let ts =
-                    FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)?;
+                let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx, env, None, reason, t,
+                )?;
                 try_all_have_prop(ts.iter(), |t| has_prop(cx, env, key, t))
             })?;
             Ok(member_has_prop)
@@ -2751,6 +2759,7 @@ fn prop_exists_test_generic<'cx>(
                 let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                     cx,
                     env,
+                    None,
                     inter_reason,
                     member_obj,
                 )?;
@@ -3585,6 +3594,7 @@ fn sentinel_prop_test_generic<'cx>(
                         let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                             cx,
                             env,
+                            None,
                             inter_reason,
                             member_obj,
                         )?;

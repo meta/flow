@@ -655,6 +655,8 @@ enum Nesting {
 
 struct Walker<'e> {
     env: &'e FlowJsEnv,
+    /// The depth trace of the flow the walk is part of, under which it concretizes.
+    trace: Option<DepthTrace>,
     /// The level of the constraint cache that keeps the entries of the solve's flows without
     /// errors.
     preserve: usize,
@@ -961,12 +963,14 @@ fn addr(t: &Type) -> usize {
 impl<'e> Walker<'e> {
     fn new(
         env: &'e FlowJsEnv,
+        trace: Option<DepthTrace>,
         preserve: usize,
         call_loc: ALoc,
         names: impl IntoIterator<Item = SubstName>,
     ) -> Self {
         Walker {
             env,
+            trace,
             preserve,
             call_loc,
             vars: names.into_iter().map(|n| (n, Bounds::default())).collect(),
@@ -2132,7 +2136,7 @@ impl<'e> Walker<'e> {
                     && !self.mentions(cx, &l)
                     && let Some(Some(merged)) = sandbox(cx, self.env, self.preserve, |cx| {
                         crate::intersection_kit::Normalizer::new(self.env, r)
-                            .normalize_apparent_for_subtyping(cx, &l, &u)
+                            .normalize_apparent_for_subtyping(cx, self.trace, &l, &u)
                     })?
                     && !matches!(merged.deref(), TypeInner::IntersectionT(..))
                 {
@@ -3216,7 +3220,13 @@ impl<'e> Walker<'e> {
             "Iterable",
             vec![elem, any(), any()],
         );
-        let mut walker = Walker::new(self.env, self.preserve, self.call_loc.dupe(), [name.dupe()]);
+        let mut walker = Walker::new(
+            self.env,
+            self.trace,
+            self.preserve,
+            self.call_loc.dupe(),
+            [name.dupe()],
+        );
         walker.walk(cx, t, &iterable)?;
         let bounds = &walker.vars[&name];
         let elem = match bounds.exact.first() {
@@ -3276,6 +3286,7 @@ impl<'e> Walker<'e> {
             FlowJs::get_builtin_react_typeapp_with_env(
                 cx,
                 self.env,
+                self.trace,
                 &reason,
                 None,
                 ExpectedModulePurpose::ReactModuleForReactClassComponent,
@@ -3314,6 +3325,7 @@ impl<'e> Walker<'e> {
             FlowJs::get_builtin_react_typeapp_with_env(
                 cx,
                 self.env,
+                self.trace,
                 &reason,
                 None,
                 ExpectedModulePurpose::ReactModuleForReactRefSetterType,
@@ -3773,7 +3785,9 @@ impl<'e> Walker<'e> {
         let reason = type_util::reason_of_t(t).dupe();
         let errors = cx.errors();
         let result = run_keeping_clean_flows(cx, self.env, self.preserve, |cx| {
-            FlowJs::possible_concrete_types_for_walk_with_env(cx, self.env, &reason, t, markers)
+            FlowJs::possible_concrete_types_for_walk_with_env(
+                cx, self.env, self.trace, &reason, t, markers,
+            )
         });
         cx.reset_errors(errors);
         Ok(instantiation_solver::sandboxed(result)?.unwrap_or_default())
@@ -5531,7 +5545,7 @@ impl<'e> Walker<'e> {
         }
         let reason = type_util::reason_of_t(&t).dupe();
         let env = self.env;
-        let Some(elem) = solve_marker(cx, env, &reason, |cx, elem| {
+        let Some(elem) = solve_marker(cx, env, self.trace, &reason, |cx, elem| {
             let any = any_t::untyped(reason.dupe());
             let targs = vec![elem, any.dupe(), any];
             let iterable =
@@ -6002,6 +6016,7 @@ impl<'e> Walker<'e> {
         crate::template_literal_type::template_of_placeholder(
             cx,
             env,
+            self.trace,
             type_util::reason_of_t(t),
             true,
             t,
@@ -6574,7 +6589,7 @@ impl<'e> Walker<'e> {
         let DefTInner::PolyT(poly) = d.deref() else {
             return Ok(polarities);
         };
-        let noncovariant = check_polarity::ts_alias_noncovariant_type_params(cx, poly)?;
+        let noncovariant = check_polarity::ts_alias_noncovariant_type_params(cx, self.trace, poly)?;
         Ok(poly
             .tparams
             .iter()
@@ -8784,7 +8799,9 @@ impl<'e> Walker<'e> {
         // When collecting all bounds, the flows check the generic value against `u` as subtyping
         // does.
         if self.collect_all_bounds {
-            let targs = super::kit::polymorphic_lower_targs(cx, self.env, l, &p.tparams, &u_fixed)?;
+            let targs = super::kit::polymorphic_lower_targs(
+                cx, self.env, self.trace, l, &p.tparams, &u_fixed,
+            )?;
             let theta = (p.tparams.iter())
                 .map(|tparam| tparam.name.dupe())
                 .zip(targs)
@@ -8803,6 +8820,7 @@ impl<'e> Walker<'e> {
         let body = subst_markers(cx, &markers, &p.t_out);
         let mut inner = Walker::new(
             self.env,
+            self.trace,
             self.preserve,
             self.call_loc.dupe(),
             inner_names.iter().duped(),
@@ -9458,6 +9476,7 @@ type Solution = (BTreeMap<SubstName, GeneralizedTarg>, Vec<(Type, SubstName)>);
 pub(super) fn solve_targs<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     use_op: &UseOp,
     allow_underconstrained: bool,
     has_syntactic_hint: bool,
@@ -9471,6 +9490,7 @@ pub(super) fn solve_targs<'cx>(
         solve_targs_in_snapshot(
             cx,
             env,
+            trace,
             preserve_level,
             use_op,
             allow_underconstrained,
@@ -9492,11 +9512,12 @@ pub(super) fn solve_targs<'cx>(
 pub(super) fn conditional_fails_by_heads<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     l: &Type,
     u: &Type,
 ) -> bool {
     let loc = type_util::reason_of_t(u).loc().dupe();
-    let walker = Walker::new(env, 0, loc, std::iter::empty());
+    let walker = Walker::new(env, Some(trace), 0, loc, std::iter::empty());
     let members = |cx: &mut Context<'cx>, t: &Type| match walker.resolve(cx, t).deref() {
         TypeInner::UnionT(_, rep) => rep.members_iter().map(|m| walker.resolve(cx, m)).collect(),
         _ => vec![walker.resolve(cx, t)],
@@ -9525,6 +9546,7 @@ pub(super) fn conditional_fails_by_heads<'cx>(
 pub(super) fn solve_conditional_targs<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     use_op: &UseOp,
     check: &ImplicitInstantiationCheck,
 ) -> Result<Solution, FlowJsException> {
@@ -9536,7 +9558,17 @@ pub(super) fn solve_conditional_targs<'cx>(
     cache.push_level();
     // The type arguments are the inferred types, which need no generalization, as with a syntactic
     // hint.
-    let result = solve_targs_in_snapshot(cx, env, preserve_level, use_op, true, true, &None, check);
+    let result = solve_targs_in_snapshot(
+        cx,
+        env,
+        Some(trace),
+        preserve_level,
+        use_op,
+        true,
+        true,
+        &None,
+        check,
+    );
     let cache = cx.constraint_cache_mut();
     cache.truncate_to(preserve_level + 1);
     if result.is_ok() {
@@ -9551,10 +9583,11 @@ pub(super) fn solve_conditional_targs<'cx>(
 pub(super) fn solve_empty_array_element<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     hint: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
-    solve_marker(cx, env, reason, |cx, elem_t| {
+    solve_marker(cx, env, trace, reason, |cx, elem_t| {
         let arr_t = Type::new(TypeInner::DefT(
             reason.dupe(),
             DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(
@@ -9577,6 +9610,7 @@ pub(super) fn solve_empty_array_element<'cx>(
 pub(super) fn solve_marker<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     mk: impl FnOnce(&mut Context<'cx>, Type) -> (Type, Type),
 ) -> Result<Option<Type>, FlowJsException> {
@@ -9584,6 +9618,7 @@ pub(super) fn solve_marker<'cx>(
     let pinned = walk_subtyping(
         cx,
         env,
+        trace,
         reason,
         1,
         false,
@@ -9604,18 +9639,29 @@ pub(super) fn solve_marker<'cx>(
 pub(super) fn bounds_of_subtyping<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     n: usize,
     speculative: bool,
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
 ) -> Result<Vec<MarkerBounds>, FlowJsException> {
-    walk_subtyping(cx, env, reason, n, true, speculative, mk, |_, bounds, _| {
-        Ok(MarkerBounds {
-            lower: types(&bounds.lower).duped().collect(),
-            upper: types(&bounds.upper).duped().collect(),
-            exact: bounds.exact.clone(),
-        })
-    })
+    walk_subtyping(
+        cx,
+        env,
+        trace,
+        reason,
+        n,
+        true,
+        speculative,
+        mk,
+        |_, bounds, _| {
+            Ok(MarkerBounds {
+                lower: types(&bounds.lower).duped().collect(),
+                upper: types(&bounds.upper).duped().collect(),
+                exact: bounds.exact.clone(),
+            })
+        },
+    )
 }
 
 /// Walks `l` against `u`, built by `mk` with `n` markers, each for a type parameter bounded by
@@ -9625,6 +9671,7 @@ pub(super) fn bounds_of_subtyping<'cx>(
 fn walk_subtyping<'cx, R>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     n: usize,
     collect_all_bounds: bool,
@@ -9651,6 +9698,7 @@ fn walk_subtyping<'cx, R>(
         let (l, u) = mk(cx, &markers);
         let mut walker = Walker::new(
             env,
+            trace,
             preserve_level,
             reason.loc().dupe(),
             names.iter().duped(),
@@ -9689,6 +9737,7 @@ fn walk_subtyping<'cx, R>(
 fn solve_targs_in_snapshot<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     preserve: usize,
     use_op: &UseOp,
     allow_underconstrained: bool,
@@ -9763,6 +9812,7 @@ fn solve_targs_in_snapshot<'cx>(
     let env = &env.without_restrictive_placeholders();
     let mut walker = Walker::new(
         env,
+        trace,
         preserve,
         reason_op.loc().dupe(),
         markers.iter().flatten().duped(),

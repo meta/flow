@@ -69,7 +69,7 @@ pub fn check_polarity<'cx>(
     if flow_common::files::has_ts_ext(cx.file()) {
         return Ok(());
     }
-    check_polarity_with_env(cx, &FlowJsEnv::entry(), tparams, polarity, t)
+    check_polarity_with_env(cx, &FlowJsEnv::entry(), None, tparams, polarity, t)
 }
 
 /// The type parameters of a TypeScript type alias that declare no variance and occur other than
@@ -80,6 +80,7 @@ pub fn check_polarity<'cx>(
 /// covariant.
 pub fn ts_alias_noncovariant_type_params<'cx>(
     cx: &mut Context<'cx>,
+    trace: Option<DepthTrace>,
     poly: &PolyTData,
 ) -> Result<Rc<BTreeSet<SubstName>>, FlowJsException> {
     let PolyTData {
@@ -106,7 +107,7 @@ pub fn ts_alias_noncovariant_type_params<'cx>(
     let names = tparams.iter().filter(|tp| tp.polarity.is_none()).try_fold(
         BTreeSet::new(),
         |mut names, tp| {
-            if !occurs_only_covariantly(cx, tp, body)? {
+            if !occurs_only_covariantly(cx, trace, tp, body)? {
                 names.insert(tp.name.dupe());
             }
             Ok::<_, FlowJsException>(names)
@@ -126,6 +127,7 @@ pub fn ts_alias_noncovariant_type_params<'cx>(
 
 fn occurs_only_covariantly<'cx>(
     cx: &mut Context<'cx>,
+    trace: Option<DepthTrace>,
     tp: &TypeParam,
     body: &Type,
 ) -> Result<bool, FlowJsException> {
@@ -139,7 +141,7 @@ fn occurs_only_covariantly<'cx>(
         cx,
         &FlowJsEnv::entry(),
         Box::new(move |cx, env| {
-            check_polarity_with_env(cx, env, &tparams, Polarity::Positive, &body)
+            check_polarity_with_env(cx, env, trace, &tparams, Polarity::Positive, &body)
         }),
     )?;
     Ok(error.is_none())
@@ -148,19 +150,12 @@ fn occurs_only_covariantly<'cx>(
 fn check_polarity_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     tparams: &BTreeMap<SubstName, TypeParam>,
     polarity: Polarity,
     t: &Type,
 ) -> Result<(), FlowJsException> {
-    check_polarity_impl(
-        cx,
-        env,
-        Some(DepthTrace::unit_trace()),
-        &mut HashSet::new(),
-        tparams,
-        polarity,
-        t,
-    )
+    check_polarity_impl(cx, env, trace, &mut HashSet::new(), tparams, polarity, t)
 }
 
 // TODO: flesh this out
@@ -282,7 +277,9 @@ fn check_polarity_impl<'cx>(
                 env,
                 None,
                 &|cx, reason, t| {
-                    FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t)
+                    FlowJs::possible_concrete_types_for_inspection_with_env(
+                        cx, env, trace, reason, t,
+                    )
                 },
                 &|_, reason| reason.loc().dupe(),
                 &|cx, env, l| {
@@ -313,6 +310,7 @@ fn check_polarity_impl<'cx>(
                                     FlowJs::possible_concrete_types_for_inspection_with_env(
                                         cx,
                                         env,
+                                        trace,
                                         reason_of_t(t),
                                         t,
                                     )
@@ -395,7 +393,7 @@ fn check_polarity_impl<'cx>(
                 } else {
                     let type_::TypeDestructorTInner(_, reason, _) = defer_use_t.deref();
                     let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(
-                        cx, env, reason, t,
+                        cx, env, trace, reason, t,
                     )?;
                     for ct in &concrete_types {
                         check_polarity_impl(cx, env, trace, seen, tparams, Polarity::Positive, ct)?;
@@ -1021,7 +1019,7 @@ fn check_spread_argument_polarity<'cx>(
         return check_polarity_impl(cx, env, trace, seen, tparams, elem_polarity, t);
     }
     let concrete_types =
-        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason_of_t(t), t)?;
+        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, trace, reason_of_t(t), t)?;
     for ct in &concrete_types {
         match ct.deref() {
             TypeInner::DefT(_, d) if let DefTInner::ArrT(arr) = d.deref() => match arr.deref() {

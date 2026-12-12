@@ -202,6 +202,7 @@ pub(crate) fn lower_prop_loc_for_compat(
 pub(crate) fn has_keys_of<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     o1: &Type,
     o2: &Type,
 ) -> Result<bool, FlowJsException> {
@@ -231,12 +232,14 @@ pub(crate) fn has_keys_of<'cx>(
     let ts1 = FlowJs::possible_concrete_types_for_inspection_with_env(
         cx,
         env,
+        Some(trace),
         type_util::reason_of_t(o1),
         o1,
     )?;
     let ts2 = FlowJs::possible_concrete_types_for_inspection_with_env(
         cx,
         env,
+        Some(trace),
         type_util::reason_of_t(o2),
         o2,
     )?;
@@ -887,6 +890,7 @@ fn funt_to_funt_check<'cx>(
         FlowJs::possible_concrete_types_for_inspection_with_env(
             cx,
             env,
+            Some(trace),
             type_util::reason_of_t(t),
             t,
         )
@@ -1190,6 +1194,7 @@ fn funt_to_funt_check_params_bivariant<'cx>(
         FlowJs::possible_concrete_types_for_inspection_with_env(
             cx,
             env,
+            Some(trace),
             type_util::reason_of_t(t),
             t,
         )
@@ -3980,6 +3985,7 @@ fn bound_to_flow_as(l: &Type) -> Option<(&Reason, &Type)> {
 fn innermost_bound_subtype_of_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     upper_t: &Type,
     t: &Type,
     u: &Type,
@@ -3989,7 +3995,7 @@ fn innermost_bound_subtype_of_union<'cx>(
     {
         return Ok(false);
     }
-    let t = innermost_bound_to_flow_as(cx, env, t)?;
+    let t = innermost_bound_to_flow_as(cx, env, trace, t)?;
     Ok(!flow_js_utils::tvar_visitors::has_placeholders(cx, &t)
         && FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, &t, u)?)
 }
@@ -4001,6 +4007,7 @@ fn innermost_bound_subtype_of_union<'cx>(
 fn innermost_bound_to_flow_as<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
     let mut t = t.dupe();
@@ -4022,6 +4029,7 @@ fn innermost_bound_to_flow_as<'cx>(
         match FlowJs::possible_concrete_types_for_inspection_with_env(
             cx,
             env,
+            Some(trace),
             type_util::reason_of_t(&upper),
             &upper,
         )?
@@ -4457,12 +4465,14 @@ pub(crate) fn collapse_generic_tuple_rests(items: &mut Vec<(GenericTupleElement,
 fn expand_variadics_for_concrete_target<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     lower: &[(GenericTupleElement, Type)],
 ) -> Result<Vec<(GenericTupleElement, Type)>, FlowJsException> {
     use GenericTupleElement as G;
     fn expand_one<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: DepthTrace,
         t: &Type,
         polarity: Polarity,
         seen: &mut Vec<GenericId>,
@@ -4504,6 +4514,7 @@ fn expand_variadics_for_concrete_target<'cx>(
             let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 env,
+                Some(trace),
                 type_util::reason_of_t(&bound),
                 &bound,
             )?;
@@ -4581,7 +4592,7 @@ fn expand_variadics_for_concrete_target<'cx>(
                             )),
                             G::Rest { .. } => out.push((G::Rest { polarity }, inner_t)),
                             G::Variadic { .. } => {
-                                expand_one(cx, env, &inner_t, polarity, seen, out)?;
+                                expand_one(cx, env, trace, &inner_t, polarity, seen, out)?;
                             }
                         }
                     }
@@ -4603,7 +4614,9 @@ fn expand_variadics_for_concrete_target<'cx>(
     let mut seen = Vec::new();
     for (item, t) in lower {
         match *item {
-            G::Variadic { polarity } => expand_one(cx, env, t, polarity, &mut seen, &mut expanded)?,
+            G::Variadic { polarity } => {
+                expand_one(cx, env, trace, t, polarity, &mut seen, &mut expanded)?
+            }
             _ => expanded.push((item.clone(), t.dupe())),
         }
     }
@@ -4711,7 +4724,7 @@ fn generic_tuple_subtype<'cx>(
     let lower = if lower.iter().any(|(item, _)| slot(item).is_none())
         && !upper.iter().any(|(item, _)| slot(item).is_none())
     {
-        expanded_lower = expand_variadics_for_concrete_target(cx, env, lower)?;
+        expanded_lower = expand_variadics_for_concrete_target(cx, env, trace, lower)?;
         expanded_lower.as_slice()
     } else {
         lower
@@ -6071,7 +6084,7 @@ pub fn rec_sub_t<'cx>(
         }
         (KeysT(reason1, o1), _) => {
             if let KeysT(_, o2) = u.deref()
-                && has_keys_of(cx, env, o1, o2)?
+                && has_keys_of(cx, env, trace, o1, o2)?
             {
                 return Ok(());
             }
@@ -6422,7 +6435,7 @@ pub fn rec_sub_t<'cx>(
         ) if lnom.upper_t.is_some() => {
             let upper_t = lnom.upper_t.as_ref().unwrap();
             let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                cx, env,
+                cx, env, Some(trace),
                 type_util::reason_of_t(upper_t),
                 upper_t,
             )?;
@@ -6434,7 +6447,7 @@ pub fn rec_sub_t<'cx>(
                     // a whole. This is tried first only where it adds nothing to inference.
                     if let [t] = ts.as_slice()
                         && bound_to_flow_as(t).is_some()
-                        && innermost_bound_subtype_of_union(cx, env, upper_t, t, u)?
+                        && innermost_bound_subtype_of_union(cx, env, trace, upper_t, t, u)?
                     {
                         return Ok(());
                     }
@@ -6600,7 +6613,7 @@ pub fn rec_sub_t<'cx>(
                         env,
                         Box::new(|cx, env| {
                             let Some(merged) = crate::intersection_kit::Normalizer::new(env, r)
-                                .normalize_apparent_for_subtyping(cx, l, u)?
+                                .normalize_apparent_for_subtyping(cx, Some(trace), l, u)?
                             else {
                                 return Err(FlowJsException::SpeculationSingletonError);
                             };
@@ -6646,7 +6659,7 @@ pub fn rec_sub_t<'cx>(
             TemplateLiteralT { quasis, types, .. },
         ) => {
             template_literal_type::subtype_str_lit_into_template(
-                Some(&|cx, env: &FlowJsEnv, r, t| FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, t)),
+                Some(&|cx, env: &FlowJsEnv, r, t| FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, Some(trace), r, t)),
                 cx,
                 env,
                 trace,
@@ -6727,7 +6740,7 @@ pub fn rec_sub_t<'cx>(
             flow_js_utils::update_lit_type_from_annot(cx,env,  l);
             let arg_loc = reason.loc().dupe();
             let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                cx, env,
+                cx, env, Some(trace),
                 type_util::reason_of_t(arg),
                 arg,
             )?;
@@ -6753,7 +6766,7 @@ pub fn rec_sub_t<'cx>(
                 Some(arg_prime) => {
                     let resolved = string_case_transform::resolve(
                         Some(&|cx: &mut Context<'_>, r: &Reason, t: &Type| {
-                            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, t)
+                            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, Some(trace), r, t)
                         }),
                         cx,
                         *kind,
@@ -7008,7 +7021,7 @@ pub fn rec_sub_t<'cx>(
             };
             let (t_, _) = if env.in_implicit_instantiation() {
                 let targs =
-                    implicit_instantiation::kit::polymorphic_lower_targs(cx, env, l, &ids, u)?
+                    implicit_instantiation::kit::polymorphic_lower_targs(cx, env, Some(trace), l, &ids, u)?
                         .into_iter()
                         .map(|t| (t, None))
                         .collect();
@@ -8129,7 +8142,7 @@ pub fn rec_sub_t<'cx>(
             if matches!(instance.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
         {
             let concretize = |cx: &mut Context<'_>, t: &Type| {
-                FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, type_util::reason_of_t(t), t)
+                FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, Some(trace), type_util::reason_of_t(t), t)
             };
             match flow_js_utils::combine_construct_ts(flow_js_utils::collect_construct_ts(
                 &concretize,

@@ -120,18 +120,24 @@ fn partition_keys_and_indexer<'cx>(
     );
     // All keys must be a subtype of string | number | symbol
     FlowJs::rec_flow_t_with_env(cx, env, trace, compatibility_use_op, keys, &union)?;
-    partition_concrete_keys_and_indexer(cx, env, reason, keys)
+    partition_concrete_keys_and_indexer(cx, env, trace, reason, keys)
 }
 
 fn partition_concrete_keys_and_indexer<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     keys: &Type,
 ) -> Result<(Vec<(Name, Reason)>, Vec<Type>), FlowJsException> {
-    let possible_types =
-        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, keys)?;
-    let possible_types = expand_template_literal_keys(cx, env, possible_types)?;
+    let possible_types = FlowJs::possible_concrete_types_for_inspection_with_env(
+        cx,
+        env,
+        Some(trace),
+        reason,
+        keys,
+    )?;
+    let possible_types = expand_template_literal_keys(cx, env, trace, possible_types)?;
     Ok(split_mapped_type_keys(possible_types))
 }
 
@@ -142,6 +148,7 @@ fn partition_concrete_keys_and_indexer<'cx>(
 fn expand_template_literal_keys<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     keys: Vec<Type>,
 ) -> Result<Vec<Type>, FlowJsException> {
     let expanded = keys
@@ -162,6 +169,7 @@ fn expand_template_literal_keys<'cx>(
                     FlowJs::possible_concrete_types_for_inspection_with_env(
                         cx,
                         env,
+                        Some(trace),
                         type_util::reason_of_t(p),
                         p,
                     )
@@ -214,14 +222,20 @@ pub fn split_mapped_type_keys(
 fn dispatch_substituted_name<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     name_t: &Type,
 ) -> Result<(Vec<(Name, Reason)>, Vec<Type>), FlowJsException> {
     /* Returns (dest_names, indexer_keys) — splits the substituted name_type into
      * singleton-string destinations vs. types that contribute to the output indexer. */
-    let possible =
-        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, name_t)?;
-    let possible = expand_template_literal_keys(cx, env, possible)?;
+    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
+        cx,
+        env,
+        Some(trace),
+        reason,
+        name_t,
+    )?;
+    let possible = expand_template_literal_keys(cx, env, trace, possible)?;
     let mut dests: Vec<(Name, Reason)> = Vec::new();
     let mut idx_keys: Vec<Type> = Vec::new();
     for t in possible {
@@ -369,7 +383,7 @@ fn compute_name_remap<'cx>(
     let mut all_substituted: Vec<Type> = Vec::new();
     for k in &source_keys {
         let substituted = substitute_name_for_t(cx, key_t_for(k));
-        let (dests, idx_keys) = dispatch_substituted_name(cx, env, reason, &substituted)?;
+        let (dests, idx_keys) = dispatch_substituted_name(cx, env, trace, reason, &substituted)?;
         per_source.insert(
             k.dupe(),
             slice_utils::PerSourceDispatch {
@@ -389,6 +403,7 @@ fn compute_name_remap<'cx>(
                     let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
                         cx,
                         env,
+                        Some(trace),
                         reason,
                         &substituted,
                     )?;
@@ -434,6 +449,7 @@ fn compute_name_remap<'cx>(
                     let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
                         cx,
                         env,
+                        Some(trace),
                         reason,
                         &substituted,
                     )?;
@@ -551,8 +567,14 @@ fn mapped_type_of_remapped_keys<'cx>(
     // When an `as` key-remapping clause is present, the source domain can be any union
     // (e.g. `[Node in Rule.Node as Node["type"]]`); only the remapped keys must be
     // subtypes of `string | number | symbol`.
-    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, keys)?;
-    let possible = expand_template_literal_keys(cx, env, possible)?;
+    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
+        cx,
+        env,
+        Some(trace),
+        reason,
+        keys,
+    )?;
+    let possible = expand_template_literal_keys(cx, env, trace, possible)?;
     // As in TypeScript, `boolean` distributes into `true | false` over a remapped mapped type.
     let possible: Vec<Type> = possible
         .into_iter()
@@ -597,7 +619,7 @@ fn mapped_type_of_remapped_keys<'cx>(
         }
         let remapped =
             substitute_mapped_name_type(cx, &use_op, name_type, m.dupe(), strictness_kind);
-        let (dest_names, idx_keys) = dispatch_substituted_name(cx, env, reason, &remapped)?;
+        let (dest_names, idx_keys) = dispatch_substituted_name(cx, env, trace, reason, &remapped)?;
         all_remapped.push(remapped.dupe());
         if dest_names.is_empty() && idx_keys.is_empty() {
             continue;
@@ -803,6 +825,7 @@ pub fn run<'cx>(
 fn collect_or_default_if_empty<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     reason: &Reason,
     t: &Type,
     default: &Type,
@@ -812,14 +835,26 @@ fn collect_or_default_if_empty<'cx>(
         TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::EmptyT),
         _ => false,
     };
-    for t in FlowJs::possible_concrete_types_for_default_props_with_env(cx, env, reason, t, true)? {
+    for t in FlowJs::possible_concrete_types_for_default_props_with_env(
+        cx,
+        env,
+        Some(trace),
+        reason,
+        t,
+        true,
+    )? {
         if is_empty(&t) {
             collector.add(default.dupe());
         } else if let TypeInner::NominalT { nominal_type, .. } = t.deref()
             && nominal_type.upper_t.is_some()
         {
             for bound in FlowJs::possible_concrete_types_for_default_props_with_env(
-                cx, env, reason, &t, false,
+                cx,
+                env,
+                Some(trace),
+                reason,
+                &t,
+                false,
             )? {
                 collector.add(if is_empty(&bound) {
                     default.dupe()
@@ -1242,7 +1277,7 @@ pub(super) fn run_with_env<'cx>(
                                     &t1,
                                 )?;
                                 collect_or_default_if_empty(
-                                    cx, env, reason, &open_t, &t2, &collector,
+                                    cx, env, trace, reason, &open_t, &t2, &collector,
                                 )?;
                                 let t = collector
                                     .union_opt(reason.dupe())
@@ -1556,7 +1591,7 @@ pub(super) fn run_with_env<'cx>(
         // Selected keys are bounded by `keyof` the mapped object, so they are already property keys.
         let selected_keys = selected_keys_opt
             .as_ref()
-            .map(|keys| partition_concrete_keys_and_indexer(cx, env, reason, keys))
+            .map(|keys| partition_concrete_keys_and_indexer(cx, env, trace, reason, keys))
             .transpose()?;
         let filter_optional = |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
             crate::flow_js::filter_optional_with_env(cx, env, reason, &t)

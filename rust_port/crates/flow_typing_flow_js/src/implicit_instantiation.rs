@@ -1106,7 +1106,7 @@ pub fn empty_array_element<'cx>(
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
     let env = &env.solving_implicit_instantiation();
-    walk::solve_empty_array_element(cx, env, reason, t)
+    walk::solve_empty_array_element(cx, env, None, reason, t)
 }
 
 /// The bounds the walk records for a marker: the types it must be a supertype of, a subtype of,
@@ -1136,12 +1136,13 @@ impl MarkerBounds {
 pub fn bounds_of_subtyping<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     n: usize,
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
 ) -> Result<Vec<MarkerBounds>, FlowJsException> {
     let env = &env.solving_implicit_instantiation();
-    walk::bounds_of_subtyping(cx, env, reason, n, false, mk)
+    walk::bounds_of_subtyping(cx, env, trace, reason, n, false, mk)
 }
 
 /// As `bounds_of_subtyping`, for the speculative flows of a hint: each member of a type without
@@ -1154,7 +1155,7 @@ pub fn bounds_of_speculative_subtyping<'cx>(
     mk: impl FnOnce(&mut Context<'cx>, &[Type]) -> (Type, Type),
 ) -> Result<Vec<MarkerBounds>, FlowJsException> {
     let env = &env.solving_implicit_instantiation();
-    walk::bounds_of_subtyping(cx, env, reason, n, true, mk)
+    walk::bounds_of_subtyping(cx, env, None, reason, n, true, mk)
 }
 
 /// The `TNext` of the iterable `t`, or of the async iterable when `async_`: what walking `t`
@@ -1168,7 +1169,7 @@ pub fn iterable_next<'cx>(
 ) -> Result<Option<Type>, FlowJsException> {
     let env = &env.solving_implicit_instantiation();
     let name = if async_ { "AsyncIterable" } else { "Iterable" };
-    walk::solve_marker(cx, env, reason, |cx, next| {
+    walk::solve_marker(cx, env, None, reason, |cx, next| {
         let mixed = mixed_t::why(reason.dupe());
         let targs = vec![mixed.dupe(), mixed, next];
         let iterable = FlowJs::get_builtin_typeapp_with_env(cx, env, reason, None, name, targs);
@@ -1186,6 +1187,7 @@ pub mod instantiation_solver {
     pub fn solve_targs<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         use_op: UseOp,
         allow_underconstrained: bool,
         has_syntactic_hint: bool,
@@ -1201,6 +1203,7 @@ pub mod instantiation_solver {
         super::walk::solve_targs(
             cx,
             env,
+            trace,
             &use_op,
             allow_underconstrained,
             has_syntactic_hint,
@@ -1247,7 +1250,7 @@ pub mod instantiation_solver {
             Err(_) => FlowOrdMap::new(),
             // The type parameters are inferred as the walk infers those of a call of
             // `<tparams>(extends_t) => true_t` with `check_t`, without underconstrained errors.
-            Ok(_) if walk::conditional_fails_by_heads(cx, env, check_t, extends_t) => {
+            Ok(_) if walk::conditional_fails_by_heads(cx, env, trace, check_t, extends_t) => {
                 return Ok(None);
             }
             Ok(tparams_vec1) => {
@@ -1294,7 +1297,9 @@ pub mod instantiation_solver {
                     call,
                 );
                 let errors = cx.errors();
-                let solved = sandboxed(walk::solve_conditional_targs(cx, env, use_op, &check));
+                let solved = sandboxed(walk::solve_conditional_targs(
+                    cx, env, trace, use_op, &check,
+                ));
                 cx.reset_errors(errors);
                 let Some((solution, _)) = solved? else {
                     return Ok(None);
@@ -1410,11 +1415,12 @@ pub mod kit {
     pub(crate) fn polymorphic_lower_targs<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         l: &Type,
         tparams: &[TypeParam],
         u: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        let targs = check_polymorphic_lower(cx, env, l, u)?;
+        let targs = check_polymorphic_lower(cx, env, trace, l, u)?;
         Ok(if targs.len() == tparams.len() {
             targs.to_vec()
         } else {
@@ -1444,6 +1450,7 @@ pub mod kit {
     pub(super) fn check_polymorphic_lower<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         l: &Type,
         u: &Type,
     ) -> Result<Rc<[Type]>, FlowJsException> {
@@ -1498,7 +1505,16 @@ pub mod kit {
         // instantiated with these type arguments, reports the errors.
         let original_errors = cx.errors();
         let solution = cx.run_and_rolled_back_cache(|cx| {
-            solve_targs(cx, &nested_env, unknown_use(), false, false, None, &check)
+            solve_targs(
+                cx,
+                &nested_env,
+                trace,
+                unknown_use(),
+                false,
+                false,
+                None,
+                &check,
+            )
         });
         cx.reset_errors(original_errors);
         let Some((solution, _)) = super::instantiation_solver::sandboxed(solution)? else {
@@ -1944,6 +1960,7 @@ pub mod kit {
         let (soln, inferred_targs) = solve_targs(
             cx,
             env,
+            Some(trace),
             use_op.dupe(),
             allow_underconstrained,
             has_syntactic_hint,

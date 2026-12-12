@@ -445,6 +445,7 @@ pub fn rec_renders_to_renders<'cx>(
 fn possibly_promoted_render_types_of_react_element_type<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     elem_reason: &Reason,
     opq: &NominalType,
 ) -> Result<(Vec<Type>, bool), FlowJsException> {
@@ -479,6 +480,7 @@ fn possibly_promoted_render_types_of_react_element_type<'cx>(
             let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 env,
+                trace,
                 elem_reason,
                 &extracted,
             )?;
@@ -570,8 +572,13 @@ fn try_promote_render_type_from_react_element_type<'cx>(
     upper_renders: &CanonicalRendersForm,
     elem_u: Option<&ReactElementOrigin>,
 ) -> Result<(), FlowJsException> {
-    let (promoted_ts, has_failed) =
-        possibly_promoted_render_types_of_react_element_type(cx, env, elem_reason, opq)?;
+    let (promoted_ts, has_failed) = possibly_promoted_render_types_of_react_element_type(
+        cx,
+        env,
+        Some(trace),
+        elem_reason,
+        opq,
+    )?;
     let use_op = frame_renders_compat(use_op);
     if has_failed {
         flow_js_utils::add_output_with_env(
@@ -769,6 +776,7 @@ enum RenderTypeSynthesisState {
 pub(super) fn try_synthesize_render_type_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     drop_renders_any: bool,
     t: &Type,
 ) -> Result<Option<(RendersVariant, Vec<Type>)>, FlowJsException> {
@@ -807,6 +815,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
     fn on_concretized_react_node_types<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         ts: Vec<Type>,
         ancestors: &mut BTreeSet<Type>,
         drop_renders_any: bool,
@@ -844,6 +853,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                         possibly_promoted_render_types_of_react_element_type(
                             cx,
                             env,
+                            trace,
                             nominal_elem_reason,
                             opq,
                         )?;
@@ -857,6 +867,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                         state = on_concretized_react_node_types(
                             cx,
                             env,
+                            trace,
                             promoted_ts,
                             ancestors,
                             drop_renders_any,
@@ -880,6 +891,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                             let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
                                 cx,
                                 env,
+                                trace,
                                 type_util::reason_of_t(renders_structural_type),
                                 renders_structural_type,
                             )?;
@@ -898,6 +910,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                             state = on_concretized_react_node_types(
                                 cx,
                                 env,
+                                trace,
                                 concrete,
                                 ancestors,
                                 drop_renders_any,
@@ -937,6 +950,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                         let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
                             cx,
                             env,
+                            trace,
                             type_util::reason_of_t(arr_elem_t),
                             arr_elem_t,
                         )?;
@@ -955,6 +969,7 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
                         state = on_concretized_react_node_types(
                             cx,
                             env,
+                            trace,
                             concrete,
                             ancestors,
                             drop_renders_any,
@@ -984,12 +999,14 @@ pub(super) fn try_synthesize_render_type_with_env<'cx>(
     let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
         cx,
         env,
+        trace,
         type_util::reason_of_t(t),
         t,
     )?;
     match on_concretized_react_node_types(
         cx,
         env,
+        trace,
         concrete,
         &mut BTreeSet::new(),
         drop_renders_any,
@@ -1014,5 +1031,5 @@ pub fn try_synthesize_render_type<'cx>(
     drop_renders_any: bool,
     t: &Type,
 ) -> Result<Option<(RendersVariant, Vec<Type>)>, FlowJsException> {
-    try_synthesize_render_type_with_env(cx, &FlowJsEnv::entry(), drop_renders_any, t)
+    try_synthesize_render_type_with_env(cx, &FlowJsEnv::entry(), None, drop_renders_any, t)
 }

@@ -296,6 +296,7 @@ pub(super) fn inst_structural_subtype<'cx>(
             for lower in helpers::possible_concrete_types_for_inspection(
                 cx,
                 env,
+                Some(trace),
                 reason_of_t(&lower),
                 &lower,
             )? {
@@ -730,7 +731,7 @@ pub(super) fn inst_structural_subtype<'cx>(
         // abstract bit (either an abstract class via [ClassT] or an
         // [abstract new () => T] interface) and upper does not.
         let concretize = |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-            helpers::possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+            helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(t), t)
         };
         if !upper_inst_abstract && flow_js_utils::is_class_abstract(cx, &concretize, lower)? {
             add_output_with_env(
@@ -820,7 +821,13 @@ fn check_implements_rec<'cx>(
 ) -> Result<(), FlowJsException> {
     let trace = DepthTrace::rec_trace(trace);
     recursion_check::check(cx, trace)?;
-    for l in &possible_concrete_types_for_inspection(cx, env, reason_of_t(interface), interface)? {
+    for l in &possible_concrete_types_for_inspection(
+        cx,
+        env,
+        Some(trace),
+        reason_of_t(interface),
+        interface,
+    )? {
         if !checked.insert((l.dupe(), use_op.dupe())) {
             continue;
         }
@@ -926,6 +933,7 @@ fn check_implements_rec<'cx>(
                     for super_t in possible_concrete_types_for_inspection(
                         cx,
                         env,
+                        Some(trace),
                         reason_of_t(&super_),
                         &super_,
                     )? {

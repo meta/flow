@@ -796,7 +796,13 @@ pub mod operators {
     pub fn is_always_falsy<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
         let env = &FlowJsEnv::entry();
         let ts = flow_js_utils::flow_js_result_to_job_error(
-            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason_of_t(t), t),
+            FlowJs::possible_concrete_types_for_inspection_with_env(
+                cx,
+                env,
+                None,
+                reason_of_t(t),
+                t,
+            ),
         )?;
         Ok(ts.iter().all(|ti| {
             matches!(
@@ -818,6 +824,7 @@ pub mod operators {
             let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 env,
+                None,
                 reason_of_t(left),
                 left,
             )?;
@@ -829,6 +836,7 @@ pub mod operators {
                     owned_ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                         cx,
                         env,
+                        None,
                         reason_of_t(check_t),
                         check_t,
                     )?;
@@ -913,6 +921,7 @@ pub mod operators {
             let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 env,
+                None,
                 reason_of_t(left),
                 left,
             )?;
@@ -968,6 +977,7 @@ pub mod operators {
             let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 env,
+                None,
                 reason_of_t(left),
                 left,
             )?;
@@ -1129,7 +1139,7 @@ pub mod operators {
                     env,
                     None,
                     &|cx, r, t| {
-                        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, t)
+                        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, t)
                     },
                     &|_, r| r.loc().dupe(),
                     &|_, _, t| {
@@ -1180,7 +1190,9 @@ pub mod operators {
             cx,
             env,
             None,
-            &|cx, r, t| FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, t),
+            &|cx, r, t| {
+                FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, t)
+            },
             &|_, r| r.loc().dupe(),
             &|_, _, t| {
                 collector.add(f(t));
@@ -1202,7 +1214,7 @@ pub mod promise {
         let env = &FlowJsEnv::entry();
         // await distributes over union: await (Promise<T> | void) = T | void
         let ts = flow_js_utils::flow_js_result_to_job_error(
-            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason, t),
+            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t),
         )?;
         let mut results = Vec::with_capacity(ts.len());
         for t in ts.iter() {
@@ -2594,6 +2606,7 @@ pub mod type_assertions {
                         implicit_instantiation::bounds_of_subtyping(
                             cx,
                             env,
+                            None,
                             &reason,
                             targs.iter().filter(|targ| targ.is_none()).count(),
                             |cx, markers| {
@@ -2661,7 +2674,13 @@ pub mod type_assertions {
         let env = &FlowJsEnv::entry();
         for t in ts {
             let concrete_types = flow_js_utils::flow_js_result_to_job_error(
-                FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, reason_of_t(t), t),
+                FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx,
+                    env,
+                    None,
+                    reason_of_t(t),
+                    t,
+                ),
             )?;
             if !concrete_types.is_empty() {
                 return Ok(true);

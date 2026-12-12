@@ -491,12 +491,13 @@ impl FlowJs {
     pub(super) fn get_builtin_react_typeapp_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         reason: &Reason,
         use_desc: Option<bool>,
         purpose: ExpectedModulePurpose,
         targs: Vec<Type>,
     ) -> Result<Type, FlowJsException> {
-        helpers::get_builtin_react_typeapp(cx, env, reason, use_desc, purpose, targs)
+        helpers::get_builtin_react_typeapp(cx, env, trace, reason, use_desc, purpose, targs)
     }
 
     pub(crate) fn perform_read_prop_action<'cx>(
@@ -665,29 +666,32 @@ impl FlowJs {
     pub(super) fn possible_concrete_types_for_optional_chain_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_optional_chain(cx, env, reason, t)
+        helpers::possible_concrete_types_for_optional_chain(cx, env, trace, reason, t)
     }
 
     pub fn possible_concrete_types_for_inspection_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_inspection(cx, env, reason, t)
+        helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
     }
 
     pub fn possible_concrete_types_for_walk_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
         markers: Arc<BTreeSet<SubstName>>,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_walk(cx, env, reason, t, markers)
+        helpers::possible_concrete_types_for_walk(cx, env, trace, reason, t, markers)
     }
 
     pub fn possible_concrete_types_for_enum_exhaustive_check_with_env<'cx>(
@@ -696,7 +700,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_enum_exhaustive_check(cx, env, reason, t)
+        helpers::possible_concrete_types_for_enum_exhaustive_check(cx, env, None, reason, t)
     }
 
     pub fn possible_concrete_types_for_operators_checking_with_env<'cx>(
@@ -705,7 +709,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_operators_checking(cx, env, reason, t)
+        helpers::possible_concrete_types_for_operators_checking(cx, env, None, reason, t)
     }
 
     pub fn possible_concrete_types_for_object_assign<'cx>(
@@ -714,7 +718,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_object_assign(cx, env, reason, t)
+        helpers::possible_concrete_types_for_object_assign(cx, env, None, reason, t)
     }
 
     fn possible_concrete_types_for_destructuring_with_env<'cx>(
@@ -723,17 +727,18 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_destructuring(cx, env, reason, t)
+        helpers::possible_concrete_types_for_destructuring(cx, env, None, reason, t)
     }
 
     pub(super) fn possible_concrete_types_for_default_props_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
         keep_opaque: bool,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_default_props(cx, env, reason, t, keep_opaque)
+        helpers::possible_concrete_types_for_default_props(cx, env, trace, reason, t, keep_opaque)
     }
 
     fn possible_concrete_types_for_computed_object_keys_with_env<'cx>(
@@ -742,7 +747,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_computed_object_keys(cx, env, reason, t)
+        helpers::possible_concrete_types_for_computed_object_keys(cx, env, None, reason, t)
     }
 
     pub(crate) fn reposition_for_flow<'cx>(
@@ -1071,6 +1076,7 @@ impl FlowJs {
             predicate_concretizer_variant,
             cx,
             env,
+            None,
             reason,
             t,
         )
@@ -1082,7 +1088,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_sentinel_prop_test(cx, env, reason, t)
+        helpers::possible_concrete_types_for_sentinel_prop_test(cx, env, None, reason, t)
     }
 
     fn singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports_with_env<'cx>(
@@ -1092,7 +1098,7 @@ impl FlowJs {
         t: &Type,
     ) -> Result<Type, FlowJsException> {
         helpers::singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports(
-            cx, env, reason, t,
+            cx, env, None, reason, t,
         )
     }
 
@@ -1102,7 +1108,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concretize_type_for_imports_exports(cx, env, reason, t)
+        helpers::singleton_concretize_type_for_imports_exports(cx, env, None, reason, t)
     }
 
     fn possible_concrete_types_for_imports_exports_with_env<'cx>(
@@ -1111,7 +1117,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_imports_exports(cx, env, reason, t)
+        helpers::possible_concrete_types_for_imports_exports(cx, env, None, reason, t)
     }
 
     pub fn singleton_concrete_type_for_inspection_with_env<'cx>(
@@ -1120,7 +1126,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_inspection(cx, env, reason, t)
+        helpers::singleton_concrete_type_for_inspection(cx, env, None, reason, t)
     }
 
     pub fn singleton_concrete_type_for_type_cast<'cx>(
@@ -1129,7 +1135,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_type_cast(cx, env, reason, t)
+        helpers::singleton_concrete_type_for_type_cast(cx, env, None, reason, t)
     }
 
     fn all_possible_concrete_types_with_env<'cx>(
@@ -1138,7 +1144,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::all_possible_concrete_types(cx, env, reason, t)
+        helpers::all_possible_concrete_types(cx, env, None, reason, t)
     }
 
     fn possible_concrete_types_for_unused_promise_check_with_env<'cx>(
@@ -1147,7 +1153,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_unused_promise_check(cx, env, reason, t)
+        helpers::possible_concrete_types_for_unused_promise_check(cx, env, None, reason, t)
     }
 
     fn singleton_concrete_type_for_match_arg_with_env<'cx>(
@@ -1157,7 +1163,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_match_arg(cx, env, keep_bounded, reason, t)
+        helpers::singleton_concrete_type_for_match_arg(cx, env, None, keep_bounded, reason, t)
     }
 
     pub fn possible_concrete_types_for_match_arg_with_env<'cx>(
@@ -1172,6 +1178,7 @@ impl FlowJs {
         helpers::possible_concrete_types_for_match_arg(
             cx,
             env,
+            None,
             unions,
             keep_bounded,
             intersections,
@@ -1285,6 +1292,7 @@ impl FlowJs {
         Self::get_builtin_react_typeapp_with_env(
             cx,
             &FlowJsEnv::entry(),
+            None,
             reason,
             use_desc,
             purpose,
@@ -1305,7 +1313,13 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        Self::possible_concrete_types_for_inspection_with_env(cx, &FlowJsEnv::entry(), reason, t)
+        Self::possible_concrete_types_for_inspection_with_env(
+            cx,
+            &FlowJsEnv::entry(),
+            None,
+            reason,
+            t,
+        )
     }
 
     /// The bound of the type parameter `name`, named at `name_loc`, of an `infer` type whose bound

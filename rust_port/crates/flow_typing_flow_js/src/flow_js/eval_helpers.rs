@@ -1071,7 +1071,7 @@ fn eval_destructor_inner<'cx>(
     if let Destructor::NormalizeIntersection { check_exact } = d {
         let normalized =
             match Normalizer::new(env, reason).normalize(cx, t, |cx, member_reason, member| {
-                possible_concrete_types_for_inspection(cx, env, member_reason, member)
+                possible_concrete_types_for_inspection(cx, env, Some(trace), member_reason, member)
             })? {
                 Normalization::Normalized(normalized) => normalized,
                 Normalization::InvalidExact(normalized, invalid) => {
@@ -1226,7 +1226,9 @@ fn eval_destructor_inner<'cx>(
             if c.distributive_tparam_name.is_some()
                 && matches!(g.bound.deref(), TypeInner::EvalT { .. }) =>
         {
-            match possible_concrete_types_for_inspection(cx, env, reason, &g.bound)?.as_slice() {
+            match possible_concrete_types_for_inspection(cx, env, Some(trace), reason, &g.bound)?
+                .as_slice()
+            {
                 members @ [_, _, ..] => Type::new(TypeInner::GenericT(Box::new(GenericTData {
                     reason: g.reason.dupe(),
                     bound: type_util::union_of_ts(
@@ -1878,7 +1880,9 @@ fn eval_destructor_inner<'cx>(
                     rec_flow(cx, env, trace, (t, &u))
                 }
                 Destructor::EnumType => {
-                    for concrete_t in possible_concrete_types_for_enum_type(cx, env, reason, t)? {
+                    for concrete_t in
+                        possible_concrete_types_for_enum_type(cx, env, Some(trace), reason, t)?
+                    {
                         match concrete_t.deref() {
                             TypeInner::DefT(enum_reason, def_t)
                                 if let DefTInner::EnumValueT(enum_info) = def_t.deref() =>
@@ -1925,7 +1929,7 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
         ))
     } else {
         let result = crate::tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
-        let t = singleton_concrete_type_for_inspection(cx, env, reason, &result)?;
+        let t = singleton_concrete_type_for_inspection(cx, env, Some(trace), reason, &result)?;
         Ok(match t.deref() {
             TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
                 constraint::Constraints::FullyResolved(s) => {

@@ -1096,6 +1096,7 @@ fn propagate_dro<'cx>(cx: &mut Context<'cx>, elem: Type, arrtype: &ArrType) -> T
 pub(super) fn build_tuple_from_items<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
     use_op: &UseOp,
     reason_op: &Reason,
     items: Vec<SpreadTupleItem>,
@@ -1169,8 +1170,14 @@ pub(super) fn build_tuple_from_items<'cx>(
         };
         let expanded = match bound {
             Some(bound) => {
-                match possible_concrete_types_for_inspection(cx, env, reason_of_t(&bound), &bound)?
-                    .as_slice()
+                match possible_concrete_types_for_inspection(
+                    cx,
+                    env,
+                    trace,
+                    reason_of_t(&bound),
+                    &bound,
+                )?
+                .as_slice()
                 {
                     [TypeInner::DefT(_, deref!(DefTInner::ArrT(arrtype)))] => {
                         let tuple_parts = match arrtype.as_ref() {
@@ -1502,6 +1509,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
     fn generic_tuple_type<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         use_op: &UseOp,
         reason_op: &Reason,
         resolved: &flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,
@@ -1556,7 +1564,16 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 }),
             })
             .collect();
-        build_tuple_from_items(cx, env, use_op, reason_op, items, strictness_kind, literal)
+        build_tuple_from_items(
+            cx,
+            env,
+            trace,
+            use_op,
+            reason_op,
+            items,
+            strictness_kind,
+            literal,
+        )
     }
 
     fn finish_array<'cx>(
@@ -1618,6 +1635,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 generic_tuple_type(
                     cx,
                     env,
+                    trace,
                     &use_op,
                     reason_op,
                     resolved,
@@ -2025,6 +2043,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                 generic_tuple_type(
                     cx,
                     env,
+                    trace,
                     &use_op,
                     reason_op,
                     &items,
@@ -2333,7 +2352,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         let def_reason = &ft.def_reason;
         let (parlist, rest_param) =
             subtyping_kit::subtyping_params(cx, &ft.params, ft.rest_param.as_ref(), |cx, t| {
-                possible_concrete_types_for_inspection(cx, env, reason_of_t(t), t)
+                possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(t), t)
             })?;
         // A rest parameter whose spread stays generic, or of a type still to be inferred, receives
         // the generalized tuple type of the arguments after the other parameters when they spread
@@ -2342,8 +2361,13 @@ pub(super) fn finish_resolve_spread_list<'cx>(
         // Flatten leading fixed-length tuple spreads so a spread covering positional parameters
         // (e.g. `f(...[a], ...rest, z)`) still feeds `parlist` and leaves the rest intact.
         if let Some(FunRestParam(_, _, rest_t)) = &rest_param
-            && let rest_t_concrete =
-                possible_concrete_types_for_inspection(cx, env, reason_of_t(rest_t), rest_t)?
+            && let rest_t_concrete = possible_concrete_types_for_inspection(
+                cx,
+                env,
+                Some(trace),
+                reason_of_t(rest_t),
+                rest_t,
+            )?
             && let has_generic_tuple_rest = rest_t_concrete.iter().any(is_generic_tuple_type)
             && match rest_t_concrete.as_slice() {
                 [] => true,
@@ -2444,6 +2468,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     generic_tuple_type(
                         cx,
                         env,
+                        Some(trace),
                         &use_op,
                         reason_op,
                         &rest,

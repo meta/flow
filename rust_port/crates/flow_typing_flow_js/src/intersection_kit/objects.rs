@@ -30,6 +30,7 @@ use flow_typing_flow_common::obj_type;
 use flow_typing_generics::spread_empty;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Flags;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstTypeInner;
@@ -466,6 +467,7 @@ type InstanceKey = (
 /// intersection members (objects, interfaces, classes, functions, and class constructors).
 struct ApparentCollector<'a> {
     env: &'a flow_typing_flow_js_env::FlowJsEnv,
+    trace: Option<DepthTrace>,
     target_class_id: Option<&'a ALocId>,
     allow_class_members: bool,
     seen_instances: BTreeSet<InstanceKey>,
@@ -496,6 +498,7 @@ impl<'a> ApparentCollector<'a> {
             for concrete in FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 self.env,
+                self.trace,
                 reason_of_t(&cur),
                 &cur,
             )? {
@@ -522,10 +525,12 @@ impl<'a> ApparentCollector<'a> {
         cx: &mut Context<'cx>,
         this: &Type,
     ) -> Result<bool, FlowJsException> {
+        let trace = self.trace;
         let concretize = |cx: &mut Context<'_>, ty: &Type| {
             FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 self.env,
+                trace,
                 reason_of_t(ty),
                 ty,
             )
@@ -693,6 +698,7 @@ impl<'a> ApparentCollector<'a> {
                     let concrete_supers = FlowJs::possible_concrete_types_for_inspection_with_env(
                         cx,
                         self.env,
+                        self.trace,
                         reason_of_t(&instance.super_),
                         &instance.super_,
                     )?;
@@ -713,6 +719,7 @@ impl<'a> ApparentCollector<'a> {
                     let concrete_statics = FlowJs::possible_concrete_types_for_inspection_with_env(
                         cx,
                         self.env,
+                        self.trace,
                         reason_of_t(statics),
                         statics,
                     )?;
@@ -728,6 +735,7 @@ impl<'a> ApparentCollector<'a> {
                         FlowJs::possible_concrete_types_for_inspection_with_env(
                             cx,
                             self.env,
+                            self.trace,
                             reason_of_t(ty),
                             ty,
                         )
@@ -754,6 +762,7 @@ impl<'a> ApparentCollector<'a> {
                             FlowJs::possible_concrete_types_for_inspection_with_env(
                                 cx,
                                 self.env,
+                                self.trace,
                                 reason_of_t(statics),
                                 statics,
                             )?;
@@ -769,6 +778,7 @@ impl<'a> ApparentCollector<'a> {
                             FlowJs::possible_concrete_types_for_inspection_with_env(
                                 cx,
                                 self.env,
+                                self.trace,
                                 reason_of_t(ty),
                                 ty,
                             )
@@ -797,6 +807,7 @@ impl<'a> ApparentCollector<'a> {
                     let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
                         cx,
                         self.env,
+                        self.trace,
                         reason_of_t(member),
                         member,
                     )?;
@@ -822,6 +833,7 @@ impl<'a> ApparentCollector<'a> {
 pub(super) fn normalize_apparent<'cx>(
     cx: &mut Context<'cx>,
     normalizer: &Normalizer<'_>,
+    trace: Option<DepthTrace>,
     members: &[Type],
     target_class_id: Option<&ALocId>,
     allow_class_members: bool,
@@ -829,6 +841,7 @@ pub(super) fn normalize_apparent<'cx>(
 ) -> Result<Option<Type>, FlowJsException> {
     let mut collector = ApparentCollector {
         env: normalizer.env,
+        trace,
         target_class_id,
         allow_class_members,
         seen_instances: BTreeSet::new(),

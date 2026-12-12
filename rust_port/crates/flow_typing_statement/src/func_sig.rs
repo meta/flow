@@ -998,6 +998,7 @@ pub fn annotated_generator_targs(
         flow_js_utils::flow_js_result_to_job_error(implicit_instantiation::bounds_of_subtyping(
             cx,
             env,
+            None,
             reason,
             3,
             |cx, markers| {

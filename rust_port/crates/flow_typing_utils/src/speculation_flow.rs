@@ -112,7 +112,8 @@ pub fn resolved_lower_flow_unsafe<'cx>(
     r: &Reason,
     (l, u): (&Type, &UseT<Cx>),
 ) -> Result<(), FlowJsException> {
-    let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, l)?;
+    let concrete_types =
+        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, l)?;
     match concrete_types.as_slice() {
         [] => Ok(()),
         [l] => Ok(flow_typing_flow_js::flow_js::flow_with_env(

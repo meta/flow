@@ -46,6 +46,7 @@ use flow_typing_flow_js_env::type_app_expansion::Bound;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::InstanceKind;
@@ -139,6 +140,7 @@ impl<'a> Normalizer<'a> {
     pub fn normalize_apparent_for_subtyping<'cx>(
         &self,
         cx: &mut Context<'cx>,
+        trace: Option<DepthTrace>,
         t: &Type,
         target: &Type,
     ) -> Result<Option<Type>, FlowJsException> {
@@ -190,6 +192,7 @@ impl<'a> Normalizer<'a> {
             let concrete = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 self.env,
+                trace,
                 self.reason,
                 &member,
             )?;
@@ -299,6 +302,7 @@ impl<'a> Normalizer<'a> {
             _ => objects::normalize_apparent(
                 cx,
                 self,
+                trace,
                 &apparent_members,
                 target_class_id,
                 allow_class_members,
