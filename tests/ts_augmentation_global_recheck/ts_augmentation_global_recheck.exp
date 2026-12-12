@@ -1,0 +1,321 @@
+=== 1. Initial check ===
+No errors!
+
+=== 2. Transitive dep edit (trans2 -> trans1 barrel -> dep -> aug -> consumer + inline import) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:27
+
+Cannot assign `myWin.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:27
+   11| export const s1: string = myWin.mid.leaf;
+                                 ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:18
+   11| export const s1: string = myWin.mid.leaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:12:27
+
+Cannot assign `myWin.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:12:27
+   12| export const s2: string = myWin.inlineLeaf;
+                                 ^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:16:17
+   16|     inlineLeaf: import('./trans2').Leaf;
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:12:18
+   12| export const s2: string = myWin.inlineLeaf;
+                        ^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 3. Revert trans2.ts ===
+No errors!
+
+=== 4. Direct dep edit while consumer also depends on dep via unchanged other.ts ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:27
+
+Cannot assign `myWin.mid.leaf` to `s1` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:27
+   11| export const s1: string = myWin.mid.leaf;
+                                 ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: boolean};
+                                ^^^^^^^ [1]
+   consumer.ts:11:18
+   11| export const s1: string = myWin.mid.leaf;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 5. Revert dep.ts ===
+No errors!
+
+=== 6. Cyclic transitive dep edit (cyc_a <-> cyc_b -> aug -> consumer) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:27
+
+Cannot assign `myWin.cyc.a.val` to `s3` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:13:27
+   13| export const s3: string = myWin.cyc.a.val;
+                                 ^^^^^^^^^^^^^^^
+
+References:
+   cyc_a.ts:2:26
+    2| export type CycA = {val: number; next?: CycB};
+                                ^^^^^^ [1]
+   consumer.ts:13:18
+   13| export const s3: string = myWin.cyc.a.val;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 7. Revert cyc_a.ts ===
+No errors!
+
+=== 8. External .d.ts dependency edit under incremental_dts=true ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:27
+
+Cannot assign `myWin.dtsTag` to `s4` because `DtsTag` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:14:27
+   14| export const s4: string = myWin.dtsTag;
+                                 ^^^^^^^^^^^^
+
+References:
+   aug.ts:18:13
+   18|     dtsTag: DtsTag;
+                   ^^^^^^ [1]
+   consumer.ts:14:18
+   14| export const s4: string = myWin.dtsTag;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 9. Revert dep_dts.d.ts ===
+No errors!
+
+=== 10. Edit aug.ts directly (reinit) ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:1:28
+
+Cannot assign `myWin.addedProp` to `bad` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:1:28
+    1| export const bad: number = myWin.addedProp;
+                                  ^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:14:16
+   14|     addedProp: boolean;
+                      ^^^^^^^ [1]
+   consumer.ts:1:19
+    1| export const bad: number = myWin.addedProp;
+                         ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 11. Unsaved check-contents adding declare global matches on-disk checking ===
+Error ----------------------------------------------------------------------------------------------------- other.ts:3:3
+
+Cannot use variable declaration statements within `declare global`. The statement will be ignored. [unsupported-syntax]
+
+   3|   const bad: string = 1;
+        ^^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 1 error
+
+=== 12. Lazy mode: focus consumer, then transitive dep edit + check-contents ===
+No errors!
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:27
+
+Cannot assign `myWin.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:27
+   11| export const s1: string = myWin.mid.leaf;
+                                 ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:18
+   11| export const s1: string = myWin.mid.leaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:12:27
+
+Cannot assign `myWin.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:12:27
+   12| export const s2: string = myWin.inlineLeaf;
+                                 ^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:9:17
+    9|     inlineLeaf: import('./trans2').Leaf;
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:12:18
+   12| export const s2: string = myWin.inlineLeaf;
+                        ^^^^^^ [2]
+
+
+
+Found 2 errors
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:27
+
+Cannot assign `myWin.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:27
+   11| export const s1: string = myWin.mid.leaf;
+                                 ^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:18
+   11| export const s1: string = myWin.mid.leaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:12:27
+
+Cannot assign `myWin.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:12:27
+   12| export const s2: string = myWin.inlineLeaf;
+                                 ^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:9:17
+    9|     inlineLeaf: import('./trans2').Leaf;
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:12:18
+   12| export const s2: string = myWin.inlineLeaf;
+                        ^^^^^^ [2]
+
+
+
+Found 2 errors
+dep.ts:2:20,2:23
+
+=== 13. Partial reinit when lib/globals.d.ts changes and aug.ts is deleted ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:33
+
+Cannot get `myWin.mid` because property `mid` is missing in `MyWin` [1]. [prop-missing]
+
+   consumer.ts:11:33
+   11| export const s1: string = myWin.mid.leaf;
+                                       ^^^
+
+References:
+   lib/globals.d.ts:5:22
+    5| declare const myWin: MyWin;
+                            ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:12:33
+
+Cannot get `myWin.inlineLeaf` because property `inlineLeaf` is missing in `MyWin` [1]. [prop-missing]
+
+   consumer.ts:12:33
+   12| export const s2: string = myWin.inlineLeaf;
+                                       ^^^^^^^^^^
+
+References:
+   lib/globals.d.ts:5:22
+    5| declare const myWin: MyWin;
+                            ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:33
+
+Cannot get `myWin.cyc` because property `cyc` is missing in `MyWin` [1]. [prop-missing]
+
+   consumer.ts:13:33
+   13| export const s3: string = myWin.cyc.a.val;
+                                       ^^^
+
+References:
+   lib/globals.d.ts:5:22
+    5| declare const myWin: MyWin;
+                            ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:33
+
+Cannot get `myWin.dtsTag` because property `dtsTag` is missing in `MyWin` [1]. [prop-missing]
+
+   consumer.ts:14:33
+   14| export const s4: string = myWin.dtsTag;
+                                       ^^^^^^
+
+References:
+   lib/globals.d.ts:5:22
+    5| declare const myWin: MyWin;
+                            ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:15:33
+
+Cannot get `myWin.customEvent` because property `customEvent` is missing in `MyWin` [1]. [prop-missing]
+
+   consumer.ts:15:33
+   15| export const ev: number = myWin.customEvent.customProp;
+                                       ^^^^^^^^^^^
+
+References:
+   lib/globals.d.ts:5:22
+    5| declare const myWin: MyWin;
+                            ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:16:27
+
+Cannot resolve name `GlobalNumEnum`. [cannot-resolve-name]
+
+   16| export const en: number = GlobalNumEnum.A;
+                                 ^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+
+Cannot call `myWin.unannotatedMethod` because property `unannotatedMethod` is missing in `MyWin` [1]. [prop-missing]
+
+   consumer.ts:17:33
+   17| export const um: number = myWin.unannotatedMethod();
+                                       ^^^^^^^^^^^^^^^^^
+
+References:
+   lib/globals.d.ts:5:22
+    5| declare const myWin: MyWin;
+                            ^^^^^ [1]
+
+
+
+Found 7 errors

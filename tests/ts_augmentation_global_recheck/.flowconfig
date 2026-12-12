@@ -1,0 +1,11 @@
+[libs]
+lib/
+
+[options]
+all=true
+experimental.typescript_library_definition_support=true
+experimental.ts_augmentation_support=declare-global-only
+experimental.incremental_dts=true
+module.file_ext=.js
+module.file_ext=.ts
+module.file_ext=.d.ts
