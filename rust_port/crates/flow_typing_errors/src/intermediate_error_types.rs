@@ -2632,6 +2632,10 @@ pub enum Message<L: Dupe> {
     MessagePackageBoundaryImport(FlowSmolStr),
 
     MessageParseError(ParseError),
+    MessageTsDiagnostic {
+        code: i32,
+        message: FlowSmolStr,
+    },
     MessagePlatformSpecificImplementationModuleLookupFailed(FlowSmolStr),
 
     MessagePropExtraAgainstExactObject(Box<MessagePropExtraAgainstExactObjectData<L>>),

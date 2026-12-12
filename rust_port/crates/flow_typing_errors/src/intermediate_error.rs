@@ -11442,6 +11442,9 @@ where
                 friendly::Message(features)
             }
             MessageParseError(parse_error) => friendly::message_of_string(&parse_error.to_string()),
+            MessageTsDiagnostic { code, message } => {
+                friendly::message_of_string(&format!("TS{code}: {message}"))
+            }
             MessagePackageBoundaryImport(boundary) => friendly::Message(vec![
                 text("The import crosses the "),
                 text(boundary),

@@ -216,6 +216,7 @@ pub enum ErrorCode {
     ReservedKeyword,
     UnrecognizedAssertionCall,
     UmdGlobalValueAccess,
+    TsError,
 }
 
 pub fn code_of_lint(lint_kind: &LintKind) -> ErrorCode {
@@ -473,6 +474,7 @@ impl ErrorCode {
             ReservedKeyword => "reserved-keyword",
             UnrecognizedAssertionCall => "unrecognized-assertion-call",
             UmdGlobalValueAccess => "umd-global-value-access",
+            TsError => "ts-error",
         }
     }
 }

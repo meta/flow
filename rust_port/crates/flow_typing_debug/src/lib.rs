@@ -4804,6 +4804,15 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 kind_str,
             )
         }
+        ErrorMessage::ETsDiagnostic(box_data) => {
+            let (loc, code, msg) = box_data.as_ref();
+            format!(
+                "ETsDiagnostic ({}, TS{}: {})",
+                string_of_aloc(None, loc),
+                code,
+                msg,
+            )
+        }
     }
 }
 

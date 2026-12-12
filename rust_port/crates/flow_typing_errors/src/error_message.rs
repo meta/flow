@@ -3894,6 +3894,8 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     EParseError(Box<(L, ParseError)>),
 
+    ETsDiagnostic(Box<(L, i32, FlowSmolStr)>),
+
     EDocblockError(Box<(L, DocblockError)>),
 
     EAmbiguousObjectType(L),
@@ -6333,6 +6335,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             })),
 
             EParseError(deref!((loc, p))) => EParseError(Box::new((f(loc), p))),
+            ETsDiagnostic(deref!((loc, code, msg))) => ETsDiagnostic(Box::new((f(loc), code, msg))),
             EDocblockError(deref!((loc, e))) => EDocblockError(Box::new((f(loc), e))),
             EAmbiguousObjectType(loc) => EAmbiguousObjectType(f(loc)),
             EUntypedTypeImport(deref!((loc, s))) => EUntypedTypeImport(Box::new((f(loc), s))),
@@ -9819,6 +9822,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             | Self::EInvalidComponentRestParam(loc)
             | Self::EAmbiguousObjectType(loc)
             | Self::EParseError(deref!((loc, _)))
+            | Self::ETsDiagnostic(deref!((loc, _, _)))
             | Self::EInvalidLHSInAssignment(loc)
             | Self::EUnreachable(loc)
             | Self::ECannotDelete(deref!(ECannotDeleteData { loc, .. }))
@@ -13024,6 +13028,10 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 Normal(Message::MessageParseError(parse_error))
             }
 
+            ErrorMessage::ETsDiagnostic(deref!((_, code, message))) => {
+                Normal(Message::MessageTsDiagnostic { code, message })
+            }
+
             ErrorMessage::EDocblockError(deref!((_, err))) => {
                 Normal(Message::MessageDocblockError(err))
             }
@@ -14165,6 +14173,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => Some(InvalidComputedProp),
             ErrorMessage::EOnlyDefaultExport(deref!((_, _, _))) => Some(MissingExport),
             ErrorMessage::EParseError(deref!((_, _))) => None,
+            ErrorMessage::ETsDiagnostic(deref!((_, _, _))) => Some(TsError),
             ErrorMessage::EPolarityMismatch(deref!(EPolarityMismatchData { .. })) => {
                 Some(IncompatibleVariance)
             }
