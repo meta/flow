@@ -36,10 +36,23 @@ import type {
   plainArr as Array<NumStr>; // ERROR: missing indexers
   arr as Array<{a: number}>; // ERROR: missing indexers
 
-  // Single-indexer unification unchanged
+  // Single-indexer unification unchanged (and numeric prop matches single [number] indexer)
   declare const singleArr: Array<{[key: string]: number}>;
   singleArr as Array<{[key: string]: number}>; // OK
   singleArr as Array<{[key: string]: string}>; // ERROR: number vs string
+  declare const singleNumArr: Array<{0: number, [index: number]: number}>;
+  singleNumArr as Array<{[index: number]: number}>; // OK
+  declare const singleNumBadArr: Array<{0: string, [index: number]: number}>;
+  singleNumBadArr as Array<{[index: number]: number}>; // ERROR: string vs number
+
+  // Numeric prop keys also unify against template-literal and string-mapping indexers
+  declare const singleTplArr: Array<{0: number, [k: `0${string}`]: number}>;
+  singleTplArr as Array<{[k: `0${string}`]: number}>; // OK
+  declare const singleNumTplArr: Array<{0: number, [k: `${number}`]: number}>;
+  singleNumTplArr as Array<{[k: `${number}`]: number}>; // OK
+  type UpperStr = Uppercase<string>;
+  declare const singleUpperArr: Array<{readonly 0: number, readonly [k: UpperStr]: number}>;
+  singleUpperArr as Array<{readonly [k: UpperStr]: number}>; // OK
 }
 
 // Direct UnifyT with an unresolved tvar (triggers __unify_inner in unification_helpers.rs)

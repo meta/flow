@@ -2162,14 +2162,8 @@ impl DictsSubtypingContext<'_> {
             .as_ref()
             .map(|(lo, uo)| (lo, uo));
 
-        let check_key = |cx: &mut Context<'cx>,
-                         lk: &Type,
-                         lpolarity: Polarity,
-                         uk: &Type,
-                         upolarity: Polarity,
-                         report_polarity: bool|
-         -> Result<(), FlowJsException> {
-            let use_op_k = VirtualUseOp::frame(
+        let mk_key_use_op = || {
+            VirtualUseOp::frame(
                 VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(IndexerKeyCompatibilityData {
                     lower: lreason.dupe(),
                     upper: ureason.dupe(),
@@ -2177,7 +2171,17 @@ impl DictsSubtypingContext<'_> {
                     upper_t: flow_js_utils::type_or_type_desc_for_error(u),
                 })),
                 use_op.dupe(),
-            );
+            )
+        };
+
+        let check_key = |cx: &mut Context<'cx>,
+                         lk: &Type,
+                         lpolarity: Polarity,
+                         uk: &Type,
+                         upolarity: Polarity,
+                         report_polarity: bool|
+         -> Result<(), FlowJsException> {
+            let use_op_k = mk_key_use_op();
             if lit {
                 FlowJs::rec_flow_t_with_env(cx, env, trace, use_op_k, lk, uk)?;
             } else {
@@ -2298,38 +2302,42 @@ impl DictsSubtypingContext<'_> {
             return Ok(());
         }
 
+        let key_sub = |cx: &mut Context<'cx>, a: &Type, b: &Type| {
+            flow_js_utils::indexer_key_subtype(a, b, |x, y| {
+                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, x, y)
+            })
+        };
+        let is_any_key = |cx: &mut Context<'cx>, k: &Type| {
+            flow_js_utils::is_any_indexer_key(k, |x, y| {
+                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, x, y)
+            })
+        };
+        let keys_overlap = |cx: &mut Context<'cx>, a: &Type, b: &Type| {
+            flow_js_utils::indexer_keys_overlap(a, b, |x, y| {
+                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, x, y)
+            })
+        };
+        let combined_polarity = |dicts: &[DictType]| {
+            if dicts.iter().all(|d| d.dict_polarity == Polarity::Positive) {
+                Polarity::Positive
+            } else if dicts.iter().all(|d| d.dict_polarity == Polarity::Negative) {
+                Polarity::Negative
+            } else {
+                Polarity::Neutral
+            }
+        };
+
         for (u_idx, ud) in udicts.iter().enumerate() {
             // An `any`-keyed upper indexer covers lower indexers not shadowed by a more specific
             // non-`any` upper indexer in `udicts`.
-            if flow_js_utils::is_any_indexer_key(&ud.key, |a, b| {
-                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-            })? {
+            if is_any_key(cx, &ud.key)? {
                 for ld in ldicts {
-                    let ld_is_any = flow_js_utils::is_any_indexer_key(&ld.key, |a, b| {
-                        FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                    })?;
                     let mut shadowed = false;
-                    if !ld_is_any {
+                    if !is_any_key(cx, &ld.key)? {
                         for (other_idx, other_ud) in udicts.iter().enumerate() {
-                            if other_idx == u_idx {
-                                continue;
-                            }
-                            let other_is_any =
-                                flow_js_utils::is_any_indexer_key(&other_ud.key, |a, b| {
-                                    FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                                        cx, env, a, b,
-                                    )
-                                })?;
-                            if !other_is_any
-                                && flow_js_utils::indexer_key_subtype(
-                                    &ld.key,
-                                    &other_ud.key,
-                                    |a, b| {
-                                        FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                                            cx, env, a, b,
-                                        )
-                                    },
-                                )?
+                            if other_idx != u_idx
+                                && !is_any_key(cx, &other_ud.key)?
+                                && key_sub(cx, &ld.key, &other_ud.key)?
                             {
                                 shadowed = true;
                                 break;
@@ -2347,21 +2355,12 @@ impl DictsSubtypingContext<'_> {
             let mut sub_dicts = Vec::new();
             let mut ordinary_sub_dicts = Vec::new();
             for ld in ldicts {
-                let covers = flow_js_utils::indexer_key_subtype(&ud.key, &ld.key, |a, b| {
-                    FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                })?;
-                if covers {
+                if key_sub(cx, &ud.key, &ld.key)? {
                     covering.push(ld);
                 } else {
-                    let is_sub_indexer =
-                        flow_js_utils::indexer_key_subtype(&ld.key, &ud.key, |a, b| {
-                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                        })?;
-                    if is_sub_indexer {
+                    if key_sub(cx, &ld.key, &ud.key)? {
                         sub_dicts.push(ld);
-                    } else if flow_js_utils::indexer_keys_overlap(&ld.key, &ud.key, |a, b| {
-                        FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                    })? {
+                    } else if keys_overlap(cx, &ld.key, &ud.key)? {
                         partially_overlapping.push(ld);
                     }
                     if FlowJs::speculative_subtyping_succeeds_with_flow_errors(
@@ -2377,25 +2376,10 @@ impl DictsSubtypingContext<'_> {
             for &ld in &sub_dicts {
                 let mut shadowed = false;
                 for (other_idx, other_ud) in udicts.iter().enumerate() {
-                    if other_idx == u_idx {
-                        continue;
-                    }
-                    let other_strictly_more_specific =
-                        flow_js_utils::indexer_key_subtype(&other_ud.key, &ud.key, |a, b| {
-                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                        })? && !flow_js_utils::indexer_key_subtype(
-                            &ud.key,
-                            &other_ud.key,
-                            |a, b| {
-                                FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                                    cx, env, a, b,
-                                )
-                            },
-                        )?;
-                    if other_strictly_more_specific
-                        && flow_js_utils::indexer_key_subtype(&ld.key, &other_ud.key, |a, b| {
-                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                        })?
+                    if other_idx != u_idx
+                        && key_sub(cx, &other_ud.key, &ud.key)?
+                        && !key_sub(cx, &ud.key, &other_ud.key)?
+                        && key_sub(cx, &ld.key, &other_ud.key)?
                     {
                         shadowed = true;
                         break;
@@ -2412,19 +2396,10 @@ impl DictsSubtypingContext<'_> {
                 let mut unshadowed_overlap = false;
                 if let UnionT(_, rep) = ld.key.deref() {
                     for m in rep.members_iter() {
-                        if flow_js_utils::indexer_keys_overlap(m, &ud.key, |a, b| {
-                            FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                        })? {
+                        if keys_overlap(cx, m, &ud.key)? {
                             let mut covered_by_other = false;
                             for (other_idx, other_ud) in udicts.iter().enumerate() {
-                                if other_idx == u_idx {
-                                    continue;
-                                }
-                                if flow_js_utils::indexer_key_subtype(m, &other_ud.key, |a, b| {
-                                    FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                                        cx, env, a, b,
-                                    )
-                                })? {
+                                if other_idx != u_idx && key_sub(cx, m, &other_ud.key)? {
                                     covered_by_other = true;
                                     break;
                                 }
@@ -2472,9 +2447,7 @@ impl DictsSubtypingContext<'_> {
                     .map(|d| d.key.dupe())
                     .collect();
                 let overlap_union = type_util::union_of_ts(lreason.dupe(), overlap_keys, None);
-                flow_js_utils::indexer_key_subtype(&ud.key, &overlap_union, |a, b| {
-                    FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                })?
+                key_sub(cx, &ud.key, &overlap_union)?
             } {
                 for ld in unshadowed_sub_dicts.into_iter().chain(unshadowed_partial) {
                     check_value(cx, ld, ud)?;
@@ -2492,29 +2465,19 @@ impl DictsSubtypingContext<'_> {
                 }
             } else {
                 let all_lkeys = flow_js_utils::union_of_dict_keys(lreason.dupe(), ldicts);
-                let lpolarity = if ldicts.iter().all(|d| d.dict_polarity == Polarity::Positive) {
-                    Polarity::Positive
-                } else if ldicts.iter().all(|d| d.dict_polarity == Polarity::Negative) {
-                    Polarity::Negative
-                } else {
-                    Polarity::Neutral
-                };
+                let lpolarity = combined_polarity(ldicts);
                 if !self.allow_flow_covariant_sub_dicts {
                     // In TypeScript strictness, `rec_flow_p_inner` checks keys covariantly, which
                     // would vacuously accept `{[k: `a${string}`]: T, [k: number]: T} <: {[string]: U}`
                     // without requiring `string` to be covered. Flow `ud.key ~> all_lkeys` directly.
-                    let use_op_k = VirtualUseOp::frame(
-                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                            IndexerKeyCompatibilityData {
-                                lower: lreason.dupe(),
-                                upper: ureason.dupe(),
-                                lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                                upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                            },
-                        )),
-                        use_op.dupe(),
-                    );
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op_k, &ud.key, &all_lkeys)?;
+                    FlowJs::rec_flow_t_with_env(
+                        cx,
+                        env,
+                        trace,
+                        mk_key_use_op(),
+                        &ud.key,
+                        &all_lkeys,
+                    )?;
                 } else {
                     // Only report polarity errors on keys when no `check_value` runs below.
                     check_key(
@@ -2534,29 +2497,16 @@ impl DictsSubtypingContext<'_> {
 
         if self.check_extra_lower_dicts {
             let all_ukeys = flow_js_utils::union_of_dict_keys(ureason.dupe(), udicts);
+            let upolarity = combined_polarity(udicts);
             for ld in ldicts {
                 let mut covered = false;
                 for ud in udicts {
-                    if flow_js_utils::indexer_key_subtype(&ld.key, &ud.key, |a, b| {
-                        FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                    })? {
+                    if key_sub(cx, &ld.key, &ud.key)? {
                         covered = true;
                         break;
                     }
                 }
-                if !covered
-                    && !flow_js_utils::indexer_key_subtype(&ld.key, &all_ukeys, |a, b| {
-                        FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
-                    })?
-                {
-                    let upolarity = if udicts.iter().all(|d| d.dict_polarity == Polarity::Positive)
-                    {
-                        Polarity::Positive
-                    } else if udicts.iter().all(|d| d.dict_polarity == Polarity::Negative) {
-                        Polarity::Negative
-                    } else {
-                        Polarity::Neutral
-                    };
+                if !covered && !key_sub(cx, &ld.key, &all_ukeys)? {
                     check_key(cx, &ld.key, ld.dict_polarity, &all_ukeys, upolarity, true)?;
                 }
             }
@@ -3026,31 +2976,23 @@ fn flow_obj_to_obj<'cx>(
                         },
                         _ => property::property_type(up),
                     };
-                    let subtype_against_indexer =
+                    let subtype_prop_against_upper =
                         |cx: &mut Context<'cx>,
-                         dict: &DictType,
+                         lp_for_idx: &PropertyType,
                          polarity_mismatch_errs: &mut PolMismatchErrs|
                          -> Result<(), FlowJsException> {
-                            let lp_for_idx = PropertyType::OrdinaryField {
-                                type_: dict.value.dupe(),
-                                polarity: dict.dict_polarity,
-                                optional: false,
-                            };
                             if lit {
-                                match (
-                                    property::read_t_of_property_type(&lp_for_idx),
+                                if let (Some(lt), Some(ut)) = (
+                                    property::read_t_of_property_type(lp_for_idx),
                                     property::read_t_of_property_type(&up_for_idx),
                                 ) {
-                                    (Some(lt), Some(ut)) => {
-                                        FlowJs::rec_flow_with_env(
-                                            cx,
-                                            env,
-                                            trace,
-                                            &lt,
-                                            &UseT::new(UseT(mk_use_op(), ut)),
-                                        )?;
-                                    }
-                                    _ => {}
+                                    FlowJs::rec_flow_with_env(
+                                        cx,
+                                        env,
+                                        trace,
+                                        &lt,
+                                        &UseT::new(UseT(mk_use_op(), ut)),
+                                    )?;
                                 }
                             } else {
                                 let l_t =
@@ -3067,12 +3009,24 @@ fn flow_obj_to_obj<'cx>(
                                     strictness_kind,
                                     true,
                                     &mk_propref(),
-                                    &lp_for_idx,
+                                    lp_for_idx,
                                     &up_for_idx,
                                 )?;
                                 polarity_mismatch_errs.extend(additional);
                             }
                             Ok(())
+                        };
+                    let subtype_against_indexer =
+                        |cx: &mut Context<'cx>,
+                         dict: &DictType,
+                         polarity_mismatch_errs: &mut PolMismatchErrs|
+                         -> Result<(), FlowJsException> {
+                            let lp_for_idx = PropertyType::OrdinaryField {
+                                type_: dict.value.dupe(),
+                                polarity: dict.dict_polarity,
+                                optional: false,
+                            };
+                            subtype_prop_against_upper(cx, &lp_for_idx, polarity_mismatch_errs)
                         };
                     let key_type = flow_js_utils::type_of_key_name_with_env(
                         env,
@@ -3163,46 +3117,11 @@ fn flow_obj_to_obj<'cx>(
                                         |t| t,
                                     );
                                 let lp_for_idx = property::property_type(&combined_prop);
-                                if lit {
-                                    match (
-                                        property::read_t_of_property_type(&lp_for_idx),
-                                        property::read_t_of_property_type(&up_for_idx),
-                                    ) {
-                                        (Some(lt), Some(ut)) => {
-                                            FlowJs::rec_flow_with_env(
-                                                cx,
-                                                env,
-                                                trace,
-                                                &lt,
-                                                &UseT::new(UseT(mk_use_op(), ut)),
-                                            )?;
-                                        }
-                                        _ => {}
-                                    }
-                                } else {
-                                    let l_t = Type::new(DefT(
-                                        lreason.dupe(),
-                                        DefT::new(ObjT(l_obj.dupe())),
-                                    ));
-                                    let u_t = Type::new(DefT(
-                                        ureason.dupe(),
-                                        DefT::new(ObjT(u_obj.dupe())),
-                                    ));
-                                    let additional = rec_flow_p_inner(
-                                        cx,
-                                        env,
-                                        Some(trace),
-                                        mk_use_op(),
-                                        None,
-                                        Some((&l_t, &u_t)),
-                                        strictness_kind,
-                                        true,
-                                        &mk_propref(),
-                                        &lp_for_idx,
-                                        &up_for_idx,
-                                    )?;
-                                    polarity_mismatch_errs.extend(additional);
-                                }
+                                subtype_prop_against_upper(
+                                    cx,
+                                    &lp_for_idx,
+                                    &mut polarity_mismatch_errs,
+                                )?;
                             }
                         } else if !is_optional_readonly {
                             let expected =
@@ -6722,7 +6641,10 @@ pub fn rec_sub_t<'cx>(
 
         // Subtyping arm bodies live in template_literal_type; patterns and
         // guards stay here so dispatch order remains visible.
-        (DefT(_, deref!(SingletonStrT { value, .. })), TemplateLiteralT { quasis, types, .. }) => {
+        (
+            DefT(_, deref!(SingletonStrT { value, .. } | NumericStrKeyT(NumberLiteral(_, value)))),
+            TemplateLiteralT { quasis, types, .. },
+        ) => {
             template_literal_type::subtype_str_lit_into_template(
                 Some(&|cx, env: &FlowJsEnv, r, t| FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, r, t)),
                 cx,
@@ -6798,7 +6720,10 @@ pub fn rec_sub_t<'cx>(
         //    concretization yields nothing useful, fall back to the canonical-form
         //    check: the only way a string can satisfy `Kind<arg>` for opaque `arg`
         //    is to (a) already be in canonical form for `kind` and (b) flow to `arg`.
-        (DefT(_, deref!(SingletonStrT { value, .. })), StringMappingT { reason, kind, arg }) => {
+        (
+            DefT(_, deref!(SingletonStrT { value, .. } | NumericStrKeyT(NumberLiteral(_, value)))),
+            StringMappingT { reason, kind, arg },
+        ) => {
             flow_js_utils::update_lit_type_from_annot(cx,env,  l);
             let arg_loc = reason.loc().dupe();
             let ts = FlowJs::possible_concrete_types_for_inspection_with_env(

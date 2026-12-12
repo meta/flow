@@ -4105,6 +4105,35 @@ impl<'e> Walker<'e> {
         })
     }
 
+    fn select_dicts_for_prop<'cx, 'd>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        name: &Name,
+        dicts: &'d [DictType],
+    ) -> Result<(Vec<&'d DictType>, bool), FlowJsException> {
+        let mut matching = Vec::new();
+        let mut unresolved = Vec::new();
+        for d in dicts {
+            if self.mentions(cx, &d.key) {
+                unresolved.push(d);
+            } else if self.key_fits(cx, name, d, true)? {
+                matching.push(d);
+            }
+        }
+        if matching.is_empty() {
+            Ok((unresolved, true))
+        } else if matching.len() > 1 {
+            Ok((
+                flow_js_utils::most_specific_dicts(matching, |a, b| {
+                    self.dict_key_subtype(cx, a, b)
+                })?,
+                false,
+            ))
+        } else {
+            Ok((matching, false))
+        }
+    }
+
     fn walk_props<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
@@ -4261,31 +4290,14 @@ impl<'e> Walker<'e> {
                 // The indexer of `l` against the property, as two fields, as in subtyping, if the
                 // name of the property fits its key: otherwise the key check of subtyping fails.
                 None => {
-                    let specific: Vec<&DictType> = if let [l] = ld {
+                    let (specific, _) = if let [l] = ld {
                         if self.key_fits(cx, name, l, false)? {
-                            vec![l]
+                            (vec![l], false)
                         } else {
-                            vec![]
+                            (vec![], false)
                         }
                     } else {
-                        let mut matching = Vec::new();
-                        let mut unresolved = Vec::new();
-                        for l in ld {
-                            if self.mentions(cx, &l.key) {
-                                unresolved.push(l);
-                            } else if self.key_fits(cx, name, l, true)? {
-                                matching.push(l);
-                            }
-                        }
-                        if matching.is_empty() {
-                            unresolved
-                        } else if matching.len() > 1 {
-                            flow_js_utils::most_specific_dicts(matching, |a, b| {
-                                self.dict_key_subtype(cx, a, b)
-                            })?
-                        } else {
-                            matching
-                        }
+                        self.select_dicts_for_prop(cx, name, ld)?
                     };
                     if !specific.is_empty() {
                         let ufield = field_for_indexer(uprop);
@@ -4313,30 +4325,10 @@ impl<'e> Walker<'e> {
             for (name, lprop) in lp.iter() {
                 if !up.contains_key(name) {
                     let lfield = field_for_indexer(lprop);
-                    let (targets, walk_key): (Vec<&DictType>, bool) = if let [u] = ud {
+                    let (targets, walk_key) = if let [u] = ud {
                         (vec![u], true)
                     } else {
-                        let mut matching = Vec::new();
-                        let mut unresolved = Vec::new();
-                        for u in ud {
-                            if self.mentions(cx, &u.key) {
-                                unresolved.push(u);
-                            } else if self.key_fits(cx, name, u, true)? {
-                                matching.push(u);
-                            }
-                        }
-                        if matching.is_empty() {
-                            (unresolved, true)
-                        } else if matching.len() > 1 {
-                            (
-                                flow_js_utils::most_specific_dicts(matching, |a, b| {
-                                    self.dict_key_subtype(cx, a, b)
-                                })?,
-                                false,
-                            )
-                        } else {
-                            (matching, false)
-                        }
+                        self.select_dicts_for_prop(cx, name, ud)?
                     };
                     for u in targets {
                         // The property against the indexer of `u`, as two fields, as in subtyping.

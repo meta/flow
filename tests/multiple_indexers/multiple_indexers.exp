@@ -2892,7 +2892,38 @@ References:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error --------------------------------------------------------------------------------------------- unification.js:57:23
+Error ---------------------------------------------------------------------------------------------- unification.js:46:3
+
+Cannot cast `singleNumBadArr` to `Array<{[index: number]: number}>` because in array element:
+`{[index: number]: number, "0": string}` [1] is not exactly the same as `{[index: number]: number}` [2].
+[incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<{[index: number]: number, "0": string}>` [3] and `Array<{[index: number]: number}>` [4] exactly the
+same
+- Or make `Array<{[index: number]: number}>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   unification.js:46:3
+   46|   singleNumBadArr as Array<{[index: number]: number}>; // ERROR: string vs number
+         ^^^^^^^^^^^^^^^
+
+References:
+   unification.js:45:40
+   45|   declare const singleNumBadArr: Array<{0: string, [index: number]: number}>;
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   unification.js:46:28
+   46|   singleNumBadArr as Array<{[index: number]: number}>; // ERROR: string vs number
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   unification.js:45:34
+   45|   declare const singleNumBadArr: Array<{0: string, [index: number]: number}>;
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+   unification.js:46:22
+   46|   singleNumBadArr as Array<{[index: number]: number}>; // ERROR: string vs number
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------- unification.js:70:23
 
 Cannot call `unifyTwo` with `boolStrBox` bound to `b` because in property `v`: `BoolStr` [1] is not exactly the same as
 `NumStr` [2]. [incompatible-type]
@@ -2902,26 +2933,26 @@ The above-mentioned two types must be the same because property `v` is invariant
 - Or make property `v` in `{v: NumStr}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   unification.js:57:23
-   57|   unifyTwo(numStrBox, boolStrBox); // ERROR: number vs boolean on [number] indexer
+   unification.js:70:23
+   70|   unifyTwo(numStrBox, boolStrBox); // ERROR: number vs boolean on [number] indexer
                              ^^^^^^^^^^
 
 References:
-   unification.js:50:33
-   50|   declare const boolStrBox: {v: BoolStr};
+   unification.js:63:33
+   63|   declare const boolStrBox: {v: BoolStr};
                                        ^^^^^^^ [1]
-   unification.js:57:3
-   57|   unifyTwo(numStrBox, boolStrBox); // ERROR: number vs boolean on [number] indexer
+   unification.js:70:3
+   70|   unifyTwo(numStrBox, boolStrBox); // ERROR: number vs boolean on [number] indexer
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   unification.js:50:29
-   50|   declare const boolStrBox: {v: BoolStr};
+   unification.js:63:29
+   63|   declare const boolStrBox: {v: BoolStr};
                                    ^^^^^^^^^^^^ [3]
-   unification.js:47:46
-   47|   declare function unifyTwo<T>(a: {v: T}, b: {v: T}): T;
+   unification.js:60:46
+   60|   declare function unifyTwo<T>(a: {v: T}, b: {v: T}): T;
                                                     ^^^^^^ [4]
 
 
-Error --------------------------------------------------------------------------------------------- unification.js:60:29
+Error --------------------------------------------------------------------------------------------- unification.js:73:29
 
 Cannot call `unifyTwo` with `numStrBox` bound to `b` because in property `v`: `NumStr` [1] is not exactly the same as
 `NumStrWithBadNamed` [2]. [incompatible-type]
@@ -2931,26 +2962,26 @@ The above-mentioned two types must be the same because property `v` is invariant
 - Or make property `v` in `{v: NumStrWithBadNamed}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   unification.js:60:29
-   60|   unifyTwo(withBadNamedBox, numStrBox); // ERROR: '0': string vs [number]: number
+   unification.js:73:29
+   73|   unifyTwo(withBadNamedBox, numStrBox); // ERROR: '0': string vs [number]: number
                                    ^^^^^^^^^
 
 References:
-   unification.js:48:32
-   48|   declare const numStrBox: {v: NumStr};
+   unification.js:61:32
+   61|   declare const numStrBox: {v: NumStr};
                                       ^^^^^^ [1]
-   unification.js:60:3
-   60|   unifyTwo(withBadNamedBox, numStrBox); // ERROR: '0': string vs [number]: number
+   unification.js:73:3
+   73|   unifyTwo(withBadNamedBox, numStrBox); // ERROR: '0': string vs [number]: number
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   unification.js:48:28
-   48|   declare const numStrBox: {v: NumStr};
+   unification.js:61:28
+   61|   declare const numStrBox: {v: NumStr};
                                   ^^^^^^^^^^^ [3]
-   unification.js:47:46
-   47|   declare function unifyTwo<T>(a: {v: T}, b: {v: T}): T;
+   unification.js:60:46
+   60|   declare function unifyTwo<T>(a: {v: T}, b: {v: T}): T;
                                                     ^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------------- unification.js:67:3
+Error ---------------------------------------------------------------------------------------------- unification.js:80:3
 
 Cannot cast `box` to `{v: BoolStr}` because in property `v`: `NumStr` [1] is not exactly the same as `BoolStr` [2].
 [incompatible-type]
@@ -2960,24 +2991,24 @@ The above-mentioned two types must be the same because property `v` is invariant
 - Or make property `v` in `{v: BoolStr}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   unification.js:67:3
-   67|   box as {v: BoolStr}; // ERROR
+   unification.js:80:3
+   80|   box as {v: BoolStr}; // ERROR
          ^^^
 
 References:
-   unification.js:65:26
-   65|   declare const box: {v: NumStr};
+   unification.js:78:26
+   78|   declare const box: {v: NumStr};
                                 ^^^^^^ [1]
-   unification.js:67:14
-   67|   box as {v: BoolStr}; // ERROR
+   unification.js:80:14
+   80|   box as {v: BoolStr}; // ERROR
                     ^^^^^^^ [2]
-   unification.js:65:22
-   65|   declare const box: {v: NumStr};
+   unification.js:78:22
+   78|   declare const box: {v: NumStr};
                             ^^^^^^^^^^^ [3]
-   unification.js:67:10
-   67|   box as {v: BoolStr}; // ERROR
+   unification.js:80:10
+   80|   box as {v: BoolStr}; // ERROR
                 ^^^^^^^^^^^^ [4]
 
 
 
-Found 161 errors
+Found 162 errors
