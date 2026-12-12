@@ -801,6 +801,8 @@ pub mod server_instance {
                             "EdenFS watcher init failed: {}. Falling back to Watchman.",
                             msg
                         );
+                        flow_event_logger::edenfs_watcher_fallback(&msg);
+                        flow_event_logger::set_file_watcher("Watchman");
                         let watchman_options = edenfs_options.edenfs_watchman_fallback.clone();
                         crate::file_watcher::AnyWatcher::Watchman(
                             crate::file_watcher::watchman_file_watcher::Watchman::new(
