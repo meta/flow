@@ -10531,6 +10531,61 @@ pub mod object {
                 }
             }
         }
+
+        #[derive(Debug, Clone)]
+        pub enum OperandOutcome {
+            Slices {
+                slices: Vec1<Slice>,
+                union_t: Option<Type>,
+            },
+            ShortCircuit(Type),
+        }
+
+        #[derive(Debug, Clone, Dupe)]
+        pub struct OperandCollector(Rc<std::cell::RefCell<Vec<OperandOutcome>>>);
+
+        impl PartialEq for OperandCollector {
+            fn eq(&self, other: &Self) -> bool {
+                std::ptr::eq(self.0.as_ptr(), other.0.as_ptr())
+            }
+        }
+
+        impl Eq for OperandCollector {}
+
+        impl PartialOrd for OperandCollector {
+            fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+                Some(self.cmp(other))
+            }
+        }
+
+        impl Ord for OperandCollector {
+            fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+                (self.0.as_ptr() as usize).cmp(&(other.0.as_ptr() as usize))
+            }
+        }
+
+        impl std::hash::Hash for OperandCollector {
+            fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+                std::ptr::hash(self.0.as_ptr(), state)
+            }
+        }
+
+        impl OperandCollector {
+            pub fn create() -> Self {
+                Self(Rc::new(std::cell::RefCell::new(Vec::new())))
+            }
+
+            pub fn push(&self, outcome: OperandOutcome) {
+                self.0.borrow_mut().push(outcome);
+            }
+
+            pub fn into_vec(self) -> Vec<OperandOutcome> {
+                match Rc::try_unwrap(self.0) {
+                    Ok(cell) => cell.into_inner(),
+                    Err(rc) => std::mem::take(&mut *rc.borrow_mut()),
+                }
+            }
+        }
     }
 
     pub mod rest {
@@ -10587,17 +10642,36 @@ pub mod object {
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct ObjectToolSpreadOperandData {
+        pub target: spread::Target,
+        pub state: Rc<spread::State>,
+        pub union_t: Option<Type>,
+        pub collector: spread::OperandCollector,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
     pub enum Tool {
         MakeExact,
         ReadOnly,
         Partial,
         Required,
         Spread(Box<(spread::Target, spread::State)>),
+        SpreadOperand(Box<ObjectToolSpreadOperandData>),
         Rest(Box<(rest::MergeMode, rest::State)>),
         ReactConfig(Box<ObjectToolReactConfigData>),
         ReactCheckComponentConfig { props: properties::PropertiesMap },
         ObjectRep,
         ObjectMap(Box<ObjectToolObjectMapData>),
+    }
+
+    impl Tool {
+        pub fn spread_target(&self) -> Option<&spread::Target> {
+            match self {
+                Tool::Spread(deref!((target, _))) => Some(target),
+                Tool::SpreadOperand(data) => Some(&data.target),
+                _ => None,
+            }
+        }
     }
 
     pub type GenericSpreadId = flow_typing_generics::SpreadId;
@@ -12253,7 +12327,9 @@ pub mod aconstraint {
                     object::Tool::ReadOnly => AnnotationInferenceOperation::ReadOnly,
                     object::Tool::Partial => AnnotationInferenceOperation::Partial,
                     object::Tool::Required => AnnotationInferenceOperation::Required,
-                    object::Tool::Spread { .. } => AnnotationInferenceOperation::Spread,
+                    object::Tool::Spread { .. } | object::Tool::SpreadOperand(_) => {
+                        AnnotationInferenceOperation::Spread
+                    }
                     object::Tool::Rest { .. } => AnnotationInferenceOperation::Rest,
                     object::Tool::ReactConfig { .. } => AnnotationInferenceOperation::ReactConfig,
                     object::Tool::ObjectRep => AnnotationInferenceOperation::Object,

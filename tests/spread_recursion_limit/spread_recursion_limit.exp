@@ -1,0 +1,69 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:70:1
+
+Cannot cast `p26.a1` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:70:1
+   70| p26.a1 as string; // error: number ~> string
+       ^^^^^^
+
+References:
+   test.js:3:26
+    3| declare component P1(a1: number);
+                                ^^^^^^ [1]
+   test.js:70:11
+   70| p26.a1 as string; // error: number ~> string
+                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:157:1
+
+Cannot cast `p78.a1` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:157:1
+   157| p78.a1 as string; // error: number ~> string
+        ^^^^^^
+
+References:
+   test.js:3:26
+     3| declare component P1(a1: number);
+                                 ^^^^^^ [1]
+   test.js:157:11
+   157| p78.a1 as string; // error: number ~> string
+                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:172:1
+
+Cannot cast `wideValue.a1` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:172:1
+   172| wideValue.a1 as string; // error: number ~> string
+        ^^^^^^^^^^^^
+
+References:
+   test.js:3:26
+     3| declare component P1(a1: number);
+                                 ^^^^^^ [1]
+   test.js:172:17
+   172| wideValue.a1 as string; // error: number ~> string
+                        ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:175:13
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   175| type Loop = {...Loop};
+                    ^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:176:24
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   176| type LoopWithSibling = {...LoopWithSibling, ...React.PropsOf<P1>};
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 5 errors

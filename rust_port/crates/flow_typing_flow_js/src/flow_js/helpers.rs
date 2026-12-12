@@ -1435,6 +1435,25 @@ pub(super) fn handle_placeholder<'cx>(
             tout.add(derived);
             Ok(true)
         }
+        UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, _)
+            if let object::Tool::SpreadOperand(data) = tool.deref() =>
+        {
+            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+            let derived = object_kit::spread_placeholder(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                reason_op,
+                resolve_tool,
+                data,
+                repos_bound,
+                tvar.reached,
+            )?;
+            data.collector
+                .push(object::spread::OperandOutcome::ShortCircuit(derived));
+            Ok(true)
+        }
         UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, tout) => {
             let derived = derive(cx, reason_op, &|cx, repos_bound| {
                 tvar_resolver::collect_and_fully_resolve_where(cx, reason_op.dupe(), |cx, rigid| {

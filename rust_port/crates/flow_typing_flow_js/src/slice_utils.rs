@@ -463,6 +463,7 @@ fn object_tool_dict_polarity_override(tool: &object::Tool) -> Option<Polarity> {
         | object::Tool::ObjectRep
         | object::Tool::ObjectMap(_) => None,
         object::Tool::Spread(_)
+        | object::Tool::SpreadOperand(_)
         | object::Tool::Rest(deref!((object::rest::MergeMode::SpreadReversal, _)))
         | object::Tool::ReactConfig(_)
         | object::Tool::ReactCheckComponentConfig { .. } => Some(Polarity::Neutral),
@@ -530,7 +531,7 @@ fn is_primitive(t: &Type) -> bool {
 /// Spreading a record is allowed; every other object type operation on a record is banned.
 fn record_banned_type_util_op(tool: &object::Tool) -> Option<RecordBannedTypeUtilOp> {
     match tool {
-        object::Tool::Spread(_) => None,
+        object::Tool::Spread(_) | object::Tool::SpreadOperand(_) => None,
         object::Tool::MakeExact => Some(RecordBannedTypeUtilOp::Exact),
         object::Tool::ReadOnly => Some(RecordBannedTypeUtilOp::ReadOnly),
         object::Tool::Partial => Some(RecordBannedTypeUtilOp::Partial),
@@ -2780,6 +2781,7 @@ fn resolve_with_env<'cx, A>(
     let dict_polarity_override = object_tool_dict_polarity_override(tool);
     let literal = match tool {
         object::Tool::Spread(deref!((target, _))) => target.literal(),
+        object::Tool::SpreadOperand(data) => data.target.literal(),
         object::Tool::ReactConfig(deref!(ObjectToolReactConfigData { literal, .. })) => {
             ObjLiteral::of_literal(*literal)
         }
@@ -2926,13 +2928,13 @@ fn resolve_with_env<'cx, A>(
                 let own_props = inst.own_props.dupe();
                 let inst_kind = &inst.inst_kind;
                 let is_type_spread = matches!(
-                    tool,
-                    object::Tool::Spread(deref!((object::spread::Target::Annot { .. }, _)))
+                    tool.spread_target(),
+                    Some(object::spread::Target::Annot { .. })
                 );
                 let is_typescript_interface_value_spread =
                     matches!(
-                        tool,
-                        object::Tool::Spread(deref!((object::spread::Target::Value { .. }, _)))
+                        tool.spread_target(),
+                        Some(object::spread::Target::Value { .. })
                     ) && inst.strictness_kind.is_typescript_loose();
                 let include_proto_props = match inst_kind {
                     InstanceKind::InterfaceKind { .. } => {
@@ -2962,9 +2964,10 @@ fn resolve_with_env<'cx, A>(
                     Rc::new(resolve_tool.clone()),
                 );
                 return match (tool, inst_kind) {
-                    (object::Tool::Spread(deref!((_, _))), InstanceKind::InterfaceKind { .. })
-                        if !(is_type_spread || is_typescript_interface_value_spread) =>
-                    {
+                    (
+                        object::Tool::Spread(_) | object::Tool::SpreadOperand(_),
+                        InstanceKind::InterfaceKind { .. },
+                    ) if !(is_type_spread || is_typescript_interface_value_spread) => {
                         add_output(
                             cx,
                             env,
@@ -2981,17 +2984,18 @@ fn resolve_with_env<'cx, A>(
                         )?;
                         return_(cx, use_op, any_t::error(reason.dupe()))
                     }
-                    (object::Tool::Spread(deref!((_, _))), InstanceKind::RecordKind { .. }) => {
-                        recurse(
-                            cx,
-                            env,
-                            use_op,
-                            reason,
-                            resolve_tool_inner,
-                            tool,
-                            super_t.dupe(),
-                        )
-                    }
+                    (
+                        object::Tool::Spread(_) | object::Tool::SpreadOperand(_),
+                        InstanceKind::RecordKind { .. },
+                    ) => recurse(
+                        cx,
+                        env,
+                        use_op,
+                        reason,
+                        resolve_tool_inner,
+                        tool,
+                        super_t.dupe(),
+                    ),
                     (_, InstanceKind::RecordKind { .. })
                         if let Some(op) = record_banned_type_util_op(tool) =>
                     {
@@ -3127,7 +3131,7 @@ fn resolve_with_env<'cx, A>(
             // They don't make sense with $ReadOnly's semantics, since $ReadOnly doesn't model
             // copying/spreading an object.
             DefTInner::BoolGeneralT | DefTInner::SingletonBoolT { .. }
-                if matches!(tool, object::Tool::Spread(deref!((_, _)))) =>
+                if tool.spread_target().is_some() =>
             {
                 let flags = Flags {
                     obj_kind: ObjKind::Exact,
@@ -3169,7 +3173,8 @@ fn resolve_with_env<'cx, A>(
                     react_dro: None,
                 };
                 let x = match tool {
-                    object::Tool::Spread(deref!((_, _)))
+                    object::Tool::Spread(_)
+                    | object::Tool::SpreadOperand(_)
                     | object::Tool::ObjectRep
                     | object::Tool::ReactConfig(deref!(ObjectToolReactConfigData { .. })) => {
                         Vec1::new(object::Slice {
@@ -3610,6 +3615,11 @@ fn resolve_with_env<'cx, A>(
                     state.union_t = Some(t.dupe());
                     object::Tool::Spread(Box::new((options.clone(), state)))
                 }
+                object::Tool::SpreadOperand(data) => {
+                    let mut data = (**data).clone();
+                    data.union_t = Some(t.dupe());
+                    object::Tool::SpreadOperand(Box::new(data))
+                }
                 _ => tool.clone(),
             };
 
@@ -3793,6 +3803,12 @@ fn resolve_with_env<'cx, A>(
                         .as_ref()
                         .unwrap_or_else(|| reason.loc())
                         .dupe(),
+                    object::Tool::SpreadOperand(data) => data
+                        .state
+                        .curr_operand_loc
+                        .as_ref()
+                        .unwrap_or_else(|| reason.loc())
+                        .dupe(),
                     _ => reason.loc().dupe(),
                 },
                 _ => type_util::reason_of_t(&t).loc().dupe(),
@@ -3884,7 +3900,7 @@ pub fn super_<'cx, A>(
                     let inst = &inst_t.inst;
                     let include_proto_props = match inst.inst_kind {
                         InstanceKind::InterfaceKind { .. } => {
-                            matches!(tool, object::Tool::Spread(_)) || is_type_operation(tool)
+                            tool.spread_target().is_some() || is_type_operation(tool)
                         }
                         InstanceKind::ClassKind => {
                             is_type_operation(tool) && inst.strictness_kind.is_typescript_loose()

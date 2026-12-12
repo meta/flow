@@ -27,12 +27,34 @@ deepA as DeepB;
 const unifyErr: Array<DeepB> = deepArrA;
 
 // 5. Object spread use_op
-type S = {a: 1} | {b: 2} | {c: 3} | {d: 4} | {e: 5} | {f: 6} | {g: 7} | {h: 8} | {i: 9} | {j: 10};
+type S =
+  | {a: 1} | {b: 2} | {c: 3} | {d: 4} | {e: 5}
+  | {f: 6} | {g: 7} | {h: 8} | {i: 9} | {j: 10}
+  | {k: 11} | {l: 12} | {m: 13} | {n: 14} | {o: 15}
+  | {p: 16} | {q: 17} | {r: 18} | {s: 19} | {t: 20}
+  | {u: 21} | {v: 22} | {w: 23} | {x: 24} | {y: 25};
+type O = {a: number};
+declare const o: O;
 declare const s: S;
-const spreadErr = {...s, ...s, ...s};
+const spreadErr = {...s};
 
 // 6. Type destructor evaluation without use_op (type-level object spread)
-type TypeSpreadErr = {...S, ...S, ...S};
+type TypeSpreadErr = {...S, ...O};
+
+// Sibling spreads do not accumulate depth linearly across operands
+const wideValueSpread = {
+  ...o, ...o, ...o, ...o, ...o, ...o, ...o, ...o, ...o, ...o,
+  ...o, ...o, ...o, ...o, ...o, ...o, ...o, ...o, ...o, ...o,
+  ...o, ...o, ...o, ...o, ...o, ...o,
+};
+wideValueSpread.a as number; // ok
+type WideTypeSpread = {
+  ...O, ...O, ...O, ...O, ...O, ...O, ...O, ...O, ...O, ...O,
+  ...O, ...O, ...O, ...O, ...O, ...O, ...O, ...O, ...O, ...O,
+  ...O, ...O, ...O, ...O, ...O, ...O,
+};
+declare const wideTypeSpread: WideTypeSpread;
+wideTypeSpread.a as number; // ok
 
 // 7. Union resolution / flow
 const unionErr: DeepB | {readonly b: number} = deepUnionA;
@@ -53,11 +75,11 @@ const recoveredOpt: ?number = overloadedRecover?.(deepArrA);
 // Overloaded call where branch 1 hits LimitExceeded inside a type destructor
 // during speculation, but branch 2 matches: must recover with 0 errors.
 declare const overloadedDestructorRecover:
-  & (<T>(x: T, y: Readonly<{...T, ...T, ...T}>) => string)
+  & (<T>(x: T, y: Readonly<{...T, ...O}>) => string)
   & (<T>(x: T) => number);
 const recoveredDestructor: number = overloadedDestructorRecover(s);
 
 // 9. Cross-file EvalT destructor drops use_op: stays in this file rather than misplacing to types.js
-type CrossFileEvalErr = CrossFileMapped<{...S, ...S, ...S}>;
+type CrossFileEvalErr = CrossFileMapped<{...S, ...O}>;
 declare const crossFileVal: CrossFileEvalErr;
 crossFileVal;

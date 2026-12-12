@@ -53,49 +53,49 @@ bypass the check.
                                       ^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:32:35
+Error ---------------------------------------------------------------------------------------------------- test.js:39:23
 
 Cannot spread object literal because the recursion limit was exceeded. [RecursionLimitError]
 
 Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
 bypass the check.
 
-   32| const spreadErr = {...s, ...s, ...s};
-                                         ^
+   39| const spreadErr = {...s};
+                             ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:35:22
+Error ---------------------------------------------------------------------------------------------------- test.js:42:22
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   35| type TypeSpreadErr = {...S, ...S, ...S};
-                            ^^^^^^^^^^^^^^^^^^
+   42| type TypeSpreadErr = {...S, ...O};
+                            ^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:38:48
+Error ---------------------------------------------------------------------------------------------------- test.js:60:48
 
 Cannot assign `deepUnionA` to `unionErr` because the recursion limit was exceeded. [RecursionLimitError]
 
 Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
 bypass the check.
 
-   38| const unionErr: DeepB | {readonly b: number} = deepUnionA;
+   60| const unionErr: DeepB | {readonly b: number} = deepUnionA;
                                                       ^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:41:1
+Error ----------------------------------------------------------------------------------------------------- test.js:63:1
 
 Cannot call `overloadedDeepB` because the recursion limit was exceeded. [RecursionLimitError]
 
 Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
 bypass the check.
 
-   41| overloadedDeepB(deepA);
+   63| overloadedDeepB(deepA);
        ^^^^^^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:44:1
+Error ----------------------------------------------------------------------------------------------------- test.js:66:1
 
 All branches are incompatible: [incompatible-use]
  - Either cannot call `overloadedDeepB` with `deepA` bound to `x` because `A12` [1] is incompatible with `number` [2].
@@ -106,8 +106,8 @@ All branches are incompatible: [incompatible-use]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   test.js:44:1
-   44| overloadedDeepB?.(deepA);
+   test.js:66:1
+   66| overloadedDeepB?.(deepA);
        ^^^^^^^^^^^^^^^
 
 References:
@@ -119,13 +119,13 @@ References:
               ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:61:41
+Error ---------------------------------------------------------------------------------------------------- test.js:83:41
 
 The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
 with `as any as TargetType` to bypass the check. [RecursionLimitError]
 
-   61| type CrossFileEvalErr = CrossFileMapped<{...S, ...S, ...S}>;
-                                               ^^^^^^^^^^^^^^^^^^
+   83| type CrossFileEvalErr = CrossFileMapped<{...S, ...O}>;
+                                               ^^^^^^^^^^^^
 
 
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1

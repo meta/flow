@@ -6,6 +6,7 @@
  */
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -62,6 +63,7 @@ use vec1::Vec1;
 
 use crate::flow_js::FlowJs;
 use crate::slice_utils;
+use crate::speculation_kit;
 use crate::template_literal_type;
 use crate::tvar_resolver;
 
@@ -869,6 +871,266 @@ fn collect_or_default_if_empty<'cx>(
     Ok(())
 }
 
+struct SpreadCtx<'a> {
+    env: &'a FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &'a UseOp,
+    reason: &'a Reason,
+    options: &'a object::spread::Target,
+}
+
+fn resolve_spread_operand<'cx>(
+    cx: &mut Context<'cx>,
+    ctx: &SpreadCtx<'_>,
+    operand_env: &FlowJsEnv,
+    resolve_tool: object::ResolveTool,
+    state: &object::spread::State,
+    t: &Type,
+    tout: &TypeCollector,
+) -> Result<Vec<object::spread::OperandOutcome>, FlowJsException> {
+    let collector = object::spread::OperandCollector::create();
+    let u = UseT::new(UseTInner::ObjKitT(
+        ctx.use_op.dupe(),
+        ctx.reason.dupe(),
+        Box::new(resolve_tool),
+        Box::new(object::Tool::SpreadOperand(Box::new(
+            object::ObjectToolSpreadOperandData {
+                target: *ctx.options,
+                state: Rc::new(state.clone()),
+                union_t: state.union_t.dupe(),
+                collector: collector.dupe(),
+            },
+        ))),
+        tout.dupe(),
+    ));
+    // `Constraints` has no `Unresolved` variant (`flow_constraint_node_to_use` resolves tvars
+    // synchronously) and `ObjKitT` is neither cached nor deferred by `speculation_kit`, so all
+    // operand outcomes arrive before `rec_flow_with_env` returns. Incompatible fallbacks that
+    // hit `default_resolve_touts` write `any` directly to `tout`.
+    FlowJs::rec_flow_with_env(cx, operand_env, ctx.trace, t, &u)?;
+    drop(u);
+    Ok(collector.into_vec())
+}
+
+fn apply_spread_outcome<'cx>(
+    cx: &mut Context<'cx>,
+    ctx: &SpreadCtx<'_>,
+    mut state: object::spread::State,
+    outcome: object::spread::OperandOutcome,
+    tout: &TypeCollector,
+) -> Result<Option<(object::spread::State, Type)>, FlowJsException> {
+    match outcome {
+        object::spread::OperandOutcome::ShortCircuit(t) => {
+            tout.add_including_empty(t);
+            Ok(None)
+        }
+        object::spread::OperandOutcome::Slices { slices, union_t } => {
+            state.union_t = union_t;
+            let next_step: RefCell<Option<(object::spread::State, Type)>> = RefCell::new(None);
+            let subt_check = |cx: &mut Context<'cx>,
+                              use_op: UseOp,
+                              lower: &Type,
+                              upper: &Type|
+             -> Result<(), FlowJsException> {
+                FlowJs::rec_flow_t_with_env(cx, ctx.env, ctx.trace, use_op, lower, upper)?;
+                Ok(())
+            };
+            let return_ = |_cx: &mut Context<'cx>, _use_op: UseOp, t: Type| {
+                tout.add_including_empty(t);
+                Ok(())
+            };
+            let recurse = |cx: &mut Context<'cx>,
+                           env: &FlowJsEnv,
+                           use_op: UseOp,
+                           reason: &Reason,
+                           resolve_tool: object::ResolveTool,
+                           tool: object::Tool,
+                           t: Type|
+             -> Result<(), FlowJsException> {
+                match tool {
+                    object::Tool::Spread(deref!((_, next_state))) => {
+                        *next_step.borrow_mut() = Some((next_state, t));
+                        Ok(())
+                    }
+                    other => FlowJs::rec_flow_with_env(
+                        cx,
+                        env,
+                        ctx.trace,
+                        &t,
+                        &UseT::new(UseTInner::ObjKitT(
+                            use_op,
+                            reason.dupe(),
+                            Box::new(resolve_tool),
+                            Box::new(other),
+                            tout.dupe(),
+                        )),
+                    ),
+                }
+            };
+            slice_utils::object_spread_with_env(
+                &subt_check,
+                &flow_js_utils::add_output_with_env,
+                &return_,
+                &recurse,
+                ctx.options,
+                state,
+                cx,
+                ctx.env,
+                ctx.use_op.dupe(),
+                ctx.reason,
+                slices,
+            )?;
+            Ok(next_step.into_inner())
+        }
+    }
+}
+
+fn spread_step<'cx, 'a>(
+    cx: &mut Context<'cx>,
+    ctx: &SpreadCtx<'a>,
+    mut operand_env: &'a FlowJsEnv,
+    mut state: object::spread::State,
+    mut resolve_tool: object::ResolveTool,
+    mut curr_t: Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    loop {
+        let outcomes =
+            resolve_spread_operand(cx, ctx, operand_env, resolve_tool, &state, &curr_t, tout)?;
+        let mut iter = outcomes.into_iter();
+        let Some(first_outcome) = iter.next() else {
+            return Ok(());
+        };
+        let rest: Vec<object::spread::OperandOutcome> = iter.collect();
+        if !rest.is_empty() {
+            for outcome in std::iter::once(first_outcome).chain(rest) {
+                if let Some((next_state, next_t)) =
+                    apply_spread_outcome(cx, ctx, state.clone(), outcome, tout)?
+                {
+                    spread_step(
+                        cx,
+                        ctx,
+                        ctx.env,
+                        next_state,
+                        object::ResolveTool::Resolve(object::Resolve::Next),
+                        next_t,
+                        tout,
+                    )?;
+                }
+            }
+            return Ok(());
+        }
+        match apply_spread_outcome(cx, ctx, state, first_outcome, tout)? {
+            Some((next_state, next_t)) => {
+                operand_env = ctx.env;
+                state = next_state;
+                resolve_tool = object::ResolveTool::Resolve(object::Resolve::Next);
+                curr_t = next_t;
+            }
+            None => return Ok(()),
+        }
+    }
+}
+
+/// Derive a placeholder bound for an object spread encountering a `PlaceholderT`,
+/// running inside the placeholder's own `(env, trace)` so intra-operand `TypeApp`
+/// expansion guards remain intact before popping to `Parts(spread_id)` for siblings.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "matches handle_placeholder ObjKitT invocation"
+)]
+pub(super) fn spread_placeholder<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    resolve_tool: &object::ResolveTool,
+    data: &object::ObjectToolSpreadOperandData,
+    repos_bound: Type,
+    reached: bool,
+) -> Result<Type, FlowJsException> {
+    let mut state = (*data.state).clone();
+    state.union_t = data.union_t.dupe();
+    let options = data.target;
+    let next_trace = DepthTrace::rec_trace(trace);
+    let resolve_tool = resolve_tool.clone();
+    let derived_bound =
+        match tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, rigid| {
+            let use_op = use_op.dupe();
+            let reason = reason.dupe();
+            let state = state.clone();
+            let resolve_tool = resolve_tool.clone();
+            let repos_bound = repos_bound.dupe();
+            let rigid = rigid.dupe();
+            speculation_kit::try_singleton_custom_throw_on_failure(
+                cx,
+                env,
+                Box::new(move |cx, spec_env| {
+                    let base_env = spec_env.pop_to_parts_marker(state.spread_id);
+                    let spec_ctx = SpreadCtx {
+                        env: &base_env,
+                        trace: next_trace,
+                        use_op: &use_op,
+                        reason: &reason,
+                        options: &options,
+                    };
+                    spread_step(
+                        cx,
+                        &spec_ctx,
+                        spec_env,
+                        state,
+                        resolve_tool,
+                        repos_bound,
+                        &rigid,
+                    )
+                }),
+            )
+        }) {
+            Ok(t) => t,
+            Err(FlowJsException::SpeculationSingletonError) => mixed_t::make(reason.dupe()),
+            Err(e) => return Err(e),
+        };
+    Ok(cx.mk_placeholder(reason.dupe(), derived_bound, reached))
+}
+
+/// Resolve and merge all operands of an object spread directly in a loop so
+/// sibling operands each resolve at the spread's own `(env, trace)` instead of
+/// threading continuations across `todo_rev`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "matches object_kit::run_with_env signature"
+)]
+pub(super) fn spread_with_env<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    options: &object::spread::Target,
+    state: object::spread::State,
+    first_t: &Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    let base_env = env.push_parts_marker(state.spread_id);
+    let ctx = SpreadCtx {
+        env: &base_env,
+        trace,
+        use_op: &use_op,
+        reason,
+        options,
+    };
+    spread_step(
+        cx,
+        &ctx,
+        &base_env,
+        state,
+        object::ResolveTool::Resolve(object::Resolve::Next),
+        first_t.dupe(),
+        tout,
+    )
+}
+
 pub(super) fn run_with_env<'cx>(
     trace: DepthTrace,
     cx: &mut Context<'cx>,
@@ -880,64 +1142,6 @@ pub(super) fn run_with_env<'cx>(
     l: &Type,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let object_spread = |options: &object::spread::Target,
-                         state: &object::spread::State,
-                         cx: &mut Context<'cx>,
-                         use_op: UseOp,
-                         reason: &Reason,
-                         x: Vec1<object::Slice>,
-                         tout: &TypeCollector| {
-        let env = &env.pop_to_parts_marker(state.spread_id);
-        let subt_check = |cx: &mut Context<'cx>,
-                          use_op: UseOp,
-                          lower: &Type,
-                          upper: &Type|
-         -> Result<(), FlowJsException> {
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, lower, upper)?;
-            Ok(())
-        };
-        let return_ = |_cx: &mut Context<'cx>, _use_op: UseOp, t: Type| {
-            tout.add_including_empty(t);
-            Ok(())
-        };
-        let recurse = |cx: &mut Context<'cx>,
-                       env: &FlowJsEnv,
-                       use_op: UseOp,
-                       reason: &Reason,
-                       resolve_tool: object::ResolveTool,
-                       tool: object::Tool,
-                       t: Type|
-         -> Result<(), FlowJsException> {
-            FlowJs::rec_flow_with_env(
-                cx,
-                env,
-                trace,
-                &t,
-                &UseT::new(UseTInner::ObjKitT(
-                    use_op,
-                    reason.dupe(),
-                    Box::new(resolve_tool),
-                    Box::new(tool),
-                    tout.dupe(),
-                )),
-            )?;
-            Ok(())
-        };
-        slice_utils::object_spread_with_env(
-            &subt_check,
-            &flow_js_utils::add_output_with_env,
-            &return_,
-            &recurse,
-            options,
-            state.clone(),
-            cx,
-            env,
-            use_op,
-            reason,
-            x,
-        )
-    };
-
     // Check component config
     let check_component_config = |pmap: &properties::PropertiesMap,
                                   cx: &mut Context<'cx>,
@@ -1657,7 +1861,41 @@ pub(super) fn run_with_env<'cx>(
         match tool {
             object::Tool::MakeExact => object_make_exact(cx, use_op, reason, x, tout),
             object::Tool::Spread(deref!((options, state))) => {
-                object_spread(options, state, cx, use_op, reason, x, tout)?;
+                let env = &env.pop_to_parts_marker(state.spread_id);
+                let ctx = SpreadCtx {
+                    env,
+                    trace,
+                    use_op: &use_op,
+                    reason,
+                    options,
+                };
+                if let Some((next_state, next_t)) = apply_spread_outcome(
+                    cx,
+                    &ctx,
+                    state.clone(),
+                    object::spread::OperandOutcome::Slices {
+                        slices: x,
+                        union_t: state.union_t.dupe(),
+                    },
+                    tout,
+                )? {
+                    spread_step(
+                        cx,
+                        &ctx,
+                        env,
+                        next_state,
+                        object::ResolveTool::Resolve(object::Resolve::Next),
+                        next_t,
+                        tout,
+                    )?;
+                }
+                Ok(())
+            }
+            object::Tool::SpreadOperand(data) => {
+                data.collector.push(object::spread::OperandOutcome::Slices {
+                    slices: x,
+                    union_t: data.union_t.dupe(),
+                });
                 Ok(())
             }
             object::Tool::Rest(deref!((options, state))) => {
@@ -1712,7 +1950,12 @@ pub(super) fn run_with_env<'cx>(
 
     let return_ =
         |_cx: &mut Context<'cx>, _use_op: UseOp, t: Type| -> Result<(), FlowJsException> {
-            tout.add_including_empty(t);
+            if let object::Tool::SpreadOperand(data) = tool {
+                data.collector
+                    .push(object::spread::OperandOutcome::ShortCircuit(t));
+            } else {
+                tout.add_including_empty(t);
+            }
             Ok(())
         };
     let recurse = |cx: &mut Context<'cx>,

@@ -8246,40 +8246,31 @@ fn __flow_impl<'cx>(
                 op_loc: reason_op.loc().dupe(),
                 obj_name,
             })));
-            let spread_tool = object::ResolveTool::Resolve(object::Resolve::Next);
             let spread_target = object::spread::Target::Value {
                 make_seal: obj_type::mk_seal(false, false),
                 strictness_kind: cx.type_strictness_kind(),
                 literal: ObjLiteral::of_literal(*literal),
             };
-            let spread_id = flow_common::reason::mk_id() as i32;
             let spread_state = object::spread::State {
                 todo_rev: flow_data_structure_wrapper::list::FlowOcamlList::unit(
                     object::spread::Operand::Type(o?, None),
                 ),
                 acc: flow_data_structure_wrapper::list::FlowOcamlList::new(),
-                spread_id,
+                spread_id: flow_common::reason::mk_id() as i32,
                 union_t: None,
                 curr_resolve_idx: 0,
                 curr_operand_loc: None,
             };
-            rec_flow(
+            object_kit::spread_with_env(
                 cx,
-                &env.push_parts_marker(spread_id),
+                env,
                 trace,
-                (
-                    &obj_super,
-                    &UseT::new(ObjKitT(
-                        use_op,
-                        reason_op.dupe(),
-                        Box::new(spread_tool),
-                        Box::new(object::Tool::Spread(Box::new((
-                            spread_target,
-                            spread_state,
-                        )))),
-                        t.dupe(),
-                    )),
-                ),
+                use_op,
+                reason_op,
+                &spread_target,
+                spread_state,
+                &obj_super,
+                t,
             )?;
         }
         (AnyT(_, _) | PlaceholderT(_), ObjRestT(reason, _, t, _, _)) => {

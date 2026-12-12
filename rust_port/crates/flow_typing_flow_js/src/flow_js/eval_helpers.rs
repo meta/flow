@@ -38,6 +38,7 @@ use super::helpers::*;
 use super::*;
 use crate::intersection_kit::Normalization;
 use crate::intersection_kit::Normalizer;
+use crate::object_kit;
 
 pub(super) fn eval_selector<'cx>(
     cx: &mut Context<'cx>,
@@ -1629,7 +1630,6 @@ fn eval_destructor_inner<'cx>(
                     )),
                 ) => {
                     use flow_typing_type::type_::object;
-                    let tool = object::ResolveTool::Resolve(object::Resolve::Next);
                     let acc: flow_data_structure_wrapper::list::FlowOcamlList<
                         object::spread::AccElement,
                     > = match head_slice {
@@ -1638,23 +1638,17 @@ fn eval_destructor_inner<'cx>(
                         ),
                         None => flow_data_structure_wrapper::list::FlowOcamlList::new(),
                     };
-                    let spread_id = flow_common::reason::mk_id() as i32;
                     let state = object::spread::State {
                         todo_rev: todo_rev.dupe(),
                         acc,
-                        spread_id,
+                        spread_id: flow_common::reason::mk_id() as i32,
                         union_t: None,
                         curr_resolve_idx: 0,
                         curr_operand_loc: first_operand_loc.dupe(),
                     };
-                    let u = UseT::new(UseTInner::ObjKitT(
-                        use_op.dupe(),
-                        reason.dupe(),
-                        Box::new(tool),
-                        Box::new(object::Tool::Spread(Box::new((options.clone(), state)))),
-                        tout.dupe(),
-                    ));
-                    rec_flow(cx, &env.push_parts_marker(spread_id), trace, (t, &u))
+                    object_kit::spread_with_env(
+                        cx, env, trace, use_op, reason, options, state, t, tout,
+                    )
                 }
                 Destructor::SpreadTupleType(
                     deref!(DestructorSpreadTupleTypeData {

@@ -4435,6 +4435,7 @@ fn object_kit_concrete<'cx>(
                     x,
                 )
             }
+            object::Tool::SpreadOperand(_) => Ok(error_internal(cx, "SpreadOperand", &op2)),
             object::Tool::ObjectRep => Ok(error_internal(cx, "ObjectRep", &op2)),
             object::Tool::ObjectMap(
                 deref!(ObjectToolObjectMapData {

@@ -211,6 +211,7 @@ use flow_utils_concurrency::job_error::JobError;
 use vec1::Vec1;
 
 use crate::implicit_instantiation;
+use crate::object_kit;
 use crate::react_kit;
 use crate::subtyping_kit;
 use crate::tvar_resolver;
@@ -750,6 +751,39 @@ impl FlowJs {
         keep_opaque: bool,
     ) -> Result<Vec<Type>, FlowJsException> {
         helpers::possible_concrete_types_for_default_props(cx, env, trace, reason, t, keep_opaque)
+    }
+
+    pub(crate) fn object_spread_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        use_op: UseOp,
+        reason: &Reason,
+        target: &object::spread::Target,
+        state: object::spread::State,
+        t: &Type,
+        tout: &type_collector::TypeCollector,
+    ) -> Result<(), FlowJsException> {
+        match object_kit::spread_with_env(
+            cx,
+            env,
+            DepthTrace::dummy_trace(),
+            use_op.dupe(),
+            reason,
+            target,
+            state,
+            t,
+            tout,
+        ) {
+            Ok(()) => Ok(()),
+            Err(FlowJsException::LimitExceeded) => {
+                let rl = reason_of_t(t).dupe();
+                let ru =
+                    flow_js_utils::primary_reason_of_use_op(&use_op).unwrap_or_else(|| rl.dupe());
+                let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+                helpers::add_recursion_limit_error(cx, env, loc, Some(use_op))
+            }
+            Err(e) => Err(e),
+        }
     }
 
     fn possible_concrete_types_for_computed_object_keys_with_env<'cx>(
@@ -1997,6 +2031,27 @@ pub fn flow_non_speculating<'cx>(
         Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
         Err(err) => panic!("Non speculating: {:?}", err),
     }
+}
+
+pub fn object_spread_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: UseOp,
+    reason: &Reason,
+    target: &object::spread::Target,
+    state: object::spread::State,
+    t: &Type,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), JobError> {
+    flow_js_utils::flow_js_result_to_job_error(FlowJs::object_spread_with_env(
+        cx,
+        &FlowJsEnv::entry(),
+        use_op,
+        reason,
+        target,
+        state,
+        t,
+        tout,
+    ))
 }
 
 pub fn flow_t_non_speculating<'cx>(

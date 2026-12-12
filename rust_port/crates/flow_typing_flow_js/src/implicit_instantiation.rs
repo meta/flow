@@ -500,35 +500,30 @@ fn flow_rest_reversal<'cx>(
     literal: bool,
     t_prime: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let tool = object::ResolveTool::Resolve(object::Resolve::Next);
     let options = object::spread::Target::Value {
         make_seal: obj_type::mk_seal(false, false),
         strictness_kind: cx.type_strictness_kind(),
         literal: ObjLiteral::of_literal(literal),
     };
-    let spread_id = flow_common::reason::mk_id() as i32;
     let state = object::spread::State {
         todo_rev: flow_data_structure_wrapper::list::FlowOcamlList::unit(
             object::spread::Operand::Type(t_rest.dupe(), None),
         ),
         acc: flow_data_structure_wrapper::list::FlowOcamlList::new(),
-        spread_id,
+        spread_id: flow_common::reason::mk_id() as i32,
         union_t: None,
         curr_resolve_idx: 0,
         curr_operand_loc: None,
     };
-    let u_inner = UseTInner::ObjKitT(
-        unknown_use(),
-        reason.dupe(),
-        Box::new(tool),
-        Box::new(object::Tool::Spread(Box::new((options, state)))),
-        t_prime.dupe(),
-    );
-    FlowJs::flow_with_env(
+    FlowJs::object_spread_with_env(
         cx,
-        &env.push_parts_marker(spread_id),
+        env,
+        unknown_use(),
+        reason,
+        &options,
+        state,
         tout,
-        &UseT::new(u_inner),
+        t_prime,
     )
 }
 

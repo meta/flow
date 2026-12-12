@@ -1284,6 +1284,9 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             type_::object::Tool::Required => "Required".to_string(),
             type_::object::Tool::ObjectRep => "ObjectRep".to_string(),
             type_::object::Tool::Spread(deref!((target, state))) => spread_fn(tvars, target, state),
+            type_::object::Tool::SpreadOperand(data) => {
+                format!("SpreadOperand({:?})", data.target)
+            }
             type_::object::Tool::Rest(deref!((merge_mode, state))) => {
                 rest_fn(tvars, merge_mode, state)
             }

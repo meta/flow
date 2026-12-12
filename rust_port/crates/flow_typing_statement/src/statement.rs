@@ -885,7 +885,6 @@ pub mod object_expression_acc {
                         strictness_kind: cx.type_strictness_kind(),
                         literal,
                     };
-                    let tool = object::ResolveTool::Resolve(object::Resolve::Next);
                     let state = spread::State {
                         todo_rev: ts,
                         acc: match head_slice {
@@ -905,18 +904,8 @@ pub mod object_expression_acc {
                         let use_op = UseOp::op(type_::RootUseOp::ObjectSpread {
                             op: spread_op.clone(),
                         });
-                        flow_js::flow_non_speculating(
-                            cx,
-                            (
-                                &t,
-                                &UseT::new(UseTInner::ObjKitT(
-                                    use_op,
-                                    reason.dupe(),
-                                    Box::new(tool),
-                                    Box::new(object::Tool::Spread(Box::new((target, state)))),
-                                    tout.dupe(),
-                                )),
-                            ),
+                        flow_js::object_spread_non_speculating(
+                            cx, use_op, &reason, &target, state, &t, tout,
                         )?;
                         Ok(())
                     })?;
