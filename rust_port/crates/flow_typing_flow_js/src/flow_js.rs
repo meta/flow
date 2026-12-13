@@ -861,6 +861,19 @@ impl FlowJs {
         dispatch::get_keys(cx, env, trace, reason_op, use_op, t, keys, include_symbols)
     }
 
+    pub(crate) fn has_own_prop_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        use_op: &UseOp,
+        reason_op: &Reason,
+        repos_reason: Option<&Reason>,
+        t: &Type,
+        key: &Type,
+    ) -> Result<(), FlowJsException> {
+        dispatch::has_own_prop(cx, env, trace, use_op, reason_op, repos_reason, t, key)
+    }
+
     pub(super) fn multiflow_subtype_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

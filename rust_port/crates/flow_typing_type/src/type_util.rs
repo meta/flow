@@ -59,7 +59,6 @@ use crate::type_::GenericTData;
 use crate::type_::GetElemTData;
 use crate::type_::GetPrivatePropTData;
 use crate::type_::GetPropTData;
-use crate::type_::HasOwnPropTData;
 use crate::type_::IndexedTypeAccessData;
 use crate::type_::IndexerKeyCompatibilityData;
 use crate::type_::InitFieldData;
@@ -747,17 +746,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::HasOwnPropT(data) => {
-            let r = data.reason.dupe();
-            let t = data.type_.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::HasOwnPropT(Box::new(HasOwnPropTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    type_: t.clone(),
-                })))
-            })
-        }
         UseTInner::GetKeysDictKeyT {
             reason: r,
             t_out: inner_use_t,
@@ -902,6 +890,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                         use_op,
                         include_symbols,
                     },
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForHasOwnProp(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForHasOwnProp(use_op),
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

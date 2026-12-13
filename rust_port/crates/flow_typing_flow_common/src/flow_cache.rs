@@ -114,7 +114,6 @@ pub mod flow_constraint {
                 | UseTInner::ElemT(..)
                 | UseTInner::ReposLowerT { .. }
                 | UseTInner::ObjKitT { .. }
-                | UseTInner::HasOwnPropT(..)
                 | UseTInner::ResolveSpreadT(..),
             ) => CacheLookup::Uncached,
             _ => {

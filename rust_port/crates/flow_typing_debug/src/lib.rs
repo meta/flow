@@ -212,7 +212,6 @@ use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::ExtendsUseTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::LookupTData;
@@ -1431,9 +1430,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let extra = format!("({})", data.name);
             p(cx, use_t, true, &extra)
         }
-        UseTInner::HasOwnPropT(deref!(HasOwnPropTData { .. })) | UseTInner::ConcretizeT { .. } => {
-            p(cx, use_t, true, "")
-        }
+        UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
         UseTInner::LookupT(
             deref!(LookupTData {
                 propref: prop,

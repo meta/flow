@@ -51,7 +51,6 @@ use flow_typing_type::type_::FunImplicitReturnData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::IndexedTypeAccessData;
 use flow_typing_type::type_::InitFieldData;
 use flow_typing_type::type_::JSXCreateElementData;
@@ -1353,17 +1352,18 @@ pub(super) fn handle_bounded<'cx>(
             rec_flow_t(cx, env, trace, use_op.dupe(), (&l, &keys))?;
             Ok(true)
         }
-        // A key is a key of a generic whose keys are a generic of their own if it is one of those.
-        UseTInner::HasOwnPropT(
-            deref!(HasOwnPropTData {
-                use_op,
-                type_: key,
+        // A generic whose keys are a generic of their own stays itself: `has_own_prop` checks the
+        // key against those keys.
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForHasOwnProp(_),
+                collector,
                 ..
             }),
-        ) if let Some(keys) =
-            keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))? =>
+        ) if keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
+            .is_some() =>
         {
-            rec_flow_t(cx, env, trace, use_op.dupe(), (key, &keys))?;
+            collector.add(make_generic(bound.dupe()));
             Ok(true)
         }
         // Reading one of the keys of a generic bounded by `mixed` gives a value of it, which can be
@@ -1505,8 +1505,7 @@ pub(super) fn handle_placeholder<'cx>(
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
-        UseTInner::HasOwnPropT(..)
-            | UseTInner::ResolveSpreadT(..)
+        UseTInner::ResolveSpreadT(..)
             | UseTInner::SpecializeT(..)
             | UseTInner::ThisSpecializeT(..)
             | UseTInner::CallT(..)
@@ -1537,7 +1536,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForObjectKeyMirror
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForValues
-                    | ConcretizationKind::ConcretizeForKeys { .. },
+                    | ConcretizationKind::ConcretizeForKeys { .. }
+                    | ConcretizationKind::ConcretizeForHasOwnProp(_),
                 ..
             }))
             | UseTInner::TestPropT(..) => {
@@ -4463,6 +4463,24 @@ pub(super) fn possible_concrete_types_for_keys<'cx>(
             use_op,
             include_symbols,
         },
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_has_own_prop<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: UseOp,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForHasOwnProp(use_op),
         cx,
         env,
         trace,

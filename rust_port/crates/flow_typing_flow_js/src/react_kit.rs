@@ -45,7 +45,6 @@ use flow_typing_type::type_::FunCallData;
 use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
-use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::JSXCreateElementData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupDefaultResult;
@@ -249,16 +248,15 @@ fn get_intrinsic_props<'cx>(
     if let TypeInner::DefT(_, def_t) = component.deref()
         && let DefTInner::StrGeneralT(_) = def_t.deref()
     {
-        FlowJs::rec_flow_with_env(
+        FlowJs::has_own_prop_with_env(
             cx,
             env,
             trace,
+            &use_op,
+            &reason,
+            None,
             &intrinsics,
-            &UseT::new(UseTInner::HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason.dupe(),
-                type_: component.dupe(),
-            }))),
+            component,
         )?;
     }
     FlowJs::mk_type_destructor_with_env(

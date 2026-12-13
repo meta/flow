@@ -284,7 +284,6 @@ pub fn default_resolve_touts<C>(
         UseTInner::GetKeysDictKeyT { t_out, .. } => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }
-        UseTInner::HasOwnPropT(..) => Ok(()),
         UseTInner::ElemT(deref!(ElemTData { action, .. })) => resolve_elem_action(cx, action),
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());

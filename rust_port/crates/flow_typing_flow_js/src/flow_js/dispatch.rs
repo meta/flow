@@ -54,7 +54,6 @@ use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::ExtendsUseTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::IndexerFallbackData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
@@ -758,6 +757,302 @@ pub(super) fn get_keys<'cx>(
                     env,
                     reason_of_t(l).loc().dupe(),
                     keys,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks that `key` is a key of `t`: a property or an index signature key of each type `t` may
+/// be, where a member of an intersection that has it is enough. With `repos_reason`, each type `t`
+/// may be is repositioned there first, as where `t` is used.
+pub(super) fn has_own_prop<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    repos_reason: Option<&Reason>,
+    t: &Type,
+    key: &Type,
+) -> Result<(), FlowJsException> {
+    let ts = helpers::possible_concrete_types_for_has_own_prop(
+        cx,
+        env,
+        Some(trace),
+        use_op.dupe(),
+        reason_op,
+        t,
+    )?;
+    for l in &ts {
+        let l = &match repos_reason {
+            Some(repos_reason) => {
+                helpers::reposition_reason(cx, env, Some(trace), repos_reason, false, l)?
+            }
+            None => l.dupe(),
+        };
+        match l.deref() {
+            DefT(reason_o, deref!(ObjT(obj))) => {
+                let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
+                    |reason, t| {
+                        helpers::possible_concrete_types_for_inspection(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason,
+                            t,
+                        )
+                    },
+                    obj,
+                )?;
+                let has_prop = |cx: &mut Context<'cx>, name: &Name| {
+                    prop_ids
+                        .iter()
+                        .any(|prop_id| cx.has_prop(prop_id.dupe(), name))
+                };
+                let dropped = drop_generic(key.dupe());
+                match dropped.deref() {
+                    // If we have a literal string and that property exists
+                    DefT(_, deref!(SingletonStrT { value: x, .. }))
+                        if has_prop(cx, &Name::new(x.dupe())) => {}
+                    // If we have a symbol key and that property exists
+                    DefT(_, deref!(UniqueSymbolT(data)))
+                        if has_prop(cx, &Name::symbol(data.symbol.dupe())) => {}
+                    // If we have a dictionary, try that next
+                    _ if !dict_keys.is_empty() => {
+                        let expected_key = match dict_keys.len() {
+                            1 => dict_keys[0].dupe(),
+                            _ => type_util::union_of_ts(reason_op.dupe(), dict_keys, None),
+                        };
+                        let mod_key = type_util::mod_reason_of_t(&|_| reason_op.dupe(), key);
+                        rec_flow_t(cx, env, trace, use_op.dupe(), (&mod_key, &expected_key))?;
+                    }
+                    _ => {
+                        let names_a_prop = match dropped.deref() {
+                            DefT(
+                                _,
+                                deref!(
+                                    SingletonStrT { .. }
+                                        | StrGeneralT(_)
+                                        | NumericStrKeyT(_)
+                                        | UniqueSymbolT(_)
+                                ),
+                            ) => true,
+                            TemplateLiteralT { .. } => true,
+                            _ => false,
+                        };
+                        let err = if names_a_prop {
+                            let (prop, suggestion) = match dropped.deref() {
+                                DefT(_, deref!(SingletonStrT { value: prop, .. })) => (
+                                    Some(Name::new(prop.dupe())),
+                                    prop_typo_suggestion(cx, &prop_ids, prop.as_str()),
+                                ),
+                                // Name the missing symbol key, mirroring the `InstanceT`
+                                // branch. Without this the error degrades to the computed
+                                // "an index signature ... is missing" wording. There is no
+                                // typo suggestion: a symbol key has no string spelling to
+                                // match against string property names.
+                                DefT(_, deref!(UniqueSymbolT(data))) => {
+                                    (Some(Name::symbol(data.symbol.dupe())), None)
+                                }
+                                _ => (None, None),
+                            };
+                            ErrorMessage::EPropNotFoundInLookup(Box::new(
+                                EPropNotFoundInLookupData {
+                                    prop_name: prop,
+                                    prop_loc: reason_op.loc().dupe(),
+                                    object: flow_js_utils::type_reference_with_reason_for_error(
+                                        l,
+                                        reason_o.dupe(),
+                                    ),
+                                    use_op: use_op.dupe(),
+                                    suggestion,
+                                },
+                            ))
+                        } else {
+                            let keys =
+                                Type::new(KeysT(reason_o.dupe().replace_desc_new(None), l.dupe()));
+                            flow_js_utils::incompatible_types_error(key, &keys, use_op.dupe(), None)
+                        };
+                        flow_js_utils::add_output_with_env(cx, env, err)?;
+                    }
+                }
+            }
+            DefT(reason_o, deref!(InstanceT(instance_t)))
+                if let Some(x) = match key.deref() {
+                    DefT(_, deref!(SingletonStrT { value, .. })) => Some(Name::new(value.dupe())),
+                    // A `unique symbol` key resolves to a distinct named member by its
+                    // nominal identity, mirroring the `ObjT` branch above.
+                    DefT(_, deref!(UniqueSymbolT(data))) => Some(Name::symbol(data.symbol.dupe())),
+                    GenericT(
+                        deref!(GenericTData {
+                            bound: deref!(DefT(_, deref!(SingletonStrT { value, .. }))),
+                            ..
+                        }),
+                    ) => Some(Name::new(value.dupe())),
+                    _ => None,
+                } =>
+            {
+                let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
+                    cx,
+                    |cx, reason, t| {
+                        helpers::possible_concrete_types_for_inspection(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason,
+                            t,
+                        )
+                    },
+                    instance_t,
+                )?;
+                if prop_ids
+                    .iter()
+                    .any(|prop_id| cx.has_prop(prop_id.dupe(), &x))
+                {
+                    // no-op
+                } else {
+                    let dict_key = match dict_keys.len() {
+                        0 => None,
+                        1 => dict_keys.into_iter().next(),
+                        _ => Some(type_util::union_of_ts(reason_op.dupe(), dict_keys, None)),
+                    };
+                    match dict_key {
+                        Some(dict_key) => {
+                            let mod_key = type_util::mod_reason_of_t(&|_| reason_op.dupe(), key);
+                            rec_flow_t(cx, env, trace, use_op.dupe(), (&mod_key, &dict_key))?;
+                        }
+                        None => {
+                            let err = ErrorMessage::EPropNotFoundInLookup(Box::new(
+                                EPropNotFoundInLookupData {
+                                    prop_name: Some(x.dupe()),
+                                    prop_loc: reason_op.loc().dupe(),
+                                    object: flow_js_utils::type_reference_with_reason_for_error(
+                                        l,
+                                        reason_o.dupe(),
+                                    ),
+                                    use_op: use_op.dupe(),
+                                    suggestion: prop_typo_suggestion_for_name(cx, &prop_ids, &x),
+                                },
+                            ));
+                            flow_js_utils::add_output_with_env(cx, env, err)?;
+                        }
+                    }
+                }
+            }
+            DefT(reason_o, deref!(InstanceT(instance_t))) => {
+                let (_, dict_keys) = flow_js_utils::key_sources_of_instance_t(
+                    cx,
+                    |cx, reason, t| {
+                        helpers::possible_concrete_types_for_inspection(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason,
+                            t,
+                        )
+                    },
+                    instance_t,
+                )?;
+                // Same as for objects above: if we have a dictionary, try that.
+                if !dict_keys.is_empty() {
+                    let expected_key = match dict_keys.len() {
+                        1 => dict_keys[0].dupe(),
+                        _ => type_util::union_of_ts(reason_op.dupe(), dict_keys, None),
+                    };
+                    let mod_key = type_util::mod_reason_of_t(&|_| reason_op.dupe(), key);
+                    rec_flow_t(cx, env, trace, use_op.dupe(), (&mod_key, &expected_key))?;
+                } else {
+                    // A key that cannot spell a property name is not a missing property, it is
+                    // not a key at all.
+                    let dropped = drop_generic(key.dupe());
+                    let names_a_prop = match dropped.deref() {
+                        DefT(
+                            _,
+                            deref!(SingletonStrT { .. } | StrGeneralT(_) | NumericStrKeyT(_)),
+                        ) => true,
+                        TemplateLiteralT { .. } => true,
+                        _ => false,
+                    };
+                    let err = if names_a_prop {
+                        ErrorMessage::EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
+                            prop_name: None,
+                            prop_loc: reason_op.loc().dupe(),
+                            object: flow_js_utils::type_reference_with_reason_for_error(
+                                l,
+                                reason_o.dupe(),
+                            ),
+                            use_op: use_op.dupe(),
+                            suggestion: None,
+                        }))
+                    } else {
+                        let keys =
+                            Type::new(KeysT(reason_o.dupe().replace_desc_new(None), l.dupe()));
+                        flow_js_utils::incompatible_types_error(key, &keys, use_op.dupe(), None)
+                    };
+                    flow_js_utils::add_output_with_env(cx, env, err)?;
+                }
+            }
+            // AnyT has every prop
+            AnyT(_, _) | PlaceholderT(_) => {}
+            // A member of an intersection that has the key is enough.
+            IntersectionT(_, rep) => {
+                let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+                let cases: Vec<
+                    Box<
+                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                            + '_,
+                    >,
+                > = rep
+                    .members_iter()
+                    .map(|member| {
+                        let spec_use_op = spec_use_op.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            has_own_prop(cx, env, trace, &spec_use_op, reason_op, None, member, key)
+                        }) as _
+                    })
+                    .collect();
+                speculation_kit::try_custom(
+                    cx,
+                    env,
+                    Some(use_op.dupe()),
+                    None,
+                    None,
+                    reason_op.loc().dupe(),
+                    cases,
+                )?;
+            }
+            // A key is a key of a generic whose keys are a generic of their own if it is one of
+            // those.
+            GenericT(_) | NominalT { .. }
+                if let Some(keys) =
+                    helpers::keys_of_type_param(cx, env, Some(trace), reason_of_t(l), l)? =>
+            {
+                rec_flow_t(cx, env, trace, use_op.dupe(), (key, &keys))?;
+            }
+            _ => {
+                let prop = match key.deref() {
+                    DefT(_, deref!(SingletonStrT { value, .. }))
+                    | GenericT(
+                        deref!(GenericTData {
+                            bound: deref!(DefT(_, deref!(SingletonStrT { value, .. }))),
+                            ..
+                        }),
+                    ) => Some(Name::new(value.dupe())),
+                    _ => None,
+                };
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        l,
+                        IncompatibleUpperData {
+                            loc: reason_op.loc().dupe(),
+                            kind: UpperKind::IncompatibleHasOwnPropT(reason_op.loc().dupe(), prop),
+                        },
+                        Some(use_op.dupe()),
+                    ),
                 )?;
             }
         }
@@ -3461,223 +3756,6 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // helpers
-        (
-            DefT(reason_o, deref!(ObjT(obj))),
-            HasOwnPropT(
-                deref!(HasOwnPropTData {
-                    use_op,
-                    reason: reason_op,
-                    type_: key,
-                }),
-            ),
-        ) => {
-            let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
-                |reason, t| {
-                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
-                },
-                obj,
-            )?;
-            let has_prop = |cx: &mut Context<'cx>, name: &Name| {
-                prop_ids
-                    .iter()
-                    .any(|prop_id| cx.has_prop(prop_id.dupe(), name))
-            };
-            let dropped = drop_generic(key.dupe());
-            match dropped.deref() {
-                // If we have a literal string and that property exists
-                DefT(_, deref!(SingletonStrT { value: x, .. }))
-                    if has_prop(cx, &Name::new(x.dupe())) => {}
-                // If we have a symbol key and that property exists
-                DefT(_, deref!(UniqueSymbolT(data)))
-                    if has_prop(cx, &Name::symbol(data.symbol.dupe())) => {}
-                // If we have a dictionary, try that next
-                _ if !dict_keys.is_empty() => {
-                    let expected_key = match dict_keys.len() {
-                        1 => dict_keys[0].dupe(),
-                        _ => type_util::union_of_ts(reason_op.dupe(), dict_keys, None),
-                    };
-                    let mod_key = type_util::mod_reason_of_t(&|_| reason_op.dupe(), key);
-                    rec_flow_t(cx, env, trace, use_op.dupe(), (&mod_key, &expected_key))?;
-                }
-                _ => {
-                    let names_a_prop = match dropped.deref() {
-                        DefT(
-                            _,
-                            deref!(
-                                SingletonStrT { .. }
-                                    | StrGeneralT(_)
-                                    | NumericStrKeyT(_)
-                                    | UniqueSymbolT(_)
-                            ),
-                        ) => true,
-                        TemplateLiteralT { .. } => true,
-                        _ => false,
-                    };
-                    let err = if names_a_prop {
-                        let (prop, suggestion) = match dropped.deref() {
-                            DefT(_, deref!(SingletonStrT { value: prop, .. })) => (
-                                Some(Name::new(prop.dupe())),
-                                prop_typo_suggestion(cx, &prop_ids, prop.as_str()),
-                            ),
-                            // Name the missing symbol key, mirroring the `InstanceT`
-                            // branch. Without this the error degrades to the computed
-                            // "an index signature ... is missing" wording. There is no
-                            // typo suggestion: a symbol key has no string spelling to
-                            // match against string property names.
-                            DefT(_, deref!(UniqueSymbolT(data))) => {
-                                (Some(Name::symbol(data.symbol.dupe())), None)
-                            }
-                            _ => (None, None),
-                        };
-                        ErrorMessage::EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
-                            prop_name: prop,
-                            prop_loc: reason_op.loc().dupe(),
-                            object: flow_js_utils::type_reference_with_reason_for_error(
-                                l,
-                                reason_o.dupe(),
-                            ),
-                            use_op: use_op.dupe(),
-                            suggestion,
-                        }))
-                    } else {
-                        let keys =
-                            Type::new(KeysT(reason_o.dupe().replace_desc_new(None), l.dupe()));
-                        flow_js_utils::incompatible_types_error(key, &keys, use_op.dupe(), None)
-                    };
-                    flow_js_utils::add_output_with_env(cx, env, err)?;
-                }
-            }
-        }
-        (
-            DefT(reason_o, deref!(InstanceT(instance_t))),
-            HasOwnPropT(
-                deref!(HasOwnPropTData {
-                    use_op,
-                    reason: reason_op,
-                    type_: key,
-                }),
-            ),
-        ) if let Some(x) = match key.deref() {
-            DefT(_, deref!(SingletonStrT { value, .. })) => Some(Name::new(value.dupe())),
-            // A `unique symbol` key resolves to a distinct named member by its
-            // nominal identity, mirroring the `ObjT` branch above.
-            DefT(_, deref!(UniqueSymbolT(data))) => Some(Name::symbol(data.symbol.dupe())),
-            GenericT(
-                deref!(GenericTData {
-                    bound: deref!(DefT(_, deref!(SingletonStrT { value, .. }))),
-                    ..
-                }),
-            ) => Some(Name::new(value.dupe())),
-            _ => None,
-        } =>
-        {
-            let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
-                cx,
-                |cx, reason, t| {
-                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
-                },
-                instance_t,
-            )?;
-            if prop_ids
-                .iter()
-                .any(|prop_id| cx.has_prop(prop_id.dupe(), &x))
-            {
-                // no-op
-            } else {
-                let dict_key = match dict_keys.len() {
-                    0 => None,
-                    1 => dict_keys.into_iter().next(),
-                    _ => Some(type_util::union_of_ts(reason_op.dupe(), dict_keys, None)),
-                };
-                match dict_key {
-                    Some(dict_key) => {
-                        let mod_key = type_util::mod_reason_of_t(&|_| reason_op.dupe(), key);
-                        rec_flow_t(cx, env, trace, use_op.dupe(), (&mod_key, &dict_key))?;
-                    }
-                    None => {
-                        let err = ErrorMessage::EPropNotFoundInLookup(Box::new(
-                            EPropNotFoundInLookupData {
-                                prop_name: Some(x.dupe()),
-                                prop_loc: reason_op.loc().dupe(),
-                                object: flow_js_utils::type_reference_with_reason_for_error(
-                                    l,
-                                    reason_o.dupe(),
-                                ),
-                                use_op: use_op.dupe(),
-                                suggestion: prop_typo_suggestion_for_name(cx, &prop_ids, &x),
-                            },
-                        ));
-                        flow_js_utils::add_output_with_env(cx, env, err)?;
-                    }
-                }
-            }
-        }
-        (
-            DefT(reason_o, deref!(InstanceT(instance_t))),
-            HasOwnPropT(
-                deref!(HasOwnPropTData {
-                    use_op,
-                    reason: reason_op,
-                    type_: key,
-                }),
-            ),
-        ) => {
-            let (_, dict_keys) = flow_js_utils::key_sources_of_instance_t(
-                cx,
-                |cx, reason, t| {
-                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
-                },
-                instance_t,
-            )?;
-            // Same as for objects above: if we have a dictionary, try that.
-            if !dict_keys.is_empty() {
-                let expected_key = match dict_keys.len() {
-                    1 => dict_keys[0].dupe(),
-                    _ => type_util::union_of_ts(reason_op.dupe(), dict_keys, None),
-                };
-                let mod_key = type_util::mod_reason_of_t(&|_| reason_op.dupe(), key);
-                rec_flow_t(cx, env, trace, use_op.dupe(), (&mod_key, &expected_key))?;
-            } else {
-                // A key that cannot spell a property name is not a missing property, it is not a
-                // key at all.
-                let dropped = drop_generic(key.dupe());
-                let names_a_prop = match dropped.deref() {
-                    DefT(_, deref!(SingletonStrT { .. } | StrGeneralT(_) | NumericStrKeyT(_))) => {
-                        true
-                    }
-                    TemplateLiteralT { .. } => true,
-                    _ => false,
-                };
-                let err = if names_a_prop {
-                    ErrorMessage::EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
-                        prop_name: None,
-                        prop_loc: reason_op.loc().dupe(),
-                        object: flow_js_utils::type_reference_with_reason_for_error(
-                            l,
-                            reason_o.dupe(),
-                        ),
-                        use_op: use_op.dupe(),
-                        suggestion: None,
-                    }))
-                } else {
-                    let keys = Type::new(KeysT(reason_o.dupe().replace_desc_new(None), l.dupe()));
-                    flow_js_utils::incompatible_types_error(key, &keys, use_op.dupe(), None)
-                };
-                flow_js_utils::add_output_with_env(cx, env, err)?;
-            }
-        }
-        // AnyT has every prop
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            HasOwnPropT(
-                deref!(HasOwnPropTData {
-                    use_op: _,
-                    reason: _,
-                    type_: _,
-                }),
-            ),
-        ) => {}
 
         // In general, typechecking is monotonic in the sense that more constraints
         // produce more errors. However, sometimes we may want to speculatively try
@@ -4349,6 +4427,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
                         | ConcretizationKind::ConcretizeForKeys { .. }
+                        | ConcretizationKind::ConcretizeForHasOwnProp(_)
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForDestructuring
@@ -11689,6 +11768,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForSuperCheck(_)
                         | ConcretizationKind::ConcretizeForKeys { .. }
+                        | ConcretizationKind::ConcretizeForHasOwnProp(_)
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

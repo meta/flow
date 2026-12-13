@@ -72,7 +72,6 @@ use flow_typing_type::type_::EvalMappedTypeData;
 use flow_typing_type::type_::ExportKind;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
-use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
@@ -1778,7 +1777,12 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
                 ..
             }),
         )
-        | UseTInner::HasOwnPropT(..)
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForHasOwnProp(_),
+                ..
+            }),
+        )
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForValues,
@@ -2202,35 +2206,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
         }
         UseTInner::ConcretizeTypeAppsT(..) => UpperKind::IncompatibleSpecializeT,
         UseTInner::ThisSpecializeT(..) => UpperKind::IncompatibleThisSpecializeT,
-        UseTInner::HasOwnPropT(
-            deref!(HasOwnPropTData {
-                reason: r,
-                type_: t,
-                ..
-            }),
-        ) => {
-            let name = match t.deref() {
-                TypeInner::DefT(_, def_t) => {
-                    if let DefTInner::SingletonStrT { value, .. } = def_t.deref() {
-                        Some(Name::new(value.dupe()))
-                    } else {
-                        None
-                    }
-                }
-                TypeInner::GenericT(deref!(GenericTData { bound, .. })) => match bound.deref() {
-                    TypeInner::DefT(_, def_t) => {
-                        if let DefTInner::SingletonStrT { value, .. } = def_t.deref() {
-                            Some(Name::new(value.dupe()))
-                        } else {
-                            None
-                        }
-                    }
-                    _ => None,
-                },
-                _ => None,
-            };
-            UpperKind::IncompatibleHasOwnPropT(r.loc().dupe(), name)
-        }
         _ => UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into()),
     }
 }
@@ -2266,7 +2241,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ObjRestT(reason, ..) => reason.loc().dupe(),
         UseTInner::ArrRestT(data) => data.reason.loc().dupe(),
         UseTInner::GetKeysDictKeyT { reason, .. } => reason.loc().dupe(),
-        UseTInner::HasOwnPropT(data) => data.reason.loc().dupe(),
         UseTInner::ElemT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ReactKitT(data) => data.reason.loc().dupe(),

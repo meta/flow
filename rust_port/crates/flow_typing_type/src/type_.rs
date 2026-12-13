@@ -2971,13 +2971,6 @@ pub struct ArrRestTData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct HasOwnPropTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub type_: Type,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ConcretizeTData {
     pub reason: Reason,
     pub kind: ConcretizationKind,
@@ -3745,7 +3738,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         t_out: Box<UseT<CX>>,
         include_symbols: bool,
     },
-    HasOwnPropT(Box<HasOwnPropTData>),
     ElemT(Box<ElemTData<CX>>),
     ObjKitT(
         UseOp,
@@ -3832,7 +3824,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 t_out: t_out.clone(),
                 include_symbols: *include_symbols,
             },
-            UseTInner::HasOwnPropT(a) => UseTInner::HasOwnPropT(a.clone()),
             UseTInner::ElemT(a) => UseTInner::ElemT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
@@ -3922,7 +3913,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                     include_symbols: s2,
                 },
             ) => r1 == r2 && t1 == t2 && s1 == s2,
-            (UseTInner::HasOwnPropT(a1), UseTInner::HasOwnPropT(a2)) => a1 == a2,
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
@@ -4021,7 +4011,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 t_out.hash(state);
                 include_symbols.hash(state);
             }
-            UseTInner::HasOwnPropT(a) => a.hash(state),
             UseTInner::ElemT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
@@ -4079,7 +4068,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjRestT(..) => 30,
                 UseTInner::ArrRestT(..) => 33,
-                UseTInner::HasOwnPropT(..) => 35,
                 UseTInner::ElemT(..) => 38,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ReactKitT(..) => 41,
@@ -4185,7 +4173,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                     include_symbols: s2,
                 },
             ) => r1.cmp(r2).then_with(|| t1.cmp(t2)).then_with(|| s1.cmp(s2)),
-            (UseTInner::HasOwnPropT(a1), UseTInner::HasOwnPropT(a2)) => a1.cmp(a2),
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
@@ -4292,7 +4279,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field("t_out", t_out)
                 .field("include_symbols", include_symbols)
                 .finish(),
-            UseTInner::HasOwnPropT(a) => f.debug_tuple("HasOwnPropT").field(a).finish(),
             UseTInner::ElemT(a) => f.debug_tuple("ElemT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
@@ -7391,6 +7377,8 @@ pub enum ConcretizationKind {
         use_op: UseOp,
         include_symbols: bool,
     },
+    /// For checking that a key is a key of a type, with the use of the check.
+    ConcretizeForHasOwnProp(UseOp),
     ConcretizeForDestructuring,
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
@@ -13749,7 +13737,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::GetKeysDictKeyT { .. } => "GetKeysDictKeyT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::GetPrivatePropT(..) => "GetPrivatePropT".to_string(),
-        UseTInner::HasOwnPropT(..) => "HasOwnPropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
                 "ConcretizeT ConcretizeForLowerBounds".to_string()
@@ -13847,6 +13834,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                 "ConcretizeT ConcretizeForKeys {{include_symbols={}}}",
                 include_symbols
             ),
+            ConcretizationKind::ConcretizeForHasOwnProp(_) => {
+                "ConcretizeT ConcretizeForHasOwnProp".to_string()
+            }
             ConcretizationKind::ConcretizeForDestructuring => {
                 "ConcretizeT ConcretizeForDestructuring".to_string()
             }

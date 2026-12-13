@@ -84,7 +84,6 @@ use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunReturnData;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::IndexerKeyCompatibilityData;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstTypeInner;
@@ -5848,42 +5847,32 @@ pub fn rec_sub_t<'cx>(
                 .dupe()
                 .replace_desc_new(None);
             // check that o has key x
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_next,
-                type_: l.dupe(),
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                &reason_next,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                l,
             )
         }
         (DefT(reason_s, deref!(UniqueSymbolT(_) | SymbolT)), KeysT(reason_op, o)) => {
-            // A `unique symbol` names one property, so `HasOwnPropT` can find it
+            // A `unique symbol` names one property, so `has_own_prop` can find it
             // by nominal identity. A general `symbol` names none, so it holds
             // only where an indexer accepts a symbol key.
             let reason_next = reason_s.dupe().replace_desc_new(None);
             // check that o has the symbol key
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_next,
-                type_: l.dupe(),
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                &reason_next,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                l,
             )
         }
         (
@@ -5899,38 +5888,28 @@ pub fn rec_sub_t<'cx>(
                 .dupe()
                 .replace_desc_new(None);
             // check that o has key x
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_next,
-                type_: l.dupe(),
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                &reason_next,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                l,
             )
         }
         (DefT(reason_s, deref!(StrGeneralT(_))), KeysT(reason_op, o)) => {
             let reason_next = reason_s.dupe().replace_desc_new(None);
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_next,
-                type_: l.dupe(),
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                &reason_next,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                l,
             )
         }
         (
@@ -5942,20 +5921,15 @@ pub fn rec_sub_t<'cx>(
             KeysT(reason_op, o),
         ) => {
             let reason_next = reason_s.dupe().replace_desc_new(None);
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_next,
-                type_: l.dupe(),
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                &reason_next,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                l,
             )
         }
         (DefT(reason_s, deref!(NumericStrKeyT(num_lit))), KeysT(reason_op, o)) => {
@@ -5967,20 +5941,15 @@ pub fn rec_sub_t<'cx>(
                     from_annot: false,
                 }),
             ));
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_next,
-                type_: l_new,
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                &reason_next,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                &l_new,
             )
         }
         (
@@ -5999,20 +5968,15 @@ pub fn rec_sub_t<'cx>(
                     from_annot: false,
                 }),
             ));
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_next,
-                type_: l_new,
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                &reason_next,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                &l_new,
             )
         }
         (
@@ -6030,20 +5994,15 @@ pub fn rec_sub_t<'cx>(
                 quasis: quasis.to_vec(),
                 types: types.to_vec(),
             });
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_s.dupe(),
-                type_: l_new,
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                reason_s,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                &l_new,
             )
         }
         (
@@ -6060,20 +6019,15 @@ pub fn rec_sub_t<'cx>(
                 quasis: quasis.to_vec(),
                 types: types.to_vec(),
             });
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op: use_op.dupe(),
-                reason: reason_s.dupe(),
-                type_: l_new,
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
+            FlowJs::has_own_prop_with_env(
+                cx,
+                env,
                 trace,
+                &use_op,
+                reason_s,
+                Some(reason_op),
                 o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
+                &l_new,
             )
         }
         (KeysT(_, o1), KeysT(_, o2))
@@ -8873,29 +8827,20 @@ pub fn rec_sub_t<'cx>(
         }
 
         // Every remaining lower bound asks `o` whether it is one of its keys,
-        // the same way the key rules above do. `o` is not necessarily concrete
-        // -- it can be an alias, an import or a type application -- and only
-        // the constraint system can resolve it. `keyof any` accepting every key
+        // the same way the key rules above do. `keyof any` accepting every key
         // falls out of this: `any` has every prop.
         // NOTE: this has to stay below the union, intersection and generic
         // rules, which own their lower bound whatever the upper bound is.
-        (_, KeysT(reason_op, o)) => {
-            let u_use = UseT::new(HasOwnPropT(Box::new(HasOwnPropTData {
-                use_op,
-                reason: type_util::reason_of_t(l).dupe(),
-                type_: l.dupe(),
-            })));
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                o,
-                &UseT::new(ReposLowerT {
-                    reason: reason_op.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(u_use),
-                }),
-            )
-        }
+        (_, KeysT(reason_op, o)) => FlowJs::has_own_prop_with_env(
+            cx,
+            env,
+            trace,
+            &use_op,
+            type_util::reason_of_t(l),
+            Some(reason_op),
+            o,
+            l,
+        ),
 
         _ => flow_js_utils::add_output_with_env(
             cx,env,

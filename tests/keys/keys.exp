@@ -511,6 +511,20 @@ References:
                                                                                  ^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ recursive.js:15:1
+
+Cannot cast `'b'` to `keyof RecursiveUnion<string>` because property `b` is missing in `{a: 1}` [1]. [prop-missing]
+
+   recursive.js:15:1
+   15| 'b' as keyof RecursiveUnion<string>; // ERROR
+       ^^^
+
+References:
+   recursive.js:15:14
+   15| 'b' as keyof RecursiveUnion<string>; // ERROR
+                    ^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
 Error --------------------------------------------------------------------------------------------- suppressions.js:29:1
 
 Cannot cast `s` to `keyof ObjLit` because an index signature declaring the expected key / value type is missing in
@@ -602,4 +616,4 @@ References:
 
 
 
-Found 39 errors
+Found 40 errors
