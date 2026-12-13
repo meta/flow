@@ -1657,6 +1657,10 @@ impl<'a> Context<'a> {
     }
 
     #[inline]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "hot-path flow cache insert forwarding FlowSet::add_with_scope"
+    )]
     pub fn add_constraint_cache_with_scope(
         &mut self,
         restrictive_placeholders: bool,
@@ -1665,6 +1669,7 @@ impl<'a> Context<'a> {
         open_scope: bool,
         l: type_::Type,
         u: type_::UseT<Cx>,
+        full_u: &type_::UseT<Cx>,
     ) -> (type_::FlowCacheInsert, u64) {
         let ccx = self.ccx_mut();
         let res = ccx.constraint_cache.add_with_scope(
@@ -1674,6 +1679,7 @@ impl<'a> Context<'a> {
             open_scope,
             l,
             u,
+            full_u,
         );
         if matches!(res, type_::FlowCacheInsert::FailedHit) {
             ccx.errors.bump_version();
@@ -1689,11 +1695,12 @@ impl<'a> Context<'a> {
         scope_gen: u64,
         error_version: u64,
         is_err: bool,
+        full_u: &type_::UseT<Cx>,
     ) {
         let ccx = self.ccx_mut();
         if is_err || ccx.errors.version() != error_version {
             ccx.constraint_cache
-                .rollback_scope(level_idx, log_start, scope_gen, !is_err);
+                .rollback_scope(level_idx, log_start, scope_gen, !is_err, full_u);
             if !is_err {
                 ccx.errors.bump_version();
             }

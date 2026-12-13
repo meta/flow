@@ -4298,5 +4298,35 @@ References:
                                                              ^^^^^^^ [5]
 
 
+Error --------------------------------------------------------------------------------------------------- union.js:106:1
 
-Found 192 errors
+Cannot cast `mDiamond` to `{readonly first: MU0, readonly second: MURoot, readonly third: MU0 | boolean}` because
+properties `first` and `third` of `{readonly first: ML0, readonly second: MRoot, readonly third: ML0}` [1] are
+incompatible with `{readonly first: MU0, readonly second: MURoot, readonly third: MU0 | boolean}` [2].
+[incompatible-type]
+
+   union.js:106:1
+   106| mDiamond as {
+        ^^^^^^^^
+
+References:
+   union.js:101:25
+                                v
+   101| declare const mDiamond: {
+   102|   readonly first: ML0,
+   103|   readonly second: MRoot,
+   104|   readonly third: ML0,
+   105| };
+        ^ [1]
+   union.js:106:13
+                    v
+   106| mDiamond as {
+   107|   readonly first: MU0,
+   108|   readonly second: MURoot,
+   109|   readonly third: MU0 | boolean,
+   110| };
+        ^ [2]
+
+
+
+Found 193 errors

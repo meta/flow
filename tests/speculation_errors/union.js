@@ -85,3 +85,26 @@ type TWrapB = {readonly y: TGood};
 declare const twrapA: {readonly x: TBad};
 declare const twrapB: {readonly y: TBad};
 [twrapA, twrapB, twrapB] as [TWrapA, TWrapB, TWrapB | boolean];
+
+// Sibling-frame re-entry on a mutually recursive failing diamond stays linear
+// and never leaves Failed entries Clean for subsequent union speculation.
+type ML0 = {readonly aa_up: ML1};
+type ML1 = {readonly aa_up: ML2, readonly b1: ML0, readonly b2: ML0};
+type ML2 = {readonly aa_up: ML3, readonly b1: ML1, readonly b2: ML1};
+type ML3 = {readonly aa_up: MRoot, readonly b1: ML2, readonly b2: ML2};
+type MRoot = {readonly a_top: ML3, readonly z: number};
+type MU0 = {readonly aa_up: MU1};
+type MU1 = {readonly aa_up: MU2, readonly b1: MU0, readonly b2: MU0};
+type MU2 = {readonly aa_up: MU3, readonly b1: MU1, readonly b2: MU1};
+type MU3 = {readonly aa_up: MURoot, readonly b1: MU2, readonly b2: MU2};
+type MURoot = {readonly a_top: MU3, readonly z: string};
+declare const mDiamond: {
+  readonly first: ML0,
+  readonly second: MRoot,
+  readonly third: ML0,
+};
+mDiamond as {
+  readonly first: MU0,
+  readonly second: MURoot,
+  readonly third: MU0 | boolean,
+};

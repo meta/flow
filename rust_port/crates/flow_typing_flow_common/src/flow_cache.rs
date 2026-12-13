@@ -145,6 +145,7 @@ pub mod flow_constraint {
                     open_scope,
                     l.dupe(),
                     u_owned,
+                    u,
                 ) {
                     (FlowCacheInsert::Hit | FlowCacheInsert::FailedHit, _) => CacheLookup::Hit,
                     (FlowCacheInsert::Uncached, _) => CacheLookup::Uncached,

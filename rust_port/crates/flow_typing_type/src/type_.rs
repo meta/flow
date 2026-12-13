@@ -32,6 +32,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::collections::VecDeque;
+use std::collections::btree_map::Entry as BTreeMapEntry;
 use std::hash::Hash;
 use std::hash::Hasher;
 use std::iter;
@@ -12277,53 +12278,178 @@ pub struct TypeContext<CX: ContextFamily = ()> {
     pub evaluated: eval::Map<Type>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum FlowStatus {
-    Clean,
-    Failed,
-}
-
 // Packs `restrictive_placeholders` and `literal_checks_id` into one 8-byte word so
-// `(FlowCacheScope, Type, UseT<CX>)` stays 24 bytes (same size as `(bool, Type, UseT<CX>)`).
+// `FlowCacheKey` (`(FlowCacheScope, Type, UseT<CX>)`) stays 24 bytes.
 #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 struct FlowCacheScope {
     restrictive_placeholders: bool,
     literal_checks_id: u32,
 }
 
-/// Flattened 24-byte rollback log entry (packing `literal_checks_id`,
-/// `restrictive_placeholders`, and `prev` into one 8-byte word next to the two `Rc` pointers).
-#[derive(Debug, Clone)]
-struct FlowLogEntry<CX: ContextFamily> {
-    l: Type,
-    u: UseT<CX>,
-    literal_checks_id: u32,
-    restrictive_placeholders: bool,
-    prev: Option<FlowStatus>,
+type FlowCacheKey<CX> = (FlowCacheScope, Type, UseT<CX>);
+
+/// Compact syntactic site of the innermost distinguishing `FrameUseOp` of a
+/// failing non-speculative flow. Uses definition/property locations rather than
+/// repositioned container reasons so sibling checks under the same root `UseOp`
+/// (`Out` vs `In`, `FooBad` vs `fooBar`, `update` vs `clone`) do not suppress
+/// each other while recursive/DAG re-entry into the same member deduplicates.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum FailedFrameKey {
+    Bare,
+    Locs(u8, Option<ALoc>, Option<ALoc>),
+    Prop(Option<Name>, ALoc, ALoc),
+    Named(u8, SubstName, Option<ALoc>),
+    Indexed(u8, i32, Option<ALoc>, ALoc, ALoc),
 }
 
-impl<CX: ContextFamily> FlowLogEntry<CX> {
-    #[inline]
-    fn new(key: (FlowCacheScope, Type, UseT<CX>), prev: Option<FlowStatus>) -> Self {
+fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameKey {
+    use FailedFrameKey::*;
+    use VirtualFrameUseOp::*;
+    let pair =
+        |t, a: &Reason, b: &Reason| Locs(t, Some(a.def_loc().dupe()), Some(b.def_loc().dupe()));
+    let one = |t, a: &ALoc| Locs(t, Some(a.dupe()), None);
+    let idx = |t, n, e: &Option<ALoc>, a: &Reason, b: &Reason| {
+        Indexed(t, n, e.dupe(), a.def_loc().dupe(), b.def_loc().dupe())
+    };
+    loop {
+        match use_op.deref() {
+            VirtualUseOpInner::Frame(frame, inner) => match frame {
+                UnifyFlip
+                | TupleAssignment
+                | ReactConfigCheck
+                | ReactGetConfig { .. }
+                | RecordConstructor
+                | ImplicitTypeParam
+                | RendersCompatibility(None)
+                | TypeGuardCompatibility => use_op = inner,
+                PropertyCompatibility(d) => {
+                    return match &d.lower_prop_loc {
+                        Some(loc) => Locs(1, Some(loc.dupe()), Some(d.upper.def_loc().dupe())),
+                        None => Prop(
+                            d.prop.dupe(),
+                            d.lower.def_loc().dupe(),
+                            d.upper.def_loc().dupe(),
+                        ),
+                    };
+                }
+                TypeArgCompatibility(d) => {
+                    return Named(2, d.name.dupe(), Some(d.targ.def_loc().dupe()));
+                }
+                TypeParamBound(d) => return Named(3, d.name.dupe(), d.targ_loc.dupe()),
+                FunParam(d) => return idx(4, d.n, &None, &d.lower, &d.upper),
+                FunMissingArg(d) => return idx(5, d.n, &None, &d.op, &d.def),
+                TupleElementCompatibility(d) => {
+                    return idx(6, d.n, &d.elem_loc, &d.lower, &d.upper);
+                }
+                ArrayElementCompatibility(d) => return idx(7, 0, &d.elem_loc, &d.lower, &d.upper),
+                FunReturn(d) => return pair(8, &d.lower, &d.upper),
+                FunRestParam { lower, upper } => return pair(9, lower, upper),
+                FunCompatibility { lower, upper } => return pair(10, lower, upper),
+                IndexerKeyCompatibility(d) => return pair(11, &d.lower, &d.upper),
+                MappedTypeKeyCompatibility(d) => {
+                    return Locs(
+                        12,
+                        Some(d.source_type_loc.dupe()),
+                        Some(d.mapped_type_loc.dupe()),
+                    );
+                }
+                EnumRepresentationTypeCompatibility { lower, upper } => {
+                    return pair(13, lower, upper);
+                }
+                OpaqueTypeLowerBoundCompatibility { lower, upper } => {
+                    return pair(14, lower, upper);
+                }
+                OpaqueTypeUpperBoundCompatibility { lower, upper } => {
+                    return pair(15, lower, upper);
+                }
+                StandaloneCallThis(d) => return one(16, &d.receiver_loc),
+                OpaqueTypeCustomErrorCompatibility(d) => return one(17, &d.custom_error_loc),
+                OpaqueTypeLowerBound { opaque_t_reason } => {
+                    return one(18, opaque_t_reason.def_loc());
+                }
+                OpaqueTypeUpperBound { opaque_t_reason } => {
+                    return one(19, opaque_t_reason.def_loc());
+                }
+                ConstrainedAssignment(d) => return one(20, &d.declaration),
+                ReactDeepReadOnly(d) => return one(21, &d.0),
+                RendersCompatibility(Some(loc)) => return one(22, loc),
+                UnionRepresentative(d) => return one(23, &d.loc),
+                SpreadArg(loc) => return one(24, loc),
+            },
+            VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(inner)) => use_op = inner,
+            VirtualUseOpInner::Op(_) => return Bare,
+        }
+    }
+}
+
+fn failed_frame_key_of_use_t<CX: ContextFamily>(full_u: &UseT<CX>) -> FailedFrameKey {
+    crate::type_util::use_op_of_use_t(full_u)
+        .as_ref()
+        .map_or(FailedFrameKey::Bare, failed_frame_key_of_use_op)
+}
+
+#[derive(Clone)]
+struct FailedSet<CX: ContextFamily> {
+    map: BTreeMap<FlowCacheKey<CX>, BTreeSet<FailedFrameKey>>,
+    level_logs: Vec<Vec<(FlowCacheKey<CX>, FailedFrameKey)>>,
+}
+
+impl<CX: ContextFamily> FailedSet<CX> {
+    fn new(level_count: usize) -> Self {
         Self {
-            l: key.1,
-            u: key.2,
-            literal_checks_id: key.0.literal_checks_id,
-            restrictive_placeholders: key.0.restrictive_placeholders,
-            prev,
+            map: BTreeMap::new(),
+            level_logs: vec![Vec::new(); level_count],
         }
     }
 
-    #[inline]
-    fn into_key(self) -> (FlowCacheScope, Type, UseT<CX>) {
-        (
-            FlowCacheScope {
-                restrictive_placeholders: self.restrictive_placeholders,
-                literal_checks_id: self.literal_checks_id,
-            },
-            self.l,
-            self.u,
-        )
+    fn contains(&self, key: &FlowCacheKey<CX>, full_u: &UseT<CX>) -> bool {
+        let Some(frames) = self.map.get(key) else {
+            return false;
+        };
+        frames.contains(&failed_frame_key_of_use_t(full_u))
+    }
+
+    fn record(&mut self, level_idx: usize, key: FlowCacheKey<CX>, full_u: &UseT<CX>) {
+        let frame = failed_frame_key_of_use_t(full_u);
+        if level_idx > 0 && level_idx < self.level_logs.len() {
+            if self
+                .map
+                .entry(key.dupe())
+                .or_default()
+                .insert(frame.clone())
+            {
+                self.level_logs[level_idx].push((key, frame));
+            }
+        } else {
+            self.map.entry(key).or_default().insert(frame);
+        }
+    }
+
+    fn pop_level(&mut self) {
+        if self.level_logs.len() <= 1 {
+            return;
+        }
+        if let Some(log) = self.level_logs.pop() {
+            self.undo_log(log);
+        }
+    }
+
+    fn rollback_level(&mut self, level_idx: usize) {
+        if level_idx > 0 && level_idx < self.level_logs.len() {
+            let log = std::mem::take(&mut self.level_logs[level_idx]);
+            self.undo_log(log);
+        }
+    }
+
+    fn undo_log(&mut self, log: Vec<(FlowCacheKey<CX>, FailedFrameKey)>) {
+        for (key, frame) in log.into_iter().rev() {
+            if let Some(frames) = self.map.get_mut(&key) {
+                frames.remove(&frame);
+                if frames.is_empty() {
+                    self.map.remove(&key);
+                }
+            }
+        }
     }
 }
 
@@ -12340,23 +12466,24 @@ pub enum FlowCacheInsert {
 
 #[derive(Clone)]
 pub struct FlowSet<CX: ContextFamily = ()> {
-    // Single canonical map from `(FlowCacheScope, l, u)` to `FlowStatus`
-    // (`Clean` or `Failed`). A 1-byte value keeps `BTreeMap` leaf nodes in the same
-    // 5-cache-line (`320B`) bin as `BTreeSet` and handles both verified hits and
-    // known-failed deduplication in a single O(log N) lookup.
+    // Verified / in-flight clean flows (`24B` key, zero-sized `()` value matching
+    // `BTreeSet` leaf layout while allowing single-traversal `entry()` lookup+insert).
     //
     // Speculation/snapshot levels use `logs[1..]`; non-speculative `__flow` scopes
     // reuse `logs[top_idx]` (including `logs[0]` while `active_base_scopes > 0`)
     // via a `(level_idx, log_start, clear_gen)` mark, giving O(failing-flow-size)
     // rollback without per-flow `Vec` allocations or `O(|set|)` scans.
-    set: BTreeMap<(FlowCacheScope, Type, UseT<CX>), FlowStatus>,
-    // Per-level rollback logs (`24B` per entry). `prev == None` means the key
-    // was newly inserted (remove on rollback); `prev == Some(old)` means an
-    // existing `Failed` key was temporarily upgraded to `Clean` under
-    // speculation (restore `old` on rollback if still present).
-    logs: Vec<Vec<FlowLogEntry<CX>>>,
+    set: BTreeMap<FlowCacheKey<CX>, ()>,
+    // Per-level rollback logs (`24B` per entry); every logged key was newly
+    // inserted into `set` and is removed on rollback.
+    logs: Vec<Vec<FlowCacheKey<CX>>>,
     active_base_scopes: usize,
     clear_gen: u64,
+    // Cold side table allocated only after a non-speculative flow fails. Maps each
+    // failed key to the distinguishing `FailedFrameKey`(s) under which it failed, so
+    // distinct sibling frames under the same root `UseOp` do not suppress each other
+    // while keeping `set` clean-only (speculation never reads `failed`).
+    failed: Option<Box<FailedSet<CX>>>,
 }
 
 impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
@@ -12375,15 +12502,19 @@ impl<CX: ContextFamily> Default for FlowSet<CX> {
             logs: vec![Vec::new()],
             active_base_scopes: 0,
             clear_gen: 0,
+            failed: None,
         }
     }
 }
 
 impl<CX: ContextFamily> FlowSet<CX> {
-    /// Insert `(FlowCacheScope, l, u)` if absent, or re-check a `Failed` entry
-    /// under speculation. When `open_scope` is true on a new insertion, returns
-    /// `Inserted(level_idx, log_start, clear_gen)` so the caller can roll back
-    /// everything added since `log_start` on failure.
+    /// Insert `(FlowCacheScope, l, u)` if absent, or hit a previously failed
+    /// non-speculative `(key, frame)` entry in `self.failed`. Speculation ignores
+    /// `self.failed` and re-checks failed keys cleanly.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "hot-path flow cache insert avoiding wrapper structs"
+    )]
     pub fn add_with_scope(
         &mut self,
         restrictive_placeholders: bool,
@@ -12392,6 +12523,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
         open_scope: bool,
         l: Type,
         u: UseT<CX>,
+        full_u: &UseT<CX>,
     ) -> FlowCacheInsert {
         let key = (
             FlowCacheScope {
@@ -12403,30 +12535,23 @@ impl<CX: ContextFamily> FlowSet<CX> {
         );
         let top_idx = self.logs.len() - 1;
         match self.set.entry(key) {
-            std::collections::btree_map::Entry::Occupied(mut e) => match *e.get() {
-                FlowStatus::Clean => FlowCacheInsert::Hit,
-                FlowStatus::Failed => {
-                    if !speculating {
-                        return FlowCacheInsert::FailedHit;
-                    }
-                    *e.get_mut() = FlowStatus::Clean;
-                    if top_idx > 0 || self.active_base_scopes > 0 {
-                        self.logs[top_idx]
-                            .push(FlowLogEntry::new(e.key().dupe(), Some(FlowStatus::Failed)));
-                    }
-                    FlowCacheInsert::Uncached
+            BTreeMapEntry::Occupied(_) => FlowCacheInsert::Hit,
+            BTreeMapEntry::Vacant(v) => {
+                if !speculating
+                    && let Some(failed) = self.failed.as_deref()
+                    && failed.contains(v.key(), full_u)
+                {
+                    return FlowCacheInsert::FailedHit;
                 }
-            },
-            std::collections::btree_map::Entry::Vacant(v) => {
                 if top_idx == 0 && !open_scope && self.active_base_scopes == 0 {
-                    v.insert(FlowStatus::Clean);
+                    v.insert(());
                     return FlowCacheInsert::Uncached;
                 }
                 let log_key = v.key().dupe();
-                v.insert(FlowStatus::Clean);
+                v.insert(());
                 let top_log = &mut self.logs[top_idx];
                 let log_start = top_log.len() as u32;
-                top_log.push(FlowLogEntry::new(log_key, None));
+                top_log.push(log_key);
                 if open_scope {
                     if top_idx == 0 {
                         self.active_base_scopes += 1;
@@ -12461,6 +12586,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
         log_start: u32,
         scope_gen: u64,
         record_failed: bool,
+        full_u: &UseT<CX>,
     ) {
         let level_idx = level_idx as usize;
         let log_start = log_start as usize;
@@ -12473,36 +12599,26 @@ impl<CX: ContextFamily> FlowSet<CX> {
                 let log = std::mem::take(&mut self.logs[level_idx]);
                 self.rollback_log(log);
             }
+            if let Some(failed) = &mut self.failed {
+                failed.rollback_level(level_idx);
+            }
             return;
         }
-        let mut root_entry = None;
+        let mut failed_key = None;
         if level_idx < self.logs.len() && log_start < self.logs[level_idx].len() {
-            for (i, log_entry) in self.logs[level_idx].drain(log_start..).enumerate().rev() {
-                let prev = log_entry.prev;
-                let key = log_entry.into_key();
-                if i == 0 && prev.is_none() && record_failed {
-                    if let Some(status) = self.set.get_mut(&key) {
-                        *status = FlowStatus::Failed;
-                        if level_idx > 0 {
-                            root_entry = Some(key);
-                        }
-                    }
-                } else {
-                    match prev {
-                        None => {
-                            self.set.remove(&key);
-                        }
-                        Some(prev_status) => {
-                            if let Some(status) = self.set.get_mut(&key) {
-                                *status = prev_status;
-                            }
-                        }
-                    }
+            for (i, key) in self.logs[level_idx].drain(log_start..).enumerate().rev() {
+                self.set.remove(&key);
+                if i == 0 && record_failed {
+                    failed_key = Some(key);
                 }
             }
-            if let Some(key) = root_entry {
-                self.logs[level_idx].push(FlowLogEntry::new(key, None));
-            }
+        }
+        if let Some(key) = failed_key {
+            let level_count = self.logs.len();
+            let failed = self
+                .failed
+                .get_or_insert_with(|| Box::new(FailedSet::new(level_count)));
+            failed.record(level_idx, key, full_u);
         }
         if level_idx == 0 && self.active_base_scopes == 0 {
             self.logs[0].clear();
@@ -12522,6 +12638,9 @@ impl<CX: ContextFamily> FlowSet<CX> {
 
     pub fn push_level(&mut self) {
         self.logs.push(Vec::new());
+        if let Some(failed) = &mut self.failed {
+            failed.level_logs.push(Vec::new());
+        }
     }
 
     /// Pop the top level, undoing entries that were inserted since the level
@@ -12532,6 +12651,9 @@ impl<CX: ContextFamily> FlowSet<CX> {
         }
         let log = self.logs.pop().unwrap();
         self.rollback_log(log);
+        if let Some(failed) = &mut self.failed {
+            failed.pop_level();
+        }
     }
 
     /// Truncate to the given number of levels, undoing entries inserted at
@@ -12541,6 +12663,9 @@ impl<CX: ContextFamily> FlowSet<CX> {
         while self.logs.len() > n {
             let log = self.logs.pop().unwrap();
             self.rollback_log(log);
+            if let Some(failed) = &mut self.failed {
+                failed.pop_level();
+            }
         }
     }
 
@@ -12559,10 +12684,19 @@ impl<CX: ContextFamily> FlowSet<CX> {
             // externally reset during speculation. Either way, drop the log
             // (entries stay in `set`).
             self.logs[top_idx].clear();
+            if let Some(failed) = &mut self.failed {
+                failed.level_logs[top_idx].clear();
+            }
             return;
         }
         let entries = std::mem::take(&mut self.logs[top_idx]);
         self.logs[target].extend(entries);
+        if let Some(failed) = &mut self.failed {
+            let frame_entries = std::mem::take(&mut failed.level_logs[top_idx]);
+            if target > 0 {
+                failed.level_logs[target].extend(frame_entries);
+            }
+        }
     }
 
     pub fn clear(&mut self) {
@@ -12570,23 +12704,13 @@ impl<CX: ContextFamily> FlowSet<CX> {
         for log in &mut self.logs {
             log.clear();
         }
+        self.failed = None;
         self.clear_gen = self.clear_gen.wrapping_add(1);
     }
 
-    fn rollback_log(&mut self, log: Vec<FlowLogEntry<CX>>) {
-        for log_entry in log.into_iter().rev() {
-            let prev = log_entry.prev;
-            let key = log_entry.into_key();
-            match prev {
-                None => {
-                    self.set.remove(&key);
-                }
-                Some(prev_status) => {
-                    if let Some(status) = self.set.get_mut(&key) {
-                        *status = prev_status;
-                    }
-                }
-            }
+    fn rollback_log(&mut self, log: Vec<FlowCacheKey<CX>>) {
+        for key in log.into_iter().rev() {
+            self.set.remove(&key);
         }
     }
 }
@@ -14654,11 +14778,7 @@ mod tests {
         assert_eq!(size_of::<super::LookupKind>(), 16);
         assert_eq!(size_of::<super::ElemAction>(), 24);
         assert_eq!(size_of::<super::SpeculationHintState>(), 16);
-        assert_eq!(
-            size_of::<(super::FlowCacheScope, super::Type, super::UseT<()>)>(),
-            24
-        );
-        assert_eq!(size_of::<super::FlowLogEntry<()>>(), 24);
+        assert_eq!(size_of::<super::FlowCacheKey<()>>(), 24);
         assert_eq!(size_of::<super::EnumPossibleExhaustiveCheckT>(), 16);
         assert_eq!(size_of::<super::union_rep::FinallyOptimizedRep>(), 24);
         assert_eq!(size_of::<super::nominal::Id>(), 16);
@@ -14670,5 +14790,6 @@ mod tests {
         assert_eq!(size_of::<super::LookupAction>(), 16);
         assert_eq!(size_of::<super::FieldData>(), 56);
         assert_eq!(size_of::<super::PropertyInner>(), 56);
+        assert_eq!(size_of::<super::FlowSet<()>>(), 72);
     }
 }

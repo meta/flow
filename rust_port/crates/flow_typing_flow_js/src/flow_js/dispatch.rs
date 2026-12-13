@@ -1360,6 +1360,7 @@ pub(super) fn __flow<'cx>(
     if __flow_check_fast_paths(cx, env, (l, u), &trace, &mut scope) {
         return Ok(());
     }
+    let mut tail_scope_u: Option<UseT<Cx>> = None;
     let res = (|| -> Result<(), FlowJsException> {
         let mut tc = __flow_impl(cx, env, (l, u), trace)?;
         let mut tc_env: Option<FlowJsEnv> = None;
@@ -1390,8 +1391,12 @@ pub(super) fn __flow<'cx>(
                 }
             };
             let cur_env = tc_env.as_ref().unwrap_or(env);
+            let had_scope = scope.is_some();
             if __flow_check_fast_paths(cx, cur_env, (&tc_l, &tc_u), &tc_trace, &mut scope) {
                 break;
+            }
+            if !had_scope && scope.is_some() && !tc_u.ptr_eq(u) {
+                tail_scope_u = Some(tc_u.dupe());
             }
             match __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace) {
                 Ok(next) => tc = next,
@@ -1425,6 +1430,7 @@ pub(super) fn __flow<'cx>(
             s.scope_gen,
             s.error_version,
             res.is_err(),
+            tail_scope_u.as_ref().unwrap_or(u),
         );
     }
     res

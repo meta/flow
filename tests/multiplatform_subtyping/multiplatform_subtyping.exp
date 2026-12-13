@@ -732,6 +732,26 @@ References:
                                                     ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:25:46
+
+Cannot conform to common interface module because in property `go6` > type argument `T1` [1]: `number` [2] is
+incompatible with `string` [3]. [incompatible-type]
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   opaque_type.ios.js:25:46
+   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
+                                                    ^^^^^^ [2]
+
+References:
+   opaque_type.ios.js:17:47
+   17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
+                                                     ^^ [1]
+   opaque_type.js.flow:25:46
+   25| declare export const go6: GenericOpaqueType5<string, number>;
+                                                    ^^^^^^ [3]
+
+
 Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:25:54
 
 Cannot conform to common interface module because in property `go6` > : `string` [1] is incompatible with `number` [2].
@@ -749,5 +769,25 @@ References:
                                                             ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------- opaque_type.ios.js:25:54
 
-Found 39 errors
+Cannot conform to common interface module because in property `go6` > type argument `T2` [1]: `string` [2] is
+incompatible with `number` [3]. [incompatible-type]
+
+Read the docs on Flow's multi-platform support for more information: https://flow.org/en/docs/react/multiplatform.
+
+   opaque_type.ios.js:25:54
+   25| declare export const go6: GenericOpaqueType5<number, string>; // error: non-matching targs
+                                                            ^^^^^^ [2]
+
+References:
+   opaque_type.ios.js:17:51
+   17| declare export opaque type GenericOpaqueType5<T1, T2>: [T1, T2];
+                                                         ^^ [1]
+   opaque_type.js.flow:25:54
+   25| declare export const go6: GenericOpaqueType5<string, number>;
+                                                            ^^^^^^ [3]
+
+
+
+Found 41 errors
