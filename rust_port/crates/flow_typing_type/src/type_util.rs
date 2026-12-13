@@ -77,7 +77,6 @@ use crate::type_::ReactCreateElementCallData;
 use crate::type_::ReactKitTData;
 use crate::type_::RecordCreateData;
 use crate::type_::ReposUseTData;
-use crate::type_::ResolveSpreadTData;
 use crate::type_::RootUseOp;
 use crate::type_::SetElemTData;
 use crate::type_::SetPrivatePropTData;
@@ -789,17 +788,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     use_op: op,
                     reason: r.dupe(),
                     tool: t.clone(),
-                })))
-            })
-        }
-        UseTInner::ResolveSpreadT(data) => {
-            let r = data.reason.dupe();
-            let s = data.resolve_spread_type.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::ResolveSpreadT(Box::new(ResolveSpreadTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    resolve_spread_type: s.clone(),
                 })))
             })
         }
@@ -3307,7 +3295,7 @@ pub fn is_component_config(t: &Type) -> bool {
 }
 
 /// Reason-description-free identity for constant-folding loop guards (`ResolveUnionT`,
-/// `ResolveSpreadT`): combines the type's `(loc, def_loc)` with a shallow structural kind so
+/// `resolve_spread`): combines the type's `(loc, def_loc)` with a shallow structural kind so
 /// distinct primitive/singleton/nominal types at the same location stay distinct without reading
 /// `ReasonDesc`, while recursive compound types (`ObjT`, `ArrT`, `UnionT`, etc.) collapse.
 fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstFoldTypeKind {

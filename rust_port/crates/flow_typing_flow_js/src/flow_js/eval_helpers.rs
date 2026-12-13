@@ -26,7 +26,6 @@ use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::ReactKitTData;
-use flow_typing_type::type_::ResolveSpreadTData;
 use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
@@ -1758,24 +1757,25 @@ fn eval_destructor_inner<'cx>(
                         unresolved,
                         strictness_kind,
                     }),
-                ) => {
-                    let u = UseT::new(UseTInner::ResolveSpreadT(Box::new(ResolveSpreadTData {
-                        use_op: use_op.dupe(),
-                        reason: reason_tuple.dupe(),
-                        resolve_spread_type: Box::new(ResolveSpreadType {
-                            rrt_resolved: resolved_rev.dupe(),
-                            rrt_unresolved: unresolved.dupe(),
-                            rrt_resolve_to: SpreadResolve::ResolveSpreadsToTupleType {
-                                id: flow_common::reason::mk_id() as i32,
-                                inexact: *inexact,
-                                tout: tout.dupe(),
-                                strictness_kind: *strictness_kind,
-                            },
-                            rrt_spread_loc: spread_loc.dupe(),
-                        }),
-                    })));
-                    rec_flow(cx, env, trace, (t, &u))
-                }
+                ) => multi_arg_helpers::resolve_spread(
+                    cx,
+                    env,
+                    Some(trace),
+                    &use_op,
+                    reason_tuple,
+                    t,
+                    &ResolveSpreadType {
+                        rrt_resolved: resolved_rev.dupe(),
+                        rrt_unresolved: unresolved.dupe(),
+                        rrt_resolve_to: SpreadResolve::ResolveSpreadsToTupleType {
+                            id: flow_common::reason::mk_id() as i32,
+                            inexact: *inexact,
+                            tout: tout.dupe(),
+                            strictness_kind: *strictness_kind,
+                        },
+                        rrt_spread_loc: spread_loc.dupe(),
+                    },
+                ),
                 Destructor::ReactCheckComponentConfig { props } => {
                     use flow_typing_type::type_::object;
                     let tool = object::ResolveTool::Resolve(object::Resolve::Next);

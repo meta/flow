@@ -35,12 +35,10 @@ use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
-use flow_typing_type::type_::ResolveSpreadTData;
 use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
-use flow_typing_type::type_::SpreadResolve;
 use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
@@ -168,19 +166,6 @@ pub fn default_resolve_touts<C>(
             }
         }
     };
-    let resolve_spread_resolve =
-        |_cx: &mut C, resolve_tool: &SpreadResolve| -> Result<(), FlowJsException> {
-            match resolve_tool {
-                SpreadResolve::ResolveSpreadsToTupleType { tout, .. }
-                | SpreadResolve::ResolveSpreadsToArrayLiteral { tout, .. }
-                | SpreadResolve::ResolveSpreadsToArray { tout, .. } => {
-                    tout.add(any.dupe());
-                    Ok(())
-                }
-                SpreadResolve::ResolveSpreadsToMultiflowCallFull(..) => Ok(()),
-                SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(..) => Ok(()),
-            }
-        };
     let resolve_cont = |cx: &mut C, cont: &Cont<Cx>| -> Result<(), FlowJsException> {
         match cont {
             Cont::Upper(use_) => {
@@ -289,12 +274,6 @@ pub fn default_resolve_touts<C>(
         }
         UseTInner::ReactKitT(deref!(ReactKitTData { tool, .. })) => resolve_react_tool(cx, tool),
         UseTInner::ConcretizeT(..) => Ok(()),
-        UseTInner::ResolveSpreadT(
-            deref!(ResolveSpreadTData {
-                resolve_spread_type,
-                ..
-            }),
-        ) => resolve_spread_resolve(cx, &resolve_spread_type.rrt_resolve_to),
         UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), upper)
         }

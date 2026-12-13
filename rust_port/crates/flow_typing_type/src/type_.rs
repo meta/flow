@@ -2970,13 +2970,6 @@ pub struct ConcretizeTData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ResolveSpreadTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub resolve_spread_type: Box<ResolveSpreadType>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EvalTypeDestructorTData {
     pub destructor_use_op: UseOp,
     pub reason: Reason,
@@ -3729,7 +3722,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
-    ResolveSpreadT(Box<ResolveSpreadTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
     SealGenericT(Box<SealGenericTData<CX>>),
     EvalTypeDestructorT(Box<EvalTypeDestructorTData>),
@@ -3806,7 +3798,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             }
             UseTInner::ReactKitT(a) => UseTInner::ReactKitT(a.clone()),
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
-            UseTInner::ResolveSpreadT(a) => UseTInner::ResolveSpreadT(a.clone()),
             UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
             UseTInner::EvalTypeDestructorT(a) => UseTInner::EvalTypeDestructorT(a.clone()),
@@ -3892,7 +3883,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             }
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1 == a2,
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
-            (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1 == a2,
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1 == a2,
@@ -3991,7 +3981,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::ReactKitT(a) => a.hash(state),
             UseTInner::ConcretizeT(a) => a.hash(state),
-            UseTInner::ResolveSpreadT(a) => a.hash(state),
             UseTInner::ResolveUnionT(a) => a.hash(state),
             UseTInner::SealGenericT(a) => a.hash(state),
             UseTInner::EvalTypeDestructorT(a) => a.hash(state),
@@ -4036,7 +4025,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ReactKitT(..) => 41,
                 UseTInner::ConcretizeT(..) => 42,
-                UseTInner::ResolveSpreadT(..) => 43,
                 UseTInner::ResolveUnionT(..) => 47,
                 UseTInner::SealGenericT(..) => 56,
                 UseTInner::EvalTypeDestructorT(..) => 61,
@@ -4143,7 +4131,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| e1.cmp(e2)),
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1.cmp(a2),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
-            (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1.cmp(a2),
@@ -4246,7 +4233,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::ReactKitT(a) => f.debug_tuple("ReactKitT").field(a).finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
-            UseTInner::ResolveSpreadT(a) => f.debug_tuple("ResolveSpreadT").field(a).finish(),
             UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
             UseTInner::EvalTypeDestructorT(a) => {
@@ -7353,6 +7339,8 @@ pub enum ConcretizationKind {
     },
     ConcretizeForUnusedPromiseCheck,
     ConcretizeForConstructorReturn,
+    /// For an element spread in an array literal, an argument list or a tuple type.
+    ConcretizeForSpread,
     /// For a prop that React's default props replace where it is empty: keeps `empty`. An opaque
     /// type is kept as it is where `keep_opaque`, and gives what its upper bound gives otherwise.
     ConcretizeForDefaultProps {
@@ -13758,6 +13746,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForConstructorReturn => {
                 "ConcretizeT ConcretizeForConstructorReturn".to_string()
             }
+            ConcretizationKind::ConcretizeForSpread => {
+                "ConcretizeT ConcretizeForSpread".to_string()
+            }
             ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
                 format!(
                     "ConcretizeT ConcretizeForDefaultProps {{keep_opaque={}}}",
@@ -13836,28 +13827,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ReactKitT(..) => "ReactKitT".to_string(),
         UseTInner::ReposLowerT { .. } => "ReposLowerT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
-        UseTInner::ResolveSpreadT(
-            deref!(ResolveSpreadTData {
-                resolve_spread_type,
-                ..
-            }),
-        ) => match &resolve_spread_type.rrt_resolve_to {
-            SpreadResolve::ResolveSpreadsToArray { .. } => {
-                "ResolveSpreadT(ResolveSpreadsToArray)".to_string()
-            }
-            SpreadResolve::ResolveSpreadsToTupleType { id, .. } => {
-                format!("ResolveSpreadT(ResolveSpreadsToTupleType ({}))", id)
-            }
-            SpreadResolve::ResolveSpreadsToArrayLiteral { id, .. } => {
-                format!("ResolveSpreadT(ResolveSpreadsToArrayLiteral ({}))", id)
-            }
-            SpreadResolve::ResolveSpreadsToMultiflowCallFull(..) => {
-                "ResolveSpreadT(ResolveSpreadsToMultiflowCallFull)".to_string()
-            }
-            SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(..) => {
-                "ResolveSpreadT(ResolveSpreadsToMultiflowSubtypeFull)".to_string()
-            }
-        },
         UseTInner::SetElemT(..) => "SetElemT".to_string(),
         UseTInner::SetPropT(..) => "SetPropT".to_string(),
         UseTInner::SetPrivatePropT(..) => "SetPrivatePropT".to_string(),

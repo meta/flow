@@ -8,6 +8,7 @@
 use std::collections::VecDeque;
 
 use flow_typing_errors::error_message::EFunctionCallExtraArgData;
+use flow_typing_errors::error_message::ETupleInvalidTypeSpreadData;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::intermediate_error_types::FunctionReferenceData;
@@ -17,7 +18,6 @@ use flow_typing_type::type_::FunMissingArgData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::ResolveSpreadTData;
 use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedSpreadArgData;
 use flow_typing_type::type_::TupleViewKind;
@@ -610,48 +610,738 @@ pub(super) fn resolve_spread_list_rec<'cx>(
                         super::eval_helpers::find_recursive_spread_operand(cx, &next_t, None)
                 {
                     return super::eval_helpers::with_temp_evaluated(cx, op_id, running, |cx| {
-                        flow_opt(
+                        resolve_spread(
                             cx,
                             env,
                             trace,
-                            (
-                                &replaced_t,
-                                &UseT::new(UseTInner::ResolveSpreadT(Box::new(
-                                    ResolveSpreadTData {
-                                        use_op,
-                                        reason: reason_op.dupe(),
-                                        resolve_spread_type: Box::new(ResolveSpreadType {
-                                            rrt_resolved: resolved_rev,
-                                            rrt_unresolved: unresolved,
-                                            rrt_resolve_to: resolve_to,
-                                            rrt_spread_loc: spread_loc,
-                                        }),
-                                    },
-                                ))),
-                            ),
-                        )
-                    });
-                }
-                return flow_opt(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        &next_t,
-                        &UseT::new(UseTInner::ResolveSpreadT(Box::new(ResolveSpreadTData {
-                            use_op,
-                            reason: reason_op.dupe(),
-                            resolve_spread_type: Box::new(ResolveSpreadType {
+                            &use_op,
+                            reason_op,
+                            &replaced_t,
+                            &ResolveSpreadType {
                                 rrt_resolved: resolved_rev,
                                 rrt_unresolved: unresolved,
                                 rrt_resolve_to: resolve_to,
                                 rrt_spread_loc: spread_loc,
-                            }),
-                        }))),
-                    ),
+                            },
+                        )
+                    });
+                }
+                return resolve_spread(
+                    cx,
+                    env,
+                    trace,
+                    &use_op,
+                    reason_op,
+                    &next_t,
+                    &ResolveSpreadType {
+                        rrt_resolved: resolved_rev,
+                        rrt_unresolved: unresolved,
+                        rrt_resolve_to: resolve_to,
+                        rrt_spread_loc: spread_loc,
+                    },
                 );
             }
         }
+    }
+}
+
+/// Resolves the spread of `t`, the next unresolved element of `resolve_spread_type`, and the
+/// elements after it, once for each of the possible types of `t`.
+pub(super) fn resolve_spread<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    t: &Type,
+    resolve_spread_type: &ResolveSpreadType,
+) -> Result<(), FlowJsException> {
+    let trace = trace.map(DepthTrace::rec_trace);
+    for l in possible_concrete_types_for_spread(cx, env, trace, reason_op, t)? {
+        resolve_concrete_spread(cx, env, trace, use_op, reason_op, &l, resolve_spread_type)?;
+    }
+    Ok(())
+}
+
+fn resolve_concrete_spread<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    l: &Type,
+    resolve_spread_type: &ResolveSpreadType,
+) -> Result<(), FlowJsException> {
+    let continue_with = |cx: &mut Context<'cx>, spread: Vec<ResolvedParam>| {
+        let mut rrt_resolved = resolve_spread_type.rrt_resolved.dupe();
+        spread
+            .into_iter()
+            .for_each(|param| rrt_resolved.push_front(param));
+        resolve_spread_list_rec(
+            cx,
+            env,
+            trace,
+            use_op.dupe(),
+            reason_op,
+            rrt_resolved,
+            resolve_spread_type.rrt_unresolved.dupe(),
+            resolve_spread_type.rrt_resolve_to.clone(),
+        )
+    };
+    match l.deref() {
+        // The use of an implicitly instantiated type argument is under its frame.
+        TypeInner::OpenT(tvar) => {
+            let use_op = UseOp::frame(VirtualFrameUseOp::ImplicitTypeParam, use_op.dupe());
+            let t = cx.resolve_tvar(tvar.id() as i32);
+            return resolve_spread(cx, env, trace, &use_op, reason_op, &t, resolve_spread_type);
+        }
+        // `any` is obviously fine as a spread element. `Object` is fine because
+        // any Iterable can be spread, and `Object` is the any type that covers
+        // iterable objects.
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+            return continue_with(cx, vec![ResolvedParam::ResolvedAnySpreadArg(l.dupe())]);
+        }
+        // A union of literals, whose members are all spread the same way, is spread as one of its
+        // members, which is reported for all of them if it cannot be spread, and member by member
+        // otherwise.
+        TypeInner::UnionT(_, rep) => {
+            let representative = rep
+                .members_iter()
+                .next()
+                .expect("should have members: a union has at least two")
+                .dupe();
+            let speculative_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+            let spreadable = match speculation_kit::try_singleton_custom_throw_on_failure(
+                cx,
+                env,
+                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                    resolve_concrete_spread(
+                        cx,
+                        env,
+                        trace,
+                        &speculative_use_op,
+                        reason_op,
+                        &representative,
+                        resolve_spread_type,
+                    )
+                }),
+            ) {
+                Ok(()) => true,
+                Err(FlowJsException::SpeculationSingletonError) => false,
+                Err(e) => return Err(e),
+            };
+            if !spreadable {
+                let use_op = flow_js_utils::union_representative_use_op(
+                    cx,
+                    l,
+                    &representative,
+                    use_op.dupe(),
+                );
+                return resolve_concrete_spread(
+                    cx,
+                    env,
+                    trace,
+                    &use_op,
+                    reason_op,
+                    &representative,
+                    resolve_spread_type,
+                );
+            }
+            return rep.members_iter().try_for_each(|member| {
+                resolve_concrete_spread(
+                    cx,
+                    env,
+                    trace,
+                    use_op,
+                    reason_op,
+                    member,
+                    resolve_spread_type,
+                )
+            });
+        }
+        // An intersection is spread as the first of its members whose spread, with the elements
+        // after it, holds. Each member resolves into a collector of its own, which is committed
+        // when the member holds.
+        TypeInner::IntersectionT(r, rep) => {
+            let tout = match &resolve_spread_type.rrt_resolve_to {
+                SpreadResolve::ResolveSpreadsToTupleType { tout, .. }
+                | SpreadResolve::ResolveSpreadsToArrayLiteral { tout, .. }
+                | SpreadResolve::ResolveSpreadsToArray { tout, .. } => Some(tout),
+                SpreadResolve::ResolveSpreadsToMultiflowCallFull(..)
+                | SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(..) => None,
+            };
+            let member_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+            let cases = rep
+                .members_iter()
+                .map(|member| {
+                    let member = member.dupe();
+                    let member_use_op = member_use_op.dupe();
+                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        let member_tout = TypeCollector::create();
+                        let member_spread = ResolveSpreadType {
+                            rrt_resolve_to: spread_resolve_into(
+                                &resolve_spread_type.rrt_resolve_to,
+                                &member_tout,
+                            ),
+                            ..resolve_spread_type.clone()
+                        };
+                        resolve_spread(
+                            cx,
+                            env,
+                            trace,
+                            &member_use_op,
+                            reason_op,
+                            &member,
+                            &member_spread,
+                        )?;
+                        if let Some(tout) = tout {
+                            (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
+                        }
+                        Ok(())
+                    }) as _
+                })
+                .collect();
+            let any = any_t::at(AnySource::AnyError(None), r.loc().dupe());
+            return speculation_kit::try_custom(
+                cx,
+                env,
+                Some(use_op.dupe()),
+                None,
+                Some(Box::new(move |_, _| {
+                    if let Some(tout) = tout {
+                        tout.add(any);
+                    }
+                    Ok(())
+                })),
+                reason_op.loc().dupe(),
+                cases,
+            );
+        }
+        _ => {}
+    }
+    let reason = reason_of_t(l);
+    let spread_reason = match &resolve_spread_type.rrt_spread_loc {
+        Some(loc) => reason.dupe().reposition(loc.dupe()),
+        None => {
+            match flow_js_utils::primary_reason_of_use_op(&strip_spread_anchor(use_op.dupe())) {
+                Some(op_reason) => reason.dupe().reposition(op_reason.loc().dupe()),
+                None => reason.dupe(),
+            }
+        }
+    };
+    let tuple_type_inexact = match &resolve_spread_type.rrt_resolve_to {
+        SpreadResolve::ResolveSpreadsToTupleType { inexact, .. } => Some(*inexact),
+        _ => None,
+    };
+    // A spread in a tuple type of a type of unknown length known only through its bound is
+    // kept: the tuple type is generic until the type is known.
+    let spread_variadic = |cx: &mut Context<'cx>| {
+        continue_with(
+            cx,
+            vec![ResolvedParam::ResolvedVariadicSpreadArg(Box::new((
+                spread_reason.dupe(),
+                l.dupe(),
+            )))],
+        )
+    };
+    // Continue as if `any` was spread, which makes the tuple type `any`.
+    let spread_any_error = |cx: &mut Context<'cx>| {
+        continue_with(
+            cx,
+            vec![ResolvedParam::ResolvedAnySpreadArg(any_t::error(
+                reason.dupe(),
+            ))],
+        )
+    };
+    // A generalized tuple type spreads its elements, in a tuple type, an array literal or
+    // an argument list, as in TypeScript. A spread copies its elements into writable ones,
+    // anchored at the spread site so errors on this spread are reported in the current file.
+    if tuple_type_inexact != Some(true)
+        && let TypeInner::NominalT { nominal_type, .. } = l.deref()
+        && let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(data)) =
+            &nominal_type.nominal_id
+    {
+        let (strictness_kind, _) = generic_tuple_meta(nominal_type);
+        let spread = data
+            .elements
+            .iter()
+            .zip(nominal_type.nominal_type_args.iter())
+            .map(|(item, (_, _, t, _))| match item {
+                nominal::GenericTupleElement::Element { name, optional, .. } => {
+                    ResolvedParam::ResolvedArg(Box::new(ResolvedArgData(
+                        TupleElement {
+                            reason: spread_reason.dupe(),
+                            name: name.dupe(),
+                            t: t.dupe(),
+                            polarity: Polarity::Neutral,
+                            optional: *optional,
+                        },
+                        None,
+                    )))
+                }
+                nominal::GenericTupleElement::Rest { .. } => {
+                    ResolvedParam::ResolvedSpreadArg(Box::new(ResolvedSpreadArgData(
+                        spread_reason.dupe(),
+                        ArrType::ArrayAT(Box::new(ArrayATData {
+                            elem_t: t.dupe(),
+                            tuple_view: None,
+                            react_dro: None,
+                            strictness_kind,
+                            literal: ArrLiteral::NonLiteral,
+                            fresh: false,
+                        })),
+                        None,
+                    )))
+                }
+                nominal::GenericTupleElement::Variadic { .. } => {
+                    ResolvedParam::ResolvedVariadicSpreadArg(Box::new((
+                        spread_reason.dupe(),
+                        t.dupe(),
+                    )))
+                }
+            })
+            .collect();
+        return continue_with(cx, spread);
+    }
+    // A type known only through its bound. A spread in a tuple type must be an array or a
+    // tuple, so a nominal type there, such as a stuck evaluation, is seen as its upper
+    // bound.
+    let (lt, generic, bounded) = match l.deref() {
+        TypeInner::GenericT(
+            deref!(GenericTData {
+                bound,
+                id,
+                reason: gen_reason,
+                ..
+            }),
+        ) => {
+            let repos = reposition_reason(cx, env, None, gen_reason, false, bound)?;
+            (repos, Some(id.clone()), true)
+        }
+        TypeInner::NominalT { nominal_type, .. }
+            if tuple_type_inexact.is_some()
+                && let Some(upper_t) = &nominal_type.upper_t =>
+        {
+            (upper_t.dupe(), None, true)
+        }
+        _ => (l.dupe(), None, false),
+    };
+    if bounded
+        && tuple_type_inexact.is_some()
+        && resolve_spread_type.rrt_resolved.iter().any(is_rest_spread)
+    {
+        return spread_variadic(cx);
+    }
+    let arrtype = match lt.deref() {
+        TypeInner::DefT(_, deref!(DefTInner::ArrT(arrtype))) => {
+            // Arrays
+            match (&resolve_spread_type.rrt_resolve_to, arrtype.as_ref()) {
+                (
+                    SpreadResolve::ResolveSpreadsToTupleType {
+                        inexact,
+                        strictness_kind,
+                        ..
+                    },
+                    ArrType::ArrayAT(
+                        deref!(ArrayATData {
+                            tuple_view: None,
+                            ..
+                        }),
+                    )
+                    | ArrType::ROArrayAT(deref!(ROArrayATData { .. }))
+                    | ArrType::TupleAT(deref!(TupleATData { rest: Some(_), .. })),
+                ) if *inexact
+                    || bounded
+                    || (!resolve_spread_type.rrt_unresolved.is_empty()
+                        && *strictness_kind == TypeStrictnessKind::Flow) =>
+                {
+                    if bounded && !*inexact {
+                        return spread_variadic(cx);
+                    }
+                    // Only the last spread of a tuple type written in Flow can have an
+                    // unknown number of elements, which become its rest element. One
+                    // written in TypeScript is checked once its spreads are resolved.
+                    let error = match arrtype.as_ref() {
+                        ArrType::TupleAT(_) => {
+                            let loc = match resolve_spread_type.rrt_unresolved.first() {
+                                Some(UnresolvedParam::UnresolvedArg(
+                                    deref!(UnresolvedArgData(elem, _)),
+                                )) => elem.reason.loc().dupe(),
+                                Some(UnresolvedParam::UnresolvedSpreadArg(
+                                    deref!((t, spread_loc)),
+                                )) => spread_loc
+                                    .as_ref()
+                                    .unwrap_or_else(|| reason_of_t(t).loc())
+                                    .dupe(),
+                                None => reason_op.loc().dupe(),
+                            };
+                            ErrorMessage::ETupleElementAfterRestSpread(loc)
+                        }
+                        _ => ErrorMessage::ETupleInvalidTypeSpread(Box::new(
+                            ETupleInvalidTypeSpreadData {
+                                spread_loc: reason_op.loc().dupe(),
+                                argument: flow_js_utils::type_reference_with_reason_for_error(
+                                    l,
+                                    reason.dupe(),
+                                ),
+                            },
+                        )),
+                    };
+                    flow_js_utils::add_output_with_env(cx, env, error)?;
+                    return spread_any_error(cx);
+                }
+                _ => (**arrtype).clone(),
+            }
+        }
+        // A spread in a tuple type of a type known only through a bound that is not an
+        // array type, such as a union of arrays or the branches of a stuck conditional
+        // type, is kept when the bound is spreadable, wherever it is in the tuple type. The
+        // bound is not taken apart. An inexact tuple type cannot have such a spread, which
+        // has an unknown number of elements.
+        _ if bounded && let Some(inexact) = tuple_type_inexact => {
+            let arr_t = Type::new(TypeInner::DefT(
+                reason.dupe().replace_desc_new(None),
+                DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
+                    ROArrayATData {
+                        elem_t: mixed_t::why(reason.dupe()),
+                        react_dro: None,
+                        literal: ArrLiteral::NonLiteral,
+                    },
+                ))))),
+            ));
+            let spreadable = !inexact
+                && match speculation_kit::try_singleton_throw_on_failure(
+                    cx,
+                    env,
+                    trace.unwrap_or_else(DepthTrace::unit_trace),
+                    lt.dupe(),
+                    UseT::new(UseTInner::UseT(use_op.dupe(), arr_t)),
+                ) {
+                    Ok(()) => true,
+                    Err(FlowJsException::SpeculationSingletonError) => false,
+                    Err(e) => return Err(e),
+                };
+            if !spreadable {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::ETupleInvalidTypeSpread(Box::new(ETupleInvalidTypeSpreadData {
+                        spread_loc: reason_op.loc().dupe(),
+                        argument: flow_js_utils::type_reference_with_reason_for_error(
+                            l,
+                            reason.dupe(),
+                        ),
+                    })),
+                )?;
+                return spread_any_error(cx);
+            }
+            return spread_variadic(cx);
+        }
+        _ => {
+            // Non-array non-any iterables, opaque arrays, etc
+            enum ResolveTo {
+                Iterable,
+                Array,
+            }
+            let resolve_to = match &resolve_spread_type.rrt_resolve_to {
+                // Spreading iterables in a type context is always OK
+                SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(_, _) => ResolveTo::Iterable,
+                // Otherwise we're spreading values
+                SpreadResolve::ResolveSpreadsToArray { .. }
+                | SpreadResolve::ResolveSpreadsToArrayLiteral { .. }
+                | SpreadResolve::ResolveSpreadsToMultiflowCallFull(_, _) => {
+                    // Babel's "loose mode" array spread transform deviates from
+                    // the spec by assuming the spread argument is always an
+                    // array. If the babel_loose_array_spread option is set, model
+                    // this assumption.
+                    if cx.babel_loose_array_spread() {
+                        ResolveTo::Array
+                    } else {
+                        ResolveTo::Iterable
+                    }
+                }
+                SpreadResolve::ResolveSpreadsToTupleType { .. } => {
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        ErrorMessage::ETupleInvalidTypeSpread(Box::new(
+                            ETupleInvalidTypeSpreadData {
+                                spread_loc: reason_op.loc().dupe(),
+                                argument: flow_js_utils::type_reference_with_reason_for_error(
+                                    l,
+                                    reason.dupe(),
+                                ),
+                            },
+                        )),
+                    )?;
+                    return spread_any_error(cx);
+                }
+            };
+            let resolve_to_type = |cx: &mut Context<'cx>, elem_t: Type| match resolve_to {
+                ResolveTo::Iterable => {
+                    let targs = vec![
+                        elem_t,
+                        unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
+                        unsoundness::why(UnsoundnessKind::ResolveSpread, reason.dupe()),
+                    ];
+                    let iterable_reason = reason.dupe().replace_desc_new(None);
+                    get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs)
+                }
+                ResolveTo::Array => {
+                    let arr_reason = reason.dupe().replace_desc_new(None);
+                    Type::new(TypeInner::DefT(
+                        arr_reason,
+                        DefT::new(DefTInner::ArrT(Rc::new(ArrType::ROArrayAT(Box::new(
+                            ROArrayATData {
+                                elem_t,
+                                react_dro: None,
+                                literal: ArrLiteral::NonLiteral,
+                            },
+                        ))))),
+                    ))
+                }
+            };
+            // The element type is the union of the lower bounds the walk finds for it.
+            let bounds = implicit_instantiation::bounds_of_subtyping(
+                cx,
+                env,
+                trace,
+                reason,
+                1,
+                |cx, markers| (l.dupe(), resolve_to_type(cx, markers[0].dupe())),
+            )?;
+            let collector = type_collector::TypeCollector::create();
+            for t in
+                (bounds.into_iter()).flat_map(implicit_instantiation::MarkerBounds::into_lowers)
+            {
+                collector.add(t);
+            }
+            let elem_t =
+                tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &collector);
+            let resolve_to_type = resolve_to_type(cx, elem_t.dupe());
+            super::dispatch::flow_in_trace(
+                cx,
+                env,
+                trace,
+                (
+                    l,
+                    &UseT::new(UseTInner::UseT(use_op.dupe(), resolve_to_type)),
+                ),
+            )?;
+            ArrType::ArrayAT(Box::new(ArrayATData {
+                elem_t,
+                tuple_view: None,
+                react_dro: None,
+                strictness_kind: cx.type_strictness_kind(),
+                literal: ArrLiteral::NonLiteral,
+                fresh: false,
+            }))
+        }
+    };
+    let guard_t = match lt.deref() {
+        TypeInner::DefT(_, deref!(DefTInner::ArrT(_))) => elemt_of_arrtype(&arrtype),
+        _ => l.dupe(),
+    };
+    let continue_with_spread = |cx: &mut Context<'cx>, arrtype: ArrType| {
+        continue_with(
+            cx,
+            vec![ResolvedParam::ResolvedSpreadArg(Box::new(
+                ResolvedSpreadArgData(spread_reason.dupe(), arrtype, generic.clone()),
+            ))],
+        )
+    };
+    match &resolve_spread_type.rrt_resolve_to {
+        // Any ResolveSpreadsTo* which does some sort of constant folding needs to
+        // carry an id around to break the infinite recursion that constant
+        // constant folding can trigger
+        SpreadResolve::ResolveSpreadsToTupleType {
+            id: cfe_id, tout, ..
+        }
+        | SpreadResolve::ResolveSpreadsToArrayLiteral {
+            id: cfe_id, tout, ..
+        } => {
+            // You might come across code like
+            //
+            // for (let x = 1; x < 3; x++) { foo = [...foo, x]; }
+            //
+            // where every time you spread foo, you flow another type into foo. So
+            // each time `foo` is spread, it might produce a new spread of `foo` with a new
+            // type.
+            //
+            // Here is how we avoid this:
+            //
+            // 1. We use ConstFoldExpansion to detect when we see a spread multiple times
+            // 2. When we see a spread multiple times, we resolve it to a more general type.
+            //    This should prevent more distinct lower bounds from flowing in
+            let pos = resolve_spread_type.rrt_resolved.len() as i32;
+            const_fold_expansion::guard_type(
+                cx,
+                *cfe_id,
+                &guard_t,
+                pos,
+                |cx, recursion_depth| -> Result<(), FlowJsException> {
+                    match recursion_depth {
+                        // The first time we see this, we process it normally
+                        0 => continue_with_spread(cx, arrtype.clone()),
+                        1 => {
+                            let (literal, fresh) = match &resolve_spread_type.rrt_resolve_to {
+                                SpreadResolve::ResolveSpreadsToArrayLiteral {
+                                    literal,
+                                    fresh,
+                                    ..
+                                } => (*literal, *fresh),
+                                _ => (ArrLiteral::NonLiteral, false),
+                            };
+                            // To avoid infinite recursion, let's deconstruct to a simpler case
+                            // where we no longer resolve to a tuple but instead just resolve to
+                            // an array.
+                            resolve_spread(
+                                cx,
+                                env,
+                                trace,
+                                use_op,
+                                reason_op,
+                                l,
+                                &ResolveSpreadType {
+                                    rrt_resolved: resolve_spread_type.rrt_resolved.dupe(),
+                                    rrt_unresolved: resolve_spread_type.rrt_unresolved.dupe(),
+                                    rrt_resolve_to: SpreadResolve::ResolveSpreadsToArray {
+                                        tout: tout.dupe(),
+                                        literal,
+                                        fresh,
+                                    },
+                                    rrt_spread_loc: resolve_spread_type.rrt_spread_loc.dupe(),
+                                },
+                            )
+                        }
+                        // We've already deconstructed, so there's nothing left to do
+                        _ => Ok(()),
+                    }
+                },
+            )
+        }
+        SpreadResolve::ResolveSpreadsToMultiflowCallFull(cfe_id, _)
+        | SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(cfe_id, _) => {
+            let pos = resolve_spread_type.rrt_resolved.len() as i32;
+            const_fold_expansion::guard_type(
+                cx,
+                *cfe_id,
+                &guard_t,
+                pos,
+                |cx, recursion_depth| -> Result<(), FlowJsException> {
+                    match recursion_depth {
+                        // The first time we see this, we process it normally
+                        0 => continue_with_spread(cx, arrtype.clone()),
+                        1 => {
+                            //  Consider
+                            //
+                            // function foo(...args) { foo(1, ...args); }
+                            //  foo();
+                            //
+                            // Because args is unannotated, we try to infer it. However, due to
+                            // the constant folding we do with spread arguments, we'll first
+                            // infer that it is [], then [] | [1], then [] | [1] | [1,1] ...etc
+                            //
+                            // We can recognize that we're stuck in a constant folding loop. But
+                            // how to break it?
+                            //
+                            // In this case, we are constant folding by recognizing when args is
+                            // a tuple or an array literal. We can break the loop by turning
+                            // tuples or array literals into simple arrays.
+                            let new_arrtype = match &arrtype {
+                                // These can get us into constant folding loops
+                                ArrType::ArrayAT(
+                                    deref!(ArrayATData {
+                                        elem_t,
+                                        tuple_view: Some(_),
+                                        react_dro,
+                                        strictness_kind,
+                                        ..
+                                    }),
+                                ) => ArrType::ArrayAT(Box::new(ArrayATData {
+                                    elem_t: elem_t.dupe(),
+                                    tuple_view: None,
+                                    react_dro: react_dro.clone(),
+                                    strictness_kind: *strictness_kind,
+                                    literal: arrtype.literal(),
+                                    fresh: arrtype.fresh(),
+                                })),
+                                ArrType::TupleAT(
+                                    deref!(TupleATData {
+                                        elem_t,
+                                        react_dro,
+                                        strictness_kind,
+                                        ..
+                                    }),
+                                ) => ArrType::ArrayAT(Box::new(ArrayATData {
+                                    elem_t: elem_t.dupe(),
+                                    tuple_view: None,
+                                    react_dro: react_dro.clone(),
+                                    strictness_kind: *strictness_kind,
+                                    literal: arrtype.literal(),
+                                    fresh: arrtype.fresh(),
+                                })),
+                                // These cannot
+                                ArrType::ArrayAT(
+                                    deref!(ArrayATData {
+                                        tuple_view: None,
+                                        ..
+                                    }),
+                                )
+                                | ArrType::ROArrayAT(deref!(ROArrayATData { .. })) => {
+                                    arrtype.clone()
+                                }
+                            };
+                            continue_with_spread(cx, new_arrtype)
+                        }
+                        _ => Ok(()),
+                    }
+                },
+            )
+        }
+        // no caching
+        SpreadResolve::ResolveSpreadsToArray { .. } => continue_with_spread(cx, arrtype),
+    }
+}
+
+/// `resolve_to` with what it resolves to collected in `tout`, if it collects it.
+fn spread_resolve_into(resolve_to: &SpreadResolve, tout: &TypeCollector) -> SpreadResolve {
+    match resolve_to {
+        SpreadResolve::ResolveSpreadsToTupleType {
+            id,
+            inexact,
+            tout: _,
+            strictness_kind,
+        } => SpreadResolve::ResolveSpreadsToTupleType {
+            id: *id,
+            inexact: *inexact,
+            tout: tout.dupe(),
+            strictness_kind: *strictness_kind,
+        },
+        SpreadResolve::ResolveSpreadsToArrayLiteral {
+            id,
+            kind,
+            literal,
+            fresh,
+            tout: _,
+        } => SpreadResolve::ResolveSpreadsToArrayLiteral {
+            id: *id,
+            kind: *kind,
+            literal: *literal,
+            fresh: *fresh,
+            tout: tout.dupe(),
+        },
+        SpreadResolve::ResolveSpreadsToArray {
+            tout: _,
+            literal,
+            fresh,
+        } => SpreadResolve::ResolveSpreadsToArray {
+            tout: tout.dupe(),
+            literal: *literal,
+            fresh: *fresh,
+        },
+        SpreadResolve::ResolveSpreadsToMultiflowCallFull(..)
+        | SpreadResolve::ResolveSpreadsToMultiflowSubtypeFull(..) => resolve_to.clone(),
     }
 }
 

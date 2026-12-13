@@ -148,6 +148,15 @@ with `as any as TargetType` to bypass the check. [RecursionLimitError]
        ^^^^^^^^^^
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:98:5
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   98| [...deepList];
+           ^^^^^^^^
+
+
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1
 
 Unused suppression comment. [InferError]
@@ -157,4 +166,4 @@ Unused suppression comment. [InferError]
 
 
 
-Found 13 errors and 1 warning
+Found 14 errors and 1 warning

@@ -43,3 +43,9 @@ var y: Array<string> = ['3', ...x];
   const dedup = [...ws];
   dedup[0] as empty; // Error: number, boolean, string (number reported once)
 }
+
+{
+  declare const inter: ([1] | {a: 1}) & [2];
+  const vs = [...inter];
+  vs as [2]; // OK: the spread of the member that is an array
+}

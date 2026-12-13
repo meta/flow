@@ -111,8 +111,7 @@ pub mod flow_constraint {
                 | UseTInner::ConditionalT(..)
                 | UseTInner::ElemT(..)
                 | UseTInner::ReposLowerT { .. }
-                | UseTInner::ObjKitT { .. }
-                | UseTInner::ResolveSpreadT(..),
+                | UseTInner::ObjKitT { .. },
             ) => CacheLookup::Uncached,
             _ => {
                 // Use ops are purely for better error messages: they should have no

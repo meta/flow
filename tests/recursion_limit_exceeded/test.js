@@ -88,3 +88,11 @@ crossFileVal;
 declare var keysCycleA: typeof keysCycleB;
 declare var keysCycleB: keyof typeof keysCycleA;
 keysCycleB as string;
+
+// 11. Spread in an array literal (the recursion limit does not escape the literal)
+type L0 = [number];
+type L1 = L0; type L2 = L1; type L3 = L2; type L4 = L3; type L5 = L4; type L6 = L5;
+type L7 = L6; type L8 = L7; type L9 = L8; type L10 = L9; type L11 = L10; type L12 = L11;
+type L13 = L12; type L14 = L13; type L15 = L14; type L16 = L15; type L17 = L16;
+declare const deepList: L17;
+[...deepList];

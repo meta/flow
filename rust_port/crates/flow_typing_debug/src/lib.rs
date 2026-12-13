@@ -224,7 +224,6 @@ use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ReposUseTData;
-use flow_typing_type::type_::ResolveSpreadTData;
 use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::Selector;
@@ -1497,9 +1496,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let inner = UseT::new(UseTInner::UseT(use_op.clone(), arg.clone()));
             let extra = format!("use_desc={}, {}", use_desc, use_kid(tvars, &inner));
             p(cx, use_t, true, &extra)
-        }
-        UseTInner::ResolveSpreadT(deref!(ResolveSpreadTData { use_op, .. })) => {
-            p(cx, use_t, true, &string_of_use_op(use_op))
         }
         UseTInner::SetElemT(
             deref!(SetElemTData {

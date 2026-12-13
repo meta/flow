@@ -1417,7 +1417,12 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, None)
             }
         }
-        UseTInner::ResolveSpreadT(..) if !is_concrete(bound) => wait_for_concrete_bound(cx, None),
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForSpread,
+                ..
+            }),
+        ) if !is_concrete(bound) => wait_for_concrete_bound(cx, None),
         _ => Ok(false),
     }
 }
@@ -1523,8 +1528,7 @@ pub(super) fn handle_placeholder<'cx>(
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
-        UseTInner::ResolveSpreadT(..)
-            | UseTInner::SpecializeT(..)
+        UseTInner::SpecializeT(..)
             | UseTInner::ThisSpecializeT(..)
             | UseTInner::CallT(..)
             | UseTInner::MethodT(..)
@@ -1555,7 +1559,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForHasOwnProp(_)
                     | ConcretizationKind::ConcretizeForArrRest
-                    | ConcretizationKind::ConcretizeForExtends,
+                    | ConcretizationKind::ConcretizeForExtends
+                    | ConcretizationKind::ConcretizeForSpread,
                 ..
             }))
             | UseTInner::TestPropT(..) => {
@@ -4583,6 +4588,23 @@ pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForOperatorsChecking,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_spread<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForSpread,
         cx,
         env,
         trace,
