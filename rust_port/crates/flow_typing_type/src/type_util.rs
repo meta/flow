@@ -874,7 +874,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
         | UseTInner::LookupT(..)
         | UseTInner::ObjRestT(_, _, _, _, _)
         | UseTInner::ConcretizeT(..)
-        | UseTInner::ResolveUnionT(..)
         | UseTInner::SealGenericT(..)
         | UseTInner::EvalTypeDestructorT(..) => nope(u),
     }
@@ -3306,8 +3305,8 @@ pub fn is_component_config(t: &Type) -> bool {
         if matches!(defer_use_t.2.deref(), Destructor::ReactCheckComponentConfig { .. }))
 }
 
-/// Reason-description-free identity for constant-folding loop guards (`ResolveUnionT`,
-/// `resolve_spread`): combines the type's `(loc, def_loc)` with a shallow structural kind so
+/// Reason-description-free identity for constant-folding loop guards (`resolve_spread`): combines
+/// the type's `(loc, def_loc)` with a shallow structural kind so
 /// distinct primitive/singleton/nominal types at the same location stay distinct without reading
 /// `ReasonDesc`, while recursive compound types (`ObjT`, `ArrT`, `UnionT`, etc.) collapse.
 fn const_fold_type_kind(t: &Type, unwrap_optional: bool) -> crate::type_::ConstFoldTypeKind {

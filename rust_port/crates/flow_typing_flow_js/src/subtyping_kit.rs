@@ -6101,15 +6101,13 @@ pub fn rec_sub_t<'cx>(
         (UnionT(reason, rep), _)
             if rep.members_iter().any(flow_js_utils::is_union_resolvable) =>
         {
-            flow_js_utils::iter_resolve_union(
-                |cx, env, trace, (t, u)| FlowJs::rec_flow_with_env(cx, env, *trace, &t, &u),
-                cx,
-                env,
-                &trace,
-                reason.dupe(),
-                rep,
-                UseT::new(UseT(use_op, u.dupe())),
-            )
+            let (unresolved, resolved): (Vec<Type>, Vec<Type>) = rep
+                .members_iter()
+                .duped()
+                .partition(flow_js_utils::is_union_resolvable);
+            let union_t =
+                FlowJs::resolve_union_with_env(cx, env, Some(trace), reason, &unresolved, &resolved)?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &union_t, u)
         }
         // A value read from an optional slot flows into another optional slot as its declared
         // type: its `undefined` fits any optional slot.

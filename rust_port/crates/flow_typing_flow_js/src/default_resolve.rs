@@ -34,7 +34,6 @@ use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
-use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
@@ -279,9 +278,6 @@ pub fn default_resolve_touts<C>(
         }
         UseTInner::ReactKitT(deref!(ReactKitTData { tool, .. })) => resolve_react_tool(cx, tool),
         UseTInner::ConcretizeT(..) => Ok(()),
-        UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
-            default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), upper)
-        }
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => {
             default_resolve_cont(cx, flow, resolve_callee, env, loc.dupe(), cont)
         }

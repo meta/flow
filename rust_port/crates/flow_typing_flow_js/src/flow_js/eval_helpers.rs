@@ -26,7 +26,6 @@ use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::ReactKitTData;
-use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::type_collector::TypeCollector;
@@ -1252,22 +1251,15 @@ fn eval_destructor_inner<'cx>(
             reason.dupe(),
             Rc::new(d.clone()),
         ));
-        // ResolveUnionT resolves in reverse order, so rev_map here so we
-        // resolve in the original order.
-        let mut unresolved = members
+        // `resolve_union` puts each member in front of those resolved before it, so rev_map here
+        // so we keep the members in the original order.
+        let unresolved: Vec<Type> = members
             .into_iter()
             .rev()
-            .map(|t| flow_cache::eval::id(cx, f(t), destructor.dupe()));
-        let first = unresolved.next().unwrap();
-        let id = flow_common::reason::mk_id() as i32;
-        let u = UseT::new(UseTInner::ResolveUnionT(Box::new(ResolveUnionTData {
-            reason: r,
-            unresolved: unresolved.collect(),
-            resolved: flow_data_structure_wrapper::list::FlowOcamlList::new(),
-            upper: Box::new(upper),
-            id,
-        })));
-        rec_flow(cx, &env.push_parts_marker(id), trace, (&first, &u))
+            .map(|t| flow_cache::eval::id(cx, f(t), destructor.dupe()))
+            .collect();
+        let union_t = resolve_union(cx, env, Some(trace), &r, &unresolved, &[])?;
+        rec_flow(cx, env, trace, (&union_t, &upper))
     };
 
     let destruct_and_preserve_nominal_t = |cx: &mut Context<'cx>,
@@ -1707,16 +1699,15 @@ fn eval_destructor_inner<'cx>(
                     eval_optional_indexed_access(cx, env, trace, &use_op, reason, index, t, tout)
                 }
                 Destructor::OptionalIndexedAccessResultType { void_reason } => {
-                    let void = void::why(void_reason.dupe());
-                    let id = flow_common::reason::mk_id() as i32;
-                    let u = UseT::new(UseTInner::ResolveUnionT(Box::new(ResolveUnionTData {
-                        reason: reason.dupe(),
-                        resolved: flow_data_structure_wrapper::list::FlowOcamlList::unit(void),
-                        unresolved: flow_data_structure_wrapper::list::FlowOcamlList::new(),
-                        upper: Box::new(tout_use()),
-                        id,
-                    })));
-                    rec_flow(cx, &env.push_parts_marker(id), trace, (t, &u))
+                    let union_t = resolve_union(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason,
+                        std::slice::from_ref(t),
+                        &[void::why(void_reason.dupe())],
+                    )?;
+                    rec_flow(cx, env, trace, (&union_t, &tout_use()))
                 }
                 Destructor::SpreadType(
                     deref!(DestructorSpreadTypeData(

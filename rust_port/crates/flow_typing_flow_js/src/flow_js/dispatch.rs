@@ -62,7 +62,6 @@ use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReposUseTData;
-use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeMode;
@@ -110,12 +109,6 @@ use crate::tvar_resolver;
 /// optimized by the compiler to reuse the stack frame. In Rust, we return
 /// these as continuations for the trampoline to process iteratively.
 enum TailCall {
-    /// Continue by flowing the lower type into the upper use in the given env,
-    /// under a fresh trace. The `Reason` is not part of the flow itself; it is
-    /// the diagnostic reason to report for the upper side if this continuation
-    /// hits the recursion limit. `resolve_union` uses the reason of the union it
-    /// is rebuilding here.
-    Flow(FlowJsEnv, Type, UseT<Cx>, Reason),
     /// Replaces a tail call to `rec_flow()` (e.g. from EvalT, OpenT handlers):
     /// uses given trace, propagates LimitExceeded.
     RecFlow(Type, UseT<Cx>, DepthTrace),
@@ -2438,17 +2431,11 @@ pub(super) fn __flow<'cx>(
     let res = (|| -> Result<(), FlowJsException> {
         let mut tc = __flow_impl(cx, env, (l, u), trace)?;
         let mut tc_env: Option<FlowJsEnv> = None;
-        let mut catch_limit: Option<(FlowJsEnv, Type, UseT<Cx>, Reason)> = None;
         let mut expanding_guard = ExpandingTypeAppGuard::new();
 
         // Process tail calls iteratively instead of recursing
         while let Some(tail_call) = tc {
             let (tc_l, tc_u, tc_trace) = match tail_call {
-                TailCall::Flow(new_env, l, u, reason) => {
-                    tc_env = Some(new_env.dupe());
-                    catch_limit = Some((new_env, l.dupe(), u.dupe(), reason));
-                    (l, u, DepthTrace::unit_trace())
-                }
                 TailCall::RecFlow(l, u, t) => (l, u, t),
                 TailCall::RecFlowInEnv {
                     env: new_env,
@@ -2472,28 +2459,7 @@ pub(super) fn __flow<'cx>(
             if !had_scope && scope.is_some() && !tc_u.ptr_eq(u) {
                 tail_scope_u = Some(tc_u.dupe());
             }
-            match __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace) {
-                Ok(next) => tc = next,
-                Err(FlowJsException::LimitExceeded)
-                    if let Some((catch_env, cl, cu, ru)) = catch_limit =>
-                {
-                    drop(expanding_guard);
-                    // flow() handles LimitExceeded by recording an error and continuing
-                    let rl = reason_of_t(&cl).dupe();
-                    let use_op = use_op_of_use_t_for_recursion_limit(&cu);
-                    let ru = use_op
-                        .as_ref()
-                        .and_then(flow_js_utils::primary_reason_of_use_op)
-                        .unwrap_or(ru);
-                    let loc = match cu.deref() {
-                        UseT(_, _) => pick_recursion_limit_loc(cx, &ru, &rl),
-                        _ => pick_recursion_limit_loc(cx, &rl, &ru),
-                    };
-                    add_recursion_limit_error(cx, &catch_env, loc, use_op)?;
-                    break;
-                }
-                Err(e) => return Err(e),
-            }
+            tc = __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace)?;
         }
         Ok(())
     })();
@@ -2681,6 +2647,7 @@ fn __flow_impl<'cx>(
             ConcretizationKind::ConcretizeForClassExtends(_)
                 | ConcretizationKind::ConcretizeForTypeCast
                 | ConcretizationKind::ConcretizeForThisSpecialize
+                | ConcretizationKind::ConcretizeForUnionResolution
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -2834,7 +2801,8 @@ fn __flow_impl<'cx>(
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForSentinelPropTest
-                        | ConcretizationKind::ConcretizeForTypeCast,
+                        | ConcretizationKind::ConcretizeForTypeCast
+                        | ConcretizationKind::ConcretizeForUnionResolution,
                     collector,
                     ..
                 }),
@@ -3506,10 +3474,7 @@ fn __flow_impl<'cx>(
         // that does not distribute over them.
         (UnionT(_, rep), _)
             if type_util::optional_slot_type(l).is_some()
-                && !matches!(
-                    u.deref(),
-                    ReposLowerT { .. } | ResolveUnionT(..) | ObjKitT(..)
-                )
+                && !matches!(u.deref(), ReposLowerT { .. } | ObjKitT(..))
                 && match u.deref() {
                     ConditionalT(
                         deref!(ConditionalTData {
@@ -4449,35 +4414,23 @@ fn __flow_impl<'cx>(
         // considering its upper bound
         (
             _,
-            ResolveUnionT(
-                deref!(ResolveUnionTData {
-                    reason,
-                    resolved,
-                    unresolved,
-                    upper,
-                    id,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForUnionResolution,
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            if let Some((tc_env, tc_l, tc_u, reason)) =
-                resolve_union(cx, env, trace, reason, *id, resolved, unresolved, l, upper)?
-            {
-                return Ok(Some(TailCall::Flow(tc_env, tc_l, tc_u, reason)));
-            }
+            collector.add(l.dupe());
         }
         (UnionT(reason, rep), _) if rep.members_iter().any(flow_js_utils::is_union_resolvable) => {
-            flow_js_utils::iter_resolve_union(
-                |cx_inner, env_inner, trace_inner, (t_inner, u_inner)| {
-                    rec_flow(cx_inner, env_inner, *trace_inner, (&t_inner, &u_inner))?;
-                    Ok(())
-                },
-                cx,
-                env,
-                &trace,
-                reason.dupe(),
-                rep,
-                u.dupe(),
-            )?;
+            let (unresolved, resolved): (Vec<Type>, Vec<Type>) = rep
+                .members_iter()
+                .duped()
+                .partition(flow_js_utils::is_union_resolvable);
+            let union_t = resolve_union(cx, env, Some(trace), reason, &unresolved, &resolved)?;
+            rec_flow(cx, env, trace, (&union_t, u))?;
         }
         // Don't split the union type into its constituent members.
         // Instead, reposition the entire union type.

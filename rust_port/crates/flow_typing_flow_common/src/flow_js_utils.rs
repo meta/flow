@@ -83,7 +83,6 @@ use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::QualifiedMeaning;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisInstanceTData;
@@ -2231,7 +2230,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ReactKitT(data) => data.reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
-        UseTInner::ResolveUnionT(data) => data.reason.loc().dupe(),
         UseTInner::SealGenericT(data) => data.loc.dupe(),
         UseTInner::EvalTypeDestructorT(data) => data.reason.loc().dupe(),
     }
@@ -3232,53 +3230,6 @@ where
             ))
         }
     })
-}
-
-pub fn iter_resolve_union<'cx, F, CX: ContextFamily>(
-    f: F,
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: &DepthTrace,
-    reason: Reason,
-    rep: &flow_typing_type::type_::union_rep::UnionRep,
-    upper: UseT<CX>,
-) -> Result<(), FlowJsException>
-where
-    F: FnOnce(
-        &mut Context<'cx>,
-        &FlowJsEnv,
-        &DepthTrace,
-        (Type, UseT<CX>),
-    ) -> Result<(), FlowJsException>,
-{
-    use flow_common::reason::mk_id;
-    use flow_typing_type::type_::UseTInner;
-
-    // We can't guarantee that tvars or typeapps get resolved, even though we'd like
-    // to believe they will. Instead, we separate out all the resolvable types from
-    // the union, resolve them (f), and then rejoin them with the other types once
-    // they have been resolved.
-    let (evals, resolved): (Vec<Type>, Vec<Type>) =
-        rep.members_iter().duped().partition(is_union_resolvable);
-
-    let mut evals_iter = evals.into_iter();
-    if let Some(first) = evals_iter.next() {
-        let id = mk_id() as i32;
-        let resolve_union_t = UseT::new(UseTInner::ResolveUnionT(Box::new(ResolveUnionTData {
-            reason: reason.dupe(),
-            resolved: resolved.into_iter().collect(),
-            unresolved: evals_iter.collect(),
-            upper: Box::new(upper),
-            id,
-        })));
-        f(
-            cx,
-            &env.push_parts_marker(id),
-            trace,
-            (first, resolve_union_t),
-        )?;
-    }
-    Ok(())
 }
 
 // Generics

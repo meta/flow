@@ -3495,77 +3495,6 @@ impl<CX: ContextFamily> std::fmt::Debug for SealGenericTData<CX> {
     }
 }
 
-pub struct ResolveUnionTData<CX: ContextFamily = ()> {
-    pub reason: Reason,
-    pub unresolved: flow_data_structure_wrapper::list::FlowOcamlList<Type>,
-    pub resolved: flow_data_structure_wrapper::list::FlowOcamlList<Type>,
-    pub upper: Box<UseT<CX>>,
-    pub id: i32,
-}
-
-impl<CX: ContextFamily> Clone for ResolveUnionTData<CX> {
-    fn clone(&self) -> Self {
-        ResolveUnionTData {
-            reason: self.reason.clone(),
-            unresolved: self.unresolved.clone(),
-            resolved: self.resolved.clone(),
-            upper: self.upper.clone(),
-            id: self.id,
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for ResolveUnionTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.reason == other.reason
-            && self.unresolved == other.unresolved
-            && self.resolved == other.resolved
-            && self.upper == other.upper
-            && self.id == other.id
-    }
-}
-
-impl<CX: ContextFamily> Eq for ResolveUnionTData<CX> {}
-
-impl<CX: ContextFamily> std::hash::Hash for ResolveUnionTData<CX> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.reason.hash(state);
-        self.unresolved.hash(state);
-        self.resolved.hash(state);
-        self.upper.hash(state);
-        self.id.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for ResolveUnionTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for ResolveUnionTData<CX> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.reason
-            .cmp(&other.reason)
-            .then_with(|| self.unresolved.cmp(&other.unresolved))
-            .then_with(|| self.resolved.cmp(&other.resolved))
-            .then_with(|| self.upper.cmp(&other.upper))
-            .then_with(|| self.id.cmp(&other.id))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for ResolveUnionTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ResolveUnionTData")
-            .field("reason", &self.reason)
-            .field("unresolved", &self.unresolved)
-            .field("resolved", &self.resolved)
-            .field("upper", &self.upper)
-            .field("id", &self.id)
-            .finish()
-    }
-}
-
 pub enum UseTInner<CX: ContextFamily = ()> {
     /// Use a definition type as an upper bound
     UseT(UseOp, Type),
@@ -3649,7 +3578,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
-    ResolveUnionT(Box<ResolveUnionTData<CX>>),
     SealGenericT(Box<SealGenericTData<CX>>),
     EvalTypeDestructorT(Box<EvalTypeDestructorTData>),
 }
@@ -3721,7 +3649,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             }
             UseTInner::ReactKitT(a) => UseTInner::ReactKitT(a.clone()),
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
-            UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
             UseTInner::EvalTypeDestructorT(a) => UseTInner::EvalTypeDestructorT(a.clone()),
         }
@@ -3802,7 +3729,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             }
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1 == a2,
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
-            (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1 == a2,
             _ => false,
@@ -3894,7 +3820,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::ReactKitT(a) => a.hash(state),
             UseTInner::ConcretizeT(a) => a.hash(state),
-            UseTInner::ResolveUnionT(a) => a.hash(state),
             UseTInner::SealGenericT(a) => a.hash(state),
             UseTInner::EvalTypeDestructorT(a) => a.hash(state),
         }
@@ -3936,7 +3861,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ReactKitT(..) => 41,
                 UseTInner::ConcretizeT(..) => 42,
-                UseTInner::ResolveUnionT(..) => 47,
                 UseTInner::SealGenericT(..) => 56,
                 UseTInner::EvalTypeDestructorT(..) => 61,
                 UseTInner::GetKeysDictKeyT { .. } => 62,
@@ -4038,7 +3962,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| e1.cmp(e2)),
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1.cmp(a2),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
-            (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1.cmp(a2),
             _ => std::cmp::Ordering::Equal,
@@ -4133,7 +4056,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::ReactKitT(a) => f.debug_tuple("ReactKitT").field(a).finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
-            UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
             UseTInner::EvalTypeDestructorT(a) => {
                 f.debug_tuple("EvalTypeDestructorT").field(a).finish()
@@ -7249,6 +7171,9 @@ pub enum ConcretizationKind {
     ConcretizeForConstructorReturn,
     /// For an element spread in an array literal, an argument list or a tuple type.
     ConcretizeForSpread,
+    /// For a member of a union that is resolved before the union flows on: keeps unions and
+    /// intersections whole.
+    ConcretizeForUnionResolution,
     /// For a prop that React's default props replace where it is empty: keeps `empty`. An opaque
     /// type is kept as it is where `keep_opaque`, and gives what its upper bound gives otherwise.
     ConcretizeForDefaultProps {
@@ -13659,6 +13584,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForSpread => {
                 "ConcretizeT ConcretizeForSpread".to_string()
             }
+            ConcretizationKind::ConcretizeForUnionResolution => {
+                "ConcretizeT ConcretizeForUnionResolution".to_string()
+            }
             ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
                 format!(
                     "ConcretizeT ConcretizeForDefaultProps {{keep_opaque={}}}",
@@ -13752,7 +13680,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ToStringT { .. } => "ToStringT".to_string(),
         UseTInner::ValueToTypeReferenceT(..) => "ValueToTypeReferenceT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
-        UseTInner::ResolveUnionT(..) => "ResolveUnionT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
         UseTInner::EvalTypeDestructorT(..) => "EvalTypeDestructorT".to_string(),
     }

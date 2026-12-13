@@ -72,7 +72,6 @@ use flow_typing_type::type_::ReactCreateElementCallData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::RecordCreateData;
-use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetPropertyData;
 use flow_typing_type::type_::SpecializeMode;
@@ -492,7 +491,8 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForLowerBounds
-                    | ConcretizationKind::ConcretizeForDefaultProps { .. },
+                    | ConcretizationKind::ConcretizeForDefaultProps { .. }
+                    | ConcretizationKind::ConcretizeForUnionResolution,
                 ..
             }),
         ) => false,
@@ -520,7 +520,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         UseTInner::ReposLowerT { .. } => false,
         UseTInner::ReposUseT(..) => false,
         UseTInner::SealGenericT(..) => false,
-        UseTInner::ResolveUnionT(..) => false,
         UseTInner::SpecializeT(..) => false,
         UseTInner::ValueToTypeReferenceT(..) => false,
         _ => true,
@@ -1578,86 +1577,24 @@ pub(super) fn handle_placeholder<'cx>(
     }
 }
 
-/// Resolves one member of a union and either finishes the union flow or returns
-/// the next continuation for the `__flow` trampoline.
-///
-/// `Ok(None)` means union resolution is complete: the resolved members have
-/// been rebuilt into a union and flowed to `upper`.
-///
-/// `Ok(Some((next_env, next_l, next_u, reason)))` means there are still
-/// unresolved members. `next_l` is the next union member to resolve, in
-/// `next_env`. `next_u` is a `ResolveUnionT` continuation carrying the resolved
-/// prefix, the remaining unresolved members, and the original `upper`. The
-/// returned `reason` is the reason of the union being rebuilt; the trampoline
-/// uses it as the diagnostic reason for this continuation if resolving the next
-/// member hits the recursion limit.
+/// The union of the possible types of `unresolved` and of `resolved`: members such as evaluations
+/// and key sets are resolved before the union flows on, so that union optimizations see what they
+/// give. The members of `unresolved` are resolved in order, each in front of those before it.
 pub(super) fn resolve_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: DepthTrace,
+    trace: Option<DepthTrace>,
     reason: &Reason,
-    id: i32,
-    resolved: &flow_data_structure_wrapper::list::FlowOcamlList<Type>,
-    unresolved: &flow_data_structure_wrapper::list::FlowOcamlList<Type>,
-    l: &Type,
-    upper: &UseT<Cx>,
-) -> Result<Option<(FlowJsEnv, Type, UseT<Cx>, Reason)>, FlowJsException> {
-    let env = &env.pop_to_parts_marker(id);
-    let do_continue = |cx: &mut Context<'cx>,
-                       resolved: flow_data_structure_wrapper::list::FlowOcamlList<Type>|
-     -> Result<Option<(FlowJsEnv, Type, UseT<Cx>, Reason)>, FlowJsException> {
-        match unresolved.first() {
-            None => {
-                let ts: Vec<Type> = resolved.iter().duped().collect();
-                let union_t = type_util::union_of_ts(reason.dupe(), ts, None);
-                rec_flow(cx, env, trace, (&union_t, upper))?;
-                Ok(None)
-            }
-            Some(next) => {
-                // We intentionally do not rec_flow here. Unions can be very large, and resolving each
-                // member under the same trace can cause a recursion limit error. To avoid that, we resolve
-                // each member under their own trace
-                let next = next.dupe();
-                let mut rest = unresolved.dupe();
-                rest.drop_first();
-                Ok(Some((
-                    env.dupe(),
-                    next,
-                    UseT::new(UseTInner::ResolveUnionT(Box::new(ResolveUnionTData {
-                        reason: reason.dupe(),
-                        resolved,
-                        unresolved: rest,
-                        upper: Box::new(upper.dupe()),
-                        id,
-                    }))),
-                    reason.dupe(),
-                )))
-            }
-        }
-    };
-    match l.deref() {
-        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT) => {
-            do_continue(cx, resolved.dupe())
-        }
-        _ => {
-            let pos = resolved.len() as i32;
-            // Union resolution can fall prey to the same sort of infinite recursion that array
-            // spreads can, so we can use the same constant folding guard logic that arrays do.
-            // To more fully understand how that works, see the comment there
-            const_fold_expansion::guard_type(cx, id, l, pos, |cx, count| {
-                match count {
-                    0 => {
-                        let mut new_resolved = resolved.dupe();
-                        new_resolved.push_front(l.dupe());
-                        do_continue(cx, new_resolved)
-                    }
-                    // Unions are idempotent, so we can just skip any duplicated elements
-                    1 => do_continue(cx, resolved.dupe()),
-                    _ => Ok(None),
-                }
-            })
+    unresolved: &[Type],
+    resolved: &[Type],
+) -> Result<Type, FlowJsException> {
+    let mut ts: VecDeque<Type> = resolved.iter().duped().collect();
+    for t in unresolved {
+        for t in possible_concrete_types_for_union_resolution(cx, env, trace, reason, t)? {
+            ts.push_front(t);
         }
     }
+    Ok(type_util::union_of_ts(reason.dupe(), ts.into(), None))
 }
 
 // filter out undefined from a type
@@ -3628,7 +3565,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
         UseTInner::ToStringT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
             use_op_of_use_t_for_recursion_limit(t_out)
         }
-        UseTInner::ResolveUnionT(data) => use_op_of_use_t_for_recursion_limit(&data.upper),
         UseTInner::SealGenericT(data) => match &data.cont {
             Cont::Lower(use_op, _) => Some(use_op.dupe()),
             Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),
@@ -3657,7 +3593,6 @@ pub(super) fn flow<'cx>(
                 Some(reason) => reason,
                 None => match upper.deref() {
                     UseTInner::UseT(_, t) => reason_of_t(t).dupe(),
-                    UseTInner::ResolveUnionT(data) => data.reason.dupe(),
                     _ => rl.dupe(),
                 },
             };
@@ -4622,6 +4557,23 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForSpread,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_union_resolution<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForUnionResolution,
         cx,
         env,
         trace,

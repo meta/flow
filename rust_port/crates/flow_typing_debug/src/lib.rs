@@ -223,7 +223,6 @@ use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ReposUseTData;
-use flow_typing_type::type_::ResolveUnionTData;
 use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SetElemTData;
@@ -1591,26 +1590,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 }
                 type_::Cont::Collect(_) => format!("{} ~> TypeCollector", name),
             };
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::ResolveUnionT(
-            deref!(ResolveUnionTData {
-                resolved,
-                unresolved,
-                upper,
-                id,
-                ..
-            }),
-        ) => {
-            let resolved_str: Vec<String> = resolved.iter().map(|t| kid(tvars, t)).collect();
-            let unresolved_str: Vec<String> = unresolved.iter().map(|t| kid(tvars, t)).collect();
-            let extra = format!(
-                "{} [{}], [{}], {}",
-                id,
-                resolved_str.join("; "),
-                unresolved_str.join("; "),
-                use_kid(tvars, upper)
-            );
             p(cx, use_t, true, &extra)
         }
         UseTInner::EvalTypeDestructorT(

@@ -96,3 +96,8 @@ type L7 = L6; type L8 = L7; type L9 = L8; type L10 = L9; type L11 = L10; type L1
 type L13 = L12; type L14 = L13; type L15 = L14; type L16 = L15; type L17 = L16;
 declare const deepList: L17;
 [...deepList];
+
+// 12. A member of a union that reaches the recursion limit does not stop the other members
+type RecCond<T> = T extends 0 ? number : RecCond<T>;
+declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
+memberLimit as boolean; // error: string ~> boolean

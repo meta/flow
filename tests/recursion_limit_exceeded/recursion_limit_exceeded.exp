@@ -157,6 +157,34 @@ with `as any as TargetType` to bypass the check. [RecursionLimitError]
            ^^^^^^^^
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:102:33
+
+Cannot instantiate `RecCond` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   102| declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
+                                        ^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:103:1
+
+Cannot cast `memberLimit` to `boolean` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   test.js:103:1
+   103| memberLimit as boolean; // error: string ~> boolean
+        ^^^^^^^^^^^
+
+References:
+   test.js:102:51
+   102| declare const memberLimit: ({a: RecCond<1>} | {a: string})['a'];
+                                                          ^^^^^^ [1]
+   test.js:103:16
+   103| memberLimit as boolean; // error: string ~> boolean
+                       ^^^^^^^ [2]
+
+
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1
 
 Unused suppression comment. [InferError]
@@ -166,4 +194,4 @@ Unused suppression comment. [InferError]
 
 
 
-Found 14 errors and 1 warning
+Found 16 errors and 1 warning

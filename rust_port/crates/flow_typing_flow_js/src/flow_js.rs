@@ -695,6 +695,17 @@ impl FlowJs {
         helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
     }
 
+    pub(super) fn resolve_union_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason: &Reason,
+        unresolved: &[Type],
+        resolved: &[Type],
+    ) -> Result<Type, FlowJsException> {
+        helpers::resolve_union(cx, env, trace, reason, unresolved, resolved)
+    }
+
     pub fn possible_concrete_types_for_walk_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
