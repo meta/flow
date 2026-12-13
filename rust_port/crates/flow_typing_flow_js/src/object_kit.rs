@@ -421,7 +421,15 @@ fn compute_name_remap<'cx>(
                     if non_empty.is_empty() {
                         remaps.push(slice_utils::SourceIndexerRemap::DropSourceIndexer);
                     } else {
-                        let resolved_key = if dicts.len() > 1 {
+                        let resolved_key = if dicts.len() > 1
+                            || matches!(
+                                substituted.deref(),
+                                TypeInner::EvalT { defer_use_t, .. }
+                                    if matches!(
+                                        defer_use_t.2.deref(),
+                                        flow_typing_type::type_::Destructor::ConditionalType { .. }
+                                    )
+                            ) {
                             type_util::union_of_ts(reason.dupe(), non_empty, None)
                         } else {
                             substituted.dupe()
@@ -467,7 +475,15 @@ fn compute_name_remap<'cx>(
                     if non_empty.is_empty() {
                         all.push(substituted);
                     } else {
-                        let resolved_key = if multi_source {
+                        let resolved_key = if multi_source
+                            || matches!(
+                                substituted.deref(),
+                                TypeInner::EvalT { defer_use_t, .. }
+                                    if matches!(
+                                        defer_use_t.2.deref(),
+                                        flow_typing_type::type_::Destructor::ConditionalType { .. }
+                                    )
+                            ) {
                             type_util::union_of_ts(reason.dupe(), non_empty, None)
                         } else {
                             substituted.dupe()

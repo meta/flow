@@ -709,4 +709,49 @@ import type {V1, V2} from './exports_test';
   type SymPropWithStrDict = {[Symbol.iterator]: () => void} & {[k: string]: number};
   const badSymPropWithStrDict: SymPropWithStrDict = {[Symbol.iterator]() {}}; // ERROR: symbol prop fails `[k: string]`
   void badSymPropWithStrDict;
+
+  // Single-dict mapped type remapping keeps distinct destination indexers separate
+  type SingleDictRemapSource = {a: string, [k: number]: boolean};
+  type SingleDictRemapped = {
+    [K in keyof SingleDictRemapSource as K extends 'a' ? `x_${string}` : K]:
+      SingleDictRemapSource[K],
+  };
+  declare const sdr: SingleDictRemapped;
+  sdr[0] as boolean; // OK
+  sdr[0] as string; // ERROR: boolean ~> string
+  sdr['x_foo'] as string; // OK
+  sdr['x_foo'] as boolean; // ERROR: string ~> boolean
+
+  // Mapped type remapping propagates narrower->broader and merges overlapping/equivalent keys soundly
+  type RemapBroader = {
+    [K in keyof SingleDictRemapSource as K extends 'a' ? string : K]: SingleDictRemapSource[K],
+  };
+  declare const remapBroader: RemapBroader;
+  declare const anyStr: string;
+  remapBroader[anyStr] as string; // ERROR: boolean ~> string
+
+  type RemapOverlapSrc = {a: string, [k: `foo_${string}`]: number};
+  type RemapOverlap = {
+    [K in keyof RemapOverlapSrc as K extends 'a' ? `${string}_bar` : K]: RemapOverlapSrc[K],
+  };
+  declare const remapOverlap: RemapOverlap;
+  remapOverlap['foo_bar'] as number; // ERROR: string ~> number
+  remapOverlap['foo_bar'] as string; // ERROR: number ~> string
+
+  type RemapCoercedSrc = {a: number, [k: string | number]: boolean};
+  type RemapCoerced = {
+    [K in keyof RemapCoercedSrc as K extends 'a' ? string : K]: RemapCoercedSrc[K],
+  };
+  declare const remapCoerced: RemapCoerced;
+  remapCoerced['foo'] as boolean; // ERROR: number ~> boolean
+  remapCoerced['foo'] as number; // ERROR: boolean ~> number
+
+  type RemapUpperSrc = {a: boolean, [k: string]: number};
+  type RemapUpper = {
+    [K in keyof RemapUpperSrc as K extends 'a' ? Uppercase<string> : Uppercase<K>]:
+      RemapUpperSrc[K],
+  };
+  declare const remapUpper: RemapUpper;
+  remapUpper['ABC'] as number; // ERROR: boolean ~> number
+  remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
 }

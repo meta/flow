@@ -2689,6 +2689,165 @@ References:
                                                                            ^^^^^^ [3]
 
 
+Error ---------------------------------------------------------------------------------------------------- test.js:721:3
+
+Cannot cast `sdr[0]` to `string` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:721:3
+   721|   sdr[0] as string; // ERROR: boolean ~> string
+          ^^^^^^
+
+References:
+   test.js:717:7
+   717|       SingleDictRemapSource[K],
+              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:721:13
+   721|   sdr[0] as string; // ERROR: boolean ~> string
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:723:3
+
+Cannot cast `sdr['x_foo']` to `boolean` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   test.js:723:3
+   723|   sdr['x_foo'] as boolean; // ERROR: string ~> boolean
+          ^^^^^^^^^^^^
+
+References:
+   test.js:717:7
+   717|       SingleDictRemapSource[K],
+              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:723:19
+   723|   sdr['x_foo'] as boolean; // ERROR: string ~> boolean
+                          ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:731:3
+
+Cannot cast `remapBroader[anyStr]` to `string` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:731:3
+   731|   remapBroader[anyStr] as string; // ERROR: boolean ~> string
+          ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:727:71
+   727|     [K in keyof SingleDictRemapSource as K extends 'a' ? string : K]: SingleDictRemapSource[K],
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:731:27
+   731|   remapBroader[anyStr] as string; // ERROR: boolean ~> string
+                                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:738:3
+
+Cannot cast `remapOverlap['foo_bar']` to `number` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.js:738:3
+   738|   remapOverlap['foo_bar'] as number; // ERROR: string ~> number
+          ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:735:74
+   735|     [K in keyof RemapOverlapSrc as K extends 'a' ? `${string}_bar` : K]: RemapOverlapSrc[K],
+                                                                                 ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:738:30
+   738|   remapOverlap['foo_bar'] as number; // ERROR: string ~> number
+                                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:739:3
+
+Cannot cast `remapOverlap['foo_bar']` to `string` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:739:3
+   739|   remapOverlap['foo_bar'] as string; // ERROR: number ~> string
+          ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:735:74
+   735|     [K in keyof RemapOverlapSrc as K extends 'a' ? `${string}_bar` : K]: RemapOverlapSrc[K],
+                                                                                 ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:739:30
+   739|   remapOverlap['foo_bar'] as string; // ERROR: number ~> string
+                                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:746:3
+
+Cannot cast `remapCoerced['foo']` to `boolean` because `number` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   test.js:746:3
+   746|   remapCoerced['foo'] as boolean; // ERROR: number ~> boolean
+          ^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:743:65
+   743|     [K in keyof RemapCoercedSrc as K extends 'a' ? string : K]: RemapCoercedSrc[K],
+                                                                        ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:746:26
+   746|   remapCoerced['foo'] as boolean; // ERROR: number ~> boolean
+                                 ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:747:3
+
+Cannot cast `remapCoerced['foo']` to `number` because `boolean` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.js:747:3
+   747|   remapCoerced['foo'] as number; // ERROR: boolean ~> number
+          ^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:743:65
+   743|     [K in keyof RemapCoercedSrc as K extends 'a' ? string : K]: RemapCoercedSrc[K],
+                                                                        ^^^^^^^^^^^^^^^^^^ [1]
+   test.js:747:26
+   747|   remapCoerced['foo'] as number; // ERROR: boolean ~> number
+                                 ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:755:3
+
+Cannot cast `remapUpper['ABC']` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:755:3
+   755|   remapUpper['ABC'] as number; // ERROR: boolean ~> number
+          ^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:752:7
+   752|       RemapUpperSrc[K],
+              ^^^^^^^^^^^^^^^^ [1]
+   test.js:755:24
+   755|   remapUpper['ABC'] as number; // ERROR: boolean ~> number
+                               ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:756:3
+
+Cannot cast `remapUpper['ABC']` to `boolean` because `number` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   test.js:756:3
+   756|   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
+          ^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:752:7
+   752|       RemapUpperSrc[K],
+              ^^^^^^^^^^^^^^^^ [1]
+   test.js:756:24
+   756|   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
+                               ^^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------- unification.js:17:3
 
 Cannot cast `arr` to `Array<BoolStr>` because in array element: `NumStr` [1] is not exactly the same as `BoolStr` [2].
@@ -3011,4 +3170,4 @@ References:
 
 
 
-Found 162 errors
+Found 171 errors
