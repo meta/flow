@@ -10,24 +10,31 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use flow_aloc::ALocId;
+use flow_common::error_ref::NamedReferenceData;
 use flow_typing_errors::error_message::EConstructSignatureMissingInSubtypingData;
+use flow_typing_errors::error_message::EIncompatibleTypesWithUseOpData;
 use flow_typing_errors::error_message::EPropNotFoundInSubtypingData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::Chain;
+use flow_typing_type::type_::ChainAlternative;
+use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::DerivedReference;
+use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
+use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::PropertyCompatibilityData;
 use flow_typing_type::type_::TypeStrictnessKind;
 
 use super::helpers::*;
 use super::*;
+use crate::speculation_kit;
 
 // inheritance utils
 
@@ -1136,6 +1143,579 @@ fn check_implements_rec<'cx>(
         }
     }
     Ok(())
+}
+
+/// What [check_extends] searches the prototype chain of a type for: an instance of the class or
+/// interface of `upper`, which `lower` is checked against.
+struct ExtendsSearch<'a> {
+    use_op: &'a UseOp,
+    reason: Reason,
+    lower: &'a Type,
+    upper: &'a Type,
+}
+
+/// A prototype chain [check_extends] goes up: the type it goes on with, which is repositioned at
+/// `repos` where it is the super of an instance, the alternatives it has left and the chain it has
+/// followed so far ([ChainAlternative]). It goes on under `env`, which holds the instances the
+/// search has `gone_on` to so far, past the type it started from.
+struct ExtendsStep {
+    t: Type,
+    repos: Option<Reason>,
+    alternatives: Rc<[ChainAlternative]>,
+    chain: Chain,
+    env: FlowJsEnv,
+    gone_on: bool,
+    trace: DepthTrace,
+}
+
+/// Checks `lower` against the instance `upper` of a class or an interface by searching the
+/// prototype chain of `t`, `lower` or what it inherits from, for an instance of the same class or
+/// interface, whose type arguments it then compares with those of `upper`. A search that reaches
+/// the end of a chain with no alternative left checks `lower` structurally against an interface or
+/// a TypeScript class, and fails otherwise.
+pub(super) fn check_extends<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    t: &Type,
+    lower: &Type,
+    upper: &Type,
+) -> Result<(), FlowJsException> {
+    let search = ExtendsSearch {
+        use_op,
+        reason: reason_of_t(upper).dupe().update_desc_new(|desc| desc),
+        lower,
+        upper,
+    };
+    let mut steps = vec![ExtendsStep {
+        t: t.dupe(),
+        repos: None,
+        alternatives: Rc::from([]),
+        chain: Chain::new(),
+        env: env.dupe(),
+        gone_on: false,
+        trace,
+    }];
+    while let Some(step) = steps.pop() {
+        let env = &step.env;
+        let trace = DepthTrace::rec_trace(step.trace);
+        recursion_check::check(cx, trace)?;
+        for l in possible_concrete_types_for_extends(cx, env, Some(trace), &search.reason, &step.t)?
+        {
+            let l = match &step.repos {
+                Some(repos) => reposition_reason(cx, env, Some(trace), repos, false, &l)?,
+                None => l,
+            };
+            search.go_on(cx, env, trace, &l, &step, &mut steps)?;
+        }
+    }
+    Ok(())
+}
+
+impl ExtendsSearch<'_> {
+    /// Goes on from `l`, a concrete type that `step` has reached, adding the chains to go up next
+    /// to `steps`.
+    fn go_on<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        step: &ExtendsStep,
+        steps: &mut Vec<ExtendsStep>,
+    ) -> Result<(), FlowJsException> {
+        let use_op = self.use_op;
+        let next_step =
+            |t: Type, repos: Option<Reason>, alternatives, chain, env: &FlowJsEnv| ExtendsStep {
+                t,
+                repos,
+                alternatives,
+                chain,
+                env: env.dupe(),
+                gone_on: true,
+                trace,
+            };
+        match l.deref() {
+            // The first member of an intersection is searched first, and the others are
+            // alternatives.
+            TypeInner::IntersectionT(_, rep) => {
+                let mut members = rep.members_iter();
+                if let Some(first) = members.next() {
+                    let alternatives = members
+                        .map(|t| ChainAlternative {
+                            t: t.dupe(),
+                            chain: step.chain.dupe(),
+                        })
+                        .chain(step.alternatives.iter().cloned())
+                        .collect();
+                    steps.push(next_step(
+                        first.dupe(),
+                        None,
+                        alternatives,
+                        step.chain.dupe(),
+                        env,
+                    ));
+                }
+            }
+            // Instances of classes follow the declared hierarchy. The instances the search goes on
+            // to stand for the supers, implemented interfaces and intersection members that the
+            // flows used to expand: a search that comes back to a class with growing type
+            // arguments ends there, as the expansion of a type application into itself does.
+            TypeInner::DefT(reason, deref!(DefTInner::InstanceT(inst_t)))
+                if let TypeInner::DefT(reason_u, deref!(DefTInner::InstanceT(inst_super_t))) =
+                    self.upper.deref() =>
+            {
+                let super_ = &inst_t.super_;
+                let implements = &inst_t.implements;
+                let inst = &inst_t.inst;
+                let env = &if step.gone_on {
+                    let type_args: Vec<Type> =
+                        inst.type_args.iter().map(|targ| targ.2.dupe()).collect();
+                    let Some(env) =
+                        instantiation_utils::type_app_expansion::push_instance_unless_loop(
+                            cx,
+                            env,
+                            &inst.class_id,
+                            &type_args,
+                        )
+                    else {
+                        return Ok(());
+                    };
+                    env
+                } else {
+                    env.dupe()
+                };
+                let static_ = &inst_t.static_;
+                let inst_super = &inst_super_t.inst;
+                let static_super = &inst_super_t.static_;
+                let super_super = &inst_super_t.super_;
+                if flow_js_utils::is_same_instance_type(inst_t, inst_super_t) {
+                    let tmap1 = inst.type_args.dupe();
+                    let tmap2 = inst_super.type_args.dupe();
+                    let ureason = self.reason.dupe().update_desc_new(|desc| desc);
+                    flow_type_args(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason,
+                        &ureason,
+                        tmap1,
+                        tmap2,
+                        inst.strictness_kind,
+                    )?;
+                } else if type_util::nominal_id_have_same_logical_module(
+                    &cx.file_options(),
+                    cx.projects_options(),
+                    (&inst.class_id, inst.class_name.as_deref()),
+                    (&inst_super.class_id, inst_super.class_name.as_deref()),
+                ) && inst.type_args.len() == inst_super.type_args.len()
+                {
+                    if type_util::is_in_common_interface_conformance_check(use_op) {
+                        let implements_use_op =
+                            VirtualUseOp::op(VirtualRootUseOp::ClassImplementsCheck(Box::new(
+                                ClassImplementsCheckData {
+                                    def: NamedReferenceData {
+                                        loc: reason.loc().dupe(),
+                                        name: inst.class_name.dupe().unwrap_or_else(|| {
+                                            FlowSmolStr::new_inline("<<anonymous class>>")
+                                        }),
+                                    },
+                                    implements_loc: type_util::ref_loc_of_t(self.upper).dupe(),
+                                    implements: TypeOrTypeDescT::Type(self.upper.dupe()),
+                                },
+                            )));
+                        // We need to ensure that the shape of the class instances match.
+                        let obj1 = inst_type_to_obj_type(
+                            cx,
+                            reason.dupe(),
+                            inst.own_props.dupe(),
+                            inst.proto_props.dupe(),
+                            inst.inst_call_t,
+                            &inst.inst_dicts,
+                            inst.strictness_kind,
+                        );
+                        let obj2 = inst_type_to_obj_type(
+                            cx,
+                            reason_u.dupe(),
+                            inst_super.own_props.dupe(),
+                            inst_super.proto_props.dupe(),
+                            inst_super.inst_call_t,
+                            &inst_super.inst_dicts,
+                            inst_super.strictness_kind,
+                        );
+                        rec_unify(
+                            cx,
+                            env,
+                            trace,
+                            implements_use_op.clone(),
+                            UnifyCause::Uncategorized,
+                            None,
+                            &obj1,
+                            &obj2,
+                        )?;
+                        // We need to ensure that the shape of the class statics match.
+                        let spread_of = |reason: &Reason, t: &Type| -> Type {
+                            let id = eval::Id::generate_id();
+                            let destructor = Rc::new(Destructor::SpreadType(Box::new(
+                                DestructorSpreadTypeData(
+                                    object::spread::Target::Annot {
+                                        make_exact: false,
+                                        strictness_kind: cx.type_strictness_kind(),
+                                    },
+                                    flow_data_structure_wrapper::list::FlowOcamlList::new(),
+                                    None,
+                                    None,
+                                ),
+                            )));
+                            Type::new(TypeInner::EvalT {
+                                type_: t.dupe(),
+                                defer_use_t: TypeDestructorT::new(TypeDestructorTInner(
+                                    use_op.dupe(),
+                                    reason.dupe(),
+                                    destructor,
+                                )),
+                                id,
+                            })
+                        };
+                        let spread1 = spread_of(reason, static_);
+                        let spread2 = spread_of(reason_u, static_super);
+                        rec_unify(
+                            cx,
+                            env,
+                            trace,
+                            implements_use_op,
+                            UnifyCause::Uncategorized,
+                            None,
+                            &spread1,
+                            &spread2,
+                        )?;
+                        // We need to ensure that the classes have the same nominal hierarchy
+                        rec_flow_t(cx, env, trace, use_op.dupe(), (super_, super_super))?;
+                    }
+                    // We need to ensure that the classes have the matching targs
+                    flow_type_args(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason,
+                        reason_u,
+                        inst.type_args.dupe(),
+                        inst_super.type_args.dupe(),
+                        inst.strictness_kind.join(inst_super.strictness_kind),
+                    )?;
+                } else {
+                    // If this instance type has declared implementations, any structural
+                    // tests have already been performed at the declaration site. We can
+                    // then search them for a nominally matching implementation, thereby
+                    // short-circuiting a potentially expensive structural test at the use site.
+                    let mut combined = step.alternatives.to_vec();
+                    let next_chain = {
+                        let mut chain = step.chain.dupe();
+                        chain.insert(ChainLink::of_instance(inst));
+                        chain
+                    };
+                    combined.extend(implements.iter().map(|t| ChainAlternative {
+                        t: t.dupe(),
+                        chain: next_chain.dupe(),
+                    }));
+                    if let Some((next, chain)) = dispatch::chain_next(
+                        &step.chain,
+                        ChainLink::of_instance(inst),
+                        reason,
+                        super_,
+                        !combined.is_empty(),
+                    ) {
+                        steps.push(next_step(
+                            next,
+                            Some(reason.dupe()),
+                            combined.into(),
+                            chain,
+                            env,
+                        ));
+                    }
+                }
+            }
+            // `Function.prototype` stands for the builtin `CallableFunction` and the `Function` it
+            // extends, and `Object.prototype` for the builtin `Object`. Each can itself be the
+            // superclass searched for. They are matched by identity only, then the search moves on
+            // to `Object.prototype` and the root, never into the supers a library declares for
+            // them.
+            TypeInner::ObjProtoT(reason) => {
+                let obj_proto =
+                    helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
+                if !flow_js_utils::is_same_non_generic_instance_annot(cx, &obj_proto, self.upper) {
+                    let null_t = Type::new(TypeInner::DefT(
+                        reason.dupe(),
+                        DefT::new(DefTInner::NullT(NullSource::Normal)),
+                    ));
+                    steps.push(next_step(
+                        null_t,
+                        None,
+                        step.alternatives.dupe(),
+                        step.chain.dupe(),
+                        env,
+                    ));
+                }
+            }
+            TypeInner::FunProtoT(reason) => {
+                let fun_proto = helpers::get_builtin_type(
+                    cx,
+                    env,
+                    Some(trace),
+                    reason,
+                    Some(true),
+                    "CallableFunction",
+                )?;
+                if !flow_js_utils::is_same_non_generic_instance_annot(cx, &fun_proto, self.upper) {
+                    let function = helpers::get_builtin_type(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason,
+                        Some(true),
+                        "Function",
+                    )?;
+                    if !flow_js_utils::is_same_non_generic_instance_annot(cx, &function, self.upper)
+                    {
+                        steps.push(next_step(
+                            Type::new(TypeInner::ObjProtoT(reason.dupe())),
+                            None,
+                            step.alternatives.dupe(),
+                            step.chain.dupe(),
+                            env,
+                        ));
+                    }
+                }
+            }
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+                for next in step.alternatives.iter() {
+                    let any = flow_js_utils::any_result(l, self.reason.dupe());
+                    rec_flow_t(cx, env, trace, use_op.dupe(), (&any, &next.t))?;
+                }
+                let any1 = flow_js_utils::any_result(l, self.reason.dupe());
+                rec_flow_t(cx, env, trace, use_op.dupe(), (&any1, self.lower))?;
+                let any2 = flow_js_utils::any_result(l, self.reason.dupe());
+                rec_flow_t(cx, env, trace, use_op.dupe(), (&any2, self.upper))?;
+            }
+            TypeInner::DefT(lreason, deref!(DefTInner::ObjT(obj))) => {
+                if let Some((next, chain)) = dispatch::chain_next(
+                    &step.chain,
+                    ChainLink::of_object(&obj.props_tmap),
+                    lreason,
+                    &obj.proto_t,
+                    !step.alternatives.is_empty(),
+                ) {
+                    let repositioned =
+                        reposition(cx, env, Some(trace), lreason.loc().dupe(), None, None, next)?;
+                    steps.push(next_step(
+                        repositioned,
+                        None,
+                        step.alternatives.dupe(),
+                        chain,
+                        env,
+                    ));
+                }
+            }
+            TypeInner::DefT(reason, deref!(DefTInner::ClassT(instance))) => {
+                for static_ in get_statics(cx, env, Some(trace), use_op, reason, instance)? {
+                    steps.push(next_step(
+                        static_,
+                        None,
+                        step.alternatives.dupe(),
+                        step.chain.dupe(),
+                        env,
+                    ));
+                }
+            }
+            // When the search for a nominal superclass fails, it moves on to the next alternative.
+            TypeInner::DefT(_, deref!(DefTInner::NullT(_)))
+                if let Some((next, rest)) = step.alternatives.split_first() =>
+            {
+                steps.push(next_step(
+                    next.t.dupe(),
+                    None,
+                    rest.into(),
+                    step.chain.resume(&next.chain),
+                    env,
+                ));
+            }
+            TypeInner::DefT(_, deref!(DefTInner::NullT(_)))
+                if let TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) =
+                    self.upper.deref()
+                    && match &inst_t.inst.inst_kind {
+                        InstanceKind::InterfaceKind { .. } => true,
+                        InstanceKind::ClassKind => {
+                            inst_t.inst.strictness_kind.is_typescript_loose()
+                        }
+                        InstanceKind::RecordKind { .. } => false,
+                    } =>
+            {
+                self.check_structurally(cx, env, trace, inst_t)?;
+            }
+            _ if step.alternatives.is_empty() => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_types_error(
+                        self.lower,
+                        self.upper,
+                        use_op.dupe(),
+                        None,
+                    ),
+                )?;
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        l,
+                        IncompatibleUpperData {
+                            loc: self.reason.loc().dupe(),
+                            kind: UpperKind::IncompatibleUnclassified(FlowSmolStr::new_inline(
+                                "ExtendsUseT",
+                            )),
+                        },
+                        Some(use_op.dupe()),
+                    ),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The search for the interface or TypeScript class `inst_t`, the instance `upper`, found no
+    /// instance of it: `lower` is checked against its members.
+    fn check_structurally<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        inst_t: &InstanceT,
+    ) -> Result<(), FlowJsException> {
+        let use_op = self.use_op;
+        let ext_l = self.lower;
+        let ext_u = self.upper;
+        let super_ = &inst_t.super_;
+        let own_props = inst_t.inst.own_props.dupe();
+        let inst_kind = &inst_t.inst.inst_kind;
+        let upper_inst_abstract = inst_t.inst.inst_abstract;
+        let lower_strictness_kind = match ext_l.deref() {
+            TypeInner::DefT(_, deref!(DefTInner::InstanceT(instance))) => {
+                instance.inst.strictness_kind
+            }
+            TypeInner::DefT(_, deref!(DefTInner::ObjT(obj))) => obj.strictness_kind,
+            _ => TypeStrictnessKind::Flow,
+        };
+        let strictness_kind = inst_t.inst.strictness_kind.join(lower_strictness_kind);
+        // In TS mode, classes are structural and `constructor` is not part of
+        // the structural shape, so drop it from proto_props before checking.
+        // Matches TS, where `const c: C = { x: 1 }` is accepted.
+        //
+        // KNOWN LIMITATION: ECMAScript `#private` fields and methods live on
+        // `class_private_fields` / `class_private_methods` on `insttype` and
+        // are not threaded into `structural_subtype`, so a `.ts` consumer can
+        // satisfy a class with private members via a structurally-matching
+        // object literal. TS treats `#private` nominally; matching that here
+        // would require also passing the private maps through the structural
+        // check and is left as future work.
+        let proto_props = {
+            // The caller guarantees `ClassKind` only matches in TS mode,
+            // so no extra gating is needed here.
+            match inst_kind {
+                InstanceKind::ClassKind => {
+                    let mut filtered = cx.find_props(inst_t.inst.proto_props.dupe());
+                    filtered.remove(&Name::new(FlowSmolStr::new_inline("constructor")));
+                    let id = properties::Id::generate_id();
+                    cx.add_property_map(id.dupe(), filtered);
+                    id
+                }
+                InstanceKind::InterfaceKind { .. } | InstanceKind::RecordKind { .. } => {
+                    inst_t.inst.proto_props.dupe()
+                }
+            }
+        };
+        let inst_call_t = inst_t.inst.inst_call_t;
+        let inst_construct_t = inst_t.inst.inst_construct_t;
+        let inst_dicts = &inst_t.inst.inst_dicts;
+        let check_structural_interface = |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+            if matches!(inst_kind, InstanceKind::InterfaceKind { .. })
+                && matches!(
+                    ext_l.deref(),
+                    TypeInner::DefT(_, deref!(DefTInner::ObjT(_)))
+                )
+            {
+                return check_implements(cx, env, trace, use_op, ext_u, ext_l);
+            }
+            structural_subtype(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                upper_inst_abstract,
+                strictness_kind,
+                ext_l,
+                ext_u,
+                (
+                    own_props,
+                    proto_props,
+                    inst_call_t,
+                    inst_construct_t,
+                    inst_dicts,
+                ),
+            )?;
+            match super_.deref() {
+                TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) | TypeInner::NullProtoT(_) => {}
+                _ => {
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            ext_l,
+                            &UseT::new(UseTInner::UseT(use_op.dupe(), super_.dupe())),
+                        ),
+                    )?;
+                }
+            }
+            Ok(())
+        };
+        if strictness_kind.is_typescript_loose() && !env.speculating() {
+            match speculation_kit::try_singleton_custom_with_error(
+                cx,
+                env,
+                Box::new(check_structural_interface),
+            )? {
+                None => {}
+                Some(error) => {
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        ErrorMessage::EIncompatibleTypesWithUseOp(Box::new(
+                            EIncompatibleTypesWithUseOpData {
+                                use_op: use_op.dupe(),
+                                lower_loc: type_util::loc_of_t(ext_l).dupe(),
+                                lower_def_loc: type_util::ref_loc_of_t(ext_l).dupe(),
+                                upper_loc: type_util::loc_of_t(ext_u).dupe(),
+                                upper_def_loc: type_util::ref_loc_of_t(ext_u).dupe(),
+                                lower_desc: flow_js_utils::type_or_type_desc_for_error(ext_l),
+                                upper_desc: flow_js_utils::type_or_type_desc_for_error(ext_u),
+                                explanation: None,
+                                example: Some(error.0),
+                                branches: vec![],
+                            },
+                        )),
+                    )?;
+                }
+            }
+        } else {
+            check_structural_interface(cx, env)?;
+        }
+        Ok(())
+    }
 }
 
 /// The named member `x` of a derived class or interface, to check with `check_super`.

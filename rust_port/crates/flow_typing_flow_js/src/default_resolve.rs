@@ -295,7 +295,6 @@ pub fn default_resolve_touts<C>(
                 ..
             }),
         ) => resolve_spread_resolve(cx, &resolve_spread_type.rrt_resolve_to),
-        UseTInner::ExtendsUseT(..) => Ok(()),
         UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), upper)
         }

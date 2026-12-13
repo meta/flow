@@ -31,6 +31,7 @@ use std::rc::Rc;
 use dupe::Dupe;
 use dupe::IterDupedExt;
 use flow_aloc::ALoc;
+use flow_aloc::ALocId;
 use flow_aloc::ALocSet;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
@@ -135,6 +136,9 @@ enum StackEntry {
     /// Where the bound of a type with this identity, whose type arguments have these roots,
     /// started flowing in its place.
     Bound(BoundedId, Vec<RootSet>),
+    /// Where the search of a prototype chain went on from an instance of the class with this
+    /// id, whose type arguments have these roots.
+    Instance(ALocId, Vec<RootSet>),
 }
 
 /// One check of a generic value against a type (`PolyT ~> u`), holding the checks it is nested in.
@@ -538,6 +542,43 @@ impl FlowJsEnv {
         Some(Self {
             instantiation_stack: Some(Rc::new(TypeAppFrame {
                 entry: StackEntry::Bound(bounded_id.clone(), tss),
+                enclosing: self.instantiation_stack.dupe(),
+            })),
+            ..self.dupe()
+        })
+    }
+
+    /// Detect whether going on up the prototype chain from an instance of the class `class_id`,
+    /// given the roots `tss` of its type arguments, would loop: classes can extend each other with
+    /// ever larger type arguments (`declare class A<T> extends B<Array<T>>`, `declare class B<T>
+    /// extends A<Array<T>>`), which a search of the chain, and the checks it makes on the way,
+    /// would follow forever. An occurrence counts, like a type application, when its type
+    /// arguments are possibly expanding. Returns the env to go on under, or [`None`] if `limit`
+    /// such occurrences are already on the stack.
+    pub fn push_instance_unless_loop(
+        &self,
+        limit: i32,
+        class_id: &ALocId,
+        tss: Vec<RootSet>,
+    ) -> Option<Self> {
+        let expanding = std::iter::successors(self.instantiation_stack.as_deref(), |frame| {
+            frame.enclosing.as_deref()
+        });
+        let mut count = 0;
+        for frame in expanding {
+            if let StackEntry::Instance(prev_id, prev_tss) = &frame.entry
+                && prev_id == class_id
+                && possibly_expanding_targs(prev_tss, &tss)
+            {
+                count += 1;
+                if count >= limit {
+                    return None;
+                }
+            }
+        }
+        Some(Self {
+            instantiation_stack: Some(Rc::new(TypeAppFrame {
+                entry: StackEntry::Instance(class_id.dupe(), tss),
                 enclosing: self.instantiation_stack.dupe(),
             })),
             ..self.dupe()

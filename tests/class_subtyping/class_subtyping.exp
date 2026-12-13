@@ -33,6 +33,27 @@ References:
                                ^^^^^^^^^^^^^^ [3]
 
 
+Error ---------------------------------------------------------------------------------------------------- test3.js:13:1
+
+Cannot cast `d` to `E<string>` because in type argument `X` [1]: `Array<string>` [2] is incompatible with `string` [3].
+[incompatible-type]
+
+   test3.js:13:1
+   13| d as E<string>; // the type arg is incorrect
+       ^
+
+References:
+   test3.js:11:17
+   11| declare class E<X> extends D<Array<X>> {}
+                       ^ [1]
+   test3.js:10:30
+   10| declare class D<X> extends E<Array<X>> {}
+                                    ^^^^^^^^ [2]
+   test3.js:13:8
+   13| d as E<string>; // the type arg is incorrect
+              ^^^^^^ [3]
+
+
 Error ---------------------------------------------------------------------------------------------------- test4.js:7:20
 
 Cannot call `foo` with object literal bound to `x` because property `f` is missing in object literal [1] but exists in
@@ -64,4 +85,4 @@ References:
 
 
 
-Found 4 errors
+Found 5 errors

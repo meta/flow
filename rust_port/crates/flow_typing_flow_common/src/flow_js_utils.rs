@@ -2244,7 +2244,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ReactKitT(data) => data.reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
         UseTInner::ResolveSpreadT(data) => data.reason.loc().dupe(),
-        UseTInner::ExtendsUseT(data) => data.reason.loc().dupe(),
         UseTInner::ResolveUnionT(data) => data.reason.loc().dupe(),
         UseTInner::SealGenericT(data) => data.loc.dupe(),
         UseTInner::EvalTypeDestructorT(data) => data.reason.loc().dupe(),

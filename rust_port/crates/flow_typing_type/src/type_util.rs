@@ -46,7 +46,6 @@ use crate::type_::ConstructorTData;
 use crate::type_::Destructor;
 use crate::type_::ElemTData;
 use crate::type_::EvalMappedTypeData;
-use crate::type_::ExtendsUseTData;
 use crate::type_::FunCallData;
 use crate::type_::FunCallMethodCallee;
 use crate::type_::FunCallMethodData;
@@ -801,23 +800,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     use_op: op,
                     reason: r.dupe(),
                     resolve_spread_type: s.clone(),
-                })))
-            })
-        }
-        UseTInner::ExtendsUseT(data) => {
-            let r = data.reason.dupe();
-            let ts = data.targs.clone();
-            let chain = data.chain.dupe();
-            let a = data.true_t.dupe();
-            let b = data.false_t.dupe();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::ExtendsUseT(Box::new(ExtendsUseTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    targs: ts.clone(),
-                    chain: chain.dupe(),
-                    true_t: a.dupe(),
-                    false_t: b.dupe(),
                 })))
             })
         }
@@ -2532,18 +2514,6 @@ pub fn collect_lower_bounds_use_t<CX: ContextFamily>(
         kind: ConcretizationKind::ConcretizeForLowerBounds,
         seen: ConcretizeSeen::new(),
         collector,
-    })))
-}
-
-pub fn extends_use_type<CX: ContextFamily>(use_op: UseOp, l: Type, u: Type) -> UseT<CX> {
-    let reason = reason_of_t(&u).dupe().update_desc_new(|desc| desc);
-    UseT::new(UseTInner::ExtendsUseT(Box::new(ExtendsUseTData {
-        use_op,
-        reason,
-        targs: Vec::new().into(),
-        chain: crate::type_::Chain::new(),
-        true_t: l,
-        false_t: u,
     })))
 }
 

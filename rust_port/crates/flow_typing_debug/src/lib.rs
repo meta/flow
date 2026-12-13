@@ -208,7 +208,6 @@ use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::EvalTypeDestructorTData;
-use flow_typing_type::type_::ExtendsUseTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::InstanceT;
@@ -1605,23 +1604,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 }
                 type_::Cont::Collect(_) => format!("{} ~> TypeCollector", name),
             };
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::ExtendsUseT(
-            deref!(ExtendsUseTData {
-                targs: nexts,
-                true_t: l,
-                false_t: u,
-                ..
-            }),
-        ) => {
-            let nexts_str: Vec<String> = nexts.iter().map(|next| kid(tvars, &next.t)).collect();
-            let extra = format!(
-                "[{}], {}, {}",
-                nexts_str.join("; "),
-                kid(tvars, l),
-                kid(tvars, u)
-            );
             p(cx, use_t, true, &extra)
         }
         UseTInner::ResolveUnionT(

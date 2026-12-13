@@ -7641,18 +7641,13 @@ pub fn rec_sub_t<'cx>(
         }
 
         // For some object `x` and constructor `C`, if `x instanceof C`, then the
-        // object is a subtype. We use `ExtendsUseT` to walk the proto chain of the
+        // object is a subtype. `check_extends` walks the proto chain of the
         // object, in case it includes a nominal type.
         (DefT(_, ld @ deref!(ObjT(_) | ClassT(_))), DefT(_, deref!(InstanceT(inst))))
             if matches!(ld.deref(), ObjT(_))
                 || matches!(inst.inst.inst_kind, InstanceKind::ClassKind) =>
         {
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                l,
-                &type_util::extends_use_type(use_op, l.dupe(), u.dupe()),
-            )
+            FlowJs::check_extends_with_env(cx, env, trace, &use_op, l, l, u)
         }
 
         // ****************************************
@@ -8061,12 +8056,7 @@ pub fn rec_sub_t<'cx>(
         // instances of classes follow declared hierarchy
         // **************************************************
         (DefT(_, deref!(InstanceT(_))), DefT(_, deref!(InstanceT(_)))) => {
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                l,
-                &type_util::extends_use_type(use_op, l.dupe(), u.dupe()),
-            )
+            FlowJs::check_extends_with_env(cx, env, trace, &use_op, l, l, u)
         }
 
         // ********************************************************

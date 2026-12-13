@@ -935,6 +935,20 @@ impl FlowJs {
         inheritance_helpers::check_implements(cx, env, trace, use_op, interface, implementor)
     }
 
+    /// Checks `lower` against the instance `upper` of a class or an interface by searching the
+    /// prototype chain of `t`, `lower` or what it inherits from.
+    pub fn check_extends_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        use_op: &UseOp,
+        t: &Type,
+        lower: &Type,
+        upper: &Type,
+    ) -> Result<(), FlowJsException> {
+        inheritance_helpers::check_extends(cx, env, trace, use_op, t, lower, upper)
+    }
+
     /// Externally visible check that `implementor` implements the interface `interface`.
     /// Traps runaway recursion.
     pub fn check_implements<'cx>(

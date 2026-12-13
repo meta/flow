@@ -1538,7 +1538,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::GetElemT(..)
             | UseTInner::CallElemT(..)
             | UseTInner::ElemT(..)
-        | UseTInner::ExtendsUseT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
@@ -1555,7 +1554,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForHasOwnProp(_)
-                    | ConcretizationKind::ConcretizeForArrRest,
+                    | ConcretizationKind::ConcretizeForArrRest
+                    | ConcretizationKind::ConcretizeForExtends,
                 ..
             }))
             | UseTInner::TestPropT(..) => {
@@ -4549,6 +4549,23 @@ pub(super) fn possible_concrete_types_for_super_check<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForSuperCheck(members),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_extends<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForExtends,
         cx,
         env,
         trace,

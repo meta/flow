@@ -2855,7 +2855,7 @@ pub struct LookupTData {
     pub ignore_dicts: bool,
 }
 
-/// What a walk up a prototype chain ([LookupTData], [ExtendsUseTData]) moves on to when the chain
+/// What a walk up a prototype chain ([LookupTData], `check_extends`) moves on to when the chain
 /// it is on ends without an answer: another member of an intersection it passed, or an interface
 /// that a class it passed implements.
 ///
@@ -2974,17 +2974,6 @@ pub struct ResolveSpreadTData {
     pub use_op: UseOp,
     pub reason: Reason,
     pub resolve_spread_type: Box<ResolveSpreadType>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ExtendsUseTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub targs: Rc<[ChainAlternative]>,
-    /// The prototype chain followed so far; see [ChainAlternative].
-    pub chain: Chain,
-    pub true_t: Type,
-    pub false_t: Type,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -3741,7 +3730,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
     ResolveSpreadT(Box<ResolveSpreadTData>),
-    ExtendsUseT(Box<ExtendsUseTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
     SealGenericT(Box<SealGenericTData<CX>>),
     EvalTypeDestructorT(Box<EvalTypeDestructorTData>),
@@ -3819,7 +3807,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ReactKitT(a) => UseTInner::ReactKitT(a.clone()),
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
             UseTInner::ResolveSpreadT(a) => UseTInner::ResolveSpreadT(a.clone()),
-            UseTInner::ExtendsUseT(a) => UseTInner::ExtendsUseT(a.clone()),
             UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
             UseTInner::EvalTypeDestructorT(a) => UseTInner::EvalTypeDestructorT(a.clone()),
@@ -3906,7 +3893,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1 == a2,
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1 == a2,
-            (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1 == a2,
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1 == a2,
@@ -4006,7 +3992,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ReactKitT(a) => a.hash(state),
             UseTInner::ConcretizeT(a) => a.hash(state),
             UseTInner::ResolveSpreadT(a) => a.hash(state),
-            UseTInner::ExtendsUseT(a) => a.hash(state),
             UseTInner::ResolveUnionT(a) => a.hash(state),
             UseTInner::SealGenericT(a) => a.hash(state),
             UseTInner::EvalTypeDestructorT(a) => a.hash(state),
@@ -4052,7 +4037,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ReactKitT(..) => 41,
                 UseTInner::ConcretizeT(..) => 42,
                 UseTInner::ResolveSpreadT(..) => 43,
-                UseTInner::ExtendsUseT(..) => 45,
                 UseTInner::ResolveUnionT(..) => 47,
                 UseTInner::SealGenericT(..) => 56,
                 UseTInner::EvalTypeDestructorT(..) => 61,
@@ -4160,7 +4144,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1.cmp(a2),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1.cmp(a2),
-            (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1.cmp(a2),
@@ -4264,7 +4247,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ReactKitT(a) => f.debug_tuple("ReactKitT").field(a).finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
             UseTInner::ResolveSpreadT(a) => f.debug_tuple("ResolveSpreadT").field(a).finish(),
-            UseTInner::ExtendsUseT(a) => f.debug_tuple("ExtendsUseT").field(a).finish(),
             UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
             UseTInner::EvalTypeDestructorT(a) => {
@@ -7383,6 +7365,9 @@ pub enum ConcretizationKind {
     /// Keeps each member of an intersection apart, with what it concretizes to, in the given
     /// collector: the override check compares a derived class with each member on its own.
     ConcretizeForSuperCheck(type_collector::MemberCollector),
+    /// For the walk up a prototype chain of `check_extends`: keeps an intersection whole, and
+    /// keeps the ends of a chain, `Object.prototype`, `Function.prototype` and `null`.
+    ConcretizeForExtends,
     ConcretizeAll,
 }
 
@@ -13710,7 +13695,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
         UseTInner::ElemT(..) => "ElemT".to_string(),
         UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
-        UseTInner::ExtendsUseT(..) => "ExtendsUseT".to_string(),
         UseTInner::GetElemT(..) => "GetElemT".to_string(),
         UseTInner::GetKeysDictKeyT { .. } => "GetKeysDictKeyT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
@@ -13792,6 +13776,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForSuperCheck(_) => {
                 "ConcretizeT ConcretizeForSuperCheck".to_string()
+            }
+            ConcretizationKind::ConcretizeForExtends => {
+                "ConcretizeT ConcretizeForExtends".to_string()
             }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {

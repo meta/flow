@@ -51,6 +51,7 @@ pub mod implicit_type_argument {
 pub mod type_app_expansion {
     use std::collections::BTreeSet;
 
+    use flow_aloc::ALocId;
     use flow_typing_flow_js_env::FlowJsEnv;
     use flow_typing_flow_js_env::type_app_expansion::Bound;
     use flow_typing_flow_js_env::type_app_expansion::Root;
@@ -201,5 +202,22 @@ pub mod type_app_expansion {
             .map(|t| collect_roots(cx, t))
             .collect();
         env.push_bound_unless_loop(cx.type_expansion_recursion_limit(), bounded_id, tss)
+    }
+
+    /// Detect whether going on up the prototype chain from an instance of the class `class_id`
+    /// with the type arguments `ts` would loop. Returns the env to go on under, or [`None`] if the
+    /// expansion limit has been reached. An instance without type arguments cannot grow, and one
+    /// of a class without an id cannot be told from others.
+    pub fn push_instance_unless_loop<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        class_id: &ALocId,
+        ts: &[Type],
+    ) -> Option<FlowJsEnv> {
+        if ts.is_empty() || *class_id == ALocId::none() {
+            return Some(env.dupe());
+        }
+        let tss: Vec<RootSet> = ts.iter().map(|t| collect_roots(cx, t)).collect();
+        env.push_instance_unless_loop(cx.type_expansion_recursion_limit(), class_id, tss)
     }
 }

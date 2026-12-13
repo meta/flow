@@ -39,11 +39,9 @@ use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::BinaryTest;
 use flow_typing_type::type_::CallArg;
-use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
-use flow_typing_type::type_::ExtendsUseTData;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
@@ -67,7 +65,6 @@ use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumStar;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::elemt_of_arrtype;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
@@ -3052,22 +3049,14 @@ fn instanceof_test<'cx>(
                 && let DefTInner::ClassT(a) = right_def.deref() =>
         {
             let mut member_extends_a = false;
+            let use_op = unknown_use();
             for member in rep.members_iter() {
-                let extends_use: UseT<Cx> =
-                    UseT::new(UseTInner::ExtendsUseT(Box::new(ExtendsUseTData {
-                        use_op: unknown_use(),
-                        reason: r.dupe(),
-                        targs: Vec::new().into(),
-                        chain: Chain::new(),
-                        true_t: member.dupe(),
-                        false_t: a.dupe(),
-                    })));
-                match speculation_kit::try_singleton_throw_on_failure(
+                match speculation_kit::try_singleton_custom_throw_on_failure(
                     cx,
                     env,
-                    trace,
-                    member.dupe(),
-                    extends_use,
+                    Box::new(|cx, env| {
+                        FlowJs::check_extends_with_env(cx, env, trace, &use_op, member, member, a)
+                    }),
                 ) {
                     Ok(()) => {
                         member_extends_a = true;
@@ -3111,21 +3100,13 @@ fn instanceof_test<'cx>(
             TypeInner::IntersectionT(_, _),
             right @ InstanceofRhs::InternalExtendsOperand { reason, c, a, .. },
         ) => {
-            let extends_use: UseT<Cx> =
-                UseT::new(UseTInner::ExtendsUseT(Box::new(ExtendsUseTData {
-                    use_op: unknown_use(),
-                    reason: reason.dupe(),
-                    targs: Vec::new().into(),
-                    chain: Chain::new(),
-                    true_t: c.dupe(),
-                    false_t: a.dupe(),
-                })));
-            let c_extends_a = match speculation_kit::try_singleton_throw_on_failure(
+            let use_op = unknown_use();
+            let c_extends_a = match speculation_kit::try_singleton_custom_throw_on_failure(
                 cx,
                 env,
-                trace,
-                left.dupe(),
-                extends_use,
+                Box::new(|cx, env| {
+                    FlowJs::check_extends_with_env(cx, env, trace, &use_op, left, c, a)
+                }),
             ) {
                 Ok(()) => true,
                 Err(FlowJsException::SpeculationSingletonError) => false,

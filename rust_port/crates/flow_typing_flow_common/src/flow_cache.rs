@@ -107,7 +107,6 @@ pub mod flow_constraint {
                 | UseTInner::SpecializeT(..)
                 | UseTInner::EvalTypeDestructorT(..)
                 | UseTInner::ConcretizeTypeAppsT { .. }
-                | UseTInner::ExtendsUseT(..)
                 | UseTInner::ResolveUnionT(..)
                 | UseTInner::ConditionalT(..)
                 | UseTInner::ElemT(..)
