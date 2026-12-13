@@ -258,27 +258,29 @@ pub(super) fn instantiate_this_class<'cx>(
     };
     match kind {
         ThisTypeAppKind::Value => {
-            let this_use = UseT::new(UseTInner::ThisSpecializeT(
-                reason_tapp.dupe(),
-                this.dupe(),
-                Box::new(k.clone()),
-            ));
-            let use_t = match ts {
-                None => this_use,
-                Some(ts) => UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-                    use_op: unknown_use(),
-                    reason: reason_op.dupe(),
-                    reason2: reason_tapp.dupe(),
-                    mode: SpecializeMode::Expand {
-                        targs: Some(ts),
-                        upper: Box::new(Cont::Upper(Box::new(this_use))),
-                    },
-                    from_value: true,
-                    // The code being checked instantiates the class.
-                    strictness_kind: cx.type_strictness_kind(),
-                }))),
+            let target = match ts {
+                None => c.dupe(),
+                Some(ts) => {
+                    let collector = type_collector::TypeCollector::create();
+                    let spec_use = UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
+                        use_op: unknown_use(),
+                        reason: reason_op.dupe(),
+                        reason2: reason_tapp.dupe(),
+                        mode: SpecializeMode::Expand {
+                            targs: Some(ts),
+                            upper: Box::new(Cont::Collect(collector.dupe())),
+                        },
+                        from_value: true,
+                        // The code being checked instantiates the class.
+                        strictness_kind: cx.type_strictness_kind(),
+                    })));
+                    rec_flow(cx, &env, trace, (c, &spec_use))?;
+                    collector
+                        .union_opt(reason_tapp.dupe())
+                        .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_tapp))
+                }
             };
-            rec_flow(cx, &env, trace, (c, &use_t))
+            dispatch::this_specialize(cx, &env, trace, reason_tapp, this, &target, k)
         }
         ThisTypeAppKind::Type(strictness_kind) => {
             let target = match ts {

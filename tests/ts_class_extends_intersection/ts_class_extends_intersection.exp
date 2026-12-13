@@ -91,8 +91,8 @@ Cannot get `C.nope` because property `nope` is missing in `{name: string, ...}` 
          ^^^^
 
 References:
-   record.js:12:14
-   12| export class C extends R {}
+   record.js:16:14
+   16| export class C extends R {}
                     ^ [1]
 
 
@@ -655,5 +655,33 @@ References:
                                               ^^^^^^^^^^^ [4]
 
 
+Error -------------------------------------------------------------------------------------------------- local.js:118:20
 
-Found 41 errors
+Cannot get `(new FromMixedOrA()).m` because property `m` is missing in `FromMixedOrA` [1]. [prop-missing]
+
+   local.js:118:20
+   118| new FromMixedOrA().m as boolean; // error: `m` is missing when extending `A`
+                           ^
+
+References:
+   local.js:118:1
+   118| new FromMixedOrA().m as boolean; // error: `m` is missing when extending `A`
+        ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- local.js:130:17
+
+Cannot get `(new FromGBoth()).gb` because property `gb` is missing in `FromGBoth` [1]. [prop-missing]
+
+   local.js:130:17
+   130| new FromGBoth().gb; // error: `gb` is missing in `FromGBoth`
+                        ^^
+
+References:
+   local.js:130:1
+   130| new FromGBoth().gb; // error: `gb` is missing in `FromGBoth`
+        ^^^^^^^^^^^^^^^ [1]
+
+
+
+Found 43 errors

@@ -3537,7 +3537,7 @@ fn specialize_constructor<'cx>(
     }
 }
 
-// Mirrors [ThisSpecializeT] on a value with a construct signature: the instance
+// Mirrors [this_specialize] on a value with a construct signature: the instance
 // the derived class inherits from is what the first signature returns, carrying
 // the constructor object's statics and construct signature.
 fn this_specialize_constructor<'cx>(

@@ -5,6 +5,10 @@ export class State extends StateRecord {
   a: number;
 }
 
+// Spreading walks up the supers of `State`, which lead back to `State`.
+declare const state: State;
+({...state});
+
 declare class Other {
   o: number;
 }

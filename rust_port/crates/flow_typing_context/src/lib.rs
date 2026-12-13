@@ -506,6 +506,10 @@ pub struct ComponentT {
     post_component_tvar_forcing_states: FlowVector<ForcingState<Cx>>,
     active_tvar_forcing_states: Vec<ForcingState<Cx>>,
     active_annot_normalize_intersections: HashSet<type_::eval::Id>,
+    /// The this-specializations under way: a class, the `this` it is specialized with, and what
+    /// goes on with the instance. Ordered, as the constraint cache is, so that a lookup compares
+    /// keys only until they differ.
+    active_this_specializations: BTreeSet<(Type, Type, type_::Cont<Cx>)>,
     /// Root ids of tvars whose every reachable tvar is resolved or already forced, so forcing
     /// them again is a no-op.
     fully_forced_tvars: IntHashSet<i32>,
@@ -1212,6 +1216,7 @@ fn make_ccx() -> ComponentT {
         post_component_tvar_forcing_states: FlowVector::new(),
         active_tvar_forcing_states: Vec::new(),
         active_annot_normalize_intersections: HashSet::new(),
+        active_this_specializations: BTreeSet::new(),
         fully_forced_tvars: IntHashSet::default(),
         post_inference_polarity_checks: Vec::new(),
         post_inference_validation_flows: VecDeque::new(),
@@ -3705,6 +3710,16 @@ impl<'a> Context<'a> {
         self.ccx_mut()
             .active_annot_normalize_intersections
             .remove(id);
+    }
+
+    /// Records that `c` is being this-specialized with `this` for the continuation `k`. Returns
+    /// whether it was not already under way.
+    pub fn enter_this_specialization(&mut self, key: (Type, Type, type_::Cont<Cx>)) -> bool {
+        self.ccx_mut().active_this_specializations.insert(key)
+    }
+
+    pub fn leave_this_specialization(&mut self, key: &(Type, Type, type_::Cont<Cx>)) {
+        self.ccx_mut().active_this_specializations.remove(key);
     }
 
     pub fn try_force_fully_resolved_tvar(

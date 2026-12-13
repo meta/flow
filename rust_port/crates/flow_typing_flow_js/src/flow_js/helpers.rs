@@ -1529,7 +1529,6 @@ pub(super) fn handle_placeholder<'cx>(
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
         UseTInner::SpecializeT(..)
-            | UseTInner::ThisSpecializeT(..)
             | UseTInner::CallT(..)
             | UseTInner::MethodT(..)
             | UseTInner::PrivateMethodT(..)
@@ -1555,6 +1554,7 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForStatics
                     | ConcretizationKind::ConcretizeForObjectKeyMirror
                     | ConcretizationKind::ConcretizeForGetProto
+                    | ConcretizationKind::ConcretizeForThisSpecialize
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForHasOwnProp(_)
@@ -3629,11 +3629,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
             Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),
             Cont::Collect(_) => None,
         },
-        UseTInner::ThisSpecializeT(_, _, cont) => match cont.as_ref() {
-            Cont::Lower(use_op, _) => Some(use_op.dupe()),
-            Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),
-            Cont::Collect(_) => None,
-        },
         _ => type_util::use_op_of_use_t(u),
     }
 }
@@ -4424,6 +4419,23 @@ pub(super) fn possible_concrete_types_for_arr_rest<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForArrRest,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_this_specialize<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForThisSpecialize,
         cx,
         env,
         trace,

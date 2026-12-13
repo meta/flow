@@ -5716,7 +5716,7 @@ mod expand_members {
     }
 
     // A class extending a value with a construct signature (`extends Map<K, V>`)
-    // inherits what the signature returns, the way [ThisSpecializeT] works it
+    // inherits what the signature returns, the way [this_specialize] works it
     // out, rather than the members of the value itself.
     pub(super) fn constructed_instance<'cx>(
         cx: &mut Context<'cx>,

@@ -1561,6 +1561,146 @@ fn this_specialize_constructor<'cx>(
     }
 }
 
+/// Specializes `this` to `this` in the class `c`, and continues with `k` on the instance that
+/// results. A class can be its own super (`class S extends (R as Class<S>)`), and walking up its
+/// supers then reaches the same this-specialization for the same continuation again, which is not
+/// done again.
+pub(super) fn this_specialize<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    r: &Reason,
+    this: &Type,
+    c: &Type,
+    k: &Cont<Cx>,
+) -> Result<(), FlowJsException> {
+    let key = (c.dupe(), this.dupe(), k.clone());
+    if !cx.enter_this_specialization(key.clone()) {
+        return Ok(());
+    }
+    let result = this_specialize_concrete(cx, env, trace, r, this, c, k);
+    cx.leave_this_specialization(&key);
+    result
+}
+
+fn this_specialize_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    r: &Reason,
+    this: &Type,
+    c: &Type,
+    k: &Cont<Cx>,
+) -> Result<(), FlowJsException> {
+    for l in helpers::possible_concrete_types_for_this_specialize(cx, env, Some(trace), r, c)? {
+        match l.deref() {
+            // this-specialize a this-abstracted class, or a this-abstracted interface, by
+            // substituting This
+            DefT(_, deref!(ClassT(deref!(ThisInstanceT(data))))) | ThisInstanceT(data) => {
+                let def_t = flow_js_utils::this_specialize_instance(
+                    cx,
+                    &l,
+                    &data.reason,
+                    &data.instance,
+                    &data.subst_name,
+                    this,
+                );
+                continue_repos(cx, env, trace, r, false, &def_t, k)?;
+            }
+            // this-specialization of non-this-abstracted classes is a no-op
+            DefT(_, deref!(ClassT(i))) => {
+                // TODO: check that this is a subtype of i?
+                continue_repos(cx, env, trace, r, false, i, k)?;
+            }
+            // Extending a value with a construct signature; see
+            // [this_specialize_constructor].
+            DefT(_, deref!(InstanceT(_))) => {
+                this_specialize_constructor(cx, env, trace, &l, r, this, k)?;
+            }
+            AnyT(_, _) | PlaceholderT(_) => {
+                continue_repos(cx, env, trace, r, false, &l, k)?;
+            }
+            IntersectionT(_, rep) => {
+                let concretize =
+                    |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
+                        helpers::possible_concrete_types_for_inspection(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason_of_t(t),
+                            t,
+                        )
+                    };
+                if flow_js_utils::is_inheritable(&concretize, cx, &l)? {
+                    this_specialize_constructor(cx, env, trace, &l, r, this, k)?;
+                } else {
+                    let members: Vec<Type> = rep.members_iter().duped().collect();
+                    let cases: Vec<
+                        Box<
+                            dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                                + '_,
+                        >,
+                    > = members
+                        .iter()
+                        .map(|member| {
+                            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                                this_specialize(cx, env, trace, r, this, member, k)
+                            }) as _
+                        })
+                        .collect();
+                    let resolve_callee = (reason_of_t(&l).dupe(), members.clone());
+                    let loc = reason_of_t(&l).loc().dupe();
+                    speculation_kit::try_custom(
+                        cx,
+                        env,
+                        None,
+                        None,
+                        Some(Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            default_resolve::default_resolve_cont(
+                                cx,
+                                &|cx: &mut Context<'cx>, l_inner, u_inner| {
+                                    FlowJs::flow_with_env(cx, env, l_inner, u_inner)
+                                },
+                                Some(&resolve_callee),
+                                env,
+                                loc,
+                                k,
+                            )
+                        })),
+                        r.loc().dupe(),
+                        cases,
+                    )?;
+                }
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        &l,
+                        IncompatibleUpperData {
+                            loc: r.loc().dupe(),
+                            kind: UpperKind::IncompatibleThisSpecializeT,
+                        },
+                        None,
+                    ),
+                )?;
+                default_resolve::default_resolve_cont(
+                    cx,
+                    &|cx: &mut Context<'cx>, l_inner, u_inner| {
+                        rec_flow(cx, env, trace, (l_inner, u_inner))
+                    },
+                    None,
+                    env,
+                    reason_of_t(&l).loc().dupe(),
+                    k,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// NOTE: Do not call this function directly. Instead, call the wrapper
 /// functions `rec_flow`, `join_flow`, or `flow_opt` (described below) inside
 /// this module, and the function `flow` outside this module.
@@ -1889,6 +2029,7 @@ fn __flow_impl<'cx>(
             kind,
             ConcretizationKind::ConcretizeForClassExtends(_)
                 | ConcretizationKind::ConcretizeForTypeCast
+                | ConcretizationKind::ConcretizeForThisSpecialize
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -4277,7 +4418,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForGetProto
                         | ConcretizationKind::ConcretizeForDeepReadOnly(_)
                         | ConcretizationKind::ConcretizeForExtends
-                        | ConcretizationKind::ConcretizeForSpread,
+                        | ConcretizationKind::ConcretizeForSpread
+                        | ConcretizationKind::ConcretizeForThisSpecialize,
                     ..
                 }),
             ),
@@ -4474,24 +4616,6 @@ fn __flow_impl<'cx>(
                     .unwrap_or_else(|| l.dupe());
             if flow_js_utils::is_inheritable(&concretize, cx, &specialized)? {
                 continue_(cx, env, trace, &specialized, upper)?;
-            } else {
-                callee_recorder::add_callee_use(env, callee_recorder::Kind::SigHelp, l.dupe(), u);
-                speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
-            }
-        }
-        (IntersectionT(_, rep), ThisSpecializeT(r, this, k)) => {
-            let concretize =
-                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason_of_t(t),
-                        t,
-                    )
-                };
-            if flow_js_utils::is_inheritable(&concretize, cx, l)? {
-                this_specialize_constructor(cx, env, trace, l, r, this, k)?;
             } else {
                 callee_recorder::add_callee_use(env, callee_recorder::Kind::SigHelp, l.dupe(), u);
                 speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
@@ -5096,47 +5220,22 @@ fn __flow_impl<'cx>(
             }
             SpecializeMode::Validate { .. } => {}
         },
-        // this-specialize a this-abstracted class by substituting This
+        // A class, a this-abstracted interface, or a value with a construct signature, which
+        // `this_specialize` specializes.
         #[rustfmt::skip]
         (
-            DefT(_, deref!(ClassT(deref!(ThisInstanceT(deref!(ThisInstanceTData {
-                reason: inst_r,
-                instance: i,
-                subst_name,
+            DefT(_, deref!(ClassT(_)))
+            | DefT(_, deref!(InstanceT(_)))
+            | ThisInstanceT(..)
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForThisSpecialize,
+                collector,
                 ..
-            })))))),
-            ThisSpecializeT(r, this, k),
+            })),
         ) => {
-            let def_t = flow_js_utils::this_specialize_instance(cx, l, inst_r, i, subst_name, this);
-            continue_repos(cx, env, trace, r, false, &def_t, k)?;
-        }
-        // this-specialize a this-abstracted interface
-        (
-            ThisInstanceT(
-                deref!(ThisInstanceTData {
-                    reason: inst_r,
-                    instance: i,
-                    subst_name,
-                    ..
-                }),
-            ),
-            ThisSpecializeT(r, this, k),
-        ) => {
-            let def_t = flow_js_utils::this_specialize_instance(cx, l, inst_r, i, subst_name, this);
-            continue_repos(cx, env, trace, r, false, &def_t, k)?;
-        }
-        // this-specialization of non-this-abstracted classes is a no-op
-        (DefT(_, deref!(ClassT(i))), ThisSpecializeT(r, _this, k)) => {
-            // TODO: check that this is a subtype of i?
-            continue_repos(cx, env, trace, r, false, i, k)?;
-        }
-        // Extending a value with a construct signature; see
-        // [this_specialize_constructor].
-        (DefT(_, deref!(InstanceT(_))), ThisSpecializeT(r, this, k)) => {
-            this_specialize_constructor(cx, env, trace, l, r, this, k)?;
-        }
-        (AnyT(_, _) | PlaceholderT(_), ThisSpecializeT(r, _, k)) => {
-            continue_repos(cx, env, trace, r, false, l, k)?;
+            collector.add(l.dupe());
         }
         (
             DefT(_, deref!(PolyT(deref!(_)))),
@@ -10337,6 +10436,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
                         | ConcretizationKind::ConcretizeForMixin
                         | ConcretizationKind::ConcretizeForGetProto
+                        | ConcretizationKind::ConcretizeForThisSpecialize
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForArrRest

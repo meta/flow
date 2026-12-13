@@ -166,18 +166,6 @@ pub fn default_resolve_touts<C>(
             }
         }
     };
-    let resolve_cont = |cx: &mut C, cont: &Cont<Cx>| -> Result<(), FlowJsException> {
-        match cont {
-            Cont::Upper(use_) => {
-                default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), use_)
-            }
-            Cont::Lower(..) => Ok(()),
-            Cont::Collect(collector) => {
-                collector.add(any.dupe());
-                Ok(())
-            }
-        }
-    };
     match u.deref() {
         UseTInner::UseT(..) => Ok(()),
         UseTInner::CallT(
@@ -251,7 +239,6 @@ pub fn default_resolve_touts<C>(
             }
             Some(Cont::Lower(..)) | None => Ok(()),
         },
-        UseTInner::ThisSpecializeT(_, _, k) => resolve_cont(cx, k),
         UseTInner::ValueToTypeReferenceT(deref!(ValueToTypeReferenceTData { tout, .. })) => {
             tout.add(any.dupe());
             Ok(())
@@ -277,7 +264,29 @@ pub fn default_resolve_touts<C>(
         UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), upper)
         }
-        UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => resolve_cont(cx, cont),
+        UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => {
+            default_resolve_cont(cx, flow, resolve_callee, env, loc.dupe(), cont)
+        }
         UseTInner::EvalTypeDestructorT(..) => Ok(()),
+    }
+}
+
+/// Resolves the outputs of the continuation `cont` to `any`, as `default_resolve_touts` does for
+/// a use.
+pub fn default_resolve_cont<C>(
+    cx: &mut C,
+    flow: &dyn Fn(&mut C, &Type, &UseT<Cx>) -> Result<(), FlowJsException>,
+    resolve_callee: Option<&(Reason, Vec<Type>)>,
+    env: &FlowJsEnv,
+    loc: ALoc,
+    cont: &Cont<Cx>,
+) -> Result<(), FlowJsException> {
+    match cont {
+        Cont::Upper(use_) => default_resolve_touts(cx, flow, resolve_callee, env, loc, use_),
+        Cont::Lower(..) => Ok(()),
+        Cont::Collect(collector) => {
+            collector.add(any_t::at(AnySource::AnyError(None), loc));
+            Ok(())
+        }
     }
 }

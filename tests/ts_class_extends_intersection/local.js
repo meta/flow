@@ -111,3 +111,20 @@ class FromUnionWithAny extends UnionWithAny {} // ok
 // intersection are.
 declare const MaybeClass: ?Class<A> & {x: number};
 class FromMaybeClass extends MaybeClass {} // error
+
+// Each alternative of a union is extended on its own.
+declare const MixedOrA: typeof Mixed | typeof A;
+class FromMixedOrA extends MixedOrA {}
+new FromMixedOrA().m as boolean; // error: `m` is missing when extending `A`
+
+// With type arguments, as without, the uses of the instance do not choose which
+// generic class it extends.
+declare class GA<T> {
+  ga: T;
+}
+declare class GB<T> {
+  gb: T;
+}
+declare const GBoth: typeof GA & typeof GB;
+class FromGBoth extends GBoth<string> {}
+new FromGBoth().gb; // error: `gb` is missing in `FromGBoth`
