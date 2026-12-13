@@ -1023,15 +1023,29 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::DeepReadOnlyT(_, collector, dro) => {
-            narrow_generic(
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                reason: dro_reason,
+                kind: ConcretizationKind::ConcretizeForDeepReadOnly(dro),
+                collector,
+                ..
+            }),
+        ) => {
+            narrow_bound(
                 cx,
-                &|narrowed, _| {
-                    UseT::new(UseTInner::DeepReadOnlyT(
-                        reason.dupe(),
+                &|| Narrowing::DeepReadOnly(dro_reason.dupe(), dro.dupe()),
+                &|cx, bound_env, narrowed| {
+                    let repos_bound =
+                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                    deep_read_only(
+                        cx,
+                        bound_env,
+                        trace,
+                        dro_reason,
+                        &repos_bound,
+                        dro,
                         narrowed,
-                        dro.clone(),
-                    ))
+                    )
                 },
                 Cont::Collect(collector.dupe()),
             )?;
@@ -1736,6 +1750,123 @@ pub(super) fn filter_nullish<'cx>(
             }
             _ => tout.add(l.dupe()),
         }
+    }
+    Ok(())
+}
+
+/// Adds to `tout` the possible types of `t` made deep read-only by `dro`: objects, arrays and
+/// instances are marked read-only, unions and intersections member by member, and other types stay
+/// as they are. A type known only through its bound keeps its identity, with its bound made deep
+/// read-only. `trace` is that of the flow it runs in.
+pub(super) fn deep_read_only<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    dro: &ReactDro,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    let member = |cx: &mut Context<'cx>, trace: &DepthTrace, t: &Type| {
+        tvar_resolver::collect_and_fully_resolve_where(
+            cx,
+            type_util::reason_of_t(t).dupe(),
+            |cx, member_out| deep_read_only(cx, env, *trace, reason, t, dro, member_out),
+        )
+    };
+    let kind = ConcretizationKind::ConcretizeForDeepReadOnly(dro.dupe());
+    for l in possible_concrete_types(kind, cx, env, Some(trace), reason, t)? {
+        let new_l = match l.deref() {
+            // A union comes whole. The values of an optional slot: only its type is made deep
+            // read-only.
+            TypeInner::UnionT(..) if let Some(t) = type_util::optional_slot_type(&l) => {
+                let new_t = tvar_resolver::collect_and_fully_resolve_where(
+                    cx,
+                    reason.dupe(),
+                    |cx, slot_out| {
+                        deep_read_only(
+                            cx,
+                            env,
+                            DepthTrace::rec_trace(trace),
+                            reason,
+                            &t,
+                            dro,
+                            slot_out,
+                        )
+                    },
+                )?;
+                type_util::slot_value_t(&new_t, true)
+            }
+            TypeInner::UnionT(union_reason, rep) => {
+                if !rep.is_optimized_finally() {
+                    rep.optimize_enum_only(cx, |cx, ts| {
+                        flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
+                    });
+                }
+                if rep.check_enum().is_some() {
+                    l.dupe()
+                } else {
+                    flow_js_utils::map_union(
+                        member,
+                        cx,
+                        &DepthTrace::rec_trace(trace),
+                        rep,
+                        union_reason.dupe(),
+                    )?
+                }
+            }
+            // An intersection comes whole, with its members concretized where it stands.
+            TypeInner::IntersectionT(inter_reason, rep) => flow_js_utils::map_inter(
+                member,
+                cx,
+                &DepthTrace::rec_trace(trace),
+                rep,
+                inter_reason.dupe(),
+            )?,
+            TypeInner::DefT(r, deref!(DefTInner::ObjT(o))) => Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::ObjT(Rc::new(ObjType {
+                    flags: Flags {
+                        react_dro: Some(dro.dupe()),
+                        ..o.flags.clone()
+                    },
+                    ..(**o).clone()
+                }))),
+            )),
+            TypeInner::DefT(r, deref!(DefTInner::ArrT(arr))) => Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::ArrT(Rc::new(match arr.deref() {
+                    ArrType::TupleAT(data) => ArrType::TupleAT(Box::new(TupleATData {
+                        react_dro: Some(dro.dupe()),
+                        ..(**data).clone()
+                    })),
+                    ArrType::ArrayAT(data) => ArrType::ArrayAT(Box::new(ArrayATData {
+                        react_dro: Some(dro.dupe()),
+                        ..(**data).clone()
+                    })),
+                    ArrType::ROArrayAT(data) => ArrType::ROArrayAT(Box::new(ROArrayATData {
+                        react_dro: Some(dro.dupe()),
+                        ..(**data).clone()
+                    })),
+                }))),
+            )),
+            TypeInner::DefT(r, deref!(DefTInner::InstanceT(instance))) => {
+                Type::new(TypeInner::DefT(
+                    r.dupe(),
+                    DefT::new(DefTInner::InstanceT(Rc::new(InstanceT::new(
+                        InstanceTInner {
+                            inst: InstType::new(InstTypeInner {
+                                inst_react_dro: Some(dro.dupe()),
+                                ..instance.inst.deref().clone()
+                            }),
+                            ..instance.deref().deref().clone()
+                        },
+                    )))),
+                ))
+            }
+            _ => l.dupe(),
+        };
+        tout.add(new_l);
     }
     Ok(())
 }

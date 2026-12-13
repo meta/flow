@@ -1765,7 +1765,7 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // A maybe filter takes a union apart itself.
+        // A maybe filter and deep read-only take a union apart themselves.
         (
             UnionT(_, _),
             ConcretizeT(
@@ -1773,7 +1773,7 @@ fn __flow_impl<'cx>(
                     kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
                         maybe: true,
                         ..
-                    }),
+                    }) | ConcretizationKind::ConcretizeForDeepReadOnly(_),
                     collector,
                     ..
                 }),
@@ -2081,23 +2081,7 @@ fn __flow_impl<'cx>(
         // ********************
         // * DRO and hooklike *
         // ********************
-        // The values of an optional slot: only its type is made read-only (or hook-like).
-        (UnionT(..), DeepReadOnlyT(r, collector, dro))
-            if let Some(t) = type_util::optional_slot_type(l) =>
-        {
-            let narrowed = type_collector::TypeCollector::create();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    &t,
-                    &UseT::new(DeepReadOnlyT(r.dupe(), narrowed.dupe(), dro.clone())),
-                ),
-            )?;
-            let new_t = tvar_resolver::mk_fully_resolved_of_collector(cx, r.dupe(), &narrowed);
-            collector.add(type_util::slot_value_t(&new_t, true));
-        }
+        // The values of an optional slot: only its type is made hook-like.
         (UnionT(..), HooklikeT(r, collector)) if let Some(t) = type_util::optional_slot_type(l) => {
             let narrowed = type_collector::TypeCollector::create();
             rec_flow(
@@ -2108,42 +2092,6 @@ fn __flow_impl<'cx>(
             )?;
             let new_t = tvar_resolver::mk_fully_resolved_of_collector(cx, r.dupe(), &narrowed);
             collector.add(type_util::slot_value_t(&new_t, true));
-        }
-        (UnionT(reason, rep), DeepReadOnlyT(_, collector, dro)) => {
-            if !rep.is_optimized_finally() {
-                rep.optimize_enum_only(cx, |cx, ts| {
-                    flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-                });
-            }
-            if rep.check_enum().is_some() {
-                collector.add(l.dupe());
-            } else {
-                let dro_union = flow_js_utils::map_union(
-                    |cx, trace, t| {
-                        let r = type_util::reason_of_t(t);
-                        let narrowed = type_collector::TypeCollector::create();
-                        rec_flow(
-                            cx,
-                            env,
-                            *trace,
-                            (
-                                t,
-                                &UseT::new(DeepReadOnlyT(r.dupe(), narrowed.dupe(), dro.clone())),
-                            ),
-                        )?;
-                        Ok(tvar_resolver::mk_fully_resolved_of_collector(
-                            cx,
-                            r.dupe(),
-                            &narrowed,
-                        ))
-                    },
-                    cx,
-                    &trace,
-                    rep,
-                    reason.dupe(),
-                )?;
-                collector.add(dro_union);
-            }
         }
         (UnionT(reason, rep), HooklikeT(_, collector)) => {
             if !rep.is_optimized_finally() {
@@ -2177,138 +2125,6 @@ fn __flow_impl<'cx>(
                 )?;
                 collector.add(hook_union);
             }
-        }
-        (IntersectionT(reason, rep), DeepReadOnlyT(_, collector, dro)) => {
-            let dro_inter = flow_js_utils::map_inter(
-                |cx, trace, t| {
-                    let r = type_util::reason_of_t(t);
-                    let narrowed = type_collector::TypeCollector::create();
-                    rec_flow(
-                        cx,
-                        env,
-                        *trace,
-                        (
-                            t,
-                            &UseT::new(DeepReadOnlyT(r.dupe(), narrowed.dupe(), dro.clone())),
-                        ),
-                    )?;
-                    Ok(tvar_resolver::mk_fully_resolved_of_collector(
-                        cx,
-                        r.dupe(),
-                        &narrowed,
-                    ))
-                },
-                cx,
-                &trace,
-                rep,
-                reason.dupe(),
-            )?;
-            collector.add(dro_inter);
-        }
-        (DefT(r, deref!(ObjT(o))), DeepReadOnlyT(_, collector, dro)) => {
-            let ReactDro(dro_loc, dro_type) = dro;
-            let new_flags = Flags {
-                react_dro: Some(ReactDro(dro_loc.dupe(), dro_type.clone())),
-                ..o.flags.clone()
-            };
-            let new_obj = ObjType {
-                flags: new_flags,
-                ..(**o).clone()
-            };
-            let new_l = Type::new(DefT(r.dupe(), DefT::new(ObjT(Rc::new(new_obj)))));
-            collector.add(new_l);
-        }
-        #[rustfmt::skip]
-        (
-            DefT(r, deref!(ArrT(deref!(TupleAT(deref!(TupleATData {
-                elem_t,
-                elements,
-                arity,
-                inexact,
-                rest,
-                strictness_kind,
-                literal,
-                fresh,
-                ..
-            })))))),
-            DeepReadOnlyT(_, collector, dro),
-        ) => {
-            let ReactDro(dro_loc, dro_type) = dro;
-            let new_l = Type::new(DefT(
-                r.dupe(),
-                DefT::new(ArrT(Rc::new(TupleAT(Box::new(TupleATData {
-                    react_dro: Some(ReactDro(dro_loc.dupe(), dro_type.clone())),
-                    elem_t: elem_t.dupe(),
-                    elements: elements.dupe(),
-                    arity: *arity,
-                    inexact: *inexact,
-                    rest: rest.dupe(),
-                    strictness_kind: *strictness_kind,
-                    literal: *literal,
-                    fresh: *fresh,
-                }))))),
-            ));
-            collector.add(new_l);
-        }
-        #[rustfmt::skip]
-        (
-            DefT(r, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
-                elem_t,
-                tuple_view,
-                strictness_kind,
-                literal,
-                fresh,
-                ..
-            })))))),
-            DeepReadOnlyT(_, collector, dro),
-        ) => {
-            let ReactDro(dro_loc, dro_type) = dro;
-            let new_l = Type::new(DefT(
-                r.dupe(),
-                DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
-                    react_dro: Some(ReactDro(dro_loc.dupe(), dro_type.clone())),
-                    elem_t: elem_t.dupe(),
-                    tuple_view: tuple_view.clone(),
-                    strictness_kind: *strictness_kind,
-                    literal: *literal,
-                    fresh: *fresh,
-                }))))),
-            ));
-            collector.add(new_l);
-        }
-        (
-            DefT(
-                r,
-                deref!(ArrT(deref!(ROArrayAT(deref!(ROArrayATData {
-                    elem_t: t,
-                    literal,
-                    ..
-                }))))),
-            ),
-            DeepReadOnlyT(_, collector, dro),
-        ) => {
-            let ReactDro(dro_loc, dro_type) = dro;
-            let new_l = Type::new(DefT(
-                r.dupe(),
-                DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
-                    elem_t: t.dupe(),
-                    react_dro: Some(ReactDro(dro_loc.dupe(), dro_type.clone())),
-                    literal: *literal,
-                }))))),
-            ));
-            collector.add(new_l);
-        }
-        (DefT(r, deref!(InstanceT(instance))), DeepReadOnlyT(_, collector, react_dro)) => {
-            let new_inst = InstType::new(InstTypeInner {
-                inst_react_dro: Some(react_dro.clone()),
-                ..instance.inst.deref().clone()
-            });
-            let new_instance = InstanceT::new(InstanceTInner {
-                inst: new_inst,
-                ..instance.deref().deref().clone()
-            });
-            let new_l = Type::new(DefT(r.dupe(), DefT::new(InstanceT(Rc::new(new_instance)))));
-            collector.add(new_l);
         }
         (DefT(r, deref!(FunT(s, funtype))), HooklikeT(_, collector))
             if funtype.effect_ == ReactEffectType::ArbitraryEffect =>
@@ -2439,15 +2255,22 @@ fn __flow_impl<'cx>(
             };
             collector.add(t);
         }
-        (
-            IntersectionT(_, _) | NominalT { .. },
-            DeepReadOnlyT(_, collector, _) | HooklikeT(_, collector),
-        ) => {
+        (IntersectionT(_, _) | NominalT { .. }, HooklikeT(_, collector)) => {
             collector.add(l.dupe());
         }
+        (DefT(_, deref!(PolyT(deref!(_)))), HooklikeT(_, collector)) => {
+            collector.add(l.dupe());
+        }
+        // Deep read-only keeps opaque and polymorphic types as they are.
         (
-            DefT(_, deref!(PolyT(deref!(_)))),
-            DeepReadOnlyT(_, collector, _) | HooklikeT(_, collector),
+            NominalT { .. } | DefT(_, deref!(PolyT(deref!(_)))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForDeepReadOnly(_),
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
             collector.add(l.dupe());
         }
@@ -4532,7 +4355,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
                         | ConcretizationKind::ConcretizeForMixin
-                        | ConcretizationKind::ConcretizeForGetProto,
+                        | ConcretizationKind::ConcretizeForGetProto
+                        | ConcretizationKind::ConcretizeForDeepReadOnly(_),
                     ..
                 }),
             ),
@@ -11275,7 +11099,17 @@ fn __flow_impl<'cx>(
             }
         }
         // Unwrap deep readonly
-        (_, DeepReadOnlyT(_, collector, _)) | (_, HooklikeT(_, collector)) => {
+        (
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForDeepReadOnly(_),
+                    collector,
+                    ..
+                }),
+            ),
+        )
+        | (_, HooklikeT(_, collector)) => {
             collector.add(l.dupe());
         }
         // Render Type Misc Uses

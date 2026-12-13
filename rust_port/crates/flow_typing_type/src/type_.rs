@@ -3761,7 +3761,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     ResolveSpreadT(Box<ResolveSpreadTData>),
     ExtendsUseT(Box<ExtendsUseTData>),
     ResolveUnionT(Box<ResolveUnionTData<CX>>),
-    DeepReadOnlyT(Reason, type_collector::TypeCollector, ReactDro),
     HooklikeT(Reason, type_collector::TypeCollector),
     SealGenericT(Box<SealGenericTData<CX>>),
     EvalTypeDestructorT(Box<EvalTypeDestructorTData>),
@@ -3843,9 +3842,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ResolveSpreadT(a) => UseTInner::ResolveSpreadT(a.clone()),
             UseTInner::ExtendsUseT(a) => UseTInner::ExtendsUseT(a.clone()),
             UseTInner::ResolveUnionT(a) => UseTInner::ResolveUnionT(a.clone()),
-            UseTInner::DeepReadOnlyT(a, b, c) => {
-                UseTInner::DeepReadOnlyT(a.clone(), b.clone(), c.clone())
-            }
             UseTInner::HooklikeT(a, b) => UseTInner::HooklikeT(a.clone(), b.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
             UseTInner::EvalTypeDestructorT(a) => UseTInner::EvalTypeDestructorT(a.clone()),
@@ -3936,9 +3932,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1 == a2,
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1 == a2,
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1 == a2,
-            (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
-                a1 == a2 && b1 == b2 && c1 == c2
-            }
             (UseTInner::HooklikeT(a1, b1), UseTInner::HooklikeT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1 == a2,
@@ -4042,11 +4035,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ResolveSpreadT(a) => a.hash(state),
             UseTInner::ExtendsUseT(a) => a.hash(state),
             UseTInner::ResolveUnionT(a) => a.hash(state),
-            UseTInner::DeepReadOnlyT(a, b, c) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-            }
             UseTInner::HooklikeT(a, b) => {
                 a.hash(state);
                 b.hash(state);
@@ -4099,7 +4087,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ResolveSpreadT(..) => 43,
                 UseTInner::ExtendsUseT(..) => 45,
                 UseTInner::ResolveUnionT(..) => 47,
-                UseTInner::DeepReadOnlyT(..) => 54,
                 UseTInner::HooklikeT(..) => 55,
                 UseTInner::SealGenericT(..) => 56,
                 UseTInner::EvalTypeDestructorT(..) => 61,
@@ -4211,9 +4198,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::ResolveSpreadT(a1), UseTInner::ResolveSpreadT(a2)) => a1.cmp(a2),
             (UseTInner::ExtendsUseT(a1), UseTInner::ExtendsUseT(a2)) => a1.cmp(a2),
             (UseTInner::ResolveUnionT(a1), UseTInner::ResolveUnionT(a2)) => a1.cmp(a2),
-            (UseTInner::DeepReadOnlyT(a1, b1, c1), UseTInner::DeepReadOnlyT(a2, b2, c2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
-            }
             (UseTInner::HooklikeT(a1, b1), UseTInner::HooklikeT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
@@ -4323,12 +4307,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ResolveSpreadT(a) => f.debug_tuple("ResolveSpreadT").field(a).finish(),
             UseTInner::ExtendsUseT(a) => f.debug_tuple("ExtendsUseT").field(a).finish(),
             UseTInner::ResolveUnionT(a) => f.debug_tuple("ResolveUnionT").field(a).finish(),
-            UseTInner::DeepReadOnlyT(a, b, c) => f
-                .debug_tuple("DeepReadOnlyT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .finish(),
             UseTInner::HooklikeT(a, b) => f.debug_tuple("HooklikeT").field(a).field(b).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
             UseTInner::EvalTypeDestructorT(a) => {
@@ -5933,6 +5911,7 @@ pub struct PredFuncallInfo(
     Debug,
     Clone,
     Copy,
+    Dupe,
     PartialEq,
     Eq,
     PartialOrd,
@@ -5948,7 +5927,7 @@ pub enum DroType {
     DebugAnnot,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ReactDro(pub ALoc, pub DroType);
 
 #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -7394,6 +7373,9 @@ pub enum ConcretizationKind {
     /// A maybe filter keeps unions whole, and a type known only through its bound comes back with
     /// the filter's narrowing of its bound.
     ConcretizeForNullishFilter(NullishFilter),
+    /// For making a type deep read-only, which takes unions apart itself and keeps intersections
+    /// whole. A type known only through its bound comes back with its bound made deep read-only.
+    ConcretizeForDeepReadOnly(ReactDro),
     ConcretizeForEnumExhaustiveCheck,
     ConcretizeForEnumType,
     ConcretizeForPredicate(PredicateConcretetizerVariant),
@@ -13800,6 +13782,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                     maybe, keep_ts_void
                 )
             }
+            ConcretizationKind::ConcretizeForDeepReadOnly(_) => {
+                "ConcretizeT ConcretizeForDeepReadOnly".to_string()
+            }
             ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
                 "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
             }
@@ -13923,7 +13908,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ValueToTypeReferenceT(..) => "ValueToTypeReferenceT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
         UseTInner::ResolveUnionT(..) => "ResolveUnionT".to_string(),
-        UseTInner::DeepReadOnlyT(..) => "DeepReadOnlyT".to_string(),
         UseTInner::HooklikeT(..) => "HooklikeT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
         UseTInner::EvalTypeDestructorT(..) => "EvalTypeDestructorT".to_string(),

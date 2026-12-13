@@ -264,6 +264,40 @@ References:
                                               ^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------------- dro.js:103:7
+
+Cannot assign `1` to `x.c.d` because property `d` is not writable. [react-rule-unsafe-mutation]
+
+React component properties [1] and their nested props and elements cannot be written to.
+(https://react.dev/reference/rules/components-and-hooks-must-be-pure#props).
+
+   dro.js:103:7
+   103|   x.c.d = 1; // error
+              ^
+
+References:
+   dro.js:100:3
+   100|   x: {a: {b: number}, ...} & {c: {d: number}, ...},
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- dro.js:104:7
+
+Cannot assign `1` to `t.a.b` because property `b` is not writable. [react-rule-unsafe-mutation]
+
+React component properties [1] and their nested props and elements cannot be written to.
+(https://react.dev/reference/rules/components-and-hooks-must-be-pure#props).
+
+   dro.js:104:7
+   104|   t.a.b = 1; // error
+              ^
+
+References:
+   dro.js:101:3
+   101|   t: T,
+          ^^^^ [1]
+
+
 Error ------------------------------------------------------------------- error.invalid-access-ref-during-render.js:8:17
 
 Cannot read `current` from `ref` [1] because `ref` values may not be read during render.
@@ -433,4 +467,4 @@ Cannot read `current` from `otherRef` [1] because `ref` values may not be read d
 
 
 
-Found 40 errors
+Found 42 errors

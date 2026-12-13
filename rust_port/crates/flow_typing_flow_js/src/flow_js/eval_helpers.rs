@@ -1834,19 +1834,9 @@ fn eval_destructor_inner<'cx>(
                         ),
                     )
                 }
-                Destructor::ReactDRO(deref!(react_dro)) => rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::DeepReadOnlyT(
-                            reason.dupe(),
-                            tout.dupe(),
-                            react_dro.clone(),
-                        )),
-                    ),
-                ),
+                Destructor::ReactDRO(deref!(react_dro)) => {
+                    deep_read_only(cx, env, trace, reason, t, react_dro, tout)
+                }
                 Destructor::PartialType => {
                     use flow_typing_type::type_::object;
                     rec_flow(

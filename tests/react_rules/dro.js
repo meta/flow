@@ -95,3 +95,12 @@ component RefineMaybeValuesMember(x: ?Values<typeof Enum>) {
   }
   return null;
 }
+
+component IntersectionAndBound<T extends {a: {b: number}}>(
+  x: {a: {b: number}, ...} & {c: {d: number}, ...},
+  t: T,
+) {
+  x.c.d = 1; // error
+  t.a.b = 1; // error
+  return null;
+}

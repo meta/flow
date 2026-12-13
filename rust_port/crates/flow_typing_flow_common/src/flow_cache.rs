@@ -111,7 +111,6 @@ pub mod flow_constraint {
                 | UseTInner::ExtendsUseT(..)
                 | UseTInner::ResolveUnionT(..)
                 | UseTInner::ConditionalT(..)
-                | UseTInner::DeepReadOnlyT { .. }
                 | UseTInner::ElemT(..)
                 | UseTInner::ReposLowerT { .. }
                 | UseTInner::ObjKitT { .. }
