@@ -420,7 +420,7 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
                     merge(recur_id(cx, seen, evals, hit_cycle, t), acc)
                 })
             }
-            // We can't easily handle intersections with the HooklikeT destructor, so if we're
+            // We can't easily make intersections hook-like, so if we're
             // in compatibility mode, let's just punt on enforcement
             TypeInner::IntersectionT(_, _) if cx.hook_compatibility() => HookResult::AnyCallee,
             TypeInner::IntersectionT(rs, rep) => {

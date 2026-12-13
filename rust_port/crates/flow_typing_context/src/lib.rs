@@ -723,12 +723,13 @@ pub enum Cx {}
 
 /// What narrows the bound of a bounded type, for the narrowing cache: a use, with its output
 /// replaced by a placeholder, a filter of nullish values at a reason, or making it deep read-only
-/// at a reason.
+/// or hook-like at a reason.
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Narrowing {
     Use(type_::UseT<Cx>),
     NullishFilter(Reason, type_::NullishFilter),
     DeepReadOnly(Reason, type_::ReactDro),
+    Hooklike(Reason),
 }
 
 pub type NarrowingCacheMap = MultiLevelMap<(type_::BoundedId, Type, Narrowing), Type>;

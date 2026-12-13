@@ -2217,6 +2217,18 @@ pub fn filter_optional_non_speculating<'cx>(
     ))
 }
 
+pub fn make_hooklike_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Type, JobError> {
+    flow_js_utils::flow_js_result_to_job_error(tvar_resolver::collect_and_fully_resolve_where(
+        cx,
+        reason.dupe(),
+        |cx, tout| helpers::make_hooklike(cx, &FlowJsEnv::entry(), None, reason, t, tout),
+    ))
+}
+
 pub fn get_proto_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     reason_op: &Reason,

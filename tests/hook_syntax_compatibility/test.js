@@ -78,3 +78,17 @@ const [useXB, {w: useXC}] = 42 as any as [() => void, { w: () => void }]
     declare const renderHookAsync: any;
     renderHookAsync(() => useH()); // no error
 }
+
+{
+    type XF = () => void;
+    declare const xs: {useXF?: XF};
+    declare const useXE: (() => void) | ?(() => number);
+    declare const useXG: typeof xs.useXF | (() => number);
+    component AD<T extends () => void>(t: T) {
+        const useXH = t;
+        useXE?.(); // no error
+        useXG?.(); // no error
+        useXH(); // no error
+        return null;
+    }
+}

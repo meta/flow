@@ -299,10 +299,6 @@ pub fn default_resolve_touts<C>(
         UseTInner::ResolveUnionT(deref!(ResolveUnionTData { upper, .. })) => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), upper)
         }
-        UseTInner::HooklikeT(_, collector) => {
-            collector.add(any.dupe());
-            Ok(())
-        }
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => resolve_cont(cx, cont),
         UseTInner::EvalTypeDestructorT(..) => Ok(()),
     }

@@ -512,7 +512,7 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                 kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
                     maybe: true,
                     ..
-                }),
+                }) | ConcretizationKind::ConcretizeForHooklike,
                 ..
             }),
         ) => false,
@@ -521,7 +521,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         UseTInner::ReposUseT(..) => false,
         UseTInner::SealGenericT(..) => false,
         UseTInner::ResolveUnionT(..) => false,
-        UseTInner::HooklikeT(..) => false,
         UseTInner::SpecializeT(..) => false,
         UseTInner::ValueToTypeReferenceT(..) => false,
         _ => true,
@@ -1050,10 +1049,29 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::HooklikeT(_, collector) => {
-            narrow_generic(
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                reason: hooklike_reason,
+                kind: ConcretizationKind::ConcretizeForHooklike,
+                collector,
+                ..
+            }),
+        ) => {
+            narrow_bound(
                 cx,
-                &|narrowed, _| UseT::new(UseTInner::HooklikeT(reason.dupe(), narrowed)),
+                &|| Narrowing::Hooklike(hooklike_reason.dupe()),
+                &|cx, bound_env, narrowed| {
+                    let repos_bound =
+                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                    make_hooklike(
+                        cx,
+                        bound_env,
+                        Some(trace),
+                        hooklike_reason,
+                        &repos_bound,
+                        narrowed,
+                    )
+                },
                 Cont::Collect(collector.dupe()),
             )?;
             Ok(true)
@@ -1869,6 +1887,114 @@ pub(super) fn deep_read_only<'cx>(
         tout.add(new_l);
     }
     Ok(())
+}
+
+/// Adds to `tout` the possible types of `t` made hook-like: a function that may have arbitrary
+/// effects, or an object whose call is one, may be a hook, so it may be called where hooks are.
+/// A type known only through its bound keeps its identity, with its bound made hook-like. `trace`
+/// is that of the flow this runs in, if any.
+pub(super) fn make_hooklike<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    for l in possible_concrete_types_for_hooklike(cx, env, trace, reason, t)? {
+        let hooklike = hooklike_of_concrete(cx, env, trace, reason, &l)?;
+        tout.add(hooklike);
+    }
+    Ok(())
+}
+
+/// A possible type of what `make_hooklike` makes hook-like, made hook-like. A union is made
+/// hook-like member by member, as its members come concretized. The type of an optional slot,
+/// which comes as it is, is made hook-like on its own, and the slot keeps its `undefined`.
+fn hooklike_of_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    l: &Type,
+) -> Result<Type, FlowJsException> {
+    Ok(match l.deref() {
+        TypeInner::UnionT(..) if let Some(t) = type_util::optional_slot_type(l) => {
+            let t =
+                tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
+                    make_hooklike(cx, env, trace.map(DepthTrace::rec_trace), reason, &t, tout)
+                })?;
+            type_util::slot_value_t(&t, true)
+        }
+        TypeInner::UnionT(_, rep) if rep.check_enum().is_some() => l.dupe(),
+        TypeInner::UnionT(union_reason, rep) => {
+            let members = rep
+                .members_iter()
+                .map(|member| {
+                    let member_reason = type_util::reason_of_t(member);
+                    let hooklike = hooklike_of_concrete(cx, env, trace, member_reason, member)?;
+                    Ok(tvar_resolver::mk_fully_resolved_of_types(
+                        cx,
+                        member_reason.dupe(),
+                        vec![hooklike],
+                    ))
+                })
+                .collect::<Result<Vec<_>, FlowJsException>>()?;
+            type_util::union_of_ts(union_reason.dupe(), members, None)
+        }
+        TypeInner::DefT(r, def_t)
+            if let DefTInner::ObjT(obj) = def_t.deref()
+                && let Some(id) = obj.call_t =>
+        {
+            match hooklike_function(&cx.find_call(id)) {
+                Some(call) => {
+                    let call_t = Some(cx.make_call_prop(call));
+                    Type::new(TypeInner::DefT(
+                        r.dupe(),
+                        DefT::new(DefTInner::ObjT(Rc::new(ObjType {
+                            call_t,
+                            ..(**obj).clone()
+                        }))),
+                    ))
+                }
+                None => l.dupe(),
+            }
+        }
+        _ => hooklike_function(l).unwrap_or_else(|| l.dupe()),
+    })
+}
+
+/// The function `t`, possibly polymorphic, as a function that may be a hook, if it may have
+/// arbitrary effects.
+fn hooklike_function(t: &Type) -> Option<Type> {
+    let TypeInner::DefT(r, def_t) = t.deref() else {
+        return None;
+    };
+    match def_t.deref() {
+        DefTInner::FunT(s, funtype) if funtype.effect_ == ReactEffectType::ArbitraryEffect => {
+            Some(Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::FunT(
+                    s.dupe(),
+                    Rc::new(FunType {
+                        effect_: ReactEffectType::AnyEffect,
+                        ..(**funtype).clone()
+                    }),
+                )),
+            )))
+        }
+        DefTInner::PolyT(poly) => {
+            let t_out = hooklike_function(&poly.t_out)?;
+            Some(Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::PolyT(Box::new(PolyTData {
+                    t_out,
+                    ..(**poly).clone()
+                }))),
+            )))
+        }
+        _ => None,
+    }
 }
 
 pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
@@ -3977,6 +4103,23 @@ pub(super) fn possible_concrete_types_for_nullish_filter<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForNullishFilter(filter),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_hooklike<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForHooklike,
         cx,
         env,
         trace,

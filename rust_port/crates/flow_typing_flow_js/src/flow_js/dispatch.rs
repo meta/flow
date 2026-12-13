@@ -1268,7 +1268,7 @@ fn concretize_intersection_members<'cx>(
 
 /// The union `l` that the concretization `data` keeps whole, with its members concretized where
 /// it stands, as for a kept intersection. A member that concretizes to several types, or to a
-/// union, gives them in its place.
+/// union other than an optional slot, gives them in its place.
 fn concretize_kept_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1304,7 +1304,7 @@ fn concretize_kept_union<'cx>(
                 changed = true;
                 for t in ts {
                     match t.deref() {
-                        UnionT(_, inner) => inner
+                        UnionT(_, inner) if type_util::optional_slot_type(&t).is_none() => inner
                             .members_iter()
                             .for_each(|t| add_member(&mut members, t.dupe())),
                         _ => add_member(&mut members, t),
@@ -2075,6 +2075,33 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
+        // Making a type hook-like takes a union apart itself: an optional slot and a union of
+        // literals as they are, and any other union with its members concretized where it stands.
+        (
+            UnionT(r, rep),
+            ConcretizeT(
+                data @ deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForHooklike,
+                    ..
+                }),
+            ),
+        ) => {
+            let t = if type_util::optional_slot_type(l).is_some() {
+                l.dupe()
+            } else {
+                if !rep.is_optimized_finally() {
+                    rep.optimize_enum_only(cx, |cx, ts| {
+                        flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
+                    });
+                }
+                if rep.check_enum().is_some() {
+                    l.dupe()
+                } else {
+                    concretize_kept_union(cx, env, trace, l, r, rep, data)?
+                }
+            };
+            data.collector.add(t);
+        }
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -2375,192 +2402,26 @@ fn __flow_impl<'cx>(
         // ********************
         // * DRO and hooklike *
         // ********************
-        // The values of an optional slot: only its type is made hook-like.
-        (UnionT(..), HooklikeT(r, collector)) if let Some(t) = type_util::optional_slot_type(l) => {
-            let narrowed = type_collector::TypeCollector::create();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (&t, &UseT::new(HooklikeT(r.dupe(), narrowed.dupe()))),
-            )?;
-            let new_t = tvar_resolver::mk_fully_resolved_of_collector(cx, r.dupe(), &narrowed);
-            collector.add(type_util::slot_value_t(&new_t, true));
-        }
-        (UnionT(reason, rep), HooklikeT(_, collector)) => {
-            if !rep.is_optimized_finally() {
-                rep.optimize_enum_only(cx, |cx, ts| {
-                    flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-                });
-            }
-            if rep.check_enum().is_some() {
-                collector.add(l.dupe());
-            } else {
-                let hook_union = flow_js_utils::map_union(
-                    |cx, trace, t| {
-                        let r = type_util::reason_of_t(t);
-                        let narrowed = type_collector::TypeCollector::create();
-                        rec_flow(
-                            cx,
-                            env,
-                            *trace,
-                            (t, &UseT::new(HooklikeT(r.dupe(), narrowed.dupe()))),
-                        )?;
-                        Ok(tvar_resolver::mk_fully_resolved_of_collector(
-                            cx,
-                            r.dupe(),
-                            &narrowed,
-                        ))
-                    },
-                    cx,
-                    &trace,
-                    rep,
-                    reason.dupe(),
-                )?;
-                collector.add(hook_union);
-            }
-        }
-        (DefT(r, deref!(FunT(s, funtype))), HooklikeT(_, collector))
-            if funtype.effect_ == ReactEffectType::ArbitraryEffect =>
-        {
-            let new_funtype = FunType {
-                effect_: ReactEffectType::AnyEffect,
-                ..(**funtype).clone()
-            };
-            let new_l = Type::new(DefT(
-                r.dupe(),
-                DefT::new(FunT(s.dupe(), Rc::new(new_funtype))),
-            ));
-            collector.add(new_l);
-        }
+        // Making a type hook-like keeps intersections as they are.
         (
-            DefT(
-                rp,
-                deref!(PolyT(deref!(PolyTData {
-                    kind: poly_kind,
-                    tparams_loc,
-                    tparams,
-                    t_out: deref!(DefT(r, deref!(FunT(s, funtype)))),
-                    id,
-                    strictness_kind,
-                }))),
+            IntersectionT(_, _),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForHooklike,
+                    collector,
+                    ..
+                }),
             ),
-            HooklikeT(_, collector),
-        ) if funtype.effect_ == ReactEffectType::ArbitraryEffect => {
-            let new_funtype = FunType {
-                effect_: ReactEffectType::AnyEffect,
-                ..(**funtype).clone()
-            };
-            let new_t_out = Type::new(DefT(
-                r.dupe(),
-                DefT::new(FunT(s.dupe(), Rc::new(new_funtype))),
-            ));
-            let new_l = Type::new(DefT(
-                rp.dupe(),
-                DefT::new(PolyT(Box::new(PolyTData {
-                    kind: *poly_kind,
-                    tparams_loc: tparams_loc.dupe(),
-                    tparams: tparams.dupe(),
-                    t_out: new_t_out,
-                    id: id.dupe(),
-                    strictness_kind: *strictness_kind,
-                }))),
-            ));
-            collector.add(new_l);
-        }
-        (
-            DefT(
-                r,
-                deref!(
-                    ObjT(
-                        obj @ deref!(ObjType {
-                            call_t: Some(id),
-                            ..
-                        }),
-                    )
-                ),
-            ),
-            HooklikeT(_, collector),
         ) => {
-            let call_t = cx.find_call(*id);
-            let t = match call_t.deref() {
-                DefT(rf, deref!(FunT(s, funtype)))
-                    if funtype.effect_ == ReactEffectType::ArbitraryEffect =>
-                {
-                    let call = Type::new(DefT(
-                        rf.dupe(),
-                        DefT::new(FunT(
-                            s.dupe(),
-                            Rc::new(FunType {
-                                effect_: ReactEffectType::AnyEffect,
-                                ..(**funtype).clone()
-                            }),
-                        )),
-                    ));
-                    let new_id = cx.make_call_prop(call);
-                    Type::new(DefT(
-                        r.dupe(),
-                        DefT::new(ObjT(Rc::new(ObjType {
-                            call_t: Some(new_id),
-                            ..(**obj).clone()
-                        }))),
-                    ))
-                }
-                DefT(
-                    rp,
-                    deref!(PolyT(deref!(PolyTData {
-                        kind: poly_kind,
-                        tparams_loc,
-                        tparams,
-                        t_out: deref!(DefT(rf, deref!(FunT(s, funtype)))),
-                        id: poly_id,
-                        strictness_kind,
-                    }))),
-                ) if funtype.effect_ == ReactEffectType::ArbitraryEffect => {
-                    let new_funtype = FunType {
-                        effect_: ReactEffectType::AnyEffect,
-                        ..(**funtype).clone()
-                    };
-                    let new_t_out = Type::new(DefT(
-                        rf.dupe(),
-                        DefT::new(FunT(s.dupe(), Rc::new(new_funtype))),
-                    ));
-                    let call = Type::new(DefT(
-                        rp.dupe(),
-                        DefT::new(PolyT(Box::new(PolyTData {
-                            kind: *poly_kind,
-                            tparams_loc: tparams_loc.dupe(),
-                            tparams: tparams.dupe(),
-                            t_out: new_t_out,
-                            id: poly_id.dupe(),
-                            strictness_kind: *strictness_kind,
-                        }))),
-                    ));
-                    let new_id = cx.make_call_prop(call);
-                    Type::new(DefT(
-                        r.dupe(),
-                        DefT::new(ObjT(Rc::new(ObjType {
-                            call_t: Some(new_id),
-                            ..(**obj).clone()
-                        }))),
-                    ))
-                }
-                _ => l.dupe(),
-            };
-            collector.add(t);
-        }
-        (IntersectionT(_, _) | NominalT { .. }, HooklikeT(_, collector)) => {
             collector.add(l.dupe());
         }
-        (DefT(_, deref!(PolyT(deref!(_)))), HooklikeT(_, collector)) => {
-            collector.add(l.dupe());
-        }
-        // Deep read-only keeps opaque and polymorphic types as they are.
+        // Deep read-only and hook-like keep opaque and polymorphic types as they are.
         (
             NominalT { .. } | DefT(_, deref!(PolyT(deref!(_)))),
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForDeepReadOnly(_),
+                    kind: ConcretizationKind::ConcretizeForDeepReadOnly(_)
+                        | ConcretizationKind::ConcretizeForHooklike,
                     collector,
                     ..
                 }),
@@ -10985,13 +10846,13 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForDeepReadOnly(_),
+                    kind: ConcretizationKind::ConcretizeForDeepReadOnly(_)
+                        | ConcretizationKind::ConcretizeForHooklike,
                     collector,
                     ..
                 }),
             ),
-        )
-        | (_, HooklikeT(_, collector)) => {
+        ) => {
             collector.add(l.dupe());
         }
         // Render Type Misc Uses
