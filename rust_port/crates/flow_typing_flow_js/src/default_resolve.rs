@@ -33,7 +33,6 @@ use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
-use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
@@ -309,10 +308,6 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => resolve_cont(cx, cont),
-        UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::EvalTypeDestructorT(..) => Ok(()),
     }
 }

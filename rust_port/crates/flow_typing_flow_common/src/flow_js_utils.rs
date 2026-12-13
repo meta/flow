@@ -2272,7 +2272,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
             reason.loc().dupe()
         }
         UseTInner::SealGenericT(data) => data.loc.dupe(),
-        UseTInner::OptionalIndexedAccessT(data) => data.reason.loc().dupe(),
         UseTInner::EvalTypeDestructorT(data) => data.reason.loc().dupe(),
     }
 }

@@ -3010,14 +3010,6 @@ pub struct ExtendsUseTData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct OptionalIndexedAccessTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub index: OptionalIndexedAccessIndex,
-    pub tout: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EvalTypeDestructorTData {
     pub destructor_use_op: UseOp,
     pub reason: Reason,
@@ -3787,7 +3779,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     DeepReadOnlyT(Reason, type_collector::TypeCollector, ReactDro),
     HooklikeT(Reason, type_collector::TypeCollector),
     SealGenericT(Box<SealGenericTData<CX>>),
-    OptionalIndexedAccessT(Box<OptionalIndexedAccessTData>),
     EvalTypeDestructorT(Box<EvalTypeDestructorTData>),
 }
 
@@ -3884,7 +3875,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             }
             UseTInner::HooklikeT(a, b) => UseTInner::HooklikeT(a.clone(), b.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
-            UseTInner::OptionalIndexedAccessT(a) => UseTInner::OptionalIndexedAccessT(a.clone()),
             UseTInner::EvalTypeDestructorT(a) => UseTInner::EvalTypeDestructorT(a.clone()),
         }
     }
@@ -3993,9 +3983,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             }
             (UseTInner::HooklikeT(a1, b1), UseTInner::HooklikeT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
-            (UseTInner::OptionalIndexedAccessT(a1), UseTInner::OptionalIndexedAccessT(a2)) => {
-                a1 == a2
-            }
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1 == a2,
             _ => false,
         }
@@ -4119,7 +4106,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 b.hash(state);
             }
             UseTInner::SealGenericT(a) => a.hash(state),
-            UseTInner::OptionalIndexedAccessT(a) => a.hash(state),
             UseTInner::EvalTypeDestructorT(a) => a.hash(state),
         }
     }
@@ -4172,7 +4158,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::DeepReadOnlyT(..) => 54,
                 UseTInner::HooklikeT(..) => 55,
                 UseTInner::SealGenericT(..) => 56,
-                UseTInner::OptionalIndexedAccessT(..) => 57,
                 UseTInner::EvalTypeDestructorT(..) => 61,
                 UseTInner::GetKeysDictKeyT { .. } => 62,
             }
@@ -4308,9 +4293,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
-            (UseTInner::OptionalIndexedAccessT(a1), UseTInner::OptionalIndexedAccessT(a2)) => {
-                a1.cmp(a2)
-            }
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1.cmp(a2),
             _ => std::cmp::Ordering::Equal,
         }
@@ -4437,9 +4419,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::HooklikeT(a, b) => f.debug_tuple("HooklikeT").field(a).field(b).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
-            UseTInner::OptionalIndexedAccessT(a) => {
-                f.debug_tuple("OptionalIndexedAccessT").field(a).finish()
-            }
             UseTInner::EvalTypeDestructorT(a) => {
                 f.debug_tuple("EvalTypeDestructorT").field(a).finish()
             }
@@ -13843,7 +13822,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::DeepReadOnlyT(..) => "DeepReadOnlyT".to_string(),
         UseTInner::HooklikeT(..) => "HooklikeT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
-        UseTInner::OptionalIndexedAccessT(..) => "OptionalIndexedAccessT".to_string(),
         UseTInner::EvalTypeDestructorT(..) => "EvalTypeDestructorT".to_string(),
     }
 }

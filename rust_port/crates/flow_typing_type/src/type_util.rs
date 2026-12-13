@@ -69,7 +69,6 @@ use crate::type_::MergedDeclarationData;
 use crate::type_::MethodTData;
 use crate::type_::MixedFlavor;
 use crate::type_::OpaqueTypeCustomErrorCompatibilityData;
-use crate::type_::OptionalIndexedAccessTData;
 use crate::type_::PlaceholderTData;
 use crate::type_::PolyTData;
 use crate::type_::PolyTKind;
@@ -622,21 +621,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     key_t: key_t.clone(),
                     tout: tout.clone(),
                 })))
-            })
-        }
-        UseTInner::OptionalIndexedAccessT(data) => {
-            let reason = data.reason.dupe();
-            let index = data.index.clone();
-            let tout = data.tout.dupe();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::OptionalIndexedAccessT(Box::new(
-                    OptionalIndexedAccessTData {
-                        use_op,
-                        reason: reason.dupe(),
-                        index: index.clone(),
-                        tout: tout.dupe(),
-                    },
-                )))
             })
         }
         UseTInner::ReposLowerT {

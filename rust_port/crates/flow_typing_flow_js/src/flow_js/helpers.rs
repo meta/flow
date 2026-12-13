@@ -518,7 +518,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
             }),
         ) => false,
         UseTInner::ObjKitT(..) => false,
-        UseTInner::OptionalIndexedAccessT(..) => false,
         UseTInner::ReposLowerT { .. } => false,
         UseTInner::ReposUseT(..) => false,
         UseTInner::SealGenericT(..) => false,
@@ -900,8 +899,7 @@ pub(super) fn handle_bounded<'cx>(
                 ..
             }),
         )
-        | UseTInner::TestPropT(..)
-        | UseTInner::OptionalIndexedAccessT(..) => {
+        | UseTInner::TestPropT(..) => {
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;
             Ok(true)
@@ -1513,8 +1511,7 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForValues,
                 ..
             }))
-            | UseTInner::TestPropT(..)
-            | UseTInner::OptionalIndexedAccessT(..) => {
+            | UseTInner::TestPropT(..) => {
             let bound = env.placeholder_bound(tvar);
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;

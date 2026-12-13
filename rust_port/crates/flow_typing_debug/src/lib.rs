@@ -219,7 +219,6 @@ use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::ObjKind;
-use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
@@ -1482,17 +1481,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         }
         UseTInner::ObjRestT(_, xs, _, _, _) => {
             let extra = format!("[{}]", xs.join("; "));
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { index, .. })) => {
-            let extra = match index {
-                type_::OptionalIndexedAccessIndex::OptionalIndexedAccessTypeIndex(t) => {
-                    kid(tvars, t)
-                }
-                type_::OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(n) => {
-                    n.to_string()
-                }
-            };
             p(cx, use_t, true, &extra)
         }
         UseTInner::ReactKitT(deref!(ReactKitTData { use_op, tool, .. })) => {

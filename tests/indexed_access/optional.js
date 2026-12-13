@@ -121,3 +121,23 @@ type NonMaybeNumber = NonNullable<Obj['foo']?.['bar']>;
 1 as NonMaybeNumber; // OK
 true as NonMaybeNumber; // Error
 undefined as NonMaybeNumber; // Error
+
+declare class IA { a: number }
+declare class IB { b: string }
+type IAB = ?(IA & IB);
+1 as IAB?.['a']; // OK
+'' as IAB?.['b']; // OK
+1 as IAB?.['xxx']; // Error - no member has it
+
+declare class IC { a: boolean }
+type IUC = (IA | IB) & IC;
+true as IUC?.['a']; // OK
+1 as IUC?.['a']; // Error - `IA | IB` fails on `IB`
+
+declare class IB2 { c: string }
+type IBB2 = IB & IB2;
+1 as (IBB2 & IC)?.['a']; // Error - `IBB2` fails
+
+type Id<X> = X;
+type Rec<X> = Id<Rec<X>> & {a: number, ...};
+1 as Rec<string>?.['a']; // Error - the recursive member is cut off, no crash

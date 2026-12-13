@@ -657,6 +657,83 @@ References:
                      ^^^^^^^^^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------- optional.js:130:12
+
+Cannot access `"xxx"` on `IAB` because: [incompatible-use]
+ - Either property `xxx` is missing in `IA` [1].
+ - Or property `xxx` is missing in `IB` [2].
+
+   optional.js:130:12
+   130| 1 as IAB?.['xxx']; // Error - no member has it
+                   ^^^^^
+
+References:
+   optional.js:127:14
+   127| type IAB = ?(IA & IB);
+                     ^^ [1]
+   optional.js:127:19
+   127| type IAB = ?(IA & IB);
+                          ^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ optional.js:135:1
+
+Cannot cast `1` to `IUC?.["a"]` because: [incompatible-type]
+ - Either `1` [1] is incompatible with `boolean` [2].
+ - Or `1` [1] is incompatible with `undefined` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   optional.js:135:1
+   135| 1 as IUC?.['a']; // Error - `IA | IB` fails on `IB`
+        ^ [1]
+
+References:
+   optional.js:132:23
+   132| declare class IC { a: boolean }
+                              ^^^^^^^ [2]
+   optional.js:135:6
+   135| 1 as IUC?.['a']; // Error - `IA | IB` fails on `IB`
+             ^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------ optional.js:139:1
+
+Cannot cast `1` to `(IBB2 & IC)?.["a"]` because: [incompatible-type]
+ - Either `1` [1] is incompatible with `boolean` [2].
+ - Or `1` [1] is incompatible with `undefined` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   optional.js:139:1
+   139| 1 as (IBB2 & IC)?.['a']; // Error - `IBB2` fails
+        ^ [1]
+
+References:
+   optional.js:132:23
+   132| declare class IC { a: boolean }
+                              ^^^^^^^ [2]
+   optional.js:139:7
+   139| 1 as (IBB2 & IC)?.['a']; // Error - `IBB2` fails
+              ^^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------------------------ optional.js:143:1
+
+Cannot cast `1` to `Rec<string>?.["a"]` because `1` [1] is incompatible with `undefined` [2]. [incompatible-type]
+
+   optional.js:143:1
+   143| 1 as Rec<string>?.['a']; // Error - the recursive member is cut off, no crash
+        ^ [1]
+
+References:
+   optional.js:143:6
+   143| 1 as Rec<string>?.['a']; // Error - the recursive member is cut off, no crash
+             ^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------- optional_import.js:5:1
 
 Cannot cast `true` to `MaybeZ?.["c"]` because: [incompatible-type]
@@ -997,4 +1074,4 @@ References:
 
 
 
-Found 58 errors
+Found 62 errors

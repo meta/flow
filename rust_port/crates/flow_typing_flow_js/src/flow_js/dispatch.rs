@@ -65,7 +65,6 @@ use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::ObjRestGuardKey;
 use flow_typing_type::type_::ObjectRestData;
-use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::ROArrayATData;
@@ -1761,105 +1760,6 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             collector.add(l.dupe());
-        }
-        // ***************************
-        // * optional indexed access *
-        // ***************************
-        (
-            DefT(r, deref!(EmptyT | VoidT(_) | TsVoidT | NullT(_))),
-            OptionalIndexedAccessT(deref!(OptionalIndexedAccessTData { tout, .. })),
-        ) => {
-            tout.add(empty_t::why(r.dupe()));
-        }
-        (
-            UnionT(_, rep),
-            OptionalIndexedAccessT(
-                deref!(OptionalIndexedAccessTData {
-                    use_op,
-                    reason,
-                    index,
-                    tout,
-                }),
-            ),
-        ) => {
-            let mut members = rep.members_iter();
-            let t0 = members.next().unwrap();
-            let t1 = members.next().unwrap();
-            let ts: Vec<&Type> = members.collect();
-            let mut f = |t: &Type| -> Result<Type, FlowJsException> {
-                let member = type_collector::TypeCollector::create();
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(OptionalIndexedAccessT(Box::new(
-                            OptionalIndexedAccessTData {
-                                use_op: use_op.dupe(),
-                                reason: reason.dupe(),
-                                index: index.dupe(),
-                                tout: member.dupe(),
-                            },
-                        ))),
-                    ),
-                )?;
-                Ok(tvar_resolver::mk_fully_resolved_of_collector(
-                    cx,
-                    reason.dupe(),
-                    &member,
-                ))
-            };
-            let ft0 = f(t0)?;
-            let ft1 = f(t1)?;
-            let mut fts_vec = Vec::with_capacity(ts.len());
-            for t in ts.iter() {
-                fts_vec.push(f(t)?);
-            }
-            let fts: Rc<[Type]> = fts_vec.into();
-            let rep = union_rep::make(None, union_rep::UnionKind::UnknownKind, ft0, ft1, fts);
-            tout.add(Type::new(UnionT(reason.dupe(), rep)));
-        }
-        (
-            _,
-            OptionalIndexedAccessT(
-                deref!(OptionalIndexedAccessTData {
-                    use_op,
-                    reason,
-                    index,
-                    tout,
-                }),
-            ),
-        ) if !matches!(l.deref(), IntersectionT(_, _)) => {
-            let u_new = match index {
-                OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(name) => {
-                    let reason_op = reason.dupe().replace_desc(None);
-                    UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: None,
-                        from_annot: true,
-                        skip_optional: false,
-                        propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
-                        tout: tout.dupe(),
-                        hint: hint_unavailable(),
-                    })))
-                }
-                OptionalIndexedAccessIndex::OptionalIndexedAccessTypeIndex(key_t) => {
-                    UseT::new(GetElemT(Box::new(GetElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: None,
-                        from_annot: true,
-                        skip_optional: false,
-                        access_iterables: false,
-                        key_loc: None,
-                        key_t: key_t.dupe(),
-                        tout: tout.dupe(),
-                    })))
-                }
-            };
-            rec_flow(cx, env, trace, (l, &u_new))?;
         }
         // ********************
         // * DRO and hooklike *

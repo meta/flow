@@ -26,7 +26,6 @@ use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
-use flow_typing_type::type_::OptionalIndexedAccessTData;
 use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ResolveSpreadTData;
 use flow_typing_type::type_::ResolveUnionTData;
@@ -1700,22 +1699,9 @@ fn eval_destructor_inner<'cx>(
                     })));
                     rec_flow(cx, env, trace, (t, &u))
                 }
-                Destructor::OptionalIndexedAccessNonMaybeType { index } => rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::OptionalIndexedAccessT(Box::new(
-                            OptionalIndexedAccessTData {
-                                use_op: use_op.dupe(),
-                                reason: reason.dupe(),
-                                index: index.dupe(),
-                                tout: tout.dupe(),
-                            },
-                        ))),
-                    ),
-                ),
+                Destructor::OptionalIndexedAccessNonMaybeType { index } => {
+                    eval_optional_indexed_access(cx, env, trace, &use_op, reason, index, t, tout)
+                }
                 Destructor::OptionalIndexedAccessResultType { void_reason } => {
                     let void = void::why(void_reason.dupe());
                     let id = flow_common::reason::mk_id() as i32;
@@ -2085,6 +2071,105 @@ fn eval_object_key_mirror<'cx>(
     }
     for t in mirrors.collect_to_vec() {
         tout.add(t);
+    }
+    Ok(())
+}
+
+/// The non-maybe step of an optional indexed access type `T?.[K]`.
+fn eval_optional_indexed_access<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    index: &OptionalIndexedAccessIndex,
+    t: &Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    for t in possible_concrete_types_for_optional_chain(cx, env, Some(trace), reason, t)? {
+        match t.deref() {
+            TypeInner::DefT(_, def_t)
+                if matches!(
+                    def_t.deref(),
+                    DefTInner::VoidT(_) | DefTInner::TsVoidT | DefTInner::NullT(_)
+                ) => {}
+            TypeInner::IntersectionT(r, rep) => {
+                let speculation_use_op =
+                    VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe())));
+                let cases: Vec<
+                    Box<
+                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                            + '_,
+                    >,
+                > = rep
+                    .members_iter()
+                    .map(|member| {
+                        let speculation_use_op = speculation_use_op.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            let member_tout = TypeCollector::create();
+                            eval_optional_indexed_access(
+                                cx,
+                                env,
+                                trace,
+                                &speculation_use_op,
+                                reason,
+                                index,
+                                member,
+                                &member_tout,
+                            )?;
+                            for t in member_tout.collect_to_vec() {
+                                tout.add(t);
+                            }
+                            Ok(())
+                        }) as _
+                    })
+                    .collect();
+                let any = any_t::at(AnySource::AnyError(None), r.loc().dupe());
+                speculation_kit::try_custom(
+                    cx,
+                    env,
+                    Some(use_op.dupe()),
+                    None,
+                    Some(Box::new(move |_, _| {
+                        tout.add(any);
+                        Ok(())
+                    })),
+                    reason.loc().dupe(),
+                    cases,
+                )?;
+            }
+            _ => {
+                let u = match index {
+                    OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(name) => {
+                        let reason_op = reason.dupe().replace_desc(None);
+                        UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+                            use_op: use_op.dupe(),
+                            reason: reason.dupe(),
+                            id: None,
+                            from_annot: true,
+                            skip_optional: false,
+                            propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
+                            tout: tout.dupe(),
+                            hint: hint_unavailable(),
+                        })))
+                    }
+                    OptionalIndexedAccessIndex::OptionalIndexedAccessTypeIndex(key_t) => {
+                        UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
+                            use_op: use_op.dupe(),
+                            reason: reason.dupe(),
+                            id: None,
+                            from_annot: true,
+                            skip_optional: false,
+                            access_iterables: false,
+                            key_loc: None,
+                            key_t: key_t.dupe(),
+                            tout: tout.dupe(),
+                        })))
+                    }
+                };
+                rec_flow(cx, env, trace, (&t, &u))?;
+            }
+        }
     }
     Ok(())
 }
