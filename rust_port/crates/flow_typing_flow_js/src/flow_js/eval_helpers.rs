@@ -1077,7 +1077,7 @@ fn values_of_type<'cx>(
                 let mut member_values = vec![];
                 for t in rep.members_iter() {
                     let Some(t) =
-                        dispatch::object_part_of_member(cx, env, trace, &member_reason, t)?
+                        dispatch::object_part_of_member(cx, env, Some(trace), &member_reason, t)?
                     else {
                         continue;
                     };

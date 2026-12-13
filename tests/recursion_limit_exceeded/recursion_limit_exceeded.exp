@@ -128,6 +128,26 @@ with `as any as TargetType` to bypass the check. [RecursionLimitError]
                                                ^^^^^^^^^^^^
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:90:1
+
+Cannot cast `keysCycleB` to `string` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   90| keysCycleB as string;
+       ^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:90:1
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   90| keysCycleB as string;
+       ^^^^^^^^^^
+
+
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1
 
 Unused suppression comment. [InferError]
@@ -137,4 +157,4 @@ Unused suppression comment. [InferError]
 
 
 
-Found 11 errors and 1 warning
+Found 13 errors and 1 warning

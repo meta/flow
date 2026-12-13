@@ -6088,16 +6088,15 @@ pub fn rec_sub_t<'cx>(
                 return Ok(());
             }
             // flow all keys of o1 to u
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
+            FlowJs::get_keys_with_env(
+                cx,
+                env,
+                Some(trace),
+                reason1,
+                &use_op,
                 o1,
-                &UseT::new(GetKeysT {
-                    reason: reason1.dupe(),
-                    use_op: use_op.dupe(),
-                    t_out: Box::new(UseT::new(UseT(use_op, u.dupe()))),
-                    include_symbols: true,
-                }),
+                &UseT::new(UseT(use_op.dupe(), u.dupe())),
+                true,
             )
         }
 

@@ -654,6 +654,23 @@ References:
                                        ^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------------- object_keys.js:119:13
+
+Cannot call method `keys` because in at least one member of `"a" | "b"` [1]: `"a"` [2] is not an object. [not-an-object]
+
+   object_keys.js:119:13
+   119| Object.keys(literals); // ERROR, once for the union
+                    ^^^^^^^^
+
+References:
+   object_keys.js:118:25
+   118| declare const literals: 'a' | 'b';
+                                ^^^^^^^^^ [1]
+   object_keys.js:118:25
+   118| declare const literals: 'a' | 'b';
+                                ^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------- object_missing.js:3:12
 
 Cannot call method `doesNotExist` because property `doesNotExist` is missing in `ObjectConstructor` [1]. [prop-missing]
@@ -1435,4 +1452,4 @@ References:
 
 
 
-Found 79 errors
+Found 80 errors

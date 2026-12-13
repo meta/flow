@@ -543,10 +543,10 @@ fn is_concrete(t: &Type) -> bool {
 /// `keyof t` when `t` is a type parameter whose bound cannot stand for its keys: a bound that is
 /// not an object, or one that refers to the parameter, whose keys it is made from. As in
 /// TypeScript, a generic of its own, bounded by `string | number | symbol`.
-fn keys_of_type_param<'cx>(
+pub(super) fn keys_of_type_param<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: DepthTrace,
+    trace: Option<DepthTrace>,
     keys_reason: &Reason,
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
@@ -555,13 +555,10 @@ fn keys_of_type_param<'cx>(
         // Concretizing would add an upper bound to the placeholders of the type arguments being
         // inferred.
         _ if env.in_implicit_instantiation() => return Ok(None),
-        _ => {
-            match &possible_concrete_types_for_inspection(cx, env, Some(trace), keys_reason, t)?[..]
-            {
-                [t] => t.dupe(),
-                _ => return Ok(None),
-            }
-        }
+        _ => match &possible_concrete_types_for_inspection(cx, env, trace, keys_reason, t)?[..] {
+            [t] => t.dupe(),
+            _ => return Ok(None),
+        },
     };
     let TypeInner::GenericT(
         deref!(GenericTData {
@@ -1248,8 +1245,13 @@ pub(super) fn handle_bounded<'cx>(
             ) = tool.deref()
                 && let TypeInner::DefT(_, def_t) = bound.deref()
                 && let DefTInner::MixedT(..) = def_t.deref()
-                && let Some(keys) =
-                    keys_of_type_param(cx, env, trace, reason, &make_generic(bound.dupe()))? =>
+                && let Some(keys) = keys_of_type_param(
+                    cx,
+                    env,
+                    Some(trace),
+                    reason,
+                    &make_generic(bound.dupe()),
+                )? =>
         {
             let slice = object_kit::slice_of_keys(reason_op, *strictness_kind, &[], &[keys]);
             let t = object_kit::mapped_type_of_slice(
@@ -1305,20 +1307,33 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, None)
             }
         }
-        UseTInner::GetKeysT {
-            reason: keys_reason,
-            use_op: _,
-            t_out,
-            include_symbols: true,
-        } if let Some(keys) =
-            keys_of_type_param(cx, env, trace, keys_reason, &make_generic(bound.dupe()))? =>
+        // `get_keys` takes the keys of a generic whose keys are a generic of their own from the
+        // generic itself.
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                reason: keys_reason,
+                kind: ConcretizationKind::ConcretizeForKeys {
+                    include_symbols: true,
+                    ..
+                },
+                collector,
+                ..
+            }),
+        ) if keys_of_type_param(
+            cx,
+            env,
+            Some(trace),
+            keys_reason,
+            &make_generic(bound.dupe()),
+        )?
+        .is_some() =>
         {
-            rec_flow(cx, env, trace, (&keys, t_out))?;
+            collector.add(make_generic(bound.dupe()));
             Ok(true)
         }
         UseTInner::UseT(use_op, t)
             if let TypeInner::KeysT(keys_reason, o) = t.deref()
-                && let Some(keys) = keys_of_type_param(cx, env, trace, keys_reason, o)? =>
+                && let Some(keys) = keys_of_type_param(cx, env, Some(trace), keys_reason, o)? =>
         {
             let l = make_generic(bound.dupe());
             rec_flow_t(cx, env, trace, use_op.dupe(), (&l, &keys))?;
@@ -1332,7 +1347,7 @@ pub(super) fn handle_bounded<'cx>(
                 ..
             }),
         ) if let Some(keys) =
-            keys_of_type_param(cx, env, trace, reason, &make_generic(bound.dupe()))? =>
+            keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))? =>
         {
             rec_flow_t(cx, env, trace, use_op.dupe(), (key, &keys))?;
             Ok(true)
@@ -1350,7 +1365,7 @@ pub(super) fn handle_bounded<'cx>(
         ) if let TypeInner::DefT(_, def_t) = bound.deref()
             && let DefTInner::MixedT(..) = def_t.deref()
             && let Some(keys) =
-                keys_of_type_param(cx, env, trace, reason, &make_generic(bound.dupe()))? =>
+                keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))? =>
         {
             rec_flow_t(cx, env, trace, use_op.dupe(), (key_t, &keys))?;
             tout.add(mixed_t::make(reason_op.dupe()));
@@ -1477,7 +1492,6 @@ pub(super) fn handle_placeholder<'cx>(
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
         UseTInner::HasOwnPropT(..)
-            | UseTInner::GetKeysT { .. }
             | UseTInner::ResolveSpreadT(..)
             | UseTInner::SpecializeT(..)
             | UseTInner::ThisSpecializeT(..)
@@ -1508,7 +1522,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForStatics
                     | ConcretizationKind::ConcretizeForObjectKeyMirror
                     | ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForValues,
+                    | ConcretizationKind::ConcretizeForValues
+                    | ConcretizationKind::ConcretizeForKeys { .. },
                 ..
             }))
             | UseTInner::TestPropT(..) => {
@@ -3346,9 +3361,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
         UseTInner::ToStringT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
             use_op_of_use_t_for_recursion_limit(t_out)
         }
-        UseTInner::GetKeysT { use_op, t_out, .. } => {
-            use_op_of_use_t_for_recursion_limit(t_out).or_else(|| Some(use_op.dupe()))
-        }
         UseTInner::ResolveUnionT(data) => use_op_of_use_t_for_recursion_limit(&data.upper),
         UseTInner::SealGenericT(data) => match &data.cont {
             Cont::Lower(use_op, _) => Some(use_op.dupe()),
@@ -4298,6 +4310,28 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForObjectValues(use_op),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_keys<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: UseOp,
+    include_symbols: bool,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForKeys {
+            use_op,
+            include_symbols,
+        },
         cx,
         env,
         trace,

@@ -281,7 +281,7 @@ pub fn default_resolve_touts<C>(
             tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::GetKeysT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
+        UseTInner::GetKeysDictKeyT { t_out, .. } => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }
         UseTInner::HasOwnPropT(..) => Ok(()),

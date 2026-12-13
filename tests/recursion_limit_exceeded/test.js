@@ -83,3 +83,8 @@ const recoveredDestructor: number = overloadedDestructorRecover(s);
 type CrossFileEvalErr = CrossFileMapped<{...S, ...O}>;
 declare const crossFileVal: CrossFileEvalErr;
 crossFileVal;
+
+// 10. Keys of a `typeof` cycle
+declare var keysCycleA: typeof keysCycleB;
+declare var keysCycleB: keyof typeof keysCycleA;
+keysCycleB as string;

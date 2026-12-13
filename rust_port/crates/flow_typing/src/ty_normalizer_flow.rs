@@ -23,6 +23,7 @@ use flow_parser_utils::file_sig::FileSig;
 use flow_typing_context::Context;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js::flow_js;
+use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_ty_normalizer::env::Env;
 use flow_typing_ty_normalizer::env::Genv;
 pub use flow_typing_ty_normalizer::env::ImportedNames;
@@ -41,8 +42,6 @@ use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
@@ -100,13 +99,16 @@ impl NormalizerInput for FlowInput {
                 reason.dupe(),
                 collector.dupe(),
             );
-            let use_t = UseT::new(UseTInner::GetKeysT {
-                reason,
-                use_op: unknown_use(),
-                t_out: Box::new(tout),
-                include_symbols: true,
-            });
-            flow_js::flow_non_speculating(env.cx, (&t, &use_t))?;
+            flow_js_utils::flow_js_result_to_job_error(flow_js::FlowJs::get_keys_with_env(
+                env.cx,
+                &FlowJsEnv::entry(),
+                None,
+                &reason,
+                &unknown_use(),
+                &t,
+                &tout,
+                true,
+            ))?;
             match lookahead::peek_types(env.cx, &collector.collect_to_vec()) {
                 lookahead::Lookahead::LowerBounds(ref bounds) if bounds.len() == 1 => {
                     let t = type_util::mod_reason_of_t(&|r| r.replace_desc(None), &bounds[0]);

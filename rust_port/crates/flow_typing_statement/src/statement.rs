@@ -15271,19 +15271,16 @@ fn static_method_call_object<'a>(
         let use_op_clone = use_op.dupe();
         tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tout| {
             let keys_reason = reason_clone.dupe().replace_desc_new(None);
-            flow_js::flow_non_speculating(
+            flow_js_utils::flow_js_result_to_job_error(FlowJs::get_keys_with_env(
                 cx,
-                (
-                    obj_t,
-                    &UseT::new(UseTInner::GetKeysT {
-                        reason: keys_reason.dupe(),
-                        use_op: use_op_clone.dupe(),
-                        t_out: Box::new(collect_lower_bounds_use_t(keys_reason, tout.dupe())),
-                        include_symbols: false,
-                    }),
-                ),
-            )?;
-            Ok(())
+                &FlowJsEnv::entry(),
+                None,
+                &keys_reason,
+                &use_op_clone,
+                obj_t,
+                &collect_lower_bounds_use_t(keys_reason.dupe(), tout.dupe()),
+                false,
+            ))
         })
     };
     let get_values = |cx: &mut Context<'a>,

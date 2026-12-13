@@ -483,22 +483,35 @@ fn remaining_lookup(
     Some((first_propref.clone(), action))
 }
 
-/// Send an indexer key to the key set of a `GetKeysT`. The key goes through
+/// Flows `l` into `u` from inside `trace`, or as a flow of its own without one.
+fn flow_in_trace<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    (l, u): (&Type, &UseT<Cx>),
+) -> Result<(), FlowJsException> {
+    match trace {
+        Some(trace) => rec_flow(cx, env, trace, (l, u)),
+        None => helpers::flow(cx, env, (l, u)),
+    }
+}
+
+/// Send an indexer key to the key set of `get_keys`. The key goes through
 /// `GetKeysDictKeyT` rather than being classified here: the key is commonly a
 /// `typeof s` annotation over a tvar that is still unresolved at this point, and
 /// only a use type gets to wait for it. Concretizing it here instead re-enters
-/// resolution from inside `GetKeysT` dispatch, which recurses without bound on a
+/// resolution from inside `get_keys`, which recurses without bound on a
 /// key type that reaches the object being keyed.
 fn flow_dict_key_to_keys<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: DepthTrace,
+    trace: Option<DepthTrace>,
     dict_key: &Type,
     reason_op: &Reason,
     keys: &UseT<Cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
-    rec_flow(
+    flow_in_trace(
         cx,
         env,
         trace,
@@ -513,6 +526,245 @@ fn flow_dict_key_to_keys<'cx>(
     )
 }
 
+/// Flows the keys of `t` to `keys`. Type-level `keyof` includes symbol keys, while runtime key
+/// enumeration (`Object.keys`) omits them, matching JavaScript.
+pub(super) fn get_keys<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason_op: &Reason,
+    use_op: &UseOp,
+    t: &Type,
+    keys: &UseT<Cx>,
+    include_symbols: bool,
+) -> Result<(), FlowJsException> {
+    let ts = helpers::possible_concrete_types_for_keys(
+        cx,
+        env,
+        trace,
+        use_op.dupe(),
+        include_symbols,
+        reason_op,
+        t,
+    )?;
+    for l in &ts {
+        match l.deref() {
+            DefT(_, deref!(ObjT(obj))) => {
+                let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
+                    |reason, t| {
+                        helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
+                    },
+                    obj,
+                )?;
+                let keylist = flow_js_utils::keylist_of_prop_ids(
+                    cx,
+                    env,
+                    &prop_ids,
+                    reason_op,
+                    include_symbols,
+                );
+                let union_t = type_util::union_of_ts(reason_op.dupe(), keylist, None);
+                flow_in_trace(cx, env, trace, (&union_t, keys))?;
+                for dict_key in dict_keys {
+                    flow_dict_key_to_keys(
+                        cx,
+                        env,
+                        trace,
+                        &dict_key,
+                        reason_op,
+                        keys,
+                        include_symbols,
+                    )?;
+                }
+            }
+            DefT(_, deref!(InstanceT(instance_t))) => {
+                let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
+                    cx,
+                    |cx, reason, t| {
+                        helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
+                    },
+                    instance_t,
+                )?;
+                let keylist = flow_js_utils::keylist_of_prop_ids(
+                    cx,
+                    env,
+                    &prop_ids,
+                    reason_op,
+                    include_symbols,
+                );
+                let union_t = type_util::union_of_ts(reason_op.dupe(), keylist, None);
+                flow_in_trace(cx, env, trace, (&union_t, keys))?;
+                for dict_key in dict_keys {
+                    flow_dict_key_to_keys(
+                        cx,
+                        env,
+                        trace,
+                        &dict_key,
+                        reason_op,
+                        keys,
+                        include_symbols,
+                    )?;
+                }
+            }
+            // keyof any -> any: any in any out.
+            AnyT(_, _) | PlaceholderT(_) => {
+                let any = flow_js_utils::any_result(l, reason_op.dupe());
+                flow_in_trace(cx, env, trace, (&any, keys))?;
+            }
+            // The type-level keys of a union are the keys of every member: the keys of one member
+            // that a `keyof` upper bound of the whole union accepts.
+            UnionT(_, rep) if include_symbols => {
+                let first = rep.members_iter().next().unwrap();
+                let first_keys = Type::new(KeysT(reason_op.dupe(), first.dupe()));
+                let union_keys = Type::new(KeysT(reason_op.dupe(), l.dupe()));
+                let mut shared_keys = vec![];
+                for key in helpers::possible_concrete_types_for_inspection(
+                    cx,
+                    env,
+                    trace,
+                    reason_op,
+                    &first_keys,
+                )? {
+                    if speculative_subtyping_succeeds(cx, env, &key, &union_keys)? {
+                        shared_keys.push(key);
+                    }
+                }
+                let union_t = type_util::union_of_ts(reason_op.dupe(), shared_keys, None);
+                flow_in_trace(cx, env, trace, (&union_t, keys))?;
+            }
+            // The runtime keys of a union are the keys of each of its members. Of a union of
+            // literals that would all fail alike, a single member is tried first, and if it fails
+            // only its error is reported.
+            UnionT(_, rep) => {
+                let representative = match rep.check_enum_with_tag() {
+                    Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                    _ => None,
+                };
+                let flowed_single = match representative {
+                    None => false,
+                    Some(representative) => {
+                        match speculation_kit::try_singleton_custom_throw_on_failure(
+                            cx,
+                            env,
+                            Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                                get_keys(
+                                    cx,
+                                    env,
+                                    trace,
+                                    reason_op,
+                                    use_op,
+                                    representative,
+                                    keys,
+                                    include_symbols,
+                                )
+                            }),
+                        ) {
+                            Err(FlowJsException::SpeculationSingletonError) => {
+                                let use_op = flow_js_utils::union_representative_use_op(
+                                    cx,
+                                    l,
+                                    representative,
+                                    use_op.dupe(),
+                                );
+                                get_keys(
+                                    cx,
+                                    env,
+                                    trace,
+                                    reason_op,
+                                    &use_op,
+                                    representative,
+                                    keys,
+                                    include_symbols,
+                                )?;
+                                true
+                            }
+                            Ok(()) => false,
+                            Err(e) => return Err(e),
+                        }
+                    }
+                };
+                if !flowed_single {
+                    for member in rep.members_iter() {
+                        get_keys(
+                            cx,
+                            env,
+                            trace,
+                            reason_op,
+                            use_op,
+                            member,
+                            keys,
+                            include_symbols,
+                        )?;
+                    }
+                }
+            }
+            // the keys of an intersection are the keys of all its members; a member, or a possible
+            // type of a member, that is not an object has none
+            IntersectionT(_, rep) => {
+                let reason = reason_op
+                    .dupe()
+                    .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
+                let mut member_keys = vec![];
+                for t in rep.members_iter() {
+                    let Some(t) = object_part_of_member(cx, env, trace, &reason, t)? else {
+                        continue;
+                    };
+                    member_keys.push(tvar_resolver::collect_and_fully_resolve_where(
+                        cx,
+                        reason.dupe(),
+                        |cx, tout| {
+                            get_keys(
+                                cx,
+                                env,
+                                trace,
+                                &reason,
+                                use_op,
+                                &t,
+                                &type_util::collect_lower_bounds_use_t(reason.dupe(), tout.dupe()),
+                                include_symbols,
+                            )
+                        },
+                    )?);
+                }
+                let union_t = type_util::union_of_ts(reason_op.dupe(), member_keys, None);
+                flow_in_trace(cx, env, trace, (&union_t, keys))?;
+            }
+            GenericT(_) | NominalT { .. }
+                if include_symbols
+                    && let Some(generic_keys) =
+                        helpers::keys_of_type_param(cx, env, trace, reason_op, l)? =>
+            {
+                flow_in_trace(cx, env, trace, (&generic_keys, keys))?;
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        l,
+                        IncompatibleUpperData {
+                            loc: reason_op.loc().dupe(),
+                            kind: UpperKind::IncompatibleGetKeysT,
+                        },
+                        Some(use_op.dupe()),
+                    ),
+                )?;
+                default_resolve::default_resolve_touts(
+                    cx,
+                    &|cx: &mut Context<'cx>, l_inner, u_inner| {
+                        flow_in_trace(cx, env, trace, (l_inner, u_inner))
+                    },
+                    None,
+                    env,
+                    reason_of_t(l).loc().dupe(),
+                    keys,
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// An indexer key in the key set, positioned at the key set like the named keys
 /// are. Its own definition stays as its provenance.
 fn dict_key_at_key_set(keys_reason: &Reason, key: &Type) -> Type {
@@ -525,19 +777,14 @@ fn dict_key_at_key_set(keys_reason: &Reason, key: &Type) -> Type {
 pub(super) fn is_not_object<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: DepthTrace,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<bool, FlowJsException> {
     Ok(match t.deref() {
         GenericT(deref!(GenericTData { bound, .. })) => {
-            let bounds = helpers::possible_concrete_types_for_inspection(
-                cx,
-                env,
-                Some(trace),
-                reason,
-                bound,
-            )?;
+            let bounds =
+                helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, bound)?;
             let mut not_object = !bounds.is_empty();
             for bound in &bounds {
                 not_object = not_object && is_not_object(cx, env, trace, reason, bound)?;
@@ -725,16 +972,77 @@ fn concretize_intersection_members<'cx>(
     })
 }
 
+/// The union `l` that the concretization `data` keeps whole, with its members concretized where
+/// it stands, as for a kept intersection. A member that concretizes to several types, or to a
+/// union, gives them in its place.
+fn concretize_kept_union<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    reason: &Reason,
+    rep: &union_rep::UnionRep,
+    data: &ConcretizeTData,
+) -> Result<Type, FlowJsException> {
+    let mut members: Vec<Type> = vec![];
+    let mut identities = HashSet::new();
+    let mut add_member = |members: &mut Vec<Type>, t: Type| {
+        if identities.insert(std::ptr::from_ref(t.deref()) as usize) {
+            members.push(t);
+        }
+    };
+    let mut changed = false;
+    for member in rep.members_iter() {
+        let member_collector = type_collector::TypeCollector::create();
+        let member_u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
+            reason: data.reason.dupe(),
+            kind: data.kind.clone(),
+            seen: data.seen.for_members(),
+            collector: member_collector.dupe(),
+        })));
+        rec_flow(cx, env, trace, (member, &member_u))?;
+        let ts = member_collector.collect_to_vec();
+        match ts.as_slice() {
+            [t] if !matches!(t.deref(), UnionT(..)) && Type::ptr_eq(t, member) => {
+                add_member(&mut members, t.dupe())
+            }
+            _ => {
+                changed = true;
+                for t in ts {
+                    match t.deref() {
+                        UnionT(_, inner) => inner
+                            .members_iter()
+                            .for_each(|t| add_member(&mut members, t.dupe())),
+                        _ => add_member(&mut members, t),
+                    }
+                }
+            }
+        }
+    }
+    if !changed && members.len() == rep.members_iter().count() {
+        return Ok(l.dupe());
+    }
+    let mut members = members.into_iter();
+    Ok(match (members.next(), members.next()) {
+        (Some(t0), Some(t1)) => Type::new(UnionT(
+            reason.dupe(),
+            union_rep::make(None, rep.union_kind(), t0, t1, members.collect()),
+        )),
+        (Some(t), None) => t,
+        (None, _) => empty_t::why(reason.dupe()),
+    })
+}
+
 /// The part of the member `t` of an intersection that has keys and values: `t` itself, the union
 /// of its possible types that are objects, or none.
 pub(super) fn object_part_of_member<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: DepthTrace,
+    trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
 ) -> Result<Option<Type>, FlowJsException> {
-    let ts = helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)?;
+    let ts = helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)?;
     let mut objects = vec![];
     for t in &ts {
         if !is_not_object(cx, env, trace, reason, t)? {
@@ -1602,7 +1910,12 @@ fn __flow_impl<'cx>(
         ) => {
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
-        (UnionT(_, urep), ConcretizeT(..)) => {
+        // Concretizing for `get_keys` leaves a union to the rules for unions below: an optional
+        // slot is split, and any other union is kept whole, with its members concretized where it
+        // stands.
+        (UnionT(_, urep), ConcretizeT(data))
+            if !matches!(data.kind, ConcretizationKind::ConcretizeForKeys { .. }) =>
+        {
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
         (AnnotT(r, t, use_desc), ConcretizeT(..)) => {
@@ -2149,7 +2462,12 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(r, deref!(InstanceT(instance))),
-            GetKeysT { .. }
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForKeys { .. },
+                    ..
+                }),
+            )
             | ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForValues,
@@ -2270,7 +2588,12 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(r, deref!(InstanceT(instance))),
-            GetKeysT { .. }
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForKeys { .. },
+                    ..
+                }),
+            )
             | ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForValues,
@@ -3259,7 +3582,7 @@ fn __flow_impl<'cx>(
         }
         // A key set already classifies each member as a property key. Expanding
         // it again repeatedly flattens potentially huge dictionary key sets;
-        // recursive shapes can also feed it back into the same `GetKeysT`.
+        // recursive shapes can also feed it back into the same key set.
         (
             KeysT(_, _),
             GetKeysDictKeyT {
@@ -3272,19 +3595,15 @@ fn __flow_impl<'cx>(
         }
         (KeysT(reason1, o1), _) => {
             // flow all keys of o1 to u
-            rec_flow(
+            get_keys(
                 cx,
                 env,
-                trace,
-                (
-                    o1,
-                    &UseT::new(GetKeysT {
-                        reason: reason1.dupe(),
-                        use_op: type_util::use_op_of_use_t(u).unwrap_or_else(unknown_use),
-                        t_out: Box::new(u.dupe()),
-                        include_symbols: true,
-                    }),
-                ),
+                Some(trace),
+                reason1,
+                &type_util::use_op_of_use_t(u).unwrap_or_else(unknown_use),
+                o1,
+                u,
+                true,
             )?;
         }
         (
@@ -3530,84 +3849,6 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {}
-        (
-            DefT(_, deref!(ObjT(obj))),
-            GetKeysT {
-                reason: reason_op,
-                use_op: _,
-                t_out: keys,
-                include_symbols,
-            },
-        ) => {
-            let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
-                |reason, t| {
-                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
-                },
-                obj,
-            )?;
-            // Type-level `keyof` includes symbols, while runtime key
-            // enumeration (`Object.keys`) omits them, matching JavaScript.
-            let keylist =
-                flow_js_utils::keylist_of_prop_ids(cx, env, &prop_ids, reason_op, *include_symbols);
-            let union_t = type_util::union_of_ts(reason_op.dupe(), keylist, None);
-            rec_flow(cx, env, trace, (&union_t, keys))?;
-            for dict_key in dict_keys {
-                flow_dict_key_to_keys(
-                    cx,
-                    env,
-                    trace,
-                    &dict_key,
-                    reason_op,
-                    keys,
-                    *include_symbols,
-                )?;
-            }
-        }
-        (
-            DefT(_, deref!(InstanceT(instance_t))),
-            GetKeysT {
-                reason: reason_op,
-                use_op: _,
-                t_out: keys,
-                include_symbols,
-            },
-        ) => {
-            let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
-                cx,
-                |cx, reason, t| {
-                    helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)
-                },
-                instance_t,
-            )?;
-            let keylist =
-                flow_js_utils::keylist_of_prop_ids(cx, env, &prop_ids, reason_op, *include_symbols);
-            let union_t = type_util::union_of_ts(reason_op.dupe(), keylist, None);
-            rec_flow(cx, env, trace, (&union_t, keys))?;
-            for dict_key in dict_keys {
-                flow_dict_key_to_keys(
-                    cx,
-                    env,
-                    trace,
-                    &dict_key,
-                    reason_op,
-                    keys,
-                    *include_symbols,
-                )?;
-            }
-        }
-        // keyof any -> any: any in any out.
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            GetKeysT {
-                reason: reason_op,
-                use_op: _,
-                t_out: keys,
-                include_symbols: _,
-            },
-        ) => {
-            let any = flow_js_utils::any_result(l, reason_op.dupe());
-            rec_flow(cx, env, trace, (&any, keys))?;
-        }
 
         // In general, typechecking is monotonic in the sense that more constraints
         // produce more errors. However, sometimes we may want to speculatively try
@@ -3712,34 +3953,19 @@ fn __flow_impl<'cx>(
                 tout,
             )?;
         }
-        // The type-level keys of a union are the keys of every member: the keys of
-        // one member that a `keyof` upper bound of the whole union accepts.
+        // `get_keys` takes the keys of a union from the union as a whole, with its members
+        // concretized where it stands.
         (
-            UnionT(_, rep),
-            GetKeysT {
-                reason: reason_op,
-                use_op: _,
-                t_out: keys,
-                include_symbols: true,
-            },
+            UnionT(r, rep),
+            ConcretizeT(
+                data @ deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForKeys { .. },
+                    ..
+                }),
+            ),
         ) => {
-            let first = rep.members_iter().next().unwrap();
-            let first_keys = Type::new(KeysT(reason_op.dupe(), first.dupe()));
-            let union_keys = Type::new(KeysT(reason_op.dupe(), l.dupe()));
-            let mut shared_keys = vec![];
-            for key in helpers::possible_concrete_types_for_inspection(
-                cx,
-                env,
-                Some(trace),
-                reason_op,
-                &first_keys,
-            )? {
-                if speculative_subtyping_succeeds(cx, env, &key, &union_keys)? {
-                    shared_keys.push(key);
-                }
-            }
-            let union_t = type_util::union_of_ts(reason_op.dupe(), shared_keys, None);
-            rec_flow(cx, env, trace, (&union_t, keys))?;
+            data.collector
+                .add(concretize_kept_union(cx, env, trace, l, r, rep, data)?);
         }
         // Shortcut for indexed accesses with the same type as the dict key.
         #[rustfmt::skip]
@@ -4168,52 +4394,6 @@ fn __flow_impl<'cx>(
                 walked?;
             }
         }
-        // the keys of an intersection are the keys of all its members; a member, or a
-        // possible type of a member, that is not an object has none
-        (
-            IntersectionT(_, rep),
-            GetKeysT {
-                reason: reason_op,
-                use_op,
-                t_out: keys,
-                include_symbols,
-            },
-        ) => {
-            let reason = reason_op
-                .dupe()
-                .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
-            let mut member_keys = vec![];
-            for t in rep.members_iter() {
-                let Some(t) = object_part_of_member(cx, env, trace, &reason, t)? else {
-                    continue;
-                };
-                member_keys.push(tvar_resolver::collect_and_fully_resolve_where(
-                    cx,
-                    reason.dupe(),
-                    |cx, tout| {
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (
-                                &t,
-                                &UseT::new(GetKeysT {
-                                    reason: reason.dupe(),
-                                    use_op: use_op.dupe(),
-                                    t_out: Box::new(type_util::collect_lower_bounds_use_t(
-                                        reason.dupe(),
-                                        tout.dupe(),
-                                    )),
-                                    include_symbols: *include_symbols,
-                                }),
-                            ),
-                        )
-                    },
-                )?);
-            }
-            let union_t = type_util::union_of_ts(reason_op.dupe(), member_keys, None);
-            rec_flow(cx, env, trace, (&union_t, keys))?;
-        }
         // predicates: prevent a predicate upper bound from prematurely decomposing
         // an intersection lower bound
         (
@@ -4339,6 +4519,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForOperatorsChecking
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
+                        | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForDestructuring
@@ -11667,6 +11848,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForSuperCheck(_)
+                        | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

@@ -758,24 +758,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::GetKeysT {
-            reason: r,
-            use_op,
-            t_out,
-            include_symbols,
-        } => {
-            let r = r.dupe();
-            let t_out = t_out.as_ref().dupe();
-            let include_symbols = *include_symbols;
-            call_util(use_op, &move |op| {
-                UseT::new(UseTInner::GetKeysT {
-                    reason: r.dupe(),
-                    use_op: op.dupe(),
-                    t_out: Box::new(mod_use_op_of_use_t(|_| op.dupe(), &t_out)),
-                    include_symbols,
-                })
-            })
-        }
         UseTInner::GetKeysDictKeyT {
             reason: r,
             t_out: inner_use_t,
@@ -898,6 +880,28 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForObjectValues(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForKeys {
+                use_op,
+                include_symbols,
+            } = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let include_symbols = *include_symbols;
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForKeys {
+                        use_op,
+                        include_symbols,
+                    },
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

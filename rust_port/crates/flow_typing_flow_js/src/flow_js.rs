@@ -848,6 +848,19 @@ impl FlowJs {
         helpers::get_statics(cx, env, trace, use_op, reason_op, instance)
     }
 
+    pub fn get_keys_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason_op: &Reason,
+        use_op: &UseOp,
+        t: &Type,
+        keys: &UseT<Cx>,
+        include_symbols: bool,
+    ) -> Result<(), FlowJsException> {
+        dispatch::get_keys(cx, env, trace, reason_op, use_op, t, keys, include_symbols)
+    }
+
     pub(super) fn multiflow_subtype_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

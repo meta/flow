@@ -1772,7 +1772,12 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
                 ..
             }),
         )
-        | UseTInner::GetKeysT { .. }
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForKeys { .. },
+                ..
+            }),
+        )
         | UseTInner::HasOwnPropT(..)
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
@@ -2197,7 +2202,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
         }
         UseTInner::ConcretizeTypeAppsT(..) => UpperKind::IncompatibleSpecializeT,
         UseTInner::ThisSpecializeT(..) => UpperKind::IncompatibleThisSpecializeT,
-        UseTInner::GetKeysT { .. } => UpperKind::IncompatibleGetKeysT,
         UseTInner::HasOwnPropT(
             deref!(HasOwnPropTData {
                 reason: r,
@@ -2261,7 +2265,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::LookupT(data) => data.reason.loc().dupe(),
         UseTInner::ObjRestT(reason, ..) => reason.loc().dupe(),
         UseTInner::ArrRestT(data) => data.reason.loc().dupe(),
-        UseTInner::GetKeysT { reason, .. } => reason.loc().dupe(),
         UseTInner::GetKeysDictKeyT { reason, .. } => reason.loc().dupe(),
         UseTInner::HasOwnPropT(data) => data.reason.loc().dupe(),
         UseTInner::ElemT(data) => data.reason.loc().dupe(),

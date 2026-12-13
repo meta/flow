@@ -111,3 +111,9 @@ opaque type OpaqueKeyWithSupertypeAndLocal: StringPrefix<'a_'> | StringPrefix<'b
   const x = Object.keys(opaqueDict)[0];
   x as StringPrefix<'a_'>; // OK
 }
+
+// Unions
+declare const objects: {a: number} | {b: string};
+Object.keys(objects) as Array<'a' | 'b'>; // OK
+declare const literals: 'a' | 'b';
+Object.keys(literals); // ERROR, once for the union

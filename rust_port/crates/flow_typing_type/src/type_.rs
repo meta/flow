@@ -3736,15 +3736,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         bool,
     ),
     ArrRestT(Box<ArrRestTData>),
-    GetKeysT {
-        reason: Reason,
-        use_op: UseOp,
-        t_out: Box<UseT<CX>>,
-        // Whether symbol keys are included: type-level `keyof` includes
-        // them, runtime enumeration APIs do not.
-        include_symbols: bool,
-    },
-    // The indexer half of `GetKeysT`: contributes an index signature's key to
+    // The indexer half of `get_keys`: contributes an index signature's key to
     // the key set. A symbol-valued key contributes as that same symbol type and
     // is left out of runtime enumeration; every other key is stringified.
     GetKeysDictKeyT {
@@ -3831,17 +3823,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 UseTInner::ObjRestT(a.clone(), b.clone(), c.clone(), *d, *e)
             }
             UseTInner::ArrRestT(a) => UseTInner::ArrRestT(a.clone()),
-            UseTInner::GetKeysT {
-                reason,
-                use_op,
-                t_out,
-                include_symbols,
-            } => UseTInner::GetKeysT {
-                reason: reason.clone(),
-                use_op: use_op.clone(),
-                t_out: t_out.clone(),
-                include_symbols: *include_symbols,
-            },
             UseTInner::GetKeysDictKeyT {
                 reason,
                 t_out,
@@ -3932,20 +3913,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
             (UseTInner::ArrRestT(a1), UseTInner::ArrRestT(a2)) => a1 == a2,
-            (
-                UseTInner::GetKeysT {
-                    reason: r1,
-                    use_op: u1,
-                    t_out: t1,
-                    include_symbols: s1,
-                },
-                UseTInner::GetKeysT {
-                    reason: r2,
-                    use_op: u2,
-                    t_out: t2,
-                    include_symbols: s2,
-                },
-            ) => r1 == r2 && u1 == u2 && t1 == t2 && s1 == s2,
             (
                 UseTInner::GetKeysDictKeyT {
                     reason: r1,
@@ -4051,17 +4018,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 e.hash(state);
             }
             UseTInner::ArrRestT(a) => a.hash(state),
-            UseTInner::GetKeysT {
-                reason,
-                use_op,
-                t_out,
-                include_symbols,
-            } => {
-                reason.hash(state);
-                use_op.hash(state);
-                t_out.hash(state);
-                include_symbols.hash(state);
-            }
             UseTInner::GetKeysDictKeyT {
                 reason,
                 t_out,
@@ -4134,7 +4090,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjRestT(..) => 30,
                 UseTInner::ArrRestT(..) => 33,
-                UseTInner::GetKeysT { .. } => 34,
                 UseTInner::HasOwnPropT(..) => 35,
                 UseTInner::ElemT(..) => 38,
                 UseTInner::ObjKitT(..) => 40,
@@ -4230,24 +4185,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                     .then_with(|| e1.cmp(e2))
             }
             (UseTInner::ArrRestT(a1), UseTInner::ArrRestT(a2)) => a1.cmp(a2),
-            (
-                UseTInner::GetKeysT {
-                    reason: r1,
-                    use_op: u1,
-                    t_out: t1,
-                    include_symbols: s1,
-                },
-                UseTInner::GetKeysT {
-                    reason: r2,
-                    use_op: u2,
-                    t_out: t2,
-                    include_symbols: s2,
-                },
-            ) => r1
-                .cmp(r2)
-                .then_with(|| u1.cmp(u2))
-                .then_with(|| t1.cmp(t2))
-                .then_with(|| s1.cmp(s2)),
             (
                 UseTInner::GetKeysDictKeyT {
                     reason: r1,
@@ -4360,18 +4297,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(e)
                 .finish(),
             UseTInner::ArrRestT(a) => f.debug_tuple("ArrRestT").field(a).finish(),
-            UseTInner::GetKeysT {
-                reason,
-                use_op,
-                t_out,
-                include_symbols,
-            } => f
-                .debug_struct("GetKeysT")
-                .field("reason", reason)
-                .field("use_op", use_op)
-                .field("t_out", t_out)
-                .field("include_symbols", include_symbols)
-                .finish(),
             UseTInner::GetKeysDictKeyT {
                 reason,
                 t_out,
@@ -7477,6 +7402,12 @@ pub enum ConcretizationKind {
     /// For `Object.values`, with the use of the call.
     ConcretizeForObjectValues(UseOp),
     ConcretizeForValues,
+    /// For the keys of a type, with the use of the operation. Type-level keys, which include
+    /// symbols, are taken from a union as a whole.
+    ConcretizeForKeys {
+        use_op: UseOp,
+        include_symbols: bool,
+    },
     ConcretizeForDestructuring,
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
@@ -13709,7 +13640,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
         UseTInner::ExtendsUseT(..) => "ExtendsUseT".to_string(),
         UseTInner::GetElemT(..) => "GetElemT".to_string(),
-        UseTInner::GetKeysT { .. } => "GetKeysT".to_string(),
         UseTInner::GetKeysDictKeyT { .. } => "GetKeysDictKeyT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::GetPrivatePropT(..) => "GetPrivatePropT".to_string(),
@@ -13802,6 +13732,12 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForValues => {
                 "ConcretizeT ConcretizeForValues".to_string()
             }
+            ConcretizationKind::ConcretizeForKeys {
+                include_symbols, ..
+            } => format!(
+                "ConcretizeT ConcretizeForKeys {{include_symbols={}}}",
+                include_symbols
+            ),
             ConcretizationKind::ConcretizeForDestructuring => {
                 "ConcretizeT ConcretizeForDestructuring".to_string()
             }
