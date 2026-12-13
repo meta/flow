@@ -29,5 +29,22 @@ References:
                                               ^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:32:1
 
-Found 2 errors
+Cannot cast `intersectionKeyMirror.a` to `"b"` because `"a"` [1] is incompatible with `"b"` [2]. [incompatible-type]
+
+   test.js:32:1
+   32| intersectionKeyMirror.a as 'b'; // error, 'a' incompatible with 'b'
+       ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:31:38
+   31| declare const intersectionKeyMirror: $KeyMirror<number & {a: 1}>;
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:32:28
+   32| intersectionKeyMirror.a as 'b'; // error, 'a' incompatible with 'b'
+                                  ^^^ [2]
+
+
+
+Found 3 errors

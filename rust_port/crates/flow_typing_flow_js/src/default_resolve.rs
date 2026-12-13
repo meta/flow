@@ -31,7 +31,6 @@ use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupTData;
-use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::OptionalIndexedAccessTData;
@@ -304,10 +303,6 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::ElemT(deref!(ElemTData { action, .. })) => resolve_elem_action(cx, action),
-        UseTInner::MapTypeT(deref!(MapTypeTData { tout, .. })) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());
             Ok(())

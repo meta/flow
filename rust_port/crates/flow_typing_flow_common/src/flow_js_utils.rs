@@ -74,7 +74,6 @@ use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
-use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NamedSymbol;
@@ -2216,13 +2215,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
         }
         UseTInner::GetValuesT(..) => UpperKind::IncompatibleGetValuesT,
         UseTInner::GetDictValuesT(..) => UpperKind::IncompatibleGetValuesT,
-        UseTInner::MapTypeT(deref!(MapTypeTData { type_map: kind, .. })) => {
-            if matches!(kind, flow_typing_type::type_::TypeMap::ObjectKeyMirror) {
-                UpperKind::IncompatibleMapTypeTObject
-            } else {
-                UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into())
-            }
-        }
         _ => UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into()),
     }
 }
@@ -2266,7 +2258,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::GetValuesT(reason, _) => reason.loc().dupe(),
         UseTInner::GetDictValuesT(reason, _, _) => reason.loc().dupe(),
         UseTInner::ElemT(data) => data.reason.loc().dupe(),
-        UseTInner::MapTypeT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ReactKitT(data) => data.reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),

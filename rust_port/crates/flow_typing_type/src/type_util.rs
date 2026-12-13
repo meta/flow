@@ -64,7 +64,6 @@ use crate::type_::IndexedTypeAccessData;
 use crate::type_::IndexerKeyCompatibilityData;
 use crate::type_::InitFieldData;
 use crate::type_::JSXCreateElementData;
-use crate::type_::MapTypeTData;
 use crate::type_::MappedTypeKeyCompatibilityData;
 use crate::type_::MergedDeclarationData;
 use crate::type_::MethodTData;
@@ -904,19 +903,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     chain: chain.dupe(),
                     true_t: a.dupe(),
                     false_t: b.dupe(),
-                })))
-            })
-        }
-        UseTInner::MapTypeT(data) => {
-            let r = data.reason.dupe();
-            let k = data.type_map.clone();
-            let t = data.tout.dupe();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::MapTypeT(Box::new(MapTypeTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    type_map: k.clone(),
-                    tout: t.dupe(),
                 })))
             })
         }

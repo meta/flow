@@ -61,7 +61,6 @@ use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::IndexerFallbackData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
-use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
@@ -4520,7 +4519,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
                         | ConcretizationKind::ConcretizeForDestructuring
-                        | ConcretizationKind::ConcretizeForStatics,
+                        | ConcretizationKind::ConcretizeForStatics
+                        | ConcretizationKind::ConcretizeForObjectKeyMirror,
                     ..
                 }),
             ),
@@ -9381,35 +9381,6 @@ fn __flow_impl<'cx>(
         (AnyT(_, _) | PlaceholderT(_), ArrRestT(deref!(ArrRestTData { reason, tout, .. }))) => {
             tout.add(flow_js_utils::any_result(l, reason.dupe()));
         }
-        // **************************************************
-        // * function types can be mapped over a structure  *
-        // **************************************************
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            MapTypeT(
-                deref!(MapTypeTData {
-                    use_op: _,
-                    reason: reason_op,
-                    type_map: _,
-                    tout,
-                }),
-            ),
-        ) => {
-            tout.add(flow_js_utils::untyped_any_result(l, reason_op.dupe()));
-        }
-        (
-            DefT(_, deref!(ObjT(o))),
-            MapTypeT(
-                deref!(MapTypeTData {
-                    use_op: _,
-                    reason: reason_op,
-                    type_map: TypeMap::ObjectKeyMirror,
-                    tout,
-                }),
-            ),
-        ) => {
-            tout.add(flow_js_utils::obj_key_mirror(cx, env, o, reason_op));
-        }
 
         // **************
         // * object kit *
@@ -12177,6 +12148,7 @@ fn __flow_impl<'cx>(
                     reason: _,
                     kind: ConcretizationKind::ConcretizeForUnusedPromiseCheck
                         | ConcretizationKind::ConcretizeForStatics
+                        | ConcretizationKind::ConcretizeForObjectKeyMirror
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

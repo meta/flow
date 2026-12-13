@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::Chain;
@@ -21,7 +22,6 @@ use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
-use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::OptionalIndexedAccessTData;
@@ -39,6 +39,7 @@ use super::*;
 use crate::intersection_kit::Normalization;
 use crate::intersection_kit::Normalizer;
 use crate::object_kit;
+use crate::speculation_kit;
 
 pub(super) fn eval_selector<'cx>(
     cx: &mut Context<'cx>,
@@ -1821,20 +1822,9 @@ fn eval_destructor_inner<'cx>(
                     })));
                     rec_flow(cx, env, trace, (t, &u))
                 }
-                Destructor::TypeMap(tmap) => rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::MapTypeT(Box::new(MapTypeTData {
-                            use_op: use_op.dupe(),
-                            reason: reason.dupe(),
-                            type_map: *tmap,
-                            tout: tout.dupe(),
-                        }))),
-                    ),
-                ),
+                Destructor::TypeMap(TypeMap::ObjectKeyMirror) => {
+                    eval_object_key_mirror(cx, env, trace, &use_op, reason, t, tout)
+                }
                 Destructor::ReactElementConfigType => rec_flow(
                     cx,
                     env,
@@ -1912,6 +1902,93 @@ fn eval_destructor_inner<'cx>(
             }
         }
     }
+}
+
+/// `$KeyMirror<t>`: the object with the properties of `t`, each typed as its own key. An
+/// intersection is mirrored by the first of its members that can be. Nothing is added to `tout`
+/// unless all of `t` is mirrored, so a failed speculation branch leaves no partial mirror behind.
+fn eval_object_key_mirror<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    t: &Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    let mirrors = TypeCollector::create();
+    for t in possible_concrete_types_for_object_key_mirror(cx, env, Some(trace), reason, t)? {
+        match t.deref() {
+            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => {
+                mirrors.add(flow_js_utils::untyped_any_result(&t, reason.dupe()));
+            }
+            TypeInner::DefT(_, def_t) if let DefTInner::ObjT(o) = def_t.deref() => {
+                mirrors.add(flow_js_utils::obj_key_mirror(cx, env, o, reason));
+            }
+            TypeInner::IntersectionT(r, rep) => {
+                let mirrors = &mirrors;
+                let member_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+                let cases: Vec<
+                    Box<
+                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                            + '_,
+                    >,
+                > = rep
+                    .members_iter()
+                    .map(|member| {
+                        let member = member.dupe();
+                        let member_use_op = member_use_op.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            eval_object_key_mirror(
+                                cx,
+                                env,
+                                trace,
+                                &member_use_op,
+                                reason,
+                                &member,
+                                mirrors,
+                            )
+                        }) as _
+                    })
+                    .collect();
+                let any_loc = r.loc().dupe();
+                speculation_kit::try_custom(
+                    cx,
+                    env,
+                    Some(use_op.dupe()),
+                    None,
+                    Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+                        mirrors.add(any_t::at(AnySource::AnyError(None), any_loc));
+                        Ok(())
+                    })),
+                    reason.loc().dupe(),
+                    cases,
+                )?;
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        &t,
+                        IncompatibleUpperData {
+                            loc: reason.loc().dupe(),
+                            kind: UpperKind::IncompatibleMapTypeTObject,
+                        },
+                        Some(use_op.dupe()),
+                    ),
+                )?;
+                mirrors.add(any_t::at(
+                    AnySource::AnyError(None),
+                    reason_of_t(&t).loc().dupe(),
+                ));
+            }
+        }
+    }
+    for t in mirrors.collect_to_vec() {
+        tout.add(t);
+    }
+    Ok(())
 }
 
 pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(

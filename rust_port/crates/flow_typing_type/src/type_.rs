@@ -2984,14 +2984,6 @@ pub struct HasOwnPropTData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MapTypeTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub type_map: TypeMap,
-    pub tout: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ConcretizeTData {
     pub reason: Reason,
     pub kind: ConcretizationKind,
@@ -3782,7 +3774,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     GetValuesT(Reason, type_collector::TypeCollector),
     GetDictValuesT(Reason, UseOp, Box<UseT<CX>>),
     ElemT(Box<ElemTData<CX>>),
-    MapTypeT(Box<MapTypeTData>),
     ObjKitT(
         UseOp,
         Reason,
@@ -3890,7 +3881,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 UseTInner::GetDictValuesT(a.clone(), b.clone(), c.clone())
             }
             UseTInner::ElemT(a) => UseTInner::ElemT(a.clone()),
-            UseTInner::MapTypeT(a) => UseTInner::MapTypeT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
             }
@@ -4006,7 +3996,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                 a1 == a2 && b1 == b2 && c1 == c2
             }
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1 == a2,
-            (UseTInner::MapTypeT(a1), UseTInner::MapTypeT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
@@ -4141,7 +4130,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 c.hash(state);
             }
             UseTInner::ElemT(a) => a.hash(state),
-            UseTInner::MapTypeT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
                 b.hash(state);
@@ -4212,7 +4200,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::GetValuesT(..) => 36,
                 UseTInner::GetDictValuesT(..) => 37,
                 UseTInner::ElemT(..) => 38,
-                UseTInner::MapTypeT(..) => 39,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ReactKitT(..) => 41,
                 UseTInner::ConcretizeT(..) => 42,
@@ -4352,7 +4339,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
             }
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1.cmp(a2),
-            (UseTInner::MapTypeT(a1), UseTInner::MapTypeT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
                 .then_with(|| b1.cmp(b2))
@@ -4488,7 +4474,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(c)
                 .finish(),
             UseTInner::ElemT(a) => f.debug_tuple("ElemT").field(a).finish(),
-            UseTInner::MapTypeT(a) => f.debug_tuple("MapTypeT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
                 .field(a)
@@ -7601,6 +7586,7 @@ pub enum ConcretizationKind {
         keep_opaque: bool,
     },
     ConcretizeForStatics,
+    ConcretizeForObjectKeyMirror,
     ConcretizeAll,
 }
 
@@ -13820,6 +13806,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForStatics => {
                 "ConcretizeT ConcretizeForStatics".to_string()
             }
+            ConcretizationKind::ConcretizeForObjectKeyMirror => {
+                "ConcretizeT ConcretizeForObjectKeyMirror".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13852,7 +13841,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
         },
         UseTInner::LookupT(..) => "LookupT".to_string(),
-        UseTInner::MapTypeT(..) => "MapTypeT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
         UseTInner::MixinT(..) => "MixinT".to_string(),

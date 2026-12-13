@@ -27,3 +27,15 @@ export type SpreadKeyMirroredProps = Readonly<{
 
 declare const badKeyMirror: $KeyMirror<1>;
 badKeyMirror.f; // error
+
+declare const intersectionKeyMirror: $KeyMirror<number & {a: 1}>;
+intersectionKeyMirror.a as 'b'; // error, 'a' incompatible with 'b'
+
+class K {}
+declare const failedMemberKeyMirror: $KeyMirror<({a: 1} | K) & {b: 2}>;
+failedMemberKeyMirror as {b: 'b'}; // ok, the failed first member mirrors nothing
+
+type Id<X> = X;
+type RecursiveMember<X> = Id<RecursiveMember<X>> & {a: 1, ...};
+declare const recursiveMemberKeyMirror: $KeyMirror<RecursiveMember<string>>;
+recursiveMemberKeyMirror as empty; // ok, the member that expands back is cut off

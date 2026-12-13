@@ -1500,7 +1500,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::CallElemT(..)
             | UseTInner::ElemT(..)
             | UseTInner::ArrRestT(..)
-            | UseTInner::MapTypeT(..)
         | UseTInner::ExtendsUseT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
@@ -1512,7 +1511,8 @@ pub(super) fn handle_placeholder<'cx>(
                     ConcretizationKind::ConcretizeForOperatorsChecking
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
                     | ConcretizationKind::ConcretizeForOptionalChain
-                    | ConcretizationKind::ConcretizeForStatics,
+                    | ConcretizationKind::ConcretizeForStatics
+                    | ConcretizationKind::ConcretizeForObjectKeyMirror,
                 ..
             }))
             | UseTInner::TestPropT(..)
@@ -4053,6 +4053,23 @@ pub(super) fn possible_concrete_types_for_constructor_return<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForConstructorReturn,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_object_key_mirror<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForObjectKeyMirror,
         cx,
         env,
         trace,

@@ -216,7 +216,6 @@ use flow_typing_type::type_::HasOwnPropTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::LookupTData;
-use flow_typing_type::type_::MapTypeTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::ObjKind;
@@ -1463,7 +1462,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::MapTypeT(deref!(MapTypeTData { .. })) => p(cx, use_t, true, ""),
         UseTInner::MethodT(
             deref!(MethodTData {
                 propref: prop,
