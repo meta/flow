@@ -13,20 +13,29 @@ use flow_aloc::ALoc;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
+use flow_typing_errors::error_message::IncompatibleUpperData;
+use flow_typing_errors::error_message::UpperKind;
 use flow_typing_flow_common::flow_js_utils;
+use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::flow_js_utils::map_on_resolved_type;
 use flow_typing_flow_common::flow_js_utils::value_to_type_reference_transform;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::tvar_resolver;
+use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::Cont;
+use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::GetPropTData;
+use flow_typing_type::type_::InstanceT;
+use flow_typing_type::type_::InstanceTInner;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::QualifiedMeaning;
 use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
+use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeTKind;
@@ -34,14 +43,18 @@ use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::ValueToTypeReferenceTData;
+use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::hint_unavailable;
+use flow_typing_type::type_::poly;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::union_rep::UnionKind;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util;
 use flow_typing_type::type_util::reason_of_t;
+use flow_typing_utils::speculation_flow;
 use flow_typing_utils::type_operation_utils;
 use flow_utils_concurrency::job_error::JobError;
+use vec1::Vec1;
 
 pub fn specialize<'a>(
     cx: &mut Context<'a>,
@@ -123,10 +136,14 @@ pub fn validate_type_args<'a>(
 pub fn mixin<'a>(cx: &mut Context<'a>, reason: Reason, i: Type) -> Type {
     let reason_inner = reason.dupe();
     let f = move |cx: &mut Context<'_>, i: Type| -> Result<Type, JobError> {
-        let reason_for_mixin = reason_inner.dupe();
         let collector = TypeCollector::create();
-        let use_t = UseT::new(UseTInner::MixinT(reason_for_mixin, collector.dupe()));
-        flow_js::flow_non_speculating(cx, (&i, &use_t))?;
+        flow_js_utils::flow_js_result_to_job_error(collect_mixins(
+            cx,
+            &FlowJsEnv::entry(),
+            &reason_inner,
+            &i,
+            &collector,
+        ))?;
         Ok(type_util::union_of_ts_opt(
             reason_inner.dupe(),
             collector.collect_to_vec(),
@@ -135,6 +152,144 @@ pub fn mixin<'a>(cx: &mut Context<'a>, reason: Reason, i: Type) -> Type {
         .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason_inner)))
     };
     map_on_resolved_type(cx, reason, i, f)
+}
+
+// TODO: it is conceivable that other things (e.g. functions) could also be
+// viewed as mixins (e.g. by extracting properties in their prototypes), but
+// such enhancements are left as future work.
+fn collect_mixins<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    t: &Type,
+    collector: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    for t in FlowJs::possible_concrete_types_for_mixin_with_env(cx, env, reason, t)? {
+        match t.deref() {
+            #[rustfmt::skip]
+            TypeInner::DefT(class_r, deref!(DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(this_instance))))) => {
+                collector.add(class_as_mixin(reason, class_r, this_instance));
+            }
+            #[rustfmt::skip]
+            TypeInner::DefT(_, deref!(DefTInner::PolyT(deref!(PolyTData {
+                kind: poly_kind,
+                tparams_loc,
+                tparams: xs,
+                t_out: deref!(TypeInner::DefT(class_r, deref!(DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(this_instance)))))),
+                strictness_kind,
+                ..
+            })))) => {
+                let class_t = class_as_mixin(reason, class_r, this_instance);
+                let poly_t = type_util::poly_type(
+                    poly::Id::generate_id(),
+                    tparams_loc.dupe(),
+                    Vec1::try_from_vec(xs.to_vec()).unwrap(),
+                    class_t,
+                    *strictness_kind,
+                    *poly_kind,
+                );
+                collector.add(poly_t);
+            }
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+                collector.add(flow_js_utils::any_result(&t, reason.dupe()));
+            }
+            TypeInner::IntersectionT(_, rep) => {
+                let cases: Vec<_> = rep
+                    .members_iter()
+                    .map(|member| {
+                        let member = member.dupe();
+                        let reason = reason.dupe();
+                        let collector = collector.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            let member_collector = TypeCollector::create();
+                            collect_mixins(cx, env, &reason, &member, &member_collector)?;
+                            for t in member_collector.collect_to_vec() {
+                                collector.add(t);
+                            }
+                            Ok(())
+                        })
+                            as Box<
+                                dyn FnOnce(
+                                        &mut Context<'cx>,
+                                        &FlowJsEnv,
+                                    )
+                                        -> Result<(), FlowJsException>
+                                    + '_,
+                            >
+                    })
+                    .collect();
+                let default_resolve = {
+                    let any = any_t::at(AnySource::AnyError(None), reason_of_t(&t).loc().dupe());
+                    let collector = collector.dupe();
+                    Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+                        collector.add(any);
+                        Ok(())
+                    })
+                        as Box<
+                            dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                                + '_,
+                        >
+                };
+                speculation_flow::try_custom(
+                    cx,
+                    env,
+                    None,
+                    None,
+                    Some(default_resolve),
+                    reason.loc().dupe(),
+                    cases,
+                )?;
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        &t,
+                        IncompatibleUpperData {
+                            loc: reason.loc().dupe(),
+                            kind: UpperKind::IncompatibleMixinT,
+                        },
+                        None,
+                    ),
+                )?;
+                collector.add(any_t::at(
+                    AnySource::AnyError(None),
+                    reason_of_t(&t).loc().dupe(),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A class can be viewed as a mixin by extracting its immediate properties,
+/// and "erasing" its static and super.
+fn class_as_mixin(reason: &Reason, class_r: &Reason, this_instance: &ThisInstanceTData) -> Type {
+    let ThisInstanceTData {
+        instance,
+        is_this,
+        subst_name,
+        ..
+    } = this_instance;
+    let static_ = Type::new(TypeInner::ObjProtoT(reason.dupe()));
+    let super_ = Type::new(TypeInner::ObjProtoT(reason.dupe()));
+    let new_instance = InstanceT::new(InstanceTInner {
+        static_,
+        super_,
+        implements: Rc::from([]),
+        inst: instance.inst.clone(),
+    });
+    let new_this_inst = Type::new(TypeInner::ThisInstanceT(Box::new(ThisInstanceTData {
+        reason: reason.dupe(),
+        instance: new_instance,
+        is_this: *is_this,
+        subst_name: subst_name.dupe(),
+    })));
+    Type::new(TypeInner::DefT(
+        class_r.dupe(),
+        DefT::new(DefTInner::ClassT(new_this_inst)),
+    ))
 }
 
 pub fn obj_test_proto<'a>(cx: &mut Context<'a>, reason: Reason, t: Type) -> Type {

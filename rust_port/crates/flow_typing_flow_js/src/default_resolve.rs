@@ -262,10 +262,6 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::SuperT(..) => Ok(()),
-        UseTInner::MixinT(_, collector) => {
-            collector.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ToStringT { t_out, .. } => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }

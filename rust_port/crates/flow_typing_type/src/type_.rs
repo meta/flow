@@ -3723,7 +3723,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Operations on runtime types
     ConstructorT(Box<ConstructorTData<CX>>),
     SuperT(Box<SuperTData>),
-    MixinT(Reason, type_collector::TypeCollector),
     ToStringT {
         orig_t: Option<Type>,
         reason: Reason,
@@ -3832,7 +3831,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::ConstructorT(a) => UseTInner::ConstructorT(a.clone()),
             UseTInner::SuperT(a) => UseTInner::SuperT(a.clone()),
-            UseTInner::MixinT(a, b) => UseTInner::MixinT(a.clone(), b.clone()),
             UseTInner::ToStringT {
                 orig_t,
                 reason,
@@ -3935,7 +3933,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1 == a2,
             (UseTInner::SuperT(a1), UseTInner::SuperT(a2)) => a1 == a2,
-            (UseTInner::MixinT(a1, b1), UseTInner::MixinT(a2, b2)) => a1 == a2 && b1 == b2,
             (
                 UseTInner::ToStringT {
                     orig_t: a1,
@@ -4064,10 +4061,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::ConstructorT(a) => a.hash(state),
             UseTInner::SuperT(a) => a.hash(state),
-            UseTInner::MixinT(a, b) => {
-                a.hash(state);
-                b.hash(state);
-            }
             UseTInner::ToStringT {
                 orig_t,
                 reason,
@@ -4186,7 +4179,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
                 UseTInner::SuperT(..) => 21,
-                UseTInner::MixinT(..) => 23,
                 UseTInner::ToStringT { .. } => 24,
                 UseTInner::SpecializeT(..) => 25,
                 UseTInner::ThisSpecializeT(..) => 26,
@@ -4262,9 +4254,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1.cmp(a2),
             (UseTInner::SuperT(a1), UseTInner::SuperT(a2)) => a1.cmp(a2),
-            (UseTInner::MixinT(a1, b1), UseTInner::MixinT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
-            }
             (
                 UseTInner::ToStringT {
                     orig_t: a1,
@@ -4405,7 +4394,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::ConstructorT(a) => f.debug_tuple("ConstructorT").field(a).finish(),
             UseTInner::SuperT(a) => f.debug_tuple("SuperT").field(a).finish(),
-            UseTInner::MixinT(a, b) => f.debug_tuple("MixinT").field(a).field(b).finish(),
             UseTInner::ToStringT {
                 orig_t,
                 reason,
@@ -7587,6 +7575,7 @@ pub enum ConcretizationKind {
     },
     ConcretizeForStatics,
     ConcretizeForObjectKeyMirror,
+    ConcretizeForMixin,
     ConcretizeAll,
 }
 
@@ -13809,6 +13798,7 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForObjectKeyMirror => {
                 "ConcretizeT ConcretizeForObjectKeyMirror".to_string()
             }
+            ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13843,7 +13833,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
-        UseTInner::MixinT(..) => "MixinT".to_string(),
         UseTInner::ObjRestT(..) => "ObjRestT".to_string(),
         UseTInner::ReactKitT(..) => "ReactKitT".to_string(),
         UseTInner::ReposLowerT { .. } => "ReposLowerT".to_string(),

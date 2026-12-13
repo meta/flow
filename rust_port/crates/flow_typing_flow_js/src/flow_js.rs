@@ -733,6 +733,15 @@ impl FlowJs {
         helpers::possible_concrete_types_for_object_assign(cx, env, None, reason, t)
     }
 
+    pub fn possible_concrete_types_for_mixin_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        helpers::possible_concrete_types_for_mixin(cx, env, None, reason, t)
+    }
+
     fn possible_concrete_types_for_destructuring_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

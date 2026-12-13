@@ -51,7 +51,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::ResolveUnionT(..)
         | UseTInner::LookupT(..)
         | UseTInner::MethodT(..)
-        | UseTInner::MixinT(..)
         | UseTInner::ObjKitT(..)
         | UseTInner::ObjRestT(..)
         | UseTInner::OptionalIndexedAccessT(..)

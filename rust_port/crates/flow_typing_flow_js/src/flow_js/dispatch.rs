@@ -4520,7 +4520,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForObjectAssign
                         | ConcretizationKind::ConcretizeForDestructuring
                         | ConcretizationKind::ConcretizeForStatics
-                        | ConcretizationKind::ConcretizeForObjectKeyMirror,
+                        | ConcretizationKind::ConcretizeForObjectKeyMirror
+                        | ConcretizationKind::ConcretizeForMixin,
                     ..
                 }),
             ),
@@ -5643,88 +5644,23 @@ fn __flow_impl<'cx>(
         // ********************
         // * mixin conversion *
         // ********************
-
-        // A class can be viewed as a mixin by extracting its immediate properties,
-        // and "erasing" its static and super
         #[rustfmt::skip]
         (
-            DefT(class_reason, deref!(ClassT(deref!(ThisInstanceT(deref!(ThisInstanceTData {
-                instance,
-                is_this,
-                subst_name,
+            DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))
+            | DefT(_, deref!(PolyT(deref!(PolyTData {
+                t_out: deref!(DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))),
                 ..
-            })))))),
-            MixinT(r, collector),
-        ) => {
-            let inst = &instance.inst;
-            let static_ = Type::new(ObjProtoT(r.dupe()));
-            let super_ = Type::new(ObjProtoT(r.dupe()));
-            let new_instance = InstanceT::new(InstanceTInner {
-                static_,
-                super_,
-                implements: Rc::from([]),
-                inst: inst.clone(),
-            });
-            let new_this_inst = Type::new(ThisInstanceT(Box::new(ThisInstanceTData {
-                reason: r.dupe(),
-                instance: new_instance,
-                is_this: *is_this,
-                subst_name: subst_name.dupe(),
-            })));
-            let new_l = Type::new(DefT(class_reason.dupe(), DefT::new(ClassT(new_this_inst))));
-            collector.add(new_l);
-        }
-
-        #[rustfmt::skip]
-        (
-            DefT(_, deref!(PolyT(deref!(PolyTData {
-                kind: poly_kind,
-                tparams_loc,
-                tparams: xs,
-                t_out: deref!(DefT(class_r, deref!(ClassT(deref!(ThisInstanceT(deref!(ThisInstanceTData {
-                    instance,
-                    is_this,
-                    subst_name,
-                    ..
-                }))))))),
-                strictness_kind,
+            }))))
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForMixin,
+                collector,
                 ..
-            })))),
-            MixinT(r, collector),
+            })),
         ) => {
-            let inst = &instance.inst;
-            let static_ = Type::new(ObjProtoT(r.dupe()));
-            let super_ = Type::new(ObjProtoT(r.dupe()));
-            let new_instance = InstanceT::new(InstanceTInner {
-                static_,
-                super_,
-                implements: Rc::from([]),
-                inst: inst.clone(),
-            });
-            let new_this_inst = Type::new(ThisInstanceT(Box::new(ThisInstanceTData {
-                reason: r.dupe(),
-                instance: new_instance,
-                is_this: *is_this,
-                subst_name: subst_name.dupe(),
-            })));
-            let class_t = Type::new(DefT(class_r.dupe(), DefT::new(ClassT(new_this_inst))));
-            let poly_t = type_util::poly_type(
-                poly::Id::generate_id(),
-                tparams_loc.dupe(),
-                Vec1::try_from_vec(xs.to_vec()).unwrap(),
-                class_t,
-                *strictness_kind,
-                *poly_kind,
-            );
-            collector.add(poly_t);
+            collector.add(l.dupe());
         }
-        (AnyT(_, _) | PlaceholderT(_), MixinT(r, collector)) => {
-            let any = flow_js_utils::any_result(l, r.dupe());
-            collector.add(any);
-        }
-        // TODO: it is conceivable that other things (e.g. functions) could also be
-        // viewed as mixins (e.g. by extracting properties in their prototypes), but
-        // such enhancements are left as future work.
 
         // ***************************************
         // * generic function may be specialized *
@@ -12149,6 +12085,7 @@ fn __flow_impl<'cx>(
                     kind: ConcretizationKind::ConcretizeForUnusedPromiseCheck
                         | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
+                        | ConcretizationKind::ConcretizeForMixin
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

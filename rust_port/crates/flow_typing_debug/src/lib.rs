@@ -1484,7 +1484,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::MixinT(..) => p(cx, use_t, true, ""),
         UseTInner::ObjRestT(_, xs, _, _, _) => {
             let extra = format!("[{}]", xs.join("; "));
             p(cx, use_t, true, &extra)

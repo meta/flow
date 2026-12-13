@@ -1483,7 +1483,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::GetValuesT(..)
             | UseTInner::GetDictValuesT(..)
             | UseTInner::ResolveSpreadT(..)
-            | UseTInner::MixinT(..)
             | UseTInner::SpecializeT(..)
             | UseTInner::ThisSpecializeT(..)
             | UseTInner::CallT(..)
@@ -4070,6 +4069,23 @@ pub(super) fn possible_concrete_types_for_object_key_mirror<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForObjectKeyMirror,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_mixin<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForMixin,
         cx,
         env,
         trace,

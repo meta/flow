@@ -63,5 +63,55 @@ References:
                         ^ [1]
 
 
+Error ---------------------------------------------------------------------------------------------------- test3.js:5:24
 
-Found 4 errors
+`"a"` [1] is not a class. [not-a-class]
+
+   test3.js:5:24
+   5| declare class L mixins literals {} // error x2: each member is not a class
+                             ^^^^^^^^
+
+References:
+   test3.js:4:25
+   4| declare const literals: 'a' | 'b';
+                              ^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test3.js:5:24
+
+`"b"` [1] is not a class. [not-a-class]
+
+   test3.js:5:24
+   5| declare class L mixins literals {} // error x2: each member is not a class
+                             ^^^^^^^^
+
+References:
+   test3.js:4:31
+   4| declare const literals: 'a' | 'b';
+                                    ^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test3.js:10:9
+
+Cannot get `(new I).a` because property `a` is missing in `I` [1]. [prop-missing]
+
+   test3.js:10:9
+   10| (new I).a; // error: only `B` is mixed in
+               ^
+
+References:
+   test3.js:10:2
+   10| (new I).a; // error: only `B` is mixed in
+        ^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test3.js:15:24
+
+`empty` [1] is not a polymorphic type. [incompatible-use]
+
+   15| declare class R mixins recursive {} // error: `H<string>` is `empty`
+                              ^^^^^^^^^ [1]
+
+
+
+Found 8 errors
