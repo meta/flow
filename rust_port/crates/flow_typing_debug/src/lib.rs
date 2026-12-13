@@ -1420,9 +1420,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::GetKeysT { .. }
-        | UseTInner::GetKeysDictKeyT { .. }
-        | UseTInner::GetValuesT(_, _) => p(cx, use_t, true, ""),
+        UseTInner::GetKeysT { .. } | UseTInner::GetKeysDictKeyT { .. } => p(cx, use_t, true, ""),
         UseTInner::GetPropT(data) => {
             let extra = format!(
                 "{}, ({})",

@@ -52,3 +52,10 @@ true as Values<SomeProps>; // Error: There is no property with the type of
 (() => {}) as Values<Child>; // Error: There is no property with the type of
                               // function.
 true as Values<Child>; // Error: There is no property with the type of boolean.
+
+class Statics {
+  static a: string;
+}
+
+'yo' as Values<typeof Statics>; // OK: The values of a class are its statics.
+123 as Values<typeof Statics>; // Error: There is no static with the type of number.

@@ -294,6 +294,25 @@ References:
                                        ^^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------------------- classes.js:61:1
+
+Cannot cast `123` to `Values<typeof Statics>` because: [incompatible-type]
+ - Either `123` [1] is incompatible with `string` [2].
+ - Or `123` [1] is incompatible with `string` [3].
+
+   classes.js:61:1
+   61| 123 as Values<typeof Statics>; // Error: There is no static with the type of number.
+       ^^^ [1]
+
+References:
+   classes.js:57:13
+   57|   static a: string;
+                   ^^^^^^ [2]
+   classes.js:56:7
+   56| class Statics {
+             ^^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------------ non_object.js:1:9
 
 `boolean` [1] is not an object. [not-an-object]
@@ -732,5 +751,22 @@ References:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------ recursive_intersection.js:4:1
 
-Found 47 errors
+Cannot cast `x` to `empty` because `1` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   recursive_intersection.js:4:1
+   4| x as empty; // ERROR
+      ^
+
+References:
+   recursive_intersection.js:2:28
+   2| type H<X> = Id<H<X>> & {a: 1, ...};
+                                 ^ [1]
+   recursive_intersection.js:4:6
+   4| x as empty; // ERROR
+           ^^^^^ [2]
+
+
+
+Found 49 errors

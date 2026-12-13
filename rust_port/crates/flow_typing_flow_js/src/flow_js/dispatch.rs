@@ -21,7 +21,6 @@ use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
 use flow_typing_errors::error_message::ETupleInvalidTypeSpreadData;
 use flow_typing_errors::error_message::EnumInvalidMemberAccessData;
-use flow_typing_errors::error_message::EnumInvalidObjectUtilTypeData;
 use flow_typing_errors::error_message::EnumMemberAccess;
 use flow_typing_errors::error_message::EnumModificationData;
 use flow_typing_errors::error_message::EnumReferenceData;
@@ -731,7 +730,7 @@ fn concretize_intersection_members<'cx>(
 
 /// The part of the member `t` of an intersection that has keys and values: `t` itself, the union
 /// of its possible types that are objects, or none.
-fn object_part_of_member<'cx>(
+pub(super) fn object_part_of_member<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -2253,7 +2252,12 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             GetKeysT { .. }
-            | GetValuesT { .. }
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForValues,
+                    ..
+                }),
+            )
             | CallT(..)
             | LookupT(..)
             | SetPropT(..)
@@ -2369,7 +2373,12 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             GetKeysT { .. }
-            | GetValuesT { .. }
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForValues,
+                    ..
+                }),
+            )
             | CallT(..)
             | LookupT(..)
             | SetPropT(..)
@@ -3711,34 +3720,6 @@ fn __flow_impl<'cx>(
         // intersection of other def types be processed before we process unions
         // and intersections: otherwise we may get spurious errors.
 
-        // **********
-        // * values *
-        // **********
-        (DefT(_, deref!(ObjT(o))), GetValuesT(reason, values)) => {
-            values.add(flow_js_utils::get_values_type_of_obj_t(
-                cx,
-                o,
-                reason.dupe(),
-            ));
-        }
-        (DefT(_, deref!(InstanceT(instance_t))), GetValuesT(reason, values)) => {
-            let inst = &instance_t.inst;
-            values.add(flow_js_utils::get_values_type_of_instance_t(
-                cx,
-                inst.own_props.dupe(),
-                &inst.inst_dicts,
-                reason.dupe(),
-            ));
-        }
-        (DefT(_, deref!(ArrT(arr))), GetValuesT(reason, t_out)) => {
-            let elem_t = elemt_of_arrtype(arr);
-            t_out.add(type_util::mod_reason_of_t(&|_| reason.dupe(), &elem_t));
-        }
-        // Any will always be ok
-        (AnyT(_, _) | PlaceholderT(_), GetValuesT(reason, values)) => {
-            values.add(flow_js_utils::any_result(l, reason.dupe()));
-        }
-
         // ********************************
         // * union and intersection types *
         // ********************************
@@ -4340,36 +4321,6 @@ fn __flow_impl<'cx>(
             let union_t = type_util::union_of_ts(reason_op.dupe(), member_keys, None);
             rec_flow(cx, env, trace, (&union_t, keys))?;
         }
-        // the values of an intersection are the values of all its members, as its keys
-        // are the keys of all its members
-        (IntersectionT(_, rep), GetValuesT(reason_op, values)) => {
-            let reason = reason_op
-                .dupe()
-                .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
-            let mut member_values = vec![];
-            for t in rep.members_iter() {
-                let Some(t) = object_part_of_member(cx, env, trace, &reason, t)? else {
-                    continue;
-                };
-                member_values.push(tvar_resolver::collect_and_fully_resolve_where(
-                    cx,
-                    reason.dupe(),
-                    |cx, tout| {
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (&t, &UseT::new(GetValuesT(reason.dupe(), tout.dupe()))),
-                        )
-                    },
-                )?);
-            }
-            values.add(type_util::union_of_ts(
-                reason_op.dupe(),
-                member_values,
-                None,
-            ));
-        }
         // predicates: prevent a predicate upper bound from prematurely decomposing
         // an intersection lower bound
         (
@@ -4495,6 +4446,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForOperatorsChecking
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
+                        | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForDestructuring
                         | ConcretizationKind::ConcretizeForStatics
@@ -10416,23 +10368,6 @@ fn __flow_impl<'cx>(
                 ))),
             )?;
         }
-        (DefT(_, deref!(EnumObjectT { enum_info, .. })), GetValuesT(op_reason, tout)) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidObjectUtilType(Box::new(
-                    EnumInvalidObjectUtilTypeData {
-                        operation_loc: op_reason.loc().dupe(),
-                        operation_name: "Values".into(),
-                        enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
-                            name: enum_info.enum_name().map(Dupe::dupe),
-                        },
-                    },
-                ))),
-            )?;
-            tout.add(any_t::error(op_reason.dupe()));
-        }
         (
             DefT(_, deref!(EnumValueT(enum_info))),
             MethodT(
@@ -12007,6 +11942,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForMixin
                         | ConcretizationKind::ConcretizeForGetProto
                         | ConcretizationKind::ConcretizeForObjectValues(_)
+                        | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

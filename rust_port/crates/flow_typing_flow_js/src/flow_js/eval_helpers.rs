@@ -8,6 +8,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use flow_typing_errors::error_message::EnumInvalidObjectUtilTypeData;
+use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::ArrRestTData;
@@ -1033,6 +1035,110 @@ fn eval_stuck_cond_destructor<'cx>(
     eval_destructor_inner(cx, env, trace, use_op, reason, t, d, tout)
 }
 
+/// The values of the possible types of `t`, for `$Values`.
+fn values_of_type<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    for l in possible_concrete_types_for_values(cx, env, Some(trace), reason, t)? {
+        match l.deref() {
+            TypeInner::DefT(_, deref!(DefTInner::ObjT(o))) => {
+                tout.add(flow_js_utils::get_values_type_of_obj_t(
+                    cx,
+                    o,
+                    reason.dupe(),
+                ));
+            }
+            TypeInner::DefT(_, deref!(DefTInner::InstanceT(instance_t))) => {
+                let inst = &instance_t.inst;
+                tout.add(flow_js_utils::get_values_type_of_instance_t(
+                    cx,
+                    inst.own_props.dupe(),
+                    &inst.inst_dicts,
+                    reason.dupe(),
+                ));
+            }
+            TypeInner::DefT(_, deref!(DefTInner::ArrT(arr))) => {
+                let elem_t = elemt_of_arrtype(arr);
+                tout.add(type_util::mod_reason_of_t(&|_| reason.dupe(), &elem_t));
+            }
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+                tout.add(flow_js_utils::any_result(&l, reason.dupe()));
+            }
+            // The values of an intersection are the values of all its members, as its keys are
+            // the keys of all its members.
+            TypeInner::IntersectionT(_, rep) => {
+                let member_reason = reason
+                    .dupe()
+                    .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
+                let mut member_values = vec![];
+                for t in rep.members_iter() {
+                    let Some(t) =
+                        dispatch::object_part_of_member(cx, env, trace, &member_reason, t)?
+                    else {
+                        continue;
+                    };
+                    member_values.push(tvar_resolver::collect_and_fully_resolve_where(
+                        cx,
+                        member_reason.dupe(),
+                        |cx, tout| {
+                            values_of_type(
+                                cx,
+                                env,
+                                DepthTrace::rec_trace(trace),
+                                &member_reason,
+                                &t,
+                                tout,
+                            )
+                        },
+                    )?);
+                }
+                tout.add(type_util::union_of_ts(reason.dupe(), member_values, None));
+            }
+            TypeInner::DefT(_, deref!(DefTInner::EnumObjectT { enum_info, .. })) => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidObjectUtilType(Box::new(
+                        EnumInvalidObjectUtilTypeData {
+                            operation_loc: reason.loc().dupe(),
+                            operation_name: "Values".into(),
+                            enum_: EnumReferenceData {
+                                loc: type_util::ref_loc_of_t(&l).dupe(),
+                                name: enum_info.enum_name().map(Dupe::dupe),
+                            },
+                        },
+                    ))),
+                )?;
+                tout.add(any_t::error(reason.dupe()));
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        &l,
+                        IncompatibleUpperData {
+                            loc: reason.loc().dupe(),
+                            kind: UpperKind::IncompatibleGetValuesT,
+                        },
+                        None,
+                    ),
+                )?;
+                tout.add(any_t::at(
+                    AnySource::AnyError(None),
+                    reason_of_t(&l).loc().dupe(),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn eval_destructor<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1791,15 +1897,7 @@ fn eval_destructor_inner<'cx>(
                         ),
                     )
                 }
-                Destructor::ValuesType => rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::GetValuesT(reason.dupe(), tout.dupe())),
-                    ),
-                ),
+                Destructor::ValuesType => values_of_type(cx, env, trace, reason, t, tout),
                 Destructor::ConditionalType(
                     deref!(DestructorConditionalTypeData {
                         distributive_tparam_name,

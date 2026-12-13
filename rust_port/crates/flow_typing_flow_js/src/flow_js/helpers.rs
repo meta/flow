@@ -1480,7 +1480,6 @@ pub(super) fn handle_placeholder<'cx>(
         // caught by the cases for `any` in __flow.
         UseTInner::HasOwnPropT(..)
             | UseTInner::GetKeysT { .. }
-            | UseTInner::GetValuesT(..)
             | UseTInner::ResolveSpreadT(..)
             | UseTInner::SpecializeT(..)
             | UseTInner::ThisSpecializeT(..)
@@ -1510,7 +1509,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForOptionalChain
                     | ConcretizationKind::ConcretizeForStatics
                     | ConcretizationKind::ConcretizeForObjectKeyMirror
-                    | ConcretizationKind::ConcretizeForGetProto,
+                    | ConcretizationKind::ConcretizeForGetProto
+                    | ConcretizationKind::ConcretizeForValues,
                 ..
             }))
             | UseTInner::TestPropT(..)
@@ -4040,6 +4040,23 @@ pub(super) fn all_possible_concrete_types<'cx>(
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(ConcretizationKind::ConcretizeAll, cx, env, trace, reason, t)
+}
+
+pub(super) fn possible_concrete_types_for_values<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForValues,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
 }
 
 pub(super) fn possible_concrete_types_for_constructor_return<'cx>(
