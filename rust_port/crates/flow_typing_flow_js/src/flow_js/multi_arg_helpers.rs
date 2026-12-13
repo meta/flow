@@ -9,9 +9,9 @@ use std::collections::VecDeque;
 
 use flow_typing_errors::error_message::EFunctionCallExtraArgData;
 use flow_typing_errors::error_message::ErrorMessage;
+use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::intermediate_error_types::FunctionReferenceData;
 use flow_typing_flow_js_env::FlowJsEnv;
-use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::ArrayLiteralKind;
 use flow_typing_type::type_::FunMissingArgData;
 use flow_typing_type::type_::FunParamData;
@@ -27,6 +27,7 @@ use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::helpers::*;
 use super::*;
+use crate::speculation_kit;
 
 // subtyping a sequence of arguments with a sequence of parameters
 
@@ -309,23 +310,16 @@ fn multiflow_args<'cx>(
             }
 
             if spread_arg.is_none() {
-                let i = rev_elems.len() as i32;
-                let rest_param_t = rest_param_t.dupe();
-                let use_op = use_op.dupe();
-                rec_flow(
+                arr_rest(
                     cx,
                     env,
-                    trace,
-                    (
-                        &rest_param_t,
-                        &UseT::new(UseTInner::ArrRestT(Box::new(ArrRestTData {
-                            literal: false,
-                            use_op: use_op.dupe(),
-                            reason: orig_rest_reason.dupe(),
-                            index: i,
-                            tout: TypeCollector::create(),
-                        }))),
-                    ),
+                    Some(trace),
+                    &use_op,
+                    &orig_rest_reason,
+                    rev_elems.len() as i32,
+                    false,
+                    rest_param_t,
+                    &TypeCollector::create(),
                 )?;
             }
             let elems: flow_data_structure_wrapper::list::FlowOcamlList<UnresolvedParam> =
@@ -1031,7 +1025,7 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
 }
 
 /// An element of a tuple being constructed or transformed (`ReadOnly`, `Partial`, `Required`,
-/// `ArrRestT`, or spread resolution).
+/// `arr_rest`, or spread resolution).
 pub(super) enum SpreadTupleItem {
     Element(TupleElement),
     Rest { t: Type, polarity: Polarity },
@@ -1289,6 +1283,276 @@ pub(super) fn spread_element_type<'cx>(cx: &mut Context<'cx>, use_op: UseOp, t: 
             }),
         )),
     )
+}
+
+/// Adds to `tout` the rest of the array `t` from its element `index` on, for an array pattern or a
+/// rest parameter.
+pub(super) fn arr_rest<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: &UseOp,
+    reason: &Reason,
+    index: i32,
+    literal: bool,
+    t: &Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    let i = index as usize;
+    for l in possible_concrete_types_for_arr_rest(cx, env, trace, reason, t)? {
+        match l.deref() {
+            TypeInner::NominalT { nominal_type, .. }
+                if let nominal::Id::StuckEval(
+                    nominal::StuckEvalKind::StuckEvalForSpreadTupleType(data),
+                ) = &nominal_type.nominal_id =>
+            {
+                let items = &data.elements;
+                let (strictness_kind, _) = generic_tuple_meta(nominal_type);
+                let fixed_len = items
+                    .iter()
+                    .take_while(|item| matches!(item, nominal::GenericTupleElement::Element { .. }))
+                    .count();
+                let literal = ArrLiteral::of_literal(literal);
+                let result = if i <= fixed_len {
+                    let sliced: Vec<SpreadTupleItem> = items[i..]
+                        .iter()
+                        .zip(nominal_type.nominal_type_args[i..].iter())
+                        .map(|(item, (_, r, t, _))| match item {
+                            nominal::GenericTupleElement::Element { name, optional, .. } => {
+                                SpreadTupleItem::Element(TupleElement {
+                                    reason: r.dupe(),
+                                    name: name.dupe(),
+                                    t: t.dupe(),
+                                    polarity: Polarity::Neutral,
+                                    optional: *optional,
+                                })
+                            }
+                            nominal::GenericTupleElement::Rest { .. } => SpreadTupleItem::Rest {
+                                t: t.dupe(),
+                                polarity: Polarity::Neutral,
+                            },
+                            nominal::GenericTupleElement::Variadic { .. } => {
+                                SpreadTupleItem::Variadic {
+                                    t: t.dupe(),
+                                    polarity: Polarity::Neutral,
+                                }
+                            }
+                        })
+                        .collect();
+                    build_tuple_from_items(
+                        cx,
+                        env,
+                        trace,
+                        use_op,
+                        reason,
+                        sliced,
+                        strictness_kind,
+                        literal,
+                    )?
+                } else {
+                    let ts: Vec<Type> = items[fixed_len..]
+                        .iter()
+                        .zip(nominal_type.nominal_type_args[fixed_len..].iter())
+                        .map(|(item, (_, _, t, _))| match item {
+                            nominal::GenericTupleElement::Element { optional, .. } => {
+                                type_util::slot_value_t(t, *optional)
+                            }
+                            nominal::GenericTupleElement::Rest { .. } => t.dupe(),
+                            nominal::GenericTupleElement::Variadic { .. } => {
+                                spread_element_type(cx, use_op.dupe(), t)
+                            }
+                        })
+                        .collect();
+                    let elem_t =
+                        type_util::union_of_ts(reason.dupe().replace_desc_new(None), ts, None);
+                    Type::new(TypeInner::DefT(
+                        reason.dupe(),
+                        DefT::new(DefTInner::ArrT(Rc::new(ArrType::ArrayAT(Box::new(
+                            ArrayATData {
+                                elem_t,
+                                tuple_view: None,
+                                react_dro: None,
+                                strictness_kind,
+                                literal,
+                                fresh: false,
+                            },
+                        ))))),
+                    ))
+                };
+                tout.add(result);
+            }
+            TypeInner::DefT(_, deref!(DefTInner::ArrT(arrtype))) => {
+                let arrtype = match arrtype.deref() {
+                    ArrType::ArrayAT(
+                        deref!(ArrayATData {
+                            tuple_view: None,
+                            ..
+                        }),
+                    )
+                    | ArrType::ROArrayAT(deref!(ROArrayATData { .. })) => arrtype.deref().clone(),
+                    ArrType::ArrayAT(
+                        deref!(ArrayATData {
+                            elem_t,
+                            tuple_view: Some(tuple_view),
+                            react_dro,
+                            strictness_kind,
+                            ..
+                        }),
+                    ) => {
+                        let elements =
+                            tuple_view.elements[i.min(tuple_view.elements.len())..].to_vec();
+                        let (num_req, num_total) = tuple_view.arity;
+                        let arity = (
+                            (num_req as i64 - i as i64).max(0) as i32,
+                            (num_total as i64 - i as i64).max(0) as i32,
+                        );
+                        // An array with only a rest element has no tuple view.
+                        let tuple_view = match &tuple_view.rest {
+                            Some(_) if elements.is_empty() => None,
+                            _ => Some(TupleView {
+                                kind: tuple_view.kind,
+                                elements: elements.into(),
+                                arity,
+                                inexact: tuple_view.inexact,
+                                rest: tuple_view.rest.dupe(),
+                            }),
+                        };
+                        ArrType::ArrayAT(Box::new(ArrayATData {
+                            elem_t: elem_t.dupe(),
+                            tuple_view,
+                            react_dro: react_dro.clone(),
+                            strictness_kind: *strictness_kind,
+                            literal: ArrLiteral::of_literal(literal),
+                            fresh: false,
+                        }))
+                    }
+                    ArrType::TupleAT(
+                        deref!(TupleATData {
+                            elem_t,
+                            elements,
+                            arity: (num_req, num_total),
+                            inexact,
+                            rest,
+                            react_dro,
+                            strictness_kind,
+                            ..
+                        }),
+                    ) => {
+                        let elements = &elements[i.min(elements.len())..];
+                        // The element type of an exact tuple is the union of its elements.
+                        let elem_t = if *inexact {
+                            elem_t.dupe()
+                        } else {
+                            type_util::union_of_ts(
+                                reason.dupe().replace_desc(None),
+                                elements
+                                    .iter()
+                                    .chain(rest)
+                                    .map(|elem| type_util::slot_value_t(&elem.t, elem.optional))
+                                    .collect(),
+                                None,
+                            )
+                        };
+                        match rest {
+                            // A tuple with only a rest element is an array.
+                            Some(_) if elements.is_empty() => {
+                                ArrType::ArrayAT(Box::new(ArrayATData {
+                                    elem_t,
+                                    tuple_view: None,
+                                    react_dro: react_dro.clone(),
+                                    strictness_kind: *strictness_kind,
+                                    literal: ArrLiteral::of_literal(literal),
+                                    fresh: false,
+                                }))
+                            }
+                            _ => ArrType::TupleAT(Box::new(TupleATData {
+                                elem_t,
+                                elements: elements.to_vec().into(),
+                                arity: (
+                                    (*num_req as i64 - i as i64).max(0) as i32,
+                                    (*num_total as i64 - i as i64).max(0) as i32,
+                                ),
+                                inexact: *inexact,
+                                rest: rest.dupe(),
+                                react_dro: react_dro.clone(),
+                                strictness_kind: *strictness_kind,
+                                literal: ArrLiteral::of_literal(literal),
+                                fresh: false,
+                            })),
+                        }
+                    }
+                };
+                tout.add(Type::new(TypeInner::DefT(
+                    reason.dupe(),
+                    DefT::new(DefTInner::ArrT(Rc::new(
+                        arrtype.with_literal(ArrLiteral::of_literal(literal), false),
+                    ))),
+                )));
+            }
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+                tout.add(flow_js_utils::any_result(&l, reason.dupe()));
+            }
+            // The rest of an intersection is the rest of the first of its members that has one.
+            TypeInner::IntersectionT(r, rep) => {
+                let member_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+                let cases = rep
+                    .members_iter()
+                    .map(|member| {
+                        let member = member.dupe();
+                        let member_use_op = member_use_op.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            let member_tout = TypeCollector::create();
+                            arr_rest(
+                                cx,
+                                env,
+                                trace,
+                                &member_use_op,
+                                reason,
+                                index,
+                                literal,
+                                &member,
+                                &member_tout,
+                            )?;
+                            (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
+                            Ok(())
+                        }) as _
+                    })
+                    .collect();
+                let any = any_t::at(AnySource::AnyError(None), r.loc().dupe());
+                speculation_kit::try_custom(
+                    cx,
+                    env,
+                    Some(use_op.dupe()),
+                    None,
+                    Some(Box::new(move |_, _| {
+                        tout.add(any);
+                        Ok(())
+                    })),
+                    reason.loc().dupe(),
+                    cases,
+                )?;
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        &l,
+                        IncompatibleUpperData {
+                            loc: reason.loc().dupe(),
+                            kind: UpperKind::IncompatibleArrRestT,
+                        },
+                        Some(use_op.dupe()),
+                    ),
+                )?;
+                tout.add(any_t::at(
+                    AnySource::AnyError(None),
+                    reason_of_t(&l).loc().dupe(),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 // Now that everything is resolved, we can construct whatever type we're trying to resolve to.

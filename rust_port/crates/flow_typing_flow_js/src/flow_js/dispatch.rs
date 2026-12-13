@@ -33,7 +33,6 @@ use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_implicit_instantiation_check::MethodOptionalChain;
 use flow_typing_implicit_instantiation_check::Operation;
-use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::ArrType::*;
 use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallMData;
@@ -4431,6 +4430,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForDestructuring
+                        | ConcretizationKind::ConcretizeForArrRest
                         | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
                         | ConcretizationKind::ConcretizeForMixin
@@ -8983,219 +8983,22 @@ fn __flow_impl<'cx>(
         ) if name_of_propref(propref).is_some_and(|name| name.matches_str("constructor")) => {
             add_specialized_callee_method_action(env, &any_t::untyped(reason_call.dupe()), action)?;
         }
-        // **************************************************
-        // * array pattern can consume the rest of an array *
-        // **************************************************
+        // The rest of a generalized tuple type is taken from its elements, not from its upper bound.
         (
             NominalT { nominal_type, .. },
-            ArrRestT(
-                deref!(ArrRestTData {
-                    literal,
-                    use_op,
-                    reason,
-                    index,
-                    tout,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForArrRest,
+                    collector,
                     ..
                 }),
             ),
-        ) if let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
-            data,
-        )) = &nominal_type.nominal_id =>
+        ) if matches!(
+            nominal_type.nominal_id,
+            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+        ) =>
         {
-            let i = *index as usize;
-            let items = &data.elements;
-            let (strictness_kind, _) = generic_tuple_meta(nominal_type);
-            let fixed_len = items
-                .iter()
-                .take_while(|item| matches!(item, nominal::GenericTupleElement::Element { .. }))
-                .count();
-            let literal = ArrLiteral::of_literal(*literal);
-            let result = if i <= fixed_len {
-                let sliced: Vec<SpreadTupleItem> = items[i..]
-                    .iter()
-                    .zip(nominal_type.nominal_type_args[i..].iter())
-                    .map(|(item, (_, r, t, _))| match item {
-                        nominal::GenericTupleElement::Element { name, optional, .. } => {
-                            SpreadTupleItem::Element(TupleElement {
-                                reason: r.dupe(),
-                                name: name.dupe(),
-                                t: t.dupe(),
-                                polarity: Polarity::Neutral,
-                                optional: *optional,
-                            })
-                        }
-                        nominal::GenericTupleElement::Rest { .. } => SpreadTupleItem::Rest {
-                            t: t.dupe(),
-                            polarity: Polarity::Neutral,
-                        },
-                        nominal::GenericTupleElement::Variadic { .. } => {
-                            SpreadTupleItem::Variadic {
-                                t: t.dupe(),
-                                polarity: Polarity::Neutral,
-                            }
-                        }
-                    })
-                    .collect();
-                build_tuple_from_items(
-                    cx,
-                    env,
-                    Some(trace),
-                    use_op,
-                    reason,
-                    sliced,
-                    strictness_kind,
-                    literal,
-                )?
-            } else {
-                let ts: Vec<Type> = items[fixed_len..]
-                    .iter()
-                    .zip(nominal_type.nominal_type_args[fixed_len..].iter())
-                    .map(|(item, (_, _, t, _))| match item {
-                        nominal::GenericTupleElement::Element { optional, .. } => {
-                            type_util::slot_value_t(t, *optional)
-                        }
-                        nominal::GenericTupleElement::Rest { .. } => t.dupe(),
-                        nominal::GenericTupleElement::Variadic { .. } => {
-                            spread_element_type(cx, use_op.dupe(), t)
-                        }
-                    })
-                    .collect();
-                let elem_t = type_util::union_of_ts(reason.dupe().replace_desc_new(None), ts, None);
-                Type::new(DefT(
-                    reason.dupe(),
-                    DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
-                        elem_t,
-                        tuple_view: None,
-                        react_dro: None,
-                        strictness_kind,
-                        literal,
-                        fresh: false,
-                    }))))),
-                ))
-            };
-            tout.add(result);
-        }
-        (
-            DefT(_, deref!(ArrT(arrtype))),
-            ArrRestT(
-                deref!(ArrRestTData {
-                    literal,
-                    use_op: _,
-                    reason,
-                    index: i,
-                    tout,
-                    ..
-                }),
-            ),
-        ) => {
-            let i = *i as usize;
-            let arrtype = match arrtype.deref() {
-                ArrayAT(
-                    deref!(ArrayATData {
-                        tuple_view: None,
-                        ..
-                    }),
-                )
-                | ROArrayAT(deref!(ROArrayATData { .. })) => arrtype.deref().clone(),
-                ArrayAT(
-                    deref!(ArrayATData {
-                        elem_t,
-                        tuple_view: Some(tuple_view),
-                        react_dro,
-                        strictness_kind,
-                        ..
-                    }),
-                ) => {
-                    let elements = tuple_view.elements[i.min(tuple_view.elements.len())..].to_vec();
-                    let (num_req, num_total) = tuple_view.arity;
-                    let arity = (
-                        (num_req as i64 - i as i64).max(0) as i32,
-                        (num_total as i64 - i as i64).max(0) as i32,
-                    );
-                    // An array with only a rest element has no tuple view.
-                    let tuple_view = match &tuple_view.rest {
-                        Some(_) if elements.is_empty() => None,
-                        _ => Some(TupleView {
-                            kind: tuple_view.kind,
-                            elements: elements.into(),
-                            arity,
-                            inexact: tuple_view.inexact,
-                            rest: tuple_view.rest.dupe(),
-                        }),
-                    };
-                    ArrayAT(Box::new(ArrayATData {
-                        elem_t: elem_t.dupe(),
-                        tuple_view,
-                        react_dro: react_dro.clone(),
-                        strictness_kind: *strictness_kind,
-                        literal: ArrLiteral::of_literal(*literal),
-                        fresh: false,
-                    }))
-                }
-                TupleAT(
-                    deref!(TupleATData {
-                        elem_t,
-                        elements,
-                        arity: (num_req, num_total),
-                        inexact,
-                        rest,
-                        react_dro,
-                        strictness_kind,
-                        ..
-                    }),
-                ) => {
-                    let elements = &elements[i.min(elements.len())..];
-                    // The element type of an exact tuple is the union of its elements.
-                    let elem_t = if *inexact {
-                        elem_t.dupe()
-                    } else {
-                        type_util::union_of_ts(
-                            reason.dupe().replace_desc(None),
-                            elements
-                                .iter()
-                                .chain(rest)
-                                .map(|elem| type_util::slot_value_t(&elem.t, elem.optional))
-                                .collect(),
-                            None,
-                        )
-                    };
-                    match rest {
-                        // A tuple with only a rest element is an array.
-                        Some(_) if elements.is_empty() => ArrayAT(Box::new(ArrayATData {
-                            elem_t,
-                            tuple_view: None,
-                            react_dro: react_dro.clone(),
-                            strictness_kind: *strictness_kind,
-                            literal: ArrLiteral::of_literal(*literal),
-                            fresh: false,
-                        })),
-                        _ => TupleAT(Box::new(TupleATData {
-                            elem_t,
-                            elements: elements.to_vec().into(),
-                            arity: (
-                                (*num_req as i64 - i as i64).max(0) as i32,
-                                (*num_total as i64 - i as i64).max(0) as i32,
-                            ),
-                            inexact: *inexact,
-                            rest: rest.dupe(),
-                            react_dro: react_dro.clone(),
-                            strictness_kind: *strictness_kind,
-                            literal: ArrLiteral::of_literal(*literal),
-                            fresh: false,
-                        })),
-                    }
-                }
-            };
-            let a = Type::new(DefT(
-                reason.dupe(),
-                DefT::new(ArrT(Rc::new(
-                    arrtype.with_literal(ArrLiteral::of_literal(*literal), false),
-                ))),
-            ));
-            tout.add(a);
-        }
-        (AnyT(_, _) | PlaceholderT(_), ArrRestT(deref!(ArrRestTData { reason, tout, .. }))) => {
-            tout.add(flow_js_utils::any_result(l, reason.dupe()));
+            collector.add(l.dupe());
         }
 
         // **************
@@ -11766,6 +11569,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForGetProto
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForValues
+                        | ConcretizationKind::ConcretizeForArrRest
                         | ConcretizationKind::ConcretizeForSuperCheck(_)
                         | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeForHasOwnProp(_)

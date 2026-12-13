@@ -50,7 +50,6 @@ use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_type::type_::AnySource;
-use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::BigIntLiteral;
 use flow_typing_type::type_::BinaryTest;
@@ -1509,15 +1508,25 @@ fn type_of_hint_decomposition<'cx>(
                 let reason2 = reason.dupe();
                 let i = *i;
                 flow_decomposition(cx, reason.dupe(), move |cx, tout| {
-                    let use_t = UseT::new(UseTInner::ArrRestT(Box::new(ArrRestTData {
-                        literal: false,
-                        use_op: unknown_use(),
-                        reason: reason2.dupe(),
-                        index: i,
-                        tout: tout.dupe(),
-                    })));
-                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
-                    Ok::<(), FlowJsException>(())
+                    speculation_flow::resolved_lower_unsafe(
+                        cx,
+                        env,
+                        &reason2,
+                        &t,
+                        &|cx, env, trace, l| {
+                            FlowJs::arr_rest_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &unknown_use(),
+                                &reason2,
+                                i,
+                                false,
+                                l,
+                                tout,
+                            )
+                        },
+                    )
                 })
             }
             ConcrHintDecompositionInner::DecompEmptyArrayElement => {

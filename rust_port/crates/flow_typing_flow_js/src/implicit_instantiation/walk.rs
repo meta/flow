@@ -7239,7 +7239,7 @@ impl<'e> Walker<'e> {
                 }
             }
             // `l <: [...prefix, ...T]`: the elements of `l` go to the prefix, and `T` gets the rest,
-            // as the flow-based solve's reversal (`ArrRestT`) computes it.
+            // as the flow-based solve's reversal (`arr_rest`) computes it.
             Destructor::SpreadTupleType(st) if let Some(items) = spread_tuple_items(st, type_) => {
                 self.walk_spread_tuple(cx, items, l, u, false)
             }
@@ -9222,7 +9222,7 @@ fn arr_elem_at(t: &Type, i: usize) -> Option<Type> {
 }
 
 /// The elements of an array type from `n` on (`len` of them, if given): a part of a tuple, or the
-/// array itself. Not a literal, as `ArrRestT` makes it, so pinning keeps its literal types.
+/// array itself. Not a literal, as `arr_rest` makes it, so pinning keeps its literal types.
 fn arr_slice(t: &Type, n: usize, len: Option<usize>) -> Option<Type> {
     let TypeInner::DefT(r, d) = t.deref() else {
         return None;
@@ -9253,7 +9253,7 @@ fn arr_slice(t: &Type, n: usize, len: Option<usize>) -> Option<Type> {
                 .collect();
             let elem_t = type_util::union_of_ts(r.dupe(), ts, None);
             match rest {
-                // A tuple with only a rest element is an array, as `ArrRestT` makes it.
+                // A tuple with only a rest element is an array, as `arr_rest` makes it.
                 Some(_) if elements.is_empty() => ArrType::ArrayAT(Box::new(ArrayATData {
                     elem_t,
                     tuple_view: None,

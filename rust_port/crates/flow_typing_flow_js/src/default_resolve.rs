@@ -17,7 +17,6 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::flow_js_utils::callee_recorder;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::AnySource;
-use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallMData;
@@ -276,8 +275,7 @@ pub fn default_resolve_touts<C>(
         UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
             resolve_lookup_action(cx, lookup_action)
         }
-        UseTInner::ObjRestT(_, _, tout, _, _)
-        | UseTInner::ArrRestT(deref!(ArrRestTData { tout, .. })) => {
+        UseTInner::ObjRestT(_, _, tout, _, _) => {
             tout.add(any.dupe());
             Ok(())
         }

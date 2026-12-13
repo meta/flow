@@ -194,7 +194,6 @@ use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_errors::intermediate_error_types::ValueAsTypeReference;
 use flow_typing_type::type_;
 use flow_typing_type::type_::AnySource;
-use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallTData;
@@ -1334,9 +1333,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 format!("UseT ({}, {})", string_of_use_op(use_op), extra)
             }
         },
-        UseTInner::ArrRestT(deref!(ArrRestTData { use_op, .. })) => {
-            p(cx, use_t, true, &string_of_use_op(use_op))
-        }
         UseTInner::CallElemT(deref!(CallElemTData { .. })) => p(cx, use_t, true, ""),
         UseTInner::CallT(
             deref!(CallTData {

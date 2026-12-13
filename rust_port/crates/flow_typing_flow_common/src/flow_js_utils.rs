@@ -2191,7 +2191,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
             }
         }
         UseTInner::ObjRestT(..) => UpperKind::IncompatibleObjRestT,
-        UseTInner::ArrRestT(..) => UpperKind::IncompatibleArrRestT,
         UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
             if matches!(
                 use_op.deref(),
@@ -2239,7 +2238,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         }
         UseTInner::LookupT(data) => data.reason.loc().dupe(),
         UseTInner::ObjRestT(reason, ..) => reason.loc().dupe(),
-        UseTInner::ArrRestT(data) => data.reason.loc().dupe(),
         UseTInner::GetKeysDictKeyT { reason, .. } => reason.loc().dupe(),
         UseTInner::ElemT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),

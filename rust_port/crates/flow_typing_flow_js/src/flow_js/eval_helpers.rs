@@ -12,7 +12,6 @@ use flow_typing_errors::error_message::EnumInvalidObjectUtilTypeData;
 use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_flow_js_env::FlowJsEnv;
-use flow_typing_type::type_::ArrRestTData;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::DestructorConditionalTypeData;
@@ -148,13 +147,19 @@ pub(super) fn eval_selector<'cx>(
             id,
             true,
         )),
-        Selector::ArrRest(i) => UseT::new(UseTInner::ArrRestT(Box::new(ArrRestTData {
-            literal: true,
-            use_op: unknown_use(),
-            reason: reason.dupe(),
-            index: *i,
-            tout: tout.dupe(),
-        }))),
+        Selector::ArrRest(i) => {
+            return multi_arg_helpers::arr_rest(
+                cx,
+                env,
+                trace,
+                &unknown_use(),
+                reason,
+                *i,
+                true,
+                curr_t,
+                tout,
+            );
+        }
         Selector::Default => {
             return filter_nullish(
                 cx,

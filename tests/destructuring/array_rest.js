@@ -14,3 +14,7 @@ let [...e] = 0;
 declare let arr :  [number|string];
 [...arr] = [1]; // okay
 [...arr] = [true]; // error boolean ~> number|string
+
+declare const inter: ([number, 1] | {a: 1}) & [boolean, 2];
+let [f, ...g] = inter;
+g as [2]; // okay: the rest of the member that is an array

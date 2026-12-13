@@ -136,6 +136,51 @@ pub fn resolved_lower_flow_unsafe<'cx>(
     }
 }
 
+/// As `resolved_lower_flow_unsafe`, for an operation `f` on a possible concrete type of `l` that
+/// is not a flow. `f` runs as that flow would: with no trace on the only possible type, and with
+/// a fresh one in the speculation over several, so that the recursion limit aborts it.
+pub fn resolved_lower_unsafe<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    r: &Reason,
+    l: &Type,
+    f: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        Option<DepthTrace>,
+        &Type,
+    ) -> Result<(), FlowJsException>,
+) -> Result<(), FlowJsException> {
+    let concrete_types =
+        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, l)?;
+    match concrete_types.as_slice() {
+        [] => Ok(()),
+        [l] => f(cx, env, None, l),
+        ls => {
+            let mut successful = false;
+            for l in ls {
+                let r = match flow_typing_flow_js::speculation_kit::try_singleton_custom_throw_on_failure(
+                    cx,
+                    env,
+                    Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        f(cx, env, Some(DepthTrace::dummy_trace()), l)
+                    }),
+                ) {
+                    Ok(()) => true,
+                    Err(FlowJsException::SpeculationSingletonError) => false,
+                    Err(other) => return Err(other),
+                };
+                successful = successful || r;
+            }
+            if !successful {
+                Err(FlowJsException::SpeculationSingletonError)
+            } else {
+                Ok(())
+            }
+        }
+    }
+}
+
 pub fn get_method_type_unsafe<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

@@ -874,6 +874,20 @@ impl FlowJs {
         dispatch::has_own_prop(cx, env, trace, use_op, reason_op, repos_reason, t, key)
     }
 
+    pub fn arr_rest_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        use_op: &UseOp,
+        reason: &Reason,
+        index: i32,
+        literal: bool,
+        t: &Type,
+        tout: &type_collector::TypeCollector,
+    ) -> Result<(), FlowJsException> {
+        multi_arg_helpers::arr_rest(cx, env, trace, use_op, reason, index, literal, t, tout)
+    }
+
     pub(super) fn multiflow_subtype_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

@@ -27,7 +27,6 @@ use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
 
 use crate::type_::ArrLiteral;
-use crate::type_::ArrRestTData;
 use crate::type_::ArrayElementCompatibilityData;
 use crate::type_::AssertionFunctionConsistencyData;
 use crate::type_::AssignVarInit;
@@ -729,21 +728,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     x2.clone(),
                     b2,
                 ))
-            })
-        }
-        UseTInner::ArrRestT(data) => {
-            let literal = data.literal;
-            let r = data.reason.dupe();
-            let i = data.index;
-            let t = data.tout.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::ArrRestT(Box::new(ArrRestTData {
-                    literal,
-                    use_op: op,
-                    reason: r.dupe(),
-                    index: i,
-                    tout: t.clone(),
-                })))
             })
         }
         UseTInner::GetKeysDictKeyT {

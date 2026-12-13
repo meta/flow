@@ -103,7 +103,6 @@ pub mod flow_constraint {
                 | UseTInner::LookupT(..)
                 | UseTInner::GetPropT(..)
                 | UseTInner::ObjRestT { .. }
-                | UseTInner::ArrRestT(..)
                 | UseTInner::ValueToTypeReferenceT(..)
                 | UseTInner::SpecializeT(..)
                 | UseTInner::EvalTypeDestructorT(..)

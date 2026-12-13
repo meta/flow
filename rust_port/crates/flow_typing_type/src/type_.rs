@@ -2962,15 +2962,6 @@ impl FromIterator<ChainLink> for Chain {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ArrRestTData {
-    pub literal: bool,
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub index: i32,
-    pub tout: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ConcretizeTData {
     pub reason: Reason,
     pub kind: ConcretizationKind,
@@ -3729,7 +3720,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         i32,
         bool,
     ),
-    ArrRestT(Box<ArrRestTData>),
     // The indexer half of `get_keys`: contributes an index signature's key to
     // the key set. A symbol-valued key contributes as that same symbol type and
     // is left out of runtime enumeration; every other key is stringified.
@@ -3814,7 +3804,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ObjRestT(a, b, c, d, e) => {
                 UseTInner::ObjRestT(a.clone(), b.clone(), c.clone(), *d, *e)
             }
-            UseTInner::ArrRestT(a) => UseTInner::ArrRestT(a.clone()),
             UseTInner::GetKeysDictKeyT {
                 reason,
                 t_out,
@@ -3900,7 +3889,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ObjRestT(a1, b1, c1, d1, e1), UseTInner::ObjRestT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
-            (UseTInner::ArrRestT(a1), UseTInner::ArrRestT(a2)) => a1 == a2,
             (
                 UseTInner::GetKeysDictKeyT {
                     reason: r1,
@@ -4001,7 +3989,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 d.hash(state);
                 e.hash(state);
             }
-            UseTInner::ArrRestT(a) => a.hash(state),
             UseTInner::GetKeysDictKeyT {
                 reason,
                 t_out,
@@ -4067,7 +4054,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjRestT(..) => 30,
-                UseTInner::ArrRestT(..) => 33,
                 UseTInner::ElemT(..) => 38,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ReactKitT(..) => 41,
@@ -4160,7 +4146,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                     .then_with(|| d1.cmp(d2))
                     .then_with(|| e1.cmp(e2))
             }
-            (UseTInner::ArrRestT(a1), UseTInner::ArrRestT(a2)) => a1.cmp(a2),
             (
                 UseTInner::GetKeysDictKeyT {
                     reason: r1,
@@ -4268,7 +4253,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(d)
                 .field(e)
                 .finish(),
-            UseTInner::ArrRestT(a) => f.debug_tuple("ArrRestT").field(a).finish(),
             UseTInner::GetKeysDictKeyT {
                 reason,
                 t_out,
@@ -7380,6 +7364,8 @@ pub enum ConcretizationKind {
     /// For checking that a key is a key of a type, with the use of the check.
     ConcretizeForHasOwnProp(UseOp),
     ConcretizeForDestructuring,
+    /// For the rest of an array from an element on, in an array pattern or a rest parameter.
+    ConcretizeForArrRest,
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
         /// Unions encountered during concretization, recorded before flattening their members in
@@ -13726,7 +13712,6 @@ pub fn string_of_predicate_concretizer_variant(
 pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
     match use_t.deref() {
         UseTInner::UseT(op, t) => format!("UseT({}, {})", string_of_use_op(op), string_of_ctor(t)),
-        UseTInner::ArrRestT(..) => "ArrRestT".to_string(),
         UseTInner::CallElemT(..) => "CallElemT".to_string(),
         UseTInner::CallT(..) => "CallT".to_string(),
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
@@ -13839,6 +13824,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForDestructuring => {
                 "ConcretizeT ConcretizeForDestructuring".to_string()
+            }
+            ConcretizationKind::ConcretizeForArrRest => {
+                "ConcretizeT ConcretizeForArrRest".to_string()
             }
             ConcretizationKind::ConcretizeForMatchArg {
                 unions,
