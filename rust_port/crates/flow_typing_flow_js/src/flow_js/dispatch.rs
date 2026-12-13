@@ -21,7 +21,6 @@ use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
 use flow_typing_errors::error_message::ETupleInvalidTypeSpreadData;
 use flow_typing_errors::error_message::EnumInvalidMemberAccessData;
-use flow_typing_errors::error_message::EnumInvalidObjectFunctionData;
 use flow_typing_errors::error_message::EnumInvalidObjectUtilTypeData;
 use flow_typing_errors::error_message::EnumMemberAccess;
 use flow_typing_errors::error_message::EnumModificationData;
@@ -1486,6 +1485,19 @@ fn __flow_impl<'cx>(
         ) if rep.is_optimized_finally() => {
             collector.add(l.dupe());
         }
+        // No member of a union of literals is an object: `Object.values` reports the union once.
+        (
+            UnionT(_, rep),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjectValues(_),
+                    collector,
+                    ..
+                }),
+            ),
+        ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
+            collector.add(l.dupe());
+        }
         (
             UnionT(_, urep),
             ConcretizeT(
@@ -2242,7 +2254,6 @@ fn __flow_impl<'cx>(
             DefT(r, deref!(InstanceT(instance))),
             GetKeysT { .. }
             | GetValuesT { .. }
-            | GetDictValuesT { .. }
             | CallT(..)
             | LookupT(..)
             | SetPropT(..)
@@ -2359,7 +2370,6 @@ fn __flow_impl<'cx>(
             DefT(r, deref!(InstanceT(instance))),
             GetKeysT { .. }
             | GetValuesT { .. }
-            | GetDictValuesT { .. }
             | CallT(..)
             | LookupT(..)
             | SetPropT(..)
@@ -3729,39 +3739,6 @@ fn __flow_impl<'cx>(
             values.add(flow_js_utils::any_result(l, reason.dupe()));
         }
 
-        // ***********************************************
-        // * Values of a dictionary - `mixed` otherwise. *
-        // ***********************************************
-        #[rustfmt::skip]
-        (
-            DefT(_, deref!(ObjT(deref!(ObjType {
-                flags: Flags {
-                    obj_kind: ObjKind::Indexed(dicts),
-                    ..
-                },
-                props_tmap,
-                ..
-            })))),
-            GetDictValuesT(reason, _, result),
-        ) if dicts
-            .iter()
-            .all(|d| Polarity::compat(d.dict_polarity, Polarity::Positive))
-                && cx.find_props(props_tmap.dupe()).is_empty() =>
-        {
-            let values: Vec<Type> = dicts.iter().map(|d| d.value.dupe()).collect();
-            let value = type_util::union_of_ts(reason.dupe(), values, None);
-            rec_flow(cx, env, trace, (&value, result))?;
-        }
-        (DefT(_, deref!(ObjT(_) | InstanceT(_))), GetDictValuesT(reason, _, result)) => {
-            let mixed = mixed_t::why(reason.dupe());
-            rec_flow(cx, env, trace, (&mixed, result))?;
-        }
-        // Any will always be ok
-        (AnyT(_, _) | PlaceholderT(_), GetDictValuesT(reason, _, result)) => {
-            let any = flow_js_utils::any_result(l, reason.dupe());
-            rec_flow(cx, env, trace, (&any, result))?;
-        }
-
         // ********************************
         // * union and intersection types *
         // ********************************
@@ -4518,6 +4495,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForOperatorsChecking
                         | ConcretizationKind::ConcretizeForComputedObjectKeys
                         | ConcretizationKind::ConcretizeForObjectAssign
+                        | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForDestructuring
                         | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
@@ -10455,24 +10433,6 @@ fn __flow_impl<'cx>(
             )?;
             tout.add(any_t::error(op_reason.dupe()));
         }
-        (DefT(_, deref!(EnumObjectT { enum_info, .. })), GetDictValuesT(reason, _, result)) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidObjectFunction(Box::new(
-                    EnumInvalidObjectFunctionData {
-                        operation_loc: reason.loc().dupe(),
-                        function_name: "Object.values".into(),
-                        enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
-                            name: enum_info.enum_name().map(Dupe::dupe),
-                        },
-                    },
-                ))),
-            )?;
-            let any = any_t::error(reason.dupe());
-            rec_flow(cx, env, trace, (&any, result))?;
-        }
         (
             DefT(_, deref!(EnumValueT(enum_info))),
             MethodT(
@@ -12046,6 +12006,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
                         | ConcretizationKind::ConcretizeForMixin
                         | ConcretizationKind::ConcretizeForGetProto
+                        | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

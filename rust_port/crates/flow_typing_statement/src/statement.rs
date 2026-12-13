@@ -79,12 +79,14 @@ use flow_typing_errors::error_message::EnumErrorKind;
 use flow_typing_errors::error_message::EnumInconsistentMemberValuesData;
 use flow_typing_errors::error_message::EnumInvalidMemberInitializerData;
 use flow_typing_errors::error_message::EnumInvalidMemberNameData;
+use flow_typing_errors::error_message::EnumInvalidObjectFunctionData;
 use flow_typing_errors::error_message::EnumMemberDuplicateValueData;
 use flow_typing_errors::error_message::EnumNonIdentifierMemberNameData;
 use flow_typing_errors::error_message::EnumNumberMemberNotInitializedData;
 use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::EnumStringMemberInconsistentlyInitializedData;
 use flow_typing_errors::error_message::ErrorMessage;
+use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::error_message::InternalError;
 use flow_typing_errors::error_message::MatchErrorKind;
 use flow_typing_errors::error_message::MatchInvalidCaseSyntaxData;
@@ -92,6 +94,7 @@ use flow_typing_errors::error_message::MissingLocalAnnotationTarget;
 use flow_typing_errors::error_message::RecordErrorKind;
 use flow_typing_errors::error_message::TSSyntaxKind;
 use flow_typing_errors::error_message::UninitializedPropertyKind;
+use flow_typing_errors::error_message::UpperKind;
 use flow_typing_errors::intermediate_error_types;
 use flow_typing_errors::intermediate_error_types::ContextDependentUnsupportedStatement;
 use flow_typing_errors::intermediate_error_types::DeclareComponentInvalidParamKind;
@@ -116,6 +119,7 @@ use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
 use flow_typing_flow_js::natural_inference;
 use flow_typing_flow_js::natural_inference::SyntacticFlags;
 use flow_typing_flow_js::slice_utils;
+use flow_typing_flow_js::speculation_kit;
 use flow_typing_flow_js::template_literal_type;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js::type_inference_hooks_js;
@@ -15077,6 +15081,157 @@ pub fn get_prop<'a>(
     })
 }
 
+fn get_dict_values<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    use_op: &UseOp,
+    obj_t: &Type,
+    result: &UseT<Cx>,
+) -> Result<(), FlowJsException> {
+    for t in
+        FlowJs::possible_concrete_types_for_object_values(cx, env, use_op.dupe(), reason, obj_t)?
+    {
+        match t.deref() {
+            TypeInner::DefT(_, def_t)
+                if let DefTInner::ObjT(o) = def_t.deref()
+                    && let ObjKind::Indexed(dicts) = &o.flags.obj_kind
+                    && dicts
+                        .iter()
+                        .all(|d| Polarity::compat(d.dict_polarity, Polarity::Positive))
+                    && cx.find_props(o.props_tmap.dupe()).is_empty() =>
+            {
+                let values = dicts.iter().map(|d| d.value.dupe()).collect();
+                let value = union_of_ts(reason.dupe(), values, None);
+                FlowJs::flow_with_env(cx, env, &value, result)?;
+            }
+            TypeInner::DefT(_, def_t)
+                if matches!(def_t.deref(), DefTInner::ObjT(_) | DefTInner::InstanceT(_)) =>
+            {
+                FlowJs::flow_with_env(cx, env, &mixed_t::why(reason.dupe()), result)?;
+            }
+            TypeInner::DefT(fun_reason, def_t)
+                if let DefTInner::FunT(statics, _) = def_t.deref() =>
+            {
+                let statics = FlowJs::reposition_reason(cx, env, None, fun_reason, None, statics)?;
+                get_dict_values(cx, env, reason, use_op, &statics, result)?;
+            }
+            TypeInner::DefT(class_reason, def_t)
+                if let DefTInner::ClassT(instance) = def_t.deref() =>
+            {
+                for static_t in
+                    FlowJs::get_statics_with_env(cx, env, None, use_op, class_reason, instance)?
+                {
+                    get_dict_values(cx, env, reason, use_op, &static_t, result)?;
+                }
+            }
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+                let any = flow_js_utils::any_result(&t, reason.dupe());
+                FlowJs::flow_with_env(cx, env, &any, result)?;
+            }
+            TypeInner::DefT(_, def_t)
+                if let DefTInner::EnumObjectT { enum_info, .. } = def_t.deref() =>
+            {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidObjectFunction(Box::new(
+                        EnumInvalidObjectFunctionData {
+                            operation_loc: reason.loc().dupe(),
+                            function_name: "Object.values".into(),
+                            enum_: EnumReferenceData {
+                                loc: ref_loc_of_t(&t).dupe(),
+                                name: enum_info.enum_name().map(Dupe::dupe),
+                            },
+                        },
+                    ))),
+                )?;
+                FlowJs::flow_with_env(cx, env, &any_t::error(reason.dupe()), result)?;
+            }
+            TypeInner::IntersectionT(_, rep) => {
+                let branch_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+                let cases = rep
+                    .members_iter()
+                    .map(|member| {
+                        let member = member.dupe();
+                        let branch_use_op = branch_use_op.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            get_dict_values(cx, env, reason, &branch_use_op, &member, result)
+                        })
+                            as Box<
+                                dyn FnOnce(
+                                        &mut Context<'cx>,
+                                        &FlowJsEnv,
+                                    )
+                                        -> Result<(), FlowJsException>
+                                    + '_,
+                            >
+                    })
+                    .collect();
+                speculation_flow::try_custom(
+                    cx,
+                    env,
+                    Some(use_op.dupe()),
+                    None,
+                    None,
+                    reason.loc().dupe(),
+                    cases,
+                )?;
+            }
+            // A union of literals that would all fail alike is reported once, through one member.
+            TypeInner::UnionT(_, rep) => {
+                let representative = match rep.check_enum_with_tag() {
+                    Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                    _ => None,
+                };
+                let reported_once = match representative {
+                    Some(representative) => {
+                        let failed = speculation_kit::try_singleton_custom_with_error(
+                            cx,
+                            env,
+                            Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                                get_dict_values(cx, env, reason, use_op, representative, result)
+                            }),
+                        )?
+                        .is_some();
+                        if failed {
+                            let use_op = flow_js_utils::union_representative_use_op(
+                                cx,
+                                &t,
+                                representative,
+                                use_op.dupe(),
+                            );
+                            get_dict_values(cx, env, reason, &use_op, representative, result)?;
+                        }
+                        failed
+                    }
+                    None => false,
+                };
+                if !reported_once {
+                    for member in rep.members_iter() {
+                        get_dict_values(cx, env, reason, use_op, member, result)?;
+                    }
+                }
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        &t,
+                        IncompatibleUpperData {
+                            loc: reason.loc().dupe(),
+                            kind: UpperKind::IncompatibleGetValuesT,
+                        },
+                        Some(use_op.dupe()),
+                    ),
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn static_method_call_object<'a>(
     cx: &mut Context<'a>,
     loc: ALoc,
@@ -15135,21 +15290,16 @@ fn static_method_call_object<'a>(
                       arr_reason: Reason,
                       obj_t: &Type|
      -> Result<Type, JobError> {
-        let reason_clone = reason.dupe();
-        let use_op_clone = use_op.dupe();
         tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tout| {
-            flow_js::flow_non_speculating(
+            let result = collect_lower_bounds_use_t(reason.dupe(), tout.dupe());
+            flow_js_utils::flow_js_result_to_job_error(get_dict_values(
                 cx,
-                (
-                    obj_t,
-                    &UseT::new(UseTInner::GetDictValuesT(
-                        reason_clone.dupe(),
-                        use_op_clone.dupe(),
-                        Box::new(collect_lower_bounds_use_t(reason_clone.dupe(), tout.dupe())),
-                    )),
-                ),
-            )?;
-            Ok(())
+                &FlowJsEnv::entry(),
+                &reason,
+                &use_op,
+                obj_t,
+                &result,
+            ))
         })
     };
     let args_arguments = &args.arguments;

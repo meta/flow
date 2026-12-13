@@ -283,9 +283,6 @@ pub fn default_resolve_touts<C>(
             tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::GetDictValuesT(_, _, use_) => {
-            default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), use_)
-        }
         UseTInner::GetKeysT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }

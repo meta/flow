@@ -3770,7 +3770,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     },
     HasOwnPropT(Box<HasOwnPropTData>),
     GetValuesT(Reason, type_collector::TypeCollector),
-    GetDictValuesT(Reason, UseOp, Box<UseT<CX>>),
     ElemT(Box<ElemTData<CX>>),
     ObjKitT(
         UseOp,
@@ -3873,9 +3872,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             },
             UseTInner::HasOwnPropT(a) => UseTInner::HasOwnPropT(a.clone()),
             UseTInner::GetValuesT(a, b) => UseTInner::GetValuesT(a.clone(), b.clone()),
-            UseTInner::GetDictValuesT(a, b, c) => {
-                UseTInner::GetDictValuesT(a.clone(), b.clone(), c.clone())
-            }
             UseTInner::ElemT(a) => UseTInner::ElemT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
@@ -3986,9 +3982,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             ) => r1 == r2 && t1 == t2 && s1 == s2,
             (UseTInner::HasOwnPropT(a1), UseTInner::HasOwnPropT(a2)) => a1 == a2,
             (UseTInner::GetValuesT(a1, b1), UseTInner::GetValuesT(a2, b2)) => a1 == a2 && b1 == b2,
-            (UseTInner::GetDictValuesT(a1, b1, c1), UseTInner::GetDictValuesT(a2, b2, c2)) => {
-                a1 == a2 && b1 == b2 && c1 == c2
-            }
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
@@ -4110,11 +4103,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 a.hash(state);
                 b.hash(state);
             }
-            UseTInner::GetDictValuesT(a, b, c) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-            }
             UseTInner::ElemT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
@@ -4182,7 +4170,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::GetKeysT { .. } => 34,
                 UseTInner::HasOwnPropT(..) => 35,
                 UseTInner::GetValuesT(..) => 36,
-                UseTInner::GetDictValuesT(..) => 37,
                 UseTInner::ElemT(..) => 38,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ReactKitT(..) => 41,
@@ -4313,9 +4300,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::GetValuesT(a1, b1), UseTInner::GetValuesT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
-            (UseTInner::GetDictValuesT(a1, b1, c1), UseTInner::GetDictValuesT(a2, b2, c2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2))
-            }
             (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
@@ -4443,12 +4427,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::HasOwnPropT(a) => f.debug_tuple("HasOwnPropT").field(a).finish(),
             UseTInner::GetValuesT(a, b) => f.debug_tuple("GetValuesT").field(a).field(b).finish(),
-            UseTInner::GetDictValuesT(a, b, c) => f
-                .debug_tuple("GetDictValuesT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .finish(),
             UseTInner::ElemT(a) => f.debug_tuple("ElemT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
@@ -7543,6 +7521,8 @@ pub enum ConcretizationKind {
     ConcretizeForOperatorsChecking,
     ConcretizeForComputedObjectKeys,
     ConcretizeForObjectAssign,
+    /// For `Object.values`, with the use of the call.
+    ConcretizeForObjectValues(UseOp),
     ConcretizeForDestructuring,
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
@@ -13722,7 +13702,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::GetKeysT { .. } => "GetKeysT".to_string(),
         UseTInner::GetKeysDictKeyT { .. } => "GetKeysDictKeyT".to_string(),
         UseTInner::GetValuesT(..) => "GetValuesT".to_string(),
-        UseTInner::GetDictValuesT(..) => "GetDictValuesT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::GetPrivatePropT(..) => "GetPrivatePropT".to_string(),
         UseTInner::HasOwnPropT(..) => "HasOwnPropT".to_string(),
@@ -13804,6 +13783,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForObjectAssign => {
                 "ConcretizeT ConcretizeForObjectAssign".to_string()
+            }
+            ConcretizationKind::ConcretizeForObjectValues(_) => {
+                "ConcretizeT ConcretizeForObjectValues".to_string()
             }
             ConcretizationKind::ConcretizeForDestructuring => {
                 "ConcretizeT ConcretizeForDestructuring".to_string()

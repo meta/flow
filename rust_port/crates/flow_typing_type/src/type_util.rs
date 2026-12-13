@@ -826,17 +826,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 inner_use_t.as_ref(),
             )
         }
-        UseTInner::GetDictValuesT(r, use_op, t_out) => {
-            let r = r.dupe();
-            let t_out = t_out.as_ref().dupe();
-            call_util(use_op, &move |op| {
-                UseT::new(UseTInner::GetDictValuesT(
-                    r.dupe(),
-                    op,
-                    Box::new(t_out.dupe()),
-                ))
-            })
-        }
         UseTInner::ElemT(data) => {
             let reason = data.reason.dupe();
             let key_loc = data.key_loc.dupe();
@@ -925,6 +914,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                         tout: tout.dupe(),
                     },
                 )))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForObjectValues(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForObjectValues(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
             })
         }
         UseTInner::CallElemT(..)

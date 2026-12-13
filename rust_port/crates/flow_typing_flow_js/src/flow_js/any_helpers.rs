@@ -43,7 +43,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::GetPrivatePropT(..)
         | UseTInner::GetPropT(..)
         | UseTInner::GetValuesT(..)
-        | UseTInner::GetDictValuesT(..)
         | UseTInner::DeepReadOnlyT(..)
         | UseTInner::HooklikeT(..)
         | UseTInner::ConcretizeT(..)

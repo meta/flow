@@ -1091,7 +1091,7 @@ References:
                               ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:27:1
+Error -------------------------------------------------------------------------------------------- object_values.js:37:1
 
 Cannot cast `Object.values(...)` to `Array<empty>` because in array element: `number` [1] is not exactly the same as
 `empty` [2]. [incompatible-type]
@@ -1101,23 +1101,23 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<empty>` [4] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   object_values.js:27:1
-   27| Object.values(dict) as Array<empty>; // ERROR
+   object_values.js:37:1
+   37| Object.values(dict) as Array<empty>; // ERROR
        ^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
    object_values.js:1:37
     1| declare const dict: {[key: string]: number};
                                            ^^^^^^ [1]
-   object_values.js:27:30
-   27| Object.values(dict) as Array<empty>; // ERROR
+   object_values.js:37:30
+   37| Object.values(dict) as Array<empty>; // ERROR
                                     ^^^^^ [2]
-   object_values.js:27:24
-   27| Object.values(dict) as Array<empty>; // ERROR
+   object_values.js:37:24
+   37| Object.values(dict) as Array<empty>; // ERROR
                               ^^^^^^^^^^^^ [4]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:28:1
+Error -------------------------------------------------------------------------------------------- object_values.js:38:1
 
 Cannot cast `Object.values(...)` to `Array<empty>` because in array element: `unknown` [1] is not exactly the same as
 `empty` [2]. [incompatible-type]
@@ -1127,20 +1127,20 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<empty>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   object_values.js:28:1
-   28| Object.values(iface) as Array<empty>; // ERROR
+   object_values.js:38:1
+   38| Object.values(iface) as Array<empty>; // ERROR
        ^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_values.js:28:31
-   28| Object.values(iface) as Array<empty>; // ERROR
+   object_values.js:38:31
+   38| Object.values(iface) as Array<empty>; // ERROR
                                      ^^^^^ [2]
-   object_values.js:28:25
-   28| Object.values(iface) as Array<empty>; // ERROR
+   object_values.js:38:25
+   38| Object.values(iface) as Array<empty>; // ERROR
                                ^^^^^^^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:29:1
+Error -------------------------------------------------------------------------------------------- object_values.js:39:1
 
 Cannot cast `Object.values(...)` to `Array<empty>` because in array element: `unknown` [1] is not exactly the same as
 `empty` [2]. [incompatible-type]
@@ -1150,20 +1150,20 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<empty>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   object_values.js:29:1
-   29| Object.values(dictWithProps) as Array<empty>; // ERROR
+   object_values.js:39:1
+   39| Object.values(dictWithProps) as Array<empty>; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_values.js:29:39
-   29| Object.values(dictWithProps) as Array<empty>; // ERROR
+   object_values.js:39:39
+   39| Object.values(dictWithProps) as Array<empty>; // ERROR
                                              ^^^^^ [2]
-   object_values.js:29:33
-   29| Object.values(dictWithProps) as Array<empty>; // ERROR
+   object_values.js:39:33
+   39| Object.values(dictWithProps) as Array<empty>; // ERROR
                                        ^^^^^^^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:30:1
+Error -------------------------------------------------------------------------------------------- object_values.js:40:1
 
 Cannot cast `Object.values(...)` to `Array<empty>` because in array element: `number | boolean` [1] is not exactly the
 same as `empty` [2]. [incompatible-type]
@@ -1173,20 +1173,20 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<empty>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   object_values.js:30:1
-   30| Object.values(dictUnion) as Array<empty>; // ERROR
+   object_values.js:40:1
+   40| Object.values(dictUnion) as Array<empty>; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_values.js:30:35
-   30| Object.values(dictUnion) as Array<empty>; // ERROR
+   object_values.js:40:35
+   40| Object.values(dictUnion) as Array<empty>; // ERROR
                                          ^^^^^ [2]
-   object_values.js:30:29
-   30| Object.values(dictUnion) as Array<empty>; // ERROR
+   object_values.js:40:29
+   40| Object.values(dictUnion) as Array<empty>; // ERROR
                                    ^^^^^^^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:31:1
+Error -------------------------------------------------------------------------------------------- object_values.js:41:1
 
 Cannot cast `Object.values(...)` to `Array<empty>` because in array element: `unknown` [1] is not exactly the same as
 `empty` [2]. [incompatible-type]
@@ -1196,20 +1196,20 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<empty>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   object_values.js:31:1
-   31| Object.values(writeOnlyDict) as Array<empty>; // ERROR
+   object_values.js:41:1
+   41| Object.values(writeOnlyDict) as Array<empty>; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_values.js:31:39
-   31| Object.values(writeOnlyDict) as Array<empty>; // ERROR
+   object_values.js:41:39
+   41| Object.values(writeOnlyDict) as Array<empty>; // ERROR
                                              ^^^^^ [2]
-   object_values.js:31:33
-   31| Object.values(writeOnlyDict) as Array<empty>; // ERROR
+   object_values.js:41:33
+   41| Object.values(writeOnlyDict) as Array<empty>; // ERROR
                                        ^^^^^^^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:32:1
+Error -------------------------------------------------------------------------------------------- object_values.js:42:1
 
 Cannot cast `Object.values(...)` to `Array<empty>` because in array element: `unknown` [1] is not exactly the same as
 `empty` [2]. [incompatible-type]
@@ -1219,20 +1219,20 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<empty>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   object_values.js:32:1
-   32| Object.values(obj) as Array<empty>; // ERROR
+   object_values.js:42:1
+   42| Object.values(obj) as Array<empty>; // ERROR
        ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_values.js:32:29
-   32| Object.values(obj) as Array<empty>; // ERROR
+   object_values.js:42:29
+   42| Object.values(obj) as Array<empty>; // ERROR
                                    ^^^^^ [2]
-   object_values.js:32:23
-   32| Object.values(obj) as Array<empty>; // ERROR
+   object_values.js:42:23
+   42| Object.values(obj) as Array<empty>; // ERROR
                              ^^^^^^^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:33:1
+Error -------------------------------------------------------------------------------------------- object_values.js:43:1
 
 Cannot cast `Object.values(...)` to `Array<empty>` because in array element: `unknown` [1] is not exactly the same as
 `empty` [2]. [incompatible-type]
@@ -1242,87 +1242,124 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<empty>` [3] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   object_values.js:33:1
-   33| Object.values(instance) as Array<empty>; // ERROR
+   object_values.js:43:1
+   43| Object.values(instance) as Array<empty>; // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   object_values.js:33:34
-   33| Object.values(instance) as Array<empty>; // ERROR
+   object_values.js:43:34
+   43| Object.values(instance) as Array<empty>; // ERROR
                                         ^^^^^ [2]
-   object_values.js:33:28
-   33| Object.values(instance) as Array<empty>; // ERROR
+   object_values.js:43:28
+   43| Object.values(instance) as Array<empty>; // ERROR
                                   ^^^^^^^^^^^^ [3]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:36:8
+Error -------------------------------------------------------------------------------------------- object_values.js:46:8
 
 Cannot call method `values` because `undefined` [1] is not an object. [not-an-object]
 
-   object_values.js:36:8
-   36| Object.values(undefined); // ERROR
+   object_values.js:46:8
+   46| Object.values(undefined); // ERROR
               ^^^^^^
 
 References:
-   object_values.js:36:15
-   36| Object.values(undefined); // ERROR
+   object_values.js:46:15
+   46| Object.values(undefined); // ERROR
                      ^^^^^^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:37:8
+Error -------------------------------------------------------------------------------------------- object_values.js:47:8
 
 Cannot call method `values` because `null` [1] is not an object. [not-an-object]
 
-   object_values.js:37:8
-   37| Object.values(null); // ERROR
+   object_values.js:47:8
+   47| Object.values(null); // ERROR
               ^^^^^^
 
 References:
-   object_values.js:37:15
-   37| Object.values(null); // ERROR
+   object_values.js:47:15
+   47| Object.values(null); // ERROR
                      ^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:38:8
+Error -------------------------------------------------------------------------------------------- object_values.js:48:8
 
 Cannot call method `values` because `number` [1] is not an object. [not-an-object]
 
-   object_values.js:38:8
-   38| Object.values(1); // ERROR
+   object_values.js:48:8
+   48| Object.values(1); // ERROR
               ^^^^^^
 
 References:
-   object_values.js:38:15
-   38| Object.values(1); // ERROR
+   object_values.js:48:15
+   48| Object.values(1); // ERROR
                      ^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:39:8
+Error -------------------------------------------------------------------------------------------- object_values.js:49:8
 
 Cannot call method `values` because `boolean` [1] is not an object. [not-an-object]
 
-   object_values.js:39:8
-   39| Object.values(true); // ERROR
+   object_values.js:49:8
+   49| Object.values(true); // ERROR
               ^^^^^^
 
 References:
-   object_values.js:39:15
-   39| Object.values(true); // ERROR
+   object_values.js:49:15
+   49| Object.values(true); // ERROR
                      ^^^^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- object_values.js:40:8
+Error -------------------------------------------------------------------------------------------- object_values.js:50:8
 
 Cannot call method `values` because array literal [1] is not an object. [not-an-object]
 
-   object_values.js:40:8
-   40| Object.values([1, 2]); // ERROR
+   object_values.js:50:8
+   50| Object.values([1, 2]); // ERROR
               ^^^^^^
 
 References:
-   object_values.js:40:15
-   40| Object.values([1, 2]); // ERROR
+   object_values.js:50:15
+   50| Object.values([1, 2]); // ERROR
                      ^^^^^^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- object_values.js:51:8
+
+Cannot call method `values` because: [incompatible-type]
+ - Either `Array<number>` [1] is not an object.
+ - Or `string` [2] is not an object.
+
+   object_values.js:51:8
+   51| Object.values(invalidIntersection); // ERROR
+              ^^^^^^
+
+References:
+   object_values.js:21:36
+   21| declare const invalidIntersection: Array<number> & string;
+                                          ^^^^^^^^^^^^^ [1]
+   object_values.js:21:52
+   21| declare const invalidIntersection: Array<number> & string;
+                                                          ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- object_values.js:52:15
+
+Cannot call method `values` because in at least one member of `"a" | "b"` [1]: `"a"` [2] is not an object.
+[not-an-object]
+
+   object_values.js:52:15
+   52| Object.values(literalUnion); // ERROR (once)
+                     ^^^^^^^^^^^^
+
+References:
+   object_values.js:23:29
+   23| declare const literalUnion: 'a' | 'b';
+                                   ^^^^^^^^^ [1]
+   object_values.js:23:29
+   23| declare const literalUnion: 'a' | 'b';
+                                   ^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------------- proto.js:3:1
@@ -1398,4 +1435,4 @@ References:
 
 
 
-Found 77 errors
+Found 79 errors

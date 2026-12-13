@@ -1481,7 +1481,6 @@ pub(super) fn handle_placeholder<'cx>(
         UseTInner::HasOwnPropT(..)
             | UseTInner::GetKeysT { .. }
             | UseTInner::GetValuesT(..)
-            | UseTInner::GetDictValuesT(..)
             | UseTInner::ResolveSpreadT(..)
             | UseTInner::SpecializeT(..)
             | UseTInner::ThisSpecializeT(..)
@@ -3350,7 +3349,7 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
         UseTInner::ToStringT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
             use_op_of_use_t_for_recursion_limit(t_out)
         }
-        UseTInner::GetKeysT { use_op, t_out, .. } | UseTInner::GetDictValuesT(_, use_op, t_out) => {
+        UseTInner::GetKeysT { use_op, t_out, .. } => {
             use_op_of_use_t_for_recursion_limit(t_out).or_else(|| Some(use_op.dupe()))
         }
         UseTInner::ResolveUnionT(data) => use_op_of_use_t_for_recursion_limit(&data.upper),
@@ -4249,6 +4248,24 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForObjectAssign,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_object_values<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: UseOp,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForObjectValues(use_op),
         cx,
         env,
         trace,
