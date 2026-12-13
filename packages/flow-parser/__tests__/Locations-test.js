@@ -133,6 +133,13 @@ describe('Locations', () => {
     });
   });
 
+  test('Babel export namespace specifiers start at the star', () => {
+    const source = 'export  * as ns from "m";';
+    expect(parse(source, {babel: true}).program.body[0]).toMatchObject({
+      specifiers: [{type: 'ExportNamespaceSpecifier', start: 8, end: 15}],
+    });
+  });
+
   test('Decorator locations on class properties and methods', () => {
     // Decorators on both properties and methods should have range
     expect(
