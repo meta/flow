@@ -528,6 +528,48 @@ References:
                                                          ^^^^^^ [3]
 
 
+Error --------------------------------------------------------------------------- extends_recursive_intersection.js:8:49
+
+Cannot extend `HasA` [1] with `ExtendsSame` [2] because in property `a`: `string` [3] is incompatible with `number` [4].
+[incompatible-type]
+
+   extends_recursive_intersection.js:8:49
+   8| interface ExtendsSame extends Same<string> { a: string } // Error: `string` is incompatible with `number`
+                                                      ^^^^^^ [3]
+
+References:
+   extends_recursive_intersection.js:5:16
+   5| type Same<X> = HasA & Id<Same<X>>;
+                     ^^^^ [1]
+   extends_recursive_intersection.js:8:1
+   8| interface ExtendsSame extends Same<string> { a: string } // Error: `string` is incompatible with `number`
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   extends_recursive_intersection.js:3:21
+   3| interface HasA { a: number }
+                          ^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------- extends_recursive_intersection.js:9:55
+
+Cannot extend `HasA` [1] with `ExtendsGrowing` [2] because in property `a`: `string` [3] is incompatible with
+`number` [4]. [incompatible-type]
+
+   extends_recursive_intersection.js:9:55
+   9| interface ExtendsGrowing extends Growing<string> { a: string } // Error: `string` is incompatible with `number`
+                                                            ^^^^^^ [3]
+
+References:
+   extends_recursive_intersection.js:6:19
+   6| type Growing<X> = HasA & Id<Growing<X[]>>;
+                        ^^^^ [1]
+   extends_recursive_intersection.js:9:1
+   9| interface ExtendsGrowing extends Growing<string> { a: string } // Error: `string` is incompatible with `number`
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   extends_recursive_intersection.js:3:21
+   3| interface HasA { a: number }
+                          ^^^^^^ [4]
+
+
 Error ------------------------------------------------------------------------------------------------------ fun.js:5:19
 
 Cannot assign function to `f0` because in the return value: `0` [1] is incompatible with `undefined` [2].
@@ -2279,4 +2321,4 @@ References:
 
 
 
-Found 129 errors
+Found 131 errors

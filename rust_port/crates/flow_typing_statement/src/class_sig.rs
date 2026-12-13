@@ -1628,7 +1628,7 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
     self_: &Type,
 ) {
     let reason = x.instance.reason.dupe();
-    // NOTE: SuperT ignores the constructor anyway, so we don't pass it here.
+    // NOTE: The super check ignores the constructor anyway, so we don't pass it here.
     // Call properties are also ignored, so we ignore that result.
     // The this parameter of a class method is irrelvant for class subtyping, since
     // dynamic dispatch enforces that the method is called on the right subclass
@@ -1753,39 +1753,44 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
                 extends: TypeOrTypeDescT::Type(merged_super.dupe()),
             },
         )));
-        cx.add_post_inference_validation_flow(
-            merged_super,
-            UseT::new(UseTInner::SuperT(Box::new(SuperTData {
-                use_op,
-                reason: reason.dupe(),
-                derived_type: DerivedType {
-                    own: own_name_map.dupe(),
-                    proto: proto_name_map.dupe(),
-                    static_: FlowOrdMap::new(),
-                    dicts: x.instance.dicts.clone().into(),
-                    strictness_kind,
-                    reference: reference.dupe(),
-                    instance: derived_t.dupe(),
-                },
-            }))),
-        );
+        let reason = reason.dupe();
+        let derived = DerivedType {
+            own: own_name_map.dupe(),
+            proto: proto_name_map.dupe(),
+            static_: FlowOrdMap::new(),
+            dicts: x.instance.dicts.clone().into(),
+            strictness_kind,
+            reference: reference.dupe(),
+            instance: derived_t.dupe(),
+        };
+        cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
+            flow_js_utils::flow_js_result_to_job_error(FlowJs::check_super_type(
+                cx,
+                use_op.dupe(),
+                &reason,
+                &derived,
+                &merged_super,
+            ))
+        }));
     }
-    cx.add_post_inference_validation_flow(
-        super_,
-        UseT::new(UseTInner::SuperT(Box::new(SuperTData {
-            use_op,
-            reason,
-            derived_type: DerivedType {
-                own: own_name_map,
-                proto: proto_name_map,
-                static_: static_name_map,
-                dicts: x.instance.dicts.clone().into(),
-                strictness_kind,
-                reference,
-                instance: derived_t,
-            },
-        }))),
-    );
+    let derived = DerivedType {
+        own: own_name_map,
+        proto: proto_name_map,
+        static_: static_name_map,
+        dicts: x.instance.dicts.clone().into(),
+        strictness_kind,
+        reference,
+        instance: derived_t,
+    };
+    cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
+        flow_js_utils::flow_js_result_to_job_error(FlowJs::check_super_type(
+            cx,
+            use_op.dupe(),
+            &reason,
+            &derived,
+            &super_,
+        ))
+    }));
 }
 
 // Walk super chain leaf→root collecting both:

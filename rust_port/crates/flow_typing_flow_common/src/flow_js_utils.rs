@@ -788,7 +788,7 @@ fn constructor_base<'cx>(
 // up the base instance. If every such member is a mixin, the first one is not
 // treated as one. A mixin's return becomes part of a base only where Flow can
 // extend it: an instance, or, in TypeScript compatibility mode, an object type,
-// which the override check then accepts (`ObjT ~> SuperT`). A mixin returning
+// which the override check then accepts. A mixin returning
 // anything else is an ordinary member, as when a class extends it alone. A
 // class's construct signature is the constructor it declares.
 //
@@ -1772,7 +1772,6 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
                 ..
             }),
         )
-        | UseTInner::SuperT(..)
         | UseTInner::GetKeysT { .. }
         | UseTInner::HasOwnPropT(..)
         | UseTInner::ConcretizeT(
@@ -1783,7 +1782,13 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
         )
         | UseTInner::ObjRestT(..)
         | UseTInner::SetElemT(..)
-        | UseTInner::GetElemT(..) => true,
+        | UseTInner::GetElemT(..)
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForSuperCheck(_),
+                ..
+            }),
+        ) => true,
         UseTInner::UseT(_, t) => matches!(
             t.deref(),
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
@@ -2178,7 +2183,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
         }
         UseTInner::ObjRestT(..) => UpperKind::IncompatibleObjRestT,
         UseTInner::ArrRestT(..) => UpperKind::IncompatibleArrRestT,
-        UseTInner::SuperT(..) => UpperKind::IncompatibleSuperT,
         UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
             if matches!(
                 use_op.deref(),
@@ -2247,7 +2251,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ReposLowerT { reason, .. } => reason.loc().dupe(),
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),
         UseTInner::ConstructorT(data) => data.reason.loc().dupe(),
-        UseTInner::SuperT(data) => data.reason.loc().dupe(),
         UseTInner::ToStringT { reason, .. } => reason.loc().dupe(),
         UseTInner::SpecializeT(data) => data.reason2.loc().dupe(),
         UseTInner::ThisSpecializeT(reason, _, _) => reason.loc().dupe(),

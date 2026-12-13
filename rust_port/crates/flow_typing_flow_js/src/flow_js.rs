@@ -1768,6 +1768,23 @@ impl FlowJs {
         )
     }
 
+    pub fn check_super_type<'cx>(
+        cx: &mut Context<'cx>,
+        use_op: UseOp,
+        reason: &Reason,
+        derived: &DerivedType,
+        super_t: &Type,
+    ) -> Result<(), FlowJsException> {
+        inheritance_helpers::check_super_type(
+            cx,
+            &FlowJsEnv::entry(),
+            use_op,
+            reason,
+            derived,
+            super_t,
+        )
+    }
+
     pub fn singleton_concrete_type_for_match_arg<'cx>(
         cx: &mut Context<'cx>,
         keep_bounded: bool,

@@ -233,7 +233,6 @@ use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeTData;
-use flow_typing_type::type_::SuperTData;
 use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppTData;
@@ -1510,7 +1509,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         UseTInner::ResolveSpreadT(deref!(ResolveSpreadTData { use_op, .. })) => {
             p(cx, use_t, true, &string_of_use_op(use_op))
         }
-        UseTInner::SuperT(deref!(SuperTData { .. })) => p(cx, use_t, true, ""),
         UseTInner::SetElemT(
             deref!(SetElemTData {
                 key_t: ix,

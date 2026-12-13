@@ -42,7 +42,6 @@ use flow_typing_type::type_::CalleeInstantiation;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ChainAlternative;
 use flow_typing_type::type_::ChainLink;
-use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::ConditionalTData;
@@ -81,7 +80,6 @@ use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::StandaloneCallThisData;
-use flow_typing_type::type_::SuperTData;
 use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppKind;
@@ -4140,39 +4138,34 @@ fn __flow_impl<'cx>(
                 ),
             )?;
         }
-        // consistent override of properties
+        // The override check compares the derived class with each member of an intersection on
+        // its own.
         (
             IntersectionT(_, rep),
-            SuperT(
-                deref!(SuperTData {
-                    use_op,
+            ConcretizeT(
+                deref!(ConcretizeTData {
                     reason,
-                    derived_type: derived,
+                    kind: kind @ ConcretizationKind::ConcretizeForSuperCheck(members),
+                    seen,
+                    collector: _,
                 }),
             ),
         ) => {
-            for t in rep.members_iter() {
-                let u_inner = match use_op.deref() {
-                    VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(
-                        deref!(ClassExtendsCheckData { def_loc, def, .. }),
-                    )) => {
-                        let new_use_op = VirtualUseOp::op(VirtualRootUseOp::ClassExtendsCheck(
-                            Box::new(ClassExtendsCheckData {
-                                def_loc: def_loc.dupe(),
-                                def: def.clone(),
-                                extends_loc: type_util::loc_of_t(t).dupe(),
-                                extends: TypeOrTypeDescT::Type(t.dupe()),
-                            }),
-                        ));
-                        UseT::new(SuperT(Box::new(SuperTData {
-                            use_op: new_use_op,
-                            reason: reason.dupe(),
-                            derived_type: derived.clone(),
-                        })))
-                    }
-                    _ => u.dupe(),
-                };
-                rec_flow(cx, env, trace, (t, &u_inner))?;
+            if let KeptIntersection::New = seen.start_kept_intersection(rep) {
+                let walked = rep.members_iter().try_for_each(|member| {
+                    let member_collector = type_collector::TypeCollector::create();
+                    let member_u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
+                        reason: reason.dupe(),
+                        kind: kind.clone(),
+                        seen: seen.for_members(),
+                        collector: member_collector.dupe(),
+                    })));
+                    rec_flow(cx, env, trace, (member, &member_u))?;
+                    members.add(member.dupe(), member_collector);
+                    Ok::<(), FlowJsException>(())
+                });
+                seen.finish_kept_intersection(rep, walked.is_ok().then(|| l.dupe()));
+                walked?;
             }
         }
         // the keys of an intersection are the keys of all its members; a member, or a
@@ -9554,185 +9547,6 @@ fn __flow_impl<'cx>(
             )?;
         }
 
-        // *********************************************************************
-        // * class A is a base class of class B iff                            *
-        // * properties in B that override properties in A or its base classes *
-        // * have the same signatures                                          *
-        // *********************************************************************
-
-        // The purpose of SuperT is to establish consistency between overriding
-        // properties with overridden properties. As such, the lookups performed
-        // for the inherited properties are non-strict: they are not required to
-        // exist.
-        (
-            DefT(ureason, deref!(InstanceT(inst_t))),
-            SuperT(
-                deref!(SuperTData {
-                    use_op,
-                    reason,
-                    derived_type: derived,
-                }),
-            ),
-        ) if matches!(
-            &inst_t.inst.inst_kind,
-            InstanceKind::ClassKind | InstanceKind::InterfaceKind { .. }
-        ) =>
-        {
-            let st = &inst_t.static_;
-            let DerivedType {
-                own,
-                proto,
-                static_: static_props,
-                dicts,
-                strictness_kind,
-                reference,
-                instance,
-            } = derived;
-            for dict in dicts.iter() {
-                let p = Property::new(PropertyInner::Field(FieldData {
-                    preferred_def_locs: None,
-                    key_loc: None,
-                    type_: dict.value.dupe(),
-                    polarity: dict.dict_polarity,
-                    optional: false,
-                }));
-                check_super(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    reason,
-                    ureason,
-                    reference,
-                    instance,
-                    l,
-                    PropRef::Computed {
-                        reason: reason_of_t(&dict.key).dupe(),
-                        type_: dict.key.dupe(),
-                    },
-                    &p,
-                    *strictness_kind,
-                )?;
-            }
-            for (x, p) in own.iter() {
-                check_super(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    reason,
-                    ureason,
-                    reference,
-                    instance,
-                    l,
-                    super_prop(reason, x),
-                    p,
-                    *strictness_kind,
-                )?;
-            }
-            for (x, p) in proto.iter() {
-                if inherited_method(x) {
-                    check_super(
-                        cx,
-                        env,
-                        trace,
-                        use_op.dupe(),
-                        reason,
-                        ureason,
-                        reference,
-                        instance,
-                        l,
-                        super_prop(reason, x),
-                        p,
-                        *strictness_kind,
-                    )?;
-                }
-            }
-            // TODO: inherited_method logic no longer applies for statics. It used to
-            // when call properties were included in the props, but that is no longer
-            // the case. All that remains is the "constructor" prop, which has no
-            // special meaning on the static object.
-            for (x, p) in static_props.iter() {
-                if inherited_method(x) {
-                    check_super(
-                        cx,
-                        env,
-                        trace,
-                        use_op.dupe(),
-                        reason,
-                        ureason,
-                        reference,
-                        instance,
-                        st,
-                        super_prop(reason, x),
-                        p,
-                        *strictness_kind,
-                    )?;
-                }
-            }
-        }
-        (
-            DefT(ureason, deref!(ObjT(obj))),
-            SuperT(
-                deref!(SuperTData {
-                    use_op,
-                    reason,
-                    derived_type: derived,
-                }),
-            ),
-        ) if obj
-            .strictness_kind
-            .join(derived.strictness_kind)
-            .is_typescript_loose() =>
-        {
-            // TS-mode: an interface may extend a resolved object type
-            // (e.g. `interface X extends Omit<Y, K>`). Run the same
-            // override-consistency check as the InstanceT arm above; ObjT has
-            // no static slot so the static map is dropped.
-            let DerivedType {
-                own,
-                proto,
-                static_: _,
-                dicts: _,
-                strictness_kind,
-                reference,
-                instance,
-            } = derived;
-            for (x, p) in own.iter() {
-                check_super(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    reason,
-                    ureason,
-                    reference,
-                    instance,
-                    l,
-                    super_prop(reason, x),
-                    p,
-                    *strictness_kind,
-                )?;
-            }
-            for (x, p) in proto.iter() {
-                if inherited_method(x) {
-                    check_super(
-                        cx,
-                        env,
-                        trace,
-                        use_op.dupe(),
-                        reason,
-                        ureason,
-                        reference,
-                        instance,
-                        l,
-                        super_prop(reason, x),
-                        p,
-                        *strictness_kind,
-                    )?;
-                }
-            }
-        }
         // Keep opaque types in computed object keys
         (
             _,
@@ -11006,10 +10820,19 @@ fn __flow_impl<'cx>(
                 }
             }
         }
-        // SuperT only involves non-strict lookups
-        (DefT(_, deref!(NullT(_))), SuperT(..)) => {}
-        (ObjProtoT(_), SuperT(..)) => {}
-        (FunProtoT(_), SuperT(..)) => {}
+        // The super check only involves non-strict lookups
+        (
+            DefT(_, deref!(NullT(_))) | ObjProtoT(_) | FunProtoT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSuperCheck(_),
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            collector.add(l.dupe());
+        }
         // ExtendsUseT searches for a nominal superclass. The search terminates with
         // either failure at the root or a structural subtype check.
         // `Function.prototype` stands for the builtin `CallableFunction` and the `Function` it
@@ -11843,6 +11666,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForGetProto
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForValues
+                        | ConcretizationKind::ConcretizeForSuperCheck(_)
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

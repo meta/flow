@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use flow_typing_type::type_::ConcretizeTData;
+
 use super::*;
 
 /// Returns true if flowing `any` into `u` succeeds trivially and can short-circuit.
@@ -29,7 +31,12 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         },
         UseTInner::HasOwnPropT(..)
         | UseTInner::SetPrivatePropT(..)
-        | UseTInner::SuperT(..)
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForSuperCheck(_),
+                ..
+            }),
+        )
         | UseTInner::ConcretizeTypeAppsT(..) => true,
         UseTInner::ArrRestT(..)
         | UseTInner::CallT(..)

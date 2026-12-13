@@ -2624,13 +2624,6 @@ pub struct ReposUseTData {
     pub type_: Type,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct SuperTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub derived_type: DerivedType,
-}
-
 pub enum SpecializeMode<CX: ContextFamily> {
     Expand {
         targs: Option<Rc<[Type]>>,
@@ -3713,7 +3706,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Operations on runtime types
     ConstructorT(Box<ConstructorTData<CX>>),
-    SuperT(Box<SuperTData>),
     ToStringT {
         orig_t: Option<Type>,
         reason: Reason,
@@ -3817,7 +3809,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             },
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::ConstructorT(a) => UseTInner::ConstructorT(a.clone()),
-            UseTInner::SuperT(a) => UseTInner::SuperT(a.clone()),
             UseTInner::ToStringT {
                 orig_t,
                 reason,
@@ -3913,7 +3904,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             ) => a1 == a2 && b1 == b2 && c1 == c2,
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1 == a2,
-            (UseTInner::SuperT(a1), UseTInner::SuperT(a2)) => a1 == a2,
             (
                 UseTInner::ToStringT {
                     orig_t: a1,
@@ -4030,7 +4020,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::ConstructorT(a) => a.hash(state),
-            UseTInner::SuperT(a) => a.hash(state),
             UseTInner::ToStringT {
                 orig_t,
                 reason,
@@ -4137,7 +4126,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ReposLowerT { .. } => 18,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
-                UseTInner::SuperT(..) => 21,
                 UseTInner::ToStringT { .. } => 24,
                 UseTInner::SpecializeT(..) => 25,
                 UseTInner::ThisSpecializeT(..) => 26,
@@ -4206,7 +4194,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             ) => a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2)),
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1.cmp(a2),
-            (UseTInner::SuperT(a1), UseTInner::SuperT(a2)) => a1.cmp(a2),
             (
                 UseTInner::ToStringT {
                     orig_t: a1,
@@ -4336,7 +4323,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::ConstructorT(a) => f.debug_tuple("ConstructorT").field(a).finish(),
-            UseTInner::SuperT(a) => f.debug_tuple("SuperT").field(a).finish(),
             UseTInner::ToStringT {
                 orig_t,
                 reason,
@@ -7513,6 +7499,9 @@ pub enum ConcretizationKind {
     ConcretizeForObjectKeyMirror,
     ConcretizeForMixin,
     ConcretizeForGetProto,
+    /// Keeps each member of an intersection apart, with what it concretizes to, in the given
+    /// collector: the override check compares a derived class with each member on its own.
+    ConcretizeForSuperCheck(type_collector::MemberCollector),
     ConcretizeAll,
 }
 
@@ -10977,6 +10966,59 @@ pub mod type_collector {
             Ok(())
         }
     }
+
+    /// The members of the intersections met while concretizing a type, each with the collector
+    /// of what it concretizes to.
+    #[derive(Debug, Clone, Dupe)]
+    pub struct MemberCollector {
+        members: Rc<RefCell<Vec<(Type, TypeCollector)>>>,
+    }
+
+    impl PartialEq for MemberCollector {
+        fn eq(&self, other: &Self) -> bool {
+            std::ptr::eq(self.members.as_ptr(), other.members.as_ptr())
+        }
+    }
+
+    impl Eq for MemberCollector {}
+
+    impl PartialOrd for MemberCollector {
+        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+
+    impl Ord for MemberCollector {
+        fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+            (self.members.as_ptr() as usize).cmp(&(other.members.as_ptr() as usize))
+        }
+    }
+
+    impl std::hash::Hash for MemberCollector {
+        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+            std::ptr::hash(self.members.as_ptr(), state)
+        }
+    }
+
+    impl MemberCollector {
+        pub fn create() -> Self {
+            MemberCollector {
+                members: Rc::new(RefCell::new(Vec::new())),
+            }
+        }
+
+        pub fn add(&self, member: Type, collector: TypeCollector) {
+            self.members.borrow_mut().push((member, collector));
+        }
+
+        pub fn collect_to_vec(&self) -> Vec<(Type, Vec<Type>)> {
+            self.members
+                .borrow()
+                .iter()
+                .map(|(member, collector)| (member.dupe(), collector.collect_to_vec()))
+                .collect()
+        }
+    }
 }
 
 pub mod concretize_seen {
@@ -13741,6 +13783,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForGetProto => {
                 "ConcretizeT ConcretizeForGetProto".to_string()
             }
+            ConcretizationKind::ConcretizeForSuperCheck(_) => {
+                "ConcretizeT ConcretizeForSuperCheck".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13812,7 +13857,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::SetPrivatePropT(..) => "SetPrivatePropT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
-        UseTInner::SuperT(..) => "SuperT".to_string(),
         UseTInner::TestPropT(..) => "TestPropT".to_string(),
         UseTInner::ThisSpecializeT(..) => "ThisSpecializeT".to_string(),
         UseTInner::ToStringT { .. } => "ToStringT".to_string(),

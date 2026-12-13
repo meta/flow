@@ -128,6 +128,27 @@ References:
                        ^^^^^^^^ [1]
 
 
+Error --------------------------------------------------------------------------------------------- bound_lookup.js:8:43
+
+Cannot extend `WithA` [1] with `ExtendsWithA` [2] because in property `a`: `string` [3] is incompatible with
+`number` [4]. [incompatible-type]
+
+   bound_lookup.js:8:43
+   8| interface ExtendsWithA extends WithA { a: string } // Error: `string` is incompatible with `number` in the bound
+                                                ^^^^^^ [3]
+
+References:
+   bound_lookup.js:8:32
+   8| interface ExtendsWithA extends WithA { a: string } // Error: `string` is incompatible with `number` in the bound
+                                     ^^^^^ [1]
+   bound_lookup.js:8:1
+   8| interface ExtendsWithA extends WithA { a: string } // Error: `string` is incompatible with `number` in the bound
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   bound_lookup.js:6:20
+   6| interface HasA {a: number}
+                         ^^^^^^ [4]
+
+
 Error ------------------------------------------------------------------------------------------------- decltest.js:2:36
 
 Cannot use `T` [1] in an input/output position because `T` [1] is expected to occur only in output positions.
@@ -599,4 +620,4 @@ Cannot assign `null` to `foo2.p` because property `p` is not writable. [cannot-w
 
 
 
-Found 36 errors
+Found 37 errors

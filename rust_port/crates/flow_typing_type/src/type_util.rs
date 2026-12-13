@@ -87,7 +87,6 @@ use crate::type_::SetPrivatePropTData;
 use crate::type_::SetPropertyData;
 use crate::type_::SpecializeTData;
 use crate::type_::StandaloneCallThisData;
-use crate::type_::SuperTData;
 use crate::type_::SwitchRefinementCheckData;
 use crate::type_::TestPropTData;
 use crate::type_::ThisInstanceTData;
@@ -674,17 +673,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     tout: tout.clone(),
                     return_hint: return_hint.clone(),
                     specialized_ctor: specialized_ctor.clone(),
-                })))
-            })
-        }
-        UseTInner::SuperT(data) => {
-            let r = data.reason.dupe();
-            let i = data.derived_type.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::SuperT(Box::new(SuperTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    derived_type: i.clone(),
                 })))
             })
         }

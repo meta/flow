@@ -4236,6 +4236,24 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
     )
 }
 
+pub(super) fn possible_concrete_types_for_super_check<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    members: type_collector::MemberCollector,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForSuperCheck(members),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
 pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

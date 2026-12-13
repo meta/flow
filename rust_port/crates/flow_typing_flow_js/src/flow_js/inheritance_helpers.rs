@@ -12,10 +12,12 @@ use std::rc::Rc;
 use flow_aloc::ALocId;
 use flow_typing_errors::error_message::EConstructSignatureMissingInSubtypingData;
 use flow_typing_errors::error_message::EPropNotFoundInSubtypingData;
+use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::Chain;
+use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::DerivedReference;
 use flow_typing_type::type_::LookupDefaultResult;
@@ -1137,14 +1139,252 @@ fn check_implements_rec<'cx>(
 }
 
 /// The named member `x` of a derived class or interface, to check with `check_super`.
-pub(super) fn super_prop(lreason: &Reason, x: &Name) -> PropRef {
+fn super_prop(lreason: &Reason, x: &Name) -> PropRef {
     let reason_prop = lreason.dupe().replace_desc(None);
     mk_named_prop(reason_prop, false, x.dupe())
 }
 
+/// Checks that the members of the derived class or interface `derived` that override members of
+/// its super type `super_t` have the same signatures. The lookups of the inherited members are
+/// non-strict: they are not required to exist.
+pub(super) fn check_super_type<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    use_op: UseOp,
+    reason: &Reason,
+    derived: &DerivedType,
+    super_t: &Type,
+) -> Result<(), FlowJsException> {
+    match check_against_super_type(cx, env, &use_op, reason, derived, super_t) {
+        Err(FlowJsException::LimitExceeded) => {
+            let rl = reason_of_t(super_t).dupe();
+            let ru = flow_js_utils::primary_reason_of_use_op(&use_op).unwrap_or_else(|| rl.dupe());
+            let loc = pick_recursion_limit_loc(cx, &rl, &ru);
+            add_recursion_limit_error(cx, env, loc, Some(use_op))
+        }
+        result => result,
+    }
+}
+
+fn check_against_super_type<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    use_op: &UseOp,
+    reason: &Reason,
+    derived: &DerivedType,
+    super_t: &Type,
+) -> Result<(), FlowJsException> {
+    let trace = DepthTrace::unit_trace();
+    let members = type_collector::MemberCollector::create();
+    for t in possible_concrete_types_for_super_check(
+        cx,
+        env,
+        Some(trace),
+        reason,
+        super_t,
+        members.dupe(),
+    )? {
+        check_concrete_super(cx, env, trace, use_op.dupe(), reason, derived, &t)?;
+    }
+    for (member, ts) in members.collect_to_vec() {
+        let use_op = match use_op.deref() {
+            VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(
+                deref!(ClassExtendsCheckData { def_loc, def, .. }),
+            )) => VirtualUseOp::op(VirtualRootUseOp::ClassExtendsCheck(Box::new(
+                ClassExtendsCheckData {
+                    def_loc: def_loc.dupe(),
+                    def: def.clone(),
+                    extends_loc: type_util::loc_of_t(&member).dupe(),
+                    extends: TypeOrTypeDescT::Type(member.dupe()),
+                },
+            ))),
+            _ => use_op.dupe(),
+        };
+        for t in ts {
+            check_concrete_super(cx, env, trace, use_op.dupe(), reason, derived, &t)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_concrete_super<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    derived: &DerivedType,
+    l: &Type,
+) -> Result<(), FlowJsException> {
+    let DerivedType {
+        own,
+        proto,
+        static_: static_props,
+        dicts,
+        strictness_kind,
+        reference,
+        instance,
+    } = derived;
+    match l.deref() {
+        TypeInner::DefT(ureason, def_t)
+            if let DefTInner::InstanceT(inst_t) = def_t.deref()
+                && matches!(
+                    &inst_t.inst.inst_kind,
+                    InstanceKind::ClassKind | InstanceKind::InterfaceKind { .. }
+                ) =>
+        {
+            for dict in dicts.iter() {
+                let p = Property::new(PropertyInner::Field(FieldData {
+                    preferred_def_locs: None,
+                    key_loc: None,
+                    type_: dict.value.dupe(),
+                    polarity: dict.dict_polarity,
+                    optional: false,
+                }));
+                check_super(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason,
+                    ureason,
+                    reference,
+                    instance,
+                    l,
+                    PropRef::Computed {
+                        reason: reason_of_t(&dict.key).dupe(),
+                        type_: dict.key.dupe(),
+                    },
+                    &p,
+                    *strictness_kind,
+                )?;
+            }
+            for (x, p) in own.iter() {
+                check_super(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason,
+                    ureason,
+                    reference,
+                    instance,
+                    l,
+                    super_prop(reason, x),
+                    p,
+                    *strictness_kind,
+                )?;
+            }
+            for (x, p) in proto.iter() {
+                if inherited_method(x) {
+                    check_super(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason,
+                        ureason,
+                        reference,
+                        instance,
+                        l,
+                        super_prop(reason, x),
+                        p,
+                        *strictness_kind,
+                    )?;
+                }
+            }
+            // TODO: inherited_method logic no longer applies for statics. It used to
+            // when call properties were included in the props, but that is no longer
+            // the case. All that remains is the "constructor" prop, which has no
+            // special meaning on the static object.
+            for (x, p) in static_props.iter() {
+                if inherited_method(x) {
+                    check_super(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason,
+                        ureason,
+                        reference,
+                        instance,
+                        &inst_t.static_,
+                        super_prop(reason, x),
+                        p,
+                        *strictness_kind,
+                    )?;
+                }
+            }
+        }
+        // TS-mode: an interface may extend a resolved object type
+        // (e.g. `interface X extends Omit<Y, K>`). Run the same
+        // override-consistency check as for an instance; ObjT has
+        // no static slot so the static map is dropped.
+        TypeInner::DefT(ureason, def_t)
+            if let DefTInner::ObjT(obj) = def_t.deref()
+                && obj
+                    .strictness_kind
+                    .join(*strictness_kind)
+                    .is_typescript_loose() =>
+        {
+            for (x, p) in own.iter() {
+                check_super(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason,
+                    ureason,
+                    reference,
+                    instance,
+                    l,
+                    super_prop(reason, x),
+                    p,
+                    *strictness_kind,
+                )?;
+            }
+            for (x, p) in proto.iter() {
+                if inherited_method(x) {
+                    check_super(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason,
+                        ureason,
+                        reference,
+                        instance,
+                        l,
+                        super_prop(reason, x),
+                        p,
+                        *strictness_kind,
+                    )?;
+                }
+            }
+        }
+        TypeInner::DefT(_, def_t) if let DefTInner::NullT(_) = def_t.deref() => {}
+        TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => {}
+        _ => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    IncompatibleUpperData {
+                        loc: reason.loc().dupe(),
+                        kind: UpperKind::IncompatibleSuperT,
+                    },
+                    Some(use_op),
+                ),
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// Checks a derived member, or with a computed `propref` the derived indexer, against what
 /// the super type declares for it.
-pub(super) fn check_super<'cx>(
+fn check_super<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
