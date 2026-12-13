@@ -1854,6 +1854,7 @@ pub fn dict_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             key: key_prime,
             value: value_prime,
             dict_polarity: t.dict_polarity,
+            entry_loc: t.entry_loc.dupe(),
         }
     }
 }

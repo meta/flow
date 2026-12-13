@@ -6560,6 +6560,7 @@ pub struct DictType {
     pub key: Type,
     pub value: Type,
     pub dict_polarity: Polarity,
+    pub entry_loc: Option<ALoc>,
 }
 
 /// key_loc refer to the location of the identifier, if one exists,

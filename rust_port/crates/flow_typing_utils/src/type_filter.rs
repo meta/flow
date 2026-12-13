@@ -1364,6 +1364,7 @@ pub fn object_<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
                     value: mixed_t::make(r.dupe().replace_desc_new(None)),
                     dict_name: None,
                     dict_polarity: Polarity::Positive,
+                    entry_loc: None,
                 };
                 let proto = Type::new(TypeInner::ObjProtoT(reason.dupe()));
                 let obj = obj_type::mk_with_proto(

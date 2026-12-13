@@ -836,7 +836,9 @@ fn unify_dicts<'cx>(
                     upper: ureason.dupe(),
                     lower_t,
                     upper_t,
-                    lower_prop_loc: None,
+                    lower_prop_loc: subtyping_kit::lower_prop_loc_for_dict_pair_compat(
+                        false, ld, ud,
+                    ),
                 })),
                 use_op.dupe(),
             ),

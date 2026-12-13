@@ -2412,6 +2412,7 @@ fn visit_mixed<'cx>(
                     key: flow_typing_type::type_::str_module_t::make(reason.dupe()),
                     value: flow_typing_type::type_::mixed_t::make(reason.dupe()),
                     dict_polarity: flow_common::polarity::Polarity::Positive,
+                    entry_loc: None,
                 },
             ),
             react_dro: None,

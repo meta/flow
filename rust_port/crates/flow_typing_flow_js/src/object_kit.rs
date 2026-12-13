@@ -547,6 +547,7 @@ pub fn slice_of_keys(
             key,
             value: mixed.dupe(),
             dict_polarity: Polarity::Neutral,
+            entry_loc: None,
         })
         .collect();
     let obj_kind = obj_type::obj_kind_from_dicts(dicts, ObjKind::Exact);
@@ -1567,6 +1568,7 @@ pub(super) fn run_with_env<'cx>(
                                 ),
                             )),
                             dict_polarity: prop_polarity,
+                            entry_loc: None,
                         }],
                         (ds1, ds2) => {
                             let merge_one = |cx: &mut Context<'cx>,
@@ -1595,6 +1597,7 @@ pub(super) fn run_with_env<'cx>(
                                     key: d.key.dupe(),
                                     value: type_util::union_of_ts(reason.dupe(), vals, None),
                                     dict_polarity: prop_polarity,
+                                    entry_loc: None,
                                 }
                             };
                             let mut merged: Vec<DictType> = ds1
@@ -1675,6 +1678,7 @@ pub(super) fn run_with_env<'cx>(
                             key: d.key.dupe(),
                             value: d.value.dupe(),
                             dict_polarity: prop_polarity,
+                            entry_loc: d.entry_loc.dupe(),
                         })
                         .collect();
                     let obj_kind = obj_type::obj_kind_from_dicts(

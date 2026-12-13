@@ -1561,6 +1561,7 @@ pub mod special_cased_functions {
                         key: type_::str_module_t::make(mixed_reason.dupe()),
                         value: l.dupe(),
                         dict_polarity: Polarity::Neutral,
+                        entry_loc: None,
                     };
                     let proto = Type::new(TypeInner::ObjProtoT(mixed_reason.dupe()));
                     let o = flow_typing_flow_common::obj_type::mk_with_proto(

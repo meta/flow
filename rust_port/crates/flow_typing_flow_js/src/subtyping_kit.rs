@@ -166,13 +166,9 @@ use crate::speculation_kit;
 use crate::template_literal_type;
 use crate::type_inference_hooks_js;
 
-/// Return the lower property's key location for `PropertyCompatibility` when the property's read
-/// location identifies the offending lower property (covariant-only checks and neutral-to-neutral
-/// field checks). Write-only and `GetSet` write checks return `None` so getter/write-only
-/// locations are not misattributed.
-pub(crate) fn lower_prop_loc_for_compat(
+fn lower_prop_loc_for_compat_loc(
     lit: bool,
-    lp: &Property,
+    read_loc: impl FnOnce() -> Option<ALoc>,
     lp_type: &PropertyType,
     up_type: &PropertyType,
 ) -> Option<ALoc> {
@@ -192,7 +188,53 @@ pub(crate) fn lower_prop_loc_for_compat(
                 },
             )
         );
-    uses_read_loc.then(|| property::read_loc(lp)).flatten()
+    uses_read_loc.then(read_loc).flatten()
+}
+
+/// Return the lower property's key location for `PropertyCompatibility` when the property's read
+/// location identifies the offending lower property (covariant-only checks and neutral-to-neutral
+/// field checks). Write-only and `GetSet` write checks return `None` so getter/write-only
+/// locations are not misattributed.
+pub(crate) fn lower_prop_loc_for_compat(
+    lit: bool,
+    lp: &Property,
+    lp_type: &PropertyType,
+    up_type: &PropertyType,
+) -> Option<ALoc> {
+    lower_prop_loc_for_compat_loc(lit, || property::read_loc(lp), lp_type, up_type)
+}
+
+pub(crate) fn lower_prop_loc_for_dict_compat(
+    lit: bool,
+    dict: &DictType,
+    up_type: &PropertyType,
+) -> Option<ALoc> {
+    let entry_loc = dict.entry_loc.as_ref()?;
+    let lp_type = PropertyType::OrdinaryField {
+        type_: dict.value.dupe(),
+        polarity: dict.dict_polarity,
+        optional: false,
+    };
+    lower_prop_loc_for_compat_loc(lit, || Some(entry_loc.dupe()), &lp_type, up_type)
+}
+
+pub(crate) fn lower_prop_loc_for_dict_pair_compat(
+    lit: bool,
+    ld: &DictType,
+    ud: &DictType,
+) -> Option<ALoc> {
+    let entry_loc = ld.entry_loc.as_ref()?;
+    let lp_type = PropertyType::OrdinaryField {
+        type_: ld.value.dupe(),
+        polarity: ld.dict_polarity,
+        optional: false,
+    };
+    let up_type = PropertyType::OrdinaryField {
+        type_: ud.value.dupe(),
+        polarity: ud.dict_polarity,
+        optional: false,
+    };
+    lower_prop_loc_for_compat_loc(lit, || Some(entry_loc.dupe()), &lp_type, &up_type)
 }
 
 /// Whether `keyof o1` and `keyof o2` are the same keys, which needs no enumerating them: `o1`
@@ -2227,6 +2269,7 @@ impl DictsSubtypingContext<'_> {
 
         let check_prop_against_ud = |cx: &mut Context<'cx>,
                                      lp_type: &PropertyType,
+                                     lower_prop_loc: Option<ALoc>,
                                      ud: &DictType|
          -> Result<(), FlowJsException> {
             let use_op_v = VirtualUseOp::frame(
@@ -2236,7 +2279,7 @@ impl DictsSubtypingContext<'_> {
                     upper: ureason.dupe(),
                     lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                     upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    lower_prop_loc: None,
+                    lower_prop_loc,
                 })),
                 use_op.dupe(),
             );
@@ -2288,7 +2331,8 @@ impl DictsSubtypingContext<'_> {
                     polarity: ld.dict_polarity,
                     optional: false,
                 };
-                check_prop_against_ud(cx, &lp_type, ud)
+                let lower_prop_loc = lower_prop_loc_for_dict_pair_compat(lit, ld, ud);
+                check_prop_against_ud(cx, &lp_type, lower_prop_loc, ud)
             };
 
         if let ([ld], [ud]) = (ldicts, udicts) {
@@ -2438,7 +2482,7 @@ impl DictsSubtypingContext<'_> {
                         |t| t,
                     );
                     let lp_type = property::property_type(&combined_prop);
-                    check_prop_against_ud(cx, &lp_type, ud)?;
+                    check_prop_against_ud(cx, &lp_type, None, ud)?;
                 }
                 for ld in unshadowed_sub_dicts.into_iter().chain(unshadowed_partial) {
                     check_value(cx, ld, ud)?;
@@ -2982,6 +3026,7 @@ fn flow_obj_to_obj<'cx>(
                     let subtype_prop_against_upper =
                         |cx: &mut Context<'cx>,
                          lp_for_idx: &PropertyType,
+                         lower_prop_loc: Option<ALoc>,
                          polarity_mismatch_errs: &mut PolMismatchErrs|
                          -> Result<(), FlowJsException> {
                             if lit {
@@ -2994,7 +3039,7 @@ fn flow_obj_to_obj<'cx>(
                                         env,
                                         trace,
                                         &lt,
-                                        &UseT::new(UseT(mk_use_op(), ut)),
+                                        &UseT::new(UseT(mk_use_op_with_loc(lower_prop_loc), ut)),
                                     )?;
                                 }
                             } else {
@@ -3006,7 +3051,7 @@ fn flow_obj_to_obj<'cx>(
                                     cx,
                                     env,
                                     Some(trace),
-                                    mk_use_op(),
+                                    mk_use_op_with_loc(lower_prop_loc),
                                     None,
                                     Some((&l_t, &u_t)),
                                     strictness_kind,
@@ -3029,7 +3074,14 @@ fn flow_obj_to_obj<'cx>(
                                 polarity: dict.dict_polarity,
                                 optional: false,
                             };
-                            subtype_prop_against_upper(cx, &lp_for_idx, polarity_mismatch_errs)
+                            let lower_prop_loc =
+                                lower_prop_loc_for_dict_compat(lit, dict, &up_for_idx);
+                            subtype_prop_against_upper(
+                                cx,
+                                &lp_for_idx,
+                                lower_prop_loc,
+                                polarity_mismatch_errs,
+                            )
                         };
                     let key_type = flow_js_utils::type_of_key_name_with_env(
                         env,
@@ -3123,6 +3175,7 @@ fn flow_obj_to_obj<'cx>(
                                 subtype_prop_against_upper(
                                     cx,
                                     &lp_for_idx,
+                                    None,
                                     &mut polarity_mismatch_errs,
                                 )?;
                             }

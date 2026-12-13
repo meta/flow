@@ -526,11 +526,11 @@ pub mod object_expression_acc {
                             .cloned();
                         match existing_dict {
                             None => {
-                                let value = {
+                                let (value, entry_loc) = {
                                     let LazyHintT(has_hint, lazy_hint) =
-                                        flow_typing_utils::type_env::get_hint(cx, value_loc);
+                                        flow_typing_utils::type_env::get_hint(cx, value_loc.dupe());
                                     if !has_hint {
-                                        value
+                                        (value, Some(value_loc))
                                     } else {
                                         let reason = reason_of_t(&key).dupe();
                                         if let HintEvalResult::HintAvailable(t, _) =
@@ -545,9 +545,9 @@ pub mod object_expression_acc {
                                             // If a hint on this key exists and is a supertype of the value
                                             // type of the first computed element, then use that as target
                                             // for all subsequent computed elements.
-                                            t
+                                            (t, Some(key_loc))
                                         } else {
-                                            value
+                                            (value, Some(value_loc))
                                         }
                                     }
                                 };
@@ -557,6 +557,7 @@ pub mod object_expression_acc {
                                         key,
                                         value,
                                         dict_polarity: Polarity::Neutral,
+                                        entry_loc,
                                     }),
                                     ..self
                                 })
@@ -566,6 +567,7 @@ pub mod object_expression_acc {
                                 key: ref existing_key,
                                 value: ref existing_value,
                                 dict_polarity,
+                                ref entry_loc,
                             }) => {
                                 let use_op =
                                     UseOp::op(type_::RootUseOp::ObjectAddComputedProperty {
@@ -612,12 +614,14 @@ pub mod object_expression_acc {
                                         )?;
                                         let dict_name = dict_name.clone();
                                         let existing_value = existing_value.dupe();
+                                        let entry_loc = entry_loc.dupe();
                                         return Ok(Self {
                                             computed_props: Some(DictType {
                                                 dict_name,
                                                 key: widened_key,
                                                 value: existing_value,
                                                 dict_polarity,
+                                                entry_loc,
                                             }),
                                             ..self
                                         });
@@ -649,6 +653,7 @@ pub mod object_expression_acc {
                                         key: existing_key.dupe(),
                                         value: existing_value.dupe(),
                                         dict_polarity,
+                                        entry_loc: entry_loc.dupe(),
                                     }),
                                     ..self
                                 })

@@ -570,6 +570,11 @@ pub fn object_slice<'cx>(
             key: dict.key.dupe(),
             value: read_dict(r, dict),
             dict_polarity: dict_polarity_override.unwrap_or(dict.dict_polarity),
+            entry_loc: if Polarity::compat(dict.dict_polarity, Polarity::Positive) {
+                dict.entry_loc.dupe()
+            } else {
+                None
+            },
         },
         flags.obj_kind.clone(),
     );
@@ -1227,10 +1232,16 @@ pub fn spread_mk_object<'cx>(
         }
     };
     let as_const = sealed == object::spread::SealType::AsConst;
+    let is_annot_target = matches!(target, object::spread::Target::Annot { .. });
     let obj_kind = match &flags.obj_kind {
         ObjKind::Indexed(_) => obj_type::map_dicts(
             |d| DictType {
                 dict_polarity: Polarity::apply_const(as_const, d.dict_polarity),
+                entry_loc: if is_annot_target {
+                    None
+                } else {
+                    d.entry_loc.dupe()
+                },
                 ..d.dupe()
             },
             flags.obj_kind.clone(),
@@ -1787,7 +1798,13 @@ pub fn object_rest_with_env<'cx, A>(
         }
         let dicts: Vec<DictType> = match (dicts1, dicts2) {
             ([], _) => vec![],
-            (ds1, []) => ds1.to_vec(),
+            (ds1, []) => ds1
+                .iter()
+                .map(|d| DictType {
+                    entry_loc: None,
+                    ..d.dupe()
+                })
+                .collect(),
             (ds1, ds2) => {
                 let mut out = Vec::with_capacity(ds1.len());
                 for (d1_idx, d1) in ds1.iter().enumerate() {
@@ -1806,9 +1823,13 @@ pub fn object_rest_with_env<'cx, A>(
                             key: d1.key.dupe(),
                             value: type_util::slot_value_t(&d1.value, true),
                             dict_polarity: Polarity::Neutral,
+                            entry_loc: None,
                         });
                     } else {
-                        out.push(d1.dupe());
+                        out.push(DictType {
+                            entry_loc: None,
+                            ..d1.dupe()
+                        });
                     }
                 }
                 out
@@ -1975,7 +1996,13 @@ pub fn object_make_exact<'cx>(
                 let flags = Flags {
                     obj_kind: match &flags.obj_kind {
                         ObjKind::Inexact => ObjKind::Exact,
-                        k => k.clone(),
+                        k => obj_type::map_dicts(
+                            |d| DictType {
+                                entry_loc: None,
+                                ..d.dupe()
+                            },
+                            k.clone(),
+                        ),
                     },
                     react_dro: flags.react_dro.clone(),
                 };
@@ -2140,6 +2167,16 @@ pub fn object_update_optionality<'cx>(
                 (k.dupe(), new_p)
             })
             .collect();
+        let flags = Flags {
+            obj_kind: obj_type::map_dicts(
+                |d| DictType {
+                    entry_loc: None,
+                    ..d.dupe()
+                },
+                flags.obj_kind.clone(),
+            ),
+            react_dro: flags.react_dro.clone(),
+        };
         let call = None;
         let id = cx.generate_property_map(props_map);
         let proto = Type::new(TypeInner::ObjProtoT(reason.dupe()));
@@ -2154,7 +2191,7 @@ pub fn object_update_optionality<'cx>(
             true,
             interface.clone(),
             op_kind,
-            flags,
+            &flags,
             call,
             id,
             proto,
@@ -2383,7 +2420,13 @@ fn intersect_slice_contents<'cx>(
     }
     let dicts: Vec<DictType> = match (dicts1, dicts2) {
         ([], []) => vec![],
-        (ds, []) | ([], ds) => ds.to_vec(),
+        (ds, []) | ([], ds) => ds
+            .iter()
+            .map(|d| DictType {
+                entry_loc: None,
+                ..d.dupe()
+            })
+            .collect(),
         (ds1, ds2) => {
             // When `policy.indexer_types_other_props()` is true (object intersection /
             // normalization), only key domains covered by both sides survive; when false
@@ -2408,6 +2451,7 @@ fn intersect_slice_contents<'cx>(
                     key,
                     value,
                     dict_polarity: policy.dict_polarity(pol),
+                    entry_loc: None,
                 })
             };
             let mut merged = Vec::with_capacity(ds1.len() + ds2.len());
@@ -2496,6 +2540,7 @@ fn intersect_slice_contents<'cx>(
                     key: policy.intersect(cx, k1, k2),
                     value: policy.intersect(cx, v1, v2),
                     dict_polarity: policy.dict_polarity(intersect_polarity(p1, p2)),
+                    entry_loc: None,
                 });
             }
             merged
@@ -3196,6 +3241,7 @@ fn resolve_with_env<'cx, A>(
                                 key: str_module_t::make(r.dupe()),
                                 value: t.dupe(),
                                 dict_polarity: Polarity::Positive,
+                                entry_loc: None,
                             }),
                             react_dro: None,
                         };
@@ -4244,6 +4290,7 @@ pub(crate) fn merge_mapped_indexer_entries<'cx>(
                     key,
                     value,
                     dict_polarity,
+                    entry_loc: None,
                 },
                 non_identity,
             ));
@@ -4297,6 +4344,7 @@ pub(crate) fn merge_mapped_indexer_entries<'cx>(
                 key,
                 value,
                 dict_polarity: uncovered_pol.unwrap_or(Polarity::Neutral),
+                entry_loc: None,
             },
             uncovered_ni,
         ));
@@ -4619,6 +4667,7 @@ pub fn map_object<'cx>(
                         key: dict_key,
                         value: mk_dict_value_type(cx, dict_t.key.dupe())?,
                         dict_polarity: mk_variance(variance, dict_t.dict_polarity),
+                        entry_loc: None,
                         ..dict_t.dupe()
                     };
                     ObjKind::indexed(dict_t_prime)
@@ -4632,6 +4681,7 @@ pub fn map_object<'cx>(
                             key: x.dupe(),
                             value: mk_dict_value_type(cx, x.dupe())?,
                             dict_polarity: mk_variance(variance, src_pol),
+                            entry_loc: None,
                         });
                     }
                     obj_type::obj_kind_from_dicts(out, ObjKind::Exact)
@@ -4644,6 +4694,7 @@ pub fn map_object<'cx>(
                     key,
                     value: any_t::why(AnySource::AnyError(None), reason.dupe()),
                     dict_polarity: Polarity::Neutral,
+                    entry_loc: None,
                 };
                 ObjKind::indexed(dict)
             }
@@ -4653,6 +4704,7 @@ pub fn map_object<'cx>(
                     out.push(DictType {
                         value: mk_dict_value_type(cx, dict_t.key.dupe())?,
                         dict_polarity: mk_variance(variance, dict_t.dict_polarity),
+                        entry_loc: None,
                         ..dict_t.dupe()
                     });
                 }
@@ -4721,6 +4773,7 @@ pub fn map_object<'cx>(
                                 key: new_key.dupe(),
                                 value,
                                 dict_polarity: mk_variance(variance, dict_t.dict_polarity),
+                                entry_loc: None,
                             },
                             non_identity,
                         );
@@ -4753,6 +4806,7 @@ pub fn map_object<'cx>(
                             key: new_key.dupe(),
                             value,
                             dict_polarity: mk_variance(variance, src_pol),
+                            entry_loc: None,
                         },
                         non_identity,
                     );
@@ -4766,6 +4820,7 @@ pub fn map_object<'cx>(
                             key,
                             value,
                             dict_polarity,
+                            entry_loc: None,
                         },
                         true,
                     );
@@ -4801,6 +4856,7 @@ pub fn map_object<'cx>(
                                     None,
                                 ),
                                 dict_polarity: meet_polarity(prev.dict_polarity, cur.dict_polarity),
+                                entry_loc: None,
                             };
                             cur_ni |= prev_ni;
                             i = 0;
@@ -4897,6 +4953,7 @@ pub fn map_object<'cx>(
                         key: k.dupe(),
                         value: combined_value(),
                         dict_polarity: combined_polarity,
+                        entry_loc: None,
                     }),
                     _ => {
                         let key = type_util::union_of_ts(reason.dupe(), all_idx_keys.clone(), None);
@@ -4905,6 +4962,7 @@ pub fn map_object<'cx>(
                             key,
                             value: combined_value(),
                             dict_polarity: combined_polarity,
+                            entry_loc: None,
                         })
                     }
                 }

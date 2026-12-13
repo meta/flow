@@ -248,6 +248,7 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
                                     ),
                                     value: merge_type(cx, (v1.dupe(), v2.dupe())),
                                     dict_polarity: Polarity::Positive,
+                                    entry_loc: None,
                                 }))
                             }
                             _ => {
@@ -285,6 +286,7 @@ fn merge_type<'cx>(cx: &mut Context<'cx>, pair: (Type, Type)) -> Type {
                                                     (d1.value.dupe(), d2.value.dupe()),
                                                 ),
                                                 dict_polarity: Polarity::Positive,
+                                                entry_loc: None,
                                             });
                                         }
                                         Some(_) => {

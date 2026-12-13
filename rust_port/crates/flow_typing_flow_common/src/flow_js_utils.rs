@@ -4052,6 +4052,7 @@ pub fn obj_key_mirror<'cx>(
             key: dict.key.dupe(),
             value: dict.key.dupe(),
             dict_polarity: dict.dict_polarity,
+            entry_loc: None,
         },
         o.flags.obj_kind.clone(),
     );
@@ -6102,6 +6103,7 @@ pub mod import_module_ns_t_kit {
                 value: Type::new(TypeInner::AnyT(reason.dupe(), AnySource::Untyped)),
                 dict_name: None,
                 dict_polarity: Polarity::Neutral,
+                entry_loc: None,
             })
         } else if is_common_interface_module {
             ObjKind::Inexact
@@ -9228,13 +9230,7 @@ pub mod get_prop_t_kit {
         union_void: impl Fn(Type) -> Type,
     ) -> Property {
         if let [dict] = dicts {
-            return Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
-                key_loc: None,
-                type_: union_void(dict.value.dupe()),
-                polarity: dict.dict_polarity,
-                optional: false,
-            }));
+            return single_dict_prop(dict, union_void);
         }
         let readable_values: Vec<Type> = dicts
             .iter()
@@ -9337,13 +9333,7 @@ pub mod get_prop_t_kit {
         union_void: impl Fn(Type) -> Type,
     ) -> Property {
         if let [dict] = dicts {
-            return Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
-                key_loc: None,
-                type_: union_void(dict.value.dupe()),
-                polarity: dict.dict_polarity,
-                optional: false,
-            }));
+            return single_dict_prop(dict, union_void);
         }
         let readable_values: Vec<Type> = dicts
             .iter()
@@ -9502,7 +9492,7 @@ pub mod get_prop_t_kit {
     fn single_dict_prop(dict: &DictType, transform_value: impl FnOnce(Type) -> Type) -> Property {
         Property::new(PropertyInner::Field(FieldData {
             preferred_def_locs: None,
-            key_loc: None,
+            key_loc: dict.entry_loc.dupe(),
             type_: transform_value(dict.value.dupe()),
             polarity: dict.dict_polarity,
             optional: false,

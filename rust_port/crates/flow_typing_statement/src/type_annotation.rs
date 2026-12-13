@@ -5683,6 +5683,7 @@ fn convert_object<'a>(
                                 key: key_t,
                                 value: type_util::slot_value_t(&value_t, indexer.optional),
                                 dict_polarity,
+                                entry_loc: None,
                             };
                             acc.add_dict(d);
                         }
@@ -7419,6 +7420,7 @@ fn convert_indexer_internal(
             key: k,
             value: type_util::slot_value_t(&v, indexer.optional),
             dict_polarity: p,
+            entry_loc: None,
         });
     Ok((dict, indexer_ast))
 }
@@ -7782,6 +7784,7 @@ fn add_interface_properties<'a>(
                                 key: key_t,
                                 value: type_util::slot_value_t(&value_t, idx.optional),
                                 dict_polarity: prop_polarity,
+                                entry_loc: None,
                             };
                             if !idx.static_
                                 && let Some(id_loc) = &record_for_interface

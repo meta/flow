@@ -4557,6 +4557,7 @@ fn merge_dict_opt<'cx>(
         dict_polarity: polarity,
         key,
         value,
+        entry_loc: None,
     })
 }
 

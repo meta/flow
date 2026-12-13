@@ -897,6 +897,7 @@ fn check_polarity_dict<'cx>(
         key,
         value,
         dict_polarity,
+        entry_loc: _,
     } = d;
     check_polarity_impl(cx, env, trace, seen, tparams, Polarity::Neutral, key)?;
     check_polarity_impl(

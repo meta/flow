@@ -2747,7 +2747,9 @@ where
                                 )
                             }
                             VirtualUseOpInner::Frame(
-                                VirtualFrameUseOp::PropertyCompatibility(..),
+                                VirtualFrameUseOp::PropertyCompatibility(
+                                    deref!(PropertyCompatibilityData { prop, .. }),
+                                ),
                                 _,
                             ) => {
                                 let (all_frames, mut explanations) = frames;
@@ -2762,7 +2764,7 @@ where
                                     loop_to_form_access_chain,
                                     opt_incompatibility_pair,
                                     speculation,
-                                    allow_lower_prop_loc,
+                                    allow_lower_prop_loc && prop.is_some(),
                                 )
                             }
                             _ => loop_impl(
@@ -3362,12 +3364,19 @@ where
                                 lower,
                                 upper,
                                 lower_t,
+                                lower_prop_loc,
                                 ..
                             }),
                         ) => {
                             let frame_loc = loc_of_aloc(&lower.loc);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
+                            } else if allow_lower_prop_loc
+                                && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
+                                && frame_loc.contains(&ploc)
+                                && loc_of_aloc(lower.def_loc()).contains(&ploc)
+                            {
+                                ploc
                             } else {
                                 frame_loc
                             };
