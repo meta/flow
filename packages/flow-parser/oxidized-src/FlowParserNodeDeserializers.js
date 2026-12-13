@@ -430,6 +430,7 @@ module.exports = [
       const value = this.deserializeNodeList();
       if (value.length > 0) node['attributes'] = value;
     }
+    node.phase = this.deserializeString();
     return node;
   },
 
@@ -460,6 +461,7 @@ module.exports = [
       const value = this.deserializeNodeList();
       if (value.length > 0) node['attributes'] = value;
     }
+    node.phase = this.deserializeString();
     return node;
   },
 
@@ -3076,6 +3078,10 @@ module.exports = [
       const value = this.deserializeNodeList();
       if (value.length > 0) node['attributes'] = value;
     }
+    {
+      const value = this.deserializeString();
+      if (value != null) node['phase'] = value;
+    }
     return node;
   },
 
@@ -3205,6 +3211,10 @@ module.exports = [
     {
       const value = this.deserializeNodeList();
       if (value.length > 0) node['attributes'] = value;
+    }
+    {
+      const value = this.deserializeString();
+      if (value != null) node['phase'] = value;
     }
     return node;
   },

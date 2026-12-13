@@ -1,0 +1,1 @@
+export defer function f() {}

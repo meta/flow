@@ -17362,6 +17362,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
                 specifiers,
                 declaration,
                 attributes: _,
+                phase: _,
                 comments,
             } = inner.as_ref();
             if let Some(stmt) = declaration {

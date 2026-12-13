@@ -1,0 +1,78 @@
+{
+  "body": [
+    {
+      "exportKind": "value",
+      "exported": null,
+      "loc": {
+        "end": {
+          "column": 29,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "phase": "defer",
+      "range": [
+        0,
+        29
+      ],
+      "source": {
+        "loc": {
+          "end": {
+            "column": 28,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 20,
+            "line": 1
+          }
+        },
+        "range": [
+          20,
+          28
+        ],
+        "raw": "\"module\"",
+        "type": "Literal",
+        "value": "module"
+      },
+      "type": "ExportAllDeclaration"
+    }
+  ],
+  "comments": [],
+  "errors": [
+    {
+      "loc": {
+        "end": {
+          "column": 14,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 13,
+          "line": 1
+        }
+      },
+      "message": "Only `export defer { x } from \"module\"` and `export defer * as ns from \"module\"` are valid"
+    }
+  ],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 2
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    30
+  ],
+  "type": "Program"
+}

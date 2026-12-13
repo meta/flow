@@ -2883,6 +2883,7 @@ fn export_declaration_statement(
                 source: None,
                 attributes: None,
                 export_kind: statement::ExportKind::ExportValue,
+                phase: None,
                 comments,
             }),
         },
@@ -2900,6 +2901,15 @@ fn export_declaration(
         let leading = peek::comments(env);
         let start_loc = peek::loc(env).dupe();
         expect::token(env, TokenKind::TExport)?;
+        // `defer` is only a keyword before the clause it modifies, `{...}` or `*`.
+        let phase = if matches!(peek::token(env), TokenKind::TIdentifier { raw, .. } if raw == "defer")
+            && peek::token_after_current_is_lcurly_or_mult(env)
+        {
+            eat::token(env)?;
+            Some(statement::ImportPhase::Defer)
+        } else {
+            None
+        };
         let parse_enum = env.parse_options().enums;
         let in_ambient_context = env.in_ambient_context();
         let is_d_ts = env.is_d_ts();
@@ -3257,6 +3267,7 @@ fn export_declaration(
                             source: None,
                             attributes: None,
                             export_kind: statement::ExportKind::ExportType,
+                            phase: None,
                             comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
                         }),
                     })
@@ -3287,6 +3298,7 @@ fn export_declaration(
                             source: None,
                             attributes: None,
                             export_kind: statement::ExportKind::ExportType,
+                            phase: None,
                             comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
                         }),
                     })
@@ -3320,6 +3332,7 @@ fn export_declaration(
                         source: None,
                         attributes: None,
                         export_kind: statement::ExportKind::ExportValue,
+                        phase: None,
                         comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
                     }),
                 })
@@ -3413,7 +3426,12 @@ fn export_declaration(
                         eat::token(env)?;
                         Some(crate::parser_common::identifier_name(env)?)
                     }
-                    _ => None,
+                    _ => {
+                        if phase.is_some() {
+                            env.error_at(loc.dupe(), ParseError::ExportDeferStarWithoutAs)?;
+                        }
+                        None
+                    }
                 };
                 let specifiers = Some(
                     statement::export_named_declaration::Specifier::ExportBatchSpecifier(
@@ -3434,6 +3452,7 @@ fn export_declaration(
                         source: Some(source),
                         attributes,
                         export_kind: statement::ExportKind::ExportValue,
+                        phase,
                         comments: ast_utils::mk_comments_opt(
                             Some(leading.into()),
                             Some(trailing.into()),
@@ -3487,6 +3506,7 @@ fn export_declaration(
                                         source,
                                         attributes,
                                         export_kind: statement::ExportKind::ExportType,
+                                        phase: None,
                                         comments: ast_utils::mk_comments_opt(Some(leading.into()), Some(trailing.into())),
                                     }),
                                 })
@@ -3506,6 +3526,7 @@ fn export_declaration(
                                         source: Some(source),
                                         attributes,
                                         export_kind: statement::ExportKind::ExportType,
+                                        phase: None,
                                         comments: ast_utils::mk_comments_opt(Some(leading.into()), Some(trailing.into())),
                                     }),
                                 })
@@ -3520,6 +3541,7 @@ fn export_declaration(
                                         source: None,
                                         attributes: None,
                                         export_kind: statement::ExportKind::ExportType,
+                                        phase: None,
                                         comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
                                     }),
                                 })
@@ -3540,6 +3562,7 @@ fn export_declaration(
                                         source: None,
                                         attributes: None,
                                         export_kind: statement::ExportKind::ExportType,
+                                        phase: None,
                                         comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
                                     }),
                                 })
@@ -3573,6 +3596,7 @@ fn export_declaration(
                                 source: None,
                                 attributes: None,
                                 export_kind: statement::ExportKind::ExportValue,
+                                phase: None,
                                 comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
                             }),
                         })
@@ -3593,7 +3617,10 @@ fn export_declaration(
                             let mut specifiers = export_specifiers(env)?;
                             expect::token(env, TokenKind::TRcurly)?;
                             let (source, attributes, trailing, specifiers) = match peek::token(env) {
-                                TokenKind::TIdentifier { raw, .. } if raw == "from" => {
+                                // `export defer {...}` is always a re-export.
+                                t if phase.is_some()
+                                    || matches!(t, TokenKind::TIdentifier { raw, .. } if raw == "from") =>
+                                {
                                     let mut source = export_source(env)?;
                                     let attributes = import_attributes(env)?;
                                     let trailing = semicolon_and_trailing(env, &mut source)?;
@@ -3619,6 +3646,7 @@ fn export_declaration(
                                     source,
                                     attributes,
                                     export_kind,
+                                    phase,
                                     comments: ast_utils::mk_comments_opt(Some(leading.into()), Some(trailing.into())),
                                 }),
                             })

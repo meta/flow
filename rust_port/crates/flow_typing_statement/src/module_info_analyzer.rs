@@ -881,6 +881,7 @@ fn visit_toplevel_statement<'a>(
                 source,
                 attributes: _,
                 export_kind,
+                phase: _,
                 comments: _,
             } = inner.deref();
 

@@ -4371,6 +4371,7 @@ fn statement_<'a>(
                     source,
                     attributes: None,
                     export_kind: inner.export_kind,
+                    phase: inner.phase,
                     comments: inner.comments.dupe(),
                 })
                 .into(),

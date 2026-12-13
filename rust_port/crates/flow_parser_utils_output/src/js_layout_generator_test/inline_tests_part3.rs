@@ -739,6 +739,8 @@ fn export_declaration_statement() {
     assert_statement_string(false, None, "export{a,b as c};");
     assert_statement_string(false, None, "export*from\"a\";");
     assert_statement_string(false, None, "export*as a from\"a\";");
+    assert_statement_string(false, None, "export defer{a}from\"a\";");
+    assert_statement_string(false, None, "export defer*as a from\"a\";");
     assert_statement_string(false, None, "export type{};");
     assert_statement_string(false, None, "export type{a};");
     assert_statement_string(false, None, "export type a=b;");

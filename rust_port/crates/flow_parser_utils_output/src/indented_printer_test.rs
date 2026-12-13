@@ -229,6 +229,7 @@ fn preserves_modules_and_import_attributes() {
         "export const x = 1; export function f() {} export class C {}",
         "const x = 1; export {x, x as y, x as z}; export {x as remote} from 'module';",
         "export * from 'module'; export * as ns from 'module'; export {} from 'module';",
+        "export defer {x} from 'module'; export defer * as ns from 'module';",
         "export default function() {}",
         "export default class {}",
         "export default (a + b); import('module', {with: {type: 'json'}}); import.meta.url;",

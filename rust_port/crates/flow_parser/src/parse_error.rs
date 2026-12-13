@@ -141,6 +141,7 @@ pub enum ParseError {
     EnumInvalidMemberSeparator,
     ExpectedJSXClosingTag(String),
     ExpectedPatternFoundExpression,
+    ExportDeferStarWithoutAs,
     ExportSpecifierMissingComma,
     FunctionAsStatement {
         in_strict_mode: bool,
@@ -545,6 +546,12 @@ impl fmt::Display for ParseError {
                 write!(
                     f,
                     "Expected an object pattern, array pattern, or an identifier but found an expression instead"
+                )
+            }
+            Self::ExportDeferStarWithoutAs => {
+                write!(
+                    f,
+                    "Only `export defer {{ x }} from \"module\"` and `export defer * as ns from \"module\"` are valid"
                 )
             }
             Self::ExportSpecifierMissingComma => {

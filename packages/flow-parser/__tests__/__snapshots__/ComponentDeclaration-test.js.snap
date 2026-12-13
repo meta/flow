@@ -1964,6 +1964,7 @@ exports[`ComponentDeclaration ref and normal params named exported ESTree 1`] = 
         "typeParameters": null,
       },
       "exportKind": "value",
+      "phase": null,
       "source": null,
       "specifiers": [],
       "type": "ExportNamedDeclaration",

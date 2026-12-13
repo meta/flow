@@ -1236,6 +1236,11 @@
         "type": "NodeLabel",
         "name": "exportKind",
         "optional": false
+      },
+      {
+        "type": "NodeLabel",
+        "name": "phase",
+        "optional": true
       }
     ]
   },
@@ -1278,6 +1283,11 @@
         "type": "NodeLabel",
         "name": "exportKind",
         "optional": false
+      },
+      {
+        "type": "NodeLabel",
+        "name": "phase",
+        "optional": true
       }
     ]
   },

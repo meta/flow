@@ -824,6 +824,9 @@ fn statement(
                     ),
                     ("exportKind", string(export_kind_str)),
                 ];
+                if let Some(phase) = inner.phase {
+                    properties.push(("phase", string(phase.as_str())));
+                }
                 if let Some((_, attrs)) = &inner.attributes {
                     properties.push((
                         "attributes",
@@ -863,6 +866,9 @@ fn statement(
                     ),
                     ("exportKind", string(export_kind_str)),
                 ];
+                if let Some(phase) = inner.phase {
+                    properties.push(("phase", string(phase.as_str())));
+                }
                 if let Some((_, attrs)) = &inner.attributes {
                     properties.push((
                         "attributes",
