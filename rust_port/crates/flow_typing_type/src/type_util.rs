@@ -3051,8 +3051,8 @@ pub fn dro_of_type(t: &Type) -> Option<&crate::type_::ReactDro> {
 
 pub fn normalize_jsx_children_prop(
     loc_children: flow_aloc::ALoc,
-    jsx_children: Vec<Type>,
-) -> Option<Type> {
+    jsx_children: Vec<(Reason, Type)>,
+) -> Option<(flow_aloc::ALoc, Type)> {
     use flow_common::reason::mk_reason;
 
     use crate::type_::ArrType;
@@ -3069,43 +3069,50 @@ pub fn normalize_jsx_children_prop(
         0 => None,
         // If we know that we have exactly one argument then React will pass in that single value.
         // Notable we do not wrap the type in an array as React returns the single value.
-        1 => jsx_children.into_iter().next(),
+        1 => jsx_children
+            .into_iter()
+            .next()
+            .map(|(r, t)| (r.loc().dupe(), t)),
         // If we have two or more known arguments then we want to create a tuple array type for our children.
         _ => {
             // Create a reason where the location is between our first and last known argument.
-            let r = mk_reason(None, loc_children);
+            let r = mk_reason(None, loc_children.dupe());
             let arity = jsx_children.len() as i32;
-            let elements: Vec<TupleElement> = jsx_children
-                .iter()
-                .map(|t| {
-                    mk_tuple_element(
-                        reason_of_t(t).dupe(),
+            let (elements, elem_ts): (Vec<TupleElement>, Vec<Type>) = jsx_children
+                .into_iter()
+                .map(|(elem_reason, t)| {
+                    let elem = mk_tuple_element(
+                        elem_reason,
                         t.dupe(),
                         None,
                         false,
                         flow_common::polarity::Polarity::Neutral,
-                    )
+                    );
+                    (elem, t)
                 })
-                .collect();
-            Some(Type::new(TypeInner::DefT(
-                r.dupe(),
-                DefT::new(D::ArrT(std::rc::Rc::new(ArrType::ArrayAT(Box::new(
-                    ArrayATData {
-                        elem_t: union_of_ts(r, jsx_children, None),
-                        tuple_view: Some(TupleView {
-                            kind: TupleViewKind::ArrayLiteral,
-                            elements: elements.into(),
-                            arity: (arity, arity),
-                            inexact: false,
-                            rest: None,
-                        }),
-                        react_dro: None,
-                        strictness_kind: TypeStrictnessKind::Flow,
-                        literal: ArrLiteral::Literal,
-                        fresh: true,
-                    },
-                ))))),
-            )))
+                .unzip();
+            Some((
+                loc_children,
+                Type::new(TypeInner::DefT(
+                    r.dupe(),
+                    DefT::new(D::ArrT(std::rc::Rc::new(ArrType::ArrayAT(Box::new(
+                        ArrayATData {
+                            elem_t: union_of_ts(r, elem_ts, None),
+                            tuple_view: Some(TupleView {
+                                kind: TupleViewKind::ArrayLiteral,
+                                elements: elements.into(),
+                                arity: (arity, arity),
+                                inexact: false,
+                                rest: None,
+                            }),
+                            react_dro: None,
+                            strictness_kind: TypeStrictnessKind::Flow,
+                            literal: ArrLiteral::Literal,
+                            fresh: true,
+                        },
+                    ))))),
+                )),
+            ))
         }
     }
 }

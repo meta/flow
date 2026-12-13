@@ -2738,7 +2738,6 @@ fn flow_obj_to_obj<'cx>(
         }
     };
     let is_common_interface = matches!(root_op, VirtualRootUseOp::ConformToCommonInterface(_));
-    let is_react_create_element = matches!(root_op, VirtualRootUseOp::ReactCreateElementCall(_));
     let (
         invariant_subtyping_failed_prop_names,
         deferred_covariant_props,
@@ -2767,21 +2766,14 @@ fn flow_obj_to_obj<'cx>(
                 let mut counts: HashMap<Option<ALoc>, usize> = HashMap::new();
                 for name in u_props.keys() {
                     if let Some(lp) = l_props.get(name) {
-                        let key_loc = property::first_loc(lp);
-                        if is_react_create_element
-                            && name.as_str_opt() == Some("children")
-                            && key_loc.is_none()
-                        {
-                            continue;
-                        }
-                        *counts.entry(key_loc).or_insert(0) += 1;
+                        *counts.entry(property::first_loc(lp)).or_insert(0) += 1;
                     }
                 }
                 counts
             } else {
                 HashMap::new()
             };
-        let is_grouped_covariant_prop = |name: &Name, lp: &Property| -> bool {
+        let is_grouped_covariant_prop = |lp: &Property| -> bool {
             if !can_group_covariant {
                 return false;
             }
@@ -2789,10 +2781,6 @@ fn flow_obj_to_obj<'cx>(
                 return true;
             }
             let key_loc = property::first_loc(lp);
-            if is_react_create_element && name.as_str_opt() == Some("children") && key_loc.is_none()
-            {
-                return false;
-            }
             inline_key_loc_counts.get(&key_loc).copied().unwrap_or(0) > 1
         };
         let mut check_covariant_slot = |cx: &mut Context<'cx>,
@@ -2871,7 +2859,7 @@ fn flow_obj_to_obj<'cx>(
                                         mk_prop_use_op(),
                                         (&lt, lower_optional),
                                         (&ut, upper_optional),
-                                        is_grouped_covariant_prop(name, lp),
+                                        is_grouped_covariant_prop(lp),
                                     )?;
                                 }
                                 _ => {}
@@ -2914,7 +2902,7 @@ fn flow_obj_to_obj<'cx>(
                                         mk_prop_use_op(),
                                         (lt, lower_optional),
                                         (ut, upper_optional),
-                                        is_grouped_covariant_prop(name, lp),
+                                        is_grouped_covariant_prop(lp),
                                     )?;
                                     vec![]
                                 }
@@ -2929,7 +2917,7 @@ fn flow_obj_to_obj<'cx>(
                                         polarity: Polarity::Positive,
                                         optional: upper_optional,
                                     },
-                                ) if is_grouped_covariant_prop(name, lp) => {
+                                ) if is_grouped_covariant_prop(lp) => {
                                     check_covariant_slot(
                                         cx,
                                         name,

@@ -13506,13 +13506,13 @@ fn jsx_fragment<'a>(
         match react_jsx_normalize_children_prop(cx, loc_children.dupe(), unresolved_params.clone())
         {
             None => type_::null::at(expr_loc.dupe()),
-            Some(fragment_children_prop) => {
+            Some((children_key_loc, fragment_children_prop)) => {
                 let reason_props = mk_reason(None, loc_children.dupe());
                 let props_map = properties::PropertiesMap::from_btree_map(BTreeMap::from([(
                     Name::new(FlowSmolStr::from("children")),
                     type_::Property::new(type_::PropertyInner::Field(FieldData {
                         preferred_def_locs: None,
-                        key_loc: None,
+                        key_loc: Some(children_key_loc),
                         type_: fragment_children_prop,
                         polarity: Polarity::Neutral,
                         optional: false,
@@ -14370,12 +14370,12 @@ pub fn jsx_mk_props<'a>(
         _ if is_builtin_react => {
             match react_jsx_normalize_children_prop(cx, loc_children, unresolved_params.clone()) {
                 None => acc,
-                Some(children_prop) => acc.add_prop(|pmap| {
+                Some((children_key_loc, children_prop)) => acc.add_prop(|pmap| {
                     pmap.insert(
                         Name::new(FlowSmolStr::from("children")),
                         type_::Property::new(type_::PropertyInner::Field(FieldData {
                             preferred_def_locs: None,
-                            key_loc: None,
+                            key_loc: Some(children_key_loc),
                             type_: children_prop,
                             polarity: Polarity::Neutral,
                             optional: false,
@@ -14402,12 +14402,12 @@ fn jsx_normalize_children_prop<'a>(
     cx: &mut Context<'a>,
     loc_children: ALoc,
     children: Vec<type_::UnresolvedParam>,
-) -> Vec<Type> {
+) -> Vec<(Reason, Type)> {
     children
         .into_iter()
         .map(|child| match child {
             type_::UnresolvedParam::UnresolvedArg(deref!(type_::UnresolvedArgData(elem, _))) => {
-                elem.t
+                (elem.reason, elem.t)
             }
             type_::UnresolvedParam::UnresolvedSpreadArg(spread) => {
                 flow_js_utils::add_output_non_speculating(
@@ -14417,7 +14417,10 @@ fn jsx_normalize_children_prop<'a>(
                         UnsupportedSyntax::SpreadArgument,
                     ))),
                 );
-                any_t::error(reason_of_t(&spread.0).dupe())
+                (
+                    mk_reason(None, loc_children.dupe()),
+                    any_t::error(reason_of_t(&spread.0).dupe()),
+                )
             }
         })
         .collect()
@@ -14427,7 +14430,7 @@ fn react_jsx_normalize_children_prop<'a>(
     cx: &mut Context<'a>,
     loc_children: ALoc,
     children: Vec<type_::UnresolvedParam>,
-) -> Option<Type> {
+) -> Option<(ALoc, Type)> {
     normalize_jsx_children_prop(
         loc_children.dupe(),
         jsx_normalize_children_prop(cx, loc_children, children),
@@ -14776,9 +14779,8 @@ fn jsx_body<'a>(
                         _cx,
                         e,
                     )?;
-                    let e_loc = typed_e.loc().0.dupe();
                     let e_t = typed_e.loc().1.dupe();
-                    let reason = mk_reason(None, e_loc);
+                    let reason = mk_reason(None, loc.dupe());
                     (
                         Some(type_::UnresolvedParam::UnresolvedArg(Box::new(
                             type_::UnresolvedArgData(
@@ -14838,7 +14840,7 @@ fn jsx_body<'a>(
         ast::jsx::Child::Text { inner: text, .. } => {
             let unresolved_param_opt = match jsx_trim_text(loc.dupe(), &text.value) {
                 Some(c) => {
-                    let reason = mk_reason(None, loc.dupe());
+                    let reason = reason_of_t(&c).dupe();
                     Some(type_::UnresolvedParam::UnresolvedArg(Box::new(
                         type_::UnresolvedArgData(
                             mk_tuple_element(reason, c, None, false, Polarity::Neutral),
