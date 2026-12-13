@@ -3270,77 +3270,6 @@ impl<CX: ContextFamily> std::fmt::Debug for CallElemTData<CX> {
     }
 }
 
-pub struct ElemTData<CX: ContextFamily = ()> {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub key_loc: Option<ALoc>,
-    pub obj: Type,
-    pub action: Box<ElemAction<CX>>,
-}
-
-impl<CX: ContextFamily> Clone for ElemTData<CX> {
-    fn clone(&self) -> Self {
-        ElemTData {
-            use_op: self.use_op.clone(),
-            reason: self.reason.clone(),
-            key_loc: self.key_loc.dupe(),
-            obj: self.obj.clone(),
-            action: self.action.clone(),
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for ElemTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.use_op == other.use_op
-            && self.reason == other.reason
-            && self.key_loc == other.key_loc
-            && self.obj == other.obj
-            && self.action == other.action
-    }
-}
-
-impl<CX: ContextFamily> Eq for ElemTData<CX> {}
-
-impl<CX: ContextFamily> std::hash::Hash for ElemTData<CX> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.use_op.hash(state);
-        self.reason.hash(state);
-        self.key_loc.hash(state);
-        self.obj.hash(state);
-        self.action.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for ElemTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for ElemTData<CX> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.use_op
-            .cmp(&other.use_op)
-            .then_with(|| self.reason.cmp(&other.reason))
-            .then_with(|| self.key_loc.cmp(&other.key_loc))
-            .then_with(|| self.obj.cmp(&other.obj))
-            .then_with(|| self.action.cmp(&other.action))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for ElemTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ElemTData")
-            .field("use_op", &self.use_op)
-            .field("reason", &self.reason)
-            .field("key_loc", &self.key_loc)
-            .field("obj", &self.obj)
-            .field("action", &self.action)
-            .finish()
-    }
-}
-
 pub struct ReactKitTData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
@@ -3709,7 +3638,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         t_out: Box<UseT<CX>>,
         include_symbols: bool,
     },
-    ElemT(Box<ElemTData<CX>>),
     ObjKitT(
         UseOp,
         Reason,
@@ -3788,7 +3716,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 t_out: t_out.clone(),
                 include_symbols: *include_symbols,
             },
-            UseTInner::ElemT(a) => UseTInner::ElemT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
             }
@@ -3870,7 +3797,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                     include_symbols: s2,
                 },
             ) => r1 == r2 && t1 == t2 && s1 == s2,
-            (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
@@ -3959,7 +3885,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 t_out.hash(state);
                 include_symbols.hash(state);
             }
-            UseTInner::ElemT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
                 b.hash(state);
@@ -4008,7 +3933,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjRestT(..) => 30,
-                UseTInner::ElemT(..) => 38,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ReactKitT(..) => 41,
                 UseTInner::ConcretizeT(..) => 42,
@@ -4106,7 +4030,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                     include_symbols: s2,
                 },
             ) => r1.cmp(r2).then_with(|| t1.cmp(t2)).then_with(|| s1.cmp(s2)),
-            (UseTInner::ElemT(a1), UseTInner::ElemT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
                 .then_with(|| b1.cmp(b2))
@@ -4200,7 +4123,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field("t_out", t_out)
                 .field("include_symbols", include_symbols)
                 .finish(),
-            UseTInner::ElemT(a) => f.debug_tuple("ElemT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
                 .field(a)
@@ -7302,6 +7224,13 @@ pub enum ConcretizationKind {
     },
     /// For checking that a key is a key of a type, with the use of the check.
     ConcretizeForHasOwnProp(UseOp),
+    /// For the key of an element access, with the use of the access. Unions and intersections
+    /// are kept whole. A union that is, as written, the indexer key a read of the access takes
+    /// its value from is kept as it is.
+    ConcretizeForElem {
+        use_op: UseOp,
+        indexer_key: Option<Type>,
+    },
     ConcretizeForDestructuring,
     /// For the rest of an array from an element on, in an array pattern or a rest parameter.
     ConcretizeForArrRest,
@@ -13662,7 +13591,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::CallElemT(..) => "CallElemT".to_string(),
         UseTInner::CallT(..) => "CallT".to_string(),
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
-        UseTInner::ElemT(..) => "ElemT".to_string(),
         UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
         UseTInner::GetElemT(..) => "GetElemT".to_string(),
         UseTInner::GetKeysDictKeyT { .. } => "GetKeysDictKeyT".to_string(),
@@ -13779,6 +13707,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ),
             ConcretizationKind::ConcretizeForHasOwnProp(_) => {
                 "ConcretizeT ConcretizeForHasOwnProp".to_string()
+            }
+            ConcretizationKind::ConcretizeForElem { .. } => {
+                "ConcretizeT ConcretizeForElem".to_string()
             }
             ConcretizationKind::ConcretizeForDestructuring => {
                 "ConcretizeT ConcretizeForDestructuring".to_string()

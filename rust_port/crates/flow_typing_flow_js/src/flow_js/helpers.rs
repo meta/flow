@@ -1200,7 +1200,12 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, None)
             }
         }
-        UseTInner::ElemT(..) => {
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForElem { .. },
+                ..
+            }),
+        ) => {
             if is_concrete(bound) {
                 distribute_union(cx, None)
             } else {
@@ -1540,7 +1545,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::SetElemT(..)
             | UseTInner::GetElemT(..)
             | UseTInner::CallElemT(..)
-            | UseTInner::ElemT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
@@ -1560,7 +1564,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForHasOwnProp(_)
                     | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeForExtends
-                    | ConcretizationKind::ConcretizeForSpread,
+                    | ConcretizationKind::ConcretizeForSpread
+                    | ConcretizationKind::ConcretizeForElem { .. },
                 ..
             }))
             | UseTInner::TestPropT(..) => {
@@ -4692,6 +4697,28 @@ pub(super) fn possible_concrete_types_for_has_own_prop<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForHasOwnProp(use_op),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_elem<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: UseOp,
+    indexer_key: Option<Type>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForElem {
+            use_op,
+            indexer_key,
+        },
         cx,
         env,
         trace,

@@ -10,3 +10,7 @@ maybeSelf?.a;
 
 declare const growing: Growing<string>;
 Object.assign({}, growing);
+
+type SelfKey<X> = Id<SelfKey<X>> & 'a';
+declare const selfKey: SelfKey<string>;
+self[selfKey];

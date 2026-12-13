@@ -25,7 +25,6 @@ use flow_typing_type::type_::ChainMData;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
-use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupActionMatchPropData;
@@ -52,6 +51,81 @@ use flow_typing_type::type_::react;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
 
+/// Records `resolve_callee`, or `any`, as the callee of a call whose outputs are resolved to `any`.
+fn resolve_specialized_callee(
+    env: &FlowJsEnv,
+    resolve_callee: Option<&(Reason, Vec<Type>)>,
+    any: &Type,
+    specialized_callee: &Option<SpecializedCallee>,
+) {
+    let resolve_callee_t = match resolve_callee {
+        None => any.dupe(),
+        Some((r, ts)) if ts.is_empty() => flow_typing_type::type_::mixed_t::make(r.dupe()),
+        Some((_, ts)) if ts.len() == 1 => ts[0].dupe(),
+        Some((r, ts)) => {
+            let mut iter = ts.iter();
+            let t1 = iter.next().unwrap().dupe();
+            let t2 = iter.next().unwrap().dupe();
+            let rest: Rc<[Type]> = iter.duped().collect();
+            Type::new(TypeInner::IntersectionT(
+                r.dupe(),
+                inter_rep::make(t1, t2, rest),
+            ))
+        }
+    };
+    callee_recorder::add_callee(
+        env,
+        callee_recorder::Kind::All,
+        resolve_callee_t,
+        specialized_callee.as_ref(),
+    );
+}
+
+fn resolve_method_action(
+    env: &FlowJsEnv,
+    resolve_callee: Option<&(Reason, Vec<Type>)>,
+    any: &Type,
+    action: &MethodAction<Cx>,
+) {
+    match action {
+        MethodAction::ChainM(
+            deref!(ChainMData {
+                exp_reason: _,
+                lhs_reason: _,
+                lhs_expression: _,
+                methodcalltype,
+                voided_out_collector: _,
+                return_hint: _,
+                specialized_callee,
+            }),
+        ) => {
+            methodcalltype.meth_tout.add(any.dupe());
+            resolve_specialized_callee(env, resolve_callee, any, specialized_callee);
+        }
+        MethodAction::CallM(
+            deref!(CallMData {
+                methodcalltype,
+                return_hint: _,
+                specialized_callee,
+            }),
+        ) => {
+            methodcalltype.meth_tout.add(any.dupe());
+            resolve_specialized_callee(env, resolve_callee, any, specialized_callee);
+        }
+        MethodAction::NoMethodAction(tout) => tout.add(any.dupe()),
+    }
+}
+
+/// Resolves the outputs of the element access `action` to `any`.
+pub fn default_resolve_elem_action(env: &FlowJsEnv, loc: ALoc, action: &ElemAction<Cx>) {
+    let any = any_t::at(AnySource::AnyError(None), loc);
+    match action {
+        ElemAction::ReadElem(deref!(ReadElemData { tout, .. })) => tout.add(any),
+        ElemAction::WriteElem(_) => {}
+        ElemAction::CallElem(_, action) => resolve_method_action(env, None, &any, action),
+    }
+}
+
 /// Resolves the outputs of `u` to `any`, flowing with `flow`, which runs with `cx`.
 pub fn default_resolve_touts<C>(
     cx: &mut C,
@@ -70,64 +144,6 @@ pub fn default_resolve_touts<C>(
         }
         Ok(())
     };
-    let resolve_specialized_callee = |specialized_callee: &Option<SpecializedCallee>| {
-        let resolve_callee_t = match resolve_callee {
-            None => any.dupe(),
-            Some((r, ts)) if ts.is_empty() => flow_typing_type::type_::mixed_t::make(r.dupe()),
-            Some((_, ts)) if ts.len() == 1 => ts[0].dupe(),
-            Some((r, ts)) => {
-                let mut iter = ts.iter();
-                let t1 = iter.next().unwrap().dupe();
-                let t2 = iter.next().unwrap().dupe();
-                let rest: Rc<[Type]> = iter.duped().collect();
-                Type::new(TypeInner::IntersectionT(
-                    r.dupe(),
-                    inter_rep::make(t1, t2, rest),
-                ))
-            }
-        };
-        callee_recorder::add_callee(
-            env,
-            callee_recorder::Kind::All,
-            resolve_callee_t,
-            specialized_callee.as_ref(),
-        );
-    };
-    let resolve_method_action =
-        |_cx: &mut C, action: &MethodAction<Cx>| -> Result<(), FlowJsException> {
-            match action {
-                MethodAction::ChainM(
-                    deref!(ChainMData {
-                        exp_reason: _,
-                        lhs_reason: _,
-                        lhs_expression: _,
-                        methodcalltype,
-                        voided_out_collector: _,
-                        return_hint: _,
-                        specialized_callee,
-                    }),
-                ) => {
-                    methodcalltype.meth_tout.add(any.dupe());
-                    resolve_specialized_callee(specialized_callee);
-                    Ok(())
-                }
-                MethodAction::CallM(
-                    deref!(CallMData {
-                        methodcalltype,
-                        return_hint: _,
-                        specialized_callee,
-                    }),
-                ) => {
-                    methodcalltype.meth_tout.add(any.dupe());
-                    resolve_specialized_callee(specialized_callee);
-                    Ok(())
-                }
-                MethodAction::NoMethodAction(tout) => {
-                    tout.add(any.dupe());
-                    Ok(())
-                }
-            }
-        };
     let resolve_lookup_action = |_cx: &mut C,
                                  action: &LookupAction|
      -> Result<(), FlowJsException> {
@@ -142,17 +158,6 @@ pub fn default_resolve_touts<C>(
             | LookupAction::MatchProp(deref!(LookupActionMatchPropData { .. })) => Ok(()),
         }
     };
-    let resolve_elem_action =
-        |cx: &mut C, action: &ElemAction<Cx>| -> Result<(), FlowJsException> {
-            match action {
-                ElemAction::ReadElem(deref!(ReadElemData { tout, .. })) => {
-                    tout.add(any.dupe());
-                    Ok(())
-                }
-                ElemAction::WriteElem(_) => Ok(()),
-                ElemAction::CallElem(_, action) => resolve_method_action(cx, action),
-            }
-        };
     let resolve_react_tool = |cx: &mut C, tool: &react::Tool<Cx>| -> Result<(), FlowJsException> {
         match tool {
             react::Tool::CreateElement(deref!(react::CreateElementData { tout, .. })) => {
@@ -175,7 +180,12 @@ pub fn default_resolve_touts<C>(
             }),
         ) => {
             funcalltype.call_tout.add(any.dupe());
-            resolve_specialized_callee(&funcalltype.call_specialized_callee);
+            resolve_specialized_callee(
+                env,
+                resolve_callee,
+                &any,
+                &funcalltype.call_specialized_callee,
+            );
             Ok(())
         }
         UseTInner::CallT(
@@ -196,8 +206,14 @@ pub fn default_resolve_touts<C>(
                 method_action: action,
                 ..
             }),
-        ) => resolve_method_action(cx, action),
-        UseTInner::PrivateMethodT(data) => resolve_method_action(cx, &data.method_action),
+        ) => {
+            resolve_method_action(env, resolve_callee, &any, action);
+            Ok(())
+        }
+        UseTInner::PrivateMethodT(data) => {
+            resolve_method_action(env, resolve_callee, &any, &data.method_action);
+            Ok(())
+        }
         UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(topt),
         UseTInner::SetPrivatePropT(data) => map_opt(&data.tout),
         UseTInner::TestPropT(deref!(TestPropTData { tout, .. })) => {
@@ -222,7 +238,10 @@ pub fn default_resolve_touts<C>(
                 method_action: action,
                 ..
             }),
-        ) => resolve_method_action(cx, action),
+        ) => {
+            resolve_method_action(env, resolve_callee, &any, action);
+            Ok(())
+        }
         UseTInner::ReposLowerT { .. } | UseTInner::ReposUseT(..) => Ok(()),
         UseTInner::ConstructorT(data) => {
             data.tout.add(any.dupe());
@@ -254,7 +273,6 @@ pub fn default_resolve_touts<C>(
         UseTInner::GetKeysDictKeyT { t_out, .. } => {
             default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }
-        UseTInner::ElemT(deref!(ElemTData { action, .. })) => resolve_elem_action(cx, action),
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());
             Ok(())

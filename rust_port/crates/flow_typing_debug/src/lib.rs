@@ -205,7 +205,6 @@ use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
-use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::GenericTData;
@@ -1365,10 +1364,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             }
         },
         UseTInner::ConstructorT(..) => p(cx, use_t, true, ""),
-        UseTInner::ElemT(deref!(ElemTData { obj, .. })) => {
-            let extra = format!("obj: {}", kid(tvars, obj));
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::ConditionalT(
             deref!(ConditionalTData {
                 distributive_tparam_name,

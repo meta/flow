@@ -44,7 +44,6 @@ use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner::*;
 use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
-use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
@@ -1103,6 +1102,646 @@ pub(super) fn is_not_object<'cx>(
     })
 }
 
+/// Does `action` on the element of `obj` at `key`. `obj` is an object, an instance, a class, an
+/// array or `any`, or an intersection to read from. The key is concretized under `trace`, and a
+/// union or an intersection of keys is kept whole, with its members concretized where it stands.
+fn elem<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    key_loc: Option<&ALoc>,
+    key: &Type,
+    obj: &Type,
+    action: &ElemAction<Cx>,
+) -> Result<(), FlowJsException> {
+    // A read of an object with one readable indexer takes the value of the indexer for a union
+    // key that is the indexer key as written.
+    let indexer_key = match (obj.deref(), action) {
+        (
+            DefT(
+                _,
+                deref!(ObjT(deref!(ObjType {
+                    flags: Flags {
+                        obj_kind: ObjKind::Indexed(dicts),
+                        ..
+                    },
+                    ..
+                }))),
+            ),
+            ElemAction::ReadElem(..),
+        ) => match dicts.as_slice() {
+            [
+                DictType {
+                    key, dict_polarity, ..
+                },
+            ] if Polarity::compat(*dict_polarity, Polarity::Positive) => Some(key.dupe()),
+            _ => None,
+        },
+        _ => None,
+    };
+    for l in helpers::possible_concrete_types_for_elem(
+        cx,
+        env,
+        Some(trace),
+        use_op.dupe(),
+        indexer_key,
+        reason,
+        key,
+    )? {
+        elem_at_key(cx, env, trace, use_op, reason, key_loc, &l, obj, action)?;
+    }
+    Ok(())
+}
+
+/// `elem` at the concrete key `l`.
+fn elem_at_key<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    key_loc: Option<&ALoc>,
+    l: &Type,
+    obj: &Type,
+    action: &ElemAction<Cx>,
+) -> Result<(), FlowJsException> {
+    match (l.deref(), obj.deref(), action) {
+        // Shortcut for indexed accesses with the same type as the dict key.
+        #[rustfmt::skip]
+        (
+            UnionT(_, _),
+            DefT(_, deref!(ObjT(deref!(ObjType {
+                flags: flags @ Flags {
+                    obj_kind: ObjKind::Indexed(dicts),
+                    ..
+                },
+                ..
+            })))),
+            ElemAction::ReadElem(deref!(ReadElemData { tout, .. })),
+        ) if let [DictType { key, value, dict_polarity, .. }] = dicts.as_slice()
+            && concrete_type_eq::eq_with_env(cx, env, l, key)
+            && Polarity::compat(*dict_polarity, Polarity::Positive) =>
+        {
+            let value = helpers::reposition_reason(cx, env, Some(trace), reason, false, value)?;
+            let value = match &flags.react_dro {
+                Some(dro) => {
+                    let frame_use_op = VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
+                            dro.0.dupe(),
+                            dro.1.clone(),
+                        ))), use_op.dupe());
+                    mk_react_dro(cx, frame_use_op, dro.clone(), value)
+                }
+                None => value,
+            };
+            tout.add(value);
+        }
+        (
+            UnionT(_, rep),
+            _,
+            ElemAction::ReadElem(
+                deref!(ReadElemData {
+                    id,
+                    from_annot: true,
+                    skip_optional,
+                    access_iterables,
+                    tout,
+                }),
+            ),
+        ) => {
+            let distribute = |cx: &mut Context<'cx>| -> Result<(), FlowJsException> {
+                let reason = reason
+                    .dupe()
+                    .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
+                let mut members = rep.members_iter();
+                let t0 = members.next().unwrap();
+                let t1 = members.next().unwrap();
+                let ts: Vec<_> = members.duped().collect();
+                let mut f = |t: &Type| -> Result<Type, FlowJsException> {
+                    let member = type_collector::TypeCollector::create();
+                    let action = ElemAction::ReadElem(Box::new(ReadElemData {
+                        id: *id,
+                        from_annot: true,
+                        skip_optional: *skip_optional,
+                        access_iterables: *access_iterables,
+                        tout: member.dupe(),
+                    }));
+                    elem_at_key(cx, env, trace, use_op, &reason, key_loc, t, obj, &action)?;
+                    Ok(tvar_resolver::mk_fully_resolved_of_collector(
+                        cx,
+                        reason.dupe(),
+                        &member,
+                    ))
+                };
+                let ft0 = f(t0)?;
+                let ft1 = f(t1)?;
+                let mut fts_vec = Vec::with_capacity(ts.len());
+                for t in ts.iter() {
+                    fts_vec.push(f(t)?);
+                }
+                let fts: Rc<[_]> = fts_vec.into();
+                let new_rep =
+                    union_rep::make(None, union_rep::UnionKind::UnknownKind, ft0, ft1, fts);
+                let union_t = Type::new(UnionT(reason, new_rep));
+                tout.add(union_t);
+                Ok(())
+            };
+            // Fast path for large Union-of-keys on an ObjT without a dict.
+            // Instead of distributing the union and flowing each key through
+            // GetPropT individually (which is O(n) flows for n keys), directly
+            // look up each key in the property map (O(1) hash lookup per key)
+            // and collect the value types into a union.
+            //
+            // We only apply this for large unions (>100 members) to avoid adding
+            // overhead to the common small-union case. The semantics are equivalent:
+            // skip_optional and no_unchecked_indexed_access are irrelevant here since
+            // we require no dict and only match properties that exist in the prop map.
+            match obj.deref() {
+                DefT(_, deref!(ObjT(obj_t)))
+                    if obj_type::get_dicts(&obj_t.flags.obj_kind).is_empty()
+                        && rep.members_iter().count() > 100 =>
+                {
+                    let props = cx.find_props(obj_t.props_tmap.dupe());
+                    let members: Vec<_> = rep.members_iter().collect();
+                    let value_types: Vec<_> = members
+                        .iter()
+                        .filter_map(|t| {
+                            lookup_prop_type_direct(cx, use_op, &obj_t.flags.react_dro, &props, t)
+                        })
+                        .collect();
+                    if value_types.len() == members.len() {
+                        let reason = reason
+                            .dupe()
+                            .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
+                        match value_types.as_slice() {
+                            [] => {}
+                            [t] => {
+                                tout.add(t.dupe());
+                            }
+                            [t0, t1, ts @ ..] => {
+                                let new_rep = union_rep::make(
+                                    None,
+                                    union_rep::UnionKind::UnknownKind,
+                                    t0.dupe(),
+                                    t1.dupe(),
+                                    ts.iter().duped().collect::<Vec<_>>().into(),
+                                );
+                                let union_t = Type::new(UnionT(reason, new_rep));
+                                tout.add(union_t);
+                            }
+                        }
+                    } else {
+                        distribute(cx)?;
+                    }
+                }
+                _ => {
+                    distribute(cx)?;
+                }
+            }
+        }
+        // Each key of a union is accessed on its own. Of a union of literals that would all fail
+        // alike, a single member is tried first, and if it fails only its error is reported.
+        (UnionT(_, rep), _, _) => {
+            let representative = match rep.check_enum_with_tag() {
+                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                _ => None,
+            };
+            let flowed_single = match representative {
+                None => false,
+                Some(representative) => {
+                    let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+                    match speculation_kit::try_singleton_custom_throw_on_failure(
+                        cx,
+                        env,
+                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            elem_at_key(
+                                cx,
+                                env,
+                                trace,
+                                &spec_use_op,
+                                reason,
+                                key_loc,
+                                representative,
+                                obj,
+                                action,
+                            )
+                        }),
+                    ) {
+                        Err(FlowJsException::SpeculationSingletonError) => {
+                            let use_op = flow_js_utils::union_representative_use_op(
+                                cx,
+                                l,
+                                representative,
+                                use_op.dupe(),
+                            );
+                            elem_at_key(
+                                cx,
+                                env,
+                                trace,
+                                &use_op,
+                                reason,
+                                key_loc,
+                                representative,
+                                obj,
+                                action,
+                            )?;
+                            true
+                        }
+                        Ok(()) => false,
+                        Err(e) => return Err(e),
+                    }
+                }
+            };
+            if !flowed_single {
+                for member in rep.members_iter() {
+                    elem_at_key(cx, env, trace, use_op, reason, key_loc, member, obj, action)?;
+                }
+            }
+        }
+        // A key that is an intersection is a key of the first of its members that is one, each
+        // member concretized again as a key of its own. What a member reads is kept only if that
+        // member succeeds.
+        (IntersectionT(r, rep), _, _) => {
+            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+            let cases: Vec<
+                Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
+            > = rep
+                .members_iter()
+                .map(|member| {
+                    let spec_use_op = spec_use_op.dupe();
+                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| match action {
+                        ElemAction::ReadElem(
+                            deref!(ReadElemData {
+                                id,
+                                from_annot,
+                                skip_optional,
+                                access_iterables,
+                                tout,
+                            }),
+                        ) => {
+                            let member_tout = type_collector::TypeCollector::create();
+                            let member_action = ElemAction::ReadElem(Box::new(ReadElemData {
+                                id: *id,
+                                from_annot: *from_annot,
+                                skip_optional: *skip_optional,
+                                access_iterables: *access_iterables,
+                                tout: member_tout.dupe(),
+                            }));
+                            elem(
+                                cx,
+                                env,
+                                trace,
+                                &spec_use_op,
+                                reason,
+                                key_loc,
+                                member,
+                                obj,
+                                &member_action,
+                            )?;
+                            (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
+                            Ok(())
+                        }
+                        ElemAction::WriteElem(_) | ElemAction::CallElem(..) => elem(
+                            cx,
+                            env,
+                            trace,
+                            &spec_use_op,
+                            reason,
+                            key_loc,
+                            member,
+                            obj,
+                            action,
+                        ),
+                    }) as _
+                })
+                .collect();
+            let resolve_loc = r.loc().dupe();
+            speculation_kit::try_custom(
+                cx,
+                env,
+                Some(use_op.dupe()),
+                None,
+                Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
+                    default_resolve::default_resolve_elem_action(env, resolve_loc, action);
+                    Ok(())
+                })),
+                reason.loc().dupe(),
+                cases,
+            )?;
+        }
+        // If we are accessing an instance without an indexer with a number, and have
+        // `access_iterables = true`, then output the `T` of the `Iterable<T>` it is.
+        (
+            DefT(_, deref!(NumGeneralT(_) | SingletonNumT { .. })),
+            DefT(_, deref!(InstanceT(inst))),
+            ElemAction::ReadElem(
+                deref!(ReadElemData {
+                    access_iterables: true,
+                    tout,
+                    ..
+                }),
+            ),
+        ) if inst.inst.inst_dicts.is_empty() => {
+            // What the walk finds for the marker in place of `T`: the lower bounds a tvar in its
+            // place would get.
+            let iterable_reason = reason.dupe().replace_desc_new(None);
+            let bounds = implicit_instantiation::bounds_of_subtyping(
+                cx,
+                env,
+                Some(trace),
+                reason,
+                1,
+                |cx, markers| {
+                    let targs = vec![
+                        markers[0].dupe(),
+                        unsoundness::unresolved_any(reason.dupe()),
+                        unsoundness::unresolved_any(reason.dupe()),
+                    ];
+                    let iterable =
+                        get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs);
+                    (obj.dupe(), iterable)
+                },
+            )?;
+            for t in
+                (bounds.into_iter()).flat_map(implicit_instantiation::MarkerBounds::into_lowers)
+            {
+                tout.add(t);
+            }
+        }
+        // A union key has been split by now, and each of its keys is read from the
+        // members of the intersection.
+        (
+            _,
+            IntersectionT(_, rep),
+            ElemAction::ReadElem(
+                deref!(ReadElemData {
+                    id,
+                    from_annot,
+                    skip_optional,
+                    access_iterables,
+                    tout,
+                }),
+            ),
+        ) => {
+            let get_elem = UseT::new(GetElemT(Box::new(GetElemTData {
+                use_op: use_op.dupe(),
+                reason: reason.dupe(),
+                id: *id,
+                from_annot: *from_annot,
+                skip_optional: *skip_optional,
+                access_iterables: *access_iterables,
+                key_loc: key_loc.duped(),
+                key_t: l.dupe(),
+                tout: tout.dupe(),
+            })));
+            speculation_kit::try_intersection(cx, env, trace, get_elem, obj.dupe(), rep)?;
+        }
+        (_, AnyT(_, _) | PlaceholderT(_), _) => {
+            let value = flow_js_utils::any_result(obj, reason.dupe());
+            perform_elem_action(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                false,
+                reason,
+                obj,
+                &value,
+                action,
+            )?;
+        }
+        (_, DefT(reason_tup, deref!(ArrT(arrtype))), _) => {
+            if elem_of_array(
+                cx, env, trace, use_op, reason, key_loc, l, obj, reason_tup, arrtype, action,
+            )? {
+                return Ok(());
+            }
+            // A key that is not a key of the array as it is is a key as what it is known as, as
+            // in the rules for any use: a type parameter as its bound, an opaque type as its upper
+            // bound, and a template literal type as a string.
+            let trace = DepthTrace::rec_trace(trace);
+            match l.deref() {
+                GenericT(
+                    deref!(GenericTData {
+                        reason: generic_reason,
+                        bound,
+                        ..
+                    }),
+                ) => {
+                    let bound =
+                        helpers::reposition_reason(cx, env, None, generic_reason, false, bound)?;
+                    elem(cx, env, trace, use_op, reason, key_loc, &bound, obj, action)?;
+                }
+                NominalT {
+                    reason: opaque_t_reason,
+                    nominal_type,
+                } if let Some(upper) = &nominal_type.upper_t => {
+                    let use_op = VirtualUseOp::frame(
+                        FrameUseOp::OpaqueTypeUpperBound {
+                            opaque_t_reason: opaque_t_reason.dupe(),
+                        },
+                        use_op.dupe(),
+                    );
+                    // The cycle check of a stuck conditional type knows the access by its use and
+                    // its object.
+                    FlowJs::flow_upper_bound_unless_cycle(
+                        cx,
+                        env,
+                        l,
+                        || UseT::new(UseT(use_op.dupe(), obj.dupe())),
+                        |cx| elem(cx, env, trace, &use_op, reason, key_loc, upper, obj, action),
+                    )?;
+                }
+                TemplateLiteralT {
+                    reason: template_reason,
+                    quasis,
+                    ..
+                } => {
+                    let literal_kind = if quasis.iter().any(|q| !q.is_empty()) {
+                        Literal::Truthy
+                    } else {
+                        Literal::AnyLiteral
+                    };
+                    let str_t = Type::new(DefT(
+                        template_reason.dupe().replace_desc(None),
+                        DefT::new(StrGeneralT(literal_kind)),
+                    ));
+                    elem(cx, env, trace, use_op, reason, key_loc, &str_t, obj, action)?;
+                }
+                _ => {
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        flow_js_utils::incompatible_type_error(
+                            l,
+                            IncompatibleUpperData {
+                                loc: reason.loc().dupe(),
+                                kind: UpperKind::IncompatibleElemTOfArrT,
+                            },
+                            Some(use_op.dupe()),
+                        ),
+                    )?;
+                    default_resolve::default_resolve_elem_action(
+                        env,
+                        reason_of_t(l).loc().dupe(),
+                        action,
+                    );
+                }
+            }
+        }
+        // Objects, instances and classes: the key names one of their properties.
+        _ => {
+            let propref = flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.duped(), l);
+            elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
+        }
+    }
+    Ok(())
+}
+
+/// `elem` on the array `obj` at the concrete key `l`. Returns whether `l` is a key of the array:
+/// `any`, an index, or the name of one of its properties.
+fn elem_of_array<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    key_loc: Option<&ALoc>,
+    l: &Type,
+    obj: &Type,
+    reason_tup: &Reason,
+    arrtype: &ArrType,
+    action: &ElemAction<Cx>,
+) -> Result<bool, FlowJsException> {
+    match l.deref() {
+        // It is not safe to write to an unknown index in a tuple. However, any is
+        // a source of unsoundness, so that's ok. `tup[(0: any)] = 123` should not
+        // error when `tup[0] = 123` does not.
+        AnyT(_, _) | PlaceholderT(_) => {
+            let react_dro = match (action, arrtype) {
+                (
+                    ElemAction::WriteElem(..),
+                    ROArrayAT(deref!(ROArrayATData { .. }))
+                    | TupleAT(
+                        deref!(TupleATData {
+                            react_dro: Some(_),
+                            ..
+                        }),
+                    )
+                    | ArrayAT(
+                        deref!(ArrayATData {
+                            react_dro: Some(_),
+                            ..
+                        }),
+                    ),
+                ) => {
+                    let use_op_for_err = match arrtype {
+                        TupleAT(
+                            deref!(TupleATData {
+                                react_dro: Some(dro),
+                                ..
+                            }),
+                        )
+                        | ArrayAT(
+                            deref!(ArrayATData {
+                                react_dro: Some(dro),
+                                ..
+                            }),
+                        ) => UseOp::frame(
+                            VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                                dro.0.dupe(),
+                                dro.1.clone(),
+                            ))),
+                            use_op.dupe(),
+                        ),
+                        _ => use_op.dupe(),
+                    };
+                    add_output_with_env(
+                        cx,
+                        env,
+                        ErrorMessage::EROArrayWrite(reason.loc().dupe(), use_op_for_err),
+                    )?;
+                    None
+                }
+                (
+                    ElemAction::ReadElem(..),
+                    ROArrayAT(deref!(ROArrayATData { react_dro, .. }))
+                    | TupleAT(deref!(TupleATData { react_dro, .. }))
+                    | ArrayAT(deref!(ArrayATData { react_dro, .. })),
+                ) => react_dro.clone(),
+                _ => None,
+            };
+            let value = elemt_of_arrtype(arrtype);
+            let value = match react_dro {
+                Some(dro) => mk_react_dro(cx, use_op.dupe(), dro, value),
+                None => value,
+            };
+            perform_elem_action(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                false,
+                reason,
+                obj,
+                &value,
+                action,
+            )?;
+        }
+        DefT(_, def_t_l) if flow_js_utils::is_array_index_key(def_t_l.deref()) => {
+            // An int-like string key indexes the array just like the equivalent
+            // numeric key: `arr['0']` reads the element type, and `tup['2']`
+            // resolves the third element or reports out-of-bounds. So convert it
+            // to a numeric singleton before the index check. The guard accepts a
+            // string only when this conversion succeeds, so `None` here means the
+            // key is already a number.
+            let int_key = flow_js_utils::intlike_str_key_as_num(l);
+            let l = int_key.as_ref().unwrap_or(l);
+
+            let (write_action, read_action, never_union_void_on_computed_prop_access) = match action
+            {
+                ElemAction::ReadElem(deref!(ReadElemData { from_annot, .. })) => {
+                    (false, true, *from_annot)
+                }
+                ElemAction::CallElem(_, _) => (false, false, false),
+                ElemAction::WriteElem(..) => (true, false, true),
+            };
+            let (value, is_tuple, use_op_out, react_dro) = flow_js_utils::array_elem_check(
+                cx,
+                env,
+                write_action,
+                never_union_void_on_computed_prop_access,
+                obj,
+                key_loc.duped(),
+                l,
+                use_op.dupe(),
+                reason,
+                reason_tup,
+                arrtype,
+            )?;
+            let value = match react_dro {
+                Some(dro) if read_action => mk_react_dro(cx, use_op_out.dupe(), dro, value),
+                _ => value,
+            };
+            perform_elem_action(
+                cx, env, trace, use_op_out, is_tuple, reason, obj, &value, action,
+            )?;
+        }
+        // A string-literal key that is not an array index reads a named property
+        // off the array's object shape, e.g. `arr['map']` or
+        // `arr[Symbol.iterator]`, mirroring object and instance access. A general
+        // `string`/`number` key resolves to a `Computed` propref and is not a key.
+        _ => match flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.duped(), l) {
+            propref @ PropRef::Named { .. } => {
+                elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
+            }
+            _ => return Ok(false),
+        },
+    }
+    Ok(true)
+}
+
 /// The intersection `l` with its polymorphic members monomorphized, as the `PolyT ~> ConditionalT`
 /// rule does to a polymorphic check type; none when `l` has no polymorphic member.
 fn monomorphize_intersection_members<'cx>(
@@ -1257,7 +1896,9 @@ fn concretize_intersection_members<'cx>(
 
 /// The union `l` that the concretization `data` keeps whole, with its members concretized where
 /// it stands, as for a kept intersection. A member that concretizes to several types, or to a
-/// union other than an optional slot, gives them in its place.
+/// union other than an optional slot, gives them in its place, unless `nested`: then each member is replaced by what it
+/// concretizes to, a union of the types if several, so a member that is a union, or an alias of
+/// one, keeps its own members and what is known of them, such as being an enum.
 fn concretize_kept_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1266,6 +1907,7 @@ fn concretize_kept_union<'cx>(
     reason: &Reason,
     rep: &union_rep::UnionRep,
     data: &ConcretizeTData,
+    nested: bool,
 ) -> Result<Type, FlowJsException> {
     let mut members: Vec<Type> = vec![];
     let mut identities = HashSet::new();
@@ -1286,8 +1928,17 @@ fn concretize_kept_union<'cx>(
         rec_flow(cx, env, trace, (member, &member_u))?;
         let ts = member_collector.collect_to_vec();
         match ts.as_slice() {
-            [t] if !matches!(t.deref(), UnionT(..)) && Type::ptr_eq(t, member) => {
+            [t] if Type::ptr_eq(t, member) && (nested || !matches!(t.deref(), UnionT(..))) => {
                 add_member(&mut members, t.dupe())
+            }
+            _ if nested => {
+                changed = true;
+                if !ts.is_empty() {
+                    add_member(
+                        &mut members,
+                        type_util::union_of_ts(reason_of_t(member).dupe(), ts, None),
+                    );
+                }
             }
             _ => {
                 changed = true;
@@ -2241,7 +2892,7 @@ fn __flow_impl<'cx>(
                 if rep.check_enum().is_some() {
                     l.dupe()
                 } else {
-                    concretize_kept_union(cx, env, trace, l, r, rep, data)?
+                    concretize_kept_union(cx, env, trace, l, r, rep, data, false)?
                 }
             };
             data.collector.add(t);
@@ -2397,11 +3048,15 @@ fn __flow_impl<'cx>(
         ) => {
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
-        // Concretizing for `get_keys` leaves a union to the rules for unions below: an optional
-        // slot is split, and any other union is kept whole, with its members concretized where it
-        // stands.
+        // Concretizing for `get_keys` or an element access leaves a union to the rules for unions
+        // below: an optional slot is split, and any other union is kept whole, with its members
+        // concretized where it stands.
         (UnionT(_, urep), ConcretizeT(data))
-            if !matches!(data.kind, ConcretizationKind::ConcretizeForKeys { .. }) =>
+            if !matches!(
+                data.kind,
+                ConcretizationKind::ConcretizeForKeys { .. }
+                    | ConcretizationKind::ConcretizeForElem { .. }
+            ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
@@ -3880,175 +4535,40 @@ fn __flow_impl<'cx>(
                 tout,
             )?;
         }
-        // `get_keys` takes the keys of a union from the union as a whole, with its members
-        // concretized where it stands.
+        // A union key that is, as written, the key of the indexer an element access reads from
+        // is kept as written: the access reads the value of the indexer for it.
+        (
+            UnionT(_, _),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForElem {
+                        indexer_key: Some(key),
+                        ..
+                    },
+                    collector,
+                    ..
+                }),
+            ),
+        ) if concrete_type_eq::eq_with_env(cx, env, l, key) => {
+            collector.add(l.dupe());
+        }
+        // `get_keys` takes the keys of a union, and an element access accesses a union of keys,
+        // from the union as a whole, with its members concretized where it stands. An element
+        // access goes through each member union on its own, as each member flowed into it before.
         (
             UnionT(r, rep),
             ConcretizeT(
                 data @ deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForKeys { .. },
+                    kind: ConcretizationKind::ConcretizeForKeys { .. }
+                        | ConcretizationKind::ConcretizeForElem { .. },
                     ..
                 }),
             ),
         ) => {
-            data.collector
-                .add(concretize_kept_union(cx, env, trace, l, r, rep, data)?);
-        }
-        // Shortcut for indexed accesses with the same type as the dict key.
-        #[rustfmt::skip]
-        (
-            UnionT(_, _),
-            ElemT(deref!(ElemTData {
-                use_op,
-                reason,
-                key_loc: _,
-                obj: deref!(DefT(_, deref!(ObjT(deref!(ObjType {
-                    flags: flags @ Flags {
-                        obj_kind: ObjKind::Indexed(dicts),
-                        ..
-                    },
-                    ..
-                }))))),
-                action: deref!(ElemAction::ReadElem(deref!(ReadElemData { tout, .. }))),
-            })),
-        ) if let [DictType { key, value, dict_polarity, .. }] = dicts.as_slice()
-            && flow_typing_flow_common::concrete_type_eq::eq_with_env(cx, env, l, key)
-            && Polarity::compat(*dict_polarity, Polarity::Positive) =>
-        {
-            let value = helpers::reposition_reason(cx, env, Some(trace), reason, false, value)?;
-            let value = match &flags.react_dro {
-                Some(dro) => {
-                    let frame_use_op = VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
-                            dro.0.dupe(),
-                            dro.1.clone(),
-                        ))), use_op.dupe());
-                    mk_react_dro(cx, frame_use_op, dro.clone(), value)
-                }
-                None => value,
-            };
-            tout.add(value);
-        }
-        (
-            UnionT(_, rep),
-            ElemT(
-                deref!(ElemTData {
-                    use_op,
-                    reason,
-                    key_loc,
-                    obj,
-                    action: deref!(ElemAction::ReadElem(deref!(ReadElemData {
-                        id,
-                        from_annot: true,
-                        skip_optional,
-                        access_iterables,
-                        tout,
-                    }))),
-                }),
-            ),
-        ) => {
-            let distribute = |cx: &mut Context<'cx>| -> Result<(), FlowJsException> {
-                let reason = reason
-                    .dupe()
-                    .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
-                let mut members = rep.members_iter();
-                let t0 = members.next().unwrap();
-                let t1 = members.next().unwrap();
-                let ts: Vec<_> = members.duped().collect();
-                let mut f = |t: &Type| -> Result<Type, FlowJsException> {
-                    let member = type_collector::TypeCollector::create();
-                    let action = ElemAction::ReadElem(Box::new(ReadElemData {
-                        id: *id,
-                        from_annot: true,
-                        skip_optional: *skip_optional,
-                        access_iterables: *access_iterables,
-                        tout: member.dupe(),
-                    }));
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(ElemT(Box::new(ElemTData {
-                                use_op: use_op.dupe(),
-                                reason: reason.dupe(),
-                                key_loc: key_loc.dupe(),
-                                obj: obj.dupe(),
-                                action: Box::new(action),
-                            }))),
-                        ),
-                    )?;
-                    Ok(tvar_resolver::mk_fully_resolved_of_collector(
-                        cx,
-                        reason.dupe(),
-                        &member,
-                    ))
-                };
-                let ft0 = f(t0)?;
-                let ft1 = f(t1)?;
-                let mut fts_vec = Vec::with_capacity(ts.len());
-                for t in ts.iter() {
-                    fts_vec.push(f(t)?);
-                }
-                let fts: Rc<[_]> = fts_vec.into();
-                let new_rep =
-                    union_rep::make(None, union_rep::UnionKind::UnknownKind, ft0, ft1, fts);
-                let union_t = Type::new(UnionT(reason, new_rep));
-                tout.add(union_t);
-                Ok(())
-            };
-            // Fast path for large Union-of-keys ~> ElemT on an ObjT without a dict.
-            // Instead of distributing the union and flowing each key through
-            // GetPropT individually (which is O(n) flows for n keys), directly
-            // look up each key in the property map (O(1) hash lookup per key)
-            // and collect the value types into a union.
-            //
-            // We only apply this for large unions (>100 members) to avoid adding
-            // overhead to the common small-union case. The semantics are equivalent:
-            // skip_optional and no_unchecked_indexed_access are irrelevant here since
-            // we require no dict and only match properties that exist in the prop map.
-            match obj.deref() {
-                DefT(_, deref!(ObjT(obj_t)))
-                    if obj_type::get_dicts(&obj_t.flags.obj_kind).is_empty()
-                        && rep.members_iter().count() > 100 =>
-                {
-                    let props = cx.find_props(obj_t.props_tmap.dupe());
-                    let members: Vec<_> = rep.members_iter().collect();
-                    let value_types: Vec<_> = members
-                        .iter()
-                        .filter_map(|t| {
-                            lookup_prop_type_direct(cx, use_op, &obj_t.flags.react_dro, &props, t)
-                        })
-                        .collect();
-                    if value_types.len() == members.len() {
-                        let reason = reason
-                            .dupe()
-                            .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
-                        match value_types.as_slice() {
-                            [] => {}
-                            [t] => {
-                                tout.add(t.dupe());
-                            }
-                            [t0, t1, ts @ ..] => {
-                                let new_rep = union_rep::make(
-                                    None,
-                                    union_rep::UnionKind::UnknownKind,
-                                    t0.dupe(),
-                                    t1.dupe(),
-                                    ts.iter().duped().collect::<Vec<_>>().into(),
-                                );
-                                let union_t = Type::new(UnionT(reason, new_rep));
-                                tout.add(union_t);
-                            }
-                        }
-                    } else {
-                        distribute(cx)?;
-                    }
-                }
-                _ => {
-                    distribute(cx)?;
-                }
-            }
+            let nested = matches!(data.kind, ConcretizationKind::ConcretizeForElem { .. });
+            data.collector.add(concretize_kept_union(
+                cx, env, trace, l, r, rep, data, nested,
+            )?);
         }
         (UnionT(_, rep), _)
             if match u.deref() {
@@ -4235,20 +4755,16 @@ fn __flow_impl<'cx>(
                 access_iterables: *access_iterables,
                 tout: tout.dupe(),
             }));
-            rec_flow(
+            elem(
                 cx,
                 env,
                 trace,
-                (
-                    key_t,
-                    &UseT::new(ElemT(Box::new(ElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        key_loc: key_loc.dupe(),
-                        obj: l.dupe(),
-                        action: Box::new(action),
-                    }))),
-                ),
+                use_op,
+                reason,
+                key_loc.as_ref(),
+                key_t,
+                l,
+                &action,
             )?;
         }
         // The override check compares the derived class with each member of an intersection on
@@ -4408,6 +4924,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForObjectAssign
                         | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeForHasOwnProp(_)
+                        | ConcretizationKind::ConcretizeForElem { .. }
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForDestructuring
@@ -7631,20 +8148,16 @@ fn __flow_impl<'cx>(
                 mode: mode.clone(),
                 write_ctx: *write_ctx,
             }));
-            rec_flow(
+            elem(
                 cx,
                 env,
                 trace,
-                (
-                    key,
-                    &UseT::new(ElemT(Box::new(ElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        key_loc: Some(key_loc.dupe()),
-                        obj: l.dupe(),
-                        action: Box::new(action),
-                    }))),
-                ),
+                use_op,
+                reason,
+                Some(key_loc),
+                key,
+                l,
+                &action,
             )?;
         }
         (
@@ -7666,20 +8179,16 @@ fn __flow_impl<'cx>(
                 mode: mode.clone(),
                 write_ctx: *write_ctx,
             }));
-            rec_flow(
+            elem(
                 cx,
                 env,
                 trace,
-                (
-                    key,
-                    &UseT::new(ElemT(Box::new(ElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        key_loc: Some(key_loc.dupe()),
-                        obj: l.dupe(),
-                        action: Box::new(action),
-                    }))),
-                ),
+                use_op,
+                reason,
+                Some(key_loc),
+                key,
+                l,
+                &action,
             )?;
         }
         (
@@ -7705,20 +8214,16 @@ fn __flow_impl<'cx>(
                 access_iterables: *access_iterables,
                 tout: tout.dupe(),
             }));
-            rec_flow(
+            elem(
                 cx,
                 env,
                 trace,
-                (
-                    key_t,
-                    &UseT::new(ElemT(Box::new(ElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        key_loc: key_loc.dupe(),
-                        obj: l.dupe(),
-                        action: Box::new(action),
-                    }))),
-                ),
+                use_op,
+                reason,
+                key_loc.as_ref(),
+                key_t,
+                l,
+                &action,
             )?;
         }
         (
@@ -7744,20 +8249,16 @@ fn __flow_impl<'cx>(
                 access_iterables: *access_iterables,
                 tout: tout.dupe(),
             }));
-            rec_flow(
+            elem(
                 cx,
                 env,
                 trace,
-                (
-                    key_t,
-                    &UseT::new(ElemT(Box::new(ElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        key_loc: key_loc.dupe(),
-                        obj: l.dupe(),
-                        action: Box::new(action),
-                    }))),
-                ),
+                use_op,
+                reason,
+                key_loc.as_ref(),
+                key_t,
+                l,
+                &action,
             )?;
         }
         (
@@ -7774,20 +8275,16 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             let action = ElemAction::CallElem(reason_call.dupe(), action.clone());
-            rec_flow(
+            elem(
                 cx,
                 env,
                 trace,
-                (
-                    key,
-                    &UseT::new(ElemT(Box::new(ElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason_lookup.dupe(),
-                        key_loc: Some(key_loc.dupe()),
-                        obj: l.dupe(),
-                        action: Box::new(action),
-                    }))),
-                ),
+                use_op,
+                reason_lookup,
+                Some(key_loc),
+                key,
+                l,
+                &action,
             )?;
         }
         (
@@ -7804,297 +8301,31 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             let action = ElemAction::CallElem(reason_call.dupe(), action.clone());
-            rec_flow(
+            elem(
                 cx,
                 env,
                 trace,
-                (
-                    key,
-                    &UseT::new(ElemT(Box::new(ElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason_lookup.dupe(),
-                        key_loc: Some(key_loc.dupe()),
-                        obj: l.dupe(),
-                        action: Box::new(action),
-                    }))),
-                ),
-            )?;
-        }
-        // If we are accessing an instance without an indexer with a number, and have
-        // `access_iterables = true`, then output the `T` of the `Iterable<T>` it is.
-        (
-            DefT(_, deref!(NumGeneralT(_) | SingletonNumT { .. })),
-            ElemT(
-                deref!(ElemTData {
-                    use_op: _,
-                    reason,
-                    key_loc: _,
-                    obj: obj @ deref!(DefT(_, deref!(InstanceT(inst)))),
-                    action:
-                        deref!(ElemAction::ReadElem(deref!(ReadElemData {
-                            access_iterables: true,
-                            tout,
-                            ..
-                        }))),
-                }),
-            ),
-        ) if inst.inst.inst_dicts.is_empty() => {
-            // What the walk finds for the marker in place of `T`: the lower bounds a tvar in its
-            // place would get.
-            let iterable_reason = reason.dupe().replace_desc_new(None);
-            let bounds = implicit_instantiation::bounds_of_subtyping(
-                cx,
-                env,
-                Some(trace),
-                reason,
-                1,
-                |cx, markers| {
-                    let targs = vec![
-                        markers[0].dupe(),
-                        unsoundness::unresolved_any(reason.dupe()),
-                        unsoundness::unresolved_any(reason.dupe()),
-                    ];
-                    let iterable =
-                        get_builtin_typeapp(cx, env, &iterable_reason, None, "Iterable", targs);
-                    (obj.dupe(), iterable)
-                },
-            )?;
-            for t in
-                (bounds.into_iter()).flat_map(implicit_instantiation::MarkerBounds::into_lowers)
-            {
-                tout.add(t);
-            }
-        }
-        (
-            _,
-            ElemT(
-                deref!(ElemTData {
-                    use_op,
-                    reason,
-                    key_loc,
-                    obj: obj @ deref!(DefT(_, deref!(ObjT(_) | InstanceT(_) | ClassT(_)))),
-                    action,
-                }),
-            ),
-        ) => {
-            let propref = flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.dupe(), l);
-            elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
-        }
-        // A union key has been split by now, and each of its keys is read from the
-        // members of the intersection.
-        (
-            _,
-            ElemT(
-                deref!(ElemTData {
-                    use_op,
-                    reason,
-                    key_loc,
-                    obj: obj @ deref!(IntersectionT(_, rep)),
-                    action:
-                        deref!(ElemAction::ReadElem(deref!(ReadElemData {
-                            id,
-                            from_annot,
-                            skip_optional,
-                            access_iterables,
-                            tout,
-                        }))),
-                }),
-            ),
-        ) => {
-            let get_elem = UseT::new(GetElemT(Box::new(GetElemTData {
-                use_op: use_op.dupe(),
-                reason: reason.dupe(),
-                id: *id,
-                from_annot: *from_annot,
-                skip_optional: *skip_optional,
-                access_iterables: *access_iterables,
-                key_loc: key_loc.dupe(),
-                key_t: l.dupe(),
-                tout: tout.dupe(),
-            })));
-            speculation_kit::try_intersection(cx, env, trace, get_elem, obj.dupe(), rep)?;
-        }
-        (
-            _,
-            ElemT(
-                deref!(ElemTData {
-                    use_op,
-                    reason,
-                    key_loc: _,
-                    obj: obj @ deref!(AnyT(_, _) | PlaceholderT(_)),
-                    action,
-                }),
-            ),
-        ) => {
-            let value = flow_js_utils::any_result(obj, reason.dupe());
-            perform_elem_action(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                false,
-                reason,
-                obj,
-                &value,
-                action,
-            )?;
-        }
-        // It is not safe to write to an unknown index in a tuple. However, any is
-        // a source of unsoundness, so that's ok. `tup[(0: any)] = 123` should not
-        // error when `tup[0] = 123` does not.
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            ElemT(
-                deref!(ElemTData {
-                    use_op,
-                    reason: reason_op,
-                    key_loc: _,
-                    obj: obj @ deref!(DefT(_, deref!(ArrT(arrtype)))),
-                    action,
-                }),
-            ),
-        ) => {
-            let react_dro = match (action, arrtype.as_ref()) {
-                (
-                    deref!(ElemAction::WriteElem(..)),
-                    ROArrayAT(deref!(ROArrayATData { .. }))
-                    | TupleAT(
-                        deref!(TupleATData {
-                            react_dro: Some(_),
-                            ..
-                        }),
-                    )
-                    | ArrayAT(
-                        deref!(ArrayATData {
-                            react_dro: Some(_),
-                            ..
-                        }),
-                    ),
-                ) => {
-                    let use_op_for_err = match arrtype.as_ref() {
-                        TupleAT(
-                            deref!(TupleATData {
-                                react_dro: Some(dro),
-                                ..
-                            }),
-                        )
-                        | ArrayAT(
-                            deref!(ArrayATData {
-                                react_dro: Some(dro),
-                                ..
-                            }),
-                        ) => UseOp::frame(
-                            VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                                dro.0.dupe(),
-                                dro.1.clone(),
-                            ))),
-                            use_op.dupe(),
-                        ),
-                        _ => use_op.dupe(),
-                    };
-                    add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EROArrayWrite(reason_op.loc().dupe(), use_op_for_err),
-                    )?;
-                    None
-                }
-                (
-                    deref!(ElemAction::ReadElem(..)),
-                    ROArrayAT(deref!(ROArrayATData { react_dro, .. }))
-                    | TupleAT(deref!(TupleATData { react_dro, .. }))
-                    | ArrayAT(deref!(ArrayATData { react_dro, .. })),
-                ) => react_dro.clone(),
-                _ => None,
-            };
-            let value = elemt_of_arrtype(arrtype);
-            let value = match react_dro {
-                Some(dro) => mk_react_dro(cx, use_op.dupe(), dro, value),
-                None => value,
-            };
-            perform_elem_action(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                false,
-                reason_op,
-                obj,
-                &value,
-                action,
-            )?;
-        }
-        (
-            DefT(_, def_t_l),
-            ElemT(
-                deref!(ElemTData {
-                    use_op,
-                    reason,
-                    key_loc,
-                    obj: obj @ deref!(DefT(reason_tup, deref!(ArrT(arrtype)))),
-                    action,
-                }),
-            ),
-        ) if flow_js_utils::is_array_index_key(def_t_l.deref()) => {
-            // An int-like string key indexes the array just like the equivalent
-            // numeric key: `arr['0']` reads the element type, and `tup['2']`
-            // resolves the third element or reports out-of-bounds. So convert it
-            // to a numeric singleton before the index check. The guard accepts a
-            // string only when this conversion succeeds, so `None` here means the
-            // key is already a number.
-            let int_key = flow_js_utils::intlike_str_key_as_num(l);
-            let l = int_key.as_ref().unwrap_or(l);
-
-            let (write_action, read_action, never_union_void_on_computed_prop_access) = match action
-            {
-                deref!(ElemAction::ReadElem(deref!(ReadElemData {
-                    from_annot,
-                    ..
-                }))) => (false, true, *from_annot),
-                deref!(ElemAction::CallElem(_, _)) => (false, false, false),
-                deref!(ElemAction::WriteElem(..)) => (true, false, true),
-            };
-            let (value, is_tuple, use_op_out, react_dro) = flow_js_utils::array_elem_check(
-                cx,
-                env,
-                write_action,
-                never_union_void_on_computed_prop_access,
-                obj,
-                key_loc.dupe(),
+                use_op,
+                reason_lookup,
+                Some(key_loc),
+                key,
                 l,
-                use_op.dupe(),
-                reason,
-                reason_tup,
-                arrtype,
-            )?;
-            let value = match react_dro {
-                Some(dro) if read_action => mk_react_dro(cx, use_op_out.dupe(), dro, value),
-                _ => value,
-            };
-            perform_elem_action(
-                cx, env, trace, use_op_out, is_tuple, reason, obj, &value, action,
+                &action,
             )?;
         }
-        // A string-literal key that is not an array index reads a named property
-        // off the array's object shape, e.g. `arr['map']` or
-        // `arr[Symbol.iterator]`, mirroring object and instance access. A general
-        // `string`/`number` key resolves to a `Computed` propref, fails this
-        // guard, and falls through to the "not an array index" error.
+        // An element access takes the concrete key from here on: the rules above are the rules
+        // that also applied to the key, and `elem` dispatches on the object.
         (
             _,
-            ElemT(
-                deref!(ElemTData {
-                    use_op,
-                    reason,
-                    key_loc,
-                    obj: obj @ deref!(DefT(_, deref!(ArrT(_)))),
-                    action,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForElem { .. },
+                    collector,
+                    ..
                 }),
             ),
-        ) if let propref @ PropRef::Named { .. } =
-            flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.dupe(), l) =>
-        {
-            elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
+        ) => {
+            collector.add(l.dupe());
         }
         (DefT(_, deref!(ArrT(_))), GetPropT(deref!(data)))
             if name_of_propref(&data.propref)

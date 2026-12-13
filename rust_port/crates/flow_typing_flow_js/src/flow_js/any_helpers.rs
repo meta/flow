@@ -40,7 +40,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         UseTInner::CallT(..)
         | UseTInner::CallElemT(..)
         | UseTInner::ConstructorT(..)
-        | UseTInner::ElemT(..)
         | UseTInner::ConditionalT(..)
         | UseTInner::GetElemT(..)
         | UseTInner::GetPrivatePropT(..)

@@ -67,7 +67,6 @@ use flow_typing_type::type_::ConcretizationKind;
 use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
-use flow_typing_type::type_::ElemTData;
 use flow_typing_type::type_::EvalMappedTypeData;
 use flow_typing_type::type_::ExportKind;
 use flow_typing_type::type_::GenericTData;
@@ -2182,14 +2181,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
         UseTInner::CallElemT(deref!(CallElemTData { key_loc, .. })) => {
             UpperKind::IncompatibleCallElemT(key_loc.dupe())
         }
-        UseTInner::ElemT(deref!(ElemTData { obj, .. })) => {
-            if matches!(obj.deref(), TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::ArrT(_)))
-            {
-                UpperKind::IncompatibleElemTOfArrT
-            } else {
-                UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into())
-            }
-        }
         UseTInner::ObjRestT(..) => UpperKind::IncompatibleObjRestT,
         UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
             if matches!(
@@ -2237,7 +2228,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::LookupT(data) => data.reason.loc().dupe(),
         UseTInner::ObjRestT(reason, ..) => reason.loc().dupe(),
         UseTInner::GetKeysDictKeyT { reason, .. } => reason.loc().dupe(),
-        UseTInner::ElemT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ReactKitT(data) => data.reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
