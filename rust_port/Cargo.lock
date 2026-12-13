@@ -13,9 +13,9 @@ dependencies = [
 
 [[package]]
 name = "allocative"
-version = "0.3.6"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8cf9afc79c83d514444b55df3935d317da54b1ce3b17a133c646889cc260de8"
+checksum = "6fffa22cfabc0cec55c8eef8e950504374bf61872681e8f82fc35227c426605f"
 dependencies = [
  "allocative_derive",
  "ctor",
