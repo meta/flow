@@ -252,10 +252,6 @@ pub fn default_resolve_touts<C>(
                 ..
             }),
         ) => resolve_method_action(cx, action),
-        UseTInner::GetProtoT(_, collector) => {
-            collector.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ReposLowerT { .. } | UseTInner::ReposUseT(..) => Ok(()),
         UseTInner::ConstructorT(data) => {
             data.tout.add(any.dupe());

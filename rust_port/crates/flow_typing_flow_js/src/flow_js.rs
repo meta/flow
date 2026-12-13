@@ -2150,6 +2150,23 @@ pub fn filter_optional_non_speculating<'cx>(
     ))
 }
 
+pub fn get_proto_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    reason_op: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, JobError> {
+    let protos = type_collector::TypeCollector::create();
+    flow_js_utils::flow_js_result_to_job_error(helpers::get_proto(
+        cx,
+        &FlowJsEnv::entry(),
+        None,
+        reason_op,
+        t,
+        &protos,
+    ))?;
+    Ok(protos.collect_to_vec())
+}
+
 pub fn mk_typeapp_instance_annot_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     use_op: UseOp,

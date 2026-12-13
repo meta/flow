@@ -283,6 +283,84 @@ References:
                       ^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------- object_getprototypeof.js:15:23
+
+Cannot cast `Object.getPrototypeOf(...)` to `empty` because `Object` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   object_getprototypeof.js:15:23
+   15| Object.getPrototypeOf(1) as empty; // error: `Object` ~> empty
+                             ^ [1]
+
+References:
+   object_getprototypeof.js:15:29
+   15| Object.getPrototypeOf(1) as empty; // error: `Object` ~> empty
+                                   ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- object_getprototypeof.js:18:23
+
+Cannot cast `Object.getPrototypeOf(...)` to `empty` because `Object` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   object_getprototypeof.js:18:23
+   18| Object.getPrototypeOf(u) as empty; // errors: `Object` ~> empty, `null` is not supported
+                             ^ [1]
+
+References:
+   object_getprototypeof.js:18:29
+   18| Object.getPrototypeOf(u) as empty; // errors: `Object` ~> empty, `null` is not supported
+                                   ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- object_getprototypeof.js:18:23
+
+`null` [1] is not supported by unclassified use GetProtoT. [incompatible-use]
+
+   object_getprototypeof.js:18:23
+   18| Object.getPrototypeOf(u) as empty; // errors: `Object` ~> empty, `null` is not supported
+                             ^
+
+References:
+   object_getprototypeof.js:17:26
+   17| declare const u: {...} | null;
+                                ^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- object_getprototypeof.js:21:23
+
+Cannot cast `Object.getPrototypeOf(...)` to `empty` because `Object` [1] is incompatible with `empty` [2].
+[incompatible-type]
+
+   object_getprototypeof.js:21:23
+   21| Object.getPrototypeOf(i) as empty; // error: `Object` ~> empty
+                             ^ [1]
+
+References:
+   object_getprototypeof.js:21:29
+   21| Object.getPrototypeOf(i) as empty; // error: `Object` ~> empty
+                                   ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- object_getprototypeof.js:24:23
+
+All branches are incompatible: [incompatible-use]
+ - Either `null` [1] is not supported by unclassified use GetProtoT.
+ - Or `void` [2] is not supported by unclassified use GetProtoT.
+
+   object_getprototypeof.js:24:23
+   24| Object.getPrototypeOf(n); // error: all branches are incompatible
+                             ^
+
+References:
+   object_getprototypeof.js:23:18
+   23| declare const n: null & void;
+                        ^^^^ [1]
+   object_getprototypeof.js:23:25
+   23| declare const n: null & void;
+                               ^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------- object_groupby.js:7:3
 
 Cannot cast `result` to `{other: Array<string>, single: Array<string>}` because properties `other` and `single` of
@@ -1320,4 +1398,4 @@ References:
 
 
 
-Found 72 errors
+Found 77 errors

@@ -4521,7 +4521,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForDestructuring
                         | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
-                        | ConcretizationKind::ConcretizeForMixin,
+                        | ConcretizationKind::ConcretizeForMixin
+                        | ConcretizationKind::ConcretizeForGetProto,
                     ..
                 }),
             ),
@@ -7558,55 +7559,21 @@ fn __flow_impl<'cx>(
         // ********************
         // * __proto__ getter *
         // ********************
-
-        // TODO: Fix GetProtoT for InstanceT (and ClassT).
-        // The __proto__ object of an instance is an ObjT having the properties in
-        // insttype.methods_tmap, not the super instance.
-        (DefT(_, deref!(InstanceT(inst_t))), GetProtoT(reason_op, t)) => {
-            let super_ = &inst_t.super_;
-            let proto = helpers::reposition(
-                cx,
-                env,
-                Some(trace),
-                reason_op.loc().dupe(),
-                None,
-                None,
-                super_.dupe(),
-            )?;
-            let mut protos = Vec::new();
-            flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut protos, vec![proto]);
-            for proto in protos {
-                t.add(proto);
-            }
-        }
-        (DefT(_, deref!(ObjT(obj))), GetProtoT(reason_op, t)) => {
-            let proto_t = &obj.proto_t;
-            let proto = helpers::reposition(
-                cx,
-                env,
-                Some(trace),
-                reason_op.loc().dupe(),
-                None,
-                None,
-                proto_t.dupe(),
-            )?;
-            let mut protos = Vec::new();
-            flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut protos, vec![proto]);
-            for proto in protos {
-                t.add(proto);
-            }
-        }
-        (ObjProtoT(_), GetProtoT(reason_op, t)) => {
-            let proto = null::why(reason_op.dupe());
-            t.add(proto);
-        }
-        (FunProtoT(reason), GetProtoT(reason_op, t)) => {
-            let proto = Type::new(ObjProtoT(reason.dupe().reposition(reason_op.loc().dupe())));
-            t.add(proto);
-        }
-        (AnyT(_, _) | PlaceholderT(_), GetProtoT(reason_op, t)) => {
-            let proto = flow_js_utils::untyped_any_result(l, reason_op.dupe());
-            t.add(proto);
+        (
+            DefT(_, deref!(InstanceT(_) | ObjT(_)))
+            | ObjProtoT(_)
+            | FunProtoT(_)
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForGetProto,
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            collector.add(l.dupe());
         }
 
         // ********************************************************
@@ -10921,15 +10888,7 @@ fn __flow_impl<'cx>(
         ) if try_ts_on_failure.is_empty() && name == &Name::new("__proto__") => {
             // __proto__ is a getter/setter on Object.prototype
             let collector = type_collector::TypeCollector::create();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    lookup_l,
-                    &UseT::new(GetProtoT(reason_op.dupe(), collector.dupe())),
-                ),
-            )?;
+            helpers::get_proto(cx, env, Some(trace), reason_op, lookup_l, &collector)?;
             for proto in collector.collect_to_vec() {
                 tout.add(proto);
             }
@@ -12086,6 +12045,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeForObjectKeyMirror
                         | ConcretizationKind::ConcretizeForMixin
+                        | ConcretizationKind::ConcretizeForGetProto
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
                     collector,

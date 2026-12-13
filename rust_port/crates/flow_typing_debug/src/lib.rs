@@ -1436,7 +1436,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let extra = format!("({})", data.name);
             p(cx, use_t, true, &extra)
         }
-        UseTInner::GetProtoT(..) => p(cx, use_t, true, ""),
         UseTInner::HasOwnPropT(deref!(HasOwnPropTData { .. })) | UseTInner::ConcretizeT { .. } => {
             p(cx, use_t, true, "")
         }

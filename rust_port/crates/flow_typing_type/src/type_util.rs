@@ -928,7 +928,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             })
         }
         UseTInner::CallElemT(..)
-        | UseTInner::GetProtoT(_, _)
         | UseTInner::DeepReadOnlyT(_, _, _)
         | UseTInner::HooklikeT(_, _)
         | UseTInner::ThisSpecializeT(_, _, _)

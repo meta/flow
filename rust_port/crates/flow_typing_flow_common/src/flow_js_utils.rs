@@ -63,6 +63,8 @@ use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ComponentRestParamCompatibilityData;
+use flow_typing_type::type_::ConcretizationKind;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::ElemTData;
@@ -1764,7 +1766,12 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
         | UseTInner::TestPropT(..)
         | UseTInner::MethodT(..)
         | UseTInner::LookupT(..)
-        | UseTInner::GetProtoT(_, _)
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForGetProto,
+                ..
+            }),
+        )
         | UseTInner::SuperT(..)
         | UseTInner::GetKeysT { .. }
         | UseTInner::HasOwnPropT(..)
@@ -2235,7 +2242,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::SetElemT(data) => data.reason.loc().dupe(),
         UseTInner::GetElemT(data) => data.reason.loc().dupe(),
         UseTInner::CallElemT(data) => data.reason.loc().dupe(),
-        UseTInner::GetProtoT(reason, _) => reason.loc().dupe(),
         UseTInner::ReposLowerT { reason, .. } => reason.loc().dupe(),
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),
         UseTInner::ConstructorT(data) => data.reason.loc().dupe(),

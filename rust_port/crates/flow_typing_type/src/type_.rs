@@ -3710,7 +3710,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     SetElemT(Box<SetElemTData>),
     GetElemT(Box<GetElemTData>),
     CallElemT(Box<CallElemTData<CX>>),
-    GetProtoT(Reason, type_collector::TypeCollector),
 
     // Repositioning
     ReposLowerT {
@@ -3818,7 +3817,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::SetElemT(a) => UseTInner::SetElemT(a.clone()),
             UseTInner::GetElemT(a) => UseTInner::GetElemT(a.clone()),
             UseTInner::CallElemT(a) => UseTInner::CallElemT(a.clone()),
-            UseTInner::GetProtoT(a, b) => UseTInner::GetProtoT(a.clone(), b.clone()),
             UseTInner::ReposLowerT {
                 reason,
                 use_desc,
@@ -3917,7 +3915,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::SetElemT(a1), UseTInner::SetElemT(a2)) => a1 == a2,
             (UseTInner::GetElemT(a1), UseTInner::GetElemT(a2)) => a1 == a2,
             (UseTInner::CallElemT(a1), UseTInner::CallElemT(a2)) => a1 == a2,
-            (UseTInner::GetProtoT(a1, b1), UseTInner::GetProtoT(a2, b2)) => a1 == a2 && b1 == b2,
             (
                 UseTInner::ReposLowerT {
                     reason: a1,
@@ -4045,10 +4042,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::SetElemT(a) => a.hash(state),
             UseTInner::GetElemT(a) => a.hash(state),
             UseTInner::CallElemT(a) => a.hash(state),
-            UseTInner::GetProtoT(a, b) => {
-                a.hash(state);
-                b.hash(state);
-            }
             UseTInner::ReposLowerT {
                 reason,
                 use_desc,
@@ -4174,7 +4167,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::SetElemT(..) => 12,
                 UseTInner::GetElemT(..) => 13,
                 UseTInner::CallElemT(..) => 14,
-                UseTInner::GetProtoT(..) => 16,
                 UseTInner::ReposLowerT { .. } => 18,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
@@ -4236,9 +4228,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::SetElemT(a1), UseTInner::SetElemT(a2)) => a1.cmp(a2),
             (UseTInner::GetElemT(a1), UseTInner::GetElemT(a2)) => a1.cmp(a2),
             (UseTInner::CallElemT(a1), UseTInner::CallElemT(a2)) => a1.cmp(a2),
-            (UseTInner::GetProtoT(a1, b1), UseTInner::GetProtoT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
-            }
             (
                 UseTInner::ReposLowerT {
                     reason: a1,
@@ -4380,7 +4369,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::SetElemT(a) => f.debug_tuple("SetElemT").field(a).finish(),
             UseTInner::GetElemT(a) => f.debug_tuple("GetElemT").field(a).finish(),
             UseTInner::CallElemT(a) => f.debug_tuple("CallElemT").field(a).finish(),
-            UseTInner::GetProtoT(a, b) => f.debug_tuple("GetProtoT").field(a).field(b).finish(),
             UseTInner::ReposLowerT {
                 reason,
                 use_desc,
@@ -7576,6 +7564,7 @@ pub enum ConcretizationKind {
     ConcretizeForStatics,
     ConcretizeForObjectKeyMirror,
     ConcretizeForMixin,
+    ConcretizeForGetProto,
     ConcretizeAll,
 }
 
@@ -13415,7 +13404,12 @@ pub fn primitive_promoting_use_t<CX: ContextFamily>(use_t: &UseT<CX>) -> bool {
         | UseTInner::GetElemT(..)
         | UseTInner::GetPropT(..)
         | UseTInner::GetPrivatePropT(..)
-        | UseTInner::GetProtoT(..)
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForGetProto,
+                ..
+            }),
+        )
         | UseTInner::MethodT(..)
         | UseTInner::TestPropT(..) => true,
         // "internal" use types, which should not be called directly on primitives,
@@ -13731,7 +13725,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::GetDictValuesT(..) => "GetDictValuesT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::GetPrivatePropT(..) => "GetPrivatePropT".to_string(),
-        UseTInner::GetProtoT(..) => "GetProtoT".to_string(),
         UseTInner::HasOwnPropT(..) => "HasOwnPropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
@@ -13799,6 +13792,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                 "ConcretizeT ConcretizeForObjectKeyMirror".to_string()
             }
             ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),
+            ConcretizationKind::ConcretizeForGetProto => {
+                "ConcretizeT ConcretizeForGetProto".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()

@@ -1488,7 +1488,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::CallT(..)
             | UseTInner::MethodT(..)
             | UseTInner::PrivateMethodT(..)
-            | UseTInner::GetProtoT(..)
             | UseTInner::ObjRestT(..)
             | UseTInner::LookupT(..)
             | UseTInner::SetPropT(..)
@@ -1511,7 +1510,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
                     | ConcretizationKind::ConcretizeForOptionalChain
                     | ConcretizationKind::ConcretizeForStatics
-                    | ConcretizationKind::ConcretizeForObjectKeyMirror,
+                    | ConcretizationKind::ConcretizeForObjectKeyMirror
+                    | ConcretizationKind::ConcretizeForGetProto,
                 ..
             }))
             | UseTInner::TestPropT(..)
@@ -4092,6 +4092,118 @@ pub(super) fn possible_concrete_types_for_mixin<'cx>(
         reason,
         t,
     )
+}
+
+pub(super) fn possible_concrete_types_for_get_proto<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForGetProto,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+/// Adds to `protos` the prototype of `t`, as `Object.getPrototypeOf` or the `__proto__` getter
+/// returns it.
+pub(super) fn get_proto<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason_op: &Reason,
+    t: &Type,
+    protos: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    let add_repositioned = |cx: &mut Context<'cx>, proto_t: &Type| -> Result<(), FlowJsException> {
+        let proto = reposition(
+            cx,
+            env,
+            trace,
+            reason_op.loc().dupe(),
+            None,
+            None,
+            proto_t.dupe(),
+        )?;
+        let mut lowers = Vec::new();
+        flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, vec![proto]);
+        lowers.into_iter().for_each(|proto| protos.add(proto));
+        Ok(())
+    };
+    for l in possible_concrete_types_for_get_proto(cx, env, trace, reason_op, t)? {
+        match l.deref() {
+            // TODO: Fix for InstanceT (and ClassT).
+            // The __proto__ object of an instance is an ObjT having the properties in
+            // insttype.methods_tmap, not the super instance.
+            TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) => {
+                add_repositioned(cx, &inst_t.super_)?;
+            }
+            TypeInner::DefT(_, deref!(DefTInner::ObjT(obj))) => {
+                add_repositioned(cx, &obj.proto_t)?;
+            }
+            TypeInner::ObjProtoT(_) => protos.add(null::why(reason_op.dupe())),
+            TypeInner::FunProtoT(reason) => protos.add(Type::new(TypeInner::ObjProtoT(
+                reason.dupe().reposition(reason_op.loc().dupe()),
+            ))),
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+                protos.add(flow_js_utils::untyped_any_result(&l, reason_op.dupe()));
+            }
+            TypeInner::IntersectionT(reason, rep) => {
+                let cases = rep
+                    .members_iter()
+                    .map(|member| {
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            let member_protos = type_collector::TypeCollector::create();
+                            get_proto(cx, env, trace, reason_op, member, &member_protos)?;
+                            (member_protos.collect_to_vec().into_iter())
+                                .for_each(|proto| protos.add(proto));
+                            Ok(())
+                        }) as _
+                    })
+                    .collect();
+                let any = any_t::at(AnySource::AnyError(None), reason.loc().dupe());
+                speculation_kit::try_custom(
+                    cx,
+                    env,
+                    None,
+                    None,
+                    Some(Box::new(move |_, _| {
+                        protos.add(any);
+                        Ok(())
+                    })),
+                    reason_op.loc().dupe(),
+                    cases,
+                )?;
+            }
+            _ => {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_type_error(
+                        &l,
+                        IncompatibleUpperData {
+                            loc: reason_op.loc().dupe(),
+                            kind: UpperKind::IncompatibleUnclassified(FlowSmolStr::new_inline(
+                                "GetProtoT",
+                            )),
+                        },
+                        None,
+                    ),
+                )?;
+                protos.add(any_t::at(
+                    AnySource::AnyError(None),
+                    reason_of_t(&l).loc().dupe(),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
