@@ -594,6 +594,31 @@ pub(super) fn keys_of_type_param<'cx>(
     )))))
 }
 
+/// Whether `handle_bounded` leaves the type with the bound `bound` and the identity `bounded_id`
+/// to go on as it is. A bound that is a type argument being inferred (the upper bound of an opaque
+/// type applied to it) is not narrowed: that would flow the operation into the type argument and
+/// constrain it by the operation instead of by the use. Nor is a reference to a running
+/// evaluation.
+fn leaves_bounded(bound: &Type, bounded_id: &BoundedId) -> bool {
+    matches!(bound.deref(), TypeInner::PlaceholderT(_))
+        || matches!(
+            bounded_id,
+            BoundedId::Nominal(nt)
+                if matches!(
+                    nt.nominal_id,
+                    nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
+                )
+        )
+}
+
+/// Whether `t`, a possible type of a type concretized for an operation that `handle_bounded`
+/// narrows bounds for, is a bounded type, which then comes with its bound narrowed. A bounded type
+/// that `handle_bounded` leaves as it is went on like any other type.
+pub(super) fn is_narrowed_bounded(cx: &Context<'_>, t: &Type) -> bool {
+    flow_js_utils::as_bounded(cx, t)
+        .is_some_and(|(_, bound, bounded_id)| !leaves_bounded(&bound, &bounded_id))
+}
+
 /// A type that is known only through its bound `bound` and has the identity `bounded_id`, such
 /// as a type parameter, flows into `u`. Uses that can narrow the bound give the type with the same
 /// identity and the narrowed bound; uses that distribute over a union see the type distributed
@@ -609,20 +634,7 @@ pub(super) fn handle_bounded<'cx>(
     bounded_id: &BoundedId,
     u: &UseT<Cx>,
 ) -> Result<bool, FlowJsException> {
-    // A bound that is a type argument being inferred (the upper bound of an opaque type applied to
-    // it) is not narrowed: that would flow the operation into the type argument and constrain it
-    // by the operation instead of by the use. The type goes on as it is.
-    if let TypeInner::PlaceholderT(_) = bound.deref() {
-        return Ok(false);
-    }
-    if matches!(
-        bounded_id,
-        BoundedId::Nominal(nt)
-            if matches!(
-                nt.nominal_id,
-                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
-            )
-    ) {
+    if leaves_bounded(bound, bounded_id) {
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
@@ -947,51 +959,66 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, None)
             }
         }
-        UseTInner::ToStringT {
-            orig_t,
-            reason: to_string_reason,
-            t_out,
-        } => {
-            let orig_t = orig_t.dupe();
-            let to_string_reason = to_string_reason.dupe();
-            narrow_generic(
+        // A generic or opaque type converted to a string keeps its identity, with its bound
+        // converted.
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                reason: to_string_reason,
+                kind: ConcretizationKind::ConcretizeForToString(orig_t),
+                collector,
+                ..
+            }),
+        ) => {
+            narrow_bound(
                 cx,
-                &|narrowed, _| -> UseT<Cx> {
-                    UseT::new(UseTInner::ToStringT {
-                        orig_t: orig_t.dupe(),
-                        reason: to_string_reason.dupe(),
-                        t_out: Box::new(type_util::collect_lower_bounds_use_t(
+                &|| Narrowing::ToString(to_string_reason.dupe(), orig_t.dupe()),
+                &|cx, bound_env, narrowed| {
+                    let repos_bound =
+                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                    dispatch::to_string(
+                        cx,
+                        bound_env,
+                        Some(trace),
+                        to_string_reason,
+                        orig_t.as_ref(),
+                        &repos_bound,
+                        &type_util::collect_lower_bounds_use_t(
                             to_string_reason.dupe(),
-                            narrowed,
-                        )),
-                    })
+                            narrowed.dupe(),
+                        ),
+                    )
                 },
-                Cont::Upper(Box::new(t_out.as_ref().dupe())),
+                Cont::Collect(collector.dupe()),
             )?;
             Ok(true)
         }
-        // A generic indexer key stays generic in the key set, the same way it
-        // does under the `ToStringT` that a non-symbol key ends up in.
-        UseTInner::GetKeysDictKeyT {
-            reason: keys_reason,
-            t_out,
-            include_symbols,
-        } => {
-            let keys_reason = keys_reason.dupe();
-            let include_symbols = *include_symbols;
-            narrow_generic(
+        // A generic indexer key stays generic in the key set, the same way it does where a
+        // non-symbol key is converted to a string.
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                reason: keys_reason,
+                kind: ConcretizationKind::ConcretizeForDictKey { include_symbols },
+                collector,
+                ..
+            }),
+        ) => {
+            narrow_bound(
                 cx,
-                &|narrowed, _| -> UseT<Cx> {
-                    UseT::new(UseTInner::GetKeysDictKeyT {
-                        reason: keys_reason.dupe(),
-                        t_out: Box::new(type_util::collect_lower_bounds_use_t(
-                            keys_reason.dupe(),
-                            narrowed,
-                        )),
-                        include_symbols,
-                    })
+                &|| Narrowing::DictKey(keys_reason.dupe(), *include_symbols),
+                &|cx, bound_env, narrowed| {
+                    let repos_bound =
+                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                    dispatch::flow_dict_key_to_keys(
+                        cx,
+                        bound_env,
+                        Some(trace),
+                        &repos_bound,
+                        keys_reason,
+                        &type_util::collect_lower_bounds_use_t(keys_reason.dupe(), narrowed.dupe()),
+                        *include_symbols,
+                    )
                 },
-                Cont::Upper(Box::new(t_out.as_ref().dupe())),
+                Cont::Collect(collector.dupe()),
             )?;
             Ok(true)
         }
@@ -3642,9 +3669,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
         }
         UseTInner::EvalTypeDestructorT(data) => Some(data.destructor_use_op.dupe()),
         UseTInner::ReposLowerT { use_t, .. } => use_op_of_use_t_for_recursion_limit(use_t),
-        UseTInner::ToStringT { t_out, .. } | UseTInner::GetKeysDictKeyT { t_out, .. } => {
-            use_op_of_use_t_for_recursion_limit(t_out)
-        }
         UseTInner::SealGenericT(data) => match &data.cont {
             Cont::Lower(use_op, _) => Some(use_op.dupe()),
             Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),
@@ -4768,6 +4792,42 @@ pub(super) fn possible_concrete_types_for_elem<'cx>(
             use_op,
             indexer_key,
         },
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_dict_key<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    include_symbols: bool,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForDictKey { include_symbols },
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_to_string<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    orig_t: Option<&Type>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForToString(orig_t.duped()),
         cx,
         env,
         trace,

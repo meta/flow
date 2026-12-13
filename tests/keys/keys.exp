@@ -525,6 +525,15 @@ References:
                     ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------------------------------- recursive.js:23:35
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   23| type SelfKeyedIntersection = {[k: keyof (SelfKeyedIntersection & SelfKeyedIntersection)]: number, a: 1};
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
 Error --------------------------------------------------------------------------------------------- suppressions.js:29:1
 
 Cannot cast `s` to `keyof ObjLit` because an index signature declaring the expected key / value type is missing in
@@ -616,4 +625,4 @@ References:
 
 
 
-Found 40 errors
+Found 41 errors

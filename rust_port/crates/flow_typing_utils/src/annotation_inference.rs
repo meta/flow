@@ -84,7 +84,7 @@ use crate::avar;
 /// The contribution of an indexer key to the key set of an `AnnotGetKeysT`.
 /// The key goes through `AnnotGetKeysDictKeyT` rather than being classified
 /// here, so that a key that is still an unresolved annotation is elaborated
-/// once it resolves, mirroring the dispatch (`GetKeysDictKeyT`) path.
+/// once it resolves, mirroring `flow_dict_key_to_keys` in `flow_js`.
 fn elab_dict_key<'cx>(
     cx: &mut Context<'cx>,
     seen: &FlowOrdSet<i32>,

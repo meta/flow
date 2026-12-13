@@ -3514,11 +3514,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Operations on runtime types
     ConstructorT(Box<ConstructorTData<CX>>),
-    ToStringT {
-        orig_t: Option<Type>,
-        reason: Reason,
-        t_out: Box<UseT<CX>>,
-    },
 
     // Operation on polymorphic types
     SpecializeT(Box<SpecializeTData<CX>>),
@@ -3541,14 +3536,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         i32,
         bool,
     ),
-    // The indexer half of `get_keys`: contributes an index signature's key to
-    // the key set. A symbol-valued key contributes as that same symbol type and
-    // is left out of runtime enumeration; every other key is stringified.
-    GetKeysDictKeyT {
-        reason: Reason,
-        t_out: Box<UseT<CX>>,
-        include_symbols: bool,
-    },
     ObjKitT(
         UseOp,
         Reason,
@@ -3599,15 +3586,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             },
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::ConstructorT(a) => UseTInner::ConstructorT(a.clone()),
-            UseTInner::ToStringT {
-                orig_t,
-                reason,
-                t_out,
-            } => UseTInner::ToStringT {
-                orig_t: orig_t.clone(),
-                reason: reason.clone(),
-                t_out: t_out.clone(),
-            },
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 UseTInner::ConcretizeTypeAppsT(a.clone(), b.clone(), c.clone(), *d)
@@ -3616,15 +3594,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ObjRestT(a, b, c, d, e) => {
                 UseTInner::ObjRestT(a.clone(), b.clone(), c.clone(), *d, *e)
             }
-            UseTInner::GetKeysDictKeyT {
-                reason,
-                t_out,
-                include_symbols,
-            } => UseTInner::GetKeysDictKeyT {
-                reason: reason.clone(),
-                t_out: t_out.clone(),
-                include_symbols: *include_symbols,
-            },
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
             }
@@ -3669,18 +3638,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             ) => a1 == a2 && b1 == b2 && c1 == c2,
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1 == a2,
-            (
-                UseTInner::ToStringT {
-                    orig_t: a1,
-                    reason: b1,
-                    t_out: c1,
-                },
-                UseTInner::ToStringT {
-                    orig_t: a2,
-                    reason: b2,
-                    t_out: c2,
-                },
-            ) => a1 == a2 && b1 == b2 && c1 == c2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
@@ -3690,18 +3647,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ObjRestT(a1, b1, c1, d1, e1), UseTInner::ObjRestT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
-            (
-                UseTInner::GetKeysDictKeyT {
-                    reason: r1,
-                    t_out: t1,
-                    include_symbols: s1,
-                },
-                UseTInner::GetKeysDictKeyT {
-                    reason: r2,
-                    t_out: t2,
-                    include_symbols: s2,
-                },
-            ) => r1 == r2 && t1 == t2 && s1 == s2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
@@ -3755,15 +3700,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::ConstructorT(a) => a.hash(state),
-            UseTInner::ToStringT {
-                orig_t,
-                reason,
-                t_out,
-            } => {
-                orig_t.hash(state);
-                reason.hash(state);
-                t_out.hash(state);
-            }
             UseTInner::SpecializeT(a) => a.hash(state),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 a.hash(state);
@@ -3778,15 +3714,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 c.hash(state);
                 d.hash(state);
                 e.hash(state);
-            }
-            UseTInner::GetKeysDictKeyT {
-                reason,
-                t_out,
-                include_symbols,
-            } => {
-                reason.hash(state);
-                t_out.hash(state);
-                include_symbols.hash(state);
             }
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
@@ -3829,7 +3756,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ReposLowerT { .. } => 18,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
-                UseTInner::ToStringT { .. } => 24,
                 UseTInner::SpecializeT(..) => 25,
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
@@ -3839,7 +3765,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ConcretizeT(..) => 42,
                 UseTInner::SealGenericT(..) => 56,
                 UseTInner::EvalTypeDestructorT(..) => 61,
-                UseTInner::GetKeysDictKeyT { .. } => 62,
             }
         }
         let disc = variant_index(self).cmp(&variant_index(other));
@@ -3886,18 +3811,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             ) => a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2)),
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1.cmp(a2),
-            (
-                UseTInner::ToStringT {
-                    orig_t: a1,
-                    reason: b1,
-                    t_out: c1,
-                },
-                UseTInner::ToStringT {
-                    orig_t: a2,
-                    reason: b2,
-                    t_out: c2,
-                },
-            ) => a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2)),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
@@ -3915,18 +3828,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                     .then_with(|| d1.cmp(d2))
                     .then_with(|| e1.cmp(e2))
             }
-            (
-                UseTInner::GetKeysDictKeyT {
-                    reason: r1,
-                    t_out: t1,
-                    include_symbols: s1,
-                },
-                UseTInner::GetKeysDictKeyT {
-                    reason: r2,
-                    t_out: t2,
-                    include_symbols: s2,
-                },
-            ) => r1.cmp(r2).then_with(|| t1.cmp(t2)).then_with(|| s1.cmp(s2)),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
                 .then_with(|| b1.cmp(b2))
@@ -3979,16 +3880,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::ConstructorT(a) => f.debug_tuple("ConstructorT").field(a).finish(),
-            UseTInner::ToStringT {
-                orig_t,
-                reason,
-                t_out,
-            } => f
-                .debug_struct("ToStringT")
-                .field("orig_t", orig_t)
-                .field("reason", reason)
-                .field("t_out", t_out)
-                .finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => f
                 .debug_tuple("ConcretizeTypeAppsT")
@@ -4005,16 +3896,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(c)
                 .field(d)
                 .field(e)
-                .finish(),
-            UseTInner::GetKeysDictKeyT {
-                reason,
-                t_out,
-                include_symbols,
-            } => f
-                .debug_struct("GetKeysDictKeyT")
-                .field("reason", reason)
-                .field("t_out", t_out)
-                .field("include_symbols", include_symbols)
                 .finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
@@ -7124,6 +7005,20 @@ pub enum ConcretizationKind {
         use_op: UseOp,
         indexer_key: Option<Type>,
     },
+    /// For the key an index signature adds to a key set, with whether the key set includes
+    /// symbols. Intersections are kept whole, with their members concretized where they stand,
+    /// and so are unions of literals of one kind, opaque types, template literals and, where
+    /// symbols are included, key sets; elsewhere a key set gives its keys. A type known only
+    /// through its bound comes back with its bound narrowed to the keys it adds.
+    ConcretizeForDictKey {
+        include_symbols: bool,
+    },
+    /// For converting a type to a string, with the opaque type whose underlying type or supertype
+    /// it is. Intersections are kept whole, with their members concretized where they stand, and
+    /// so are unions of literals of one kind, key sets and opaque types whose underlying type or
+    /// supertype is known. A type known only through its bound comes back with its bound
+    /// converted.
+    ConcretizeForToString(Option<Type>),
     ConcretizeForDestructuring,
     /// For the rest of an array from an element on, in an array pattern or a rest parameter.
     ConcretizeForArrRest,
@@ -11676,7 +11571,7 @@ pub mod aconstraint {
         AnnotObjKeyMirror(Reason),
         AnnotDeepReadOnlyT(Box<AnnotDeepReadOnlyTData>),
         AnnotGetKeysT(Reason),
-        // The indexer half of `AnnotGetKeysT`, mirroring `GetKeysDictKeyT`.
+        // The indexer half of `AnnotGetKeysT`, mirroring `flow_dict_key_to_keys`.
         // Annotation inference always includes symbol keys, since a `keyof`
         // annotation is type-level and never runtime enumeration.
         AnnotGetKeysDictKeyT(Reason),
@@ -13492,7 +13387,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
         UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
         UseTInner::GetElemT(..) => "GetElemT".to_string(),
-        UseTInner::GetKeysDictKeyT { .. } => "GetKeysDictKeyT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::GetPrivatePropT(..) => "GetPrivatePropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
@@ -13616,6 +13510,13 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForElem { .. } => {
                 "ConcretizeT ConcretizeForElem".to_string()
             }
+            ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
+                "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
+                include_symbols
+            ),
+            ConcretizationKind::ConcretizeForToString(_) => {
+                "ConcretizeT ConcretizeForToString".to_string()
+            }
             ConcretizationKind::ConcretizeForDestructuring => {
                 "ConcretizeT ConcretizeForDestructuring".to_string()
             }
@@ -13653,7 +13554,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
         UseTInner::TestPropT(..) => "TestPropT".to_string(),
-        UseTInner::ToStringT { .. } => "ToStringT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
         UseTInner::EvalTypeDestructorT(..) => "EvalTypeDestructorT".to_string(),

@@ -670,28 +670,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::ToStringT {
-            orig_t,
-            reason,
-            t_out,
-        } => {
-            let orig_t = orig_t.dupe();
-            let reason = reason.dupe();
-
-            util_use_op_of_use_t(
-                &|_| nope(u),
-                &|_, inner_op, inner_make| {
-                    util(u, inner_op, &|new_op| {
-                        UseT::new(UseTInner::ToStringT {
-                            orig_t: orig_t.dupe(),
-                            reason: reason.dupe(),
-                            t_out: Box::new(inner_make(new_op)),
-                        })
-                    })
-                },
-                t_out.as_ref(),
-            )
-        }
         UseTInner::SpecializeT(data) => {
             let r1 = data.reason.dupe();
             let r2 = data.reason2.dupe();
@@ -725,28 +703,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     b2,
                 ))
             })
-        }
-        UseTInner::GetKeysDictKeyT {
-            reason: r,
-            t_out: inner_use_t,
-            include_symbols,
-        } => {
-            let r = r.dupe();
-            let include_symbols = *include_symbols;
-
-            util_use_op_of_use_t(
-                &|_| nope(u),
-                &|_, inner_op, inner_make| {
-                    util(u, inner_op, &|new_op| {
-                        UseT::new(UseTInner::GetKeysDictKeyT {
-                            reason: r.dupe(),
-                            t_out: Box::new(inner_make(new_op)),
-                            include_symbols,
-                        })
-                    })
-                },
-                inner_use_t.as_ref(),
-            )
         }
         UseTInner::ObjKitT(op, r, x, y, t) => {
             let r = r.dupe();

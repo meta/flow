@@ -245,9 +245,6 @@ pub fn default_resolve_touts<C>(
             data.tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::ToStringT { t_out, .. } => {
-            default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
-        }
         UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => match mode.upper() {
             Some(Cont::Upper(upper)) => flow(cx, &any, upper),
             Some(Cont::Collect(collector)) => {
@@ -263,9 +260,6 @@ pub fn default_resolve_touts<C>(
         UseTInner::ObjRestT(_, _, tout, _, _) => {
             tout.add(any.dupe());
             Ok(())
-        }
-        UseTInner::GetKeysDictKeyT { t_out, .. } => {
-            default_resolve_touts(cx, flow, resolve_callee, env, loc.dupe(), t_out)
         }
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());

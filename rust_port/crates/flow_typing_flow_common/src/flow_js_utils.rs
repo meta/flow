@@ -2218,14 +2218,12 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::ReposLowerT { reason, .. } => reason.loc().dupe(),
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),
         UseTInner::ConstructorT(data) => data.reason.loc().dupe(),
-        UseTInner::ToStringT { reason, .. } => reason.loc().dupe(),
         UseTInner::SpecializeT(data) => data.reason2.loc().dupe(),
         UseTInner::ConcretizeTypeAppsT(_, deref!((_, _, _, reason, _)), _, _) => {
             reason.loc().dupe()
         }
         UseTInner::LookupT(data) => data.reason.loc().dupe(),
         UseTInner::ObjRestT(reason, ..) => reason.loc().dupe(),
-        UseTInner::GetKeysDictKeyT { reason, .. } => reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ReactKitT(data) => data.reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),

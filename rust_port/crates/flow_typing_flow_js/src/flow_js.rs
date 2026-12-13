@@ -40,6 +40,7 @@ use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
+use flow_typing_context::Narrowing;
 use flow_typing_errors::error_message::EInvariantSubtypingWithUseOpData;
 use flow_typing_errors::error_message::EnumErrorKind;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -568,14 +569,14 @@ impl FlowJs {
             .all(|((_, _, t1, _), (_, _, t2, _))| concrete_type_eq::eq_with_env(cx, env, t1, t2))
     }
 
-    /// Runs `flow`, which flows the upper bound of `l` in its place into the use `mk_u` makes,
-    /// unless `l` is a stuck conditional type and a stuck evaluation of the same conditional type
-    /// with the same type arguments is already flowing its upper bound into the same use, which
-    /// then holds for `l` too, or unless `l` is a stuck conditional type or a reference to a
-    /// running evaluation that is deeply nested: the same evaluation of the same types is already
-    /// flowing its upper bound `MAX_STUCK_BOUND_NESTING - 1` times, so `l` is a recursive type met
-    /// again within its own upper bound, which a use expands without end. The use then holds for
-    /// `l`, as TypeScript assumes a relation holds for a deeply nested type
+    /// Runs `flow`, which flows the upper bound of `l` in its place into the use or operation
+    /// `mk_narrowing` makes, unless `l` is a stuck conditional type and a stuck evaluation of the
+    /// same conditional type with the same type arguments is already flowing its upper bound into
+    /// the same one, which then holds for `l` too, or unless `l` is a stuck conditional type or a
+    /// reference to a running evaluation that is deeply nested: the same evaluation of the same
+    /// types is already flowing its upper bound `MAX_STUCK_BOUND_NESTING - 1` times, so `l` is a
+    /// recursive type met again within its own upper bound, which a use expands without end. The
+    /// use then holds for `l`, as TypeScript assumes a relation holds for a deeply nested type
     /// (`isDeeplyNestedType`). A stuck conditional type is identified by its type arguments too,
     /// as Flow's stuck evaluations have no counterpart of TypeScript's conditional type
     /// declaration (`root`); a reference to a running evaluation by the evaluation's id, which
@@ -585,7 +586,7 @@ impl FlowJs {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         l: &Type,
-        mk_u: impl FnOnce() -> UseT<Cx>,
+        mk_narrowing: impl FnOnce() -> Narrowing,
         flow: impl FnOnce(&mut Context<'cx>) -> Result<(), FlowJsException>,
     ) -> Result<(), FlowJsException> {
         match l.deref() {
@@ -602,7 +603,7 @@ impl FlowJs {
                     cx,
                     env,
                     nominal_type,
-                    Box::new(mk_u),
+                    Box::new(mk_narrowing),
                     Box::new(flow),
                 )
             }
@@ -618,14 +619,19 @@ impl FlowJs {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         nominal_type: &Rc<NominalType>,
-        mk_u: Box<dyn FnOnce() -> UseT<Cx> + 'a>,
+        mk_narrowing: Box<dyn FnOnce() -> Narrowing + 'a>,
         flow: Box<dyn FnOnce(&mut Context<'cx>) -> Result<(), FlowJsException> + 'a>,
     ) -> Result<(), FlowJsException> {
         match &nominal_type.nominal_id {
             nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForConditionalType {
                 ..
             }) => {
-                let u = flow_cache::flow_constraint::key_of_use_t(&mk_u());
+                let u = match mk_narrowing() {
+                    Narrowing::Use(u) => {
+                        Narrowing::Use(flow_cache::flow_constraint::key_of_use_t(&u))
+                    }
+                    narrowing => narrowing,
+                };
                 let same_args = |cx: &mut Context<'cx>, prev: &NominalType| {
                     Self::same_nominal_type_args(cx, env, prev, nominal_type)
                 };

@@ -1404,7 +1404,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::GetKeysDictKeyT { .. } => p(cx, use_t, true, ""),
         UseTInner::GetPropT(data) => {
             let extra = format!(
                 "{}, ({})",
@@ -1552,10 +1551,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             }),
         ) => {
             let extra = format!("{}, ({})", string_of_use_op(use_op), propref(tvars, prop));
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::ToStringT { t_out, .. } => {
-            let extra = use_kid(tvars, t_out);
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeTypeAppsT(_, _, _, _) => p(cx, use_t, true, ""),

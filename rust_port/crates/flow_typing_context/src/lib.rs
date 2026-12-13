@@ -492,12 +492,15 @@ pub struct ComponentT {
     // bounds of another one is narrowed for each, so without this a chain of them is narrowed an
     // exponential number of times, into types compared afresh.
     narrowing_cache: NarrowingCacheMap,
-    // The stuck conditional types whose upper bounds are flowing into a use, each with that use,
-    // its use ops reduced to their toplevel structure.
-    stuck_bound_flows: Vec<(Rc<type_::NominalType>, type_::UseT<Cx>)>,
+    // The stuck conditional types whose upper bounds are flowing into a use or an operation, each
+    // with it, a use with its use ops reduced to their toplevel structure.
+    stuck_bound_flows: Vec<(Rc<type_::NominalType>, Narrowing)>,
     // The evaluations still running whose references are flowing their upper bounds, each with
     // how many times it is.
     running_bound_flows: HashMap<type_::eval::Id, usize>,
+    // The key sets, and unions with key sets, whose keys are flowing into uses, each with those
+    // uses.
+    key_set_flows: HashMap<Type, Vec<type_::UseT<Cx>>>,
     spread_cache: SpreadCache,
     const_fold_cache: ConstFoldMap,
 
@@ -726,14 +729,18 @@ pub type PostInferenceValidationCallback =
 pub enum Cx {}
 
 /// What narrows the bound of a bounded type, for the narrowing cache: a use, with its output
-/// replaced by a placeholder, a filter of nullish values at a reason, or making it deep read-only
-/// or hook-like at a reason.
+/// replaced by a placeholder, a filter of nullish values at a reason, making it deep read-only or
+/// hook-like at a reason, the keys an index signature key adds to a key set at a reason, or the
+/// conversion to a string at a reason. Also what the upper bound of a stuck evaluation flows into
+/// (`flow_upper_bound_unless_cycle`).
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Narrowing {
     Use(type_::UseT<Cx>),
     NullishFilter(Reason, type_::NullishFilter),
     DeepReadOnly(Reason, type_::ReactDro),
     Hooklike(Reason),
+    DictKey(Reason, bool),
+    ToString(Reason, Option<Type>),
 }
 
 pub type NarrowingCacheMap = MultiLevelMap<(type_::BoundedId, Type, Narrowing), Type>;
@@ -1250,6 +1257,7 @@ fn make_ccx() -> ComponentT {
         narrowing_cache: MultiLevelMap::new(),
         stuck_bound_flows: Vec::new(),
         running_bound_flows: HashMap::new(),
+        key_set_flows: HashMap::new(),
         spread_cache: SpreadCache::new(),
         const_fold_cache: Default::default(),
         annot_graph: IntHashMap::default(),
@@ -3830,11 +3838,11 @@ impl<'a> Context<'a> {
         &mut self.ccx_mut().narrowing_cache
     }
 
-    pub fn stuck_bound_flows(&self) -> &[(Rc<type_::NominalType>, type_::UseT<Cx>)] {
+    pub fn stuck_bound_flows(&self) -> &[(Rc<type_::NominalType>, Narrowing)] {
         &self.ccx().stuck_bound_flows
     }
 
-    pub fn stuck_bound_flows_mut(&mut self) -> &mut Vec<(Rc<type_::NominalType>, type_::UseT<Cx>)> {
+    pub fn stuck_bound_flows_mut(&mut self) -> &mut Vec<(Rc<type_::NominalType>, Narrowing)> {
         &mut self.ccx_mut().stuck_bound_flows
     }
 
@@ -3844,6 +3852,10 @@ impl<'a> Context<'a> {
 
     pub fn running_bound_flows_mut(&mut self) -> &mut HashMap<type_::eval::Id, usize> {
         &mut self.ccx_mut().running_bound_flows
+    }
+
+    pub fn key_set_flows_mut(&mut self) -> &mut HashMap<Type, Vec<type_::UseT<Cx>>> {
+        &mut self.ccx_mut().key_set_flows
     }
 
     pub fn spread_cache(&self) -> &SpreadCache {

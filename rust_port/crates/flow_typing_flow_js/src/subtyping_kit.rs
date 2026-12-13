@@ -19,6 +19,7 @@ use flow_common::reason::Reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
+use flow_typing_context::Narrowing;
 use flow_typing_errors::error_message::EClassToObjectData;
 use flow_typing_errors::error_message::EConstructSignatureMissingInSubtypingData;
 use flow_typing_errors::error_message::EExpectedBigIntLitData;
@@ -4137,7 +4138,7 @@ fn flow_as_bound<'cx>(
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
         }
         _ => {
-            let mk_u = || UseT::new(UseT(use_op.dupe(), u.dupe()));
+            let mk_u = || Narrowing::Use(UseT::new(UseT(use_op.dupe(), u.dupe())));
             let framed_use_op = VirtualUseOp::frame(
                 VirtualFrameUseOp::OpaqueTypeUpperBound {
                     opaque_t_reason: reason.dupe(),

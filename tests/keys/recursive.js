@@ -13,3 +13,13 @@ k2 as 'a'; // OK
 declare const o2: RecursiveUnion<string>;
 Object.keys(o2) as Array<'a'>; // OK
 'b' as keyof RecursiveUnion<string>; // ERROR
+
+type SelfKeyed = {[k: keyof SelfKeyed]: number};
+declare const o3: SelfKeyed;
+Object.keys(o3) as Array<empty>; // OK
+declare const k3: keyof SelfKeyed;
+const {length} = k3; // OK
+
+type SelfKeyedIntersection = {[k: keyof (SelfKeyedIntersection & SelfKeyedIntersection)]: number, a: 1};
+declare const o4: SelfKeyedIntersection;
+Object.keys(o4) as Array<'a'>; // OK
