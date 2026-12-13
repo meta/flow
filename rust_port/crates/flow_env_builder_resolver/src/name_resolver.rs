@@ -9790,6 +9790,51 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         }
     }
 
+    /// Reports a function type parameter whose name an earlier parameter of the same function
+    /// type binds, as TypeScript does.
+    fn report_duplicate_function_type_params(
+        &mut self,
+        params: &ast::types::function::Params<ALoc, ALoc>,
+    ) {
+        let mut labels: HashMap<FlowSmolStr, ALoc> = HashMap::new();
+        let names = params
+            .params
+            .iter()
+            .chain(params.rest.iter().map(|rest| &rest.argument))
+            .flat_map(|param| match &param.param {
+                ast::types::function::ParamKind::Labeled { name, .. } => {
+                    vec![(name.name.dupe(), name.loc.dupe())]
+                }
+                ast::types::function::ParamKind::Destructuring(pattern) => {
+                    ast_utils::fold_bindings_of_pattern(
+                        Vec::new(),
+                        pattern,
+                        &mut |mut names, id| {
+                            names.push((id.name.dupe(), id.loc.dupe()));
+                            names
+                        },
+                    )
+                }
+                ast::types::function::ParamKind::Anonymous(_) => Vec::new(),
+            });
+        for (name, loc) in names {
+            match labels.get(&name) {
+                Some(def_loc) => Fl::add_output(
+                    self.cx,
+                    ErrorMessage::EBindingError(Box::new((
+                        BindingError::ENameAlreadyBound,
+                        loc,
+                        flow_common::reason::Name::new(name),
+                        def_loc.dupe(),
+                    ))),
+                ),
+                None => {
+                    labels.insert(name, loc);
+                }
+            }
+        }
+    }
+
     fn statements_with_global_bindings(
         &mut self,
         loc: ALoc,
@@ -12072,6 +12117,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         &mut self,
         ft: &flow_parser::ast::types::Function<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        self.report_duplicate_function_type_params(&ft.params);
         scope_builder::function_type(self, true, ft, &|this, f| {
             this.hoist_annotations(|this_inner| f(this_inner))
         })

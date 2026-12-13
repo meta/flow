@@ -824,6 +824,20 @@ References:
             ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------- destructuring_function_type.d.ts:39:55
+
+Cannot declare `a` [1] because the name is already bound. [name-already-bound]
+
+   destructuring_function_type.d.ts:39:55
+   39| export type ArrowDestructDuplicate = ({a}: ObjParams, a: string) => number; // ERROR
+                                                             ^
+
+References:
+   destructuring_function_type.d.ts:39:40
+   39| export type ArrowDestructDuplicate = ({a}: ObjParams, a: string) => number; // ERROR
+                                              ^ [1]
+
+
 Error ------------------------------------------------------------------------- destructuring_function_type_usage.js:6:1
 
 Cannot cast `f(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -2756,4 +2770,4 @@ References:
 
 
 
-Found 178 errors
+Found 179 errors

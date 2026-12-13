@@ -35,3 +35,5 @@ export type TupleParams = [number, string];
 export type ArrowDestructNamedObj = ({a, b}: ObjParams) => number;
 export type ArrowDestructNamedArr = ([a, b]: TupleParams) => number;
 export declare const arrowDestructNamedConst: ({a, b}: ObjParams) => number;
+// A destructured name cannot repeat another parameter's name.
+export type ArrowDestructDuplicate = ({a}: ObjParams, a: string) => number; // ERROR

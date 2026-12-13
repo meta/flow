@@ -64,3 +64,6 @@ f11(1, <U extends string>(u: U): U => u); // error
 
 // An inner `T` bounded by the outer `T` is still another type parameter.
 declare export function f13<T>(x: T, cb: <T extends T>(t: T) => typeof x): void; // error
+
+// Two parameters of a function type cannot share a name, as in tsc.
+export type F14 = (_: number, _: string) => void; // error

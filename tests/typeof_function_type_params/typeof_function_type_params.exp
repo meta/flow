@@ -525,6 +525,20 @@ Error --------------------------------------------------------------------------
                                                                               ^
 
 
+Error --------------------------------------------------------------------------------------------------- local.js:69:31
+
+Cannot declare `_` [1] because the name is already bound. [name-already-bound]
+
+   local.js:69:31
+   69| export type F14 = (_: number, _: string) => void; // error
+                                     ^
+
+References:
+   local.js:69:20
+   69| export type F14 = (_: number, _: string) => void; // error
+                          ^ [1]
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:21:5
 
 Cannot cast `target` to `string` because `TextNodeLike` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -656,4 +670,4 @@ References:
 
 
 
-Found 45 errors
+Found 46 errors
