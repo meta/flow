@@ -83,7 +83,6 @@ use flow_typing_type::type_::TypeGuardIncompatibilityData;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::ValueReference;
-use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::WriteElemData;
@@ -512,7 +511,8 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                 kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
                     maybe: true,
                     ..
-                }) | ConcretizationKind::ConcretizeForHooklike,
+                }) | ConcretizationKind::ConcretizeForHooklike
+                    | ConcretizationKind::ConcretizeForValueToTypeReference,
                 ..
             }),
         ) => false,
@@ -521,7 +521,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         UseTInner::ReposUseT(..) => false,
         UseTInner::SealGenericT(..) => false,
         UseTInner::SpecializeT(..) => false,
-        UseTInner::ValueToTypeReferenceT(..) => false,
         _ => true,
     }
 }
@@ -2482,24 +2481,18 @@ pub(super) fn mk_instance_source<'cx>(
 ) -> Result<Type, FlowJsException> {
     // this part is similar to making a runtime value
     let instances = type_collector::TypeCollector::create();
-    flow_opt(
+    value_to_type_reference(
         cx,
         env,
         trace,
-        (
-            c,
-            &UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
-                ValueToTypeReferenceTData {
-                    use_op: unknown_use(),
-                    reason: reason_type.dupe(),
-                    kind: type_t_kind,
-                    from_typeapp,
-                    strictness_kind,
-                    this_t: None,
-                    tout: instances.dupe(),
-                },
-            ))),
-        ),
+        &unknown_use(),
+        reason_type,
+        type_t_kind,
+        from_typeapp,
+        strictness_kind,
+        None,
+        c,
+        &instances,
     )?;
     let t = instances
         .union_opt(instance_reason.dupe())
@@ -2509,6 +2502,93 @@ pub(super) fn mk_instance_source<'cx>(
         instance_reason.dupe(),
         t,
     ))
+}
+
+/// Adds to `tout` the types that the value `t` stands for where it is referenced as a type
+/// ([value_to_type_reference_transform]): a class value stands for its instances, a type alias for
+/// its type, and so on. A reference without type arguments to a definition whose type parameters
+/// all have defaults applies it to them, under `strictness_kind`, the strictness of the code that
+/// writes the reference. Where `from_typeapp`, the value is an expanded type application, whose
+/// definition is checked where the application is written, so it is not reported again. Where
+/// `this_t` is set, a this-abstracted class or interface binds `this` to it instead of fixing
+/// `this` to itself (used for interface `extends` and class/record `implements`). `trace` is that
+/// of the flow this runs in, if any.
+pub(super) fn value_to_type_reference<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    kind: TypeTKind,
+    from_typeapp: bool,
+    strictness_kind: TypeStrictnessKind,
+    this_t: Option<&Type>,
+    t: &Type,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    for l in possible_concrete_types_for_value_to_type_reference(cx, env, trace, reason_op, t)? {
+        match l.deref() {
+            TypeInner::DefT(reason_tapp, def_t)
+                if let DefTInner::PolyT(
+                    deref!(PolyTData {
+                        tparams_loc,
+                        tparams,
+                        t_out,
+                        id,
+                        ..
+                    }),
+                ) = def_t.deref()
+                    && let Ok(tparams) = Vec1::try_from_vec(tparams.to_vec())
+                    && tparams.iter().all(|tp| tp.default.is_some()) =>
+            {
+                // Treat missing type args the same as empty type args (Foo = Foo<>) when all
+                // parameters have defaults. Otherwise, fall through to EMissingTypeArgs.
+                let trace = trace.map_or_else(DepthTrace::unit_trace, DepthTrace::rec_trace);
+                let t = FlowJs::mk_typeapp_of_poly_with_env(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason_op,
+                    reason_tapp,
+                    id.dupe(),
+                    tparams_loc.dupe(),
+                    tparams,
+                    t_out,
+                    Rc::from([]),
+                    strictness_kind,
+                )?;
+                value_to_type_reference(
+                    cx,
+                    env,
+                    Some(trace),
+                    use_op,
+                    reason_op,
+                    kind,
+                    from_typeapp,
+                    strictness_kind,
+                    this_t,
+                    &t,
+                    tout,
+                )?;
+            }
+            _ => {
+                tout.add(
+                    flow_js_utils::value_to_type_reference_transform::run_on_concrete_type_with_env(
+                        cx,
+                        env,
+                        use_op.dupe(),
+                        reason_op,
+                        kind,
+                        from_typeapp,
+                        this_t,
+                        l,
+                    )?,
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn mk_instance_raw<'cx>(
@@ -4376,6 +4456,23 @@ pub(super) fn possible_concrete_types_for_this_specialize<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForThisSpecialize,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_value_to_type_reference<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForValueToTypeReference,
         cx,
         env,
         trace,

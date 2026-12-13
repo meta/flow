@@ -2820,23 +2820,6 @@ impl<CX: ContextFamily> std::fmt::Debug for SpecializeTData<CX> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ValueToTypeReferenceTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub kind: TypeTKind,
-    /// The value is an expanded type application. Whether its definition can be used as a type
-    /// is checked where the application is written, so it is not reported again.
-    pub from_typeapp: bool,
-    /// The strictness of the code that writes the reference. A reference without type arguments
-    /// to a definition whose type parameters all have defaults applies it to them.
-    pub strictness_kind: TypeStrictnessKind,
-    /// When set, a this-abstracted class or interface binds `this` to this type instead of
-    /// fixing `this` to itself (used for interface `extends` and class/record `implements`).
-    pub this_t: Option<Type>,
-    pub tout: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LookupTData {
     pub reason: Reason,
     pub lookup_kind: Box<LookupKind>,
@@ -3539,7 +3522,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Operation on polymorphic types
     SpecializeT(Box<SpecializeTData<CX>>),
-    ValueToTypeReferenceT(Box<ValueToTypeReferenceTData>),
     ConcretizeTypeAppsT(
         UseOp,
         Box<(Rc<[Type]>, bool, UseOp, Reason, TypeStrictnessKind)>,
@@ -3627,7 +3609,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 t_out: t_out.clone(),
             },
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
-            UseTInner::ValueToTypeReferenceT(a) => UseTInner::ValueToTypeReferenceT(a.clone()),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 UseTInner::ConcretizeTypeAppsT(a.clone(), b.clone(), c.clone(), *d)
             }
@@ -3701,9 +3682,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                 },
             ) => a1 == a2 && b1 == b2 && c1 == c2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
-            (UseTInner::ValueToTypeReferenceT(a1), UseTInner::ValueToTypeReferenceT(a2)) => {
-                a1 == a2
-            }
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
                 UseTInner::ConcretizeTypeAppsT(a2, b2, c2, d2),
@@ -3787,7 +3765,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 t_out.hash(state);
             }
             UseTInner::SpecializeT(a) => a.hash(state),
-            UseTInner::ValueToTypeReferenceT(a) => a.hash(state),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 a.hash(state);
                 b.hash(state);
@@ -3854,7 +3831,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ConstructorT(..) => 20,
                 UseTInner::ToStringT { .. } => 24,
                 UseTInner::SpecializeT(..) => 25,
-                UseTInner::ValueToTypeReferenceT(..) => 27,
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjRestT(..) => 30,
@@ -3923,9 +3899,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 },
             ) => a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2)),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
-            (UseTInner::ValueToTypeReferenceT(a1), UseTInner::ValueToTypeReferenceT(a2)) => {
-                a1.cmp(a2)
-            }
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
                 UseTInner::ConcretizeTypeAppsT(a2, b2, c2, d2),
@@ -4017,9 +3990,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field("t_out", t_out)
                 .finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
-            UseTInner::ValueToTypeReferenceT(a) => {
-                f.debug_tuple("ValueToTypeReferenceT").field(a).finish()
-            }
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => f
                 .debug_tuple("ConcretizeTypeAppsT")
                 .field(a)
@@ -7186,6 +7156,9 @@ pub enum ConcretizationKind {
     /// Specializing `this` in a class keeps an intersection whole, with its members concretized
     /// where it stands, and a this-abstracted instance as it is.
     ConcretizeForThisSpecialize,
+    /// Using a value as a type keeps unions other than optional slots, this-abstracted instances
+    /// and TS enum namespaces as they are, and keeps `empty`.
+    ConcretizeForValueToTypeReference,
     /// Keeps each member of an intersection apart, with what it concretizes to, in the given
     /// collector: the override check compares a derived class with each member on its own.
     ConcretizeForSuperCheck(type_collector::MemberCollector),
@@ -11664,10 +11637,10 @@ pub mod aconstraint {
         AnnotUseTTypeT {
             reason: Reason,
             kind: TypeTKind,
-            /// As in `ValueToTypeReferenceTData`: the strictness of the code that writes the
+            /// As in `value_to_type_reference`: the strictness of the code that writes the
             /// reference.
             strictness_kind: TypeStrictnessKind,
-            /// As in `ValueToTypeReferenceTData`: binds `this` when the reference resolves to a
+            /// As in `value_to_type_reference`: binds `this` when the reference resolves to a
             /// this-abstracted class or interface.
             this_t: Option<Type>,
         },
@@ -13606,6 +13579,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForThisSpecialize => {
                 "ConcretizeT ConcretizeForThisSpecialize".to_string()
             }
+            ConcretizationKind::ConcretizeForValueToTypeReference => {
+                "ConcretizeT ConcretizeForValueToTypeReference".to_string()
+            }
             ConcretizationKind::ConcretizeForSuperCheck(_) => {
                 "ConcretizeT ConcretizeForSuperCheck".to_string()
             }
@@ -13678,7 +13654,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
         UseTInner::TestPropT(..) => "TestPropT".to_string(),
         UseTInner::ToStringT { .. } => "ToStringT".to_string(),
-        UseTInner::ValueToTypeReferenceT(..) => "ValueToTypeReferenceT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
         UseTInner::EvalTypeDestructorT(..) => "EvalTypeDestructorT".to_string(),

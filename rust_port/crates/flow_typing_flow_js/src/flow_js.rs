@@ -2271,6 +2271,42 @@ pub fn get_proto_non_speculating<'cx>(
     Ok(protos.collect_to_vec())
 }
 
+/// Adds to `tout` the types that the value `t` stands for where it is referenced as a type; see
+/// `helpers::value_to_type_reference`.
+pub fn value_to_type_reference_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: UseOp,
+    reason_op: &Reason,
+    kind: TypeTKind,
+    strictness_kind: TypeStrictnessKind,
+    t: &Type,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), JobError> {
+    let env = FlowJsEnv::entry();
+    let result = match helpers::value_to_type_reference(
+        cx,
+        &env,
+        None,
+        &use_op,
+        reason_op,
+        kind,
+        false,
+        strictness_kind,
+        None,
+        t,
+        tout,
+    ) {
+        Err(FlowJsException::LimitExceeded) => {
+            let rl = type_util::reason_of_t(t).dupe();
+            let ru = flow_js_utils::primary_reason_of_use_op(&use_op).unwrap_or_else(|| rl.dupe());
+            let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+            helpers::add_recursion_limit_error(cx, &env, loc, Some(use_op))
+        }
+        result => result,
+    };
+    flow_js_utils::flow_js_result_to_job_error(result)
+}
+
 pub fn mk_typeapp_instance_annot_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     use_op: UseOp,

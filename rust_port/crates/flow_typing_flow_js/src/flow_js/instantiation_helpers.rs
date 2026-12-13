@@ -14,7 +14,6 @@ use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisTypeAppKind;
-use flow_typing_type::type_::ValueToTypeReferenceTData;
 
 use super::helpers::*;
 use super::*;
@@ -305,18 +304,19 @@ pub(super) fn instantiate_this_class<'cx>(
                 }
             };
             let instances = type_collector::TypeCollector::create();
-            let vtr_use = UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
-                ValueToTypeReferenceTData {
-                    use_op: unknown_use(),
-                    reason: reason_tapp.dupe(),
-                    kind: TypeTKind::InstanceKind,
-                    from_typeapp: true,
-                    strictness_kind,
-                    this_t: Some(this.dupe()),
-                    tout: instances.dupe(),
-                },
-            )));
-            rec_flow(cx, &env, trace, (&target, &vtr_use))?;
+            value_to_type_reference(
+                cx,
+                &env,
+                Some(trace),
+                &unknown_use(),
+                reason_tapp,
+                TypeTKind::InstanceKind,
+                true,
+                strictness_kind,
+                Some(this),
+                &target,
+                &instances,
+            )?;
             let result = instances
                 .union_opt(reason_tapp.dupe())
                 .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_tapp));

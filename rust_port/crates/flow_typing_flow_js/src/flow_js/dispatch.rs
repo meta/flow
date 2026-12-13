@@ -77,7 +77,6 @@ use flow_typing_type::type_::TypeInner::*;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner::*;
 use flow_typing_type::type_::ValueReference;
-use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::concretize_seen::KeptIntersection;
 use flow_typing_type::type_::inter_rep::InterRep;
@@ -2648,6 +2647,7 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForTypeCast
                 | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForUnionResolution
+                | ConcretizationKind::ConcretizeForValueToTypeReference
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -2820,6 +2820,20 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
+            collector.add(l.dupe());
+        }
+        // A value referenced as a type is an error if it is a union, unless it is an optional
+        // slot, whose values are referenced on their own.
+        (
+            UnionT(_, _),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForValueToTypeReference,
+                    collector,
+                    ..
+                }),
+            ),
+        ) if type_util::optional_slot_type(l).is_none() => {
             collector.add(l.dupe());
         }
         // A maybe filter and deep read-only take a union apart themselves.
@@ -3909,7 +3923,8 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForInspection
                         | ConcretizationKind::ConcretizeForWalk(_)
-                        | ConcretizationKind::ConcretizeForClassExtends(_),
+                        | ConcretizationKind::ConcretizeForClassExtends(_)
+                        | ConcretizationKind::ConcretizeForValueToTypeReference,
                     collector,
                     ..
                 }),
@@ -3918,80 +3933,22 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
         // unwrap namespace type into object type, drop all information about types in the namespace
-        (NamespaceT(ns), u_inner)
-            if !(matches!(u_inner, ValueToTypeReferenceT(..))
-                && flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol)) =>
-        {
+        (NamespaceT(ns), _) => {
             rec_flow(cx, env, trace, (&ns.values_type, u))?;
         }
 
-        // ***************************************
-        // * transform values to type references *
-        // ***************************************
-        (
-            DefT(
-                reason_tapp,
-                deref!(PolyT(deref!(PolyTData {
-                    tparams_loc,
-                    tparams: ids,
-                    t_out,
-                    id,
-                    ..
-                }))),
-            ),
-            ValueToTypeReferenceT(
-                deref!(ValueToTypeReferenceTData {
-                    use_op,
-                    reason: reason_op,
-                    strictness_kind,
-                    ..
-                }),
-            ),
-        ) if !ids.is_empty() && ids.iter().all(|tp| tp.default.is_some()) => {
-            // Treat missing type args the same as empty type args (Foo = Foo<>) when all
-            // parameters have defaults. Otherwise, fall through to EMissingTypeArgs.
-            let t = FlowJs::mk_typeapp_of_poly_with_env(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason_op,
-                reason_tapp,
-                id.dupe(),
-                tparams_loc.dupe(),
-                Vec1::try_from_vec(ids.to_vec()).unwrap(),
-                t_out,
-                Rc::from([]),
-                *strictness_kind,
-            )?;
-            rec_flow(cx, env, trace, (&t, u))?;
-        }
+        // A value referenced as a type; see [value_to_type_reference].
         (
             _,
-            ValueToTypeReferenceT(
-                deref!(ValueToTypeReferenceTData {
-                    use_op,
-                    reason: reason_op,
-                    kind: type_t_kind,
-                    from_typeapp,
-                    strictness_kind: _,
-                    this_t,
-                    tout,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForValueToTypeReference,
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let t =
-                flow_js_utils::value_to_type_reference_transform::run_on_concrete_type_with_env(
-                    cx,
-                    env,
-                    use_op.dupe(),
-                    reason_op,
-                    *type_t_kind,
-                    *from_typeapp,
-                    this_t.as_ref(),
-                    l.dupe(),
-                )?;
-            tout.add(t);
+            collector.add_including_empty(l.dupe());
         }
 
         // **********************

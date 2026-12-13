@@ -42,7 +42,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
-use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::inter_rep;
@@ -257,10 +256,6 @@ pub fn default_resolve_touts<C>(
             }
             Some(Cont::Lower(..)) | None => Ok(()),
         },
-        UseTInner::ValueToTypeReferenceT(deref!(ValueToTypeReferenceTData { tout, .. })) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ConcretizeTypeAppsT(..) => Ok(()),
         UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
             resolve_lookup_action(cx, lookup_action)

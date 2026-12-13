@@ -42,7 +42,6 @@ use flow_typing_type::type_::TypeTKind;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
-use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::poly;
@@ -103,20 +102,17 @@ pub fn validate_type_args<'a>(
 ) {
     let strictness_kind = cx.type_strictness_kind();
     if targs.is_none() && !from_value {
-        cx.add_post_inference_validation_flow(
-            c,
-            UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
-                ValueToTypeReferenceTData {
-                    use_op,
-                    reason: reason_tapp,
-                    kind: TypeTKind::InstanceKind,
-                    from_typeapp: false,
-                    strictness_kind,
-                    this_t: None,
-                    tout: TypeCollector::create(),
-                },
-            ))),
-        );
+        cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
+            flow_js::value_to_type_reference_non_speculating(
+                cx,
+                use_op.dupe(),
+                &reason_tapp,
+                TypeTKind::InstanceKind,
+                strictness_kind,
+                &c,
+                &TypeCollector::create(),
+            )
+        }));
         return;
     }
     let reason_op = reason_of_t(&c).dupe();
@@ -437,25 +433,22 @@ pub fn mk_instance<'a>(
                     && ids.iter().all(|tp| tp.default.is_some()) =>
             {
                 // Treat missing type args the same as empty type args (Foo = Foo<>) when all
-                // parameters have defaults. Route through the flow engine so the PolyT +
-                // ValueToTypeReferenceT handler applies. Otherwise, fall through to
-                // EMissingTypeArgs.
+                // parameters have defaults. Route through `value_to_type_reference`, which
+                // applies them. Otherwise, fall through to EMissingTypeArgs.
                 tvar_resolver::collect_and_fully_resolve_where(
                     cx,
                     instance_reason_clone.dupe(),
                     |cx, tout| {
-                        let use_t = UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
-                            ValueToTypeReferenceTData {
-                                use_op: unknown_use(),
-                                reason: instance_reason_clone.dupe(),
-                                kind: type_t_kind,
-                                from_typeapp: false,
-                                strictness_kind: cx.type_strictness_kind(),
-                                this_t: None,
-                                tout: tout.dupe(),
-                            },
-                        )));
-                        flow_js::flow_non_speculating(cx, (&concrete, &use_t))
+                        let strictness_kind = cx.type_strictness_kind();
+                        flow_js::value_to_type_reference_non_speculating(
+                            cx,
+                            unknown_use(),
+                            &instance_reason_clone,
+                            type_t_kind,
+                            strictness_kind,
+                            &concrete,
+                            tout,
+                        )
                     },
                 )
             }

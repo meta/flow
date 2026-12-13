@@ -46,6 +46,15 @@ definition. To get the type of a non-class value, use `typeof`. [value-as-type]
                    ^
 
 
+Error ---------------------------------------------------------------------------------------------------- test2.js:8:12
+
+Cannot use `CorD` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   8| new C() as CorD; // error: a union of classes is not a type
+                 ^^^^
+
+
 Error ---------------------------------------------------------------------------------------------------- test3.js:2:10
 
 Cannot use `n` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
@@ -91,6 +100,15 @@ definition. To get the type of a non-class value, use `typeof`. [value-as-type]
                          ^
 
 
+Error ---------------------------------------------------------------------------------------------------- test3.js:9:21
+
+Cannot use `e` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
+definition. To get the type of a non-class value, use `typeof`. [value-as-type]
+
+   9| interface J extends e { }
+                          ^
+
+
 Error ---------------------------------------------------------------------------------------------------- test4.js:5:12
 
 Cannot use `connect` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
@@ -101,4 +119,4 @@ definition. To get the type of a non-class value, use `typeof`. [value-as-type]
 
 
 
-Found 9 errors
+Found 11 errors

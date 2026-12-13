@@ -60,7 +60,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::TestPropT(..)
         | UseTInner::ToStringT { .. }
         | UseTInner::GetKeysDictKeyT { .. }
-        | UseTInner::ValueToTypeReferenceT(..)
         | UseTInner::EvalTypeDestructorT(..) => false,
     }
 }

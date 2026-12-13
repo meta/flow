@@ -103,7 +103,6 @@ use crate::type_::UseOp;
 use crate::type_::UseT;
 use crate::type_::UseTInner;
 use crate::type_::ValueReference;
-use crate::type_::ValueToTypeReferenceTData;
 use crate::type_::ValueTypeReferenceData;
 use crate::type_::VirtualFrameUseOp;
 use crate::type_::VirtualRootUseOp;
@@ -773,27 +772,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     reason: r.dupe(),
                     tool: t.clone(),
                 })))
-            })
-        }
-        UseTInner::ValueToTypeReferenceT(data) => {
-            let reason = data.reason.dupe();
-            let kind = data.kind.clone();
-            let from_typeapp = data.from_typeapp;
-            let strictness_kind = data.strictness_kind;
-            let this_t = data.this_t.dupe();
-            let tout = data.tout.dupe();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::ValueToTypeReferenceT(Box::new(
-                    ValueToTypeReferenceTData {
-                        use_op,
-                        reason: reason.dupe(),
-                        kind: kind.clone(),
-                        from_typeapp,
-                        strictness_kind,
-                        this_t: this_t.dupe(),
-                        tout: tout.dupe(),
-                    },
-                )))
             })
         }
         UseTInner::ConcretizeT(data)

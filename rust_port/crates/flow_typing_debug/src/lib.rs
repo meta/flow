@@ -237,7 +237,6 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeMap;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
-use flow_typing_type::type_::ValueToTypeReferenceTData;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::string_of_ctor;
 use flow_typing_type::type_::string_of_use_ctor;
@@ -1557,16 +1556,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         }
         UseTInner::ToStringT { t_out, .. } => {
             let extra = use_kid(tvars, t_out);
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::ValueToTypeReferenceT(
-            deref!(ValueToTypeReferenceTData { use_op, kind, .. }),
-        ) => {
-            let extra = format!(
-                "{}, reason, {}",
-                string_of_use_op(use_op),
-                type_::string_of_type_t_kind(kind),
-            );
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeTypeAppsT(_, _, _, _) => p(cx, use_t, true, ""),
