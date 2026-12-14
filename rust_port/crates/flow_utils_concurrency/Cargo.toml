@@ -12,7 +12,7 @@ equivalent = "1.0.3"
 flow_aloc = { path = "../flow_aloc" }
 flow_common_utils = { path = "../flow_common_utils" }
 hashbrown = "0.17.2"
-itertools = "0.15.0"
+itertools = "0.16.0"
 lock_free_hashtable = "0.1.4"
 parking_lot = { version = "0.13.0", features = ["arc_lock", "send_guard", "serde"] }
 starlark_map = "0.14.2"
