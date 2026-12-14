@@ -67,9 +67,9 @@ keysOfDict(symDict) as string; // ERROR: the key is `symbol`, not a string
 keysOf<{[key: symbol]: number}>(symDict) as symbol; // OK
 keysOf<{[key: symbol]: number}>(symDict) as string; // ERROR: the key is `symbol`, not a string
 
-// A generic key bounded by a `unique symbol` stays that symbol in the key set
-// rather than widening to `string`.
-function checkBounded<K extends typeof s>(k: keyof {[k: K]: number}) {
-  k as typeof s; // OK
-  k as string; // ERROR: the key is a `unique symbol`, not a string
+// A generic key bounded by `symbol` stays a symbol in the key set rather than
+// widening to `string`.
+function checkBounded<K extends symbol>(k: keyof {[k: K]: number}) {
+  k as symbol; // OK
+  k as string; // ERROR: the key is a symbol, not a string
 }

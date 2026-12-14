@@ -23,7 +23,7 @@ type AliasA = number;
 export type OneAlias = {[key: AliasA]: number};
 type OneKey = {[key: string]: number};
 export type KeyofOne = {[key: keyof OneKey]: string};
-export type LiteralBound<T extends 'a'> = {[key: T]: number};
+export type StringBound<T extends string> = {[key: T]: number};
 export type ValueParam<T> = {['a']: T};
 
 // A labeled key `[label: K]` is an index signature across the boundary too.

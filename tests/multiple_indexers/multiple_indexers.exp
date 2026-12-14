@@ -748,9 +748,9 @@ Cannot spread object literal because `boolean` [1] is incompatible with `number`
                           ^^^^^^^^^^^^
 
 References:
-   spread_rest.js:52:69
-   52|   function badNanSpread<K extends 'NaN'>(a: NumStrBool, b: {[k: K]: boolean}) {
-                                                                           ^^^^^^^ [1]
+   spread_rest.js:52:75
+   52|   function badNanSpread<K extends `${number}`>(a: NumStrBool, b: {[k: K]: boolean}) {
+                                                                                 ^^^^^^^ [1]
    spread_rest_defs.js:24:20
    24|   [index: number]: number,
                           ^^^^^^ [2]

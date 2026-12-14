@@ -640,703 +640,753 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                     ^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:184:39
+Error --------------------------------------------------------------------------------------------------- test.js:160:48
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   184| declare var arr: Array<{data: ?{[key: 'a']: string}}>; // error on key
+   160| type BadGenericBounded<T extends 'a'> = {[key: T]: number}; // error
+                                                       ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:161:59
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   161| type BadGenericUnionBounded<T extends 'a' | 'b'> = {[key: T]: number}; // error
+                                                                  ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:162:51
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   162| type BadGenericTplBounded<T extends 'a'> = {[key: `foo_${T}`]: number}; // error
+                                                          ^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:163:60
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   163| type BadGenericAliasBounded<T extends AliasUnion> = {[key: T]: number}; // error
+                                                                   ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:167:14
+
+Cannot get `genBounded['a']` because property `a` is missing in `BadGenericBounded` [1]. [prop-missing]
+
+   test.js:167:14
+   167|   genBounded['a']; // error: prop-missing (ignored indexer)
+                     ^^^
+
+References:
+   test.js:166:29
+   166|   declare const genBounded: BadGenericBounded<'a'>;
+                                    ^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:194:39
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   194| declare var arr: Array<{data: ?{[key: 'a']: string}}>; // error on key
                                               ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:185:36
+Error --------------------------------------------------------------------------------------------------- test.js:195:36
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   185| function ctxReturn(): Array<{[key: 'a']: string}> { // error on key
+   195| function ctxReturn(): Array<{[key: 'a']: string}> { // error on key
                                            ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:189:22
+Error --------------------------------------------------------------------------------------------------- test.js:199:22
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   189| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
+   199| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
                              ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:189:51
+Error --------------------------------------------------------------------------------------------------- test.js:199:51
 
 Cannot assign object literal to `ctxObj` because property `a` is extra in object literal [1] but missing in `{}` [2].
 Exact objects do not accept extra props. [incompatible-type]
 
-   test.js:189:51
+   test.js:199:51
                                                           v-------------------------------------
-   189| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
-   190|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
-   191|     x as number;
-   192|   },
-   193| };
+   199| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
+   200|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
+   201|     x as number;
+   202|   },
+   203| };
         ^ [1]
 
 References:
-   test.js:189:15
-   189| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
+   test.js:199:15
+   199| const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop on `{}`
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:190:6
+Error ---------------------------------------------------------------------------------------------------- test.js:200:6
 
 An annotation on this parameter is required because Flow cannot infer its type from local context. [missing-local-annot]
 
-   190|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
+   200|   a: x => { // error: missing-local-annot (ignored indexer provides no contextual type)
              ^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:198:10
+Error --------------------------------------------------------------------------------------------------- test.js:208:10
 
 Cannot get `strLit['a']` because property `a` is missing in `StrLit` [1]. [prop-missing]
 
-   test.js:198:10
-   198|   strLit['a']; // error: prop-missing (ignored indexer)
+   test.js:208:10
+   208|   strLit['a']; // error: prop-missing (ignored indexer)
                  ^^^
 
 References:
-   test.js:197:25
-   197|   declare const strLit: StrLit;
+   test.js:207:25
+   207|   declare const strLit: StrLit;
                                 ^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:200:4
+Error ---------------------------------------------------------------------------------------------------- test.js:210:4
 
 Cannot cast object literal to `StrLit` because property `a` is extra in object literal [1] but missing in `StrLit` [2].
 Exact objects do not accept extra props. [incompatible-type]
 
-   test.js:200:4
-   200|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
+   test.js:210:4
+   210|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
            ^^^^^^ [1]
 
 References:
-   test.js:200:15
-   200|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
+   test.js:210:15
+   210|   ({a: 1}) as StrLit; // error: extra property on exact `{}`
                       ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:201:32
+Error --------------------------------------------------------------------------------------------------- test.js:211:32
 
 Cannot assign `'a'` to `badKey` because property `a` is missing in `StrLit` [1]. [prop-missing]
 
-   test.js:201:32
-   201|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
+   test.js:211:32
+   211|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
                                        ^^^
 
 References:
-   test.js:201:23
-   201|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
+   test.js:211:23
+   211|   const badKey: keyof StrLit = 'a'; // error: keyof StrLit is empty
                               ^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:202:34
+Error --------------------------------------------------------------------------------------------------- test.js:212:34
 
 Cannot assign `1` to `badVal` because `1` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   test.js:202:34
-   202|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
+   test.js:212:34
+   212|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
                                          ^ [1]
 
 References:
-   test.js:202:17
-   202|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
+   test.js:212:17
+   212|   const badVal: Values<StrLit> = 1; // error: Values<StrLit> is empty
                         ^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:207:11
+Error --------------------------------------------------------------------------------------------------- test.js:217:11
 
 Cannot get `inexact['a']` because property `a` is missing in `InexactObj` [1]. [prop-missing]
 
-   test.js:207:11
-   207|   inexact['a']; // error: prop-missing (ignored indexer)
+   test.js:217:11
+   217|   inexact['a']; // error: prop-missing (ignored indexer)
                   ^^^
 
 References:
-   test.js:206:26
-   206|   declare const inexact: InexactObj;
+   test.js:216:26
+   216|   declare const inexact: InexactObj;
                                  ^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:210:40
+Error --------------------------------------------------------------------------------------------------- test.js:220:40
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   210|   type WithProp = {foo: boolean, [key: 'a']: number}; // error on key
+   220|   type WithProp = {foo: boolean, [key: 'a']: number}; // error on key
                                                ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:213:12
+Error --------------------------------------------------------------------------------------------------- test.js:223:12
 
 Cannot get `withProp['a']` because property `a` is missing in `WithProp` [1]. [prop-missing]
 
-   test.js:213:12
-   213|   withProp['a']; // error: prop-missing
+   test.js:223:12
+   223|   withProp['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:211:27
-   211|   declare const withProp: WithProp;
+   test.js:221:27
+   221|   declare const withProp: WithProp;
                                   ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:215:26
+Error --------------------------------------------------------------------------------------------------- test.js:225:26
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   215|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
+   225|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
                                  ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:218:3
+Error ---------------------------------------------------------------------------------------------------- test.js:228:3
 
 Cannot cast `multiObj['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:218:3
-   218|   multiObj['a'] as number; // error: string ~> number
+   test.js:228:3
+   228|   multiObj['a'] as number; // error: string ~> number
           ^^^^^^^^^^^^^
 
 References:
-   test.js:215:55
-   215|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
+   test.js:225:55
+   225|   type MultiObj = {[key: 'a']: number, [key: string]: string}; // error on 'a'
                                                               ^^^^^^ [1]
-   test.js:218:20
-   218|   multiObj['a'] as number; // error: string ~> number
+   test.js:228:20
+   228|   multiObj['a'] as number; // error: string ~> number
                            ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:220:50
+Error --------------------------------------------------------------------------------------------------- test.js:230:50
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   220|   type SpreadWithBad = {...{foo: boolean}, [key: 'a']: number}; // error on key
+   230|   type SpreadWithBad = {...{foo: boolean}, [key: 'a']: number}; // error on key
                                                          ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:223:13
+Error --------------------------------------------------------------------------------------------------- test.js:233:13
 
 Cannot get `spreadObj['a']` because property `a` is missing in `{foo: boolean}` [1]. [prop-missing]
 
-   test.js:223:13
-   223|   spreadObj['a']; // error: prop-missing
+   test.js:233:13
+   233|   spreadObj['a']; // error: prop-missing
                     ^^^
 
 References:
-   test.js:221:28
-   221|   declare const spreadObj: SpreadWithBad;
+   test.js:231:28
+   231|   declare const spreadObj: SpreadWithBad;
                                    ^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:225:41
+Error --------------------------------------------------------------------------------------------------- test.js:235:41
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   225|   type GenericWithBad<T> = {x: T, [key: 'a']: T}; // error on key
+   235|   type GenericWithBad<T> = {x: T, [key: 'a']: T}; // error on key
                                                 ^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:228:10
+Error --------------------------------------------------------------------------------------------------- test.js:238:10
 
 Cannot get `genBad['a']` because property `a` is missing in `{x: boolean}` [1]. [prop-missing]
 
-   test.js:228:10
-   228|   genBad['a']; // error: prop-missing
+   test.js:238:10
+   238|   genBad['a']; // error: prop-missing
                  ^^^
 
 References:
-   test.js:226:25
-   226|   declare const genBad: GenericWithBad<boolean>;
+   test.js:236:25
+   236|   declare const genBad: GenericWithBad<boolean>;
                                 ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:231:12
+Error --------------------------------------------------------------------------------------------------- test.js:241:12
 
 Cannot get `badIface['a']` because property `a` is missing in `BadIface` [1]. [prop-missing]
 
-   test.js:231:12
-   231|   badIface['a']; // error: prop-missing
+   test.js:241:12
+   241|   badIface['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:230:27
-   230|   declare const badIface: BadIface;
+   test.js:240:27
+   240|   declare const badIface: BadIface;
                                   ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:234:11
+Error --------------------------------------------------------------------------------------------------- test.js:244:11
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   234|     [key: 'a']: number; // error on 'a'
+   244|     [key: 'a']: number; // error on 'a'
                   ^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:239:3
+Error ---------------------------------------------------------------------------------------------------- test.js:249:3
 
 Cannot cast `multiIface['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:239:3
-   239|   multiIface['a'] as number; // error: string ~> number
+   test.js:249:3
+   249|   multiIface['a'] as number; // error: string ~> number
           ^^^^^^^^^^^^^^^
 
 References:
-   test.js:235:20
-   235|     [key: string]: string;
+   test.js:245:20
+   245|     [key: string]: string;
                            ^^^^^^ [1]
-   test.js:239:22
-   239|   multiIface['a'] as number; // error: string ~> number
+   test.js:249:22
+   249|   multiIface['a'] as number; // error: string ~> number
                              ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:242:16
+Error --------------------------------------------------------------------------------------------------- test.js:252:16
 
 Cannot get `badDeclClass['a']` because property `a` is missing in `BadDeclClass` [1]. [prop-missing]
 
-   test.js:242:16
-   242|   badDeclClass['a']; // error: prop-missing
+   test.js:252:16
+   252|   badDeclClass['a']; // error: prop-missing
                        ^^^
 
 References:
-   test.js:241:31
-   241|   declare const badDeclClass: BadDeclClass;
+   test.js:251:31
+   251|   declare const badDeclClass: BadDeclClass;
                                       ^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:250:11
+Error --------------------------------------------------------------------------------------------------- test.js:260:11
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   250|     [key: keyof this]: number; // error: keyof this is 'k'
+   260|     [key: keyof this]: number; // error: keyof this is 'k'
                   ^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:261:31
+Error --------------------------------------------------------------------------------------------------- test.js:271:31
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   261|   type UpperTplAlias = {[key: Uppercase<`foo_${AliasLit}`>]: number}; // error
+   271|   type UpperTplAlias = {[key: Uppercase<`foo_${AliasLit}`>]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:262:31
+Error --------------------------------------------------------------------------------------------------- test.js:272:31
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   262|   type TplUpperAlias = {[key: `foo_${Uppercase<AliasLit>}`]: number}; // error
+   272|   type TplUpperAlias = {[key: `foo_${Uppercase<AliasLit>}`]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:263:32
+Error --------------------------------------------------------------------------------------------------- test.js:273:32
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   263|   type NestedTplAlias = {[key: `foo_${InnerTpl}`]: number}; // error
+   273|   type NestedTplAlias = {[key: `foo_${InnerTpl}`]: number}; // error
                                        ^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:264:31
+Error --------------------------------------------------------------------------------------------------- test.js:274:31
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   264|   type TplInterAlias = {[key: `foo_${'a' & string}`]: number}; // error
+   274|   type TplInterAlias = {[key: `foo_${'a' & string}`]: number}; // error
                                       ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:265:29
+Error --------------------------------------------------------------------------------------------------- test.js:275:29
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   265|   type UpperNumKey = {[key: Uppercase<keyof NumKeyObj>]: number}; // error
+   275|   type UpperNumKey = {[key: Uppercase<keyof NumKeyObj>]: number}; // error
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:266:27
+Error --------------------------------------------------------------------------------------------------- test.js:276:27
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   266|   type TplNumKey = {[key: `foo_${keyof NumKeyObj}`]: number}; // error
+   276|   type TplNumKey = {[key: `foo_${keyof NumKeyObj}`]: number}; // error
                                   ^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:267:29
+Error --------------------------------------------------------------------------------------------------- test.js:277:29
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   267|   type TplLitOrNum = {[key: `foo_${'a' | number}`]: number}; // error
+   277|   type TplLitOrNum = {[key: `foo_${'a' | number}`]: number}; // error
                                     ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:268:29
+Error --------------------------------------------------------------------------------------------------- test.js:278:29
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   268|   type CapEmptyTpl = {[key: Capitalize<`${EmptyStr}abc`>]: number}; // error
+   278|   type CapEmptyTpl = {[key: Capitalize<`${EmptyStr}abc`>]: number}; // error
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:270:15
+Error --------------------------------------------------------------------------------------------------- test.js:280:15
 
 Cannot get `tplLitOrNum['foo_a']` because property `foo_a` is missing in `TplLitOrNum` [1]. [prop-missing]
 
-   test.js:270:15
-   270|   tplLitOrNum['foo_a']; // error: prop-missing
+   test.js:280:15
+   280|   tplLitOrNum['foo_a']; // error: prop-missing
                       ^^^^^^^
 
 References:
-   test.js:269:30
-   269|   declare const tplLitOrNum: TplLitOrNum;
+   test.js:279:30
+   279|   declare const tplLitOrNum: TplLitOrNum;
                                      ^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:294:34
+Error --------------------------------------------------------------------------------------------------- test.js:304:34
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   294|   type BadEmptyTplOrLit = {[key: `foo_${keyof {}}` | 'a']: number}; // error
+   304|   type BadEmptyTplOrLit = {[key: `foo_${keyof {}}` | 'a']: number}; // error
                                          ^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:295:36
+Error --------------------------------------------------------------------------------------------------- test.js:305:36
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   295|   type BadEmptyInterOrLit = {[key: 'a' | (empty & 'b')]: number}; // error
+   305|   type BadEmptyInterOrLit = {[key: 'a' | (empty & 'b')]: number}; // error
                                            ^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:296:36
+Error --------------------------------------------------------------------------------------------------- test.js:306:36
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   296|   type BadEmptyUpperOrLit = {[key: 'a' | Uppercase<EmptyAlias>]: number}; // error
+   306|   type BadEmptyUpperOrLit = {[key: 'a' | Uppercase<EmptyAlias>]: number}; // error
                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:297:37
+Error --------------------------------------------------------------------------------------------------- test.js:307:37
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   297|   type BadDirectEmptyOrLit = {[key: 'a' | empty]: number}; // error
+   307|   type BadDirectEmptyOrLit = {[key: 'a' | empty]: number}; // error
                                             ^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:299:18
+Error --------------------------------------------------------------------------------------------------- test.js:309:18
 
 Cannot get `badDirectEmpty['a']` because property `a` is missing in `BadDirectEmptyOrLit` [1]. [prop-missing]
 
-   test.js:299:18
-   299|   badDirectEmpty['a']; // error: prop-missing
+   test.js:309:18
+   309|   badDirectEmpty['a']; // error: prop-missing
                          ^^^
 
 References:
-   test.js:298:33
-   298|   declare const badDirectEmpty: BadDirectEmptyOrLit;
+   test.js:308:33
+   308|   declare const badDirectEmpty: BadDirectEmptyOrLit;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:305:12
+Error --------------------------------------------------------------------------------------------------- test.js:315:12
 
 Cannot get `expExact['a']` because property `a` is missing in `ExportedBadExact` [1]. [prop-missing]
 
-   test.js:305:12
-   305|   expExact['a']; // error: prop-missing
+   test.js:315:12
+   315|   expExact['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:304:27
-   304|   declare const expExact: ExportedBadExact;
+   test.js:314:27
+   314|   declare const expExact: ExportedBadExact;
                                   ^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:307:4
+Error ---------------------------------------------------------------------------------------------------- test.js:317:4
 
 Cannot cast object literal to `ExportedBadExact` because property `a` is extra in object literal [1] but missing in
 `ExportedBadExact` [2]. Exact objects do not accept extra props. [incompatible-type]
 
-   test.js:307:4
-   307|   ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
+   test.js:317:4
+   317|   ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
            ^^^^^^ [1]
 
 References:
-   test.js:307:15
-   307|   ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
+   test.js:317:15
+   317|   ({a: 1}) as ExportedBadExact; // error: extra property on exact `{}`
                       ^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:310:14
+Error --------------------------------------------------------------------------------------------------- test.js:320:14
 
 Cannot get `expInexact['a']` because property `a` is missing in `ExportedBadInexact` [1]. [prop-missing]
 
-   test.js:310:14
-   310|   expInexact['a']; // error: prop-missing
+   test.js:320:14
+   320|   expInexact['a']; // error: prop-missing
                      ^^^
 
 References:
-   test.js:309:29
-   309|   declare const expInexact: ExportedBadInexact;
+   test.js:319:29
+   319|   declare const expInexact: ExportedBadInexact;
                                     ^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:315:3
+Error ---------------------------------------------------------------------------------------------------- test.js:325:3
 
 Cannot cast `expMulti['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:315:3
-   315|   expMulti['a'] as number; // error: string ~> number
+   test.js:325:3
+   325|   expMulti['a'] as number; // error: string ~> number
           ^^^^^^^^^^^^^
 
 References:
    defs.js:10:68
     10| export type ExportedBadMulti = {[key: 'a']: number, [key: string]: string}; // error
                                                                            ^^^^^^ [1]
-   test.js:315:20
-   315|   expMulti['a'] as number; // error: string ~> number
+   test.js:325:20
+   325|   expMulti['a'] as number; // error: string ~> number
                            ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:319:13
+Error --------------------------------------------------------------------------------------------------- test.js:329:13
 
 Cannot get `expSpread['a']` because property `a` is missing in `{foo: boolean}` [1]. [prop-missing]
 
-   test.js:319:13
-   319|   expSpread['a']; // error: prop-missing
+   test.js:329:13
+   329|   expSpread['a']; // error: prop-missing
                     ^^^
 
 References:
-   test.js:317:28
-   317|   declare const expSpread: ExportedBadSpread;
+   test.js:327:28
+   327|   declare const expSpread: ExportedBadSpread;
                                    ^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:322:10
+Error --------------------------------------------------------------------------------------------------- test.js:332:10
 
 Cannot get `expTpl['foo_a']` because property `foo_a` is missing in `ExportedBadTpl` [1]. [prop-missing]
 
-   test.js:322:10
-   322|   expTpl['foo_a']; // error: prop-missing
+   test.js:332:10
+   332|   expTpl['foo_a']; // error: prop-missing
                  ^^^^^^^
 
 References:
-   test.js:321:25
-   321|   declare const expTpl: ExportedBadTpl;
+   test.js:331:25
+   331|   declare const expTpl: ExportedBadTpl;
                                 ^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:325:12
+Error --------------------------------------------------------------------------------------------------- test.js:335:12
 
 Cannot get `expUpper['A']` because property `A` is missing in `ExportedBadUpper` [1]. [prop-missing]
 
-   test.js:325:12
-   325|   expUpper['A']; // error: prop-missing
+   test.js:335:12
+   335|   expUpper['A']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:324:27
-   324|   declare const expUpper: ExportedBadUpper;
+   test.js:334:27
+   334|   declare const expUpper: ExportedBadUpper;
                                   ^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:328:12
+Error --------------------------------------------------------------------------------------------------- test.js:338:12
 
 Cannot get `expInter['a']` because property `a` is missing in `ExportedBadInter` [1]. [prop-missing]
 
-   test.js:328:12
-   328|   expInter['a']; // error: prop-missing
+   test.js:338:12
+   338|   expInter['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:327:27
-   327|   declare const expInter: ExportedBadInter;
+   test.js:337:27
+   337|   declare const expInter: ExportedBadInter;
                                   ^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:331:12
+Error --------------------------------------------------------------------------------------------------- test.js:341:12
 
 Cannot get `expIface['a']` because property `a` is missing in `ExportedBadIface` [1]. [prop-missing]
 
-   test.js:331:12
-   331|   expIface['a']; // error: prop-missing
+   test.js:341:12
+   341|   expIface['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:330:27
-   330|   declare const expIface: ExportedBadIface;
+   test.js:340:27
+   340|   declare const expIface: ExportedBadIface;
                                   ^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:335:3
+Error ---------------------------------------------------------------------------------------------------- test.js:345:3
 
 Cannot cast `expMultiIface['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:335:3
-   335|   expMultiIface['a'] as number; // error: string ~> number
+   test.js:345:3
+   345|   expMultiIface['a'] as number; // error: string ~> number
           ^^^^^^^^^^^^^^^^^^
 
 References:
    defs.js:22:18
     22|   [key: string]: string;
                          ^^^^^^ [1]
-   test.js:335:25
-   335|   expMultiIface['a'] as number; // error: string ~> number
+   test.js:345:25
+   345|   expMultiIface['a'] as number; // error: string ~> number
                                 ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:338:12
+Error --------------------------------------------------------------------------------------------------- test.js:348:12
 
 Cannot get `expClass['a']` because property `a` is missing in `ExportedBadClass` [1]. [prop-missing]
 
-   test.js:338:12
-   338|   expClass['a']; // error: prop-missing
+   test.js:348:12
+   348|   expClass['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:337:27
-   337|   declare const expClass: ExportedBadClass;
+   test.js:347:27
+   347|   declare const expClass: ExportedBadClass;
                                   ^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:342:3
+Error ---------------------------------------------------------------------------------------------------- test.js:352:3
 
 Cannot cast `expMultiClass['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:342:3
-   342|   expMultiClass['a'] as number; // error: string ~> number
+   test.js:352:3
+   352|   expMultiClass['a'] as number; // error: string ~> number
           ^^^^^^^^^^^^^^^^^^
 
 References:
    defs.js:31:18
     31|   [key: string]: string;
                          ^^^^^^ [1]
-   test.js:342:25
-   342|   expMultiClass['a'] as number; // error: string ~> number
+   test.js:352:25
+   352|   expMultiClass['a'] as number; // error: string ~> number
                                 ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:345:13
+Error --------------------------------------------------------------------------------------------------- test.js:355:13
 
 Cannot get `libBanned['a']` because property `a` is missing in `LibBanned` [1]. [prop-missing]
 
-   test.js:345:13
-   345|   libBanned['a']; // error: prop-missing
+   test.js:355:13
+   355|   libBanned['a']; // error: prop-missing
                     ^^^
 
 References:
-   test.js:344:28
-   344|   declare const libBanned: LibBanned;
+   test.js:354:28
+   354|   declare const libBanned: LibBanned;
                                    ^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:347:12
+Error --------------------------------------------------------------------------------------------------- test.js:357:12
 
 Cannot get `libIface['a']` because property `a` is missing in `LibIface` [1]. [prop-missing]
 
-   test.js:347:12
-   347|   libIface['a']; // error: prop-missing
+   test.js:357:12
+   357|   libIface['a']; // error: prop-missing
                    ^^^
 
 References:
-   test.js:346:27
-   346|   declare const libIface: LibIface;
+   test.js:356:27
+   356|   declare const libIface: LibIface;
                                   ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:349:12
+Error --------------------------------------------------------------------------------------------------- test.js:359:12
 
 Cannot get `libClass[1]` because property `1` is missing in `LibClass` [1]. [prop-missing]
 
-   test.js:349:12
-   349|   libClass[1]; // error: prop-missing
+   test.js:359:12
+   359|   libClass[1]; // error: prop-missing
                    ^
 
 References:
-   test.js:348:27
-   348|   declare const libClass: LibClass;
+   test.js:358:27
+   358|   declare const libClass: LibClass;
                                   ^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:351:13
+Error --------------------------------------------------------------------------------------------------- test.js:361:13
 
 Cannot get `modBanned['x']` because property `x` is missing in `ModBanned` [1]. [prop-missing]
 
-   test.js:351:13
-   351|   modBanned['x']; // error: prop-missing
+   test.js:361:13
+   361|   modBanned['x']; // error: prop-missing
                     ^^^
 
 References:
-   test.js:350:28
-   350|   declare const modBanned: ModBanned;
+   test.js:360:28
+   360|   declare const modBanned: ModBanned;
                                    ^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:362:3
+Error ---------------------------------------------------------------------------------------------------- test.js:372:3
 
 Cannot cast `cycleCfg.foo` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:362:3
-   362|   cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
+   test.js:372:3
+   372|   cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
           ^^^^^^^^^^^^
 
 References:
    cycle_a.js:4:8
      4|   foo: string,
                ^^^^^^ [1]
-   test.js:362:19
-   362|   cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
+   test.js:372:19
+   372|   cycleCfg.foo as number; // error: string ~> number (proves CycleCfg is not `any`)
                           ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:366:11
+Error --------------------------------------------------------------------------------------------------- test.js:376:11
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   366|     [key: AliasLit]: boolean; // error
+   376|     [key: AliasLit]: boolean; // error
                   ^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:370:11
+Error --------------------------------------------------------------------------------------------------- test.js:380:11
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   370|     [key: AliasLit]: number; // error
+   380|     [key: AliasLit]: number; // error
                   ^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:376:37
+Error --------------------------------------------------------------------------------------------------- test.js:386:37
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   376|   type BadOpaqueBrandInter = {[key: 'a' & OpaqueBrand]: number}; // error
+   386|   type BadOpaqueBrandInter = {[key: 'a' & OpaqueBrand]: number}; // error
                                             ^^^^^^^^^^^^^^^^^
 
 
 
-Found 127 errors
+Found 132 errors

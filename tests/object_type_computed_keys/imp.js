@@ -15,7 +15,7 @@ import type {
   FromWide,
   OneAlias,
   KeyofOne,
-  LiteralBound,
+  StringBound,
   ValueParam,
   Labeled,
   PlainWins,
@@ -93,9 +93,9 @@ keyofOne.a as string; // OK via the indexer
 keyofOne.a as number; // ERROR: string is not number
 const emptyKeyofOne: KeyofOne = {}; // OK
 
-declare const literalBound: LiteralBound<'a'>;
-literalBound.a as number; // OK via the indexer
-literalBound.a as string; // ERROR: number is not string
+declare const stringBound: StringBound<'a'>;
+stringBound.a as number; // OK via the indexer
+stringBound.a as string; // ERROR: number is not string
 
 declare const valueParam: ValueParam<number>;
 valueParam.a as number; // OK, named property

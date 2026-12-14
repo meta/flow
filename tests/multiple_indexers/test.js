@@ -593,13 +593,13 @@ import type {V1, V2} from './exports_test';
   declare const numId: NumIds;
   numIdMap[numId] = [1, 2].map(x => x); // ERROR on callback return `x`, not `numIdMap[numId]`
 
-  // Spread overlap checks catch branded intersections, template literals, and 'NaN' against `number`.
+  // Spread overlap checks catch branded intersections, template literals, and `${number}` against `number`.
   declare const numStrSpread: {[index: number]: number, [name: string]: number | boolean};
   declare const brandedStrObj: {[k: string & {...}]: boolean};
   declare const tmplStrObj: {[k: `1${string}`]: boolean};
   const badBrandSpread = {...numStrSpread, ...brandedStrObj}; // ERROR: boolean ~> number
   const badTmplSpread = {...numStrSpread, ...tmplStrObj}; // ERROR: boolean ~> number
-  function checkBadNanSpread<K extends 'NaN'>(
+  function checkBadNanSpread<K extends `${number}`>(
     a: {[index: number]: number, [name: string]: number | boolean},
     b: {[k: K]: boolean},
   ) {

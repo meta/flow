@@ -26,16 +26,16 @@ keyofOne['a'] as number; // ERROR: string is not number
 
 // A type parameter is a type, and a literal key next to one is still a named
 // property, since a parameter in the *values* cannot change what the keys are.
-interface LiteralBound<T extends 'a'> {
+interface StringBound<T extends string> {
   [key: T]: number,
 }
 interface ValueParam<T> {
   ['a']: T,
 }
 {
-  declare const x: LiteralBound<'a'>;
+  declare const x: StringBound<'a'>;
   x['a'] as number; // OK via the indexer
-  const empty: LiteralBound<'a'> = {}; // OK, an index signature requires nothing
+  const empty: StringBound<'a'> = {}; // OK, an index signature requires nothing
   declare const y: ValueParam<number>;
   y.a as number; // OK, a named property
   const emptyParam: ValueParam<number> = {}; // ERROR: `a` is required

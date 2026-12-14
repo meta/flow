@@ -225,19 +225,19 @@ References:
 
 Error ------------------------------------------------------------------------------------------------------ imp.js:98:1
 
-Cannot cast `literalBound.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `stringBound.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
    imp.js:98:1
-   98| literalBound.a as string; // ERROR: number is not string
-       ^^^^^^^^^^^^^^
+   98| stringBound.a as string; // ERROR: number is not string
+       ^^^^^^^^^^^^^
 
 References:
-   exp.js:26:54
-   26| export type LiteralBound<T extends 'a'> = {[key: T]: number};
-                                                            ^^^^^^ [1]
-   imp.js:98:19
-   98| literalBound.a as string; // ERROR: number is not string
-                         ^^^^^^ [2]
+   exp.js:26:56
+   26| export type StringBound<T extends string> = {[key: T]: number};
+                                                              ^^^^^^ [1]
+   imp.js:98:18
+   98| stringBound.a as string; // ERROR: number is not string
+                        ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- imp.js:102:12
@@ -584,9 +584,9 @@ Cannot cast `x.a` to `string` because `number` [1] is incompatible with `string`
          ^^^
 
 References:
-   type_keys.js:40:47
-   40| type LiteralBound<T extends 'a'> = {[key: T]: number};
-                                                     ^^^^^^ [1]
+   type_keys.js:40:49
+   40| type StringBound<T extends string> = {[key: T]: number};
+                                                       ^^^^^^ [1]
    type_keys.js:44:10
    44|   x.a as string; // ERROR: number is not string
                 ^^^^^^ [2]

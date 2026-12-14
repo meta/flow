@@ -37,9 +37,9 @@ type Unbounded<T> = {[key: keyof T]: string, ...};
   x.anything as string; // ERROR: `anything` is not in the `keyof T` key set
 }
 
-type LiteralBound<T extends 'a'> = {[key: T]: number};
+type StringBound<T extends string> = {[key: T]: number};
 {
-  declare const x: LiteralBound<'a'>;
+  declare const x: StringBound<'a'>;
   x.a as number; // OK via the indexer
   x.a as string; // ERROR: number is not string
 }

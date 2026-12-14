@@ -370,13 +370,15 @@ fn collect_dict_key_acc_with<E>(
             {
                 collect_dict_key_acc_with(type_, depth + 1, concretize, acc)?;
             }
+            TypeInner::GenericT(g) => {
+                collect_dict_key_acc_with(&g.bound, depth + 1, concretize, acc)?;
+            }
             TypeInner::PlaceholderT(..)
             | TypeInner::OpenT(..)
             | TypeInner::EvalT { .. }
             | TypeInner::TypeAppT(..)
             | TypeInner::AnnotT(..)
-            | TypeInner::KeysT(..)
-            | TypeInner::GenericT(..) => {
+            | TypeInner::KeysT(..) => {
                 acc.saw_unresolved = true;
             }
             TypeInner::DefT(r, def) => match def.deref() {
@@ -501,7 +503,7 @@ fn collect_dict_key_acc_with<E>(
 }
 
 pub fn is_trivial_non_literal(key_t: &Type) -> bool {
-    matches!(key_t.deref(), TypeInner::AnyT(..) | TypeInner::GenericT(..))
+    matches!(key_t.deref(), TypeInner::AnyT(..))
         || matches!(
             key_t.deref(),
             TypeInner::DefT(_, def) if matches!(

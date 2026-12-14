@@ -742,18 +742,18 @@ References:
 
 Error --------------------------------------------------------------------------------------- keyof_deferred_key.js:74:3
 
-Cannot cast `k` to `string` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot cast `k` to `string` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
    keyof_deferred_key.js:74:3
-   74|   k as string; // ERROR: the key is a `unique symbol`, not a string
+   74|   k as string; // ERROR: the key is a symbol, not a string
          ^
 
 References:
-   keyof_deferred_key.js:72:57
-   72| function checkBounded<K extends typeof s>(k: keyof {[k: K]: number}) {
-                                                               ^ [1]
+   keyof_deferred_key.js:72:55
+   72| function checkBounded<K extends symbol>(k: keyof {[k: K]: number}) {
+                                                             ^ [1]
    keyof_deferred_key.js:74:8
-   74|   k as string; // ERROR: the key is a `unique symbol`, not a string
+   74|   k as string; // ERROR: the key is a symbol, not a string
               ^^^^^^ [2]
 
 
@@ -1299,68 +1299,68 @@ References:
                           ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:49:26
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:48:24
 
-Cannot assign `ku` to `out4` because unique symbol [1] is incompatible with unique symbol [2]. [incompatible-type]
+Cannot assign `ku` to `out4` because `string` [1] is incompatible with `symbol` [2]. [incompatible-type]
 
-   symbol_index_signature.js:49:26
-   49|   const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
-                                ^^
-
-References:
-   symbol_index_signature.js:45:18
-   45|   ku: keyof {[k: K]: number},
-                        ^ [1]
-   symbol_index_signature.js:49:15
-   49|   const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
-                     ^^^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:50:24
-
-Cannot assign `ku` to `out5` because unique symbol [1] is incompatible with `string` [2]. [incompatible-type]
-
-   symbol_index_signature.js:50:24
-   50|   const out5: string = ku; // ERROR: they are symbols, not strings
+   symbol_index_signature.js:48:24
+   48|   const out4: symbol = ku; // ERROR: the key set has both, not just `symbol`
                               ^^
 
 References:
    symbol_index_signature.js:45:18
    45|   ku: keyof {[k: K]: number},
                         ^ [1]
-   symbol_index_signature.js:50:15
-   50|   const out5: string = ku; // ERROR: they are symbols, not strings
+   symbol_index_signature.js:48:15
+   48|   const out4: symbol = ku; // ERROR: the key set has both, not just `symbol`
                      ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:61:22
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:49:24
+
+Cannot assign `ku` to `out5` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   symbol_index_signature.js:49:24
+   49|   const out5: string = ku; // ERROR: the symbol is not a string
+                              ^^
+
+References:
+   symbol_index_signature.js:45:18
+   45|   ku: keyof {[k: K]: number},
+                        ^ [1]
+   symbol_index_signature.js:49:15
+   49|   const out5: string = ku; // ERROR: the symbol is not a string
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:58:22
 
 Cannot assign `km` to `out7` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   symbol_index_signature.js:61:22
-   61| const out7: string = km; // ERROR: the symbol half is a key too
+   symbol_index_signature.js:58:22
+   58| const out7: string = km; // ERROR: the symbol half is a key too
                             ^^
 
 References:
-   symbol_index_signature.js:57:34
-   57| type StrOrSymIdx = {[k: string | symbol]: number};
+   symbol_index_signature.js:54:34
+   54| type StrOrSymIdx = {[k: string | symbol]: number};
                                         ^^^^^^ [1]
-   symbol_index_signature.js:61:13
-   61| const out7: string = km; // ERROR: the symbol half is a key too
+   symbol_index_signature.js:58:13
+   58| const out7: string = km; // ERROR: the symbol half is a key too
                    ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------- symbol_index_signature.js:73:29
+Error ---------------------------------------------------------------------------------- symbol_index_signature.js:70:29
 
 Cannot get `mapped['x']` because property `x` is missing in `{[symbol]: boolean}` [1]. [prop-missing]
 
-   symbol_index_signature.js:73:29
-   73| const mv2: boolean = mapped['x']; // ERROR: a string is not a key
+   symbol_index_signature.js:70:29
+   70| const mv2: boolean = mapped['x']; // ERROR: a string is not a key
                                    ^^^
 
 References:
-   symbol_index_signature.js:70:23
-   70| declare const mapped: Mapped;
+   symbol_index_signature.js:67:23
+   67| declare const mapped: Mapped;
                              ^^^^^^ [1]
 
 

@@ -38,18 +38,15 @@ const in10: keyof AnyKeyIdx = 'x'; // OK
 declare const idx: Idx;
 const ks: Array<empty> = Object.keys(idx); // OK: no runtime key
 
-// A generic key bounded by a union of unique symbols is classified member by
-// member, so the key set keeps both symbols rather than stringifying them.
-declare const t: unique symbol;
-function checkUnion<K extends typeof s | typeof t>(
+// A generic key bounded by a union of `symbol` and a string pattern is
+// classified member by member, so the key set keeps the symbol rather than
+// stringifying it.
+function checkUnion<K extends symbol | `x${string}`>(
   ku: keyof {[k: K]: number},
-  uidx: {[k: K]: number},
 ) {
-  const out3: typeof s | typeof t = ku; // OK: both symbols survive
-  const out4: typeof s = ku; // ERROR: the key set has both, not just `s`
-  const out5: string = ku; // ERROR: they are symbols, not strings
-
-  const ks2: Array<empty> = Object.keys(uidx); // OK: no runtime key
+  const out3: symbol | `x${string}` = ku; // OK: both members survive
+  const out4: symbol = ku; // ERROR: the key set has both, not just `symbol`
+  const out5: string = ku; // ERROR: the symbol is not a string
 }
 
 // One union can hold both a symbol and a string, and then each half

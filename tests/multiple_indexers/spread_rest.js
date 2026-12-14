@@ -23,7 +23,7 @@ import type {
   void bad;
 }
 
-// Overlap detection with generic bounds, branded intersections, template literals, and 'NaN'
+// Overlap detection with generic bounds, branded intersections, template literals, and `${number}`
 {
   declare const symKey: symbol;
   function goodGenericSpread<K extends string>(
@@ -49,7 +49,7 @@ import type {
   declare const tmpl: {[k: `1${string}`]: boolean};
   const badBrand = {...numStr, ...branded}; // ERROR: boolean ~> number
   const badTmpl = {...numStr, ...tmpl}; // ERROR: boolean ~> number
-  function badNanSpread<K extends 'NaN'>(a: NumStrBool, b: {[k: K]: boolean}) {
+  function badNanSpread<K extends `${number}`>(a: NumStrBool, b: {[k: K]: boolean}) {
     const badNan = {...a, ...b}; // ERROR: boolean ~> number
     void badNan;
   }

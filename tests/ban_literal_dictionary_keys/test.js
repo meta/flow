@@ -154,10 +154,20 @@ enum E {
 }
 type OkEnum = {[key: E]: number}; // ok
 
-// Generic type parameters are allowed
+// Generic type parameters are classified by their bounds
 type OkGeneric<T> = {[key: T]: number}; // ok
-type OkGenericBounded<T extends 'a'> = {[key: T]: number}; // ok
+type OkGenericStrBounded<T extends string> = {[key: T]: number}; // ok
+type BadGenericBounded<T extends 'a'> = {[key: T]: number}; // error
+type BadGenericUnionBounded<T extends 'a' | 'b'> = {[key: T]: number}; // error
+type BadGenericTplBounded<T extends 'a'> = {[key: `foo_${T}`]: number}; // error
+type BadGenericAliasBounded<T extends AliasUnion> = {[key: T]: number}; // error
 type OkGenericKeyof<T> = {[key: keyof T]: number}; // ok
+{
+  declare const genBounded: BadGenericBounded<'a'>;
+  genBounded['a']; // error: prop-missing (ignored indexer)
+  declare const genStrBounded: OkGenericStrBounded<string>;
+  genStrBounded['a'] as number; // ok
+}
 
 // Imported opaque types stay opaque
 type OkImportedOpaque = {[key: ImportedOpaque]: number}; // ok
