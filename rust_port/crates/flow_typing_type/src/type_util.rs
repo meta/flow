@@ -73,7 +73,6 @@ use crate::type_::PrivateMethodTData;
 use crate::type_::PropertyCompatibilityData;
 use crate::type_::ROArrayATData;
 use crate::type_::ReactCreateElementCallData;
-use crate::type_::ReactKitTData;
 use crate::type_::RecordCreateData;
 use crate::type_::ReposUseTData;
 use crate::type_::RootUseOp;
@@ -722,17 +721,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     y.clone(),
                     t.clone(),
                 ))
-            })
-        }
-        UseTInner::ReactKitT(data) => {
-            let r = data.reason.dupe();
-            let t = data.tool.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    tool: t.clone(),
-                })))
             })
         }
         UseTInner::ConcretizeT(data)

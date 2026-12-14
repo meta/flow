@@ -115,7 +115,6 @@ use flow_typing_type::type_::PropertyType;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ReactEffectType;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisStatus;
@@ -1764,12 +1763,11 @@ fn try_method_bivariant<'cx>(
                         apply_method_bivariant(cx, env, trace, use_op, erase, &lt, &ut)
                     }));
                 }
-                let use_t = UseT::new(UseT(use_op.dupe(), ut.dupe()));
                 speculation_kit::try_custom(
                     cx,
                     env,
                     Some(use_op),
-                    Some(use_t),
+                    None,
                     None,
                     type_util::loc_of_t(lt).dupe(),
                     cases,
@@ -7357,17 +7355,16 @@ pub fn rec_sub_t<'cx>(
             //  1. We can't perform the key check. If config is mixed, which can happen in
             //  polymorphic HOCs then the [string]: mixed indexer causes spurious errors.
             //  2. We check the ref here, so we don't need to check it in the config as well.
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
+            FlowJs::react_kit_with_env(
+                cx,
+                env,
+                Some(trace),
+                &use_op,
+                reasonl,
                 l,
-                &UseT::new(ReactKitT(Box::new(ReactKitTData {
-                    use_op: use_op.dupe(),
-                    reason: reasonl.dupe(),
-                    tool: Box::new(react::Tool::<Cx>::ConfigCheck {
-                        props: config.dupe(),
-                    }),
-                }))),
+                &react::Tool::ConfigCheck {
+                    props: config.dupe(),
+                },
             )?;
             // check rendered elements are covariant
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &ft.return_t, renders)

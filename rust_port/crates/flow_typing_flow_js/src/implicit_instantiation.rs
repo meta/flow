@@ -79,7 +79,6 @@ use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactAbstractComponentTData;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleView;
@@ -978,23 +977,22 @@ fn check_instantiation<'cx>(
         } => {
             let targs = merge_targs(cx, explicit.as_deref())?;
             let lower = instance(cx, &targs)?;
-            let react_kit_t = UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
-                use_op: use_op.dupe(),
-                reason: reason_op.dupe(),
-                tool: Box::new(react::Tool::<Cx>::CreateElement(Box::new(
-                    react::CreateElementData {
-                        component: lower.dupe(),
-                        jsx_props: jsx_props.dupe(),
-                        targs: None,
-                        tout: collector.dupe(),
-                        return_hint: hint_unavailable(),
-                        inferred_targs: None,
-                        specialized_component: None,
-                        specialized_props: None,
-                    },
-                ))),
-            })));
-            (lower, react_kit_t)
+            let tool = react::Tool::CreateElement(Box::new(react::CreateElementData {
+                component: lower.dupe(),
+                jsx_props: jsx_props.dupe(),
+                targs: None,
+                tout: collector.dupe(),
+                return_hint: hint_unavailable(),
+                inferred_targs: None,
+                specialized_component: None,
+                specialized_props: None,
+            }));
+            FlowJs::react_kit_with_env(cx, env, None, use_op, reason_op, &lower, &tool)?;
+            return Ok(Some(tvar_resolver::mk_fully_resolved_of_collector(
+                cx,
+                reason_op.dupe(),
+                &collector,
+            )));
         }
     };
     FlowJs::flow_with_env(cx, env, &lower_t, &use_t)?;

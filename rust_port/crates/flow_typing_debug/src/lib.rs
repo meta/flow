@@ -220,7 +220,6 @@ use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::PropertyType;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::SealGenericTData;
@@ -1057,18 +1056,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         }
     };
 
-    let react_kit = |tvars: &mut BTreeSet<i32>, tool: &type_::react::Tool<Cx>| -> String {
-        match tool {
-            type_::react::Tool::CreateElement(
-                deref!(type_::react::CreateElementData { jsx_props, .. }),
-            ) => format!("CreateElement ({})", kid(tvars, jsx_props)),
-            type_::react::Tool::ConfigCheck { props } => {
-                format!("ConfigCheck ({})", kid(tvars, props))
-            }
-            type_::react::Tool::GetConfig { .. } => "GetConfig".to_string(),
-        }
-    };
-
     let slice = |s: &type_::object::Slice| -> String {
         let mut xs: Vec<String> = Vec::new();
         match &s.flags.obj_kind {
@@ -1463,10 +1450,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         }
         UseTInner::ObjRestT(_, xs, _, _, _) => {
             let extra = format!("[{}]", xs.join("; "));
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::ReactKitT(deref!(ReactKitTData { use_op, tool, .. })) => {
-            let extra = format!("{}, {}", string_of_use_op(use_op), react_kit(tvars, tool));
             p(cx, use_t, true, &extra)
         }
         UseTInner::ReposLowerT {

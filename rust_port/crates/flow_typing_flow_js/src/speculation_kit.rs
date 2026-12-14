@@ -48,7 +48,6 @@ use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::SpecState;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::SpeculationHintSetData;
@@ -64,7 +63,6 @@ use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::nominal;
-use flow_typing_type::type_::react;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_util;
 use flow_typing_type::type_util::mod_use_op_of_use_t;
@@ -96,7 +94,9 @@ enum CasesSpec<'cx, 'a> {
     CustomCases {
         use_op: Option<UseOp>,
         no_match_error_loc: ALoc,
-        use_t: Option<UseT<Cx>>,
+        /// The callees that the cases specialize, if any, finalized with what the case that
+        /// matches recorded for them.
+        specialized_callees: Option<&'a [SpecializedCallee]>,
         default_resolve: Option<
             Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>,
         >,
@@ -154,24 +154,25 @@ fn log_synthesis_result(
     }
 }
 
-fn log_specialized_use<CX: ContextFamily>(
-    use_t: &UseT<CX>,
-    case: &SpeculationCase,
-    speculation_id: i32,
-) {
-    let finalize = |c: &SpecializedCallee| {
-        let spec_id = SpecState {
-            speculation_id,
-            case_id: case.case_id,
-        };
-        let candidates = c.speculative_candidates.borrow();
-        if let Some((l, _)) = candidates
-            .iter()
-            .find(|(_, spec_id_prime)| spec_id == *spec_id_prime)
-        {
-            c.finalized.borrow_mut().push_front(l.dupe());
-        }
+/// Finalizes the callee that the speculation case `case` recorded for `c`.
+fn finalize_specialized_callee(c: &SpecializedCallee, case: &SpeculationCase, speculation_id: i32) {
+    let spec_id = SpecState {
+        speculation_id,
+        case_id: case.case_id,
     };
+    let candidates = c.speculative_candidates.borrow();
+    if let Some((l, _)) = candidates
+        .iter()
+        .find(|(_, spec_id_prime)| spec_id == *spec_id_prime)
+    {
+        c.finalized.borrow_mut().push_front(l.dupe());
+    }
+}
+
+/// The callee that the call or method call `use_t` specializes, if any.
+pub fn specialized_callee_of_use<CX: ContextFamily>(
+    use_t: &UseT<CX>,
+) -> Option<&SpecializedCallee> {
     match use_t.deref() {
         UseTInner::CallT(
             deref!(CallTData {
@@ -193,35 +194,25 @@ fn log_specialized_use<CX: ContextFamily>(
                 }))),
                 ..
             }),
-        ) => finalize(c),
-        UseTInner::ReactKitT(
-            deref!(ReactKitTData {
-                tool: deref!(react::Tool::CreateElement(deref!(
-                    react::CreateElementData {
-                        specialized_component,
-                        specialized_props,
-                        ..
-                    }
-                ))),
-                ..
-            }),
-        ) => specialized_component
-            .iter()
-            .chain(specialized_props)
-            .for_each(finalize),
-        _ => {}
+        ) => Some(c),
+        _ => None,
     }
 }
 
 fn log_specialized_callee(spec: &CasesSpec<'_, '_>, case: &SpeculationCase, speculation_id: i32) {
     match spec {
         CasesSpec::IntersectionCases { use_t, .. } => {
-            log_specialized_use(use_t, case, speculation_id);
+            if let Some(c) = specialized_callee_of_use(use_t) {
+                finalize_specialized_callee(c, case, speculation_id);
+            }
         }
         CasesSpec::CustomCases {
-            use_t: Some(use_t), ..
+            specialized_callees: Some(specialized_callees),
+            ..
         } => {
-            log_specialized_use(use_t, case, speculation_id);
+            for c in specialized_callees.iter() {
+                finalize_specialized_callee(c, case, speculation_id);
+            }
         }
         _ => {}
     }
@@ -408,7 +399,7 @@ pub fn try_custom<'cx, 'a>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     use_op: Option<UseOp>,
-    use_t: Option<UseT<Cx>>,
+    specialized_callees: Option<&'a [SpecializedCallee]>,
     default_resolve: Option<
         Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>,
     >,
@@ -422,7 +413,7 @@ pub fn try_custom<'cx, 'a>(
         CasesSpec::CustomCases {
             use_op,
             no_match_error_loc,
-            use_t,
+            specialized_callees,
             default_resolve,
             cases,
         },
@@ -621,7 +612,7 @@ where
             CasesSpec::CustomCases {
                 use_op,
                 no_match_error_loc,
-                use_t: _,
+                specialized_callees: _,
                 default_resolve,
                 cases: _,
             } => {

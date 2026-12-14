@@ -81,7 +81,6 @@ use flow_typing_type::type_::PredicateInner;
 use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::ReactEffectType;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::SpeculationHintSetData;
 use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Targ;
@@ -1767,13 +1766,23 @@ fn type_of_hint_decomposition<'cx>(
                 let t = t.dupe();
                 let reason2 = reason.dupe();
                 flow_decomposition(cx, reason.dupe(), move |cx, props| {
-                    let use_t = UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
-                        use_op: unknown_use(),
-                        reason: reason2.dupe(),
-                        tool: Box::new(react::Tool::GetConfig { tout: props.dupe() }),
-                    })));
-                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
-                    Ok::<(), FlowJsException>(())
+                    speculation_flow::resolved_lower_unsafe(
+                        cx,
+                        env,
+                        &reason2,
+                        &t,
+                        &|cx, env, trace, l| {
+                            FlowJs::react_kit_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &unknown_use(),
+                                &reason2,
+                                l,
+                                &react::Tool::GetConfig { tout: props.dupe() },
+                            )
+                        },
+                    )
                 })
             }
             ConcrHintDecompositionInner::DecompMethodElem => {

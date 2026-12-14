@@ -891,6 +891,18 @@ impl FlowJs {
         dispatch::has_own_prop(cx, env, trace, use_op, reason_op, repos_reason, t, key)
     }
 
+    pub fn react_kit_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        use_op: &UseOp,
+        reason_op: &Reason,
+        component: &Type,
+        tool: &react::Tool<Cx>,
+    ) -> Result<(), FlowJsException> {
+        dispatch::react_kit(cx, env, trace, use_op, reason_op, component, tool)
+    }
+
     pub fn arr_rest_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -2257,6 +2269,24 @@ pub fn make_hooklike_non_speculating<'cx>(
         cx,
         reason.dupe(),
         |cx, tout| helpers::make_hooklike(cx, &FlowJsEnv::entry(), None, reason, t, tout),
+    ))
+}
+
+pub fn react_kit_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    component: &Type,
+    tool: &react::Tool<Cx>,
+) -> Result<(), JobError> {
+    flow_js_utils::flow_js_result_to_job_error(dispatch::react_kit(
+        cx,
+        &FlowJsEnv::entry(),
+        None,
+        use_op,
+        reason_op,
+        component,
+        tool,
     ))
 }
 

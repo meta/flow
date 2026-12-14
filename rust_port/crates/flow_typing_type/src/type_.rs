@@ -3263,63 +3263,6 @@ impl<CX: ContextFamily> std::fmt::Debug for CallElemTData<CX> {
     }
 }
 
-pub struct ReactKitTData<CX: ContextFamily = ()> {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub tool: Box<react::Tool<CX>>,
-}
-
-impl<CX: ContextFamily> Clone for ReactKitTData<CX> {
-    fn clone(&self) -> Self {
-        ReactKitTData {
-            use_op: self.use_op.clone(),
-            reason: self.reason.clone(),
-            tool: self.tool.clone(),
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for ReactKitTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.use_op == other.use_op && self.reason == other.reason && self.tool == other.tool
-    }
-}
-
-impl<CX: ContextFamily> Eq for ReactKitTData<CX> {}
-
-impl<CX: ContextFamily> std::hash::Hash for ReactKitTData<CX> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.use_op.hash(state);
-        self.reason.hash(state);
-        self.tool.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for ReactKitTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for ReactKitTData<CX> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.use_op
-            .cmp(&other.use_op)
-            .then_with(|| self.reason.cmp(&other.reason))
-            .then_with(|| self.tool.cmp(&other.tool))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for ReactKitTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ReactKitTData")
-            .field("use_op", &self.use_op)
-            .field("reason", &self.reason)
-            .field("tool", &self.tool)
-            .finish()
-    }
-}
-
 /// The identity of a type that is known only through its upper bound and keeps that identity when
 /// an operation narrows the bound: a type parameter, or a nominal type whose underlying type is
 /// not visible. `with_bound` gives the type with this identity and another bound.
@@ -3553,7 +3496,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         Box<object::Tool>,
         type_collector::TypeCollector,
     ),
-    ReactKitT(Box<ReactKitTData<CX>>),
 
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
@@ -3607,7 +3549,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
             }
-            UseTInner::ReactKitT(a) => UseTInner::ReactKitT(a.clone()),
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
             UseTInner::EvalTypeDestructorT(a) => UseTInner::EvalTypeDestructorT(a.clone()),
@@ -3660,7 +3601,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
-            (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1 == a2,
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1 == a2,
@@ -3732,7 +3672,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 d.hash(state);
                 e.hash(state);
             }
-            UseTInner::ReactKitT(a) => a.hash(state),
             UseTInner::ConcretizeT(a) => a.hash(state),
             UseTInner::SealGenericT(a) => a.hash(state),
             UseTInner::EvalTypeDestructorT(a) => a.hash(state),
@@ -3771,7 +3710,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjRestT(..) => 30,
                 UseTInner::ObjKitT(..) => 40,
-                UseTInner::ReactKitT(..) => 41,
                 UseTInner::ConcretizeT(..) => 42,
                 UseTInner::SealGenericT(..) => 56,
                 UseTInner::EvalTypeDestructorT(..) => 61,
@@ -3844,7 +3782,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| c1.cmp(c2))
                 .then_with(|| d1.cmp(d2))
                 .then_with(|| e1.cmp(e2)),
-            (UseTInner::ReactKitT(a1), UseTInner::ReactKitT(a2)) => a1.cmp(a2),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
             (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1.cmp(a2),
@@ -3915,7 +3852,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(d)
                 .field(e)
                 .finish(),
-            UseTInner::ReactKitT(a) => f.debug_tuple("ReactKitT").field(a).finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
             UseTInner::EvalTypeDestructorT(a) => {
@@ -7042,6 +6978,12 @@ pub enum ConcretizationKind {
     /// and polymorphic types whole. A type known only through its bound comes back with its bound
     /// made hook-like.
     ConcretizeForHooklike,
+    /// For a React tool on a component, which instantiates a polymorphic component itself and
+    /// picks among the members of an intersection. Polymorphic types and unions of literals of one
+    /// kind are kept whole, and intersections whole with their members concretized where they
+    /// stand. A type known only through its bound keeps its identity, over each member of a union
+    /// bound.
+    ConcretizeForReactKit,
     ConcretizeForEnumExhaustiveCheck,
     ConcretizeForEnumType,
     ConcretizeForPredicate(PredicateConcretetizerVariant),
@@ -13501,6 +13443,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForHooklike => {
                 "ConcretizeT ConcretizeForHooklike".to_string()
             }
+            ConcretizationKind::ConcretizeForReactKit => {
+                "ConcretizeT ConcretizeForReactKit".to_string()
+            }
             ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
                 "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
             }
@@ -13619,7 +13564,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
         UseTInner::ObjRestT(..) => "ObjRestT".to_string(),
-        UseTInner::ReactKitT(..) => "ReactKitT".to_string(),
         UseTInner::ReposLowerT { .. } => "ReposLowerT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
         UseTInner::SetElemT(..) => "SetElemT".to_string(),

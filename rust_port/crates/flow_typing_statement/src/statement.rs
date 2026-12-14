@@ -14638,27 +14638,21 @@ fn react_jsx_desugar<'a>(
         let tout = TypeCollector::create();
         let specialized_component = cx.new_specialized_callee();
         let specialized_props = cx.new_specialized_callee();
-        flow_js::flow_non_speculating(
+        flow_js::react_kit_non_speculating(
             cx,
-            (
-                &component_t,
-                &UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
-                    use_op: use_op.dupe(),
-                    reason: reason_jsx.dupe(),
-                    tool: Box::new(type_::react::Tool::CreateElement(Box::new(
-                        type_::react::CreateElementData {
-                            component: component_t.dupe(),
-                            jsx_props: props.dupe(),
-                            tout: tout.dupe(),
-                            targs: targs_opt.clone().map(|v| v.into()),
-                            return_hint: return_hint.clone(),
-                            inferred_targs: None,
-                            specialized_component: Some(specialized_component.clone()),
-                            specialized_props: Some(specialized_props.clone()),
-                        },
-                    ))),
-                }))),
-            ),
+            &use_op,
+            &reason_jsx,
+            &component_t,
+            &type_::react::Tool::CreateElement(Box::new(type_::react::CreateElementData {
+                component: component_t.dupe(),
+                jsx_props: props.dupe(),
+                tout: tout.dupe(),
+                targs: targs_opt.clone().map(|v| v.into()),
+                return_hint: return_hint.clone(),
+                inferred_targs: None,
+                specialized_component: Some(specialized_component.clone()),
+                specialized_props: Some(specialized_props.clone()),
+            })),
         )?;
         let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason_jsx.dupe(), &tout);
         let specialized_component_t =

@@ -50,7 +50,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::ObjKitT(..)
         | UseTInner::ObjRestT(..)
         | UseTInner::PrivateMethodT(..)
-        | UseTInner::ReactKitT(..)
         | UseTInner::ReposLowerT { .. }
         | UseTInner::ReposUseT(..)
         | UseTInner::SealGenericT(..)

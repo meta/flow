@@ -25,7 +25,6 @@ use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::type_collector::TypeCollector;
@@ -1895,18 +1894,14 @@ fn eval_destructor_inner<'cx>(
                 Destructor::TypeMap(TypeMap::ObjectKeyMirror) => {
                     eval_object_key_mirror(cx, env, trace, &use_op, reason, t, tout)
                 }
-                Destructor::ReactElementConfigType => rec_flow(
+                Destructor::ReactElementConfigType => dispatch::react_kit(
                     cx,
                     env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(UseTInner::ReactKitT(Box::new(ReactKitTData {
-                            use_op: use_op.dupe(),
-                            reason: reason.dupe(),
-                            tool: Box::new(react::Tool::<Cx>::GetConfig { tout: tout.dupe() }),
-                        }))),
-                    ),
+                    Some(trace),
+                    &use_op,
+                    reason,
+                    t,
+                    &react::Tool::GetConfig { tout: tout.dupe() },
                 ),
                 Destructor::MappedType(
                     deref!(DestructorMappedTypeData {

@@ -60,7 +60,6 @@ use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::SealGenericTData;
@@ -2596,6 +2595,213 @@ fn this_specialize_concrete<'cx>(
     Ok(())
 }
 
+/// Runs the React tool `tool` on each possible type of the component `component`. `trace` is that
+/// of the flow this runs in, if any.
+pub(super) fn react_kit<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    component: &Type,
+    tool: &react::Tool<Cx>,
+) -> Result<(), FlowJsException> {
+    // At the top level, the recursion limit is reported as a top-level flow reports it.
+    let Some(trace) = trace else {
+        return match react_kit(
+            cx,
+            env,
+            Some(DepthTrace::dummy_trace()),
+            use_op,
+            reason_op,
+            component,
+            tool,
+        ) {
+            Err(FlowJsException::LimitExceeded) => {
+                let reason = reason_of_t(component);
+                let use_op_reason = flow_js_utils::primary_reason_of_use_op(use_op)
+                    .unwrap_or_else(|| reason.dupe());
+                let loc = pick_recursion_limit_loc(cx, reason, &use_op_reason);
+                add_recursion_limit_error(cx, env, loc, Some(use_op.dupe()))
+            }
+            result => result,
+        };
+    };
+    for l in possible_concrete_types_for_react_kit(cx, env, Some(trace), reason_op, component)? {
+        react_kit_concrete(cx, env, trace, use_op, reason_op, &l, tool)?;
+    }
+    Ok(())
+}
+
+/// Runs the React tool `tool` on `l`, a possible type of a component. A polymorphic component is
+/// instantiated for the tool, the tool runs with the first member of an intersection that it works
+/// with, and it takes the members of a union of literals of one kind alike. A member of an
+/// intersection that concretized to several types is their union, and one cut off is `empty`.
+fn react_kit_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason_op: &Reason,
+    l: &Type,
+    tool: &react::Tool<Cx>,
+) -> Result<(), FlowJsException> {
+    match (l.deref(), tool) {
+        #[rustfmt::skip]
+        (
+            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
+                tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
+            })))),
+            react::Tool::CreateElement(deref!(react::CreateElementData {
+                jsx_props,
+                return_hint,
+                targs,
+                tout,
+                specialized_component,
+                specialized_props,
+                ..
+            })),
+        ) => {
+            let lparts = (
+                reason_tapp.dupe(),
+                tparams_loc.dupe(),
+                Vec1::try_from_vec(ids.to_vec()).unwrap(),
+                t.dupe(),
+            );
+            let uparts = (
+                use_op.dupe(),
+                reason_op.dupe(),
+                targs.dupe(),
+                return_hint.clone(),
+            );
+            let check = || {
+                ImplicitInstantiationCheck::of_react_jsx(
+                    l.dupe(),
+                    (
+                        tparams_loc.dupe(),
+                        Vec1::try_from_vec(ids.to_vec()).unwrap(),
+                        t.dupe(),
+                        *strictness_kind,
+                    ),
+                    use_op.dupe(),
+                    reason_op.dupe(),
+                    jsx_props.dupe(),
+                    targs.dupe(),
+                )
+            };
+            let (t_, inferred_targs) =
+                instantiate_poly_call_or_new_with_soln(cx, env, trace, lparts, uparts, check)?;
+            let tool = react::Tool::CreateElement(Box::new(react::CreateElementData {
+                component: t_.dupe(),
+                jsx_props: jsx_props.dupe(),
+                return_hint: return_hint.clone(),
+                targs: None,
+                tout: tout.dupe(),
+                inferred_targs: Some(inferred_targs.into()),
+                specialized_component: specialized_component.clone(),
+                specialized_props: specialized_props.clone(),
+            }));
+            react_kit(cx, env, Some(trace), use_op, reason_op, &t_, &tool)
+        }
+        (
+            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))),
+            react::Tool::GetConfig { .. },
+        ) => {
+            let t_ = implicit_instantiation::kit::run_monomorphize(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                reason_op,
+                reason_tapp,
+                Vec1::try_from_vec(tparams.to_vec()).unwrap(),
+                t_out,
+            )?;
+            react_kit(cx, env, Some(trace), use_op, reason_op, &t_, tool)
+        }
+        (IntersectionT(_, rep), _) => {
+            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+            let cases: Vec<
+                Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
+            > = rep
+                .members_iter()
+                .map(|member| {
+                    let spec_use_op = spec_use_op.dupe();
+                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        react_kit_concrete(cx, env, trace, &spec_use_op, reason_op, member, tool)
+                    }) as _
+                })
+                .collect();
+            let specialized_callees: Vec<SpecializedCallee> = match tool {
+                react::Tool::CreateElement(data) => (data.specialized_component.iter())
+                    .chain(&data.specialized_props)
+                    .cloned()
+                    .collect(),
+                react::Tool::ConfigCheck { .. } | react::Tool::GetConfig { .. } => vec![],
+            };
+            let loc = reason_of_t(l).loc().dupe();
+            speculation_kit::try_custom(
+                cx,
+                env,
+                Some(use_op.dupe()),
+                Some(&specialized_callees),
+                Some(Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                    default_resolve::default_resolve_react_tool(
+                        cx,
+                        &|cx: &mut Context<'cx>, l_inner, u_inner| {
+                            FlowJs::flow_with_env(cx, env, l_inner, u_inner)
+                        },
+                        loc,
+                        tool,
+                    )
+                })),
+                reason_op.loc().dupe(),
+                cases,
+            )
+        }
+        (UnionT(_, rep), _) => {
+            let representative = match rep.check_enum_with_tag() {
+                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                _ => None,
+            };
+            if let Some(representative) = representative {
+                match speculation_kit::try_singleton_custom_throw_on_failure(
+                    cx,
+                    env,
+                    Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        react_kit_concrete(cx, env, trace, use_op, reason_op, representative, tool)
+                    }),
+                ) {
+                    Err(FlowJsException::SpeculationSingletonError) => {
+                        let use_op = flow_js_utils::union_representative_use_op(
+                            cx,
+                            l,
+                            representative,
+                            use_op.dupe(),
+                        );
+                        return react_kit_concrete(
+                            cx,
+                            env,
+                            trace,
+                            &use_op,
+                            reason_op,
+                            representative,
+                            tool,
+                        );
+                    }
+                    Ok(()) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            rep.members_iter().try_for_each(|member| {
+                react_kit_concrete(cx, env, trace, use_op, reason_op, member, tool)
+            })
+        }
+        (DefT(_, deref!(EmptyT)), _) => Ok(()),
+        _ => react_kit::run_with_env(cx, env, trace, use_op.dupe(), reason_op, l, tool),
+    }
+}
+
 /// NOTE: Do not call this function directly. Instead, call the wrapper
 /// functions `rec_flow`, `join_flow`, or `flow_opt` (described below) inside
 /// this module, and the function `flow` outside this module.
@@ -3286,10 +3492,10 @@ fn __flow_impl<'cx>(
         ) => {
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
-        // Concretizing for `get_keys`, an element access, an index signature key or a conversion to
-        // a string leaves a union to the rules for unions below: an optional slot is split, the key
-        // sets and evaluations in a union are resolved first, and the rest of the union is taken as
-        // each of these does.
+        // Concretizing for `get_keys`, an element access, an index signature key, a conversion to
+        // a string or a React tool leaves a union to the rules for unions below: an optional slot
+        // is split, the key sets and evaluations in a union are resolved first, and the rest of the
+        // union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -3297,6 +3503,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForElem { .. }
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
+                    | ConcretizationKind::ConcretizeForReactKit
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -4425,11 +4632,10 @@ fn __flow_impl<'cx>(
         }
         (
             NominalT { nominal_type, .. },
-            ReactKitT(
-                deref!(ReactKitTData {
-                    use_op: _,
-                    reason: _,
-                    tool: _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReactKit,
+                    ..
                 }),
             ),
         ) if let Some(t) = nominal_type.upper_t.as_ref() => {
@@ -4661,15 +4867,16 @@ fn __flow_impl<'cx>(
                 cx, env, trace, l, r, rep, data, nested,
             )?);
         }
-        // An index signature key or a conversion to a string takes the members of a union of
-        // literals of one kind alike, so that a failure is reported once for the union, and goes
-        // through the members of any other union.
+        // An index signature key, a conversion to a string or a React tool takes the members of a
+        // union of literals of one kind alike, so that a failure is reported once for the union,
+        // and goes through the members of any other union.
         (
             UnionT(_, rep),
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForDictKey { .. }
-                        | ConcretizationKind::ConcretizeForToString(_),
+                        | ConcretizationKind::ConcretizeForToString(_)
+                        | ConcretizationKind::ConcretizeForReactKit,
                     collector,
                     ..
                 }),
@@ -4682,7 +4889,8 @@ fn __flow_impl<'cx>(
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForDictKey { .. }
-                        | ConcretizationKind::ConcretizeForToString(_),
+                        | ConcretizationKind::ConcretizeForToString(_)
+                        | ConcretizationKind::ConcretizeForReactKit,
                     ..
                 }),
             ),
@@ -5057,7 +5265,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForDeepReadOnly(_)
                         | ConcretizationKind::ConcretizeForExtends
                         | ConcretizationKind::ConcretizeForSpread
-                        | ConcretizationKind::ConcretizeForThisSpecialize,
+                        | ConcretizationKind::ConcretizeForThisSpecialize
+                        | ConcretizationKind::ConcretizeForReactKit,
                     ..
                 }),
             ),
@@ -5943,7 +6152,8 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForDestructuring
                         | ConcretizationKind::ConcretizeForUnusedPromiseCheck
-                        | ConcretizationKind::ConcretizeForDefaultProps { .. },
+                        | ConcretizationKind::ConcretizeForDefaultProps { .. }
+                        | ConcretizationKind::ConcretizeForReactKit,
                     collector,
                     ..
                 }),
@@ -6208,92 +6418,14 @@ fn __flow_impl<'cx>(
             })));
             rec_flow(cx, env, trace, (&t_, &new_u))?;
         }
-        #[rustfmt::skip]
-        (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
-                tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
-            })))),
-            ReactKitT(deref!(ReactKitTData {
-                use_op,
-                reason: reason_op,
-                tool: deref!(react::Tool::CreateElement(deref!(react::CreateElementData {
-                    jsx_props,
-                    return_hint,
-                    targs,
-                    tout,
-                    specialized_component,
-                    specialized_props,
-                    ..
-                }))),
-            })),
-        ) => {
-            let lparts = (
-                reason_tapp.dupe(),
-                tparams_loc.dupe(),
-                Vec1::try_from_vec(ids.to_vec()).unwrap(),
-                t.dupe(),
-            );
-            let uparts = (
-                use_op.dupe(),
-                reason_op.dupe(),
-                targs.dupe(),
-                return_hint.clone(),
-            );
-            let l_clone = l.dupe();
-            let tparams_loc_c = tparams_loc.dupe();
-            let ids_c = ids.dupe();
-            let t_c = t.dupe();
-            let strictness_kind_c = *strictness_kind;
-            let use_op_c = use_op.dupe();
-            let reason_op_c = reason_op.dupe();
-            let jsx_props_c = jsx_props.dupe();
-            let targs_c = targs.dupe();
-            let check = move || {
-                flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck::of_react_jsx(
-                    l_clone.dupe(),
-                    (
-                        tparams_loc_c.dupe(),
-                        Vec1::try_from_vec(ids_c.to_vec()).unwrap(),
-                        t_c.dupe(),
-                        strictness_kind_c,
-                    ),
-                    use_op_c.dupe(),
-                    reason_op_c.dupe(),
-                    jsx_props_c.dupe(),
-                    targs_c.dupe(),
-                )
-            };
-            let (t_, inferred_targs) =
-                instantiate_poly_call_or_new_with_soln(cx, env, trace, lparts, uparts, &check)?;
-            let new_u = UseT::new(ReactKitT(Box::new(ReactKitTData {
-                use_op: use_op.dupe(),
-                reason: reason_op.dupe(),
-                tool: Box::new(react::Tool::<Cx>::CreateElement(Box::new(
-                    react::CreateElementData {
-                        component: t_.dupe(),
-                        jsx_props: jsx_props.dupe(),
-                        return_hint: return_hint.clone(),
-                        targs: None,
-                        tout: tout.dupe(),
-                        inferred_targs: Some(inferred_targs.into()),
-                        specialized_component: specialized_component.clone(),
-                        specialized_props: specialized_props.clone(),
-                    },
-                ))),
-            })));
-            rec_flow(cx, env, trace, (&t_, &new_u))?;
-        }
+        // A callable object whose call is polymorphic is a polymorphic component, which the react
+        // kit instantiates.
         (
             DefT(r, callable_def),
-            ReactKitT(
-                deref!(ReactKitTData {
-                    use_op: _,
-                    reason: _,
-                    tool: deref!(
-                        (react::Tool::CreateElement(..)
-                            | react::Tool::GetConfig { .. }
-                            | react::Tool::ConfigCheck { .. })
-                    ),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReactKit,
+                    ..
                 }),
             ),
         ) if let Some(id) = callable_def.callable_object_signature()
@@ -6311,28 +6443,6 @@ fn __flow_impl<'cx>(
                     _ => false,
                 }
             } => {}
-        (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))),
-            ReactKitT(
-                deref!(ReactKitTData {
-                    use_op,
-                    reason: reason_op,
-                    tool: deref!(react::Tool::GetConfig { .. }),
-                }),
-            ),
-        ) => {
-            let t_ = implicit_instantiation::kit::run_monomorphize(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason_op,
-                reason_tapp,
-                Vec1::try_from_vec(tparams.to_vec()).unwrap(),
-                t_out,
-            )?;
-            rec_flow(cx, env, trace, (&t_, u))?;
-        }
 
         // ******************************
         // * functions statics - part A *
@@ -6801,17 +6911,18 @@ fn __flow_impl<'cx>(
             let any_op = flow_js_utils::untyped_any_result(l, reason_op.dupe());
             call_tout.add(any_op);
         }
+        // The react kit runs its tool on the component from here on.
         (
             _,
-            ReactKitT(
-                deref!(ReactKitTData {
-                    use_op,
-                    reason: reason_op,
-                    tool,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReactKit,
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            react_kit::run_with_env(cx, env, trace, use_op.dupe(), reason_op, l, tool)?;
+            collector.add(l.dupe());
         }
 
         // ****************************************

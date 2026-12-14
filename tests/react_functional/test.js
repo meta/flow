@@ -21,3 +21,10 @@ const H: React.ComponentType<{ foo: string }> = props => {
   return null;
 };
 <H foo="" />; // ok
+
+// An overloaded component takes the first of its members that fits, instantiated where it is
+// polymorphic.
+declare const Overloaded: (<T>(props: {foo: T}) => null) & ((props: {bar: string}) => null);
+<Overloaded foo={0} />; // ok
+<Overloaded bar="" />; // ok
+<Overloaded bar={0} />; // error

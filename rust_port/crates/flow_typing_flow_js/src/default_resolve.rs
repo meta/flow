@@ -31,7 +31,6 @@ use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
-use flow_typing_type::type_::ReactKitTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::SealGenericTData;
@@ -134,8 +133,6 @@ pub fn default_resolve_touts<C>(
     u: &UseT<Cx>,
 ) -> Result<(), FlowJsException> {
     let any = any_t::at(AnySource::AnyError(None), loc.dupe());
-    let resolve =
-        |cx: &mut C, t: Type| flow(cx, &any, &UseT::new(UseTInner::UseT(unknown_use(), t)));
     let map_opt = |tout: &Option<TypeCollector>| -> Result<(), FlowJsException> {
         if let Some(tout) = tout {
             tout.add(any.dupe());
@@ -154,19 +151,6 @@ pub fn default_resolve_touts<C>(
             LookupAction::LookupPropsForSubtyping(..)
             | LookupAction::SuperProp(..)
             | LookupAction::MatchProp(deref!(LookupActionMatchPropData { .. })) => Ok(()),
-        }
-    };
-    let resolve_react_tool = |cx: &mut C, tool: &react::Tool<Cx>| -> Result<(), FlowJsException> {
-        match tool {
-            react::Tool::CreateElement(deref!(react::CreateElementData { tout, .. })) => {
-                tout.add(any.dupe());
-                Ok(())
-            }
-            react::Tool::ConfigCheck { props } => resolve(cx, props.dupe()),
-            react::Tool::GetConfig { tout } => {
-                tout.add(any.dupe());
-                Ok(())
-            }
         }
     };
     match u.deref() {
@@ -265,12 +249,34 @@ pub fn default_resolve_touts<C>(
             tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::ReactKitT(deref!(ReactKitTData { tool, .. })) => resolve_react_tool(cx, tool),
         UseTInner::ConcretizeT(..) => Ok(()),
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => {
             default_resolve_cont(cx, flow, resolve_callee, env, loc.dupe(), cont)
         }
         UseTInner::EvalTypeDestructorT(..) => Ok(()),
+    }
+}
+
+/// Resolves the outputs of the React tool `tool` to `any`, flowing with `flow`, as
+/// `default_resolve_touts` does for a use.
+pub fn default_resolve_react_tool<C>(
+    cx: &mut C,
+    flow: &dyn Fn(&mut C, &Type, &UseT<Cx>) -> Result<(), FlowJsException>,
+    loc: ALoc,
+    tool: &react::Tool<Cx>,
+) -> Result<(), FlowJsException> {
+    let any = any_t::at(AnySource::AnyError(None), loc);
+    match tool {
+        react::Tool::CreateElement(deref!(react::CreateElementData { tout, .. }))
+        | react::Tool::GetConfig { tout } => {
+            tout.add(any);
+            Ok(())
+        }
+        react::Tool::ConfigCheck { props } => flow(
+            cx,
+            &any,
+            &UseT::new(UseTInner::UseT(unknown_use(), props.dupe())),
+        ),
     }
 }
 

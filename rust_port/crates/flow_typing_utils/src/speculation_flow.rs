@@ -18,6 +18,7 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::PropRef;
+use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
@@ -28,7 +29,7 @@ pub fn try_custom<'cx, 'a>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     use_op: Option<flow_typing_type::type_::UseOp>,
-    use_t: Option<UseT<Cx>>,
+    specialized_callees: Option<&'a [SpecializedCallee]>,
     default_resolve: Option<
         Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>,
     >,
@@ -39,7 +40,7 @@ pub fn try_custom<'cx, 'a>(
         cx,
         env,
         use_op,
-        use_t,
+        specialized_callees,
         default_resolve,
         no_match_error_loc,
         cases,

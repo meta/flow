@@ -158,7 +158,7 @@ fn run_on_concretized<'cx>(
                 cx,
                 env,
                 None,
-                Some(upper.dupe()),
+                speculation_kit::specialized_callee_of_use(&upper).map(std::slice::from_ref),
                 Some(default_resolve_fn),
                 lhs_loc,
                 cases,
