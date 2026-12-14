@@ -26,6 +26,30 @@ References:
                               ^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------- signatures.js:20:10
+
+Function implementation is missing or not immediately following the declaration. [missing-overload-implementation]
+
+   20| function missing(x: number): void; // error: no implementation
+                ^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- signatures.js:22:10
+
+Function implementation is missing or not immediately following the declaration. [missing-overload-implementation]
+
+   22| function separated(x: number): void; // error: not immediately followed
+                ^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------- signatures.js:26:17
+
+Overload signatures must all be exported or non-exported. [overload-export-mismatch]
+
+   26| export function exportedSignature(x: number): string; // error: the implementation is not exported
+                       ^^^^^^^^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------------ test.js:7:1
 
 Cannot cast `foo(...)` to `void` because `false` [1] is incompatible with `void` [2]. [incompatible-type]
@@ -44,4 +68,4 @@ References:
 
 
 
-Found 3 errors
+Found 6 errors

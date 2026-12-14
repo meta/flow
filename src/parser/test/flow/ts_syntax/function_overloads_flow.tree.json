@@ -1,32 +1,10 @@
 {
   "body": [
     {
-      "async": false,
-      "body": {
-        "body": [],
-        "loc": {
-          "end": {
-            "column": 0,
-            "line": 2
-          },
-          "source": null,
-          "start": {
-            "column": 27,
-            "line": 1
-          }
-        },
-        "range": [
-          27,
-          29
-        ],
-        "type": "BlockStatement"
-      },
-      "expression": false,
-      "generator": false,
       "id": {
         "loc": {
           "end": {
-            "column": 10,
+            "column": 21,
             "line": 1
           },
           "source": null,
@@ -39,128 +17,128 @@
         "optional": false,
         "range": [
           9,
-          10
+          21
         ],
         "type": "Identifier",
-        "typeAnnotation": null
-      },
-      "loc": {
-        "end": {
-          "column": 0,
-          "line": 2
-        },
-        "source": null,
-        "start": {
-          "column": 0,
-          "line": 1
-        }
-      },
-      "params": [
-        {
+        "typeAnnotation": {
           "loc": {
             "end": {
-              "column": 20,
+              "column": 21,
               "line": 1
             },
             "source": null,
             "start": {
-              "column": 11,
+              "column": 10,
               "line": 1
             }
           },
-          "name": "a",
-          "optional": false,
           "range": [
-            11,
-            20
+            10,
+            21
           ],
-          "type": "Identifier",
+          "type": "TypeAnnotation",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 20,
+                "column": 21,
                 "line": 1
               },
               "source": null,
               "start": {
-                "column": 12,
+                "column": 10,
                 "line": 1
               }
             },
-            "range": [
-              12,
-              20
+            "params": [
+              {
+                "loc": {
+                  "end": {
+                    "column": 20,
+                    "line": 1
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 11,
+                    "line": 1
+                  }
+                },
+                "name": {
+                  "loc": {
+                    "end": {
+                      "column": 12,
+                      "line": 1
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 11,
+                      "line": 1
+                    }
+                  },
+                  "name": "a",
+                  "optional": false,
+                  "range": [
+                    11,
+                    12
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "optional": false,
+                "range": [
+                  11,
+                  20
+                ],
+                "type": "FunctionTypeParam",
+                "typeAnnotation": {
+                  "loc": {
+                    "end": {
+                      "column": 20,
+                      "line": 1
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 14,
+                      "line": 1
+                    }
+                  },
+                  "range": [
+                    14,
+                    20
+                  ],
+                  "type": "StringTypeAnnotation"
+                }
+              }
             ],
-            "type": "TypeAnnotation",
-            "typeAnnotation": {
+            "range": [
+              10,
+              21
+            ],
+            "rest": null,
+            "returnType": {
               "loc": {
                 "end": {
-                  "column": 20,
+                  "column": 27,
                   "line": 1
                 },
                 "source": null,
                 "start": {
-                  "column": 14,
+                  "column": 23,
                   "line": 1
                 }
               },
               "range": [
-                14,
-                20
+                23,
+                27
               ],
-              "type": "StringTypeAnnotation"
-            }
-          }
-        }
-      ],
-      "predicate": null,
-      "range": [
-        0,
-        29
-      ],
-      "returnType": {
-        "loc": {
-          "end": {
-            "column": 27,
-            "line": 1
-          },
-          "source": null,
-          "start": {
-            "column": 21,
-            "line": 1
-          }
-        },
-        "range": [
-          21,
-          27
-        ],
-        "type": "TypeAnnotation",
-        "typeAnnotation": {
-          "loc": {
-            "end": {
-              "column": 27,
-              "line": 1
+              "type": "VoidTypeAnnotation"
             },
-            "source": null,
-            "start": {
-              "column": 23,
-              "line": 1
-            }
-          },
-          "range": [
-            23,
-            27
-          ],
-          "type": "VoidTypeAnnotation"
+            "this": null,
+            "type": "FunctionTypeAnnotation",
+            "typeParameters": null
+          }
         }
       },
-      "type": "FunctionDeclaration",
-      "typeParameters": null
-    }
-  ],
-  "comments": [],
-  "errors": [
-    {
+      "implicitDeclare": true,
       "loc": {
         "end": {
           "column": 28,
@@ -168,27 +146,19 @@
         },
         "source": null,
         "start": {
-          "column": 27,
+          "column": 0,
           "line": 1
         }
       },
-      "message": "Unexpected token `;`, expected the token `{`"
-    },
-    {
-      "loc": {
-        "end": {
-          "column": 0,
-          "line": 2
-        },
-        "source": null,
-        "start": {
-          "column": 0,
-          "line": 2
-        }
-      },
-      "message": "Unexpected end of input, expected the token `}`"
+      "predicate": null,
+      "range": [
+        0,
+        28
+      ],
+      "type": "DeclareFunction"
     }
   ],
+  "comments": [],
   "loc": {
     "end": {
       "column": 0,

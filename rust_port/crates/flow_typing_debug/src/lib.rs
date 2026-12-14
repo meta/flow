@@ -3095,6 +3095,15 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         ErrorMessage::EUnreachable(loc) => {
             format!("EUnreachable ({})", string_of_aloc(None, loc))
         }
+        ErrorMessage::EMissingOverloadImplementation(loc) => {
+            format!(
+                "EMissingOverloadImplementation ({})",
+                string_of_aloc(None, loc)
+            )
+        }
+        ErrorMessage::EOverloadExportMismatch(loc) => {
+            format!("EOverloadExportMismatch ({})", string_of_aloc(None, loc))
+        }
         ErrorMessage::EInvalidObjectKit(
             deref!(EInvalidObjectKitData {
                 loc,

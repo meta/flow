@@ -2815,7 +2815,7 @@ fn statement_<'a>(
             let Ok(v) = polymorphic_ast_mapper::predicate(&mut typed_ast_utils::ErrorMapper, p);
             v
         });
-        if *implicit_declare && !cx.ts_syntax() {
+        if *implicit_declare && !cx.ts_syntax() && cx.under_declaration_context() {
             flow_js::add_output_non_speculating(
                 cx,
                 ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -4860,7 +4860,133 @@ pub fn statement_list<'a>(
     cx: &mut Context<'a>,
     stmts: &[statement::Statement<ALoc, ALoc>],
 ) -> Result<Vec<statement::Statement<ALoc, (ALoc, Type)>>, JobError> {
+    check_overload_implementations(cx, stmts);
     statement_list_from_iter(cx, stmts.iter())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FunctionDeclarationKind {
+    Implementation,
+    /// A signature without a body or `declare`.
+    Signature,
+    Declared,
+}
+
+struct FunctionDeclarationInfo<'a> {
+    /// `None` for an anonymous `export default function`.
+    name: Option<&'a FlowSmolStr>,
+    loc: &'a ALoc,
+    kind: FunctionDeclarationKind,
+    exported: bool,
+}
+
+/// The function a statement declares, looking through `export`.
+fn function_declaration_of_statement(
+    stmt: &statement::Statement<ALoc, ALoc>,
+    exported: bool,
+) -> Option<FunctionDeclarationInfo<'_>> {
+    use ast::statement::StatementInner;
+    use ast::statement::declare_export_declaration::Declaration as DeclareExport;
+    use ast::statement::export_default_declaration::Declaration as ExportDefault;
+
+    fn declared<'a>(
+        decl: &'a statement::DeclareFunction<ALoc, ALoc>,
+        loc: &'a ALoc,
+        exported: bool,
+    ) -> FunctionDeclarationInfo<'a> {
+        let kind = if decl.implicit_declare {
+            FunctionDeclarationKind::Signature
+        } else {
+            FunctionDeclarationKind::Declared
+        };
+        FunctionDeclarationInfo {
+            name: decl.id.as_ref().map(|id| &id.name),
+            loc: decl.id.as_ref().map_or(loc, |id| &id.loc),
+            kind,
+            exported,
+        }
+    }
+
+    match stmt.deref() {
+        StatementInner::FunctionDeclaration { loc, inner } => Some(FunctionDeclarationInfo {
+            name: inner.id.as_ref().map(|id| &id.name),
+            loc: inner.id.as_ref().map_or(loc, |id| &id.loc),
+            kind: FunctionDeclarationKind::Implementation,
+            exported,
+        }),
+        StatementInner::DeclareFunction { loc, inner } => Some(declared(inner, loc, exported)),
+        StatementInner::DeclareExportDeclaration { inner, .. } => match &inner.declaration {
+            Some(DeclareExport::Function { loc, declaration }) => {
+                Some(declared(declaration, loc, true))
+            }
+            _ => None,
+        },
+        StatementInner::ExportNamedDeclaration { inner, .. } => inner
+            .declaration
+            .as_ref()
+            .and_then(|declaration| function_declaration_of_statement(declaration, true)),
+        StatementInner::ExportDefaultDeclaration { inner, .. } => match &inner.declaration {
+            ExportDefault::Declaration(declaration) => {
+                function_declaration_of_statement(declaration, true)
+            }
+            ExportDefault::Expression(_) => None,
+        },
+        _ => None,
+    }
+}
+
+/// Checks the function signatures without a body or `declare` outside a declaration context as
+/// TypeScript does: the next statement must declare the same function, an implementation or
+/// another such signature of it must follow, and each signature must be exported exactly when
+/// the implementation is.
+fn check_overload_implementations(
+    cx: &mut Context<'_>,
+    stmts: &[statement::Statement<ALoc, ALoc>],
+) {
+    if cx.under_declaration_context() {
+        return;
+    }
+    let declarations: Vec<_> = stmts
+        .iter()
+        .map(|stmt| function_declaration_of_statement(stmt, false))
+        .collect();
+    for (i, declaration) in declarations.iter().enumerate() {
+        let Some(
+            signature @ FunctionDeclarationInfo {
+                kind: FunctionDeclarationKind::Signature,
+                ..
+            },
+        ) = declaration
+        else {
+            continue;
+        };
+        let later = &declarations[i + 1..];
+        let followed = later.first().is_some_and(|next| {
+            next.as_ref()
+                .is_some_and(|next| next.name == signature.name)
+        });
+        let completed = later.iter().flatten().any(|later| {
+            later.name == signature.name && later.kind != FunctionDeclarationKind::Declared
+        });
+        if !(followed && completed) {
+            flow_js::add_output_non_speculating(
+                cx,
+                ErrorMessage::EMissingOverloadImplementation(signature.loc.dupe()),
+            );
+        }
+        let implementation = declarations.iter().flatten().find(|implementation| {
+            implementation.name == signature.name
+                && implementation.kind == FunctionDeclarationKind::Implementation
+        });
+        if implementation
+            .is_some_and(|implementation| implementation.exported != signature.exported)
+        {
+            flow_js::add_output_non_speculating(
+                cx,
+                ErrorMessage::EOverloadExportMismatch(signature.loc.dupe()),
+            );
+        }
+    }
 }
 
 pub fn for_of_elemt<'a>(

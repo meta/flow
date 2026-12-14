@@ -9171,6 +9171,12 @@ where
                 ))),
                 text(" because generic functions must be fully annotated."),
             ]),
+            MessageMissingOverloadImplementation => friendly::Message(vec![text(
+                "Function implementation is missing or not immediately following the declaration.",
+            )]),
+            MessageOverloadExportMismatch => friendly::Message(vec![text(
+                "Overload signatures must all be exported or non-exported.",
+            )]),
             MessageLowerIsNotReactComponent(lower) => {
                 friendly::Message(vec![
                     ref_of_type_desc(&lower.loc, &lower.desc),

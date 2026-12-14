@@ -893,12 +893,10 @@ pub(super) fn parse_function(
         // We check all conversion conditions BEFORE consuming the semicolon. If conversion
         // would fail, we fall through to normal body parsing which will emit appropriate errors.
         // We also accept implicit semicolons (ASI).
-        let implicit_declare_conversion = if (env.in_ambient_context() || env.is_ts())
-            && peek::token(env) != &TokenKind::TLcurly
+        let implicit_declare_conversion = if peek::token(env) != &TokenKind::TLcurly
             && (peek::token(env) == &TokenKind::TSemicolon || peek::is_implicit_semicolon(env))
             && !async_
             && !generator
-            && effect_ != function::Effect::Hook
             && !matches!(return_, function::ReturnAnnot::Missing(_))
         {
             convert_function_params_to_type_params(&params)

@@ -1,89 +1,196 @@
 {
-  "errors":[
+  "body": [
     {
-      "loc":{"source":null,"start":{"line":2,"column":0},"end":{"line":2,"column":0}},
-      "message":"Unexpected end of input, expected the token `{`"
-    },
-    {
-      "loc":{"source":null,"start":{"line":2,"column":0},"end":{"line":2,"column":0}},
-      "message":"Unexpected end of input, expected the token `}`"
-    }
-  ],
-  "type":"Program",
-  "loc":{"source":null,"start":{"line":1,"column":0},"end":{"line":2,"column":0}},
-  "range":[0,26],
-  "body":[
-    {
-      "type":"FunctionDeclaration",
-      "loc":{"source":null,"start":{"line":1,"column":0},"end":{"line":2,"column":0}},
-      "range":[0,26],
-      "id":{
-        "type":"Identifier",
-        "loc":{"source":null,"start":{"line":1,"column":9},"end":{"line":1,"column":12}},
-        "range":[9,12],
-        "name":"foo",
-        "typeAnnotation":null,
-        "optional":false
-      },
-      "params":[],
-      "body":{
-        "type":"BlockStatement",
-        "loc":{"source":null,"start":{"line":2,"column":0},"end":{"line":2,"column":0}},
-        "range":[26,26],
-        "body":[]
-      },
-      "returnType":{
-        "type":"TypeAnnotation",
-        "loc":{"source":null,"start":{"line":1,"column":14},"end":{"line":1,"column":25}},
-        "range":[14,25],
-        "typeAnnotation":{
-          "type":"ObjectTypeAnnotation",
-          "loc":{"source":null,"start":{"line":1,"column":16},"end":{"line":1,"column":25}},
-          "range":[16,25],
-          "inexact":false,
-          "exact":false,
-          "properties":[
-            {
-              "type":"ObjectTypeProperty",
-              "loc":{"source":null,"start":{"line":1,"column":18},"end":{"line":1,"column":23}},
-              "range":[18,23],
-              "key":{
-                "type":"Identifier",
-                "loc":{"source":null,"start":{"line":1,"column":18},"end":{"line":1,"column":21}},
-                "range":[18,21],
-                "name":"foo",
-                "typeAnnotation":null,
-                "optional":false
-              },
-              "value":{
-                "type":"FunctionTypeAnnotation",
-                "loc":{"source":null,"start":{"line":1,"column":18},"end":{"line":1,"column":23}},
-                "range":[18,23],
-                "params":[],
-                "returnType":null,
-                "rest":null,
-                "typeParameters":null,
-                "this":null
-              },
-              "method":true,
-              "optional":false,
-              "static":false,
-              "proto":false,
-              "variance":null,
-              "kind":"init"
+      "id": {
+        "loc": {
+          "end": {
+            "column": 14,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 1
+          }
+        },
+        "name": "foo",
+        "optional": false,
+        "range": [
+          9,
+          14
+        ],
+        "type": "Identifier",
+        "typeAnnotation": {
+          "loc": {
+            "end": {
+              "column": 14,
+              "line": 1
+            },
+            "source": null,
+            "start": {
+              "column": 12,
+              "line": 1
             }
+          },
+          "range": [
+            12,
+            14
           ],
-          "indexers":[],
-          "callProperties":[],
-          "internalSlots":[]
+          "type": "TypeAnnotation",
+          "typeAnnotation": {
+            "loc": {
+              "end": {
+                "column": 14,
+                "line": 1
+              },
+              "source": null,
+              "start": {
+                "column": 12,
+                "line": 1
+              }
+            },
+            "params": [],
+            "range": [
+              12,
+              14
+            ],
+            "rest": null,
+            "returnType": {
+              "callProperties": [],
+              "exact": false,
+              "indexers": [],
+              "inexact": false,
+              "internalSlots": [],
+              "loc": {
+                "end": {
+                  "column": 25,
+                  "line": 1
+                },
+                "source": null,
+                "start": {
+                  "column": 16,
+                  "line": 1
+                }
+              },
+              "properties": [
+                {
+                  "abstract": false,
+                  "init": null,
+                  "key": {
+                    "loc": {
+                      "end": {
+                        "column": 21,
+                        "line": 1
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 18,
+                        "line": 1
+                      }
+                    },
+                    "name": "foo",
+                    "optional": false,
+                    "range": [
+                      18,
+                      21
+                    ],
+                    "type": "Identifier",
+                    "typeAnnotation": null
+                  },
+                  "kind": "init",
+                  "loc": {
+                    "end": {
+                      "column": 23,
+                      "line": 1
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 18,
+                      "line": 1
+                    }
+                  },
+                  "method": true,
+                  "optional": false,
+                  "proto": false,
+                  "range": [
+                    18,
+                    23
+                  ],
+                  "static": false,
+                  "type": "ObjectTypeProperty",
+                  "value": {
+                    "loc": {
+                      "end": {
+                        "column": 23,
+                        "line": 1
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 18,
+                        "line": 1
+                      }
+                    },
+                    "params": [],
+                    "range": [
+                      18,
+                      23
+                    ],
+                    "rest": null,
+                    "returnType": null,
+                    "this": null,
+                    "type": "FunctionTypeAnnotation",
+                    "typeParameters": null
+                  },
+                  "variance": null
+                }
+              ],
+              "range": [
+                16,
+                25
+              ],
+              "type": "ObjectTypeAnnotation"
+            },
+            "this": null,
+            "type": "FunctionTypeAnnotation",
+            "typeParameters": null
+          }
         }
       },
-      "typeParameters":null,
-      "async":false,
-      "generator":false,
-      "predicate":null,
-      "expression":false
+      "implicitDeclare": true,
+      "loc": {
+        "end": {
+          "column": 25,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "predicate": null,
+      "range": [
+        0,
+        25
+      ],
+      "type": "DeclareFunction"
     }
   ],
-  "comments":[]
+  "comments": [],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 2
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    26
+  ],
+  "type": "Program"
 }

@@ -3842,6 +3842,14 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     EUnreachable(L),
 
+    /// A function signature without a body or `declare` that the implementation of its function
+    /// does not immediately follow.
+    EMissingOverloadImplementation(L),
+
+    /// A function signature without a body or `declare` that is exported while the
+    /// implementation of its function is not, or the other way around.
+    EOverloadExportMismatch(L),
+
     EInvalidObjectKit(Box<EInvalidObjectKitData<L>>),
 
     EInvalidTypeof(Box<(L, FlowSmolStr)>),
@@ -6223,6 +6231,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             })),
 
             EUnreachable(loc) => EUnreachable(f(loc)),
+            EMissingOverloadImplementation(loc) => EMissingOverloadImplementation(f(loc)),
+            EOverloadExportMismatch(loc) => EOverloadExportMismatch(f(loc)),
             EInvalidTypeof(deref!((loc, s))) => EInvalidTypeof(Box::new((f(loc), s))),
             EBinaryInLHS(
                 deref!(EBinaryInLHSData {
@@ -9835,6 +9845,8 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             | Self::ETsDiagnostic(deref!((loc, _, _)))
             | Self::EInvalidLHSInAssignment(loc)
             | Self::EUnreachable(loc)
+            | Self::EMissingOverloadImplementation(loc)
+            | Self::EOverloadExportMismatch(loc)
             | Self::ECannotDelete(deref!(ECannotDeleteData { loc, .. }))
             | Self::EBadExportContext(deref!((_, loc)))
             | Self::EBadExportPosition(loc)
@@ -11062,6 +11074,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
 
             ErrorMessage::EUnreachable(_) => Normal(Message::MessageUnreachableCode),
+
+            ErrorMessage::EMissingOverloadImplementation(_) => {
+                Normal(Message::MessageMissingOverloadImplementation)
+            }
+
+            ErrorMessage::EOverloadExportMismatch(_) => {
+                Normal(Message::MessageOverloadExportMismatch)
+            }
 
             ErrorMessage::EInvalidLHSInAssignment(_) => {
                 Normal(Message::MessageCannotAssignToInvalidLHS)
@@ -14338,6 +14358,8 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 deref!(EUnionSpeculationFailedData { use_op, .. }),
             ) => Self::error_code_of_use_op(&Some(use_op.dupe()), IncompatibleType),
             ErrorMessage::EUnreachable { .. } => Some(UnreachableCode),
+            ErrorMessage::EMissingOverloadImplementation(_) => Some(MissingOverloadImplementation),
+            ErrorMessage::EOverloadExportMismatch(_) => Some(OverloadExportMismatch),
             ErrorMessage::EUnsupportedExact(deref!(EUnsupportedExactData { .. })) => {
                 Some(InvalidExact)
             }

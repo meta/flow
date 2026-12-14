@@ -32,6 +32,14 @@ References:
                ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------ anonymous_default_signature.js:1:16
+
+Function implementation is missing or not immediately following the declaration. [missing-overload-implementation]
+
+   1| export default function (x: number): string; // error: no implementation
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
 Error ----------------------------------------------------------------------------------------------- basic_types.js:1:1
 
 Cannot cast `null` to `undefined` because `null` [1] is incompatible with `undefined` [2]. [incompatible-type]
@@ -1251,4 +1259,4 @@ Cannot assign empty string to `exported_with_ts_typenames.e.foo` because propert
 
 
 
-Found 92 errors
+Found 93 errors

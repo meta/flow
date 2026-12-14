@@ -2614,6 +2614,8 @@ pub enum Message<L: Dupe> {
     MessageMissingParameterAnnotationDueToContextualTypingFailure,
     MessageMissingAnnotationDueToContextualTypingFailure(FlowSmolStr),
     MessageMissingAnnotationForGenericFunction(FlowSmolStr),
+    MessageMissingOverloadImplementation,
+    MessageOverloadExportMismatch,
 
     MessageMissingPlatformSupportWithAvailablePlatforms(
         Box<MessageMissingPlatformSupportWithAvailablePlatformsData>,
