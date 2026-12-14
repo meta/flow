@@ -2992,6 +2992,13 @@ fn init_with_initial_state(
         ts_global_augmentation_files.dupe(),
     );
 
+    // The libraries were just parsed again and are checked again below, so the errors the caller
+    // kept for them are stale.
+    let local_errors: BTreeMap<FileKey, ErrorSet> = local_errors
+        .into_iter()
+        .filter(|(file, _)| !reparsed_lib_files.contains(file))
+        .collect();
+
     let (libs_ok, local_errors, warnings, suppressions, lib_exports, master_cx) = init_libs(
         options,
         transaction,
