@@ -35,12 +35,14 @@ use flow_aloc::ALocId;
 use flow_aloc::ALocSet;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::ImplicitTypeParam;
 use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::SpecState;
 use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::mixed_t;
+use flow_typing_type::type_::type_collector::TypeCollector;
 
 #[derive(Debug, Clone)]
 pub enum InformationForSynthesisLogging {
@@ -174,6 +176,24 @@ impl PrimitiveLiteralChecks {
     }
 }
 
+/// A type that a concretization reached, with the env and the depth trace of the flow that
+/// reached it.
+#[derive(Debug, Clone)]
+pub struct Reached {
+    pub t: Type,
+    pub env: FlowJsEnv,
+    pub trace: DepthTrace,
+}
+
+/// The types reached so far by the concretization whose results go to `collector`, holding the
+/// concretizations it is nested in.
+#[derive(Debug)]
+struct ReachedTypes {
+    collector: TypeCollector,
+    reached: RefCell<Vec<Reached>>,
+    enclosing: Option<Rc<ReachedTypes>>,
+}
+
 /// The environment for `flow_js` related functions. Callers outside the
 /// `flow_js` system use [`FlowJsEnv::entry`]; any non-default env out there
 /// must be carefully audited (see the module docs for the two ways one can
@@ -207,6 +227,10 @@ pub struct FlowJsEnv {
     /// tvar that stands for each, as template literal types consult them (see
     /// `template_literal_type::flow_matched_placeholder`).
     infer_type_bounds: Option<Rc<BTreeMap<u32, Type>>>,
+    /// The innermost concretization under way that records the types it reaches with where it
+    /// reached them (see [`FlowJsEnv::reaching_types`]), or [`None`] outside such a
+    /// concretization.
+    reached_types: Option<Rc<ReachedTypes>>,
 }
 
 impl FlowJsEnv {
@@ -286,6 +310,7 @@ impl FlowJsEnv {
             primitive_literal_checks: self.primitive_literal_checks.dupe(),
             restrictive_placeholders: self.restrictive_placeholders,
             infer_type_bounds: self.infer_type_bounds.dupe(),
+            reached_types: self.reached_types.dupe(),
         }
     }
 
@@ -486,6 +511,7 @@ impl FlowJsEnv {
             primitive_literal_checks: self.primitive_literal_checks.dupe(),
             restrictive_placeholders: self.restrictive_placeholders,
             infer_type_bounds: self.infer_type_bounds.dupe(),
+            reached_types: self.reached_types.dupe(),
         })
     }
 
@@ -632,7 +658,55 @@ impl FlowJsEnv {
             primitive_literal_checks: None,
             restrictive_placeholders: false,
             infer_type_bounds: None,
+            reached_types: None,
         }
+    }
+
+    // ---- reached types ----
+
+    /// Derive the env of a concretization whose results go to `collector` and are recorded with
+    /// the env and the depth trace of the flow that reached each, for a caller that goes on with
+    /// each result there, as a use flowing in its place would: under the type application
+    /// expansions that produced it, which cut off a type that expands back into itself.
+    pub fn reaching_types(&self, collector: &TypeCollector) -> Self {
+        Self {
+            reached_types: Some(Rc::new(ReachedTypes {
+                collector: collector.dupe(),
+                reached: RefCell::new(Vec::new()),
+                enclosing: self.reached_types.dupe(),
+            })),
+            ..self.dupe()
+        }
+    }
+
+    /// Record that the concretization whose results go to `collector` reached `t` under this env,
+    /// at the depth `trace`. Its caller goes on with `t` inside the concretizations that one is
+    /// nested in, which a type reached in a nested one can be handed back to.
+    pub fn add_reached_type(&self, collector: &TypeCollector, t: Type, trace: DepthTrace) {
+        let mut reached_types = &self.reached_types;
+        while let Some(frame) = reached_types {
+            if frame.collector == *collector {
+                frame.reached.borrow_mut().push(Reached {
+                    t,
+                    env: Self {
+                        reached_types: frame.enclosing.dupe(),
+                        ..self.dupe()
+                    },
+                    trace,
+                });
+                return;
+            }
+            reached_types = &frame.enclosing;
+        }
+    }
+
+    /// The types recorded under the env derived by `reaching_types`, in the order reached.
+    pub fn take_reached_types(&self) -> Vec<Reached> {
+        self.reached_types
+            .as_ref()
+            .map_or_else(Vec::new, |reached_types| {
+                std::mem::take(&mut *reached_types.reached.borrow_mut())
+            })
     }
 }
 
@@ -661,5 +735,40 @@ fn possibly_expanding_targs(prev_tss: &[RootSet], tss: &[RootSet]) -> bool {
             // something's wrong around arities, but that's not our problem, so bail out
             _ => return false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use flow_typing_type::type_::DepthTrace;
+    use flow_typing_type::type_::locationless;
+    use flow_typing_type::type_::type_collector::TypeCollector;
+
+    use super::FlowJsEnv;
+
+    #[test]
+    fn reached_type_handed_back_to_enclosing_concretization() {
+        let outer = TypeCollector::create();
+        let inner = TypeCollector::create();
+        let outer_env = FlowJsEnv::entry().reaching_types(&outer);
+        let inner_env = outer_env.reaching_types(&inner);
+        inner_env.add_reached_type(
+            &inner,
+            locationless::mixed_t::t(),
+            DepthTrace::dummy_trace(),
+        );
+        let [reached] = inner_env
+            .take_reached_types()
+            .try_into()
+            .expect("the inner concretization should have reached one type");
+        // The caller of the inner concretization goes on inside the outer one.
+        reached
+            .env
+            .add_reached_type(&outer, reached.t, reached.trace);
+        assert_eq!(
+            outer_env.take_reached_types().len(),
+            1,
+            "the type handed back should be recorded by the outer concretization"
+        );
     }
 }
