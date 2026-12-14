@@ -62,6 +62,7 @@ use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedParam;
 use flow_typing_type::type_::ResolvedSpreadArgData;
+use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::TupleATData;
@@ -73,6 +74,8 @@ use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UnsoundnessKind;
+use flow_typing_type::type_::ValueReference;
+use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::dummy_prototype;
 use flow_typing_type::type_::empty_tuple_view;
 use flow_typing_type::type_::inter_rep;
@@ -133,6 +136,32 @@ enum Priority {
     Soft,
 }
 
+/// AST location of the sole constraining call argument for an inferred type parameter.
+#[derive(Default, Clone)]
+enum SingleLoc {
+    #[default]
+    Unset,
+    Single(ALoc),
+    Multiple,
+}
+
+impl SingleLoc {
+    fn record(&mut self, loc: Option<&ALoc>) {
+        match (&*self, loc) {
+            (SingleLoc::Unset, Some(loc)) => *self = SingleLoc::Single(loc.dupe()),
+            (SingleLoc::Single(existing), Some(loc)) if existing == loc => {}
+            _ => *self = SingleLoc::Multiple,
+        }
+    }
+
+    fn as_option(&self) -> Option<ALoc> {
+        match self {
+            SingleLoc::Single(loc) => Some(loc.dupe()),
+            SingleLoc::Unset | SingleLoc::Multiple => None,
+        }
+    }
+}
+
 /// The bounds recorded for one marker.
 #[derive(Default, Clone)]
 struct Bounds {
@@ -144,6 +173,10 @@ struct Bounds {
     /// The first type with placeholders met in an invariant position, such as a type variable
     /// that holds one.
     placeholder: Option<Type>,
+    /// AST location of the sole direct constraining call argument for lower/exact bounds.
+    lower_targ_loc: SingleLoc,
+    /// AST location of the sole direct constraining call argument for upper/exact bounds.
+    upper_targ_loc: SingleLoc,
 }
 
 impl Bounds {
@@ -709,6 +742,8 @@ struct Walker<'e> {
     in_bound: bool,
     /// Set while the arguments other than generic values are walked.
     in_args: bool,
+    /// AST location of the currently walked direct call argument.
+    current_loc: Option<ALoc>,
     /// The props of object literal arguments that are generic values, with the props they flow
     /// to, walked with the arguments that are generic values.
     generic_props: Vec<(Property, Property)>,
@@ -1011,6 +1046,7 @@ impl<'e> Walker<'e> {
             in_hint: false,
             in_bound: false,
             in_args: false,
+            current_loc: None,
             generic_props: Vec::new(),
             collect_all_bounds: false,
         }
@@ -1167,6 +1203,13 @@ impl<'e> Walker<'e> {
         }
     }
 
+    fn with_current_loc<T>(&mut self, loc: Option<ALoc>, f: impl FnOnce(&mut Self) -> T) -> T {
+        let prev = std::mem::replace(&mut self.current_loc, loc);
+        let result = f(self);
+        self.current_loc = prev;
+        result
+    }
+
     fn add_lower<'cx>(&mut self, cx: &mut Context<'cx>, name: &SubstName, t: &Type) {
         self.add_lower_at(cx, name, t, Priority::Direct);
     }
@@ -1222,6 +1265,9 @@ impl<'e> Walker<'e> {
         });
         let bounds = self.vars.get_mut(name).expect("marker should have bounds");
         add_bound(&mut bounds.lower, t, priority);
+        if priority == Priority::Direct && !self.in_bound {
+            bounds.lower_targ_loc.record(self.current_loc.as_ref());
+        }
     }
 
     /// The type application that `t` is the expansion of, through expansions of expansions, or `t`
@@ -1265,6 +1311,10 @@ impl<'e> Walker<'e> {
         let bounds = self.vars.get_mut(name).expect("marker should have bounds");
         if !bounds.exact.iter().any(|b| b.ptr_eq(t)) {
             bounds.exact.push(t.dupe());
+        }
+        if !self.in_bound {
+            bounds.lower_targ_loc.record(self.current_loc.as_ref());
+            bounds.upper_targ_loc.record(self.current_loc.as_ref());
         }
     }
 
@@ -1396,6 +1446,9 @@ impl<'e> Walker<'e> {
         };
         let bounds = self.vars.get_mut(name).expect("marker should have bounds");
         add_bound(&mut bounds.upper, t, priority);
+        if priority == Priority::Direct && !self.in_bound {
+            bounds.upper_targ_loc.record(self.current_loc.as_ref());
+        }
     }
 
     /// Follows tvars and annotations to the type they stand for.
@@ -1728,6 +1781,24 @@ impl<'e> Walker<'e> {
         if matches!(u.deref(), TypeInner::OpenT(_)) {
             return Ok(());
         }
+        let keep_loc = matches!(
+            (l.deref(), u.deref()),
+            (TypeInner::UnionT(..) | TypeInner::IntersectionT(..), _)
+                | (_, TypeInner::UnionT(..) | TypeInner::IntersectionT(..))
+        );
+        if keep_loc {
+            self.walk_structural_inner(cx, l, u)
+        } else {
+            self.with_current_loc(None, |this| this.walk_structural_inner(cx, l, u))
+        }
+    }
+
+    fn walk_structural_inner<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        l: Type,
+        u: Type,
+    ) -> Result<(), FlowJsException> {
         match (l.deref(), u.deref()) {
             // As subtyping: a value flows into the union built for an optional slot as into the
             // slot.
@@ -2912,6 +2983,7 @@ impl<'e> Walker<'e> {
         reason_op: &Reason,
         this_t: &Type,
         args: &[CallArg],
+        arg_locs: &[ValueReference<ALoc>],
         signature: &Signature<'_>,
         return_hint: &Option<(Type, flow_common::hint::HintKind)>,
     ) -> Result<(), FlowJsException> {
@@ -2939,15 +3011,31 @@ impl<'e> Walker<'e> {
                 this_param: signature.this_param,
                 return_t: signature.return_t,
             };
-            return self.walk_call(cx, reason_op, this_t, &before, &truncated, return_hint);
+            return self.walk_call(
+                cx,
+                reason_op,
+                this_t,
+                &before,
+                arg_locs,
+                &truncated,
+                return_hint,
+            );
         };
+        let direct_arg_count = raw_args
+            .iter()
+            .take_while(|a| matches!(&***a, CallArgInner::Arg(_)))
+            .count();
+        let valid_arg_locs = arg_locs.len() == direct_arg_count;
         // An argument and the parameter it is passed to, which is optional or not.
-        let mut pairs: Vec<(Type, Type, bool)> = Vec::new();
-        let mut rest_args = Vec::new();
+        let mut pairs: Vec<(Type, Type, bool, Option<ALoc>)> = Vec::new();
+        let mut rest_args: Vec<(Type, Option<ALoc>)> = Vec::new();
         for (index, t) in args.iter().enumerate() {
+            let arg_loc = (valid_arg_locs && index < direct_arg_count)
+                .then(|| arg_locs.get(index).map(|r| r.loc().dupe()))
+                .flatten();
             match params.get(index) {
-                Some(param) => pairs.push((t.dupe(), param.t.dupe(), param.optional)),
-                None => rest_args.push(t.dupe()),
+                Some(param) => pairs.push((t.dupe(), param.t.dupe(), param.optional, arg_loc)),
+                None => rest_args.push((t.dupe(), arg_loc)),
             }
         }
         if let Some(tail) = &tail {
@@ -2955,26 +3043,27 @@ impl<'e> Walker<'e> {
             // parameters.
             for param in params.iter().skip(args.len()) {
                 for elem in &tail.elems {
-                    pairs.push((elem.dupe(), param.t.dupe(), param.optional));
+                    pairs.push((elem.dupe(), param.t.dupe(), param.optional, None));
                 }
             }
         }
         if let Some(FunRestParam(_, _, rest)) = &rest_param {
             if self.rest_is_array(cx, rest) {
                 let n = rest_args.len();
-                for (i, arg) in rest_args.into_iter().enumerate() {
+                for (i, (arg, arg_loc)) in rest_args.into_iter().enumerate() {
                     if let Some((elem, optional)) = self.rest_elem(cx, rest, i) {
-                        pairs.push((arg, elem, optional));
+                        pairs.push((arg, elem, optional, arg_loc));
                     }
                 }
                 if let Some(tail) = &tail
                     && let Some((rest_elem, optional)) = self.rest_elem(cx, rest, n)
                 {
                     for elem in &tail.elems {
-                        pairs.push((elem.dupe(), rest_elem.dupe(), optional));
+                        pairs.push((elem.dupe(), rest_elem.dupe(), optional, None));
                     }
                 }
             } else {
+                let rest_args: Vec<Type> = rest_args.into_iter().map(|(t, _)| t).collect();
                 // When a call with spreads targets a generalized tuple or spread tuple rest
                 // parameter (including `EvalT(SpreadTupleType)` and `ReadOnlyType`), keep the
                 // rest arguments structural (mirroring `finish_multiflow_full`) instead of
@@ -2998,7 +3087,7 @@ impl<'e> Walker<'e> {
                     ));
                 }
                 if let Some(rest_tuple) = structured_rest {
-                    pairs.push((rest_tuple, rest.dupe(), false));
+                    pairs.push((rest_tuple, rest.dupe(), false, None));
                 } else {
                     // A rest parameter whose type is inferred receives the tuple of the arguments,
                     // the spread array when nothing else gets its elements, or an array of all the
@@ -3008,15 +3097,16 @@ impl<'e> Walker<'e> {
                             mk_tuple(reason_op, rest_args, None, true),
                             rest.dupe(),
                             false,
+                            None,
                         )),
                         Some(Tail {
                             array: Some(arr), ..
                         }) if rest_args.is_empty() && args.len() == params.len() => {
-                            pairs.push((arr.dupe(), rest.dupe(), false))
+                            pairs.push((arr.dupe(), rest.dupe(), false, None))
                         }
                         Some(Tail { elems, .. }) => {
                             let ts = rest_args.into_iter().chain(elems.iter().duped()).collect();
-                            pairs.push((mk_array(reason_op, ts), rest.dupe(), false))
+                            pairs.push((mk_array(reason_op, ts), rest.dupe(), false, None))
                         }
                     }
                 }
@@ -3025,20 +3115,27 @@ impl<'e> Walker<'e> {
         // An omitted argument passes `void`, as the call does.
         if tail.is_none() {
             for param in params.iter().skip(args.len()) {
-                pairs.push((void::why(reason_op.dupe()), param.t.dupe(), param.optional));
+                pairs.push((
+                    void::why(reason_op.dupe()),
+                    param.t.dupe(),
+                    param.optional,
+                    None,
+                ));
             }
         }
         if let Some(this_param) = signature.this_param {
-            pairs.insert(0, (this_t.dupe(), this_param.dupe(), false));
+            pairs.insert(0, (this_t.dupe(), this_param.dupe(), false, None));
         }
 
         let (generic_values, others): (Vec<_>, Vec<_>) = pairs
             .into_iter()
-            .partition(|(arg, _, _)| self.is_generic_value(cx, arg));
+            .partition(|(arg, _, _, _)| self.is_generic_value(cx, arg));
         self.in_args = true;
         let walked = others
             .iter()
-            .try_for_each(|(arg, param, optional)| self.walk_arg(cx, arg, param, *optional));
+            .try_for_each(|(arg, param, optional, arg_loc)| {
+                self.walk_arg(cx, arg, param, *optional, arg_loc.dupe())
+            });
         self.in_args = false;
         walked?;
         // Pairs that wait for the evidence of other arguments, such as a spread tuple
@@ -3056,8 +3153,8 @@ impl<'e> Walker<'e> {
         generic_props
             .iter()
             .try_for_each(|(lprop, uprop)| self.walk_prop(cx, lprop, uprop, true))?;
-        for (arg, param, optional) in &generic_values {
-            self.walk_arg(cx, arg, param, *optional)?;
+        for (arg, param, optional, arg_loc) in &generic_values {
+            self.walk_arg(cx, arg, param, *optional, arg_loc.dupe())?;
         }
         Ok(())
     }
@@ -3071,13 +3168,15 @@ impl<'e> Walker<'e> {
         arg: &Type,
         param: &Type,
         optional: bool,
+        arg_loc: Option<ALoc>,
     ) -> Result<(), FlowJsException> {
         let untyped =
             self.tracks_reach() && flow_js_utils::tvar_visitors::has_placeholders(cx, arg);
         let own_reach = !untyped || flow_js_utils::tvar_visitors::has_reached_placeholders(cx, arg);
         let untyped = std::mem::replace(&mut self.untyped_arg, untyped);
         let own_reach = std::mem::replace(&mut self.own_reach, own_reach);
-        let result = self.walk_to_slot(cx, arg, param, optional);
+        let result =
+            self.with_current_loc(arg_loc, |this| this.walk_to_slot(cx, arg, param, optional));
         self.untyped_arg = untyped;
         self.own_reach = own_reach;
         result
@@ -9938,6 +10037,25 @@ fn solve_targs_in_snapshot<'cx>(
             break $label;
         }};
     }
+    let call_arg_locs: &[ValueReference<ALoc>] = {
+        let mut op_cur = use_op;
+        loop {
+            match op_cur.deref() {
+                VirtualUseOpInner::Op(RootUseOp::Speculation(inner)) => {
+                    op_cur = inner;
+                }
+                VirtualUseOpInner::Op(RootUseOp::FunCall(d)) if d.op.loc() == reason_op.loc() => {
+                    break &d.args;
+                }
+                VirtualUseOpInner::Op(RootUseOp::FunCallMethod(d))
+                    if d.op.loc() == reason_op.loc() =>
+                {
+                    break &d.args;
+                }
+                _ => break &[],
+            }
+        }
+    };
     'op: {
         match op {
             Operation::Call(call) => {
@@ -9960,6 +10078,7 @@ fn solve_targs_in_snapshot<'cx>(
                     reason_op,
                     &call.call_this_t,
                     &call.call_args_tlist,
+                    call_arg_locs,
                     &signature,
                     return_hint,
                 )?;
@@ -10011,7 +10130,15 @@ fn solve_targs_in_snapshot<'cx>(
                         return_t: &instance,
                     },
                 };
-                walker.walk_call(cx, reason_op, &instance, args, &signature, return_hint)?;
+                walker.walk_call(
+                    cx,
+                    reason_op,
+                    &instance,
+                    args,
+                    call_arg_locs,
+                    &signature,
+                    return_hint,
+                )?;
                 return_t = Some(instance.dupe());
             }
             // `o.m(args)` on a generic receiver: the arguments against the method's parameters.
@@ -10050,6 +10177,7 @@ fn solve_targs_in_snapshot<'cx>(
                                 reason_op,
                                 &this_arg,
                                 args.get(1..).unwrap_or(&[]),
+                                call_arg_locs.get(1..).unwrap_or(&[]),
                                 &signature,
                                 return_hint,
                             )?;
@@ -10104,6 +10232,7 @@ fn solve_targs_in_snapshot<'cx>(
                                 reason_op,
                                 &receiver,
                                 &call.meth_args_tlist,
+                                call_arg_locs,
                                 &signature,
                                 return_hint,
                             )?;
@@ -10558,6 +10687,7 @@ fn pin<'cx>(
     let (_, ref reason_op, ref op) = pinning.check.operation;
     let tparams = &pinning.check.poly_t.1;
     let mut solutions: Vec<Option<Type>> = vec![None; tparams.len()];
+    let mut sources: Vec<Option<Source>> = (0..tparams.len()).map(|_| None).collect();
     let mut solved = FlowOrdMap::new();
     for index in type_param_pin_order(cx, tparams) {
         let tparam = &tparams[index];
@@ -10647,6 +10777,7 @@ fn pin<'cx>(
             walked?;
         }
         solutions[index] = Some(t);
+        sources[index] = source;
     }
 
     // A solution mentions the marker of a type parameter pinned after it only through evidence
@@ -10756,7 +10887,14 @@ fn pin<'cx>(
         };
         let targ_loc = match explicit.and_then(|ts| ts.get(i)) {
             Some(Targ::ExplicitArg(_, loc)) => loc.dupe(),
-            _ => None,
+            _ => pinning.markers[i]
+                .as_ref()
+                .and_then(|m| walker.vars.get(m))
+                .and_then(|b| match sources[i] {
+                    Some(Source::Lower) => b.lower_targ_loc.as_option(),
+                    Some(Source::Upper) => b.upper_targ_loc.as_option(),
+                    None => None,
+                }),
         };
         result_list.push((generalized.dupe(), tparam.name.dupe()));
         result_map.insert(

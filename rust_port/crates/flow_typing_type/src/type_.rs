@@ -1372,6 +1372,15 @@ pub enum ValueReference<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     Type(Box<ValueTypeReferenceData<L>>),
 }
 
+impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ValueReference<L> {
+    pub fn loc(&self) -> &L {
+        match self {
+            ValueReference::Expression(data) => &data.loc,
+            ValueReference::Type(data) => &data.loc,
+        }
+    }
+}
+
 #[derive(
     Debug,
     Clone,
