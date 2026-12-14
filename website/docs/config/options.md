@@ -91,7 +91,7 @@ The default value for `ban_spread_key_props` is `false`.
 
 ### builtin_lib {#toc-builtin-lib}
 
-Type: `default | core-only | prelude | experimental.tslib`
+Type: `default | core-only | prelude`
 
 Selects the builtin library definitions that Flow loads:
 
@@ -99,7 +99,6 @@ Selects the builtin library definitions that Flow loads:
   with TypeScript's DOM, DOM iterable, and DOM async iterable definitions.
 - `core-only` loads Flow's core and React definitions without DOM definitions.
 - `prelude` loads only the minimal definitions that Flow needs to run.
-- `experimental.tslib` loads the TypeScript standard library definitions.
 
 You can override this setting for a command with `--builtin-lib`.
 
@@ -136,34 +135,6 @@ required beyond just this `.flowconfig` option (a Babel transform and a runtime
 package). Set this to `false` to disable enum support.
 
 The default value for `enums` is `true`.
-
-### experimental.const_params {#toc-experimental-const-params}
-
-Type: `boolean`
-
-Setting this to `true` makes Flow treat all function parameters as const
-bindings. Reassigning a param is an error which lets Flow be less conservative
-with refinements.
-
-The default value is `false`.
-
-### experimental.strict_es6_import_export {#toc-experimental-strict-es6-import-export}
-
-Type: `boolean`
-
-Set this to `true` to enable a collection of lint rules that enforce strict ES6
-module import and export practices. When enabled, Flow detects several patterns
-that can cause confusing behavior or interop issues in ES modules.
-
-These lint rules only produce errors when this config option is enabled.
-Without `experimental.strict_es6_import_export=true`, the rules have no effect
-even if they are configured in the `[lints]` section. Each rule can be set to
-`error`, `warn`, or `off` independently.
-
-See the [strict import/export lints](../linting/strict-import-export-lints.md)
-page for the full list of rules, detailed examples, and explanations.
-
-The default value for `experimental.strict_es6_import_export` is `false`.
 
 ### format.bracket_spacing {#toc-format-bracket-spacing}
 
@@ -624,15 +595,14 @@ Type: `boolean`
 
 Set this to `true` to require an explicit [`override` modifier](../types/classes.md#toc-override) on concrete class members that replace inherited concrete members. Flow applies this requirement to instance and static methods, fields, and accessors.
 
-Enable the syntax as well as the requirement in `.flowconfig`:
+Enable the requirement in `.flowconfig`:
 
 ```
 [options]
-experimental.tslib_syntax=true
 no_implicit_override=true
 ```
 
-With these options enabled:
+With this option enabled:
 
 ```js
 class Base {
