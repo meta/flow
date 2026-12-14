@@ -1280,7 +1280,7 @@ dependencies = [
  "buck-resources",
  "dupe",
  "flow_data_structure_wrapper",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "logos",
  "regex",
  "serde",
@@ -2375,7 +2375,7 @@ dependencies = [
  "equivalent",
  "flow_aloc",
  "flow_common_utils",
- "hashbrown 0.17.1",
+ "hashbrown 0.17.2",
  "human_bytes",
  "itertools",
  "lock_free_hashtable",
@@ -2578,9 +2578,9 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.17.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "allocator-api2",
  "equivalent",
