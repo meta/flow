@@ -52,8 +52,6 @@ use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::NullishFilter;
-use flow_typing_type::type_::ObjRestGuardKey;
-use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::ROArrayATData;
@@ -3391,7 +3389,7 @@ fn __flow_impl<'cx>(
     if match l.deref() {
         AnyT(_, _) => any_short_circuits(u),
         _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
-            handle_bounded(cx, env, trace, reason, &bound, &bounded_id, u)?
+            handle_bounded(cx, env, trace, l, reason, &bound, &bounded_id, u)?
         }
         // No solve infers a placeholder.
         PlaceholderT(data @ deref!(PlaceholderTData { .. })) => {
@@ -4162,7 +4160,12 @@ fn __flow_impl<'cx>(
                     method_action: _,
                 }),
             )
-            | ObjRestT(_, _, _, _, _),
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjRest(_),
+                    ..
+                }),
+            ),
         ) if let inst = &instance.inst
             && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
             && inst.type_args.len() == 2
@@ -4285,7 +4288,12 @@ fn __flow_impl<'cx>(
                     method_action: _,
                 }),
             )
-            | ObjRestT(_, _, _, _, _),
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjRest(_),
+                    ..
+                }),
+            ),
         ) if let inst = &instance.inst
             && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
             && inst.type_args.len() == 1
@@ -5592,7 +5600,8 @@ fn __flow_impl<'cx>(
             IntersectionT(_, _),
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSealGeneric,
+                    kind: ConcretizationKind::ConcretizeForSealGeneric
+                        | ConcretizationKind::ConcretizeForObjRest(_),
                     collector,
                     ..
                 }),
@@ -8276,150 +8285,21 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // *************************
-        // * objects can be copied *
-        // *************************
-        (DefT(reason_obj, deref!(ObjT(o))), ObjRestT(reason_op, xs, t, id, literal)) => {
-            let props_tmap = o.props_tmap.dupe();
-            let obj_kind = &o.flags.obj_kind;
-            let guard_key = ObjRestGuardKey {
-                loc: reason_obj.loc().dupe(),
-                def_loc: reason_obj.def_loc().dupe(),
-                annot_loc: reason_obj.annot_loc().map(Dupe::dupe),
-                props: cx.find_props(props_tmap.dupe()),
-                obj_kind: obj_kind.clone(),
-            };
-            const_fold_expansion::guard_obj_rest(cx, *id, guard_key, |cx, count| {
-                match count {
-                    0 => {
-                        let xs_smol: Vec<flow_data_structure_wrapper::smol_str::FlowSmolStr> =
-                            xs.iter().map(|s| s.as_str().into()).collect();
-                        let strictness_kind = cx.type_strictness_kind();
-                        let rest_obj = flow_js_utils::objt_to_obj_rest(
-                            cx,
-                            env,
-                            props_tmap.dupe(),
-                            obj_kind.clone(),
-                            reason_op,
-                            reason_obj,
-                            &xs_smol,
-                            *literal,
-                            strictness_kind,
-                        )?;
-                        t.add(rest_obj);
-                    }
-                    _ => {}
-                }
-                Ok::<(), FlowJsException>(())
-            })?;
-        }
-        (DefT(reason, deref!(InstanceT(inst_t))), ObjRestT(reason_op, xs, t, _, literal)) => {
-            let super_ = &inst_t.super_;
-            let inst = &inst_t.inst;
-            // Spread fields from super into an object
-            let obj_super = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                reason_op.dupe(),
-                |cx, tvar| {
-                    let use_t = UseT::new(ObjRestT(
-                        reason_op.dupe(),
-                        xs.clone(),
-                        tvar.dupe(),
-                        flow_common::reason::mk_id() as i32,
-                        *literal,
-                    ));
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            super_,
-                            &UseT::new(ReposLowerT {
-                                reason: reason.dupe(),
-                                use_desc: false,
-                                use_t: Box::new(use_t),
-                            }),
-                        ),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            let xs_smol: Vec<flow_data_structure_wrapper::smol_str::FlowSmolStr> =
-                xs.iter().map(|s| s.as_str().into()).collect();
-            let strictness_kind = cx.type_strictness_kind();
-            let o = flow_js_utils::objt_to_obj_rest(
-                cx,
-                env,
-                inst.own_props.dupe(),
-                ObjKind::Exact,
-                reason_op,
-                reason,
-                &xs_smol,
-                *literal,
-                strictness_kind,
-            );
-            // Combine super and own props.
-            let obj_name = match reason.desc(true) {
-                Some(VirtualReasonDesc::RType(name) | VirtualReasonDesc::RIdentifier(name)) => {
-                    Some(name.dupe())
-                }
-                _ => None,
-            };
-            let use_op = UseOp::op(VirtualRootUseOp::ObjectRest(Box::new(ObjectRestData {
-                op_loc: reason_op.loc().dupe(),
-                obj_name,
-            })));
-            let spread_target = object::spread::Target::Value {
-                make_seal: obj_type::mk_seal(false, false),
-                strictness_kind: cx.type_strictness_kind(),
-                literal: ObjLiteral::of_literal(*literal),
-            };
-            let spread_state = object::spread::State {
-                todo_rev: flow_data_structure_wrapper::list::FlowOcamlList::unit(
-                    object::spread::Operand::Type(o?, None),
-                ),
-                acc: flow_data_structure_wrapper::list::FlowOcamlList::new(),
-                spread_id: flow_common::reason::mk_id() as i32,
-                union_t: None,
-                curr_resolve_idx: 0,
-                curr_operand_loc: None,
-            };
-            object_kit::spread_with_env(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason_op,
-                &spread_target,
-                spread_state,
-                &obj_super,
-                t,
-            )?;
-        }
-        (AnyT(_, _) | PlaceholderT(_), ObjRestT(reason, _, t, _, _)) => {
-            t.add(flow_js_utils::any_result(l, reason.dupe()));
-        }
-        (ObjProtoT(_), ObjRestT(reason, _, t, _, literal)) => {
-            let obj = obj_type::mk_with_proto(
-                cx,
-                reason.dupe(),
-                ObjKind::Exact,
-                None,
-                None,
-                None,
-                l.dupe(),
-                ObjLiteral::of_literal(*literal),
-            );
-            t.add(obj);
-        }
-        (DefT(_, deref!(NullT(_) | VoidT(_) | TsVoidT)), ObjRestT(reason, _, t, _, literal)) => {
-            let o = obj_type::mk(
-                ObjKind::Exact,
-                cx,
-                reason.dupe(),
-                ObjLiteral::of_literal(*literal),
-            );
-            t.add(o);
+        // The rest of an object is taken from these as they are.
+        (
+            DefT(_, deref!(ObjT(_) | NullT(_) | VoidT(_) | TsVoidT | InstanceT(_)))
+            | ObjProtoT(_)
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjRest(_),
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // *******************************************
         // * objects may have their fields looked up *
@@ -11043,6 +10923,18 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             collector.add(l.dupe());
+        }
+        (
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjRest(_),
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // Applying a type that is not polymorphic is reported where the type application is
         // written, so expanding the application, or comparing it with another one, does not

@@ -75,6 +75,7 @@ use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::NumberLiteral;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjLiteral;
+use flow_typing_type::type_::ObjRest;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::Predicate;
 use flow_typing_type::type_::PredicateInner;
@@ -1912,16 +1913,21 @@ fn type_of_hint_decomposition<'cx>(
             ConcrHintDecompositionInner::DecompObjSpread => {
                 let t = t.dupe();
                 let reason2 = reason.dupe();
+                let rest = ObjRest {
+                    props: Rc::from([]),
+                    id: flow_common::reason::mk_id() as i32,
+                    literal: false,
+                };
                 flow_decomposition(cx, reason.dupe(), move |cx, tout| {
-                    let use_t = UseT::new(UseTInner::ObjRestT(
-                        reason2.dupe(),
-                        Rc::from([]),
-                        tout.dupe(),
-                        flow_common::reason::mk_id() as i32,
-                        false,
-                    ));
-                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
-                    Ok::<(), FlowJsException>(())
+                    speculation_flow::resolved_lower_unsafe(
+                        cx,
+                        env,
+                        &reason2,
+                        &t,
+                        &|cx, env, trace, l| {
+                            FlowJs::obj_rest_with_env(cx, env, trace, &reason2, l, &rest, tout)
+                        },
+                    )
                 })
             }
             ConcrHintDecompositionInner::DecompPrivateProp(name, class_stack) => {

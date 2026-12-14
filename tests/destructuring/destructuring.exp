@@ -1596,6 +1596,23 @@ References:
                                ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------- object_rest.js:62:1
+
+Cannot cast `pair_rest.b` to `string` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   object_rest.js:62:1
+   62| pair_rest.b as string; // error: a member after one that fails still has a rest
+       ^^^^^^^^^^^
+
+References:
+   object_rest.js:60:57
+   60| declare const pair: ({a: 1, b: 1} | number) & {a: 1, b: 1};
+                                                               ^ [1]
+   object_rest.js:62:16
+   62| pair_rest.b as string; // error: a member after one that fails still has a rest
+                      ^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------- poly_concretize.js:64:11
 
 Cannot assign `item` to `{...Item, name?: string, ...}` because: [incompatible-type]
@@ -1754,4 +1771,4 @@ References:
 
 
 
-Found 119 errors
+Found 120 errors

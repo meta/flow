@@ -118,6 +118,7 @@ use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::NumberLiteral;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::ObjLiteral;
+use flow_typing_type::type_::ObjRest;
 use flow_typing_type::type_::ObjType;
 use flow_typing_type::type_::OptionalIndexedAccessIndex;
 use flow_typing_type::type_::PlaceholderTData;
@@ -951,6 +952,18 @@ impl FlowJs {
                 dispatch::elem_access(cx, env, None, use_op, reason, Some(key_loc), key, l, action)
             }
         }
+    }
+
+    pub fn obj_rest_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason_op: &Reason,
+        t: &Type,
+        rest: &ObjRest,
+        tout: &type_collector::TypeCollector,
+    ) -> Result<(), FlowJsException> {
+        helpers::obj_rest(cx, env, trace, reason_op, t, rest, tout)
     }
 
     pub(super) fn multiflow_subtype_with_env<'cx>(

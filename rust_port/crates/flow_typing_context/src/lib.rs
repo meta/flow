@@ -730,7 +730,7 @@ pub enum Cx {}
 
 /// What narrows the bound of a bounded type, for the narrowing cache: a use, with its output
 /// replaced by a placeholder, a filter of nullish values at a reason, making it deep read-only or
-/// hook-like at a reason, the keys an index signature key adds to a key set at a reason, or the
+/// hook-like at a reason, the keys an index signature key adds to a key set at a reason, or the rest of an object at a reason, or the
 /// conversion to a string at a reason. Also what the upper bound of a stuck evaluation flows into
 /// (`flow_upper_bound_unless_cycle`).
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
@@ -741,6 +741,7 @@ pub enum Narrowing {
     Hooklike(Reason),
     DictKey(Reason, bool),
     ToString(Reason, Option<Type>),
+    ObjRest(Reason, type_::ObjRest),
 }
 
 pub type NarrowingCacheMap = MultiLevelMap<(type_::BoundedId, Type, Narrowing), Type>;

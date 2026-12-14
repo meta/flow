@@ -47,3 +47,16 @@ function repeatRest() {
     value = rest;
   }
 }
+
+declare const inter: ({a: 1, b: 1} | number) & {a: 2, b: 2};
+var {a, ...inter_rest} = inter;
+inter_rest as {b: 2}; // ok: the rest of the member that is an object
+
+function boundedMember<T extends number>(v: T & {a: 1, b: 2}) {
+  const {a, ...rest} = v;
+  rest.b as 2; // ok: the rest of the member that is an object
+}
+
+declare const pair: ({a: 1, b: 1} | number) & {a: 1, b: 1};
+var {a: pair_a, ...pair_rest} = pair;
+pair_rest.b as string; // error: a member after one that fails still has a rest

@@ -144,13 +144,21 @@ pub(super) fn eval_selector<'cx>(
                 })),
             );
         }
-        Selector::ObjRest(xs) => UseT::new(UseTInner::ObjRestT(
-            reason.dupe(),
-            xs.iter().map(|x| x.to_string()).collect(),
-            tout.dupe(),
-            id,
-            true,
-        )),
+        Selector::ObjRest(xs) => {
+            return obj_rest(
+                cx,
+                env,
+                trace,
+                reason,
+                curr_t,
+                &ObjRest {
+                    props: xs.dupe(),
+                    id,
+                    literal: true,
+                },
+                tout,
+            );
+        }
         Selector::ArrRest(i) => {
             return multi_arg_helpers::arr_rest(
                 cx,

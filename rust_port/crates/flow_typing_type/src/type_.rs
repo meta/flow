@@ -3308,15 +3308,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Operation on prototypes
     LookupT(Box<LookupTData>),
 
-    // Operations on objects
-    // The bool is whether the rest object is a literal.
-    ObjRestT(
-        Reason,
-        Rc<[String]>,
-        type_collector::TypeCollector,
-        i32,
-        bool,
-    ),
     ObjKitT(
         UseOp,
         Reason,
@@ -3366,9 +3357,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 UseTInner::ConcretizeTypeAppsT(a.clone(), b.clone(), c.clone(), *d)
             }
             UseTInner::LookupT(a) => UseTInner::LookupT(a.clone()),
-            UseTInner::ObjRestT(a, b, c, d, e) => {
-                UseTInner::ObjRestT(a.clone(), b.clone(), c.clone(), *d, *e)
-            }
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
             }
@@ -3413,9 +3401,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                 UseTInner::ConcretizeTypeAppsT(a2, b2, c2, d2),
             ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2,
             (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1 == a2,
-            (UseTInner::ObjRestT(a1, b1, c1, d1, e1), UseTInner::ObjRestT(a2, b2, c2, d2, e2)) => {
-                a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
-            }
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
@@ -3471,13 +3456,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 d.hash(state);
             }
             UseTInner::LookupT(a) => a.hash(state),
-            UseTInner::ObjRestT(a, b, c, d, e) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-                d.hash(state);
-                e.hash(state);
-            }
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
                 b.hash(state);
@@ -3516,7 +3494,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::SpecializeT(..) => 25,
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
-                UseTInner::ObjRestT(..) => 30,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
             }
@@ -3572,13 +3549,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| c1.cmp(c2))
                 .then_with(|| d1.cmp(d2)),
             (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1.cmp(a2),
-            (UseTInner::ObjRestT(a1, b1, c1, d1, e1), UseTInner::ObjRestT(a2, b2, c2, d2, e2)) => {
-                a1.cmp(a2)
-                    .then_with(|| b1.cmp(b2))
-                    .then_with(|| c1.cmp(c2))
-                    .then_with(|| d1.cmp(d2))
-                    .then_with(|| e1.cmp(e2))
-            }
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
                 .then_with(|| b1.cmp(b2))
@@ -3634,14 +3604,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(d)
                 .finish(),
             UseTInner::LookupT(a) => f.debug_tuple("LookupT").field(a).finish(),
-            UseTInner::ObjRestT(a, b, c, d, e) => f
-                .debug_tuple("ObjRestT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .field(d)
-                .field(e)
-                .finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
                 .field(a)
@@ -6798,6 +6760,15 @@ pub struct NullishFilter {
     pub keep_ts_void: bool,
 }
 
+/// The rest of an object without the props `props`, for an object pattern (`{a, ...rest}`) or a
+/// hint for one. `id` identifies the operation, and `literal` is whether the rest is a literal.
+#[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ObjRest {
+    pub props: Rc<[FlowSmolStr]>,
+    pub id: i32,
+    pub literal: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
     /// Capture results before unwrapping their constraint nodes.
@@ -6878,6 +6849,10 @@ pub enum ConcretizationKind {
     ConcretizeForDestructuring,
     /// For the rest of an array from an element on, in an array pattern or a rest parameter.
     ConcretizeForArrRest,
+    /// For the rest of an object: keeps an intersection whole, and a type known only through its
+    /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
+    /// were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForObjRest(ObjRest),
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
         /// Unions encountered during concretization, recorded before flattening their members in
@@ -13436,6 +13411,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForArrRest => {
                 "ConcretizeT ConcretizeForArrRest".to_string()
             }
+            ConcretizationKind::ConcretizeForObjRest(_) => {
+                "ConcretizeT ConcretizeForObjRest".to_string()
+            }
             ConcretizationKind::ConcretizeForMatchArg {
                 unions,
                 keep_bounded,
@@ -13457,7 +13435,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
-        UseTInner::ObjRestT(..) => "ObjRestT".to_string(),
         UseTInner::ReposLowerT { .. } => "ReposLowerT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
         UseTInner::SetPropT(..) => "SetPropT".to_string(),

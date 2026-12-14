@@ -102,7 +102,6 @@ pub mod flow_constraint {
                 | UseTInner::ConstructorT(..)
                 | UseTInner::LookupT(..)
                 | UseTInner::GetPropT(..)
-                | UseTInner::ObjRestT { .. }
                 | UseTInner::SpecializeT(..)
                 | UseTInner::ConcretizeTypeAppsT { .. }
                 | UseTInner::ConditionalT(..)

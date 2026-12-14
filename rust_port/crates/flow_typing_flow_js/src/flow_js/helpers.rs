@@ -63,6 +63,8 @@ use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
+use flow_typing_type::type_::ObjRestGuardKey;
+use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::PositiveTypeGuardConsistencyData;
 use flow_typing_type::type_::Property;
@@ -672,7 +674,57 @@ fn seal_generic<'cx>(
     )
 }
 
-/// A type that is known only through its bound `bound` and has the identity `bounded_id`, such
+/// Narrows the bound `bound` of the type with the identity `bounded_id`, known only through that
+/// bound, by `narrow`, which collects the narrowing of the bound under the env that records it.
+/// The narrowing is sealed with the type's identity and goes on to `cont`. `narrowing` is what
+/// narrows the bound, for the narrowing cache.
+pub(super) fn narrow_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+    narrowing: &dyn Fn() -> Narrowing,
+    narrow: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &type_collector::TypeCollector,
+    ) -> Result<(), FlowJsException>,
+    cont: Cont<Cx>,
+) -> Result<(), FlowJsException> {
+    // An opaque type that is a member of its own upper bound, reached again inside its own
+    // narrowing, goes on unnarrowed.
+    let Some(bound_env) =
+        instantiation_utils::type_app_expansion::push_bound_unless_loop(cx, env, bounded_id)
+    else {
+        let t = bounded_id.with_bound(reason.dupe(), bound.dupe());
+        return continue_(cx, env, trace, &t, &cont);
+    };
+    // The narrowing of a type by a use is the same wherever the type is met, such as in both
+    // bounds of another opaque type. A narrowing in a speculation branch may miss the flows
+    // the branch defers, so it is not reused.
+    let cache_key = (!env.speculating()).then(narrowing);
+    let t = match &cache_key {
+        Some(key) => flow_cache::narrowing::find(cx, bounded_id, bound, key),
+        None => None,
+    };
+    let t = match t {
+        Some(t) => reposition_reason(cx, env, Some(trace), reason, false, &t)?,
+        None => {
+            let narrowed = type_collector::TypeCollector::create();
+            narrow(cx, &bound_env, &narrowed)?;
+            let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
+            if let Some(key) = cache_key {
+                flow_cache::narrowing::add(cx, bounded_id.clone(), bound.dupe(), key, t.dupe());
+            }
+            t
+        }
+    };
+    seal_generic(cx, env, trace, reason, bounded_id, &t, &cont)
+}
+
+/// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`, such
 /// as a type parameter, flows into `u`. Uses that can narrow the bound give the type with the same
 /// identity and the narrowed bound; uses that distribute over a union see the type distributed
 /// over a union bound, or over the union an intersection bound is (`Normalizer::distribute`). As
@@ -682,6 +734,7 @@ pub(super) fn handle_bounded<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    l: &Type,
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
@@ -691,52 +744,17 @@ pub(super) fn handle_bounded<'cx>(
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
-    // `narrow` collects the narrowing of the bound under the env that records it. The narrowing
-    // is sealed with the type's identity and goes on to `cont`.
-    let narrow_bound = |cx: &mut Context<'cx>,
-                        narrowing: &dyn Fn() -> Narrowing,
-                        narrow: &dyn Fn(
-        &mut Context<'cx>,
-        &FlowJsEnv,
-        &type_collector::TypeCollector,
-    ) -> Result<(), FlowJsException>,
-                        cont: Cont<Cx>|
-     -> Result<(), FlowJsException> {
-        // An opaque type that is a member of its own upper bound, reached again inside its own
-        // narrowing, goes on unnarrowed.
-        let Some(bound_env) =
-            instantiation_utils::type_app_expansion::push_bound_unless_loop(cx, env, bounded_id)
-        else {
-            return continue_(cx, env, trace, &make_generic(bound.dupe()), &cont);
-        };
-        // The narrowing of a type by a use is the same wherever the type is met, such as in both
-        // bounds of another opaque type. A narrowing in a speculation branch may miss the flows
-        // the branch defers, so it is not reused.
-        let cache_key = (!env.speculating()).then(narrowing);
-        let t = match &cache_key {
-            Some(key) => flow_cache::narrowing::find(cx, bounded_id, bound, key),
-            None => None,
-        };
-        let t = match t {
-            Some(t) => reposition_reason(cx, env, Some(trace), reason, false, &t)?,
-            None => {
-                let narrowed = type_collector::TypeCollector::create();
-                narrow(cx, &bound_env, &narrowed)?;
-                let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
-                if let Some(key) = cache_key {
-                    flow_cache::narrowing::add(cx, bounded_id.clone(), bound.dupe(), key, t.dupe());
-                }
-                t
-            }
-        };
-        seal_generic(cx, env, trace, reason, bounded_id, &t, &cont)
-    };
     let narrow_generic = |cx: &mut Context<'cx>,
                           mk_use_t: &dyn Fn(type_collector::TypeCollector, bool) -> UseT<Cx>,
                           cont: Cont<Cx>|
      -> Result<(), FlowJsException> {
         narrow_bound(
             cx,
+            env,
+            trace,
+            reason,
+            bound,
+            bounded_id,
             &|| {
                 NARROWING_KEY_COLLECTOR
                     .with(|collector| Narrowing::Use(mk_use_t(collector.dupe(), true)))
@@ -756,6 +774,11 @@ pub(super) fn handle_bounded<'cx>(
      -> Result<(), FlowJsException> {
         narrow_bound(
             cx,
+            env,
+            trace,
+            reason,
+            bound,
+            bounded_id,
             &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
             &|cx, bound_env, narrowed| {
                 let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
@@ -1030,6 +1053,11 @@ pub(super) fn handle_bounded<'cx>(
         ) => {
             narrow_bound(
                 cx,
+                env,
+                trace,
+                reason,
+                bound,
+                bounded_id,
                 &|| Narrowing::ToString(to_string_reason.dupe(), orig_t.dupe()),
                 &|cx, bound_env, narrowed| {
                     let repos_bound =
@@ -1063,6 +1091,11 @@ pub(super) fn handle_bounded<'cx>(
         ) => {
             narrow_bound(
                 cx,
+                env,
+                trace,
+                reason,
+                bound,
+                bounded_id,
                 &|| Narrowing::DictKey(keys_reason.dupe(), *include_symbols),
                 &|cx, bound_env, narrowed| {
                     let repos_bound =
@@ -1115,6 +1148,11 @@ pub(super) fn handle_bounded<'cx>(
         ) => {
             narrow_bound(
                 cx,
+                env,
+                trace,
+                reason,
+                bound,
+                bounded_id,
                 &|| Narrowing::DeepReadOnly(dro_reason.dupe(), dro.dupe()),
                 &|cx, bound_env, narrowed| {
                     let repos_bound =
@@ -1143,6 +1181,11 @@ pub(super) fn handle_bounded<'cx>(
         ) => {
             narrow_bound(
                 cx,
+                env,
+                trace,
+                reason,
+                bound,
+                bounded_id,
                 &|| Narrowing::Hooklike(hooklike_reason.dupe()),
                 &|cx, bound_env, narrowed| {
                     let repos_bound =
@@ -1171,29 +1214,15 @@ pub(super) fn handle_bounded<'cx>(
             filter_generic(cx, filter_reason, *filter, Cont::Collect(collector.dupe()))?;
             Ok(true)
         }
-        UseTInner::ObjRestT(r, xs, t_out, obj_rest_id, literal) => {
-            let r = r.dupe();
-            let xs = xs.clone();
-            let obj_rest_id = *obj_rest_id;
-            let literal = *literal;
-            narrow_generic(
-                cx,
-                &|t_out_prime, for_cache_key| -> UseT<Cx> {
-                    let id = if for_cache_key {
-                        obj_rest_id
-                    } else {
-                        flow_common::reason::mk_id() as i32
-                    };
-                    UseT::new(UseTInner::ObjRestT(
-                        r.dupe(),
-                        xs.clone(),
-                        t_out_prime,
-                        id,
-                        literal,
-                    ))
-                },
-                Cont::Collect(t_out.dupe()),
-            )?;
+        // `obj_rest` narrows the bound itself, where it runs.
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForObjRest(_),
+                collector,
+                ..
+            }),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace);
             Ok(true)
         }
         // Support `new this.constructor ()`
@@ -1599,7 +1628,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::CallT(..)
             | UseTInner::MethodT(..)
             | UseTInner::PrivateMethodT(..)
-            | UseTInner::ObjRestT(..)
             | UseTInner::LookupT(..)
             | UseTInner::SetPropT(..)
             | UseTInner::GetPropT(..)
@@ -1627,7 +1655,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForElem { .. }
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForSetElem(_)
-                    | ConcretizationKind::ConcretizeForCallElem,
+                    | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ConcretizeForObjRest(_),
                 ..
             }))
             | UseTInner::TestPropT(..) => {
@@ -4577,6 +4606,290 @@ pub(super) fn possible_concrete_types_for_value_to_type_reference<'cx>(
         reason,
         t,
     )
+}
+
+/// Adds to `tout` the rest of the object `t` without the props of `rest`, for an object pattern
+/// (`{a, ...rest}`) or a hint for one.
+pub(super) fn obj_rest<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason_op: &Reason,
+    t: &Type,
+    rest: &ObjRest,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    // At the top level, the depth of the supers of an instance is counted from here, and the
+    // recursion limit is reported as a top-level flow reports it.
+    let Some(trace) = trace else {
+        return match obj_rest(
+            cx,
+            env,
+            Some(DepthTrace::dummy_trace()),
+            reason_op,
+            t,
+            rest,
+            tout,
+        ) {
+            Err(FlowJsException::LimitExceeded) => {
+                let reason = reason_of_t(t);
+                let loc = pick_recursion_limit_loc(cx, reason, reason);
+                add_recursion_limit_error(cx, env, loc, None)
+            }
+            result => result,
+        };
+    };
+    for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForObjRest(rest.dupe()),
+        cx,
+        env,
+        trace,
+        reason_op,
+        t,
+        |cx, Reached { t: l, env, trace }| {
+            obj_rest_of_concrete(cx, &env, trace, reason_op, &l, rest, tout)
+        },
+    )
+}
+
+/// Adds to `tout` the rest of `l`, which the concretization for an object rest reached, under the
+/// env where it was reached. The super of an instance and the members of an intersection are
+/// concretized from there, so a super that expands into a growing type application is cut off.
+fn obj_rest_of_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason_op: &Reason,
+    l: &Type,
+    rest: &ObjRest,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    match l.deref() {
+        // Objects can be copied.
+        TypeInner::DefT(reason_obj, deref!(DefTInner::ObjT(o))) => {
+            let props_tmap = o.props_tmap.dupe();
+            let obj_kind = &o.flags.obj_kind;
+            let guard_key = ObjRestGuardKey {
+                loc: reason_obj.loc().dupe(),
+                def_loc: reason_obj.def_loc().dupe(),
+                annot_loc: reason_obj.annot_loc().map(Dupe::dupe),
+                props: cx.find_props(props_tmap.dupe()),
+                obj_kind: obj_kind.clone(),
+            };
+            const_fold_expansion::guard_obj_rest(cx, rest.id, guard_key, |cx, count| {
+                match count {
+                    0 => {
+                        let strictness_kind = cx.type_strictness_kind();
+                        let rest_obj = flow_js_utils::objt_to_obj_rest(
+                            cx,
+                            env,
+                            props_tmap.dupe(),
+                            obj_kind.clone(),
+                            reason_op,
+                            reason_obj,
+                            &rest.props,
+                            rest.literal,
+                            strictness_kind,
+                        )?;
+                        tout.add(rest_obj);
+                    }
+                    _ => {}
+                }
+                Ok::<(), FlowJsException>(())
+            })?;
+        }
+        TypeInner::DefT(reason, deref!(DefTInner::InstanceT(inst_t))) => {
+            let inst = &inst_t.inst;
+            // Spread fields from super into an object
+            let super_ = reposition_reason(cx, env, Some(trace), reason, false, &inst_t.super_)?;
+            let obj_super = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_op.dupe(),
+                |cx, tvar| {
+                    obj_rest(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_op,
+                        &super_,
+                        &ObjRest {
+                            props: rest.props.dupe(),
+                            id: flow_common::reason::mk_id() as i32,
+                            literal: rest.literal,
+                        },
+                        tvar,
+                    )
+                },
+            )?;
+            let strictness_kind = cx.type_strictness_kind();
+            let o = flow_js_utils::objt_to_obj_rest(
+                cx,
+                env,
+                inst.own_props.dupe(),
+                ObjKind::Exact,
+                reason_op,
+                reason,
+                &rest.props,
+                rest.literal,
+                strictness_kind,
+            )?;
+            // Combine super and own props.
+            let obj_name = match reason.desc(true) {
+                Some(VirtualReasonDesc::RType(name) | VirtualReasonDesc::RIdentifier(name)) => {
+                    Some(name.dupe())
+                }
+                _ => None,
+            };
+            let use_op = UseOp::op(VirtualRootUseOp::ObjectRest(Box::new(ObjectRestData {
+                op_loc: reason_op.loc().dupe(),
+                obj_name,
+            })));
+            let spread_target = object::spread::Target::Value {
+                make_seal: obj_type::mk_seal(false, false),
+                strictness_kind: cx.type_strictness_kind(),
+                literal: ObjLiteral::of_literal(rest.literal),
+            };
+            let spread_state = object::spread::State {
+                todo_rev: flow_data_structure_wrapper::list::FlowOcamlList::unit(
+                    object::spread::Operand::Type(o, None),
+                ),
+                acc: flow_data_structure_wrapper::list::FlowOcamlList::new(),
+                spread_id: flow_common::reason::mk_id() as i32,
+                union_t: None,
+                curr_resolve_idx: 0,
+                curr_operand_loc: None,
+            };
+            object_kit::spread_with_env(
+                cx,
+                env,
+                trace,
+                use_op,
+                reason_op,
+                &spread_target,
+                spread_state,
+                &obj_super,
+                tout,
+            )?;
+        }
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
+            tout.add(flow_js_utils::any_result(l, reason_op.dupe()));
+        }
+        TypeInner::ObjProtoT(_) => {
+            tout.add(obj_type::mk_with_proto(
+                cx,
+                reason_op.dupe(),
+                ObjKind::Exact,
+                None,
+                None,
+                None,
+                l.dupe(),
+                ObjLiteral::of_literal(rest.literal),
+            ));
+        }
+        TypeInner::DefT(
+            _,
+            deref!(DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT),
+        ) => {
+            tout.add(obj_type::mk(
+                ObjKind::Exact,
+                cx,
+                reason_op.dupe(),
+                ObjLiteral::of_literal(rest.literal),
+            ));
+        }
+        // A type known only through its bound keeps its identity, with the rest of its bound.
+        _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
+            narrow_bound(
+                cx,
+                env,
+                trace,
+                reason,
+                &bound,
+                &bounded_id,
+                &|| Narrowing::ObjRest(reason_op.dupe(), rest.dupe()),
+                &|cx, bound_env, narrowed| {
+                    let repos_bound =
+                        reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
+                    obj_rest(
+                        cx,
+                        bound_env,
+                        Some(trace),
+                        reason_op,
+                        &repos_bound,
+                        &ObjRest {
+                            props: rest.props.dupe(),
+                            id: flow_common::reason::mk_id() as i32,
+                            literal: rest.literal,
+                        },
+                        narrowed,
+                    )
+                },
+                Cont::Collect(tout.dupe()),
+            )?;
+        }
+        // The rest of an intersection is the rest of the first of its members that has one.
+        TypeInner::IntersectionT(r, rep) => {
+            let cases = rep
+                .members_iter()
+                .map(|member| {
+                    let member = member.dupe();
+                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        let member_tout = type_collector::TypeCollector::create();
+                        // Each member takes its own rest, so the expansion guard of a member that
+                        // failed does not stop the next one.
+                        let member_rest = ObjRest {
+                            props: rest.props.dupe(),
+                            id: flow_common::reason::mk_id() as i32,
+                            literal: rest.literal,
+                        };
+                        obj_rest(
+                            cx,
+                            env,
+                            Some(trace),
+                            reason_op,
+                            &member,
+                            &member_rest,
+                            &member_tout,
+                        )?;
+                        (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
+                        Ok(())
+                    }) as _
+                })
+                .collect();
+            let any = any_t::at(AnySource::AnyError(None), r.loc().dupe());
+            speculation_kit::try_custom(
+                cx,
+                env,
+                None,
+                None,
+                Some(Box::new(move |_, _| {
+                    tout.add(any);
+                    Ok(())
+                })),
+                reason_op.loc().dupe(),
+                cases,
+            )?;
+        }
+        _ => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    IncompatibleUpperData {
+                        loc: reason_op.loc().dupe(),
+                        kind: UpperKind::IncompatibleObjRestT,
+                    },
+                    None,
+                ),
+            )?;
+            tout.add(any_t::at(
+                AnySource::AnyError(None),
+                reason_of_t(l).loc().dupe(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Adds to `protos` the prototype of `t`, as `Object.getPrototypeOf` or the `__proto__` getter

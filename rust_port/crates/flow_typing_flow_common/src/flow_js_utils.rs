@@ -1785,7 +1785,12 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
                 ..
             }),
         )
-        | UseTInner::ObjRestT(..)
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForObjRest(_),
+                ..
+            }),
+        )
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForSetElem(_)
@@ -2169,7 +2174,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
             }
         },
         UseTInner::CallT(..) => UpperKind::IncompatibleCallT,
-        UseTInner::ObjRestT(..) => UpperKind::IncompatibleObjRestT,
         UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
             if matches!(
                 use_op.deref(),
@@ -2209,7 +2213,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
             reason.loc().dupe()
         }
         UseTInner::LookupT(data) => data.reason.loc().dupe(),
-        UseTInner::ObjRestT(reason, ..) => reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
     }

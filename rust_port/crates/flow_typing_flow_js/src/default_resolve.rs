@@ -230,10 +230,6 @@ pub fn default_resolve_touts<C>(
         UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
             resolve_lookup_action(cx, lookup_action)
         }
-        UseTInner::ObjRestT(_, _, tout, _, _) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());
             Ok(())
