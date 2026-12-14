@@ -33,7 +33,6 @@ use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
-use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::TestPropTData;
@@ -250,9 +249,6 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::ConcretizeT(..) => Ok(()),
-        UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => {
-            default_resolve_cont(cx, flow, resolve_callee, env, loc.dupe(), cont)
-        }
     }
 }
 

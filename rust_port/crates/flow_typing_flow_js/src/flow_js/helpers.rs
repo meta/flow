@@ -27,6 +27,7 @@ use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_cache;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
 use flow_typing_type::type_::AssertionFunctionConsistencyData;
 use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::BoundedId;
@@ -71,7 +72,6 @@ use flow_typing_type::type_::ReactCreateElementCallData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::RecordCreateData;
-use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetPropertyData;
 use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
@@ -518,14 +518,14 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                     maybe: true,
                     ..
                 }) | ConcretizationKind::ConcretizeForHooklike
-                    | ConcretizationKind::ConcretizeForValueToTypeReference,
+                    | ConcretizationKind::ConcretizeForValueToTypeReference
+                    | ConcretizationKind::ConcretizeForSealGeneric,
                 ..
             }),
         ) => false,
         UseTInner::ObjKitT(..) => false,
         UseTInner::ReposLowerT { .. } => false,
         UseTInner::ReposUseT(..) => false,
-        UseTInner::SealGenericT(..) => false,
         UseTInner::SpecializeT(..) => false,
         _ => true,
     }
@@ -625,6 +625,53 @@ pub(super) fn is_narrowed_bounded(cx: &Context<'_>, t: &Type) -> bool {
         .is_some_and(|(_, bound, bounded_id)| !leaves_bounded(&bound, &bounded_id))
 }
 
+/// Gives each possible type of `t` the identity `bounded_id`, as the bound of a type with that
+/// identity, and goes on to `cont` with the result where that type was reached: under the type
+/// application expansions that produced it, which cut off a type that expands back into `t`.
+fn seal_generic<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bounded_id: &BoundedId,
+    t: &Type,
+    cont: &Cont<Cx>,
+) -> Result<(), FlowJsException> {
+    for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForSealGeneric,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        |cx, Reached { t, env, trace }| {
+            // A narrowed union holds the type variables the narrowing fills for its members. What
+            // flows into a narrowed bounded type through its lower bound is checked against its
+            // bound, so it is sealed with their concrete types.
+            let bound = match t.deref() {
+                TypeInner::UnionT(union_reason, rep)
+                    if bounded_id.lower_t().is_some()
+                        && rep
+                            .members_iter()
+                            .any(|member| matches!(member.deref(), TypeInner::OpenT(_))) =>
+                {
+                    let ts = possible_concrete_types_for_inspection(
+                        cx,
+                        &env,
+                        Some(trace),
+                        union_reason,
+                        &t,
+                    )?;
+                    type_util::union_of_ts(union_reason.dupe(), ts, None)
+                }
+                _ => t.dupe(),
+            };
+            let sealed = bounded_id.with_bound(reason_of_t(&t).dupe(), bound);
+            continue_(cx, &env, trace, &sealed, cont)
+        },
+    )
+}
+
 /// A type that is known only through its bound `bound` and has the identity `bounded_id`, such
 /// as a type parameter, flows into `u`. Uses that can narrow the bound give the type with the same
 /// identity and the narrowed bound; uses that distribute over a union see the type distributed
@@ -682,12 +729,7 @@ pub(super) fn handle_bounded<'cx>(
                 t
             }
         };
-        let seal = UseT::new(UseTInner::SealGenericT(Box::new(SealGenericTData {
-            loc: reason.loc().dupe(),
-            bounded_id: bounded_id.clone(),
-            cont,
-        })));
-        rec_flow(cx, env, trace, (&t, &seal))
+        seal_generic(cx, env, trace, reason, bounded_id, &t, &cont)
     };
     let narrow_generic = |cx: &mut Context<'cx>,
                           mk_use_t: &dyn Fn(type_collector::TypeCollector, bool) -> UseT<Cx>,
@@ -734,12 +776,15 @@ pub(super) fn handle_bounded<'cx>(
         |cx: &mut Context<'cx>, upper: Option<&UseT<Cx>>| -> Result<bool, FlowJsException> {
             let upper = upper.unwrap_or(u);
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            let seal = UseT::new(UseTInner::SealGenericT(Box::new(SealGenericTData {
-                loc: reason.loc().dupe(),
-                bounded_id: bounded_id.clone(),
-                cont: Cont::Upper(Box::new(upper.dupe())),
-            })));
-            rec_flow(cx, env, trace, (&repos_bound, &seal))?;
+            seal_generic(
+                cx,
+                env,
+                trace,
+                reason,
+                bounded_id,
+                &repos_bound,
+                &Cont::Upper(Box::new(upper.dupe())),
+            )?;
             Ok(true)
         };
     let distribute_union =
@@ -881,12 +926,15 @@ pub(super) fn handle_bounded<'cx>(
                 return Ok(true);
             }
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            let seal = UseT::new(UseTInner::SealGenericT(Box::new(SealGenericTData {
-                loc: reason.loc().dupe(),
-                bounded_id: bounded_id.clone(),
-                cont: Cont::Upper(Box::new(u.dupe())),
-            })));
-            rec_flow(cx, env, trace, (&repos_bound, &seal))?;
+            seal_generic(
+                cx,
+                env,
+                trace,
+                reason,
+                bounded_id,
+                &repos_bound,
+                &Cont::Upper(Box::new(u.dupe())),
+            )?;
             true
         }
         TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT) => empty_success(u),
@@ -3660,11 +3708,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
             Some(flow_js_utils::use_op_of_lookup_action(&data.lookup_action))
         }
         UseTInner::ReposLowerT { use_t, .. } => use_op_of_use_t_for_recursion_limit(use_t),
-        UseTInner::SealGenericT(data) => match &data.cont {
-            Cont::Lower(use_op, _) => Some(use_op.dupe()),
-            Cont::Upper(u) => use_op_of_use_t_for_recursion_limit(u),
-            Cont::Collect(_) => None,
-        },
         _ => type_util::use_op_of_use_t(u),
     }
 }
@@ -3999,6 +4042,33 @@ pub(super) fn possible_concrete_types<'cx>(
         None => flow(cx, env, (t, &u))?,
     }
     Ok(collector.collect_to_vec())
+}
+
+/// Goes on with `f` from each possible type of `t` for `kind`, in the order reached, under the env
+/// and at the depth of the flow that reached it, as a use flowing in its place would have. When the
+/// concretization fails, the types it reached before failing are gone on with first.
+pub(super) fn for_each_reached_concrete_type<'cx>(
+    kind: ConcretizationKind,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    mut f: impl FnMut(&mut Context<'cx>, Reached) -> Result<(), FlowJsException>,
+) -> Result<(), FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
+    let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+        reason: reason.dupe(),
+        kind,
+        seen: concretize_seen::ConcretizeSeen::new(),
+        collector: collector.dupe(),
+    })));
+    let env = env.reaching_types(&collector);
+    let result = rec_flow(cx, &env, trace, (t, &u));
+    for reached in env.take_reached_types() {
+        f(cx, reached)?;
+    }
+    result
 }
 
 pub(super) fn singleton_concrete_type<'cx>(

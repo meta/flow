@@ -3363,65 +3363,6 @@ impl BoundedId {
     }
 }
 
-/// Gives the type flowing into it the identity `bounded_id`, with that type as its bound, and
-/// continues with the result.
-pub struct SealGenericTData<CX: ContextFamily = ()> {
-    pub loc: ALoc,
-    pub bounded_id: BoundedId,
-    pub cont: Cont<CX>,
-}
-
-impl<CX: ContextFamily> Clone for SealGenericTData<CX> {
-    fn clone(&self) -> Self {
-        SealGenericTData {
-            loc: self.loc.clone(),
-            bounded_id: self.bounded_id.clone(),
-            cont: self.cont.clone(),
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for SealGenericTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.loc == other.loc && self.bounded_id == other.bounded_id && self.cont == other.cont
-    }
-}
-
-impl<CX: ContextFamily> Eq for SealGenericTData<CX> {}
-
-impl<CX: ContextFamily> std::hash::Hash for SealGenericTData<CX> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.loc.hash(state);
-        self.bounded_id.hash(state);
-        self.cont.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for SealGenericTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for SealGenericTData<CX> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.loc
-            .cmp(&other.loc)
-            .then_with(|| self.bounded_id.cmp(&other.bounded_id))
-            .then_with(|| self.cont.cmp(&other.cont))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for SealGenericTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SealGenericTData")
-            .field("loc", &self.loc)
-            .field("bounded_id", &self.bounded_id)
-            .field("cont", &self.cont)
-            .finish()
-    }
-}
-
 pub enum UseTInner<CX: ContextFamily = ()> {
     /// Use a definition type as an upper bound
     UseT(UseOp, Type),
@@ -3490,7 +3431,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
-    SealGenericT(Box<SealGenericTData<CX>>),
 }
 
 impl<CX: ContextFamily> Clone for UseTInner<CX> {
@@ -3540,7 +3480,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
             }
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
-            UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
         }
     }
 }
@@ -3591,7 +3530,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
-            (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
             _ => false,
         }
     }
@@ -3661,7 +3599,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 e.hash(state);
             }
             UseTInner::ConcretizeT(a) => a.hash(state),
-            UseTInner::SealGenericT(a) => a.hash(state),
         }
     }
 }
@@ -3698,7 +3635,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ObjRestT(..) => 30,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
-                UseTInner::SealGenericT(..) => 56,
             }
         }
         let disc = variant_index(self).cmp(&variant_index(other));
@@ -3769,7 +3705,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| d1.cmp(d2))
                 .then_with(|| e1.cmp(e2)),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
-            (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
             _ => std::cmp::Ordering::Equal,
         }
     }
@@ -3838,7 +3773,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(e)
                 .finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
-            UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
         }
     }
 }
@@ -7099,6 +7033,10 @@ pub enum ConcretizationKind {
     /// For the walk up a prototype chain of `check_extends`: keeps an intersection whole, and
     /// keeps the ends of a chain, `Object.prototype`, `Function.prototype` and `null`.
     ConcretizeForExtends,
+    /// For the type that `seal_generic` gives the identity of a generic or an opaque type: keeps
+    /// unions, intersections, opaque types and polymorphic types whole, and `empty`. The types are
+    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForSealGeneric,
     ConcretizeAll,
 }
 
@@ -13560,6 +13498,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForExtends => {
                 "ConcretizeT ConcretizeForExtends".to_string()
             }
+            ConcretizationKind::ConcretizeForSealGeneric => {
+                "ConcretizeT ConcretizeForSealGeneric".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13632,7 +13573,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
         UseTInner::TestPropT(..) => "TestPropT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
-        UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
     }
 }
 

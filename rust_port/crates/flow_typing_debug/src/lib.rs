@@ -221,7 +221,6 @@ use flow_typing_type::type_::PropertyType;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ReposUseTData;
-use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeTData;
@@ -1536,28 +1535,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeTypeAppsT(_, _, _, _) => p(cx, use_t, true, ""),
-        UseTInner::SealGenericT(
-            deref!(SealGenericTData {
-                bounded_id,
-                cont,
-                ..
-            }),
-        ) => {
-            let name = match bounded_id {
-                type_::BoundedId::Generic { name, .. } => name.to_string(),
-                type_::BoundedId::Nominal(nominal_type) => format!("{:?}", nominal_type.nominal_id),
-            };
-            let extra = match cont {
-                type_::Cont::Lower(_, l) => {
-                    format!("{} <~ {}", name, kid(tvars, l))
-                }
-                type_::Cont::Upper(u) => {
-                    format!("{} ~> {}", name, use_kid(tvars, u))
-                }
-                type_::Cont::Collect(_) => format!("{} ~> TypeCollector", name),
-            };
-            p(cx, use_t, true, &extra)
-        }
     }
 }
 

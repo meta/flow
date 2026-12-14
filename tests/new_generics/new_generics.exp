@@ -1537,6 +1537,65 @@ References:
                                                          ^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------ recursive_bound.js:15:3
+
+Cannot cast `x` to `keyof {a: 1}` because property `b` is missing in `{a: 1}` [1]. [prop-missing]
+
+   recursive_bound.js:15:3
+   15|   x as keyof {a: 1}; // error
+         ^
+
+References:
+   recursive_bound.js:15:14
+   15|   x as keyof {a: 1}; // error
+                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ recursive_bound.js:16:5
+
+Cannot call `x.m` because property `m` is missing in `String` [1]. [prop-missing]
+
+   recursive_bound.js:16:5
+   16|   x.m(); // error
+           ^
+
+References:
+   recursive_bound.js:14:56
+   14| function keys<K extends keyof Obj, T extends Id<K>>(x: T) {
+                                                              ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ recursive_bound.js:20:3
+
+Cannot cast `x` to `keyof {a: 1}` because property `b` is missing in `{a: 1}` [1]. [prop-missing]
+
+   recursive_bound.js:20:3
+   20|   x as keyof {a: 1}; // error
+         ^
+
+References:
+   recursive_bound.js:20:14
+   20|   x as keyof {a: 1}; // error
+                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ recursive_bound.js:32:3
+
+Cannot cast `rest.dotslash` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   recursive_bound.js:32:3
+   32|   rest.dotslash as empty; // error
+         ^^^^^^^^^^^^^
+
+References:
+   recursive_bound.js:27:56
+   27| function nestedOpaque<T extends A3<Readonly<{dotslash: string, a: number}>>>(
+                                                              ^^^^^^ [1]
+   recursive_bound.js:32:20
+   32|   rest.dotslash as empty; // error
+                          ^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------- refinements.js:11:5
 
 Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -1976,4 +2035,4 @@ References:
 
 
 
-Found 113 errors
+Found 117 errors

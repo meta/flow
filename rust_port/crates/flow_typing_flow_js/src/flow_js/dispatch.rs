@@ -61,7 +61,6 @@ use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReposUseTData;
-use flow_typing_type::type_::SealGenericTData;
 use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
@@ -3475,9 +3474,9 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
         // Concretizing for `get_keys`, an element access, an index signature key, a conversion to
-        // a string or a React tool leaves a union to the rules for unions below: an optional slot
-        // is split, the key sets and evaluations in a union are resolved first, and the rest of the
-        // union is taken as each of these does.
+        // a string, a React tool or a seal of a generic leaves a union to the rules for unions
+        // below: an optional slot is split, the key sets and evaluations in a union are resolved
+        // first, and the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -3486,6 +3485,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForReactKit
+                    | ConcretizationKind::ConcretizeForSealGeneric
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -3678,16 +3678,15 @@ fn __flow_impl<'cx>(
         // being instantiated.
         (
             DefT(_, deref!(PolyT(deref!(_)))),
-            SealGenericT(
-                deref!(SealGenericTData {
-                    bounded_id,
-                    cont,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSealGeneric,
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            let sealed = bounded_id.with_bound(reason_of_t(l).dupe(), l.dupe());
-            continue_(cx, env, trace, &sealed, cont)?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (
             DefT(r, deref!(InstanceT(instance))),
@@ -4772,34 +4771,16 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&repos_l, u_inner))?;
         }
         (
-            UnionT(reason, rep),
-            SealGenericT(
-                deref!(SealGenericTData {
-                    bounded_id,
-                    cont,
+            UnionT(..),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSealGeneric,
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            // A narrowed union holds the type variables the narrowing fills for its members. What
-            // flows into a narrowed bounded type through its lower bound is checked against its
-            // bound, so it is sealed with their concrete types.
-            let checks_values = bounded_id.lower_t().is_some();
-            let bound =
-                if checks_values && rep.members_iter().any(|t| matches!(t.deref(), OpenT(_))) {
-                    let ts = helpers::possible_concrete_types_for_inspection(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason,
-                        l,
-                    )?;
-                    type_util::union_of_ts(reason.dupe(), ts, None)
-                } else {
-                    l.dupe()
-                };
-            let sealed = bounded_id.with_bound(reason.dupe(), bound);
-            continue_(cx, env, trace, &sealed, cont)?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (UnionT(_, _), ObjKitT(use_op, reason, resolve_tool, tool, tout)) => {
             object_kit::run_with_env(
@@ -5199,16 +5180,15 @@ fn __flow_impl<'cx>(
         }
         (
             IntersectionT(_, _),
-            SealGenericT(
-                deref!(SealGenericTData {
-                    bounded_id,
-                    cont,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSealGeneric,
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            let sealed = bounded_id.with_bound(reason_of_t(l).dupe(), l.dupe());
-            continue_(cx, env, trace, &sealed, cont)?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (
             IntersectionT(_, _),
@@ -9062,16 +9042,15 @@ fn __flow_impl<'cx>(
         }
         (
             NominalT { .. },
-            SealGenericT(
-                deref!(SealGenericTData {
-                    bounded_id,
-                    cont,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSealGeneric,
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            let sealed = bounded_id.with_bound(reason_of_t(l).dupe(), l.dupe());
-            continue_(cx, env, trace, &sealed, cont)?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // Opaque types may be treated as their supertype when they are a lower bound for a use
         (
@@ -9831,16 +9810,15 @@ fn __flow_impl<'cx>(
         // ***********************************************************
         (
             _,
-            SealGenericT(
-                deref!(SealGenericTData {
-                    bounded_id,
-                    cont,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSealGeneric,
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            let sealed = bounded_id.with_bound(reason_of_t(l).dupe(), l.dupe());
-            continue_(cx, env, trace, &sealed, cont)?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (GenericT(deref!(GenericTData { reason, bound, .. })), _) => {
             let repos = helpers::reposition_reason(cx, env, None, reason, false, bound)?;
