@@ -632,6 +632,7 @@ export type ExportAllDeclarationProps = {
   readonly exported?: ?MaybeDetachedNode<ExportAllDeclarationType['exported']>,
   readonly source: MaybeDetachedNode<ExportAllDeclarationType['source']>,
   readonly exportKind: ExportAllDeclarationType['exportKind'],
+  readonly phase?: ?ExportAllDeclarationType['phase'],
 };
 
 export type ExportDefaultDeclarationProps = {
@@ -2414,6 +2415,7 @@ export function ExportAllDeclaration(props: {
       exported: asDetachedNodeForCodeGen(props.exported),
       source: asDetachedNodeForCodeGen(props.source),
       exportKind: props.exportKind,
+      phase: props.phase,
     },
   );
   setParentPointersInDirectChildren(node as $FlowFixMe);

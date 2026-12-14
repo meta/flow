@@ -2102,6 +2102,12 @@ pub(crate) mod peek {
         }
     }
 
+    pub(crate) fn token_after_current_is_lcurly_or_mult(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, |token| {
+            matches!(token, TokenKind::TLcurly | TokenKind::TMult)
+        })
+    }
+
     pub(crate) fn token_after_current_is_rparen_or_comma(env: &mut ParserEnv) -> bool {
         lexer_lookahead1_matches(env, |token| {
             matches!(token, TokenKind::TRparen | TokenKind::TComma)

@@ -56,6 +56,7 @@ export type ExportNamedDeclarationWithSpecifiersProps = {
     ExportNamedDeclarationWithSpecifiersType['source'],
   >,
   readonly exportKind: ExportNamedDeclarationWithSpecifiersType['exportKind'],
+  readonly phase?: ?ExportNamedDeclarationWithSpecifiersType['phase'],
 };
 export function ExportNamedDeclarationWithSpecifiers(props: {
   ...Readonly<ExportNamedDeclarationWithSpecifiersProps>,
@@ -70,6 +71,7 @@ export function ExportNamedDeclarationWithSpecifiers(props: {
       // $FlowFixMe[incompatible-type]
       source: asDetachedNode(props.source),
       exportKind: props.exportKind,
+      phase: props.phase,
     },
   );
   setParentPointersInDirectChildren(node);

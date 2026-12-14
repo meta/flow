@@ -638,6 +638,7 @@ define_nodes! {
         source: Node,
         exportKind: String,
         attributes: NonEmptyNodeList,
+        phase: String,
     } from Statement::ExportNamedDeclaration { loc, inner }
         {=> self.serialize_export_named_declaration(loc, inner)},
     ExportDefaultDeclaration = 37 {
@@ -650,6 +651,7 @@ define_nodes! {
         exported: Node,
         exportKind: String,
         attributes: NonEmptyNodeList,
+        phase: String,
     },
     ExportSpecifier = 39 {
         exported: Node,
@@ -2007,6 +2009,7 @@ define_nodes! {
         source: Node,
         exportKind: String,
         attributes: NonEmptyNodeList,
+        phase: MaybeString,
     },
     BabelDeclareVariable = 266 as "DeclareVariable" {
         id: Node,
@@ -2051,6 +2054,7 @@ define_nodes! {
         source: Node,
         exportKind: String,
         attributes: NonEmptyNodeList,
+        phase: MaybeString,
     },
     BabelJSXOpeningElement = 274 as "JSXOpeningElement" {
         name: Node,

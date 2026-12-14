@@ -197,6 +197,7 @@ impl StripFlow {
                     source: None,
                     attributes: None,
                     export_kind: statement::ExportKind::ExportValue,
+                    phase: None,
                     comments,
                 }),
             })
@@ -330,6 +331,9 @@ impl StripFlow {
                     source: declaration.source.clone(),
                     attributes: declaration.attributes.clone(),
                     export_kind,
+                    phase: declaration
+                        .phase
+                        .filter(|_| export_kind == statement::ExportKind::ExportValue),
                     comments: declaration.comments.dupe(),
                 }),
             })

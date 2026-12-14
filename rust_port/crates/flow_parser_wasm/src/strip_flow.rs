@@ -193,6 +193,7 @@ impl StripFlow {
                     source: None,
                     attributes: None,
                     export_kind: statement::ExportKind::ExportValue,
+                    phase: None,
                     comments,
                 }),
             })

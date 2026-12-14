@@ -639,6 +639,16 @@ type SpreadTupleT<S> = [any];
 }
 
 #[test]
+fn strip_flow_splits_type_specifiers_out_of_deferred_exports() {
+    let lowered = strip_flow::lower_program(&parse("export defer {type T, x} from \"m\";"));
+
+    assert_eq!(
+        print(&lowered),
+        "export defer { x } from \"m\";\nexport type { T } from \"m\";\n"
+    );
+}
+
+#[test]
 fn strip_flow_removes_this_and_rewrites_type_guards_and_declarations() {
     let program = parse(
         "function predicate(this: Context, value: mixed): value is string { return typeof value === 'string'; }\n\

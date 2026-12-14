@@ -2896,6 +2896,7 @@ pub mod statement {
         pub source: Option<(T, StringLiteral<M>)>,
         pub attributes: Option<(M, Vec<import_declaration::ImportAttribute<M, T>>)>,
         pub export_kind: ExportKind,
+        pub phase: Option<ImportPhase>,
         pub comments: Option<Syntax<M, ()>>,
     }
 
@@ -3093,15 +3094,18 @@ pub mod statement {
         ImportValue,
     }
 
-    /// The evaluation phase an import is modified with, as introduced by the
-    /// deferred import evaluation proposal:
+    /// The evaluation phase an import or re-export is modified with, as
+    /// introduced by the deferred import evaluation and deferred re-exports
+    /// proposals:
     ///
     /// ```ignore
     /// import defer * as ns from "m";
     /// const ns = await import.defer("m");
+    /// export defer { x } from "m";
+    /// export defer * as ns from "m";
     /// ```
     ///
-    /// [None] on an unmodified `import` / `import()`.
+    /// [None] on an unmodified `import` / `import()` / `export`.
     ///
     /// The source phase (`import source x from "m"`, `import.source("m")`) is
     /// not parsed yet. Adding it is a `Source` variant here plus the parse and

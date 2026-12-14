@@ -3361,6 +3361,13 @@ fn import_attributes(
     }
 }
 
+fn phase_modifier(phase: Option<ast::statement::ImportPhase>) -> LayoutNode {
+    match phase {
+        Some(ast::statement::ImportPhase::Defer) => fuse(vec![space(), atom("defer")]),
+        None => LayoutNode::empty(),
+    }
+}
+
 fn import_declaration(
     opts: &Opts,
     loc: &Loc,
@@ -3372,10 +3379,7 @@ fn import_declaration(
         import.comments.as_ref(),
         with_semicolon(fuse(vec![
             atom("import"),
-            match import.phase {
-                Some(ast::statement::ImportPhase::Defer) => fuse(vec![space(), atom("defer")]),
-                None => LayoutNode::empty(),
-            },
+            phase_modifier(import.phase),
             match import.import_kind {
                 ast::statement::ImportKind::ImportType => fuse(vec![space(), atom("type")]),
                 ast::statement::ImportKind::ImportTypeof => fuse(vec![space(), atom("typeof")]),
@@ -3489,6 +3493,7 @@ fn export_declaration(
                         ast::statement::ExportKind::ExportType => fuse(vec![space(), atom("type")]),
                         ast::statement::ExportKind::ExportValue => LayoutNode::empty(),
                     },
+                    phase_modifier(export.phase),
                     pretty_space(),
                     export_specifier(opts, export.source.as_ref(), specifier),
                     import_attributes(opts, &export.attributes),

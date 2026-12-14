@@ -3004,6 +3004,7 @@ impl<'a> Serializer<'a> {
                     }
                     self.write_str(export_kind_str(decl.export_kind));
                     self.serialize_import_attributes(decl.attributes.as_ref());
+                    self.write_str_opt(decl.phase.map(|phase| phase.as_str()));
                     return;
                 }
                 // 38: ExportAllDeclaration — source(Node) exported(Node) exportKind(String)
@@ -3029,6 +3030,7 @@ impl<'a> Serializer<'a> {
                 }
                 self.write_str(export_kind_str(decl.export_kind));
                 self.serialize_import_attributes(decl.attributes.as_ref());
+                self.write_str_opt(decl.phase.map(|phase| phase.as_str()));
             }
             specifiers => {
                 // 36: ExportNamedDeclaration — declaration specifiers source exportKind
@@ -3079,6 +3081,7 @@ impl<'a> Serializer<'a> {
                 }
                 self.write_str(export_kind_str(decl.export_kind));
                 self.serialize_import_attributes(decl.attributes.as_ref());
+                self.write_str_opt(decl.phase.map(|phase| phase.as_str()));
             }
         }
     }

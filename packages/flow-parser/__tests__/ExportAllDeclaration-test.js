@@ -35,6 +35,7 @@ describe('ExportAllDeclaration', () => {
             {
               "exportKind": "value",
               "exported": null,
+              "phase": null,
               "source": {
                 "literalType": "string",
                 "raw": "'z'",
@@ -96,6 +97,7 @@ describe('ExportAllDeclaration', () => {
                 "type": "Identifier",
                 "typeAnnotation": null,
               },
+              "phase": null,
               "source": {
                 "literalType": "string",
                 "raw": "'z'",

@@ -508,6 +508,7 @@ impl<'ast, 'a> AstVisitor<'ast, ALoc> for ExportsErrorChecker<'a> {
             specifiers,
             declaration,
             attributes: _,
+            phase: _,
             comments: _,
         } = decl;
         if declaration.is_some() {

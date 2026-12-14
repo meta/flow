@@ -9851,6 +9851,7 @@ pub fn export_named_declaration_default<'ast, Loc: Dupe, Type: Dupe, C, E>(
 ) -> Result<(), E> {
     let ast::statement::ExportNamedDeclaration {
         export_kind: _,
+        phase: _,
         source,
         specifiers,
         declaration,
@@ -9880,6 +9881,7 @@ pub fn map_export_named_declaration_default<'ast, Loc: Dupe, Type: Dupe, C, E>(
 ) -> ast::statement::ExportNamedDeclaration<Loc, Loc> {
     let ast::statement::ExportNamedDeclaration {
         export_kind,
+        phase,
         source,
         specifiers,
         declaration,
@@ -9900,6 +9902,7 @@ pub fn map_export_named_declaration_default<'ast, Loc: Dupe, Type: Dupe, C, E>(
     let comments_ = visitor.map_syntax_opt(comments.as_ref());
     ast::statement::ExportNamedDeclaration {
         export_kind: *export_kind,
+        phase: *phase,
         source: source_,
         specifiers: specifiers_,
         declaration: declaration_,

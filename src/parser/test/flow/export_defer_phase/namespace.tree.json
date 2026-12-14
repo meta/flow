@@ -1,0 +1,82 @@
+{
+  "body": [
+    {
+      "exportKind": "value",
+      "exported": {
+        "loc": {
+          "end": {
+            "column": 20,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 18,
+            "line": 1
+          }
+        },
+        "name": "ns",
+        "optional": false,
+        "range": [
+          18,
+          20
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 35,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "phase": "defer",
+      "range": [
+        0,
+        35
+      ],
+      "source": {
+        "loc": {
+          "end": {
+            "column": 34,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 26,
+            "line": 1
+          }
+        },
+        "range": [
+          26,
+          34
+        ],
+        "raw": "\"module\"",
+        "type": "Literal",
+        "value": "module"
+      },
+      "type": "ExportAllDeclaration"
+    }
+  ],
+  "comments": [],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 2
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    36
+  ],
+  "type": "Program"
+}

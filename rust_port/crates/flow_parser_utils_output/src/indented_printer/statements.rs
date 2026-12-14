@@ -712,6 +712,9 @@ impl Writer {
             if let Some(declaration) = &export.declaration {
                 return writer.statement(declaration);
             }
+            if let Some(statement::ImportPhase::Defer) = export.phase {
+                writer.token("defer ")?;
+            }
             if let Some(specifiers) = &export.specifiers {
                 match specifiers {
                     Specifier::ExportBatchSpecifier(batch) => writer.at(&batch.loc, |writer| {

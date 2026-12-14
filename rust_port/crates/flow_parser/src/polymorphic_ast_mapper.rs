@@ -4033,6 +4033,7 @@ pub fn export_named_declaration<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
 ) -> Result<ast::statement::ExportNamedDeclaration<N, U>, E> {
     let ast::statement::ExportNamedDeclaration {
         export_kind,
+        phase,
         source,
         specifiers,
         declaration,
@@ -4062,6 +4063,7 @@ pub fn export_named_declaration<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
     let comments_ = syntax_opt(mapper, comments.as_ref())?;
     Ok(ast::statement::ExportNamedDeclaration {
         export_kind: *export_kind,
+        phase: *phase,
         source: source_,
         specifiers: specifiers_,
         declaration: declaration_,
