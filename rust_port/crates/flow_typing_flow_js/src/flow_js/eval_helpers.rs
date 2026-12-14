@@ -19,11 +19,11 @@ use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
+use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::type_collector::TypeCollector;
@@ -125,17 +125,25 @@ pub(super) fn eval_selector<'cx>(
                 getprop_ub()
             }
         }
-        Selector::Elem(key_loc, key_t) => UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-            use_op: unknown_use(),
-            reason: reason.dupe(),
-            id: None,
-            from_annot: annot,
-            skip_optional: false,
-            access_iterables: false,
-            key_loc: Some(key_loc.dupe()),
-            key_t: key_t.dupe(),
-            tout: tout.dupe(),
-        }))),
+        Selector::Elem(key_loc, key_t) => {
+            return dispatch::elem_access(
+                cx,
+                env,
+                trace,
+                &unknown_use(),
+                reason,
+                Some(key_loc),
+                key_t,
+                curr_t,
+                &ElemAction::ReadElem(Box::new(ReadElemData {
+                    id: None,
+                    from_annot: annot,
+                    skip_optional: false,
+                    access_iterables: false,
+                    tout: tout.dupe(),
+                })),
+            );
+        }
         Selector::ObjRest(xs) => UseT::new(UseTInner::ObjRestT(
             reason.dupe(),
             xs.iter().map(|x| x.to_string()).collect(),
@@ -1747,20 +1755,23 @@ fn eval_destructor_inner<'cx>(
                     })));
                     rec_flow(cx, env, trace, (t, &u))
                 }
-                Destructor::ElementType { index_type } => {
-                    let u = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
+                Destructor::ElementType { index_type } => dispatch::elem_access(
+                    cx,
+                    env,
+                    Some(trace),
+                    &use_op,
+                    reason,
+                    None,
+                    index_type,
+                    t,
+                    &ElemAction::ReadElem(Box::new(ReadElemData {
                         id: None,
                         from_annot: true,
                         skip_optional: false,
                         access_iterables: false,
-                        key_loc: None,
-                        key_t: index_type.dupe(),
                         tout: tout.dupe(),
-                    })));
-                    rec_flow(cx, env, trace, (t, &u))
-                }
+                    })),
+                ),
                 Destructor::OptionalIndexedAccessNonMaybeType { index } => {
                     eval_optional_indexed_access(cx, env, trace, &use_op, reason, index, t, tout)
                 }
@@ -2186,37 +2197,41 @@ fn eval_optional_indexed_access<'cx>(
                     cases,
                 )?;
             }
-            _ => {
-                let u = match index {
-                    OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(name) => {
-                        let reason_op = reason.dupe().replace_desc(None);
-                        UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                            use_op: use_op.dupe(),
-                            reason: reason.dupe(),
-                            id: None,
-                            from_annot: true,
-                            skip_optional: false,
-                            propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
-                            tout: tout.dupe(),
-                            hint: hint_unavailable(),
-                        })))
-                    }
-                    OptionalIndexedAccessIndex::OptionalIndexedAccessTypeIndex(key_t) => {
-                        UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-                            use_op: use_op.dupe(),
-                            reason: reason.dupe(),
+            _ => match index {
+                OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(name) => {
+                    let reason_op = reason.dupe().replace_desc(None);
+                    let u = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+                        use_op: use_op.dupe(),
+                        reason: reason.dupe(),
+                        id: None,
+                        from_annot: true,
+                        skip_optional: false,
+                        propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
+                        tout: tout.dupe(),
+                        hint: hint_unavailable(),
+                    })));
+                    rec_flow(cx, env, trace, (&t, &u))?;
+                }
+                OptionalIndexedAccessIndex::OptionalIndexedAccessTypeIndex(key_t) => {
+                    dispatch::elem_access(
+                        cx,
+                        env,
+                        Some(trace),
+                        use_op,
+                        reason,
+                        None,
+                        key_t,
+                        &t,
+                        &ElemAction::ReadElem(Box::new(ReadElemData {
                             id: None,
                             from_annot: true,
                             skip_optional: false,
                             access_iterables: false,
-                            key_loc: None,
-                            key_t: key_t.dupe(),
                             tout: tout.dupe(),
-                        })))
-                    }
-                };
-                rec_flow(cx, env, trace, (&t, &u))?;
-            }
+                        })),
+                    )?;
+                }
+            },
         }
     }
     Ok(())

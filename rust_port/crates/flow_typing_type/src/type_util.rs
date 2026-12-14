@@ -53,7 +53,6 @@ use crate::type_::FunMissingArgData;
 use crate::type_::FunParamData;
 use crate::type_::FunReturnData;
 use crate::type_::GenericTData;
-use crate::type_::GetElemTData;
 use crate::type_::GetPrivatePropTData;
 use crate::type_::GetPropTData;
 use crate::type_::IndexedTypeAccessData;
@@ -76,7 +75,6 @@ use crate::type_::ReactCreateElementCallData;
 use crate::type_::RecordCreateData;
 use crate::type_::ReposUseTData;
 use crate::type_::RootUseOp;
-use crate::type_::SetElemTData;
 use crate::type_::SetPrivatePropTData;
 use crate::type_::SetPropertyData;
 use crate::type_::SpecializeTData;
@@ -578,48 +576,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::SetElemT(data) => {
-            let r = data.reason.dupe();
-            let key_loc = data.key_loc.dupe();
-            let t1 = data.key_t.clone();
-            let m = data.set_mode.clone();
-            let wr_ctx = data.write_ctx;
-            let t2 = data.tin.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::SetElemT(Box::new(SetElemTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    key_loc: key_loc.dupe(),
-                    key_t: t1.clone(),
-                    set_mode: m.clone(),
-                    write_ctx: wr_ctx,
-                    tin: t2.clone(),
-                })))
-            })
-        }
-        UseTInner::GetElemT(data) => {
-            let reason = data.reason.dupe();
-            let id = data.id.clone();
-            let from_annot = data.from_annot;
-            let skip_optional = data.skip_optional;
-            let access_iterables = data.access_iterables;
-            let key_loc = data.key_loc.dupe();
-            let key_t = data.key_t.clone();
-            let tout = data.tout.clone();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-                    use_op,
-                    reason: reason.dupe(),
-                    id: id.clone(),
-                    from_annot,
-                    skip_optional,
-                    access_iterables,
-                    key_loc: key_loc.dupe(),
-                    key_t: key_t.clone(),
-                    tout: tout.clone(),
-                })))
-            })
-        }
         UseTInner::ReposLowerT {
             reason,
             use_desc,
@@ -797,8 +753,37 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::CallElemT(..)
-        | UseTInner::LookupT(..)
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForGetElem(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForGetElem(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForSetElem(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForSetElem(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::LookupT(..)
         | UseTInner::ObjRestT(_, _, _, _, _)
         | UseTInner::ConcretizeT(..) => nope(u),
     }

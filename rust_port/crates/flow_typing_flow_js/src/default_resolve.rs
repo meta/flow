@@ -18,14 +18,12 @@ use flow_typing_flow_common::flow_js_utils::callee_recorder;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::CallAction;
-use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::ChainMData;
 use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
-use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupTData;
@@ -112,13 +110,19 @@ fn resolve_method_action(
     }
 }
 
-/// Resolves the outputs of the element access `action` to `any`.
-pub fn default_resolve_elem_action(env: &FlowJsEnv, loc: ALoc, action: &ElemAction<Cx>) {
+/// Resolves the outputs of the element access `action` to `any`, recording `resolve_callee` as
+/// the callee of a call, as `default_resolve_touts` does.
+pub fn default_resolve_elem_action(
+    env: &FlowJsEnv,
+    resolve_callee: Option<&(Reason, Vec<Type>)>,
+    loc: ALoc,
+    action: &ElemAction<Cx>,
+) {
     let any = any_t::at(AnySource::AnyError(None), loc);
     match action {
         ElemAction::ReadElem(deref!(ReadElemData { tout, .. })) => tout.add(any),
         ElemAction::WriteElem(_) => {}
-        ElemAction::CallElem(_, action) => resolve_method_action(env, None, &any, action),
+        ElemAction::CallElem(_, action) => resolve_method_action(env, resolve_callee, &any, action),
     }
 }
 
@@ -207,20 +211,6 @@ pub fn default_resolve_touts<C>(
         }
         UseTInner::GetPropT(data) => {
             data.tout.add(any.dupe());
-            Ok(())
-        }
-        UseTInner::SetElemT(_) => Ok(()),
-        UseTInner::GetElemT(deref!(GetElemTData { tout, .. })) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
-        UseTInner::CallElemT(
-            deref!(CallElemTData {
-                method_action: action,
-                ..
-            }),
-        ) => {
-            resolve_method_action(env, resolve_callee, &any, action);
             Ok(())
         }
         UseTInner::ReposLowerT { .. } | UseTInner::ReposUseT(..) => Ok(()),

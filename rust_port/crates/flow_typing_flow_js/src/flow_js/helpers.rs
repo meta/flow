@@ -35,6 +35,7 @@ use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ChainMData;
+use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ClassMethodDefinitionData;
@@ -50,7 +51,6 @@ use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::FunImplicitReturnData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::IndexedTypeAccessData;
 use flow_typing_type::type_::InitFieldData;
 use flow_typing_type::type_::JSXCreateElementData;
@@ -1474,22 +1474,19 @@ pub(super) fn handle_bounded<'cx>(
             Ok(true)
         }
         // Reading one of the keys of a generic bounded by `mixed` gives a value of it, which can be
-        // anything.
-        UseTInner::GetElemT(
-            deref!(GetElemTData {
-                use_op,
-                reason: reason_op,
-                key_t,
-                tout,
+        // anything: an element read takes the generic itself.
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForGetElem(_),
+                collector,
                 ..
             }),
         ) if let TypeInner::DefT(_, def_t) = bound.deref()
             && let DefTInner::MixedT(..) = def_t.deref()
-            && let Some(keys) =
-                keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))? =>
+            && keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
+                .is_some() =>
         {
-            rec_flow_t(cx, env, trace, use_op.dupe(), (key_t, &keys))?;
-            tout.add(mixed_t::make(reason_op.dupe()));
+            collector.add(make_generic(bound.dupe()));
             Ok(true)
         }
         UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::KeysT(..)) => {
@@ -1607,9 +1604,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::SetPropT(..)
             | UseTInner::GetPropT(..)
             | UseTInner::GetPrivatePropT(..)
-            | UseTInner::SetElemT(..)
-            | UseTInner::GetElemT(..)
-            | UseTInner::CallElemT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
@@ -1630,7 +1624,10 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeForExtends
                     | ConcretizationKind::ConcretizeForSpread
-                    | ConcretizationKind::ConcretizeForElem { .. },
+                    | ConcretizationKind::ConcretizeForElem { .. }
+                    | ConcretizationKind::ConcretizeForGetElem(_)
+                    | ConcretizationKind::ConcretizeForSetElem(_)
+                    | ConcretizationKind::ConcretizeForCallElem,
                 ..
             }))
             | UseTInner::TestPropT(..) => {
@@ -2185,7 +2182,7 @@ pub(super) fn apply_method_action<'cx>(
             exp_reason,
             lhs_reason,
             lhs_expression,
-            &UseT::new(UseTInner::CallT(Box::new(CallTData {
+            &ChainUpper::Use(UseT::new(UseTInner::CallT(Box::new(CallTData {
                 use_op,
                 reason: reason_call,
                 call_action: Box::new(CallAction::Funcalltype(Box::new(call_of_method_app(
@@ -2194,7 +2191,7 @@ pub(super) fn apply_method_action<'cx>(
                     app.clone(),
                 )))),
                 return_hint: return_hint.clone(),
-            }))),
+            })))),
             voided_out_collector,
         ),
         MethodAction::NoMethodAction(prop_t) => {
@@ -3703,7 +3700,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
     u: &UseT<CX>,
 ) -> Option<UseOp> {
     match u.deref() {
-        UseTInner::CallElemT(data) => Some(data.use_op.dupe()),
         UseTInner::LookupT(data) => {
             Some(flow_js_utils::use_op_of_lookup_action(&data.lookup_action))
         }

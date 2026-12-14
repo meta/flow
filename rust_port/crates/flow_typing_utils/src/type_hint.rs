@@ -60,12 +60,12 @@ use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Destructor;
+use flow_typing_type::type_::ElemAction;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::FuncallType;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::GetPrivatePropTData;
 use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::HintEvalResult;
@@ -81,6 +81,7 @@ use flow_typing_type::type_::PredicateInner;
 use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::ReactEffectType;
+use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::SpeculationHintSetData;
 use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Targ;
@@ -1489,18 +1490,33 @@ fn type_of_hint_decomposition<'cx>(
                 let reason2 = reason.dupe();
                 let skip_optional = opts.skip_optional;
                 flow_decomposition(cx, reason.dupe(), |cx, tout| {
-                    let use_t = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-                        use_op: unknown_use(),
-                        reason: reason2.dupe(),
+                    let key = Type::new(TypeInner::DefT(reason2.dupe(), DefT::new(num.clone())));
+                    let action = ElemAction::ReadElem(Box::new(ReadElemData {
                         id: None,
                         from_annot: true,
                         skip_optional,
                         access_iterables: true,
-                        key_loc: None,
-                        key_t: Type::new(TypeInner::DefT(reason2.dupe(), DefT::new(num.clone()))),
                         tout: tout.dupe(),
-                    })));
-                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
+                    }));
+                    speculation_flow::resolved_lower_unsafe(
+                        cx,
+                        env,
+                        &reason2,
+                        &t,
+                        &|cx, env, trace, l| {
+                            FlowJs::elem_access_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &unknown_use(),
+                                &reason2,
+                                None,
+                                &key,
+                                l,
+                                &action,
+                            )
+                        },
+                    )?;
                     Ok::<(), FlowJsException>(())
                 })
             }
@@ -1864,22 +1880,31 @@ fn type_of_hint_decomposition<'cx>(
                 let comp_reason2 = comp_reason.dupe();
                 let skip_optional = opts.skip_optional;
                 flow_decomposition(cx, comp_reason.dupe(), |cx, tout| {
-                    let use_t = UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
-                        use_op: unknown_use(),
-                        reason: comp_reason2.dupe(),
+                    let action = ElemAction::ReadElem(Box::new(ReadElemData {
                         id: None,
                         from_annot: true,
                         skip_optional,
                         access_iterables: false,
-                        key_loc: Some(comp_reason2.loc().dupe()),
-                        key_t,
                         tout: tout.dupe(),
-                    })));
-                    speculation_flow::resolved_lower_flow_unsafe(
+                    }));
+                    speculation_flow::resolved_lower_unsafe(
                         cx,
                         env,
                         &comp_reason2,
-                        (&t, &use_t),
+                        &t,
+                        &|cx, env, trace, l| {
+                            FlowJs::elem_access_with_env(
+                                cx,
+                                env,
+                                trace,
+                                &unknown_use(),
+                                &comp_reason2,
+                                Some(comp_reason2.loc()),
+                                &key_t,
+                                l,
+                                &action,
+                            )
+                        },
                     )?;
                     Ok::<(), FlowJsException>(())
                 })

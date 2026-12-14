@@ -2604,30 +2604,6 @@ pub struct ConditionalTData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct SetElemTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub key_loc: ALoc,
-    pub key_t: Type,
-    pub set_mode: SetMode,
-    pub write_ctx: WriteCtx,
-    pub tin: Type,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct GetElemTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub id: Option<i32>,
-    pub from_annot: bool,
-    pub skip_optional: bool,
-    pub access_iterables: bool,
-    pub key_loc: Option<ALoc>,
-    pub key_t: Type,
-    pub tout: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ReposUseTData {
     pub reason: Reason,
     pub use_desc: bool,
@@ -3177,83 +3153,6 @@ impl<CX: ContextFamily> std::fmt::Debug for MethodTData<CX> {
     }
 }
 
-pub struct CallElemTData<CX: ContextFamily = ()> {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub prop_reason: Reason,
-    pub key_loc: ALoc,
-    pub key_t: Type,
-    pub method_action: Box<MethodAction<CX>>,
-}
-
-impl<CX: ContextFamily> Clone for CallElemTData<CX> {
-    fn clone(&self) -> Self {
-        CallElemTData {
-            use_op: self.use_op.clone(),
-            reason: self.reason.clone(),
-            prop_reason: self.prop_reason.clone(),
-            key_loc: self.key_loc.dupe(),
-            key_t: self.key_t.clone(),
-            method_action: self.method_action.clone(),
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for CallElemTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.use_op == other.use_op
-            && self.reason == other.reason
-            && self.prop_reason == other.prop_reason
-            && self.key_loc == other.key_loc
-            && self.key_t == other.key_t
-            && self.method_action == other.method_action
-    }
-}
-
-impl<CX: ContextFamily> Eq for CallElemTData<CX> {}
-
-impl<CX: ContextFamily> std::hash::Hash for CallElemTData<CX> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.use_op.hash(state);
-        self.reason.hash(state);
-        self.prop_reason.hash(state);
-        self.key_loc.hash(state);
-        self.key_t.hash(state);
-        self.method_action.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for CallElemTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for CallElemTData<CX> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.use_op
-            .cmp(&other.use_op)
-            .then_with(|| self.reason.cmp(&other.reason))
-            .then_with(|| self.prop_reason.cmp(&other.prop_reason))
-            .then_with(|| self.key_loc.cmp(&other.key_loc))
-            .then_with(|| self.key_t.cmp(&other.key_t))
-            .then_with(|| self.method_action.cmp(&other.method_action))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for CallElemTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CallElemTData")
-            .field("use_op", &self.use_op)
-            .field("reason", &self.reason)
-            .field("prop_reason", &self.prop_reason)
-            .field("key_loc", &self.key_loc)
-            .field("key_t", &self.key_t)
-            .field("method_action", &self.method_action)
-            .finish()
-    }
-}
-
 /// The identity of a type that is known only through its upper bound and keeps that identity when
 /// an operation narrows the bound: a type parameter, or a nominal type whose underlying type is
 /// not visible. `with_bound` gives the type with this identity and another bound.
@@ -3385,9 +3284,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     GetPropT(Box<GetPropTData<CX>>),
     GetPrivatePropT(Box<GetPrivatePropTData>),
     TestPropT(Box<TestPropTData<CX>>),
-    SetElemT(Box<SetElemTData>),
-    GetElemT(Box<GetElemTData>),
-    CallElemT(Box<CallElemTData<CX>>),
 
     // Repositioning
     ReposLowerT {
@@ -3454,9 +3350,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::GetPrivatePropT(a) => UseTInner::GetPrivatePropT(a.clone()),
             UseTInner::TestPropT(a) => UseTInner::TestPropT(a.clone()),
-            UseTInner::SetElemT(a) => UseTInner::SetElemT(a.clone()),
-            UseTInner::GetElemT(a) => UseTInner::GetElemT(a.clone()),
-            UseTInner::CallElemT(a) => UseTInner::CallElemT(a.clone()),
             UseTInner::ReposLowerT {
                 reason,
                 use_desc,
@@ -3500,9 +3393,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::GetPrivatePropT(a1), UseTInner::GetPrivatePropT(a2)) => a1 == a2,
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1 == a2,
-            (UseTInner::SetElemT(a1), UseTInner::SetElemT(a2)) => a1 == a2,
-            (UseTInner::GetElemT(a1), UseTInner::GetElemT(a2)) => a1 == a2,
-            (UseTInner::CallElemT(a1), UseTInner::CallElemT(a2)) => a1 == a2,
             (
                 UseTInner::ReposLowerT {
                     reason: a1,
@@ -3562,9 +3452,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::GetPrivatePropT(a) => a.hash(state),
             UseTInner::TestPropT(a) => a.hash(state),
-            UseTInner::SetElemT(a) => a.hash(state),
-            UseTInner::GetElemT(a) => a.hash(state),
-            UseTInner::CallElemT(a) => a.hash(state),
             UseTInner::ReposLowerT {
                 reason,
                 use_desc,
@@ -3623,9 +3510,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::GetPrivatePropT(..) => 10,
                 UseTInner::TestPropT(..) => 11,
-                UseTInner::SetElemT(..) => 12,
-                UseTInner::GetElemT(..) => 13,
-                UseTInner::CallElemT(..) => 14,
                 UseTInner::ReposLowerT { .. } => 18,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
@@ -3664,9 +3548,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::GetPrivatePropT(a1), UseTInner::GetPrivatePropT(a2)) => a1.cmp(a2),
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1.cmp(a2),
-            (UseTInner::SetElemT(a1), UseTInner::SetElemT(a2)) => a1.cmp(a2),
-            (UseTInner::GetElemT(a1), UseTInner::GetElemT(a2)) => a1.cmp(a2),
-            (UseTInner::CallElemT(a1), UseTInner::CallElemT(a2)) => a1.cmp(a2),
             (
                 UseTInner::ReposLowerT {
                     reason: a1,
@@ -3732,9 +3613,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::GetPrivatePropT(a) => f.debug_tuple("GetPrivatePropT").field(a).finish(),
             UseTInner::TestPropT(a) => f.debug_tuple("TestPropT").field(a).finish(),
-            UseTInner::SetElemT(a) => f.debug_tuple("SetElemT").field(a).finish(),
-            UseTInner::GetElemT(a) => f.debug_tuple("GetElemT").field(a).finish(),
-            UseTInner::CallElemT(a) => f.debug_tuple("CallElemT").field(a).finish(),
             UseTInner::ReposLowerT {
                 reason,
                 use_desc,
@@ -6974,6 +6852,15 @@ pub enum ConcretizationKind {
         use_op: UseOp,
         indexer_key: Option<Type>,
     },
+    /// For the object of an element read, with the use of the read. Intersections and unions of
+    /// literals are kept whole, and so is a type known only through a `mixed` bound whose keys are
+    /// a type parameter of their own.
+    ConcretizeForGetElem(UseOp),
+    /// For the object of an element write, with the use of the write. Intersections and unions of
+    /// literals are kept whole.
+    ConcretizeForSetElem(UseOp),
+    /// For the object of an element call. Intersections and unions of literals are kept whole.
+    ConcretizeForCallElem,
     /// For the key an index signature adds to a key set, with whether the key set includes
     /// symbols. Intersections are kept whole, with their members concretized where they stand,
     /// and so are unions of literals of one kind, opaque types, template literals and, where
@@ -13081,13 +12968,13 @@ pub fn drop_generic(t: Type) -> Type {
 // certain operations, like GetPropT, but not for others, like `UseT _`.
 pub fn primitive_promoting_use_t<CX: ContextFamily>(use_t: &UseT<CX>) -> bool {
     match use_t.deref() {
-        UseTInner::CallElemT(..)
-        | UseTInner::GetElemT(..)
-        | UseTInner::GetPropT(..)
+        UseTInner::GetPropT(..)
         | UseTInner::GetPrivatePropT(..)
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProto,
+                kind: ConcretizationKind::ConcretizeForGetProto
+                    | ConcretizationKind::ConcretizeForGetElem(_)
+                    | ConcretizationKind::ConcretizeForCallElem,
                 ..
             }),
         )
@@ -13392,11 +13279,9 @@ pub fn string_of_predicate_concretizer_variant(
 pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
     match use_t.deref() {
         UseTInner::UseT(op, t) => format!("UseT({}, {})", string_of_use_op(op), string_of_ctor(t)),
-        UseTInner::CallElemT(..) => "CallElemT".to_string(),
         UseTInner::CallT(..) => "CallT".to_string(),
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
         UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
-        UseTInner::GetElemT(..) => "GetElemT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::GetPrivatePropT(..) => "GetPrivatePropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
@@ -13529,6 +13414,15 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForElem { .. } => {
                 "ConcretizeT ConcretizeForElem".to_string()
             }
+            ConcretizationKind::ConcretizeForGetElem(_) => {
+                "ConcretizeT ConcretizeForGetElem".to_string()
+            }
+            ConcretizationKind::ConcretizeForSetElem(_) => {
+                "ConcretizeT ConcretizeForSetElem".to_string()
+            }
+            ConcretizationKind::ConcretizeForCallElem => {
+                "ConcretizeT ConcretizeForCallElem".to_string()
+            }
             ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
                 "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
                 include_symbols
@@ -13566,7 +13460,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ObjRestT(..) => "ObjRestT".to_string(),
         UseTInner::ReposLowerT { .. } => "ReposLowerT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
-        UseTInner::SetElemT(..) => "SetElemT".to_string(),
         UseTInner::SetPropT(..) => "SetPropT".to_string(),
         UseTInner::SetPrivatePropT(..) => "SetPrivatePropT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
@@ -14084,11 +13977,45 @@ pub fn apply_opt_action<CX: ContextFamily>(
     }
 }
 
+/// What the object of an operation that can be part of an optional chain flows into: a use, or an
+/// access to its element at `key`, which is not a use.
+pub enum ChainUpper<CX: ContextFamily = ()> {
+    Use(UseT<CX>),
+    Elem {
+        use_op: UseOp,
+        reason: Reason,
+        key_loc: ALoc,
+        key: Type,
+        action: ElemAction<CX>,
+    },
+}
+
+impl<CX: ContextFamily> Clone for ChainUpper<CX> {
+    fn clone(&self) -> Self {
+        match self {
+            ChainUpper::Use(u) => ChainUpper::Use(u.clone()),
+            ChainUpper::Elem {
+                use_op,
+                reason,
+                key_loc,
+                key,
+                action,
+            } => ChainUpper::Elem {
+                use_op: use_op.clone(),
+                reason: reason.clone(),
+                key_loc: key_loc.dupe(),
+                key: key.clone(),
+                action: action.clone(),
+            },
+        }
+    }
+}
+
 pub fn apply_opt_use<CX: ContextFamily>(
     opt_use: OptUseT<CX>,
     t_out: type_collector::TypeCollector,
-) -> UseT<CX> {
-    match opt_use {
+) -> ChainUpper<CX> {
+    let use_t = match opt_use {
         OptUseT::OptMethodT(op, r1, r2, propref, action) => {
             UseT::new(UseTInner::MethodT(Box::new(MethodTData {
                 use_op: op,
@@ -14165,30 +14092,32 @@ pub fn apply_opt_use<CX: ContextFamily>(
                 hint,
             })))
         }
-        OptUseT::OptGetElemT(use_op, reason, id, from_annot, key_loc, key_t) => {
-            UseT::new(UseTInner::GetElemT(Box::new(GetElemTData {
+        OptUseT::OptGetElemT(use_op, reason, id, from_annot, key_loc, key) => {
+            return ChainUpper::Elem {
                 use_op,
                 reason,
-                id,
-                from_annot,
-                skip_optional: false,
-                access_iterables: false,
-                key_loc: Some(key_loc),
-                key_t,
-                tout: t_out,
-            })))
-        }
-        OptUseT::OptCallElemT(u, r1, r2, key_loc, elt, call) => {
-            UseT::new(UseTInner::CallElemT(Box::new(CallElemTData {
-                use_op: u,
-                reason: r1,
-                prop_reason: r2,
                 key_loc,
-                key_t: elt,
-                method_action: Box::new(apply_opt_action(call, t_out)),
-            })))
+                key,
+                action: ElemAction::ReadElem(Box::new(ReadElemData {
+                    id,
+                    from_annot,
+                    skip_optional: false,
+                    access_iterables: false,
+                    tout: t_out,
+                })),
+            };
         }
-    }
+        OptUseT::OptCallElemT(use_op, reason_call, reason, key_loc, key, call) => {
+            return ChainUpper::Elem {
+                use_op,
+                reason,
+                key_loc,
+                key,
+                action: ElemAction::CallElem(reason_call, Box::new(apply_opt_action(call, t_out))),
+            };
+        }
+    };
+    ChainUpper::Use(use_t)
 }
 
 pub fn mk_enum_type(reason: Reason, enum_info: Rc<EnumInfo>) -> Type {

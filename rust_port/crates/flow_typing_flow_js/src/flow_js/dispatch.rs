@@ -32,7 +32,6 @@ use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_implicit_instantiation_check::MethodOptionalChain;
 use flow_typing_implicit_instantiation_check::Operation;
 use flow_typing_type::type_::ArrType::*;
-use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::CalleeInstantiation;
@@ -46,7 +45,6 @@ use flow_typing_type::type_::DefTInner::*;
 use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::IndexerFallbackData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
@@ -61,7 +59,6 @@ use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReposUseTData;
-use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
@@ -75,7 +72,6 @@ use flow_typing_type::type_::TypeInner::*;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner::*;
 use flow_typing_type::type_::ValueReference;
-use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::concretize_seen::KeptIntersection;
 use flow_typing_type::type_::inter_rep::InterRep;
 use flow_typing_type::type_::object::ObjectToolObjectMapData;
@@ -1342,6 +1338,474 @@ pub(super) fn is_not_object<'cx>(
     })
 }
 
+/// Does `action` on the element of `obj` at `key`: a read `o[k]`, a write `o[k] = v` or a call
+/// `o[k](...)`. `obj` is concretized as these accesses took it, and each of its possible types is
+/// accessed as the rules for the access did. Under `trace` the access is part of the flow that
+/// runs it; without one it is a flow of its own, which reports reaching the recursion limit at
+/// the access.
+pub(super) fn elem_access<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    use_op: &UseOp,
+    reason: &Reason,
+    key_loc: Option<&ALoc>,
+    key: &Type,
+    obj: &Type,
+    action: &ElemAction<Cx>,
+) -> Result<(), FlowJsException> {
+    let Some(trace) = trace else {
+        return match elem_access_in_trace(
+            cx,
+            env,
+            DepthTrace::unit_trace(),
+            use_op,
+            reason,
+            key_loc,
+            key,
+            obj,
+            action,
+        ) {
+            Err(FlowJsException::LimitExceeded) => {
+                let rl = reason_of_t(obj).dupe();
+                let ru =
+                    flow_js_utils::primary_reason_of_use_op(use_op).unwrap_or_else(|| rl.dupe());
+                let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+                helpers::add_recursion_limit_error(cx, env, loc, Some(use_op.dupe()))
+            }
+            result => result,
+        };
+    };
+    elem_access_in_trace(
+        cx,
+        env,
+        DepthTrace::rec_trace(trace),
+        use_op,
+        reason,
+        key_loc,
+        key,
+        obj,
+        action,
+    )
+}
+
+/// `elem_access` at the depth `trace`.
+fn elem_access_in_trace<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    key_loc: Option<&ALoc>,
+    key: &Type,
+    obj: &Type,
+    action: &ElemAction<Cx>,
+) -> Result<(), FlowJsException> {
+    let (kind, concretization_reason) = match action {
+        ElemAction::ReadElem(..) => (
+            ConcretizationKind::ConcretizeForGetElem(use_op.dupe()),
+            reason,
+        ),
+        ElemAction::WriteElem(..) => (
+            ConcretizationKind::ConcretizeForSetElem(use_op.dupe()),
+            reason,
+        ),
+        ElemAction::CallElem(reason_call, _) => {
+            (ConcretizationKind::ConcretizeForCallElem, reason_call)
+        }
+    };
+    for l in
+        helpers::possible_concrete_types(kind, cx, env, Some(trace), concretization_reason, obj)?
+    {
+        elem_access_at(cx, env, trace, use_op, reason, key_loc, key, &l, action)?;
+    }
+    Ok(())
+}
+
+/// `elem_access` on `l`, a possible type of the object.
+fn elem_access_at<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    key_loc: Option<&ALoc>,
+    key: &Type,
+    l: &Type,
+    action: &ElemAction<Cx>,
+) -> Result<(), FlowJsException> {
+    match (l.deref(), action) {
+        // Reading one of the keys of a generic bounded by `mixed` gives a value of it, which can be
+        // anything.
+        (
+            GenericT(_) | NominalT { .. },
+            ElemAction::ReadElem(deref!(ReadElemData { tout, .. })),
+        ) if let Some((bounded_reason, bound, _)) = flow_js_utils::as_bounded(cx, l)
+            && let DefT(_, deref!(MixedT(..))) = bound.deref()
+            && let Some(keys) =
+                helpers::keys_of_type_param(cx, env, Some(trace), bounded_reason, l)? =>
+        {
+            rec_flow_t(cx, env, trace, use_op.dupe(), (key, &keys))?;
+            tout.add(mixed_t::make(reason.dupe()));
+        }
+        // Strings may have their characters read.
+        (
+            DefT(reason_s, deref!(StrGeneralT(_) | SingletonStrT { .. })),
+            ElemAction::ReadElem(deref!(ReadElemData { tout, .. })),
+        ) => {
+            rec_flow(
+                cx,
+                env,
+                trace,
+                (
+                    key,
+                    &UseT::new(UseT(use_op.dupe(), num_module_t::why(reason_s.dupe()))),
+                ),
+            )?;
+            tout.add(str_module_t::why(reason.dupe()));
+        }
+        // A deep read-only map or set is accessed as a read-only one, under the frame of its deep
+        // read-only.
+        (DefT(r, deref!(InstanceT(instance))), _)
+            if let Some(dro) = instance.inst.inst_react_dro.as_ref()
+                && let Some(read_only) =
+                    read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
+        {
+            let use_op = map_elem_object_use_op(action, use_op, |use_op| {
+                UseOp::frame(
+                    VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
+                    use_op,
+                )
+            });
+            elem_access_in_trace(
+                cx, env, trace, &use_op, reason, key_loc, key, &read_only, action,
+            )?;
+        }
+        (DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_))) | AnyT(_, _) | PlaceholderT(_), _)
+        | (DefT(_, deref!(ClassT(_))), ElemAction::CallElem(..)) => {
+            elem(cx, env, trace, use_op, reason, key_loc, key, l, action)?;
+        }
+        (
+            DefT(_, deref!(EnumObjectT { enum_info, .. })),
+            ElemAction::ReadElem(deref!(ReadElemData { tout, .. })),
+        ) => {
+            let member_loc = key_loc.unwrap_or_else(|| loc_of_t(key)).dupe();
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidMemberAccess(Box::new(
+                    EnumInvalidMemberAccessData {
+                        member: EnumMemberAccess::Computed(
+                            flow_js_utils::type_reference_at_loc_for_error(key, member_loc.dupe()),
+                        ),
+                        member_loc: member_loc.dupe(),
+                        enum_: EnumReferenceData {
+                            loc: type_util::ref_loc_of_t(l).dupe(),
+                            name: enum_info.enum_name().map(Dupe::dupe),
+                        },
+                    },
+                ))),
+            )?;
+            tout.add(any_t::error(Reason::new(None, member_loc)));
+        }
+        (DefT(_, deref!(EnumObjectT { enum_info, .. })), ElemAction::WriteElem(..)) => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EEnumError(EnumErrorKind::EnumModification(Box::new(
+                    EnumModificationData {
+                        loc: reason.loc().dupe(),
+                        enum_: EnumReferenceData {
+                            loc: type_util::ref_loc_of_t(l).dupe(),
+                            name: enum_info.enum_name().map(Dupe::dupe),
+                        },
+                    },
+                ))),
+            )?;
+        }
+        // An element of an intersection is read key by key, so a union key such as
+        // `keyof (A & B)` reads each of its keys from the members that have it.
+        (IntersectionT(_, _), ElemAction::ReadElem(..)) => {
+            elem(cx, env, trace, use_op, reason, key_loc, key, l, action)?;
+        }
+        (IntersectionT(_, rep), _) => {
+            elem_access_on_members(cx, env, trace, use_op, reason, key_loc, key, l, rep, action)?;
+        }
+        // A member of a kept intersection that concretized to nothing, such as one cut off where it
+        // expands back into its intersection, has no element to access.
+        (DefT(_, deref!(EmptyT)), _) => {}
+        // A union here is a union of literals kept whole, or a member of a kept intersection, whose
+        // own kept intersections have their members concretized already. Of a union of literals
+        // that would all fail alike, a single member is tried first, and if it fails only its error
+        // is reported.
+        (UnionT(_, rep), _) => {
+            let representative = match rep.check_enum_with_tag() {
+                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                _ => None,
+            };
+            let flowed_single = match representative {
+                None => false,
+                Some(representative) => {
+                    let spec_use_op = map_elem_object_use_op(action, use_op, |use_op| {
+                        UseOp::op(RootUseOp::Speculation(Arc::new(use_op)))
+                    });
+                    match speculation_kit::try_singleton_custom_throw_on_failure(
+                        cx,
+                        env,
+                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            elem_access_in_trace(
+                                cx,
+                                env,
+                                trace,
+                                &spec_use_op,
+                                reason,
+                                key_loc,
+                                key,
+                                representative,
+                                action,
+                            )
+                        }),
+                    ) {
+                        Err(FlowJsException::SpeculationSingletonError) => {
+                            let use_op = map_elem_object_use_op(action, use_op, |use_op| {
+                                flow_js_utils::union_representative_use_op(
+                                    cx,
+                                    l,
+                                    representative,
+                                    use_op,
+                                )
+                            });
+                            elem_access_in_trace(
+                                cx,
+                                env,
+                                trace,
+                                &use_op,
+                                reason,
+                                key_loc,
+                                key,
+                                representative,
+                                action,
+                            )?;
+                            true
+                        }
+                        Ok(()) => false,
+                        Err(e) => return Err(e),
+                    }
+                }
+            };
+            if !flowed_single {
+                for member in rep.members_iter() {
+                    match member.deref() {
+                        IntersectionT(..) => elem_access_at(
+                            cx, env, trace, use_op, reason, key_loc, key, member, action,
+                        )?,
+                        _ => elem_access_in_trace(
+                            cx, env, trace, use_op, reason, key_loc, key, member, action,
+                        )?,
+                    }
+                }
+            }
+        }
+        _ => {
+            let key_loc = key_loc.unwrap_or_else(|| loc_of_t(key)).dupe();
+            let (loc, kind) = match action {
+                ElemAction::ReadElem(..) => {
+                    (reason.loc(), UpperKind::IncompatibleGetElemT(key_loc))
+                }
+                ElemAction::WriteElem(..) => {
+                    (reason.loc(), UpperKind::IncompatibleSetElemT(key_loc))
+                }
+                ElemAction::CallElem(reason_call, _) => {
+                    (reason_call.loc(), UpperKind::IncompatibleCallElemT(key_loc))
+                }
+            };
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    IncompatibleUpperData {
+                        loc: loc.dupe(),
+                        kind,
+                    },
+                    elem_object_use_op(action, use_op),
+                ),
+            )?;
+            default_resolve::default_resolve_elem_action(
+                env,
+                None,
+                reason_of_t(l).loc().dupe(),
+                action,
+            );
+        }
+    }
+    Ok(())
+}
+
+/// `elem_access` on the intersection `obj`, kept whole with its members `rep` concretized where it
+/// stands: the access holds for `obj` if it holds for one of its members, and goes through the
+/// first that it holds for. What a member reads is kept only if the access holds for that member.
+fn elem_access_on_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    key_loc: Option<&ALoc>,
+    key: &Type,
+    obj: &Type,
+    rep: &InterRep,
+    action: &ElemAction<Cx>,
+) -> Result<(), FlowJsException> {
+    let spec_use_op = map_elem_object_use_op(action, use_op, |use_op| {
+        UseOp::op(RootUseOp::Speculation(Arc::new(use_op)))
+    });
+    let member_trace = DepthTrace::rec_trace(trace);
+    let cases: Vec<
+        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
+    > = rep
+        .members_iter()
+        .map(|member| {
+            let spec_use_op = spec_use_op.dupe();
+            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                recursion_check::check(cx, member_trace)?;
+                match action {
+                    ElemAction::ReadElem(
+                        deref!(ReadElemData {
+                            id,
+                            from_annot,
+                            skip_optional,
+                            access_iterables,
+                            tout,
+                        }),
+                    ) => {
+                        let member_tout = type_collector::TypeCollector::create();
+                        let member_action = ElemAction::ReadElem(Box::new(ReadElemData {
+                            id: *id,
+                            from_annot: *from_annot,
+                            skip_optional: *skip_optional,
+                            access_iterables: *access_iterables,
+                            tout: member_tout.dupe(),
+                        }));
+                        elem_access_at(
+                            cx,
+                            env,
+                            member_trace,
+                            &spec_use_op,
+                            reason,
+                            key_loc,
+                            key,
+                            member,
+                            &member_action,
+                        )?;
+                        (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
+                        Ok(())
+                    }
+                    ElemAction::WriteElem(_) | ElemAction::CallElem(..) => elem_access_at(
+                        cx,
+                        env,
+                        member_trace,
+                        &spec_use_op,
+                        reason,
+                        key_loc,
+                        key,
+                        member,
+                        action,
+                    ),
+                }
+            }) as _
+        })
+        .collect();
+    let obj_reason = reason_of_t(obj);
+    let resolve_callee = (obj_reason.dupe(), rep.members_iter().duped().collect());
+    let resolve_loc = obj_reason.loc().dupe();
+    let no_match_error_loc = match action {
+        ElemAction::CallElem(reason_call, _) => reason_call.loc().dupe(),
+        ElemAction::ReadElem(..) | ElemAction::WriteElem(..) => reason.loc().dupe(),
+    };
+    speculation_kit::try_custom(
+        cx,
+        env,
+        elem_object_use_op(action, use_op),
+        None,
+        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
+            default_resolve::default_resolve_elem_action(
+                env,
+                Some(&resolve_callee),
+                resolve_loc,
+                action,
+            );
+            Ok(())
+        })),
+        no_match_error_loc,
+        cases,
+    )
+}
+
+/// The use of the element access `action` that `use_op` is, as the rules that take the object
+/// of the access see it. They see none for an element call: the use of the call is its own.
+fn elem_object_use_op(action: &ElemAction<Cx>, use_op: &UseOp) -> Option<UseOp> {
+    match action {
+        ElemAction::ReadElem(..) | ElemAction::WriteElem(..) => Some(use_op.dupe()),
+        ElemAction::CallElem(..) => None,
+    }
+}
+
+/// `use_op` changed by `f` where `elem_object_use_op` sees it, and as it is elsewhere.
+fn map_elem_object_use_op(
+    action: &ElemAction<Cx>,
+    use_op: &UseOp,
+    f: impl FnOnce(UseOp) -> UseOp,
+) -> UseOp {
+    match elem_object_use_op(action, use_op) {
+        Some(use_op) => f(use_op),
+        None => use_op.dupe(),
+    }
+}
+
+/// The read-only map or set that the instance `inst` of a deep read-only `Map` or `Set` is used
+/// as, with its type arguments deep read-only too.
+fn read_only_collection_of_react_dro<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    r: &Reason,
+    inst: &InstType,
+    dro: &ReactDro,
+) -> Option<Type> {
+    let deep_read_only =
+        |cx: &mut Context<'cx>, t: &Type| mk_react_dro(cx, unknown_use(), dro.clone(), t.dupe());
+    match &inst.type_args[..] {
+        [(_, _, key_t, _), (_, _, val_t, _)]
+            if flow_js_utils::is_builtin_class_id("Map", inst.class_id.dupe(), cx) =>
+        {
+            let key_t = deep_read_only(cx, key_t);
+            let val_t = deep_read_only(cx, val_t);
+            Some(get_builtin_typeapp(
+                cx,
+                env,
+                r,
+                Some(true),
+                "$ReadOnlyMap",
+                vec![key_t, val_t],
+            ))
+        }
+        [(_, _, elem_t, _)]
+            if flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx) =>
+        {
+            let elem_t = deep_read_only(cx, elem_t);
+            Some(get_builtin_typeapp(
+                cx,
+                env,
+                r,
+                Some(true),
+                "$ReadOnlySet",
+                vec![elem_t],
+            ))
+        }
+        _ => None,
+    }
+}
+
 /// Does `action` on the element of `obj` at `key`. `obj` is an object, an instance, a class, an
 /// array or `any`, or an intersection to read from. The key is concretized under `trace`, and a
 /// union or an intersection of keys is kept whole, with its members concretized where it stands.
@@ -1663,7 +2127,7 @@ fn elem_at_key<'cx>(
                 Some(use_op.dupe()),
                 None,
                 Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
-                    default_resolve::default_resolve_elem_action(env, resolve_loc, action);
+                    default_resolve::default_resolve_elem_action(env, None, resolve_loc, action);
                     Ok(())
                 })),
                 reason.loc().dupe(),
@@ -1711,31 +2175,8 @@ fn elem_at_key<'cx>(
         }
         // A union key has been split by now, and each of its keys is read from the
         // members of the intersection.
-        (
-            _,
-            IntersectionT(_, rep),
-            ElemAction::ReadElem(
-                deref!(ReadElemData {
-                    id,
-                    from_annot,
-                    skip_optional,
-                    access_iterables,
-                    tout,
-                }),
-            ),
-        ) => {
-            let get_elem = UseT::new(GetElemT(Box::new(GetElemTData {
-                use_op: use_op.dupe(),
-                reason: reason.dupe(),
-                id: *id,
-                from_annot: *from_annot,
-                skip_optional: *skip_optional,
-                access_iterables: *access_iterables,
-                key_loc: key_loc.duped(),
-                key_t: l.dupe(),
-                tout: tout.dupe(),
-            })));
-            speculation_kit::try_intersection(cx, env, trace, get_elem, obj.dupe(), rep)?;
+        (_, IntersectionT(_, rep), ElemAction::ReadElem(..)) => {
+            elem_access_on_members(cx, env, trace, use_op, reason, key_loc, l, obj, rep, action)?;
         }
         (_, AnyT(_, _) | PlaceholderT(_), _) => {
             let value = flow_js_utils::any_result(obj, reason.dupe());
@@ -1824,6 +2265,7 @@ fn elem_at_key<'cx>(
                     )?;
                     default_resolve::default_resolve_elem_action(
                         env,
+                        None,
                         reason_of_t(l).loc().dupe(),
                         action,
                     );
@@ -3473,15 +3915,20 @@ fn __flow_impl<'cx>(
         ) => {
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
-        // Concretizing for `get_keys`, an element access, an index signature key, a conversion to
-        // a string, a React tool or a seal of a generic leaves a union to the rules for unions
-        // below: an optional slot is split, the key sets and evaluations in a union are resolved
-        // first, and the rest of the union is taken as each of these does.
+        // Concretizing for `get_keys`, the key or the object of an element access, an index
+        // signature key, a conversion to a string, a React tool or a seal of a generic leaves a union to the rules for unions
+        // below:
+        // an optional slot is split, the key sets and evaluations in a union are resolved
+        // first,
+        // and the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
                 ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForElem { .. }
+                    | ConcretizationKind::ConcretizeForGetElem(_)
+                    | ConcretizationKind::ConcretizeForSetElem(_)
+                    | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForReactKit
@@ -3715,10 +4162,7 @@ fn __flow_impl<'cx>(
                     method_action: _,
                 }),
             )
-            | ObjRestT(_, _, _, _, _)
-            | SetElemT(..)
-            | GetElemT(..)
-            | CallElemT(..),
+            | ObjRestT(_, _, _, _, _),
         ) if let inst = &instance.inst
             && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
             && inst.type_args.len() == 2
@@ -3841,10 +4285,7 @@ fn __flow_impl<'cx>(
                     method_action: _,
                 }),
             )
-            | ObjRestT(_, _, _, _, _)
-            | SetElemT(..)
-            | GetElemT(..)
-            | CallElemT(..),
+            | ObjRestT(_, _, _, _, _),
         ) if let inst = &instance.inst
             && let Some(ReactDro(dro_loc, dro_type)) = inst.inst_react_dro.as_ref()
             && inst.type_args.len() == 1
@@ -4830,16 +5271,19 @@ fn __flow_impl<'cx>(
                 cx, env, trace, l, r, rep, data, nested,
             )?);
         }
-        // An index signature key, a conversion to a string or a React tool takes the members of a
-        // union of literals of one kind alike, so that a failure is reported once for the union,
-        // and goes through the members of any other union.
+        // An index signature key, a conversion to a string, a React tool and the object of an
+        // element access take the members of a union of literals of one kind alike, so that a
+        // failure is reported once for the union, and go through the members of any other union.
         (
             UnionT(_, rep),
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForDictKey { .. }
                         | ConcretizationKind::ConcretizeForToString(_)
-                        | ConcretizationKind::ConcretizeForReactKit,
+                        | ConcretizationKind::ConcretizeForReactKit
+                        | ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForSetElem(_)
+                        | ConcretizationKind::ConcretizeForCallElem,
                     collector,
                     ..
                 }),
@@ -4853,7 +5297,10 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForDictKey { .. }
                         | ConcretizationKind::ConcretizeForToString(_)
-                        | ConcretizationKind::ConcretizeForReactKit,
+                        | ConcretizationKind::ConcretizeForReactKit
+                        | ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForSetElem(_)
+                        | ConcretizationKind::ConcretizeForCallElem,
                     ..
                 }),
             ),
@@ -5020,43 +5467,6 @@ fn __flow_impl<'cx>(
                 ),
             )?;
         }
-        // An element of an intersection is read key by key, so a union key such as
-        // `keyof (A & B)` reads each of its keys from the members that have it.
-        (
-            IntersectionT(_, _),
-            GetElemT(
-                deref!(GetElemTData {
-                    use_op,
-                    reason,
-                    id,
-                    from_annot,
-                    skip_optional,
-                    access_iterables,
-                    key_loc,
-                    key_t,
-                    tout,
-                }),
-            ),
-        ) => {
-            let action = ElemAction::ReadElem(Box::new(ReadElemData {
-                id: *id,
-                from_annot: *from_annot,
-                skip_optional: *skip_optional,
-                access_iterables: *access_iterables,
-                tout: tout.dupe(),
-            }));
-            elem(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason,
-                key_loc.as_ref(),
-                key_t,
-                l,
-                &action,
-            )?;
-        }
         // The override check compares the derived class with each member of an intersection on
         // its own.
         (
@@ -5214,6 +5624,9 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeForHasOwnProp(_)
                         | ConcretizationKind::ConcretizeForElem { .. }
+                        | ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForSetElem(_)
+                        | ConcretizationKind::ConcretizeForCallElem
                         | ConcretizationKind::ConcretizeForDictKey { .. }
                         | ConcretizationKind::ConcretizeForToString(_)
                         | ConcretizationKind::ConcretizeForValues
@@ -6184,7 +6597,14 @@ fn __flow_impl<'cx>(
                 ..
             })))),
             _,
-        ) if flow_js_utils::object_like_op(u) || matches!(u.deref(), CallElemT(..)) =>
+        ) if flow_js_utils::object_like_op(u)
+            || matches!(
+                u.deref(),
+                ConcretizeT(deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForCallElem,
+                    ..
+                }))
+            ) =>
         {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
             let use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
@@ -6624,7 +7044,16 @@ fn __flow_impl<'cx>(
         // *****************************
         (
             DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
-            TestPropT(..) | GetPropT(..) | SetPropT(..) | GetElemT(..) | SetElemT(..),
+            TestPropT(..)
+            | GetPropT(..)
+            | SetPropT(..)
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForSetElem(_),
+                    ..
+                }),
+            ),
         ) => {
             let statics = FlowJs::get_builtin_type_with_env(
                 cx,
@@ -8289,32 +8718,6 @@ fn __flow_impl<'cx>(
                 action,
             )?;
         }
-        // ******************************************
-        // * strings may have their characters read *
-        // ******************************************
-        (
-            DefT(reason_s, deref!(StrGeneralT(_) | SingletonStrT { .. })),
-            GetElemT(
-                deref!(GetElemTData {
-                    use_op,
-                    reason: reason_op,
-                    key_t,
-                    tout,
-                    ..
-                }),
-            ),
-        ) => {
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    key_t,
-                    &UseT::new(UseT(use_op.dupe(), num_module_t::why(reason_s.dupe()))),
-                ),
-            )?;
-            tout.add(str_module_t::why(reason_op.dupe()));
-        }
         // Expressions may be used as keys to access objects and arrays. In
         // general, we cannot evaluate such expressions at compile time. However,
         // in some idiomatic special cases, we can; in such cases, we know exactly
@@ -8324,189 +8727,57 @@ fn __flow_impl<'cx>(
         // **********************************************************************
         // * objects/arrays may have their properties/elements written and read *
         // **********************************************************************
+        // `elem_access` takes the object of an element access from here on, and does with it what
+        // the rules for each access did: strings have their characters read, and objects, arrays,
+        // instances and `any`, and classes whose elements are called, have their elements
+        // accessed.
         (
-            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_))),
-            SetElemT(
-                deref!(SetElemTData {
-                    use_op,
-                    reason,
-                    key_loc,
-                    key_t: key,
-                    set_mode: mode,
-                    write_ctx,
-                    tin,
+            DefT(
+                _,
+                deref!(
+                    StrGeneralT(_)
+                        | SingletonStrT { .. }
+                        | ObjT(_)
+                        | ArrT(_)
+                        | InstanceT(_)
+                        | EnumObjectT { .. }
+                ),
+            )
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForGetElem(_),
+                    collector,
+                    ..
+                }),
+            ),
+        )
+        | (
+            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_) | EnumObjectT { .. }))
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSetElem(_),
+                    collector,
+                    ..
+                }),
+            ),
+        )
+        | (
+            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_) | ClassT(_)))
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForCallElem,
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let action = ElemAction::WriteElem(Box::new(WriteElemData {
-                tin: tin.dupe(),
-                mode: mode.clone(),
-                write_ctx: *write_ctx,
-            }));
-            elem(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason,
-                Some(key_loc),
-                key,
-                l,
-                &action,
-            )?;
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            SetElemT(
-                deref!(SetElemTData {
-                    use_op,
-                    reason,
-                    key_loc,
-                    key_t: key,
-                    set_mode: mode,
-                    write_ctx,
-                    tin,
-                }),
-            ),
-        ) => {
-            let action = ElemAction::WriteElem(Box::new(WriteElemData {
-                tin: tin.dupe(),
-                mode: mode.clone(),
-                write_ctx: *write_ctx,
-            }));
-            elem(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason,
-                Some(key_loc),
-                key,
-                l,
-                &action,
-            )?;
-        }
-        (
-            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_))),
-            GetElemT(
-                deref!(GetElemTData {
-                    use_op,
-                    reason,
-                    id,
-                    from_annot,
-                    skip_optional,
-                    access_iterables,
-                    key_loc,
-                    key_t,
-                    tout,
-                }),
-            ),
-        ) => {
-            let action = ElemAction::ReadElem(Box::new(ReadElemData {
-                id: *id,
-                from_annot: *from_annot,
-                skip_optional: *skip_optional,
-                access_iterables: *access_iterables,
-                tout: tout.dupe(),
-            }));
-            elem(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason,
-                key_loc.as_ref(),
-                key_t,
-                l,
-                &action,
-            )?;
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            GetElemT(
-                deref!(GetElemTData {
-                    use_op,
-                    reason,
-                    id,
-                    from_annot,
-                    skip_optional,
-                    access_iterables,
-                    key_loc,
-                    key_t,
-                    tout,
-                }),
-            ),
-        ) => {
-            let action = ElemAction::ReadElem(Box::new(ReadElemData {
-                id: *id,
-                from_annot: *from_annot,
-                skip_optional: *skip_optional,
-                access_iterables: *access_iterables,
-                tout: tout.dupe(),
-            }));
-            elem(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason,
-                key_loc.as_ref(),
-                key_t,
-                l,
-                &action,
-            )?;
-        }
-        (
-            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_) | ClassT(_))),
-            CallElemT(
-                deref!(CallElemTData {
-                    use_op,
-                    reason: reason_call,
-                    prop_reason: reason_lookup,
-                    key_loc,
-                    key_t: key,
-                    method_action: action,
-                }),
-            ),
-        ) => {
-            let action = ElemAction::CallElem(reason_call.dupe(), action.clone());
-            elem(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason_lookup,
-                Some(key_loc),
-                key,
-                l,
-                &action,
-            )?;
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            CallElemT(
-                deref!(CallElemTData {
-                    use_op,
-                    reason: reason_call,
-                    prop_reason: reason_lookup,
-                    key_loc,
-                    key_t: key,
-                    method_action: action,
-                }),
-            ),
-        ) => {
-            let action = ElemAction::CallElem(reason_call.dupe(), action.clone());
-            elem(
-                cx,
-                env,
-                trace,
-                use_op,
-                reason_lookup,
-                Some(key_loc),
-                key,
-                l,
-                &action,
-            )?;
+            collector.add(l.dupe());
         }
         // An element access takes the concrete key from here on: the rules above are the rules
         // that also applied to the key, and `elem` dispatches on the object.
@@ -9464,40 +9735,6 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(_, deref!(EnumObjectT { enum_info, .. })),
-            GetElemT(
-                deref!(GetElemTData {
-                    key_loc,
-                    key_t,
-                    tout,
-                    ..
-                }),
-            ),
-        ) => {
-            let member_loc = key_loc.as_ref().unwrap_or_else(|| loc_of_t(key_t)).dupe();
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidMemberAccess(Box::new(
-                    EnumInvalidMemberAccessData {
-                        member: EnumMemberAccess::Computed(
-                            flow_js_utils::type_reference_at_loc_for_error(
-                                key_t,
-                                member_loc.dupe(),
-                            ),
-                        ),
-                        member_loc: member_loc.dupe(),
-                        enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
-                            name: enum_info.enum_name().map(Dupe::dupe),
-                        },
-                    },
-                ))),
-            )?;
-            let any = any_t::error(Reason::new(None, member_loc));
-            tout.add(any);
-        }
-        (
-            DefT(_, deref!(EnumObjectT { enum_info, .. })),
             SetPropT(_, op_reason, _, _, _, _, tout),
         ) => {
             flow_js_utils::add_output_with_env(
@@ -9516,29 +9753,6 @@ fn __flow_impl<'cx>(
             if let Some(tout) = tout {
                 tout.add(any_t::error(op_reason.dupe()));
             }
-        }
-        (
-            DefT(_, deref!(EnumObjectT { enum_info, .. })),
-            SetElemT(
-                deref!(SetElemTData {
-                    reason: op_reason,
-                    ..
-                }),
-            ),
-        ) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EEnumError(EnumErrorKind::EnumModification(Box::new(
-                    EnumModificationData {
-                        loc: op_reason.loc().dupe(),
-                        enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
-                            name: enum_info.enum_name().map(Dupe::dupe),
-                        },
-                    },
-                ))),
-            )?;
         }
         (
             DefT(_, deref!(EnumValueT(enum_info))),
@@ -10818,6 +11032,9 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForSuperCheck(_)
                         | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeForHasOwnProp(_)
+                        | ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForSetElem(_)
+                        | ConcretizationKind::ConcretizeForCallElem
                         | ConcretizationKind::ConcretizeForExtends
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,

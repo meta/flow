@@ -27,3 +27,10 @@ var d: D = c; // ok
 // dict type mismatch
 type E = { [key: string]: string };
 var e: E = c; // error
+
+// A member that an element cannot be read from adds nothing to the element
+class Num { a: number }
+class Str { b: string }
+class Bool { a: boolean }
+declare const firstFails: (Num | Str) & Bool;
+firstFails['a'] as boolean; // ok

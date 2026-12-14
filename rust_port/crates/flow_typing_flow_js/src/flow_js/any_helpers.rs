@@ -38,10 +38,8 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         )
         | UseTInner::ConcretizeTypeAppsT(..) => true,
         UseTInner::CallT(..)
-        | UseTInner::CallElemT(..)
         | UseTInner::ConstructorT(..)
         | UseTInner::ConditionalT(..)
-        | UseTInner::GetElemT(..)
         | UseTInner::GetPrivatePropT(..)
         | UseTInner::GetPropT(..)
         | UseTInner::ConcretizeT(..)
@@ -52,7 +50,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::PrivateMethodT(..)
         | UseTInner::ReposLowerT { .. }
         | UseTInner::ReposUseT(..)
-        | UseTInner::SetElemT(..)
         | UseTInner::SetPropT(..)
         | UseTInner::SpecializeT(..)
         | UseTInner::TestPropT(..) => false,

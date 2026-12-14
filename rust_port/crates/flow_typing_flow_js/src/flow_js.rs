@@ -73,6 +73,7 @@ use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallArg;
 use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CanonicalRendersForm;
+use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::ClassBinding;
 use flow_typing_type::type_::ConcretizationKind;
 use flow_typing_type::type_::ConstructorTData;
@@ -915,6 +916,41 @@ impl FlowJs {
         tout: &type_collector::TypeCollector,
     ) -> Result<(), FlowJsException> {
         multi_arg_helpers::arr_rest(cx, env, trace, use_op, reason, index, literal, t, tout)
+    }
+
+    pub fn elem_access_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        use_op: &UseOp,
+        reason: &Reason,
+        key_loc: Option<&ALoc>,
+        key: &Type,
+        obj: &Type,
+        action: &ElemAction<Cx>,
+    ) -> Result<(), FlowJsException> {
+        dispatch::elem_access(cx, env, trace, use_op, reason, key_loc, key, obj, action)
+    }
+
+    /// Flows `l` into the use of `upper`, or accesses its element.
+    pub(crate) fn flow_chain_upper_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        l: &Type,
+        upper: &ChainUpper<Cx>,
+    ) -> Result<(), FlowJsException> {
+        match upper {
+            ChainUpper::Use(u) => Self::flow_with_env(cx, env, l, u),
+            ChainUpper::Elem {
+                use_op,
+                reason,
+                key_loc,
+                key,
+                action,
+            } => {
+                dispatch::elem_access(cx, env, None, use_op, reason, Some(key_loc), key, l, action)
+            }
+        }
     }
 
     pub(super) fn multiflow_subtype_with_env<'cx>(
@@ -2144,6 +2180,21 @@ pub fn flow_non_speculating<'cx>(
     (l, u): (&Type, &UseT<Cx>),
 ) -> Result<(), JobError> {
     match flow_with_env(cx, &FlowJsEnv::entry(), (l, u)) {
+        Ok(()) => Ok(()),
+        Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
+        Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
+        Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
+        Err(err) => panic!("Non speculating: {:?}", err),
+    }
+}
+
+/// As `flow_non_speculating`, for what an operation that can be part of an optional chain does
+/// with its object.
+pub fn flow_chain_upper_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    (l, upper): (&Type, &ChainUpper<Cx>),
+) -> Result<(), JobError> {
+    match FlowJs::flow_chain_upper_with_env(cx, &FlowJsEnv::entry(), l, upper) {
         Ok(()) => Ok(()),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
         Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),

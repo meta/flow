@@ -195,7 +195,6 @@ use flow_typing_errors::intermediate_error_types::ValueAsTypeReference;
 use flow_typing_type::type_;
 use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::CallArgInner;
-use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::ConditionalTData;
@@ -207,7 +206,6 @@ use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::LookupTData;
@@ -222,7 +220,6 @@ use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::Selector;
-use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::ThisInstanceTData;
@@ -1313,7 +1310,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 format!("UseT ({}, {})", string_of_use_op(use_op), extra)
             }
         },
-        UseTInner::CallElemT(deref!(CallElemTData { .. })) => p(cx, use_t, true, ""),
         UseTInner::CallT(
             deref!(CallTData {
                 use_op,
@@ -1370,22 +1366,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 kid(tvars, extends_t),
                 kid(tvars, true_t),
                 kid(tvars, false_t),
-            );
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::GetElemT(
-            deref!(GetElemTData {
-                from_annot,
-                access_iterables,
-                key_t,
-                ..
-            }),
-        ) => {
-            let extra = format!(
-                "{}, from_annot={}, access_iterables={}",
-                kid(tvars, key_t),
-                from_annot,
-                access_iterables
             );
             p(cx, use_t, true, &extra)
         }
@@ -1468,16 +1448,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         ) => {
             let inner = UseT::new(UseTInner::UseT(use_op.clone(), arg.clone()));
             let extra = format!("use_desc={}, {}", use_desc, use_kid(tvars, &inner));
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::SetElemT(
-            deref!(SetElemTData {
-                key_t: ix,
-                tin: etype,
-                ..
-            }),
-        ) => {
-            let extra = format!("{}, {}", kid(tvars, ix), kid(tvars, etype));
             p(cx, use_t, true, &extra)
         }
         UseTInner::SetPropT(use_op, _, prop, _, _, ptype, _) => {

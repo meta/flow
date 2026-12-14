@@ -57,7 +57,6 @@ use flow_typing_errors::intermediate_error_types::TypeGuardReferenceKind;
 use flow_typing_errors::intermediate_error_types::ValueAsTypeReference;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::ArrLiteral;
-use flow_typing_type::type_::CallElemTData;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::ClassExtendsCheckData;
@@ -70,7 +69,6 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::EvalMappedTypeData;
 use flow_typing_type::type_::ExportKind;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
@@ -83,7 +81,6 @@ use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::QualifiedMeaning;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::SetElemTData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
@@ -1789,8 +1786,13 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
             }),
         )
         | UseTInner::ObjRestT(..)
-        | UseTInner::SetElemT(..)
-        | UseTInner::GetElemT(..)
+        | UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForSetElem(_)
+                    | ConcretizationKind::ConcretizeForGetElem(_),
+                ..
+            }),
+        )
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForSuperCheck(_),
@@ -2167,20 +2169,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
             }
         },
         UseTInner::CallT(..) => UpperKind::IncompatibleCallT,
-        UseTInner::GetElemT(deref!(GetElemTData { key_loc, key_t, .. })) => {
-            UpperKind::IncompatibleGetElemT(
-                key_loc
-                    .as_ref()
-                    .unwrap_or_else(|| type_util::loc_of_t(key_t))
-                    .dupe(),
-            )
-        }
-        UseTInner::SetElemT(deref!(SetElemTData { key_loc, .. })) => {
-            UpperKind::IncompatibleSetElemT(key_loc.dupe())
-        }
-        UseTInner::CallElemT(deref!(CallElemTData { key_loc, .. })) => {
-            UpperKind::IncompatibleCallElemT(key_loc.dupe())
-        }
         UseTInner::ObjRestT(..) => UpperKind::IncompatibleObjRestT,
         UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
             if matches!(
@@ -2213,9 +2201,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
         UseTInner::GetPrivatePropT(data) => data.reason.loc().dupe(),
         UseTInner::TestPropT(data) => data.reason.loc().dupe(),
-        UseTInner::SetElemT(data) => data.reason.loc().dupe(),
-        UseTInner::GetElemT(data) => data.reason.loc().dupe(),
-        UseTInner::CallElemT(data) => data.reason.loc().dupe(),
         UseTInner::ReposLowerT { reason, .. } => reason.loc().dupe(),
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),
         UseTInner::ConstructorT(data) => data.reason.loc().dupe(),

@@ -14,3 +14,5 @@ Object.assign({}, growing);
 type SelfKey<X> = Id<SelfKey<X>> & 'a';
 declare const selfKey: SelfKey<string>;
 self[selfKey];
+self['a'] = 1;
+growing['toString']();
