@@ -9726,7 +9726,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             (_, Some(name), JsxMode::JsxPragma(_, _)) => {
                 self.any_identifier(loc, &name);
             }
-            (ReactRuntime::Classic, None, JsxMode::JsxPragma(_, ref ast)) => {
+            (_, None, JsxMode::JsxPragma(_, ref ast)) => {
                 self.expression(ast)?;
             }
             _ => {}
@@ -13774,7 +13774,7 @@ impl<'a, Cx: Context> DeadCodeMarker<'a, Cx> {
             (_, Some(name), JsxMode::JsxPragma(_, _)) => {
                 self.any_identifier(loc, name.dupe());
             }
-            (ReactRuntime::Classic, None, JsxMode::JsxPragma(_, ref ast)) => {
+            (_, None, JsxMode::JsxPragma(_, ref ast)) => {
                 let Ok(()) = AstVisitor::expression(self, ast);
             }
             _ => {}

@@ -1,3 +1,11 @@
+Error -------------------------------------------------------------------- automatic-invalid-set-jsx-member-dead.js:11:3
+
+Unreachable code. [unreachable-code]
+
+   11|   <hello />;
+         ^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------------------- duplicate.js:4:4
 
 Unexpected `@jsxRuntime` declaration. Only one per file is allowed. [duplicate-jsx-runtime-decl]
@@ -15,4 +23,4 @@ Invalid `@jsxRuntime` declaration. The only supported values are `classic` and `
 
 
 
-Found 2 errors
+Found 3 errors

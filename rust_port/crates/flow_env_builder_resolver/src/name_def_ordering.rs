@@ -503,7 +503,7 @@ where
                     self.add(loc.dupe(), t);
                 }
             }
-            (ReactRuntime::Classic, JsxMode::JsxPragma(_, ref expr)) => {
+            (_, JsxMode::JsxPragma(_, ref expr)) => {
                 let Ok(()) = self.expression(expr);
             }
             _ => {}
