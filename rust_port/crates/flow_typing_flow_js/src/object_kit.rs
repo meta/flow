@@ -643,7 +643,7 @@ fn mapped_type_of_remapped_keys<'cx>(
         )?;
         if !dest_names.is_empty() {
             let field = Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(key_loc),
                 type_: val_t.dupe(),
                 polarity,
@@ -1407,8 +1407,9 @@ pub(super) fn run_with_env<'cx>(
                     } = defaults_slice;
                     let defaults_dicts = obj_type::get_dicts(&defaults_flags.obj_kind);
                     //  Merge our props and default props.
-                    let mut merged_props = defaults_props
-                        .ident_map(|prop| property::with_polarity(prop, prop_polarity));
+                    let mut merged_props = defaults_props.ident_map(|prop| {
+                        property::with_polarity(&property::without_value_loc(prop), prop_polarity)
+                    });
                     let mut merge_key = |key: &Name| -> Result<(), FlowJsException> {
                         let p1 = config_prop(key);
                         let p2 = slice_utils::get_prop(
@@ -1420,7 +1421,10 @@ pub(super) fn run_with_env<'cx>(
                         let result = match (p1.as_deref(), p2.as_deref()) {
                             (None, None) => None,
                             (Some(p), None) => Some(property::with_polarity(p, prop_polarity)),
-                            (None, Some(p)) => Some(property::with_polarity(p, prop_polarity)),
+                            (None, Some(p)) => Some(property::with_polarity(
+                                &property::without_value_loc(p),
+                                prop_polarity,
+                            )),
                             // If a property is defined in both objects, and the first property's
                             // type includes void then we want to replace every occurrence of void
                             // with the second property's type. This is consistent with the behavior
@@ -1464,13 +1468,21 @@ pub(super) fn run_with_env<'cx>(
                                 } else {
                                     prop_polarity
                                 };
-                                Some(slice_utils::mk_slice_prop(
-                                    l,
-                                    t,
-                                    merged_polarity,
-                                    is_method,
-                                    false,
-                                ))
+                                Some(if is_method {
+                                    slice_utils::mk_slice_prop(l, t, merged_polarity, true, false)
+                                } else {
+                                    let extra_locs = match p1_prop.deref() {
+                                        PropertyInner::Field(fd) => fd.value_loc_extra(),
+                                        _ => None,
+                                    };
+                                    Property::new(PropertyInner::Field(FieldData {
+                                        extra_locs,
+                                        key_loc: l,
+                                        type_: t,
+                                        polarity: merged_polarity,
+                                        optional: false,
+                                    }))
+                                })
                             }
                         };
                         if let Some(prop) = result {

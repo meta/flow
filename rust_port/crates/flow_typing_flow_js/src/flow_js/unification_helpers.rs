@@ -1050,7 +1050,7 @@ pub(super) fn unify_prop_with_dicts<'cx>(
                 ),
             )?;
             let p2 = Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: None,
                 type_: dict_t.value.dupe(),
                 polarity: dict_t.dict_polarity,

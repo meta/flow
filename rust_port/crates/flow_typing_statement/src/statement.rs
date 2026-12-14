@@ -276,7 +276,7 @@ pub mod object_expression_acc {
         OptionalNamed {
             key_loc: ALoc,
             names: BTreeSet<Name>,
-            value: Type,
+            value: (ALoc, Type),
             polarity: Polarity,
         },
         IgnoredInvalidNonLiteralKey,
@@ -400,7 +400,7 @@ pub mod object_expression_acc {
                 ComputedProp::OptionalNamed {
                     key_loc,
                     names,
-                    value,
+                    value: (value_loc, value),
                     polarity,
                 } => {
                     let accessors: Vec<&Property> = names
@@ -448,17 +448,24 @@ pub mod object_expression_acc {
                                     self.computed_props.as_slice(),
                                 )
                                 .map(|p| slice_utils::type_optionality(&p).0);
-                                slice_utils::mk_slice_prop(
-                                    Some(key_loc.dupe()),
-                                    union_of_ts(
+                                type_::Property::new(type_::PropertyInner::Field(FieldData {
+                                    extra_locs: if dict_t.is_none() {
+                                        type_::FieldExtraLocs::of_value_loc(
+                                            &key_loc,
+                                            value_loc.dupe(),
+                                        )
+                                    } else {
+                                        None
+                                    },
+                                    key_loc: Some(key_loc.dupe()),
+                                    type_: union_of_ts(
                                         reason.dupe(),
                                         dict_t.into_iter().chain([value.dupe()]).collect(),
                                         None,
                                     ),
                                     polarity,
-                                    false,
-                                    true,
-                                )
+                                    optional: true,
+                                }))
                             }
                         };
                         obj_pmap.insert(name, prop);
@@ -5859,7 +5866,7 @@ fn object_prop<'a>(
                                 cx,
                                 v,
                             )?;
-                            let (_, value_t) = value.loc();
+                            let (value_loc, value_t) = value.loc();
                             let jsdoc_types = cx.jsdoc_types();
                             let t = if let Property::NormalProperty(normal_prop) = prop
                                 && let Some(annot) = jsdoc_types.object_property(normal_prop.loc())
@@ -5879,11 +5886,16 @@ fn object_prop<'a>(
                                 as_const || frozen == FrozenKind::FrozenProp,
                             );
                             let t_clone = t;
+                            let extra_locs = if *shorthand {
+                                None
+                            } else {
+                                type_::FieldExtraLocs::of_value_loc(&loc, value_loc.dupe())
+                            };
                             let acc = acc.add_prop(|pmap| {
                                 pmap.insert(
                                     Name::new(name.dupe()),
                                     type_::Property::new(type_::PropertyInner::Field(FieldData {
-                                        preferred_def_locs: None,
+                                        extra_locs,
                                         key_loc: Some(loc.dupe()),
                                         type_: t_clone,
                                         polarity,
@@ -6304,9 +6316,9 @@ fn create_computed_prop<'a>(
         }
     };
     let polarity = Polarity::object_literal_polarity(as_const || frozen);
-    let mk_named = |name: Name, value_t: Type| {
+    let mk_named = |name: Name, value_loc: ALoc, value_t: Type| {
         let prop = Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: None,
+            extra_locs: type_::FieldExtraLocs::of_value_loc(&key_loc, value_loc),
             key_loc: Some(key_loc.dupe()),
             type_: value_t,
             polarity,
@@ -6319,7 +6331,7 @@ fn create_computed_prop<'a>(
         1 => {
             let key = concretized_keys.into_iter().next().expect("length is 1");
             match single_key(cx, key) {
-                SingleKey::Named(name) => mk_named(name, value.1),
+                SingleKey::Named(name) => mk_named(name, value.0, value.1),
                 SingleKey::NonLiteral(key) => object_expression_acc::ComputedProp::NonLiteralKey {
                     key_loc,
                     key,
@@ -6363,12 +6375,12 @@ fn create_computed_prop<'a>(
                 Ok(Some(names)) => {
                     if names.len() == 1 {
                         let name = names.into_iter().next().expect("non-empty set");
-                        mk_named(name, value.1)
+                        mk_named(name, value.0, value.1)
                     } else {
                         object_expression_acc::ComputedProp::OptionalNamed {
                             key_loc,
                             names,
-                            value: value.1,
+                            value,
                             polarity,
                         }
                     }
@@ -13638,7 +13650,7 @@ fn jsx_fragment<'a>(
                 let props_map = properties::PropertiesMap::from_btree_map(BTreeMap::from([(
                     Name::new(FlowSmolStr::from("children")),
                     type_::Property::new(type_::PropertyInner::Field(FieldData {
-                        preferred_def_locs: None,
+                        extra_locs: None,
                         key_loc: Some(children_key_loc),
                         type_: fragment_children_prop,
                         polarity: Polarity::Neutral,
@@ -14179,7 +14191,11 @@ pub fn jsx_mk_props<'a>(
                                attr_loc: ALoc,
                                value: &Option<ast::jsx::attribute::Value<ALoc, ALoc>>|
      -> Result<
-        (Type, Option<ast::jsx::attribute::Value<ALoc, (ALoc, Type)>>),
+        (
+            Type,
+            Option<ALoc>,
+            Option<ast::jsx::attribute::Value<ALoc, (ALoc, Type)>>,
+        ),
         CheckExprError,
     > {
         match value {
@@ -14195,6 +14211,7 @@ pub fn jsx_mk_props<'a>(
                 let t = string_literal_inner(cx, &syntactic_flags, loc.dupe(), lit)?;
                 Ok((
                     t.dupe(),
+                    Some(loc.dupe()),
                     Some(ast::jsx::attribute::Value::StringLiteral((
                         (loc.dupe(), t),
                         lit.clone(),
@@ -14209,10 +14226,12 @@ pub fn jsx_mk_props<'a>(
                 let ec_comments = ec.comments.dupe();
                 let typed_e =
                     check_expression(Some(Rc::new(flow_lazy::Lazy::new_forced(true))), cx, expr)?;
-                let (_, t) = typed_e.loc();
+                let (expr_loc, t) = typed_e.loc();
+                let expr_loc = expr_loc.dupe();
                 let t = t.dupe();
                 Ok((
                     t.dupe(),
+                    Some(expr_loc),
                     Some(ast::jsx::attribute::Value::ExpressionContainer((
                         (ec_loc.dupe(), t),
                         ast::jsx::ExpressionContainer {
@@ -14229,6 +14248,7 @@ pub fn jsx_mk_props<'a>(
                 let t = empty_t::at(attr_loc.dupe());
                 Ok((
                     t,
+                    None,
                     Some({
                         let Ok(v) = polymorphic_ast_mapper::jsx_attribute_value(
                             &mut typed_ast_utils::UncheckedMapper,
@@ -14250,6 +14270,7 @@ pub fn jsx_mk_props<'a>(
                         }),
                     )),
                     None,
+                    None,
                 ))
             }
         }
@@ -14268,7 +14289,7 @@ pub fn jsx_mk_props<'a>(
          acomments: Option<ast::Syntax<ALoc, ()>>,
          value: &Option<ast::jsx::attribute::Value<ALoc, ALoc>>|
          -> Result<(Type, ast::jsx::OpeningAttribute<ALoc, (ALoc, Type)>), CheckExprError> {
-            let (atype, value) = jsx_attr_value_type(cx, attr_loc.dupe(), value)?;
+            let (atype, _, value) = jsx_attr_value_type(cx, attr_loc.dupe(), value)?;
             // Look up stylex from the environment
             let stylex_t = type_env::var_ref(
                 Some(type_env::LookupMode::ForValue),
@@ -14424,7 +14445,8 @@ pub fn jsx_mk_props<'a>(
                         (id.loc.dupe(), id.name.dupe(), id.comments.dupe());
                     let attr_loc = attr.loc.dupe();
                     let value = &attr.value;
-                    let (atype, typed_value) = jsx_attr_value_type(cx, attr_loc.dupe(), value)?;
+                    let (atype, value_loc, typed_value) =
+                        jsx_attr_value_type(cx, attr_loc.dupe(), value)?;
                     let acc = if type_inference_hooks_js::dispatch_jsx_hook(&aname, id_loc.dupe()) {
                         // don't add `aname` to the prop map because it is the autocomplete token
                         acc
@@ -14432,11 +14454,14 @@ pub fn jsx_mk_props<'a>(
                         let atype_clone = atype.dupe();
                         let id_loc_clone = id_loc.dupe();
                         let aname_clone = aname.dupe();
+                        let extra_locs = value_loc.and_then(|vloc| {
+                            type_::FieldExtraLocs::of_value_loc(&id_loc_clone, vloc)
+                        });
                         acc.add_prop(|pmap| {
                             pmap.insert(
                                 Name::new(aname_clone),
                                 type_::Property::new(type_::PropertyInner::Field(FieldData {
-                                    preferred_def_locs: None,
+                                    extra_locs,
                                     key_loc: Some(id_loc_clone),
                                     type_: atype_clone,
                                     polarity: Polarity::Neutral,
@@ -14501,7 +14526,7 @@ pub fn jsx_mk_props<'a>(
                     pmap.insert(
                         Name::new(FlowSmolStr::from("children")),
                         type_::Property::new(type_::PropertyInner::Field(FieldData {
-                            preferred_def_locs: None,
+                            extra_locs: None,
                             key_loc: Some(children_key_loc),
                             type_: children_prop,
                             polarity: Polarity::Neutral,
@@ -17073,7 +17098,7 @@ pub fn mk_class_sig<'a>(
                                                 Name::new(name.dupe()),
                                                 type_::Property::new(type_::PropertyInner::Field(
                                                     FieldData {
-                                                        preferred_def_locs: None,
+                                                        extra_locs: None,
                                                         key_loc: Some(id_loc.dupe()),
                                                         type_: field_t,
                                                         polarity: Polarity::Positive,
@@ -19952,7 +19977,7 @@ pub fn mk_record_sig<'a>(
                                             Name::new(name),
                                             type_::Property::new(type_::PropertyInner::Field(
                                                 FieldData {
-                                                    preferred_def_locs: None,
+                                                    extra_locs: None,
                                                     key_loc: Some(key_loc),
                                                     type_: annot_t,
                                                     polarity: Polarity::Positive,
@@ -21899,7 +21924,7 @@ pub fn mk_func_sig<'a>(
                     ),
                 );
                 let field = type_::Property::new(type_::PropertyInner::Field(FieldData {
-                    preferred_def_locs: None,
+                    extra_locs: None,
                     key_loc: Some(env_key.loc.dupe()),
                     type_: expr_t,
                     polarity: Polarity::Neutral,

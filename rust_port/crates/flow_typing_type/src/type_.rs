@@ -6367,14 +6367,64 @@ impl Property {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FieldExtraLocs {
+    PreferredDefLocs(Vec1<ALoc>),
+    ValueLoc(ALoc),
+}
+
+impl FieldExtraLocs {
+    pub fn of_preferred_def_locs(locs: Option<Vec1<ALoc>>) -> Option<Rc<Self>> {
+        locs.map(|locs| Rc::new(Self::PreferredDefLocs(locs)))
+    }
+
+    pub fn of_value_loc(key_loc: &ALoc, value_loc: ALoc) -> Option<Rc<Self>> {
+        if key_loc == &value_loc {
+            None
+        } else {
+            Some(Rc::new(Self::ValueLoc(value_loc)))
+        }
+    }
+}
+
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FieldData {
-    pub preferred_def_locs: Option<Rc<Vec1<ALoc>>>,
+    pub extra_locs: Option<Rc<FieldExtraLocs>>,
     pub key_loc: Option<ALoc>,
     /// The declared type. An optional field may be missing, and holds `undefined` then.
     pub type_: Type,
     pub polarity: Polarity,
     pub optional: bool,
+}
+
+impl FieldData {
+    pub fn preferred_def_locs(&self) -> Option<&Vec1<ALoc>> {
+        match self.extra_locs.as_deref() {
+            Some(FieldExtraLocs::PreferredDefLocs(locs)) => Some(locs),
+            _ => None,
+        }
+    }
+
+    pub fn value_loc(&self) -> Option<&ALoc> {
+        match self.extra_locs.as_deref() {
+            Some(FieldExtraLocs::ValueLoc(loc)) => Some(loc),
+            _ => None,
+        }
+    }
+
+    pub fn preferred_def_locs_extra(&self) -> Option<Rc<FieldExtraLocs>> {
+        match self.extra_locs.as_deref() {
+            Some(FieldExtraLocs::PreferredDefLocs(_)) => self.extra_locs.dupe(),
+            _ => None,
+        }
+    }
+
+    pub fn value_loc_extra(&self) -> Option<Rc<FieldExtraLocs>> {
+        match self.extra_locs.as_deref() {
+            Some(FieldExtraLocs::ValueLoc(_)) => self.extra_locs.dupe(),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -7512,6 +7562,26 @@ pub mod property {
         }
     }
 
+    pub fn read_value_loc_or_key_loc(p: &Property) -> Option<ALoc> {
+        use dupe::OptionDupedExt;
+        match p.deref() {
+            PropertyInner::Field(f) => f.value_loc().or(f.key_loc.as_ref()).duped(),
+            _ => read_loc(p),
+        }
+    }
+
+    pub fn without_value_loc(p: &Property) -> Property {
+        match p.deref() {
+            PropertyInner::Field(fd) if fd.value_loc().is_some() => {
+                Property::new(PropertyInner::Field(FieldData {
+                    extra_locs: None,
+                    ..fd.dupe()
+                }))
+            }
+            _ => p.dupe(),
+        }
+    }
+
     pub fn write_loc(p: &Property) -> Option<ALoc> {
         match p.deref() {
             PropertyInner::Field(f) => f.key_loc.dupe(),
@@ -7548,10 +7618,10 @@ pub mod property {
 
     pub fn def_locs(p: &Property) -> Option<Vec1<ALoc>> {
         match p.deref() {
-            PropertyInner::Field(f) if f.preferred_def_locs.is_some() => {
-                f.preferred_def_locs.as_deref().cloned()
-            }
-            PropertyInner::Field(f) => f.key_loc.as_ref().map(|loc| Vec1::new(loc.dupe())),
+            PropertyInner::Field(f) => f
+                .preferred_def_locs()
+                .cloned()
+                .or_else(|| f.key_loc.as_ref().map(|loc| Vec1::new(loc.dupe()))),
             PropertyInner::Get { key_loc, .. }
             | PropertyInner::Set { key_loc, .. }
             | PropertyInner::Method { key_loc, .. } => {
@@ -7609,7 +7679,7 @@ pub mod property {
                     p.dupe()
                 } else {
                     Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.dupe(),
+                        extra_locs: fd.extra_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity: fd.polarity,
@@ -7685,7 +7755,7 @@ pub mod property {
                     Cow::Borrowed(p)
                 } else {
                     Cow::Owned(Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.dupe(),
+                        extra_locs: fd.extra_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity: fd.polarity,
@@ -7850,7 +7920,7 @@ pub mod property {
                     p.dupe()
                 } else {
                     Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.dupe(),
+                        extra_locs: fd.extra_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity,
@@ -8149,7 +8219,7 @@ pub mod properties {
                     property::read_slot_of_property_type(&property::property_type(prop))
                 {
                     let preferred_def_locs = match prop.deref() {
-                        PropertyInner::Field(fd) => fd.preferred_def_locs.as_deref().cloned(),
+                        PropertyInner::Field(fd) => fd.preferred_def_locs().cloned(),
                         _ => None,
                     };
 
@@ -14440,6 +14510,77 @@ mod tests {
         assert_eq!(size_of::<super::LookupAction>(), 16);
         assert_eq!(size_of::<super::FieldData>(), 56);
         assert_eq!(size_of::<super::PropertyInner>(), 56);
+        assert_eq!(size_of::<super::Property>(), 56);
+        assert_eq!(size_of::<Option<std::rc::Rc<super::FieldExtraLocs>>>(), 8);
         assert_eq!(size_of::<super::FlowSet<()>>(), 72);
+    }
+
+    #[test]
+    fn field_value_loc_preserves_key_loc_for_ide_queries() {
+        use dupe::Dupe;
+        use flow_aloc::ALoc;
+        use flow_parser::loc::Loc;
+        use flow_parser::loc::Position;
+
+        let key_loc = ALoc::of_loc(Loc {
+            source: None,
+            start: Position { line: 2, column: 2 },
+            end: Position { line: 2, column: 6 },
+        });
+        let value_loc = ALoc::of_loc(Loc {
+            source: None,
+            start: Position { line: 4, column: 4 },
+            end: Position {
+                line: 4,
+                column: 11,
+            },
+        });
+
+        assert!(super::FieldExtraLocs::of_value_loc(&key_loc, key_loc.dupe()).is_none());
+
+        let prop = super::Property::new(super::PropertyInner::Field(super::FieldData {
+            extra_locs: super::FieldExtraLocs::of_value_loc(&key_loc, value_loc.dupe()),
+            key_loc: Some(key_loc.dupe()),
+            type_: super::any_t::error(flow_common::reason::locationless_reason(None)),
+            polarity: flow_common::polarity::Polarity::Neutral,
+            optional: false,
+        }));
+
+        assert_eq!(super::property::read_loc(&prop), Some(key_loc.dupe()));
+        assert_eq!(super::property::first_loc(&prop), Some(key_loc.dupe()));
+        assert_eq!(
+            super::property::def_locs(&prop),
+            Some(vec1::Vec1::new(key_loc.dupe()))
+        );
+        assert_eq!(
+            super::property::read_value_loc_or_key_loc(&prop),
+            Some(value_loc)
+        );
+
+        let stripped = super::property::without_value_loc(&prop);
+        assert_eq!(
+            super::property::read_value_loc_or_key_loc(&stripped),
+            Some(key_loc.dupe())
+        );
+
+        let def_loc = ALoc::of_loc(Loc {
+            source: None,
+            start: Position { line: 1, column: 0 },
+            end: Position { line: 1, column: 4 },
+        });
+        let export_prop = super::Property::new(super::PropertyInner::Field(super::FieldData {
+            extra_locs: super::FieldExtraLocs::of_preferred_def_locs(Some(vec1::Vec1::new(
+                def_loc.dupe(),
+            ))),
+            key_loc: Some(key_loc),
+            type_: super::any_t::error(flow_common::reason::locationless_reason(None)),
+            polarity: flow_common::polarity::Polarity::Positive,
+            optional: false,
+        }));
+        let export_stripped = super::property::without_value_loc(&export_prop);
+        assert_eq!(
+            super::property::def_locs(&export_stripped),
+            Some(vec1::Vec1::new(def_loc))
+        );
     }
 }

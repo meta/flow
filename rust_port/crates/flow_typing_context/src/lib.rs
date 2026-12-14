@@ -4056,7 +4056,7 @@ mod tests {
             src_pmap.insert(
                 prop_name.dupe(),
                 type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                    preferred_def_locs: None,
+                    extra_locs: None,
                     key_loc: None,
                     type_: type_::any_t::error(locationless_reason(None)),
                     polarity: flow_common::polarity::Polarity::Neutral,

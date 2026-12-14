@@ -2183,7 +2183,7 @@ pub fn prop_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
                 prop
             } else {
                 Property::new(PropertyInner::Field(FieldData {
-                    preferred_def_locs: fd.preferred_def_locs.dupe(),
+                    extra_locs: fd.extra_locs.dupe(),
                     key_loc: fd.key_loc.clone(),
                     type_: type_prime,
                     polarity: fd.polarity,

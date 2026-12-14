@@ -1096,7 +1096,7 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 (Some(t), _) | (_, Some(t)) => Some((
                     k.clone(),
                     type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                        preferred_def_locs: None,
+                        extra_locs: None,
                         key_loc: first_loc(p),
                         type_: t,
                         polarity: Polarity::Neutral,

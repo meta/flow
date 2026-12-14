@@ -5132,7 +5132,7 @@ fn convert_object<'a>(
                                 pmap.insert(
                                     prop_name,
                                     type_::Property::new(type_::PropertyInner::Field(FieldData {
-                                        preferred_def_locs: None,
+                                        extra_locs: None,
                                         key_loc: Some(key_loc_clone),
                                         type_: t_clone,
                                         polarity: pol,
@@ -5282,7 +5282,7 @@ fn convert_object<'a>(
                                             name,
                                             type_::Property::new(type_::PropertyInner::Field(
                                                 FieldData {
-                                                    preferred_def_locs: None,
+                                                    extra_locs: None,
                                                     key_loc: Some(id_loc_clone),
                                                     type_: t_clone,
                                                     polarity: pol,
@@ -5665,7 +5665,7 @@ fn convert_object<'a>(
                             pmap.insert(
                                 name,
                                 type_::Property::new(type_::PropertyInner::Field(FieldData {
-                                    preferred_def_locs: None,
+                                    extra_locs: None,
                                     key_loc: Some(key_loc),
                                     type_: value_t,
                                     polarity: dict_polarity,

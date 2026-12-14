@@ -3980,7 +3980,7 @@ pub fn obj_key_mirror<'cx>(
                 new_props.insert(
                     name.dupe(),
                     Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.dupe(),
+                        extra_locs: fd.preferred_def_locs_extra(),
                         key_loc: fd.key_loc.dupe(),
                         type_: new_type,
                         polarity: fd.polarity,
@@ -4041,7 +4041,9 @@ pub fn namespace_type_with_values_type<'cx>(
     let mk_prop = |symbol: &flow_typing_type::type_::NamedSymbol| -> Property {
         let (type_, optional) = (symbol.type_.dupe(), symbol.optional);
         Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: symbol.preferred_def_locs.clone().map(std::rc::Rc::new),
+            extra_locs: flow_typing_type::type_::FieldExtraLocs::of_preferred_def_locs(
+                symbol.preferred_def_locs.clone(),
+            ),
             key_loc: symbol.name_loc.dupe(),
             type_,
             polarity: Polarity::Positive,
@@ -4081,7 +4083,9 @@ pub fn namespace_type<'cx>(
     let mk_prop = |symbol: &flow_typing_type::type_::NamedSymbol| -> Property {
         let (type_, optional) = (symbol.type_.dupe(), symbol.optional);
         Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: symbol.preferred_def_locs.clone().map(std::rc::Rc::new),
+            extra_locs: flow_typing_type::type_::FieldExtraLocs::of_preferred_def_locs(
+                symbol.preferred_def_locs.clone(),
+            ),
             key_loc: symbol.name_loc.dupe(),
             type_,
             polarity: Polarity::Positive,
@@ -5824,7 +5828,10 @@ pub mod cjs_require_t_kit {
                     let named_symbol_to_field = |ns: &NamedSymbol| -> PropertyInner {
                         let (type_, optional) = (ns.type_.dupe(), ns.optional);
                         PropertyInner::Field(FieldData {
-                            preferred_def_locs: ns.preferred_def_locs.clone().map(std::rc::Rc::new),
+                            extra_locs:
+                                flow_typing_type::type_::FieldExtraLocs::of_preferred_def_locs(
+                                    ns.preferred_def_locs.clone(),
+                                ),
                             key_loc: ns.name_loc.dupe(),
                             type_,
                             polarity: Polarity::Positive,
@@ -6002,7 +6009,9 @@ pub mod import_module_ns_t_kit {
                 None => (ns.type_.dupe(), ns.optional),
             };
             Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: ns.preferred_def_locs.clone().map(std::rc::Rc::new),
+                extra_locs: flow_typing_type::type_::FieldExtraLocs::of_preferred_def_locs(
+                    ns.preferred_def_locs.clone(),
+                ),
                 key_loc: ns.name_loc.dupe(),
                 type_,
                 polarity: Polarity::Positive,
@@ -6020,7 +6029,7 @@ pub mod import_module_ns_t_kit {
                         Some(l) => l.dupe(),
                     });
                     let p = Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: None,
+                        extra_locs: None,
                         key_loc,
                         type_: cjs.type_.dupe(),
                         polarity: Polarity::Positive,
@@ -9187,7 +9196,7 @@ pub mod get_prop_t_kit {
                 let write_t = write_type(cx, writable_values);
                 if read_t == write_t {
                     Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: None,
+                        extra_locs: None,
                         key_loc: None,
                         type_: read_t,
                         polarity: Polarity::Neutral,
@@ -9203,14 +9212,14 @@ pub mod get_prop_t_kit {
                 }
             }
             (true, false) => Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: None,
                 type_: union_void(union_or_any(readable_values)),
                 polarity: Polarity::Positive,
                 optional: false,
             })),
             (false, true) => Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: None,
                 type_: write_type(cx, writable_values),
                 polarity: Polarity::Negative,
@@ -9221,7 +9230,7 @@ pub mod get_prop_t_kit {
                     error_indexer_property(reason_op)
                 } else {
                     Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: None,
+                        extra_locs: None,
                         key_loc: None,
                         type_: any_t::error(reason_op.dupe()),
                         polarity: if for_write {
@@ -9259,21 +9268,21 @@ pub mod get_prop_t_kit {
         let all_values: Vec<Type> = dicts.iter().map(|d| d.value.dupe()).collect();
         match (!readable_values.is_empty(), all_readable, all_writable) {
             (true, true, true) => Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: None,
                 type_: union_void(intersect_unique_types(cx, env, reason_op, all_values)),
                 polarity: Polarity::Neutral,
                 optional: false,
             })),
             (true, _, false) => Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: None,
                 type_: union_void(intersect_unique_types(cx, env, reason_op, readable_values)),
                 polarity: Polarity::Positive,
                 optional: false,
             })),
             (false, _, true) => Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: None,
                 type_: intersect_unique_types(cx, env, reason_op, all_values),
                 polarity: Polarity::Negative,
@@ -9368,7 +9377,7 @@ pub mod get_prop_t_kit {
 
     fn error_indexer_property(reason_op: &Reason) -> Property {
         Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: None,
+            extra_locs: None,
             key_loc: None,
             type_: any_t::error(reason_op.dupe()),
             polarity: Polarity::Neutral,
@@ -9403,7 +9412,7 @@ pub mod get_prop_t_kit {
 
     fn single_dict_prop(dict: &DictType, transform_value: impl FnOnce(Type) -> Type) -> Property {
         Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: None,
+            extra_locs: None,
             key_loc: dict.entry_loc.dupe(),
             type_: transform_value(dict.value.dupe()),
             polarity: dict.dict_polarity,
@@ -11064,7 +11073,7 @@ pub fn objt_to_obj_rest<'cx>(
                         )?;
                     }
                     Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.dupe(),
+                        extra_locs: fd.preferred_def_locs_extra(),
                         key_loc: fd.key_loc.dupe(),
                         type_: fd.type_.dupe(),
                         polarity: Polarity::Neutral,

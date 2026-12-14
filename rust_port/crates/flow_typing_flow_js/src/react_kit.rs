@@ -692,7 +692,7 @@ pub fn get_config<'cx>(
                 )?;
                 // The property annotation ref?: Ref.
                 let ref_prop = Property::new(PropertyInner::Field(FieldData {
-                    preferred_def_locs: None,
+                    extra_locs: None,
                     key_loc: None,
                     type_: ref_setter,
                     polarity: Polarity::Neutral,
@@ -1068,7 +1068,7 @@ pub(super) fn run_with_env<'cx>(
             let propref = mk_named_prop(reason_key.dupe(), false, prop_name.dupe());
             let key_prop = flow_typing_type::type_::Property::new(
                 flow_typing_type::type_::PropertyInner::Field(flow_typing_type::type_::FieldData {
-                    preferred_def_locs: None,
+                    extra_locs: None,
                     key_loc: None,
                     type_: key_t.dupe(),
                     polarity: Polarity::Positive,

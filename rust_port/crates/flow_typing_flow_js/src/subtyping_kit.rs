@@ -209,7 +209,12 @@ pub(crate) fn lower_prop_loc_for_compat(
     lp_type: &PropertyType,
     up_type: &PropertyType,
 ) -> Option<ALoc> {
-    lower_prop_loc_for_compat_loc(lit, || property::read_loc(lp), lp_type, up_type)
+    lower_prop_loc_for_compat_loc(
+        lit,
+        || property::read_value_loc_or_key_loc(lp),
+        lp_type,
+        up_type,
+    )
 }
 
 pub(crate) fn lower_prop_loc_for_dict_compat(
@@ -2853,7 +2858,11 @@ fn flow_obj_to_obj<'cx>(
             match (l_props.get(name), ldicts) {
                 (Some(lp), _) => {
                     let mk_prop_use_op = || {
-                        mk_use_op_with_loc(is_inline_obj.then(|| property::read_loc(lp)).flatten())
+                        mk_use_op_with_loc(
+                            is_inline_obj
+                                .then(|| property::read_value_loc_or_key_loc(lp))
+                                .flatten(),
+                        )
                     };
                     if lit {
                         // prop from unaliased LB: check <:

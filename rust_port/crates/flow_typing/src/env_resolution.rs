@@ -679,7 +679,7 @@ fn resolve_hint<'cx>(
                                         reason::Name::new(n),
                                         type_::Property::new(type_::PropertyInner::Field(
                                             type_::FieldData {
-                                                preferred_def_locs: None,
+                                                extra_locs: None,
                                                 key_loc: Some(l),
                                                 type_: t,
                                                 polarity: flow_common::polarity::Polarity::Neutral,
@@ -1133,7 +1133,7 @@ fn resolve_function_statics<'cx>(
             let expr_t =
                 type_env::checked_find_loc_env_write(cx, env_key.def_loc_type, env_key.loc.dupe());
             let field = type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(env_key.loc.dupe()),
                 type_: expr_t,
                 polarity: namespace_member_polarity(cx, env_key),
@@ -1174,7 +1174,7 @@ fn extend_class_statics(
                 props.insert(
                     name,
                     type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                        preferred_def_locs: None,
+                        extra_locs: None,
                         key_loc: Some(key.loc.dupe()),
                         type_: t,
                         polarity: namespace_member_polarity(cx, key),
@@ -1796,19 +1796,31 @@ fn resolve_binding<'cx>(
                                 }
                             }
                             Property::NormalProperty(NormalProperty::Init {
-                                key, value, ..
+                                key,
+                                value,
+                                shorthand,
+                                ..
                             }) => {
                                 let t =
                                     mk_expression(cx, def_scope_kind, resolve_prop, reason, value)?;
+                                let value_loc = value.loc().dupe();
                                 match key {
                                     Key::Identifier(id) => {
                                         let name_loc = id.loc.dupe();
                                         let name = id.name.dupe();
+                                        let extra_locs = if *shorthand {
+                                            None
+                                        } else {
+                                            type_::FieldExtraLocs::of_value_loc(
+                                                &name_loc,
+                                                value_loc,
+                                            )
+                                        };
                                         acc.add_prop(move |props_map| {
                                             props_map.insert(
                                                 reason::Name::new(name),
                                                 type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                                                    preferred_def_locs: None,
+                                                    extra_locs,
                                                     key_loc: Some(name_loc.dupe()),
                                                     type_: t,
                                                     polarity:
@@ -1820,11 +1832,15 @@ fn resolve_binding<'cx>(
                                     }
                                     Key::StringLiteral((name_loc, lit)) => {
                                         let name = lit.value.dupe();
+                                        let extra_locs = type_::FieldExtraLocs::of_value_loc(
+                                            name_loc,
+                                            value_loc,
+                                        );
                                         acc.add_prop(move |props_map| {
                                             props_map.insert(
                                                 reason::Name::new(name),
                                                 type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                                                    preferred_def_locs: None,
+                                                    extra_locs,
                                                     key_loc: Some(name_loc.dupe()),
                                                     type_: t,
                                                     polarity:

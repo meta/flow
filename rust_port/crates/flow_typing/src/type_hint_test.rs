@@ -1103,7 +1103,7 @@ mod tests {
             "() => undefined",
             false,
             Some(Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(ALoc::none()),
                 type_: fun_t(&[], void::make(dummy_reason())),
                 polarity: Polarity::Neutral,
@@ -1122,7 +1122,7 @@ mod tests {
             true,
             None,
             Some(Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(ALoc::none()),
                 type_: fun_t(&[], void::make(dummy_reason())),
                 polarity: Polarity::Neutral,

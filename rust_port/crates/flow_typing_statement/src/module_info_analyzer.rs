@@ -1101,7 +1101,7 @@ fn mk_module_type<'a>(
                         (
                             Name::new(name.dupe()),
                             Property::new(PropertyInner::Field(FieldData {
-                                preferred_def_locs: None,
+                                extra_locs: None,
                                 key_loc: Some(key_loc.dupe()),
                                 polarity: Polarity::Positive,
                                 type_: type_.dupe(),

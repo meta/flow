@@ -733,7 +733,7 @@ fn to_field<C: ConfigTypes>(entry: &class_types::FieldPrime<C>) -> Property {
         class_types::Field::Infer(fsig, _) => func_sig::gettertype(fsig),
     };
     Property::new(PropertyInner::Field(FieldData {
-        preferred_def_locs: None,
+        extra_locs: None,
         key_loc: key_loc.dupe(),
         type_,
         polarity: *polarity,

@@ -408,7 +408,7 @@ pub fn mk_slice_prop(
         })
     } else {
         Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: None,
+            extra_locs: None,
             key_loc,
             type_,
             polarity,
@@ -422,7 +422,7 @@ pub fn read_prop(r: &Reason, _flags: &Flags, _x: &Name, p: &Property) -> Propert
     // and project into a slice-shape Field/Method.
     match p.deref() {
         PropertyInner::Field(fd) => {
-            let is_readable_field = fd.preferred_def_locs.is_none()
+            let is_readable_field = fd.preferred_def_locs().is_none()
                 && Polarity::compat(fd.polarity, Polarity::Positive);
             if is_readable_field {
                 return p.dupe();
@@ -958,7 +958,20 @@ fn spread2<'cx>(
             } else {
                 Polarity::Neutral
             };
-            mk_slice_prop(kl2, t2_inner, pol, method2, false)
+            if !method2
+                && let PropertyInner::Field(fd) = t2.deref()
+                && let Some(extra_locs) = fd.value_loc_extra()
+            {
+                Property::new(PropertyInner::Field(FieldData {
+                    extra_locs: Some(extra_locs),
+                    key_loc: kl2,
+                    type_: t2_inner,
+                    polarity: pol,
+                    optional: false,
+                }))
+            } else {
+                mk_slice_prop(kl2, t2_inner, pol, method2, false)
+            }
         } else if opt1 && opt2 {
             // Since we cannot be sure which is spread, if either
             // are methods we must treat the result as a method
@@ -1279,6 +1292,11 @@ pub fn spread_mk_object<'cx>(
                     }),
                     _ => new_p,
                 }
+            } else {
+                new_p
+            };
+            let new_p = if is_annot_target {
+                property::without_value_loc(&new_p)
             } else {
                 new_p
             };
@@ -1776,10 +1794,12 @@ pub fn object_rest_with_env<'cx, A>(
                     None,
                     _,
                 ) => None,
-                (object::rest::MergeMode::SpreadReversal, Some(p1), None, _) => {
-                    Some(property::with_polarity(p1, Polarity::Positive))
+                (object::rest::MergeMode::SpreadReversal, Some(p1), None, _) => Some(
+                    property::with_polarity(&property::without_value_loc(p1), Polarity::Positive),
+                ),
+                (object::rest::MergeMode::Omit, Some(p1), None, _) => {
+                    Some(property::without_value_loc(p1))
                 }
-                (object::rest::MergeMode::Omit, Some(p1), None, _) => Some(p1.dupe()),
                 (
                     object::rest::MergeMode::SpreadReversal | object::rest::MergeMode::Omit,
                     Some(_),
@@ -1966,7 +1986,7 @@ pub fn object_make_exact<'cx>(
                 Ok(any_t::error(reason.dupe()))
             }
             None => {
-                let props_map = props.dupe();
+                let props_map = props.ident_map(property::without_value_loc);
                 // This case analysis aims at recovering a potential type alias associated
                 // with an $Exact<> constructor.
                 let reason_obj = match reason.desc(false) {
@@ -2150,10 +2170,14 @@ pub fn object_update_optionality<'cx>(
                             ObjectUpdateOptionalityKind::Partial => true,
                             ObjectUpdateOptionalityKind::Required => false,
                         };
-                        if fd.polarity == polarity && fd.optional == optional {
+                        if fd.polarity == polarity
+                            && fd.optional == optional
+                            && fd.value_loc().is_none()
+                        {
                             p.dupe()
                         } else {
                             Property::new(PropertyInner::Field(FieldData {
+                                extra_locs: fd.preferred_def_locs_extra(),
                                 polarity,
                                 optional,
                                 ..fd.dupe()
@@ -2400,7 +2424,7 @@ fn intersect_slice_contents<'cx>(
             (Some(p1), Some(p2)) => Some(merge_props(p1, p2)),
             (Some(p1), None) => {
                 let opt = property::is_optional(p1);
-                let mut acc = p1.dupe();
+                let mut acc = property::without_value_loc(p1);
                 for d2 in matching_dicts_for_name(r2, k, other_dicts2) {
                     acc = merge_props(&acc, &read_dict_prop(r2, d2, opt));
                 }
@@ -2408,7 +2432,7 @@ fn intersect_slice_contents<'cx>(
             }
             (None, Some(p2)) => {
                 let opt = property::is_optional(p2);
-                let mut acc = p2.dupe();
+                let mut acc = property::without_value_loc(p2);
                 for d1 in matching_dicts_for_name(r1, k, other_dicts1) {
                     acc = merge_props(&read_dict_prop(r1, d1, opt), &acc);
                 }
@@ -4374,31 +4398,19 @@ pub fn merge_field(
         None => Some(incoming.dupe()),
         Some(existing_prop) => {
             match (existing_prop.deref(), incoming.deref()) {
-                (
-                    PropertyInner::Field(FieldData {
-                        preferred_def_locs: pl1,
-                        key_loc: kl1,
-                        type_: t1,
-                        polarity: p1,
-                        optional: opt1,
-                    }),
-                    PropertyInner::Field(FieldData {
-                        preferred_def_locs: _,
-                        key_loc: _,
-                        type_: t2,
-                        polarity: p2,
-                        optional: opt2,
-                    }),
-                ) => {
-                    let merged_type =
-                        type_util::union_of_ts(reason.dupe(), vec![t1.dupe(), t2.dupe()], None);
-                    let merged_polarity = mapped_type_meet_polarity(*p1, *p2);
+                (PropertyInner::Field(fd1), PropertyInner::Field(fd2)) => {
+                    let merged_type = type_util::union_of_ts(
+                        reason.dupe(),
+                        vec![fd1.type_.dupe(), fd2.type_.dupe()],
+                        None,
+                    );
+                    let merged_polarity = mapped_type_meet_polarity(fd1.polarity, fd2.polarity);
                     Some(Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: pl1.dupe(),
-                        key_loc: kl1.dupe(),
+                        extra_locs: fd1.preferred_def_locs_extra(),
+                        key_loc: fd1.key_loc.dupe(),
                         type_: merged_type,
                         polarity: merged_polarity,
-                        optional: *opt1 || *opt2,
+                        optional: fd1.optional || fd2.optional,
                     })))
                 }
                 _ => {
@@ -4498,7 +4510,7 @@ pub fn map_object<'cx>(
         };
         let (type_, optional) = mk_prop_type(cx, key_t, prop_optional)?;
         let field = Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: None,
+            extra_locs: None,
             key_loc: Some(key_loc.dupe()),
             type_,
             polarity,
@@ -4508,7 +4520,7 @@ pub fn map_object<'cx>(
     };
     let any_field = || -> Property {
         Property::new(PropertyInner::Field(FieldData {
-            preferred_def_locs: None,
+            extra_locs: None,
             key_loc: None,
             type_: any_t::why(AnySource::AnyError(None), reason.dupe()),
             polarity: if *frozen {
@@ -4737,7 +4749,7 @@ pub fn map_object<'cx>(
                     let field = if has_source_dict {
                         let (type_, optional) = mk_prop_type(cx, key_t.dupe(), false)?;
                         Property::new(PropertyInner::Field(FieldData {
-                            preferred_def_locs: None,
+                            extra_locs: None,
                             key_loc: None,
                             type_,
                             polarity: pol,

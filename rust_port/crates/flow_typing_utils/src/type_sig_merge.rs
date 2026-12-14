@@ -660,7 +660,7 @@ fn add_name_field(reason: Reason, props: &mut BTreeMap<Name, type_::Property>) {
     let name_key = Name::new(FlowSmolStr::new("name"));
     props.entry(name_key).or_insert_with(|| {
         type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-            preferred_def_locs: None,
+            extra_locs: None,
             key_loc: None,
             type_: type_::str_module_t::why(reason),
             polarity: Polarity::Neutral,
@@ -2431,7 +2431,7 @@ fn name_symbol_field(prop: type_::Property, name: &FlowSmolStr) -> type_::Proper
             })),
         ));
         return type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-            preferred_def_locs: fd.preferred_def_locs.dupe(),
+            extra_locs: fd.extra_locs.dupe(),
             key_loc: fd.key_loc.dupe(),
             type_,
             polarity: fd.polarity,
@@ -4287,7 +4287,9 @@ fn merge_obj_value_prop<'cx>(
                     // module.exports = { foo }.
                     if key == *value_name && id_loc == ref_loc {
                         type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                            preferred_def_locs: Some(Rc::new(Vec1::new(def_loc))),
+                            extra_locs: Some(Rc::new(type_::FieldExtraLocs::PreferredDefLocs(
+                                Vec1::new(def_loc),
+                            ))),
                             key_loc: Some(id_loc),
                             type_,
                             polarity,
@@ -4295,7 +4297,7 @@ fn merge_obj_value_prop<'cx>(
                         }))
                     } else {
                         type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                            preferred_def_locs: None,
+                            extra_locs: None,
                             key_loc: Some(id_loc),
                             type_,
                             polarity,
@@ -4315,7 +4317,7 @@ fn merge_obj_value_prop<'cx>(
                 *polarity
             };
             type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(id_loc.dupe()),
                 type_,
                 polarity,
@@ -4384,7 +4386,7 @@ fn merge_class_prop<'cx>(
         ObjValueProp::ObjValueField(deref!((id_loc, t, polarity))) => {
             let (type_, optional) = merge_slot(env, cx, file, t);
             type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(id_loc.dupe()),
                 type_,
                 polarity: *polarity,
@@ -4438,7 +4440,7 @@ fn merge_obj_annot_prop<'cx>(
         ObjAnnotProp::ObjAnnotField(deref!((id_loc, t, polarity))) => {
             let (type_, optional) = merge_slot(env, cx, file, t);
             type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(id_loc.dupe()),
                 type_,
                 polarity: *polarity,
@@ -4504,7 +4506,7 @@ fn merge_interface_prop<'cx>(
         InterfaceProp::InterfaceField(deref!((id_loc, t, polarity))) => {
             let (t, optional) = merge_slot(env, cx, file, t);
             type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: id_loc.dupe(),
                 type_: t,
                 polarity: *polarity,
@@ -5578,7 +5580,7 @@ fn merge_fun_statics<'cx, 'sig>(
         .map(|(key, id_loc, t, polarity)| {
             let t = merge_impl(env, cx, file, t, false, false);
             let prop = type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                preferred_def_locs: None,
+                extra_locs: None,
                 key_loc: Some(id_loc.dupe()),
                 type_: t,
                 polarity,
@@ -5792,7 +5794,7 @@ fn merge_component<'cx>(
                 (
                     Name::new(name.dupe()),
                     type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                        preferred_def_locs: None,
+                        extra_locs: None,
                         key_loc: Some(name_loc.dupe()),
                         type_: t,
                         polarity: Polarity::Positive,

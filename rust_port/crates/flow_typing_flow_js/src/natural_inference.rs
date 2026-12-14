@@ -1026,7 +1026,7 @@ impl<'cx> TypeMapper<'cx, LiteralMapCx> for ConvertLiteralTypeToConstMapper {
                     p.dupe()
                 } else {
                     Property::new(PropertyInner::Field(FieldData {
-                        preferred_def_locs: fd.preferred_def_locs.dupe(),
+                        extra_locs: fd.extra_locs.dupe(),
                         key_loc: fd.key_loc.dupe(),
                         type_: type_prime,
                         polarity: Polarity::Positive,

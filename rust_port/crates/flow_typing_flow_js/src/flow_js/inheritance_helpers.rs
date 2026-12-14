@@ -265,7 +265,7 @@ pub(super) fn inst_structural_subtype<'cx>(
     let read_only_if_lit = |p: &Property| -> Property {
         match p.deref() {
             PropertyInner::Field(fd) if lit => Property::new(PropertyInner::Field(FieldData {
-                preferred_def_locs: fd.preferred_def_locs.dupe(),
+                extra_locs: fd.extra_locs.dupe(),
                 key_loc: fd.key_loc.dupe(),
                 type_: fd.type_.dupe(),
                 polarity: Polarity::Positive,
@@ -563,7 +563,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                                     props: Rc::from([(
                                         propref,
                                         Property::new(PropertyInner::Field(FieldData {
-                                            preferred_def_locs: fd.preferred_def_locs.dupe(),
+                                            extra_locs: fd.extra_locs.dupe(),
                                             key_loc: fd.key_loc.dupe(),
                                             type_: fd.type_.dupe(),
                                             polarity,
@@ -1815,7 +1815,7 @@ fn check_concrete_super<'cx>(
         {
             for dict in dicts.iter() {
                 let p = Property::new(PropertyInner::Field(FieldData {
-                    preferred_def_locs: None,
+                    extra_locs: None,
                     key_loc: None,
                     type_: dict.value.dupe(),
                     polarity: dict.dict_polarity,
