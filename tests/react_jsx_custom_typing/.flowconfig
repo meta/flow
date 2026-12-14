@@ -2,6 +2,7 @@
 all=true
 builtin_lib=core-only
 react.custom_jsx_typing=true
+react.runtime=classic
 
 [libs]
 react.js

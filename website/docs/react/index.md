@@ -33,15 +33,16 @@ follow [this guide](../tools/babel.md).
 
 ## React Runtimes
 
-Flow supports the `@babel/plugin-transform-react-jsx` runtime options required
-to use JSX without explicitly importing the React namespace.
+Flow supports the `@babel/plugin-transform-react-jsx` runtime options. By default,
+Flow assumes the automatic runtime, which lets you use JSX without explicitly importing
+the React namespace.
 
-If you are using the new automatic runtime, use this configuration in your `.flowconfig` so
-that Flow knows to auto-import `jsx`:
+If you are using the classic runtime, use this configuration in your `.flowconfig` so
+that Flow checks JSX against the `React` binding in scope:
 
 ```ini
 [options]
-react.runtime=automatic
+react.runtime=classic
 ```
 
 ## See Also {#toc-see-also}

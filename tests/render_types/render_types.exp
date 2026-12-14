@@ -24,13 +24,13 @@ bypass the check.
                                               ^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------- fragment.js:9:29
+Error ------------------------------------------------------------------------------------------------- fragment.js:9:26
 
 Cannot assign `<>...</>` to `el3` because `React.Node` [1] does not render `Bad` [2]. [incompatible-type]
 
-   fragment.js:9:29
+   fragment.js:9:26
    9| const el3: renders Bad = <><Bar/></>; // ERROR
-                                  ^^^
+                               ^^^^^^^^^^^
 
 References:
    fragment.js:4:17

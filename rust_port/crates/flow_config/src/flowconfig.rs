@@ -388,7 +388,7 @@ pub mod opts {
                 ReactRule::DeepReadOnlyHookReturns,
                 ReactRule::RulesOfHooks,
             ],
-            react_runtime: ReactRuntime::Classic,
+            react_runtime: ReactRuntime::Automatic,
             records: None,
             records_includes: Vec::new(),
             recursion_limit: 10000,

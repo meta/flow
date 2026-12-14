@@ -4,6 +4,7 @@ lib/
 [options]
 autoimports=true
 autoimports_ranked_by_usage=false
+react.runtime=classic
 
 ; disabling the builtins prevents this test from failing every time they change
 builtin_lib=prelude

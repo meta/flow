@@ -827,7 +827,7 @@ Set this to `automatic` if you are using React's automatic runtime in
 [See the babel documentation](https://babeljs.io/docs/en/babel-plugin-transform-react-jsx)
 for details about the transform.
 
-The default value is `classic`.
+The default value is `automatic`.
 
 ### server.max_workers {#toc-server-max-workers}
 

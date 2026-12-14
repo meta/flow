@@ -2,6 +2,7 @@
 enums=true
 component_syntax=true
 builtin_lib=core-only
+react.runtime=classic
 
 [lints]
 unused-promise=error
