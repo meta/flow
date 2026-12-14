@@ -37,6 +37,10 @@ type U7 = Uppercase<string>;
 {
   declare const x: U7;
   x as string; // OK (narrower flows to wider)
+  x as Uppercase<string>; // OK (the same mapping of a covering argument)
+  x as Lowercase<string>; // ERROR (a different mapping)
+  declare function argOfUpper<T extends string>(x: Uppercase<T>): T;
+  argOfUpper(x) as string; // OK (T is inferred as string)
 }
 'ANYTHING' as U7; // OK
 'anything' as U7; // ERROR (not in canonical uppercase form)

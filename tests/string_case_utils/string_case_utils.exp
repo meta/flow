@@ -798,143 +798,161 @@ References:
                 ^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ uppercase.js:42:1
+Error ------------------------------------------------------------------------------------------------ uppercase.js:41:3
+
+Cannot cast `x` to `Lowercase<string>` because `U7` [1] is incompatible with `Lowercase<string>` [2].
+[incompatible-type]
+
+   uppercase.js:41:3
+   41|   x as Lowercase<string>; // ERROR (a different mapping)
+         ^
+
+References:
+   uppercase.js:38:20
+   38|   declare const x: U7;
+                          ^^ [1]
+   uppercase.js:41:8
+   41|   x as Lowercase<string>; // ERROR (a different mapping)
+              ^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ uppercase.js:46:1
 
 Cannot cast `'anything'` to `U7` because `"anything"` [1] is incompatible with `U7` [2]. [incompatible-type]
 
 The string literal must already be in `Uppercase` canonical form to be a member of this type.
 
-   uppercase.js:42:1
-   42| 'anything' as U7; // ERROR (not in canonical uppercase form)
+   uppercase.js:46:1
+   46| 'anything' as U7; // ERROR (not in canonical uppercase form)
        ^^^^^^^^^^ [1]
 
 References:
-   uppercase.js:42:15
-   42| 'anything' as U7; // ERROR (not in canonical uppercase form)
+   uppercase.js:46:15
+   46| 'anything' as U7; // ERROR (not in canonical uppercase form)
                      ^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ uppercase.js:51:1
+Error ------------------------------------------------------------------------------------------------ uppercase.js:55:1
 
 Cannot cast `'ABCxyz'` to `U9` because `"ABCxyz"` [1] is incompatible with `U9` [2]. [incompatible-type]
 
-   uppercase.js:51:1
-   51| 'ABCxyz' as U9; // ERROR (inner is not uppercase)
+   uppercase.js:55:1
+   55| 'ABCxyz' as U9; // ERROR (inner is not uppercase)
        ^^^^^^^^ [1]
 
 References:
-   uppercase.js:51:13
-   51| 'ABCxyz' as U9; // ERROR (inner is not uppercase)
+   uppercase.js:55:13
+   55| 'ABCxyz' as U9; // ERROR (inner is not uppercase)
                    ^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ uppercase.js:52:1
+Error ------------------------------------------------------------------------------------------------ uppercase.js:56:1
 
 Cannot cast `'abcXYZ'` to `U9` because `"abcXYZ"` [1] is incompatible with `U9` [2]. [incompatible-type]
 
-   uppercase.js:52:1
-   52| 'abcXYZ' as U9; // ERROR (prefix has wrong case)
+   uppercase.js:56:1
+   56| 'abcXYZ' as U9; // ERROR (prefix has wrong case)
        ^^^^^^^^ [1]
 
 References:
-   uppercase.js:52:13
-   52| 'abcXYZ' as U9; // ERROR (prefix has wrong case)
+   uppercase.js:56:13
+   56| 'abcXYZ' as U9; // ERROR (prefix has wrong case)
                    ^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ uppercase.js:59:1
+Error ------------------------------------------------------------------------------------------------ uppercase.js:63:1
 
 Cannot cast `'foo'` to `X<"foo">` because `"foo"` [1] is incompatible with `"FOO"` [2]. [incompatible-type]
 
-   uppercase.js:59:1
-   59| 'foo' as X<'foo'>; // ERROR
+   uppercase.js:63:1
+   63| 'foo' as X<'foo'>; // ERROR
        ^^^^^ [1]
 
 References:
-   uppercase.js:59:10
-   59| 'foo' as X<'foo'>; // ERROR
+   uppercase.js:63:10
+   63| 'foo' as X<'foo'>; // ERROR
                 ^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ uppercase.js:60:1
+Error ------------------------------------------------------------------------------------------------ uppercase.js:64:1
 
 Cannot cast `'anything'` to `X<"foo">` because `"anything"` [1] is incompatible with `"FOO"` [2]. [incompatible-type]
 
-   uppercase.js:60:1
-   60| 'anything' as X<'foo'>; // ERROR
+   uppercase.js:64:1
+   64| 'anything' as X<'foo'>; // ERROR
        ^^^^^^^^^^ [1]
 
 References:
-   uppercase.js:60:15
-   60| 'anything' as X<'foo'>; // ERROR
+   uppercase.js:64:15
+   64| 'anything' as X<'foo'>; // ERROR
                      ^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ uppercase.js:85:1
+Error ------------------------------------------------------------------------------------------------ uppercase.js:89:1
 
 Cannot cast `'V3'` to `U12` because `"V3"` [1] is incompatible with `U12` [2]. [incompatible-type]
 
-   uppercase.js:85:1
-   85| 'V3' as U12; // ERROR
+   uppercase.js:89:1
+   89| 'V3' as U12; // ERROR
        ^^^^ [1]
 
 References:
-   uppercase.js:85:9
-   85| 'V3' as U12; // ERROR
+   uppercase.js:89:9
+   89| 'V3' as U12; // ERROR
                ^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- uppercase.js:89:13
+Error ----------------------------------------------------------------------------------------------- uppercase.js:93:13
 
 Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
 
-   89| type Bad1 = Uppercase; // ERROR (missing type arg)
+   93| type Bad1 = Uppercase; // ERROR (missing type arg)
                    ^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------- uppercase.js:90:13
+Error ----------------------------------------------------------------------------------------------- uppercase.js:94:13
 
 Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
 
-   90| type Bad2 = Uppercase<>; // ERROR (zero type args)
+   94| type Bad2 = Uppercase<>; // ERROR (zero type args)
                    ^^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------- uppercase.js:91:13
+Error ----------------------------------------------------------------------------------------------- uppercase.js:95:13
 
 Cannot use type without exactly 1 type argument. [nonpolymorphic-type-app]
 
-   91| type Bad3 = Uppercase<'a', 'b'>; // ERROR (too many)
+   95| type Bad3 = Uppercase<'a', 'b'>; // ERROR (too many)
                    ^^^^^^^^^^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------- uppercase.js:95:23
+Error ----------------------------------------------------------------------------------------------- uppercase.js:99:23
 
 Cannot instantiate `Uppercase` because `42` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   uppercase.js:95:23
-   95| type Bad4 = Uppercase<42>; // ERROR
+   uppercase.js:99:23
+   99| type Bad4 = Uppercase<42>; // ERROR
                              ^^ [1]
 
 References:
-   uppercase.js:95:13
-   95| type Bad4 = Uppercase<42>; // ERROR
+   uppercase.js:99:13
+   99| type Bad4 = Uppercase<42>; // ERROR
                    ^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------- uppercase.js:96:23
+Error ---------------------------------------------------------------------------------------------- uppercase.js:100:23
 
 Cannot instantiate `Uppercase` because `{a: 1}` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   uppercase.js:96:23
-   96| type Bad5 = Uppercase<{a: 1}>; // ERROR
-                             ^^^^^^ [1]
+   uppercase.js:100:23
+   100| type Bad5 = Uppercase<{a: 1}>; // ERROR
+                              ^^^^^^ [1]
 
 References:
-   uppercase.js:96:13
-   96| type Bad5 = Uppercase<{a: 1}>; // ERROR
-                   ^^^^^^^^^^^^^^^^^ [2]
+   uppercase.js:100:13
+   100| type Bad5 = Uppercase<{a: 1}>; // ERROR
+                    ^^^^^^^^^^^^^^^^^ [2]
 
 
 
-Found 71 errors
+Found 72 errors

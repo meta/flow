@@ -6999,6 +6999,22 @@ pub fn rec_sub_t<'cx>(
                 }
             }
         }
+        // Two string mappings of the same kind: the strings the lower one produces are produced by
+        //    the upper one when its argument covers the lower argument, as in TypeScript.
+        (
+            StringMappingT {
+                kind: lower_kind,
+                arg: lower_arg,
+                ..
+            },
+            StringMappingT {
+                kind: upper_kind,
+                arg: upper_arg,
+                ..
+            },
+        ) if lower_kind == upper_kind => {
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, lower_arg, upper_arg)
+        }
         // StringMappingT on the left: every string the deferred form could produce
         //    is a string, so flow `string` outward. The post-inference `arg <: string`
         //    check on the original annotation guarantees this is safe.

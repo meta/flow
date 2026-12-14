@@ -2574,6 +2574,19 @@ impl<'e> Walker<'e> {
             | (_, TypeInner::TemplateLiteralT { .. })
             | (_, TypeInner::KeysT(..))
             | (TypeInner::KeysT(..), _) => self.give_up(cx, "unhandled pair", &l, &u),
+            // Two string mappings of the same kind, as subtyping relates them: by their arguments.
+            (
+                TypeInner::StringMappingT {
+                    kind: lower_kind,
+                    arg: lower_arg,
+                    ..
+                },
+                TypeInner::StringMappingT {
+                    kind: upper_kind,
+                    arg: upper_arg,
+                    ..
+                },
+            ) if lower_kind == upper_kind => self.walk(cx, lower_arg, upper_arg),
             (TypeInner::DefT(_, ld), _) => match ld.deref() {
                 DefTInner::PolyT(p) => self.walk_generic_value(cx, &l, p, &u),
                 _ => self.give_up(cx, "unhandled pair", &l, &u),
