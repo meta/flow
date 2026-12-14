@@ -30,6 +30,21 @@ References:
        [1]
 
 
+Error --------------------------------------------------------------------------------------- web/JsFlowConflict1.js:1:1
+
+This file is being illegally shadowed by the js.flow file [1]. This file can only be shadowed by a js.flow file in the
+same directory with the same base name. [duplicate-module]
+
+   web/JsFlowConflict1.js:1:1
+   1| declare const foo: number; // error in common interface file
+      
+
+References:
+   common/JsFlowConflict1.js.flow:1:1
+   1| declare const foo: string;
+       [1]
+
+
 Error ---------------------------------------------------------------------------------- web/JsFlowConflict2.js.flow:1:1
 
 Duplicate module provider for `JsFlowConflict2`. Change either the name of this file or the name of the current module
@@ -57,6 +72,21 @@ provider [1]. [duplicate-module]
 References:
    native/SameNameNotCommon.js:1:1
    1|
+       [1]
+
+
+Error ---------------------------------------------------------------------------------------------- web/Untyped1.js:1:1
+
+This file is being illegally shadowed by the js.flow file [1]. This file can only be shadowed by a js.flow file in the
+same directory with the same base name. [duplicate-module]
+
+   web/Untyped1.js:1:1
+   1| // @noflow
+      
+
+References:
+   common/Untyped1.js.flow:1:1
+   1| // Error against web/Untypes1.js, because a js.flow file can only shadow a file in the same directory
        [1]
 
 
@@ -93,4 +123,4 @@ References:
 
 
 
-Found 6 errors
+Found 8 errors

@@ -121,16 +121,6 @@ impl ProjectsOptions {
         }
     }
 
-    pub fn is_common_code_path(&self, path: &str) -> bool {
-        if let Some(projects_bitset) = FlowProjects::from_path(self, path) {
-            self.projects_overlap_mapping
-                .values()
-                .any(|common_project_bitset| common_project_bitset == &projects_bitset.0)
-        } else {
-            false
-        }
-    }
-
     pub fn multi_platform_ambient_supports_platform_for_project(
         &self,
         p: FlowProjects,

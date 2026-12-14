@@ -13,7 +13,6 @@ use std::sync::Arc;
 use std::sync::LazyLock;
 
 use dupe::Dupe;
-use dupe::IterDupedExt;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::options::ModuleSystem;
@@ -49,21 +48,6 @@ fn choose_provider_and_warn_about_duplicates(
         acc.insert(m.clone(), (provider.dupe(), duplicates));
     }
 
-    fn is_common_code_path(options: &Options, key: &FileKey) -> bool {
-        options.projects_options.is_common_code_path(key.as_str())
-    }
-
-    fn common_interface_implementation_pair(
-        options: &Options,
-        defn: &FileKey,
-        impl_: &FileKey,
-    ) -> bool {
-        files::has_haste_declaration_ext(defn)
-            && !files::has_haste_declaration_ext(impl_)
-            && is_common_code_path(options, defn)
-            && !is_common_code_path(options, impl_)
-    }
-
     let (mut definitions, mut implementations): (Vec<_>, Vec<_>) = providers
         .into_iter()
         .partition(files::has_haste_declaration_ext);
@@ -85,28 +69,13 @@ fn choose_provider_and_warn_about_duplicates(
         let dup_impls = implementations;
         let defn = definitions.remove(0);
         let dup_defns = definitions;
-        let all_impls: Vec<FileKey> = std::iter::once(impl_.dupe())
-            .chain(dup_impls.iter().duped())
-            .collect();
-        let (mut common_interface_impls, other_impls): (Vec<_>, Vec<_>) = all_impls
-            .into_iter()
-            .partition(|impl_| common_interface_implementation_pair(options, &defn, impl_));
 
         let def_with_flow_ext_chopped = files::chop_haste_declaration_ext(&defn);
         let file_options = &options.file_options;
         let impl_with_platform_suffix_chopped =
             files::chop_platform_suffix_for_file(file_options, &impl_);
 
-        if !common_interface_impls.is_empty() {
-            let selected_impl = common_interface_impls.remove(0);
-            let duplicates = common_interface_impls
-                .into_iter()
-                .chain(other_impls)
-                .collect();
-            warn_duplicate_providers(m, &selected_impl, duplicates, errmap);
-            warn_duplicate_providers(m, &defn, dup_defns, errmap);
-            Some(selected_impl)
-        } else if def_with_flow_ext_chopped != impl_with_platform_suffix_chopped {
+        if def_with_flow_ext_chopped != impl_with_platform_suffix_chopped {
             if files::chop_platform_suffix_for_file(file_options, &def_with_flow_ext_chopped)
                 != impl_with_platform_suffix_chopped
             {
