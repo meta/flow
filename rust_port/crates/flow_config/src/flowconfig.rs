@@ -2059,10 +2059,6 @@ pub mod opts {
                 |values, config| async_component_syntax_includes_parser(values, config),
             ),
             (
-                "experimental.ban_literal_dictionary_keys",
-                |values, config| enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config),
-            ),
-            (
                 "experimental.component_syntax.hook_compatibility",
                 |values, config| hook_compatibility_parser(values, config),
             ),
@@ -2083,9 +2079,6 @@ pub mod opts {
                     values,
                     config,
                 )
-            }),
-            ("experimental.declare_module_merging", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             (
                 "experimental.definite_assignment_assertions",
@@ -2122,9 +2115,6 @@ pub mod opts {
                     values,
                     config,
                 )
-            }),
-            ("experimental.incremental_package_json", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             (
                 "experimental.log_per_error_typing_telemetry",
@@ -2169,9 +2159,6 @@ pub mod opts {
                 "experimental.multi_platform.extension_group_mapping",
                 |values, config| multi_platform_extension_group_mapping_parser(values, config),
             ),
-            ("experimental.normalize_intersections", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
-            }),
             (
                 "experimental.oxc_type_feature_parser_rules",
                 |values, config| {
@@ -2307,9 +2294,6 @@ pub mod opts {
                     values,
                     config,
                 )
-            }),
-            ("experimental.ts_void", |values, config| {
-                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             ("experimental.tslib_syntax", |values, config| {
                 parse_boolean(

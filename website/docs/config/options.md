@@ -953,13 +953,6 @@ Flow to error on startup.
 The following `[options]` settings are listed here so existing `.flowconfig`
 files can be migrated. Each entry notes the Flow version in which it changed.
 
-### experimental.ts_void {#toc-experimental-ts-void}
-
-Flow always distinguishes `void` from `undefined`, following TypeScript's
-return-value semantics. See [function returns](../types/functions.md#toc-void-and-undefined).
-`experimental.ts_void=true` is accepted for compatibility but has no effect;
-`false` is unsupported. Remove this setting from your `.flowconfig`.
-
 ### exact_by_default {#toc-exact-by-default}
 
 Type: `boolean`
