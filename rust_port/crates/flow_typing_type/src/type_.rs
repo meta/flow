@@ -10654,6 +10654,9 @@ pub mod concretize_seen {
     #[derive(Debug, Clone)]
     pub struct ConcretizeSeen {
         seen: RefCell<BTreeSet<i32>>,
+        /// The unions concretized so far: a union reached again, such as a shared alias, adds
+        /// nothing to what its first concretization collected.
+        unions: RefCell<BTreeSet<Type>>,
         expanding_type_apps: RefCell<Vec<Type>>,
         /// The intersections kept whole so far, by identity, each with its members concretized,
         /// or `None` while they are being concretized. Every copy made during one concretization
@@ -10697,6 +10700,7 @@ pub mod concretize_seen {
         pub fn new() -> Self {
             ConcretizeSeen {
                 seen: RefCell::new(BTreeSet::new()),
+                unions: RefCell::new(BTreeSet::new()),
                 expanding_type_apps: RefCell::new(Vec::new()),
                 kept_intersections: Rc::new(RefCell::new(HashMap::new())),
             }
@@ -10710,10 +10714,18 @@ pub mod concretize_seen {
             self.seen.borrow_mut().insert(tvar);
         }
 
+        /// Records the union as concretized. Returns whether it was not concretized before.
+        pub fn insert_union(&self, t: &Type) -> bool {
+            self.unions.borrow_mut().insert(t.dupe())
+        }
+
         pub fn extend_seen(&self, other: &Self) {
             self.seen
                 .borrow_mut()
                 .extend(other.seen.borrow().iter().copied());
+            self.unions
+                .borrow_mut()
+                .extend(other.unions.borrow().iter().cloned());
         }
 
         pub fn is_expanding_type_app(&self, t: &Type) -> bool {
@@ -10729,10 +10741,11 @@ pub mod concretize_seen {
         }
 
         /// For the members of a kept intersection: the type applications being expanded, without
-        /// the type variables seen elsewhere in this concretization.
+        /// the type variables and unions seen elsewhere in this concretization.
         pub fn for_members(&self) -> Self {
             ConcretizeSeen {
                 seen: RefCell::new(BTreeSet::new()),
+                unions: RefCell::new(BTreeSet::new()),
                 expanding_type_apps: self.expanding_type_apps.clone(),
                 kept_intersections: self.kept_intersections.dupe(),
             }
