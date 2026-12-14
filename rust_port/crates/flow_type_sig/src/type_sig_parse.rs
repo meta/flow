@@ -1797,6 +1797,23 @@ pub(crate) mod scope {
         })
     }
 
+    /// The block of a TypeScript `declare module` augmentation of the module whose exports are
+    /// `module_exports`. Like a library `declare module` block, its exports join the module's.
+    pub(crate) fn push_module_augmentation<'arena, 'ast>(
+        scopes: &mut Scopes<'arena, 'ast>,
+        tbls: &Tables<'arena, 'ast>,
+        parent: ScopeId,
+        module_exports: Rc<RefCell<Exports<'arena, 'ast>>>,
+    ) -> ScopeId {
+        scopes.push(Scope::DeclareModule {
+            values: BTreeMap::new(),
+            types: BTreeMap::new(),
+            exports: Exports::create(true, None, tbls.strictness_kind),
+            parent,
+            module_exports: Some(module_exports),
+        })
+    }
+
     /// The declaration that `exports` exports under `name`. TypeScript puts these exports of a
     /// module in scope in all of its `declare module` blocks, but not export specifiers.
     fn declared_export<'arena, 'ast>(
@@ -1844,9 +1861,10 @@ pub(crate) mod scope {
             .or_else(|| local.map(|binding| binding.dupe()))
     }
 
-    /// The namespace entry under which a library block of the module declares the export
-    /// `node`, as the namespace merging helpers expect it. A namespace with only types is
-    /// exported as a value, but declared as a type.
+    /// The namespace entry under which a library block of the module, or the module itself when a
+    /// `declare module` augmentation merges into it, declares the export `node`, as the namespace
+    /// merging helpers expect it. A namespace with only types is exported as a value, but
+    /// declared as a type.
     fn module_export_entry<'arena, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
         module_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
@@ -1862,9 +1880,15 @@ pub(crate) mod scope {
                 Scope::DeclareModule {
                     values,
                     types,
-                    module_exports: Some(block_module_exports),
+                    module_exports: Some(declaring_exports),
                     ..
-                } if Rc::ptr_eq(block_module_exports, module_exports) => {
+                }
+                | Scope::Module {
+                    values,
+                    types,
+                    exports: declaring_exports,
+                    ..
+                } if Rc::ptr_eq(declaring_exports, module_exports) => {
                     let declares = |bindings: &BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>| {
                         matches!(
                             bindings.get(name),
@@ -2120,9 +2144,28 @@ pub(crate) mod scope {
         loc: LocNode<'arena>,
         name: FlowSmolStr,
     ) {
+        let Scope::DeclareModule { parent, .. } = scopes.get(block) else {
+            return;
+        };
+        let Scope::Global { modules, .. } = scopes.get(*parent) else {
+            return;
+        };
+        let (module_loc, _) = &modules[&name];
+        merge_module_block(scopes, tbls, block, loc, module_loc.dupe(), name);
+    }
+
+    /// Joins the exports of `block`, a `declare module` block, to the exports of the module it
+    /// declares, which `module_loc` locates, under declaration merging.
+    pub(crate) fn merge_module_block<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        block: ScopeId,
+        loc: LocNode<'arena>,
+        module_loc: LocNode<'arena>,
+        name: FlowSmolStr,
+    ) {
         let Scope::DeclareModule {
             exports,
-            parent,
             module_exports: Some(module_exports),
             ..
         } = scopes.get(block)
@@ -2132,10 +2175,6 @@ pub(crate) mod scope {
         if Rc::ptr_eq(module_exports, exports) {
             return;
         }
-        let Scope::Global { modules, .. } = scopes.get(*parent) else {
-            return;
-        };
-        let (module_loc, _) = &modules[&name];
         let Exports {
             kind,
             types,
@@ -16275,6 +16314,39 @@ pub(crate) fn declare_global<'arena: 'ast, 'ast>(
             statement(opts, augmentation_scope, scopes, tbls, stmt);
         }
     }
+}
+
+/// Merges `decl`, a TypeScript `declare module` augmentation at the top level of the module
+/// `parent_scope`, into the module whose exports are `module_exports`, the module that its name
+/// resolves to. Names in the block resolve like names in a library `declare module` block.
+pub(crate) fn module_augmentation<'arena: 'ast, 'ast>(
+    opts: &TypeSigOptions,
+    parent_scope: ScopeId,
+    scopes: &mut scope::Scopes<'arena, 'ast>,
+    tbls: &mut Tables<'arena, 'ast>,
+    module_loc: LocNode<'arena>,
+    module_exports: Rc<RefCell<Exports<'arena, 'ast>>>,
+    decl: &'ast ast::statement::DeclareModule<Loc, Loc>,
+) {
+    let ast::statement::declare_module::Id::Literal((loc, lit)) = &decl.id else {
+        return;
+    };
+    let loc = tbls.push_loc(loc.dupe());
+    let block = scope::push_module_augmentation(scopes, tbls, parent_scope, module_exports);
+    for stmt in decl.body.1.body.iter() {
+        if ast_utils::acceptable_statement_in_declaration_context(
+            ast_utils::DeclarationContext::ModuleAugmentation,
+            stmt,
+        )
+        .is_ok()
+        {
+            statement(opts, block, scopes, tbls, stmt);
+        }
+    }
+    scope::resolve_module_exports(opts, scopes, tbls, block);
+    // An augmentation can't have export declarations, so it exports each of its declarations.
+    scope::finalize_declare_module_exports_exn(scopes, block, tbls.strictness_kind, false);
+    scope::merge_module_block(scopes, tbls, block, loc, module_loc, lit.value.dupe());
 }
 
 fn import_decl<'arena, 'ast>(

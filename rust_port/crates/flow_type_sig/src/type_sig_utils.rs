@@ -11,17 +11,21 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use flow_common::flow_import_specifier::Userland;
 use flow_common::packed_locs;
 use flow_common::platform_set::PlatformSet;
 use flow_common::type_strictness::TypeStrictnessKind;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast::Program;
+use flow_parser::ast::statement::StatementInner;
+use flow_parser::ast::statement::declare_module;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
 use flow_parser_utils::file_sig::FileSig;
 
 use crate::compact_table::Index;
+use crate::compact_table::Indexed;
 use crate::compact_table::Table;
 use crate::packed_type_sig::Builtins;
 use crate::packed_type_sig::GlobalAugmentations;
@@ -190,6 +194,23 @@ fn create_pack_cx(additional_errors: Vec<BindingValidation<parse::LocNode<'_>>>)
     )
 }
 
+/// Copies `module_refs`, and maps each one that an augmenting file added to that file, which it
+/// resolves from.
+fn copy_module_refs(
+    module_refs: Indexed<'_, parse::ModuleRefKey>,
+) -> (Table<Userland>, BTreeMap<usize, FileKey>) {
+    let mut module_ref_sources = BTreeMap::new();
+    let mut mref_idx = 0usize;
+    let (module_refs, _) = module_refs.copy(|entry| {
+        if let Some(src) = &entry.source {
+            module_ref_sources.insert(mref_idx, src.dupe());
+        }
+        mref_idx += 1;
+        entry.specifier.dupe()
+    });
+    (module_refs, module_ref_sources)
+}
+
 fn pack_builtins<'arena: 'ast, 'ast>(
     opts: &TypeSigOptions,
     mut scopes: parse::scope::Scopes<'arena, 'ast>,
@@ -239,15 +260,7 @@ fn pack_builtins<'arena: 'ast, 'ast>(
     // copy
     let mut cx = create_pack_cx(additional_errors);
     let (locs, _) = locs.copy(|loc| loc.dupe());
-    let mut module_ref_sources = BTreeMap::new();
-    let mut mref_idx = 0usize;
-    let (module_refs, _) = module_refs.copy(|entry| {
-        if let Some(src) = &entry.source {
-            module_ref_sources.insert(mref_idx, src.dupe());
-        }
-        mref_idx += 1;
-        entry.specifier.dupe()
-    });
+    let (module_refs, module_ref_sources) = copy_module_refs(module_refs);
     let (local_defs, _) = local_defs.copy(|binding| pack::pack_local_binding(&mut cx, binding));
     let (remote_refs, _) = remote_refs.copy(|binding| pack::pack_remote_binding(binding));
     let (pattern_defs, _) = pattern_defs.copy(|parsed| pack::pack_parsed(&mut cx, parsed));
@@ -377,6 +390,10 @@ fn parse_libdef_file_as_empty_module<'arena: 'ast, 'ast>(
 }
 
 fn merge_locs(loc0: &Loc, loc1: &Loc) -> Option<Loc> {
+    // A module packed with its augmentations has the locs of several files, each in order.
+    if loc0.source != loc1.source {
+        return None;
+    }
     match packed_locs::compare_locs(loc0, loc1) {
         std::cmp::Ordering::Less => None,
         std::cmp::Ordering::Equal => Some(loc0.dupe()),
@@ -418,7 +435,12 @@ fn pack<'arena, 'ast>(
         parse::LocNode<'arena>,
         Rc<RefCell<parse::Exports<'arena, 'ast>>>,
     ),
-) -> (Vec<Errno<Index<Loc>>>, Table<Loc>, Module<Loc>) {
+) -> (
+    Vec<Errno<Index<Loc>>>,
+    Table<Loc>,
+    Module<Loc>,
+    BTreeMap<usize, FileKey>,
+) {
     let global_augs = parse::scope::global_augmentations(&scopes, scope);
     let module_augs = parse::scope::module_augmentations(&scopes, scope);
 
@@ -482,7 +504,7 @@ fn pack<'arena, 'ast>(
     // copy
     let mut cx = create_pack_cx(additional_errors);
     let (locs, _) = locs.copy(|loc| loc.dupe());
-    let (module_refs, _) = module_refs.copy(|entry| entry.specifier.dupe());
+    let (module_refs, module_ref_sources) = copy_module_refs(module_refs);
     let (local_defs, dirty_local_defs) =
         local_defs.copy(|binding| pack::pack_local_binding(&mut cx, binding));
     let (remote_refs, _) = remote_refs.copy(|binding| pack::pack_remote_binding(binding));
@@ -541,7 +563,7 @@ fn pack<'arena, 'ast>(
         module_augmentations,
     };
 
-    (cx.take_errs(), locs, module)
+    (cx.take_errs(), locs, module, module_ref_sources)
 }
 
 pub fn parse_and_pack_builtins<'arena: 'ast, 'ast>(
@@ -585,7 +607,92 @@ pub fn parse_and_pack_module<'arena: 'ast, 'ast>(
             ast,
         )
     };
-    pack(opts, &opts.locs_to_dirtify, source, parsed)
+    let (errors, locs, module, _) = pack(opts, &opts.locs_to_dirtify, source, parsed);
+    (errors, locs, module)
+}
+
+/// A file whose top-level TypeScript `declare module` blocks named `specifiers` augment the
+/// module being packed: the names resolve to it from the file.
+pub struct AugmentingFile<'ast> {
+    pub file: FileKey,
+    pub ast: &'ast Program<Loc, Loc>,
+    pub specifiers: BTreeSet<FlowSmolStr>,
+}
+
+/// Packs `ast` like `parse_and_pack_module`, with the blocks of `augmenting_files` that augment
+/// it merged into its exports. Each block keeps the scope of its own file, so the module refs
+/// that the augmenting files add are returned with the file each one resolves from.
+pub fn parse_and_pack_module_with_augmentations<'arena: 'ast, 'ast>(
+    opts: &TypeSigOptions,
+    arenas: &'arena bumpalo::Bump,
+    strict: bool,
+    platform_availability_set: Option<PlatformSet>,
+    source: Option<FileKey>,
+    ast: &'ast Program<Loc, Loc>,
+    augmenting_files: &[AugmentingFile<'ast>],
+) -> (
+    Vec<Errno<Index<Loc>>>,
+    Table<Loc>,
+    Module<Loc>,
+    BTreeMap<usize, FileKey>,
+) {
+    let (scope, mut scopes, mut tbls, file_loc, exports) = parse_module(
+        opts,
+        arenas,
+        strict,
+        platform_availability_set,
+        source.dupe(),
+        ast,
+    );
+    let strictness_kind = tbls.strictness_kind;
+    for AugmentingFile {
+        file,
+        ast,
+        specifiers,
+    } in augmenting_files
+    {
+        // Like a `declare global` file in `parse_libs`, the file is parsed as a TypeScript module
+        // without its own augmentations, so only the blocks that augment this module count.
+        let aug_opts = TypeSigOptions {
+            is_ts_file: true,
+            is_dts_file: flow_parser::file_key::has_dts_ext(file.as_str()),
+            enable_enums: true,
+            ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
+            ..opts.clone()
+        };
+        tbls.set_strictness_kind(TypeStrictnessKind::from_is_typescript(true));
+        tbls.set_current_source(Some(file.dupe()));
+        let module_scope =
+            parse::scope::create_module(&mut scopes, true, None, tbls.strictness_kind);
+        for stmt in ast.statements.iter() {
+            match &**stmt {
+                StatementInner::DeclareModule { inner, .. } => {
+                    if let declare_module::Id::Literal((_, lit)) = &inner.id
+                        && specifiers.contains(&lit.value)
+                    {
+                        parse::module_augmentation(
+                            &aug_opts,
+                            module_scope,
+                            &mut scopes,
+                            &mut tbls,
+                            file_loc.dupe(),
+                            exports.dupe(),
+                            inner,
+                        );
+                    }
+                }
+                _ => parse::statement(&aug_opts, module_scope, &mut scopes, &mut tbls, stmt),
+            }
+        }
+    }
+    tbls.set_strictness_kind(strictness_kind);
+    tbls.set_current_source(None);
+    pack(
+        opts,
+        &opts.locs_to_dirtify,
+        source,
+        (scope, scopes, tbls, file_loc, exports),
+    )
 }
 
 /// Packs only the bindings at `target_locs` and their signature dependencies.
