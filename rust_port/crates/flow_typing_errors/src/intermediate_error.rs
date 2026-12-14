@@ -183,14 +183,20 @@ use super::intermediate_error_types::UnrecognizedAssertionCallee;
 use super::intermediate_error_types::ValueAsTypeReference;
 use super::intermediate_error_types::ValueDesc;
 use crate::error_message::CallTypeArityCallee;
+use crate::error_message::EClassToObjectData;
 use crate::error_message::EExpectedBigIntLitData;
 use crate::error_message::EExpectedBooleanLitData;
 use crate::error_message::EExpectedNumberLitData;
 use crate::error_message::EExpectedStringLitData;
+use crate::error_message::EHookIncompatibleData;
+use crate::error_message::EHookUniqueIncompatibleData;
 use crate::error_message::EIncompatiblePropData;
+use crate::error_message::EIncompatibleSpeculationData;
 use crate::error_message::EIncompatibleTypesWithUseOpData;
 use crate::error_message::EPropNotFoundInLookupData;
 use crate::error_message::EPropsIncompatibleInSubtypingData;
+use crate::error_message::ETypeParamConstIncompatibilityData;
+use crate::error_message::EUnionSpeculationFailedData;
 use crate::error_message::EnumReferenceData;
 use crate::error_message::IncompatibleInvariantSubtypingData;
 use crate::error_message::IncompatibleTypeUseData;
@@ -1335,6 +1341,89 @@ where
         }
     }
 
+    #[derive(Clone, Copy)]
+    enum LowerPropLoc {
+        Disallowed,
+        Allowed { has_inner_frame: bool },
+    }
+
+    fn is_transparent_for_lower_prop_loc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+        frame: &VirtualFrameUseOp<L>,
+    ) -> bool {
+        matches!(
+            frame,
+            VirtualFrameUseOp::OpaqueTypeLowerBound { .. }
+                | VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
+                | VirtualFrameUseOp::ImplicitTypeParam
+                | VirtualFrameUseOp::ReactDeepReadOnly(..)
+                | VirtualFrameUseOp::ConstrainedAssignment(..)
+        )
+    }
+
+    fn unify_flip_allows_lower_prop_loc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+        use_op: &VirtualUseOp<L>,
+        has_inner_frame: bool,
+    ) -> bool {
+        match use_op.deref() {
+            VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(outer)) => {
+                unify_flip_allows_lower_prop_loc(outer, has_inner_frame)
+            }
+            VirtualUseOpInner::Op(_) => true,
+            VirtualUseOpInner::Frame(frame, inner) => match frame {
+                VirtualFrameUseOp::UnifyFlip => {
+                    unify_flip_allows_lower_prop_loc(inner, has_inner_frame)
+                }
+                f if is_transparent_for_lower_prop_loc(f) => {
+                    unify_flip_allows_lower_prop_loc(inner, has_inner_frame)
+                }
+                VirtualFrameUseOp::PropertyCompatibility(
+                    deref!(PropertyCompatibilityData { prop, .. }),
+                ) => prop.is_some() && !has_inner_frame,
+                _ => true,
+            },
+        }
+    }
+
+    impl LowerPropLoc {
+        fn is_allowed(self) -> bool {
+            matches!(self, Self::Allowed { .. })
+        }
+
+        fn with_inner_frame(self) -> Self {
+            match self {
+                Self::Disallowed => Self::Disallowed,
+                Self::Allowed { .. } => Self::Allowed {
+                    has_inner_frame: true,
+                },
+            }
+        }
+
+        fn join(self, other: Self) -> Self {
+            match (self, other) {
+                (Self::Allowed { has_inner_frame: a }, Self::Allowed { has_inner_frame: b }) => {
+                    Self::Allowed {
+                        has_inner_frame: a || b,
+                    }
+                }
+                _ => Self::Disallowed,
+            }
+        }
+
+        fn after_unify_flip<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+            self,
+            inner: &VirtualUseOp<L>,
+        ) -> Self {
+            let Self::Allowed { has_inner_frame } = self else {
+                return Self::Disallowed;
+            };
+            if unify_flip_allows_lower_prop_loc(inner, has_inner_frame) {
+                self
+            } else {
+                Self::Disallowed
+            }
+        }
+    }
+
     /// Takes the smallest location where we found the error and a use_op which we will unwrap.
     /// Returns: (root with loc, custom error message, primary loc, frames, explanations)
     ///
@@ -1343,7 +1432,7 @@ where
     fn unwrap_use_ops<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug>(
         loc_of_aloc: impl Fn(&L) -> Loc + Clone,
         speculation: bool,
-        initial_allow_lower_prop_loc: bool,
+        initial_allow_lower_prop_loc: LowerPropLoc,
         initial_fallback_loc: Option<Loc>,
     ) -> impl Fn(
         Loc,
@@ -1411,7 +1500,8 @@ where
                     &(VirtualReason<L>, VirtualReason<L>),
                 )
                     -> Option<(VirtualReason<L>, VirtualReason<L>)>,
-            ) -> (Loc, Vec<AccessChainSegment>, VirtualUseOp<L>) {
+                allow_lower_prop_loc: LowerPropLoc,
+            ) -> (Loc, Vec<AccessChainSegment>, VirtualUseOp<L>, LowerPropLoc) {
                 match use_op.deref() {
                     VirtualUseOpInner::Frame(frame, inner) => {
                         match frame {
@@ -1420,6 +1510,7 @@ where
                                     prop: Some(prop),
                                     lower,
                                     upper,
+                                    lower_prop_loc,
                                     ..
                                 }),
                             ) if !prop.matches_str("$call")
@@ -1437,22 +1528,29 @@ where
 
                                 let lower_loc = if lower_loc_prime.contains(&lower_loc) {
                                     lower_loc
+                                } else if allow_lower_prop_loc.is_allowed()
+                                    && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
+                                    && lower_loc_prime.contains(&ploc)
+                                    && loc_of_aloc(lower.def_loc()).contains(&ploc)
+                                {
+                                    ploc
                                 } else {
                                     lower_loc_prime
                                 };
 
                                 // Recurse to build the chain
-                                let (final_loc, mut props, final_use_op) =
+                                let (final_loc, mut props, final_use_op, allow_lower_prop_loc) =
                                     loop_to_form_access_chain_impl(
                                         lower_loc,
                                         inner.dupe(),
                                         loc_of_aloc,
                                         loc_of_prop_compatibility_reason,
                                         opt_incompatibility_pair,
+                                        allow_lower_prop_loc.with_inner_frame(),
                                     );
 
                                 props.push(AccessChainSegment::PropSegment(prop.dupe()));
-                                (final_loc, props, final_use_op)
+                                (final_loc, props, final_use_op, allow_lower_prop_loc)
                             }
 
                             VirtualFrameUseOp::TupleElementCompatibility(
@@ -1480,55 +1578,60 @@ where
                                 };
 
                                 // Recurse to build the chain
-                                let (final_loc, mut props, final_use_op) =
+                                let (final_loc, mut props, final_use_op, allow_lower_prop_loc) =
                                     loop_to_form_access_chain_impl(
                                         lower_loc,
                                         inner.dupe(),
                                         loc_of_aloc,
                                         loc_of_prop_compatibility_reason,
                                         opt_incompatibility_pair,
+                                        allow_lower_prop_loc.with_inner_frame(),
                                     );
 
                                 props.push(AccessChainSegment::TupleIndexSegment(*n));
-                                (final_loc, props, final_use_op)
+                                (final_loc, props, final_use_op, allow_lower_prop_loc)
                             }
 
                             VirtualFrameUseOp::ReactConfigCheck => {
-                                let (final_loc, props, final_use_op) =
+                                let (final_loc, props, final_use_op, allow_lower_prop_loc) =
                                     loop_to_form_access_chain_impl(
                                         lower_loc.dupe(),
                                         inner.dupe(),
                                         loc_of_aloc,
                                         loc_of_prop_compatibility_reason,
                                         opt_incompatibility_pair,
+                                        LowerPropLoc::Disallowed,
                                     );
                                 if props.is_empty() {
-                                    (lower_loc, vec![], use_op)
+                                    (lower_loc, vec![], use_op, allow_lower_prop_loc)
                                 } else {
-                                    (final_loc, props, final_use_op)
+                                    (final_loc, props, final_use_op, allow_lower_prop_loc)
                                 }
                             }
 
-                            _ => (lower_loc, vec![], use_op),
+                            _ => (lower_loc, vec![], use_op, allow_lower_prop_loc),
                         }
                     }
-                    _ => (lower_loc, vec![], use_op),
+                    _ => (lower_loc, vec![], use_op, allow_lower_prop_loc),
                 }
             }
 
             let loop_to_form_access_chain =
                 |lower_loc: Loc,
-                 use_op: VirtualUseOp<L>|
-                 -> (Loc, Vec<AccessChainSegment>, VirtualUseOp<L>) {
-                    let (loc, mut props, use_op) = loop_to_form_access_chain_impl(
-                        lower_loc,
-                        use_op,
-                        &loc_of_aloc,
-                        &loc_of_prop_compatibility_reason,
-                        &opt_incompatibility_pair,
-                    );
+                 use_op: VirtualUseOp<L>,
+                 allow_lower_prop_loc: LowerPropLoc|
+                 -> (Loc, Vec<AccessChainSegment>, VirtualUseOp<L>, LowerPropLoc) {
+                    let (loc, mut props, use_op, allow_lower_prop_loc) =
+                        loop_to_form_access_chain_impl(
+                            lower_loc,
+                            use_op,
+                            &loc_of_aloc,
+                            &loc_of_prop_compatibility_reason,
+                            &opt_incompatibility_pair,
+                            allow_lower_prop_loc,
+                        );
                     props.reverse();
-                    (loc, props, use_op)
+                    (loc, props, use_op, allow_lower_prop_loc)
                 };
 
             let unknown_root = |loc: Loc,
@@ -1617,15 +1720,20 @@ where
                 loop_to_form_access_chain: &impl Fn(
                     Loc,
                     VirtualUseOp<L>,
-                )
-                    -> (Loc, Vec<AccessChainSegment>, VirtualUseOp<L>),
+                    LowerPropLoc,
+                ) -> (
+                    Loc,
+                    Vec<AccessChainSegment>,
+                    VirtualUseOp<L>,
+                    LowerPropLoc,
+                ),
                 opt_incompatibility_pair: &impl Fn(
                     &VirtualUseOp<L>,
                     &(VirtualReason<L>, VirtualReason<L>),
                 )
                     -> Option<(VirtualReason<L>, VirtualReason<L>)>,
                 speculation: bool,
-                allow_lower_prop_loc: bool,
+                allow_lower_prop_loc: LowerPropLoc,
                 fallback_loc: Option<&Loc>,
             ) -> (
                 Option<(Loc, RootMessage<L>)>,
@@ -2554,7 +2662,7 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            false,
+                            LowerPropLoc::Disallowed,
                             None,
                         )
                     }
@@ -2741,56 +2849,32 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            false,
+                            LowerPropLoc::Disallowed,
                             None,
                         ),
 
-                        VirtualFrameUseOp::UnifyFlip => match inner.deref() {
-                            VirtualUseOpInner::Frame(
-                                VirtualFrameUseOp::ArrayElementCompatibility(..),
-                                _,
-                            ) => {
-                                let (all_frames, mut explanations) = frames;
-                                explanations.push(Explanation::ExplanationArrayInvariantTyping);
-                                loop_impl(
-                                    loc,
-                                    (all_frames, explanations),
-                                    inner.dupe(),
-                                    custom_error_message,
-                                    loc_of_aloc,
-                                    loc_of_prop_compatibility_reason,
-                                    loop_to_form_access_chain,
-                                    opt_incompatibility_pair,
-                                    speculation,
-                                    allow_lower_prop_loc,
-                                    fallback_loc,
-                                )
+                        VirtualFrameUseOp::UnifyFlip => {
+                            let (all_frames, mut explanations) = frames;
+                            let allow = allow_lower_prop_loc.after_unify_flip(inner);
+                            match inner.deref() {
+                                VirtualUseOpInner::Frame(
+                                    VirtualFrameUseOp::ArrayElementCompatibility(..),
+                                    _,
+                                ) => {
+                                    explanations.push(Explanation::ExplanationArrayInvariantTyping);
+                                }
+                                VirtualUseOpInner::Frame(
+                                    VirtualFrameUseOp::PropertyCompatibility(..),
+                                    _,
+                                ) => {
+                                    explanations
+                                        .push(Explanation::ExplanationPropertyInvariantTyping);
+                                }
+                                _ => {}
                             }
-                            VirtualUseOpInner::Frame(
-                                VirtualFrameUseOp::PropertyCompatibility(
-                                    deref!(PropertyCompatibilityData { prop, .. }),
-                                ),
-                                _,
-                            ) => {
-                                let (all_frames, mut explanations) = frames;
-                                explanations.push(Explanation::ExplanationPropertyInvariantTyping);
-                                loop_impl(
-                                    loc,
-                                    (all_frames, explanations),
-                                    inner.dupe(),
-                                    custom_error_message,
-                                    loc_of_aloc,
-                                    loc_of_prop_compatibility_reason,
-                                    loop_to_form_access_chain,
-                                    opt_incompatibility_pair,
-                                    speculation,
-                                    allow_lower_prop_loc && prop.is_some(),
-                                    fallback_loc,
-                                )
-                            }
-                            _ => loop_impl(
+                            loop_impl(
                                 loc,
-                                frames,
+                                (all_frames, explanations),
                                 inner.dupe(),
                                 custom_error_message,
                                 loc_of_aloc,
@@ -2798,10 +2882,10 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                allow_lower_prop_loc,
+                                allow,
                                 fallback_loc,
-                            ),
-                        },
+                            )
+                        }
 
                         VirtualFrameUseOp::OpaqueTypeLowerBound { .. }
                         | VirtualFrameUseOp::OpaqueTypeUpperBound { .. } => loop_impl(
@@ -2818,8 +2902,21 @@ where
                             fallback_loc,
                         ),
 
+                        VirtualFrameUseOp::ImplicitTypeParam => loop_impl(
+                            loc,
+                            frames,
+                            inner.dupe(),
+                            custom_error_message,
+                            loc_of_aloc,
+                            loc_of_prop_compatibility_reason,
+                            loop_to_form_access_chain,
+                            opt_incompatibility_pair,
+                            speculation,
+                            allow_lower_prop_loc,
+                            None,
+                        ),
+
                         VirtualFrameUseOp::FunMissingArg(..)
-                        | VirtualFrameUseOp::ImplicitTypeParam
                         | VirtualFrameUseOp::ReactConfigCheck
                         | VirtualFrameUseOp::ReactGetConfig { .. }
                         | VirtualFrameUseOp::RecordConstructor
@@ -2834,7 +2931,7 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            false,
+                            LowerPropLoc::Disallowed,
                             None,
                         ),
 
@@ -2860,7 +2957,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -2924,7 +3021,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -2957,7 +3054,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -2975,7 +3072,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3010,7 +3107,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 fallback_loc,
                             )
                         }
@@ -3130,7 +3227,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3152,7 +3249,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3201,7 +3298,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3240,7 +3337,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3267,7 +3364,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3294,7 +3391,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3353,7 +3450,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3408,7 +3505,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3426,7 +3523,7 @@ where
                             let frame_loc = loc_of_aloc(&lower.loc);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
-                            } else if allow_lower_prop_loc
+                            } else if allow_lower_prop_loc.is_allowed()
                                 && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&ploc)
                                 && loc_of_aloc(lower.def_loc()).contains(&ploc)
@@ -3456,7 +3553,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3497,7 +3594,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3523,7 +3620,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                LowerPropLoc::Disallowed,
                                 None,
                             )
                         }
@@ -3587,7 +3684,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                allow_lower_prop_loc,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3605,13 +3702,17 @@ where
                             let lower_loc =
                                 loc_of_prop_compatibility_reason(loc.dupe(), lower, inner);
 
-                            let (lower_loc, props, use_op) =
-                                loop_to_form_access_chain(lower_loc, inner.dupe());
+                            let (lower_loc, props, use_op, chain_allow_lower_prop_loc) =
+                                loop_to_form_access_chain(
+                                    lower_loc,
+                                    inner.dupe(),
+                                    allow_lower_prop_loc.with_inner_frame(),
+                                );
 
                             let frame_loc = lower_loc;
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
-                            } else if allow_lower_prop_loc
+                            } else if allow_lower_prop_loc.is_allowed()
                                 && let Some(ploc) = lower_prop_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&ploc)
                                 && loc_of_aloc(lower.def_loc()).contains(&ploc)
@@ -3648,7 +3749,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                chain_allow_lower_prop_loc,
                                 None,
                             )
                         }
@@ -3665,8 +3766,12 @@ where
                         ) => {
                             let lower_loc = loc_of_aloc(&lower.loc);
 
-                            let (lower_loc, props, use_op) =
-                                loop_to_form_access_chain(lower_loc, inner.dupe());
+                            let (lower_loc, props, use_op, chain_allow_lower_prop_loc) =
+                                loop_to_form_access_chain(
+                                    lower_loc,
+                                    inner.dupe(),
+                                    allow_lower_prop_loc.with_inner_frame(),
+                                );
 
                             let frame_loc = lower_loc;
                             let final_loc = if frame_loc.contains(&loc) {
@@ -3707,7 +3812,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                false,
+                                chain_allow_lower_prop_loc,
                                 None,
                             )
                         }
@@ -3745,7 +3850,14 @@ where
                            explanation: Option<Explanation<L>>,
                            message: Message<L>|
      -> IntermediateError<L> {
-        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation, true, fallback_loc);
+        let unwrapper = unwrap_use_ops(
+            &loc_of_aloc,
+            speculation,
+            LowerPropLoc::Allowed {
+                has_inner_frame: false,
+            },
+            fallback_loc,
+        );
         let (root, custom_error_msg, loc, frames, explanations) = unwrapper(loc, use_op);
 
         let code = error.code_of_error();
@@ -3960,24 +4072,135 @@ where
             );
         }
 
-        fn branch_has_no_inner_frames<L: Dupe>(err: &IntermediateError<L>) -> bool {
+        fn use_op_allows_lower_prop_loc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+            use_op: &VirtualUseOp<L>,
+            state: LowerPropLoc,
+            stop_at: Option<&VirtualUseOp<L>>,
+        ) -> LowerPropLoc {
+            if !state.is_allowed() || stop_at.is_some_and(|outer| outer == use_op) {
+                return state;
+            }
+            match use_op.deref() {
+                VirtualUseOpInner::Op(_) => state,
+                VirtualUseOpInner::Frame(frame, inner) => match frame {
+                    VirtualFrameUseOp::UnifyFlip => {
+                        use_op_allows_lower_prop_loc(inner, state.after_unify_flip(inner), stop_at)
+                    }
+                    f if is_transparent_for_lower_prop_loc(f) => {
+                        use_op_allows_lower_prop_loc(inner, state, stop_at)
+                    }
+                    VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
+                    | VirtualFrameUseOp::ArrayElementCompatibility(..)
+                    | VirtualFrameUseOp::TupleElementCompatibility(..)
+                    | VirtualFrameUseOp::IndexerKeyCompatibility(..)
+                    | VirtualFrameUseOp::TypeArgCompatibility(..)
+                    | VirtualFrameUseOp::UnionRepresentative(..) => {
+                        use_op_allows_lower_prop_loc(inner, state.with_inner_frame(), stop_at)
+                    }
+                    VirtualFrameUseOp::PropertyCompatibility(
+                        deref!(PropertyCompatibilityData { prop, .. }),
+                    ) if !prop.as_ref().is_some_and(|p| p.matches_str("$call")) => {
+                        use_op_allows_lower_prop_loc(inner, state.with_inner_frame(), stop_at)
+                    }
+                    _ => LowerPropLoc::Disallowed,
+                },
+            }
+        }
+
+        fn branches_check<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+            outer_use_op: Option<&VirtualUseOp<L>>,
+            branches: &[FlowErrorMessage<L>],
+            branch_stop_at: Option<&VirtualUseOp<L>>,
+            outer_stop_at: Option<&VirtualUseOp<L>>,
+        ) -> LowerPropLoc {
+            if branches.is_empty() {
+                return LowerPropLoc::Disallowed;
+            }
+            let mut state = LowerPropLoc::Allowed {
+                has_inner_frame: false,
+            };
+            for branch in branches {
+                state = state.join(branch_allows_lower_prop_loc(branch, branch_stop_at));
+                if !state.is_allowed() {
+                    return LowerPropLoc::Disallowed;
+                }
+            }
+            match outer_use_op {
+                Some(u) => use_op_allows_lower_prop_loc(u, state, outer_stop_at),
+                None => state,
+            }
+        }
+
+        fn branch_allows_lower_prop_loc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+            msg: &FlowErrorMessage<L>,
+            stop_at: Option<&VirtualUseOp<L>>,
+        ) -> LowerPropLoc {
+            let allow = LowerPropLoc::Allowed {
+                has_inner_frame: false,
+            };
+            match msg {
+                FlowErrorMessage::EUnionSpeculationFailed(
+                    deref!(EUnionSpeculationFailedData {
+                        use_op,
+                        branches,
+                        ..
+                    }),
+                ) => branches_check(Some(use_op), branches, None, stop_at),
+                FlowErrorMessage::EIncompatibleSpeculation(
+                    deref!(EIncompatibleSpeculationData {
+                        use_op,
+                        branches,
+                        ..
+                    }),
+                ) => branches_check(use_op.as_ref(), branches, use_op.as_ref(), stop_at),
+                FlowErrorMessage::EIncompatibleTypesWithUseOp(
+                    deref!(EIncompatibleTypesWithUseOpData {
+                        use_op,
+                        branches,
+                        ..
+                    }),
+                ) if !branches.is_empty() => branches_check(Some(use_op), branches, None, stop_at),
+                FlowErrorMessage::EClassToObject(deref!(EClassToObjectData { use_op, .. }))
+                | FlowErrorMessage::EHookIncompatible(
+                    deref!(EHookIncompatibleData { use_op, .. }),
+                )
+                | FlowErrorMessage::EHookUniqueIncompatible(
+                    deref!(EHookUniqueIncompatibleData { use_op, .. }),
+                )
+                | FlowErrorMessage::ETypeParamConstIncompatibility(
+                    deref!(ETypeParamConstIncompatibilityData { use_op, .. }),
+                )
+                | FlowErrorMessage::ETypeGuardFuncIncompatibility { use_op, .. }
+                | FlowErrorMessage::ETypeGuardIndexMismatch { use_op, .. }
+                | FlowErrorMessage::ETypeGuardImpliesMismatch { use_op, .. } => {
+                    use_op_allows_lower_prop_loc(use_op, allow, stop_at)
+                }
+                _ => util_use_op_of_msg(
+                    allow,
+                    |u| use_op_allows_lower_prop_loc(u, allow, stop_at),
+                    msg,
+                ),
+            }
+        }
+
+        fn branch_is_does_not_render<L: Dupe>(err: &IntermediateError<L>) -> bool {
             match &err.message {
-                ErrorMessage::SingletonMessage {
-                    message, frames, ..
+                ErrorMessage::SingletonMessage { message, .. }
+                | ErrorMessage::SingletonMessageWithExample { message, .. } => {
+                    matches!(message, Message::MessageDoesNotRenderWithPrintedTypes(_))
                 }
-                | ErrorMessage::SingletonMessageWithExample {
-                    message, frames, ..
-                } => {
-                    frames.as_ref().is_none_or(Vec::is_empty)
-                        && !matches!(message, Message::MessageDoesNotRenderWithPrintedTypes(_))
-                }
-                ErrorMessage::SpeculationMessage {
-                    frames, branches, ..
-                } => {
-                    frames.is_empty() && branches.iter().all(|(_, b)| branch_has_no_inner_frames(b))
+                ErrorMessage::SpeculationMessage { branches, .. } => {
+                    branches.iter().any(|(_, b)| branch_is_does_not_render(b))
                 }
             }
         }
+
+        let stop_at = matches!(
+            error.msg_of_error(),
+            FlowErrorMessage::EIncompatibleSpeculation(..)
+        )
+        .then_some(&use_op);
+        let branches_allow_lower_prop_loc = branches_check(None, &branches, stop_at, None);
 
         let speculation_errors: Vec<(i32, IntermediateError<L>)> = branches
             .into_iter()
@@ -3993,10 +4216,15 @@ where
                 (score, intermediate)
             })
             .collect();
-        let branches_allow_lower_prop_loc = !speculation_errors.is_empty()
-            && speculation_errors
-                .iter()
-                .all(|(_, branch)| branch_has_no_inner_frames(branch));
+
+        let branches_allow_lower_prop_loc = if speculation_errors
+            .iter()
+            .any(|(_, branch)| branch_is_does_not_render(branch))
+        {
+            LowerPropLoc::Disallowed
+        } else {
+            branches_allow_lower_prop_loc
+        };
 
         let unwrapper = unwrap_use_ops(
             &loc_of_aloc,
