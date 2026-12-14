@@ -1,3 +1,129 @@
+### 0.347.0
+
+Likely to cause new Flow errors:
+* `react.runtime` now defaults to `automatic`. Set `react.runtime=classic` to keep the old behavior.
+* Merged interface and `declare class` declarations with incompatible indexers are now an error.
+* Flow will now normalize scalar, object, and interface intersections and report `invalid-exact` on incompatible exact object intersections.
+* Indexers and properties a class or interface declares are checked against an indexer it inherits from a `declare class` or interface.
+* Generic type aliases that trivially refer to themselves, such as `type T<X> = string | T<X>`, are now `recursive-definition` errors.
+* The elements of a spread string are now `string`.
+* A property test on an intersection now looks the property up in its members as on a single type: no error when another member of a union has the property, and a `prop-missing` error instead of an `incompatible-use` one when no member has it.
+* An optional-chained property test on an intersection now looks the property up in its members as on a single type, matching non-optional property tests.
+* Non-call uses of polymorphic types (such as `Array.prototype`) now instantiate type parameters to their bounds (e.g. `unknown`) rather than `empty`.
+* Fixed a bug where a utility or conditional type that failed to evaluate in a speculative check was accepted as any type in later checks.
+* Spreads, `Readonly`, component props and mapped types no longer drop the members of an intersection that contains another intersection, which can surface missed errors.
+* An error for a value of an intersection type that fails a subtype check is now reported at the value, as for a value of any other type, instead of at the enclosing call, element or cast.
+* Index signatures with literal or literal union keys (e.g. `{[key: 'a' | 'b']: number}`) are now `literal-dictionary-key` errors and are ignored, as in TypeScript, including in exported types, library definitions and intersections. Use an object type, a mapped type or `Map` instead.
+* Index signatures keyed by a type parameter whose bound is a literal type now report `literal-dictionary-key` and are ignored, like literal keys.
+* Report abstract-to-non-abstract constructor assignment errors at the cast, assignment, or call expression with enclosing operation context.
+* Report banned utility type errors on records at the utility type application site instead of the record reference.
+* Report exponential-spread errors at the spread or instantiation instead of the definition of the spread type.
+* Two export specifiers can no longer export the same name, even when one exports a type and the other a value, as in TypeScript.
+* Two imports can no longer bind the same name, even when one imports a type and the other a value, as in TypeScript.
+* Two parameters of a function type can no longer have the same name, as in TypeScript.
+
+New Features:
+* Global library definitions now support wildcard `declare module` patterns such as `declare module '*.css'`.
+* Support multiple index signatures on object types, interfaces, and `declare class` declarations.
+* Support string and finite numeric literal keys on class fields and methods.
+* A TypeScript tuple type can spread an array before its last elements, e.g. `[...string[], number]`.
+* Object literals and spreads with literal-union computed keys now produce exact optional properties instead of an indexed object.
+* Function overload signatures without a body, followed by the implementation, as in TypeScript.
+
+Notable bug fixes:
+* `match` bindings now preserve intersection types and intersection bounds on opaque/generic types.
+* Fixed an out-of-memory crash when inferring the type arguments of a generic signature whose types apply a type imported from a module that does not resolve.
+* `export type * from` no longer evaluates the values it re-exports, which caused misplaced `invalid-exported-annotation` errors and lost callback hints; the functions and constants it re-exports now work with `import type` and `typeof`.
+* Fixed a crash when a conditional type in an annotation is first evaluated while inferring the type arguments of an `infer` type.
+* Fixed a stack overflow on recursive conditional types that stay undecided over a type parameter and guard the recursion with `K extends keyof T`, like the path types of `react-hook-form`.
+* A recursive conditional type used generically no longer reports errors against `empty`.
+* Fixed a crash on `typeof import(...)` types in library definitions.
+* Allow `flow-api-translator` to translate `Class<T>` for any type argument `T`.
+* Fixed a crash in `flow-api-translator` when translating `export {x} from` with import attributes.
+* Recursive conditional types met again inside their own bound no longer overflow the stack.
+* A spread of a generic type that is not last in a TypeScript tuple type is no longer an error.
+* `Partial` and `Required` of an array map its element type, as in TypeScript, instead of reporting the array as not an object.
+* Spreads of type parameters in arguments, rest parameters and array literals in a tuple context keep their generic tuple type, as in TypeScript.
+* Adding a `.js.flow` file no longer stops Flow from rechecking its implementation file when that file's dependencies change.
+* A conditional type kept abstract in a branch of another conditional type, or an opaque type bounded by another opaque type, is a subtype of a union that its bound is a subtype of.
+* A conditional type kept abstract is a subtype of another one that its branches are subtypes of.
+* A spread of a type parameter bounded by an array keeps the tuple type generic at every position, as in TypeScript.
+* Checking an opaque type bounded by a chain of opaque types against a union no longer slows down with the length of the chain.
+* Make `dump-types --graph` union member order deterministic.
+* A recursive type alias applied to the same type parameter is instantiated once, as in TypeScript, so recursive conditional types no longer take exponential time.
+* `$Exact`, `keyof`, React config, mapped and spread types of generics are now printed instead of `?`.
+* Report the generic type name (such as `T` or `this`) instead of `empty` when a value is incompatible with a type parameter.
+* A `declare enum` can now be referenced before its declaration.
+* An indexer keyed by a type parameter or opaque type whose bound is an intersection now accepts that type as a key, and reading with a key bounded by `keyof O & S` reads only the keys of `O` in `S`.
+* Unifying two inferred type arguments no longer replaces one with the other, which caused false positives with `_` type arguments.
+* Spreads, `Readonly`, component props and object rest of an intersection that repeats a union are no longer exponential, and treat `(A | B) & (A | B)` as `A | B`.
+* Skip `strict_es6_import_export` lints in TypeScript declaration (`.d.ts`) files.
+* Resolve `.ts`/`.tsx`/`.mts`/`.cts` and `.jsx` import specifiers to their `.d.ts`/`.d.mts`/`.d.cts` counterparts when TypeScript library definition support is enabled.
+* Allow mapped-type `as` key remapping over arbitrary non-key union domains (validating only the remapped keys).
+* Fixed an internal error on cyclic `extends` clauses referencing class and namespace members.
+* Non-global `.d.ts` file changes are now rechecked incrementally by default instead of triggering a full reinit.
+* Indexed accesses `T[keyof T]` and mapped types over `keyof T` no longer error when the type parameter `T` has no bound.
+* A type that fails to evaluate while Flow tries one member of a union or intersection no longer reports errors outside that attempt or passes as `any`.
+* A generic intersection now satisfies an object or interface type when its members together have the required properties, as in TypeScript.
+* Type guard refinement now prunes unrelated union branches against intersection types and intersection-bounded opaque types.
+* `dump-types --graph` no longer crashes on an object whose only property is named `$ref`.
+* Fixed a crash (`Re-entrant forcing detected in Lazy::get_forced_with`) on a condition that throws inside a `finally` block.
+* Merged interface and `declare class` declarations now check indexer value conflicts per equivalent key type instead of requiring a single shared indexer key.
+* Merge TypeScript type-only `namespace` declarations into sibling `var`/`let`/`const` bindings so `export = <var>` and value imports preserve namespace types.
+* Spreads and property reads of an intersection with a `number`, `boolean` or `bigint` indexer no longer apply that indexer to unrelated named properties.
+* TypeScript `.d.ts` modules using `export * from`, `export * as`, or named `export`s now expose a synthetic namespace default export unless they declare an explicit `default` or `__esModule` export.
+* Report the recursion limit instead of crashing on a non-terminating recursive conditional type.
+* Numeric property names such as `0` now consistently match `number`, template literal and string mapping indexers.
+* Fixed a stack overflow on recursive conditional types in `Object.assign` and other operations that expand type applications.
+* Treat TypeScript interface, class, and object methods as writable unless made read-only (e.g. via `Readonly<T>`).
+* Casting a utility type of an enum union, such as `NonNullable<?(E | string)>`, to its representation type no longer fails.
+* Fixed a crash or hang on recursive intersection types in operators, optional property access, `Object.assign`, computed keys and destructuring.
+* Recursive conditional types that recurse in several branches through utility types such as `Readonly`, `Partial` or indexed accesses no longer take exponential time.
+* Inferring a type argument through a chain of conditional and utility types, such as `React.ElementRef` of a Relay container, no longer gives `unknown`.
+* Errors for spreading a non-object, and for tuple elements after an inexact or rest spread, are reported at the spread instead of the definition of its type.
+* A value of `renders T`, where `T` is bounded by a render type, is a React element instead of a `React.Node`.
+* An object with many spreads no longer exceeds the recursion limit.
+* Mapped types with `as` key remapping now merge remapped indexers with overlapping keys, such as `number` and `string`, instead of collapsing or dropping them.
+* Fixed a crash on a member-expression `@jsx` pragma under the automatic React runtime.
+* A union whose members share unions no longer takes time exponential in how deeply they nest.
+* `Uppercase<A>` (and the other string mappings) is a subtype of `Uppercase<B>` when `A` is a subtype of `B`.
+* Fixed stale library errors that could survive a server restart caused by a library change.
+
+Misc:
+* Correct the Flow Remove Types source-map command in the README.
+* Correct the Flow API Translator file-translation examples.
+* Recursion limit exceeded errors now include the enclosing operation context when available and suggest simplifying types or casting with `as any as TargetType`.
+* `flow batch-coverage` needs a server started with `--coverage`.
+* Removed `experimental.ts_void`; delete it from your `.flowconfig`.
+* Removed the `flow codemod migrate-to-ts-void` codemod.
+
+Parser:
+* Added `flow: 'require-pragma'` to flow-parser, which rejects Flow syntax in files without an `@flow` pragma.
+* Fixed flow-parser's `@flow` pragma detection for files that start with a byte order mark or a hashbang.
+* Align arrow function return type disambiguation with Oxc.
+* Reject Unicode-escaped keywords in type positions to match Oxc.
+* Disallow line terminators after contextual keywords to match Oxc.
+* Fix the location of `export * as ns` specifiers in the Babel AST when `export` isn't followed by a single space.
+* Parse [deferred re-exports](https://github.com/tc39/proposal-deferred-reexports): `export defer { x } from "m"` and `export defer * as ns from "m"` now set the ESTree `phase` property to `"defer"`.
+
+IDE:
+* Auto-import suggestions now update after a file's exports change or the file is deleted, without restarting the server.
+* Auto-import suggestions that come from other files' imports now update after those imports change, without restarting the server.
+* Fixed slow rechecks with auto-imports enabled: a recheck that re-indexed a file walked the whole auto-import index.
+
+Library Definitions:
+* `Set#union` and `Set#symmetricDifference` no longer default their second type parameter `U` to `T`, matching TypeScript.
+* `Object.groupBy` now returns `Partial<Record<K, T[]>>`, as in TypeScript.
+* `Promise.all` uses TypeScript's tuple and `Iterable` overloads verbatim.
+* `Promise.reject` now defaults its type parameter `T` to `never`, as in TypeScript.
+* `Object.assign` uses TypeScript's typed overloads instead of `(target: any, ...sources: any[]): any`.
+* `new Promise` executor takes `resolve: (value: T | PromiseLike<T>) => void`, `reject: (reason?: any) => void`, and returns `void`, as in TypeScript.
+* Load TypeScript's `lib.esnext.collection.d.ts` verbatim (`Set#intersection` returns `Set<T & U>` and `isSubsetOf`/`isSupersetOf`/`isDisjointFrom` take `ReadonlySetLike<unknown>`).
+* Load TypeScript's `lib.es2019.object.d.ts` verbatim, removing the Flow-specific 2-type-parameter `Object.fromEntries<K, V>` overload.
+* Restore `[name: string]: any;` index signature on `HTMLFormElement`.
+* Removed `global`, `module`, `require`, and `exports` from Flow builtin libdefs. Their typing should come from nodejs typing.
+* `React.AbstractComponentStatics` is now an interface, so libdefs can add component statics through declaration merging.
+
 ### 0.346.0
 
 Library Definitions:
