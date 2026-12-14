@@ -29,16 +29,16 @@ References:
            ^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ----------------------------------------------------------------------------------------------------- lazy.js:9:12
+Error ----------------------------------------------------------------------------------------------------- lazy.js:9:18
 
 Cannot call `React.lazy` with function bound to `component` because in the return value: properties `catch`, `finally`,
 and `then` are missing in `{...}` [1] but exist in
 `{catch<TResult = empty>(this: Promise<Readonly<{default: component(...any) renders any, ...}>>, onre...` [2].
 [incompatible-type]
 
-   lazy.js:9:12
+   lazy.js:9:18
       9| React.lazy(() => FunctionComponent); // Error incompatible with Promise
-                    ^^^^^^^^^^^^^^^^^^^^^^^
+                          ^^^^^^^^^^^^^^^^^
 
 References:
    lazy.js:6:1
@@ -55,16 +55,16 @@ References:
                ^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- lazy.js:9:12
+Error ----------------------------------------------------------------------------------------------------- lazy.js:9:18
 
 Cannot call `React.lazy` with function bound to `component` because in the return value: property `[toStringTag]` is
 missing in `{...}` [1] but exists in
 `{catch<TResult = empty>(this: Promise<Readonly<{default: component(...any) renders any, ...}>>, onre...` [2].
 [incompatible-type]
 
-   lazy.js:9:12
+   lazy.js:9:18
       9| React.lazy(() => FunctionComponent); // Error incompatible with Promise
-                    ^^^^^^^^^^^^^^^^^^^^^^^
+                          ^^^^^^^^^^^^^^^^^
 
 References:
    lazy.js:6:1

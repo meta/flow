@@ -1143,6 +1143,7 @@ pub fn fun_type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             params: params_prime,
             rest_param: rest_param_prime,
             return_t: return_t_prime,
+            inferred_return_loc: t.inferred_return_loc.dupe(),
             type_guard: type_guard_prime,
             def_reason: t.def_reason.dupe(),
             function_reference_kind: t.function_reference_kind,

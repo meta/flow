@@ -517,12 +517,14 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
                 upper,
                 lower_t,
                 upper_t,
+                return_loc: _,
             }),
         ) => FunReturn(Box::new(FunReturnData {
             lower: upper,
             upper: lower,
             lower_t: upper_t,
             upper_t: lower_t,
+            return_loc: None,
         })),
         IndexerKeyCompatibility(
             deref!(IndexerKeyCompatibilityData {
@@ -2861,8 +2863,20 @@ where
                                 upper,
                                 lower_t,
                                 upper_t,
+                                return_loc,
                             }),
                         ) => {
+                            let final_loc = match return_loc {
+                                Some(rloc) => {
+                                    let frame_loc = loc_of_aloc(rloc);
+                                    if frame_loc.contains(&loc) {
+                                        loc
+                                    } else {
+                                        frame_loc
+                                    }
+                                }
+                                None => loc,
+                            };
                             let (mut all_frames, explanations) = frames;
                             let incompatibility_pair =
                                 opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe())).map(
@@ -2877,7 +2891,7 @@ where
                                 incompatibility_pair,
                             });
                             loop_impl(
-                                loc,
+                                final_loc,
                                 (all_frames, explanations),
                                 inner.dupe(),
                                 custom_error_message,

@@ -74,6 +74,28 @@ fn add_or_flow<'cx>(
     }
 }
 
+enum SingleReturnLoc {
+    Unset,
+    Single(ALoc),
+    Multiple,
+}
+
+impl SingleReturnLoc {
+    fn record(&mut self, loc: Option<ALoc>) {
+        *self = match (&*self, loc) {
+            (SingleReturnLoc::Unset, Some(loc)) => SingleReturnLoc::Single(loc),
+            _ => SingleReturnLoc::Multiple,
+        };
+    }
+
+    fn into_option(self) -> Option<ALoc> {
+        match self {
+            SingleReturnLoc::Single(loc) => Some(loc),
+            SingleReturnLoc::Unset | SingleReturnLoc::Multiple => None,
+        }
+    }
+}
+
 struct FuncScopeVisitor<'a, 'cx, 'b> {
     cx: &'a mut Context<'cx>,
     has_return_annot: bool,
@@ -83,6 +105,8 @@ struct FuncScopeVisitor<'a, 'cx, 'b> {
     next_t: &'b Type,
     /// What the body returns, when the return type is inferred as the union of it.
     returns: Option<&'b TypeCollector>,
+    /// AST location of the sole inferred return expression (non-generator functions only).
+    single_return_loc: SingleReturnLoc,
     /// What the body of a generator yields and returns, when its type arguments are inferred as
     /// the unions of them.
     generator_targs: Option<&'b (TypeCollector, TypeCollector)>,
@@ -270,6 +294,22 @@ impl FuncScopeVisitor<'_, '_, '_> {
             }
             _ => t.dupe(),
         };
+        if self.returns.is_some()
+            && !matches!(
+                self.kind,
+                Kind::Generator { .. } | Kind::AsyncGenerator { .. }
+            )
+            && !matches!(
+                &*t,
+                type_::TypeInner::DefT(_, def_t) if matches!(&**def_t, type_::DefTInner::EmptyT)
+            )
+        {
+            let ret_loc = return_stmt
+                .argument
+                .as_ref()
+                .map_or_else(|| loc.dupe(), |expr| expr.loc().0.dupe());
+            self.single_return_loc.record(Some(ret_loc));
+        }
         let use_op = UseOp::op(type_::RootUseOp::FunReturnStatement {
             value: match &return_stmt.argument {
                 Some(expr) => {
@@ -358,6 +398,7 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
     func_loc: Option<ALoc>,
     this_default: Type,
     x: &Func<C>,
+    inferred_return_loc: Option<ALoc>,
 ) -> Type {
     let Func {
         reason,
@@ -394,6 +435,7 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
         params: func_params::value::<C>(&fparams.params).into(),
         rest_param: func_params::rest::<C>(fparams.rest.as_ref()),
         return_t,
+        inferred_return_loc: type_::InferredReturnLoc(inferred_return_loc),
         effect_: effect_.clone(),
         type_guard,
         def_reason: reason.dupe(),
@@ -511,6 +553,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
         Option<C::Ast>,
         Option<FunctionBody<ALoc, (ALoc, Type)>>,
         Option<ast::expression::Expression<ALoc, (ALoc, Type)>>,
+        Option<ALoc>,
     ),
     CheckExprError,
 > {
@@ -927,6 +970,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
         yield_t: &yield_t,
         next_t: &next_t,
         returns: returns.as_ref(),
+        single_return_loc: SingleReturnLoc::Unset,
         generator_targs: generator_targs.as_ref(),
         body_loc: body_loc.dupe(),
         kind,
@@ -938,6 +982,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
     };
     visitor.visit(&statements_ast)?;
     let no_return = visitor.no_return;
+    let mut single_return_loc = visitor.single_return_loc;
 
     if let Some((maybe_exhaustively_checked_ts, _, (void_t, use_op))) = &exhaust {
         let ts = maybe_exhaustively_checked_ts.borrow();
@@ -961,6 +1006,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     );
                 }
             } else {
+                single_return_loc.record(None);
                 add_or_flow(
                     cx,
                     returns.as_ref(),
@@ -974,7 +1020,12 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
 
     type_env::set_scope_kind(cx, prev_scope_kind);
 
-    Ok((params_ast, body_ast, init_ast))
+    Ok((
+        params_ast,
+        body_ast,
+        init_ast,
+        single_return_loc.into_option(),
+    ))
 }
 
 /// The yield, next and return types of a generator annotated with `annot`, an async generator if

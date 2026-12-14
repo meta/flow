@@ -1408,12 +1408,14 @@ where
                     upper,
                     lower_t,
                     upper_t,
+                    return_loc,
                 }),
             ) => FunReturn(Box::new(FunReturnData {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
                 lower_t,
                 upper_t,
+                return_loc: return_loc.map(f),
             })),
             ImplicitTypeParam => ImplicitTypeParam,
             IndexerKeyCompatibility(
@@ -3185,9 +3187,15 @@ pub fn normalize_construct_sig(override_return_t: Option<Type>, t: Type) -> Type
             .as_ref()
             .map(|t| t.dupe())
             .unwrap_or_else(|| ft.return_t.dupe());
+        let inferred_return_loc = if override_return_t.is_some() {
+            crate::type_::InferredReturnLoc(None)
+        } else {
+            ft.inferred_return_loc.dupe()
+        };
         crate::type_::FunType {
             this_t: (any_this_t, this_status.clone()),
             return_t,
+            inferred_return_loc,
             ..ft.clone()
         }
     }

@@ -950,6 +950,7 @@ fn funt_to_funt_check<'cx>(
                 upper: type_util::reason_of_t(&ft2.return_t).clone(),
                 lower_t: flow_js_utils::type_or_type_desc_for_error(&ft1.return_t),
                 upper_t: flow_js_utils::type_or_type_desc_for_error(&ft2.return_t),
+                return_loc: ft1.inferred_return_loc.0.dupe(),
             })),
             use_op.dupe(),
         );

@@ -7739,12 +7739,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                                 upper,
                                 lower_t,
                                 upper_t,
+                                return_loc,
                             }),
                         ) => VirtualFrameUseOp::FunReturn(Box::new(FunReturnData {
                             lower: lower.dupe(),
                             upper: upper.dupe(),
                             lower_t: f(lower_t.clone()),
                             upper_t: f(upper_t.clone()),
+                            return_loc: return_loc.dupe(),
                         })),
                         VirtualFrameUseOp::ArrayElementCompatibility(
                             deref!(ArrayElementCompatibilityData {

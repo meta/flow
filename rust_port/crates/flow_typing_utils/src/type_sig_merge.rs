@@ -5754,6 +5754,7 @@ fn merge_fun<'cx>(
             params: params.into(),
             rest_param,
             return_t,
+            inferred_return_loc: type_::InferredReturnLoc(None),
             type_guard,
             def_reason: reason2.dupe(),
             function_reference_kind,

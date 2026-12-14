@@ -3417,6 +3417,7 @@ fn convert_inner<'a>(
                         params: fparams.into(),
                         rest_param,
                         return_t,
+                        inferred_return_loc: type_::InferredReturnLoc(None),
                         type_guard,
                         def_reason: reason.dupe(),
                         function_reference_kind:

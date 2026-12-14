@@ -6687,6 +6687,7 @@ fn __flow_impl<'cx>(
             }
             let modified_funtype = FunType {
                 return_t: return_t.dupe(),
+                inferred_return_loc: flow_typing_type::type_::InferredReturnLoc(None),
                 ..(**funtype).clone()
             };
             if call_strict_arity {

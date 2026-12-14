@@ -576,6 +576,7 @@ fn check_polarity_impl<'cx>(
                     params,
                     rest_param,
                     return_t,
+                    inferred_return_loc: _,
                     type_guard,
                     def_reason: _,
                     function_reference_kind: _,

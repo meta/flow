@@ -1649,14 +1649,15 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for FunParamData<L> {
     }
 }
 
-/// Compared without `lower_t` and `upper_t`: the types are what the error prints, and must not
-/// tell apart errors or constraints that are otherwise the same.
+/// Compared without `lower_t`, `upper_t`, and `return_loc`: they carry error-reporting details and
+/// must not tell apart errors or constraints that are otherwise the same (e.g. `dedupe_by_flip`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct FunReturnData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     pub lower: VirtualReason<L>,
     pub upper: VirtualReason<L>,
     pub lower_t: type_or_type_desc::TypeOrTypeDescT,
     pub upper_t: type_or_type_desc::TypeOrTypeDescT,
+    pub return_loc: Option<L>,
 }
 
 impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> PartialEq for FunReturnData<L> {
@@ -5170,6 +5171,36 @@ pub struct FunParam {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FunRestParam(pub Option<FlowSmolStr>, pub ALoc, pub Type);
 
+/// Single return-expression / arrow-body AST location for an unannotated function whose return
+/// type is inferred from one return site (`None` for annotated or multi-return functions).
+/// Error-reporting metadata only; excluded from `FunType` equality, ordering, and hashing.
+#[derive(Debug, Clone, Default, Dupe)]
+pub struct InferredReturnLoc(pub Option<ALoc>);
+
+impl PartialEq for InferredReturnLoc {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for InferredReturnLoc {}
+
+impl PartialOrd for InferredReturnLoc {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for InferredReturnLoc {
+    fn cmp(&self, _other: &Self) -> Ordering {
+        Ordering::Equal
+    }
+}
+
+impl Hash for InferredReturnLoc {
+    fn hash<H: Hasher>(&self, _state: &mut H) {}
+}
+
 // used by FunT
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FunType {
@@ -5177,6 +5208,7 @@ pub struct FunType {
     pub params: Rc<[FunParam]>,
     pub rest_param: Option<FunRestParam>,
     pub return_t: Type,
+    pub inferred_return_loc: InferredReturnLoc,
     pub type_guard: Option<TypeGuard>,
     pub def_reason: Reason,
     pub function_reference_kind: FunctionReferenceKind,
@@ -11988,7 +12020,7 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameKey {
                     return idx(6, d.n, &d.elem_loc, &d.lower, &d.upper);
                 }
                 ArrayElementCompatibility(d) => return idx(7, 0, &d.elem_loc, &d.lower, &d.upper),
-                FunReturn(d) => return pair(8, &d.lower, &d.upper),
+                FunReturn(d) => return idx(8, 0, &d.return_loc, &d.lower, &d.upper),
                 FunRestParam { lower, upper } => return pair(9, lower, upper),
                 FunCompatibility { lower, upper } => return pair(10, lower, upper),
                 IndexerKeyCompatibility(d) => return pair(11, &d.lower, &d.upper),
@@ -13805,6 +13837,7 @@ pub fn mk_methodtype(
         params: params.into(),
         rest_param,
         return_t: tout,
+        inferred_return_loc: InferredReturnLoc(None),
         type_guard,
         def_reason,
         function_reference_kind,

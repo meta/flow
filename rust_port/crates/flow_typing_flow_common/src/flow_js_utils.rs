@@ -926,6 +926,7 @@ fn void_returning(construct: &Type) -> Type {
         {
             let mut void_ft = (**ft).clone();
             void_ft.return_t = flow_typing_type::type_::void::make(r.dupe());
+            void_ft.inferred_return_loc = flow_typing_type::type_::InferredReturnLoc(None);
             Type::new(TypeInner::DefT(
                 r.dupe(),
                 DefT::new(DefTInner::FunT(static_.dupe(), Rc::new(void_ft))),

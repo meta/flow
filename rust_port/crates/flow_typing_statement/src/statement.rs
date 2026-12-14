@@ -16255,6 +16255,7 @@ pub fn mk_class_sig<'a>(
                             function_loc_opt,
                             this_t,
                             &func_sig,
+                            None,
                         );
                         (
                             t.dupe(),
@@ -21944,11 +21945,12 @@ fn function_decl<'a>(
         Some(t) => t,
         None => type_::dummy_this(reason.loc().dupe()),
     };
-    let fun_type = crate::func_sig::functiontype(cx, arrow, fun_loc, default_this, &func_sig);
     if !matches!(
         cx.typing_mode(),
         flow_typing_context::TypingMode::CheckingMode
     ) {
+        let fun_type =
+            crate::func_sig::functiontype(cx, arrow, fun_loc, default_this, &func_sig, None);
         let mut mapper = typed_ast_utils::PlaceholderMapper::new(cx);
         let Ok(params_ast) = polymorphic_ast_mapper::function_params(&mut mapper, &func.params);
         let Ok(body_ast) = polymorphic_ast_mapper::function_body_any(&mut mapper, &func.body);
@@ -21959,7 +21961,21 @@ fn function_decl<'a>(
             }),
         ))
     } else {
-        let (params_ast, body_ast, _) = crate::func_sig::toplevels(cx, &func_sig)?;
+        if !arrow && let Some(loc) = fun_loc {
+            let this_type = crate::func_sig::this_param(&func_sig.fparams)
+                .unwrap_or_else(|| default_this.dupe());
+            type_env::bind_function_this(cx, this_type, loc);
+        }
+        let (params_ast, body_ast, _, inferred_return_loc) =
+            crate::func_sig::toplevels(cx, &func_sig)?;
+        let fun_type = crate::func_sig::functiontype(
+            cx,
+            arrow,
+            None,
+            default_this,
+            &func_sig,
+            inferred_return_loc,
+        );
         // Invoke deferred type guard check after toplevels (same timing as OCaml)
         if let Some(check) = deferred_tg_check {
             check(cx)?;

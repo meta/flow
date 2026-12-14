@@ -1087,6 +1087,7 @@ fn resolve_annotated_function<'cx>(
         Some(function_loc),
         default_this,
         func_sig,
+        None,
     );
     let t = if *effect_ != ast::function::Effect::Hook && hook_like {
         make_hooklike(cx, t)
@@ -1918,6 +1919,7 @@ fn resolve_binding<'cx>(
                 Some(function_loc.dupe()),
                 default_this,
                 func_sig,
+                None,
             );
             cx.node_cache_mut().set_function_sig(
                 sig_loc,
