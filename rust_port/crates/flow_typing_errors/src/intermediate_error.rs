@@ -1472,6 +1472,7 @@ where
                                     lower_loc
                                 } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                     && lower_loc_prime.contains(&eloc)
+                                    && loc_of_aloc(lower.def_loc()).contains(&eloc)
                                 {
                                     eloc
                                 } else {
@@ -3170,6 +3171,7 @@ where
                                 loc
                             } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&eloc)
+                                && loc_of_aloc(lower.def_loc()).contains(&eloc)
                             {
                                 eloc
                             } else {
@@ -3671,6 +3673,7 @@ where
                                 loc
                             } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&eloc)
+                                && loc_of_aloc(lower.def_loc()).contains(&eloc)
                             {
                                 eloc
                             } else {

@@ -3080,7 +3080,10 @@ impl<'e> Walker<'e> {
                         cx,
                         &unknown_use(),
                         reason_op,
-                        lower_items,
+                        lower_items
+                            .into_iter()
+                            .map(|(item, t)| (item, t, None))
+                            .collect(),
                         None,
                         TypeStrictnessKind::TypeScriptLoose,
                         ArrLiteral::Literal,
@@ -9185,7 +9188,7 @@ fn arr_tail_split<'cx>(
             })
             .collect();
         // Slicing a tuple produces a mutable tuple, as in TypeScript's `sliceTupleType`.
-        let middle_items: Vec<(G, Type)> = items[offset..split_at]
+        let middle_items: Vec<(G, Type, Option<Reason>)> = items[offset..split_at]
             .iter()
             .map(|(item, et)| {
                 let mutable_item = match item {
@@ -9201,7 +9204,7 @@ fn arr_tail_split<'cx>(
                         polarity: Polarity::Neutral,
                     },
                 };
-                (mutable_item, et.dupe())
+                (mutable_item, et.dupe(), None)
             })
             .collect();
         let middle = pack_spread_tuple_from_items(

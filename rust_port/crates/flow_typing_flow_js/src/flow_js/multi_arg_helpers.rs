@@ -1462,22 +1462,22 @@ fn has_non_last_rest_spread(
 pub(crate) fn collapse_spread_tuple_rests<'cx>(
     cx: &mut Context<'cx>,
     use_op: &UseOp,
-    items: &mut Vec<(nominal::GenericTupleElement, Type)>,
+    items: &mut Vec<(nominal::GenericTupleElement, Type, Option<Reason>)>,
 ) {
     use nominal::GenericTupleElement as G;
     let first_rest = items
         .iter()
-        .position(|(item, _)| matches!(item, G::Rest { .. }));
-    let last_opt_or_rest = items
-        .iter()
-        .rposition(|(item, _)| matches!(item, G::Rest { .. } | G::Element { optional: true, .. }));
+        .position(|(item, _, _)| matches!(item, G::Rest { .. }));
+    let last_opt_or_rest = items.iter().rposition(|(item, _, _)| {
+        matches!(item, G::Rest { .. } | G::Element { optional: true, .. })
+    });
     if let (Some(first), Some(last)) = (first_rest, last_opt_or_rest)
         && first < last
     {
         let mut ts = Vec::new();
         let mut all_readonly = true;
         let reason = reason_of_t(&items[first].1).dupe();
-        for (item, t) in &items[first..=last] {
+        for (item, t, _) in &items[first..=last] {
             if item.polarity() != Polarity::Positive {
                 all_readonly = false;
             }
@@ -1496,6 +1496,7 @@ pub(crate) fn collapse_spread_tuple_rests<'cx>(
                 },
             },
             type_util::union_of_ts(reason, ts, None),
+            None,
         );
         items.splice(first..=last, [merged]);
     }
@@ -1508,8 +1509,8 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
     cx: &mut Context<'cx>,
     use_op: &UseOp,
     reason_op: &Reason,
-    mut items: Vec<(nominal::GenericTupleElement, Type)>,
-    bound_items: Option<&[(nominal::GenericTupleElement, Type)]>,
+    mut items: Vec<(nominal::GenericTupleElement, Type, Option<Reason>)>,
+    bound_items: Option<&[(nominal::GenericTupleElement, Type, Option<Reason>)]>,
     strictness_kind: TypeStrictnessKind,
     literal: ArrLiteral,
 ) -> Type {
@@ -1519,21 +1520,21 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
     use type_util::union_of_ts;
 
     collapse_spread_tuple_rests(cx, use_op, &mut items);
-    let needs_generic_tuple = items.iter().enumerate().any(|(i, (item, _))| {
+    let needs_generic_tuple = items.iter().enumerate().any(|(i, (item, _, _))| {
         matches!(item, G::Variadic { .. })
             || (matches!(item, G::Rest { .. }) && i + 1 < items.len())
     });
     if !needs_generic_tuple {
         let mut elements = Vec::new();
         let mut rest = None;
-        for (item, et) in items {
+        for (item, et, elem_reason) in items {
             match item {
                 G::Element {
                     name,
                     optional,
                     polarity,
                 } => elements.push(TupleElement {
-                    reason: reason_of_t(&et).dupe(),
+                    reason: elem_reason.unwrap_or_else(|| reason_of_t(&et).dupe()),
                     name,
                     t: et,
                     polarity,
@@ -1598,13 +1599,15 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
     let upper_source = bound_items.unwrap_or(&items);
     let elements: Vec<TupleElement> = upper_source
         .iter()
-        .map_while(|(item, et)| match item {
+        .map_while(|(item, et, elem_reason)| match item {
             G::Element {
                 name,
                 optional,
                 polarity,
             } => Some(TupleElement {
-                reason: reason_of_t(et).dupe(),
+                reason: elem_reason
+                    .as_ref()
+                    .map_or_else(|| reason_of_t(et).dupe(), |r| r.dupe()),
                 name: name.dupe(),
                 t: et.dupe(),
                 polarity: *polarity,
@@ -1618,7 +1621,7 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
     let rest_polarity = if !tail_items.is_empty()
         && tail_items
             .iter()
-            .all(|(item, _)| item.polarity() == Polarity::Positive)
+            .all(|(item, _, _)| item.polarity() == Polarity::Positive)
     {
         Polarity::Positive
     } else {
@@ -1626,7 +1629,7 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
     };
     let rest_ts = tail_items
         .iter()
-        .map(|(item, et)| match item {
+        .map(|(item, et, _)| match item {
             G::Element { optional, .. } => slot_value_t(et, *optional),
             G::Rest { .. } => et.dupe(),
             G::Variadic { .. } => spread_element_type(cx, use_op.dupe(), et),
@@ -1681,11 +1684,11 @@ pub(crate) fn pack_spread_tuple_from_items<'cx>(
     let (kinds, nominal_type_args): (Vec<G>, Vec<_>) = items
         .into_iter()
         .enumerate()
-        .map(|(i, (kind, t))| {
+        .map(|(i, (kind, t, elem_reason))| {
             let polarity = kind.polarity();
             let arg = (
                 SubstName::synthetic(i.to_string().into(), None, vec![]),
-                reason_of_t(&t).dupe(),
+                elem_reason.unwrap_or_else(|| reason_of_t(&t).dupe()),
                 t,
                 Some(polarity),
             );
@@ -1821,15 +1824,15 @@ pub(super) fn build_tuple_from_items<'cx>(
         return Ok(any_t::error(reason_op.dupe()));
     }
 
-    let mut items: Vec<(G, Type)> = items
+    let mut items: Vec<(G, Type, Option<Reason>)> = items
         .into_iter()
         .map(|item| match item {
             SpreadTupleItem::Element(TupleElement {
+                reason,
                 name,
                 optional,
                 polarity,
                 t,
-                ..
             }) => (
                 G::Element {
                     name,
@@ -1837,17 +1840,18 @@ pub(super) fn build_tuple_from_items<'cx>(
                     polarity,
                 },
                 t,
+                Some(reason),
             ),
-            SpreadTupleItem::Rest { t, polarity, .. } => (G::Rest { polarity }, t),
-            SpreadTupleItem::Variadic { t, polarity } => (G::Variadic { polarity }, t),
+            SpreadTupleItem::Rest { t, polarity, .. } => (G::Rest { polarity }, t, None),
+            SpreadTupleItem::Variadic { t, polarity } => (G::Variadic { polarity }, t, None),
         })
         .collect();
     collapse_spread_tuple_rests(cx, use_op, &mut items);
 
     let mut bound_items = Vec::new();
-    for (item, t) in &items {
+    for (item, t, elem_reason) in &items {
         let G::Variadic { polarity } = *item else {
-            bound_items.push((item.clone(), t.dupe()));
+            bound_items.push((item.clone(), t.dupe(), elem_reason.dupe()));
             continue;
         };
         let bound = match t.deref() {
@@ -1887,7 +1891,7 @@ pub(super) fn build_tuple_from_items<'cx>(
                             _ => None,
                         };
                         tuple_parts.map(|(elements, rest)| {
-                            let mut out: Vec<(G, Type)> = elements
+                            let mut out: Vec<(G, Type, Option<Reason>)> = elements
                                 .iter()
                                 .map(|elem| {
                                     (
@@ -1897,6 +1901,7 @@ pub(super) fn build_tuple_from_items<'cx>(
                                             polarity,
                                         },
                                         propagate_dro(cx, elem.t.dupe(), arrtype),
+                                        None,
                                     )
                                 })
                                 .collect();
@@ -1904,6 +1909,7 @@ pub(super) fn build_tuple_from_items<'cx>(
                                 out.push((
                                     G::Rest { polarity },
                                     propagate_dro(cx, rest.t.dupe(), arrtype),
+                                    None,
                                 ));
                             }
                             out
@@ -1933,7 +1939,7 @@ pub(super) fn build_tuple_from_items<'cx>(
                                         G::Rest { .. } => G::Rest { polarity },
                                         G::Variadic { .. } => G::Variadic { polarity },
                                     };
-                                    (mapped, inner_t.dupe())
+                                    (mapped, inner_t.dupe(), None)
                                 })
                                 .collect(),
                         )
@@ -1945,7 +1951,7 @@ pub(super) fn build_tuple_from_items<'cx>(
         };
         match expanded {
             Some(expanded) => bound_items.extend(expanded),
-            None => bound_items.push((item.clone(), t.dupe())),
+            None => bound_items.push((item.clone(), t.dupe(), elem_reason.dupe())),
         }
     }
     Ok(pack_spread_tuple_from_items(
