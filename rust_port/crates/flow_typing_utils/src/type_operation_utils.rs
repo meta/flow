@@ -455,7 +455,7 @@ pub mod operators {
             }
         }
 
-        fn strict_equatable_error<'cx>(
+        fn strict_equatable_error(
             encl_ctx: &EnclosingContext,
             lhs_loc: &ALoc,
             rhs_loc: &ALoc,
