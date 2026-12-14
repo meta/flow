@@ -694,7 +694,11 @@ pub(super) fn unify_props<'cx>(
             upper: reason_of_t(t2).dupe(),
             lower_t: flow_js_utils::type_or_type_desc_for_error(t1),
             upper_t: flow_js_utils::type_or_type_desc_for_error(t2),
-            lower_prop_loc: subtyping_kit::lower_prop_loc_for_compat(false, p1, &p1_type, &p2_type),
+            lower_prop_loc: if subtyping_kit::is_inline_obj_t(t1) {
+                subtyping_kit::lower_prop_loc_for_compat(false, p1, &p1_type, &p2_type)
+            } else {
+                None
+            },
         })),
         use_op,
     );
@@ -836,9 +840,11 @@ fn unify_dicts<'cx>(
                     upper: ureason.dupe(),
                     lower_t,
                     upper_t,
-                    lower_prop_loc: subtyping_kit::lower_prop_loc_for_dict_pair_compat(
-                        false, ld, ud,
-                    ),
+                    lower_prop_loc: if subtyping_kit::is_inline_obj_t(t1) {
+                        subtyping_kit::lower_prop_loc_for_dict_pair_compat(false, ld, ud)
+                    } else {
+                        None
+                    },
                 })),
                 use_op.dupe(),
             ),

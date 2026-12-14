@@ -5707,14 +5707,19 @@ pub struct ObjType {
     pub literal: ObjLiteral,
 }
 
-/// Whether an object type is literal (natural inference can generalize it), and whether it is
-/// the type of an object literal expression.
+/// Whether an object type is literal (natural inference can generalize it), whether it is
+/// the type of an ordinary object literal expression, and whether it comes from an inline
+/// object expression.
 #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ObjLiteral {
     NonLiteral,
     /// A literal object that is not written as an object literal, like a JSX props object or the
     /// rest of an object pattern.
     Literal,
+    /// An inline object expression whose `"object literal"` desc is omitted: `as const`,
+    /// `Object.freeze({...})`, record creation props (`R {...}`), or a generalized `const`
+    /// type-parameter call argument.
+    InlineNonLiteral,
     /// An object literal that is not literal: it has no hint, or natural inference generalized it.
     Expression,
     /// An object literal with a hint.
@@ -5741,21 +5746,36 @@ impl ObjLiteral {
     pub fn is_literal(self) -> bool {
         match self {
             ObjLiteral::Literal | ObjLiteral::LiteralExpression => true,
-            ObjLiteral::NonLiteral | ObjLiteral::Expression => false,
+            ObjLiteral::NonLiteral | ObjLiteral::InlineNonLiteral | ObjLiteral::Expression => false,
         }
     }
 
     pub fn is_expression(self) -> bool {
         match self {
             ObjLiteral::Expression | ObjLiteral::LiteralExpression => true,
-            ObjLiteral::NonLiteral | ObjLiteral::Literal => false,
+            ObjLiteral::NonLiteral | ObjLiteral::Literal | ObjLiteral::InlineNonLiteral => false,
         }
+    }
+
+    pub fn is_inline(self) -> bool {
+        !matches!(self, ObjLiteral::NonLiteral)
     }
 
     pub fn non_literal(self) -> Self {
         match self {
-            ObjLiteral::NonLiteral | ObjLiteral::Literal => ObjLiteral::NonLiteral,
+            ObjLiteral::NonLiteral => ObjLiteral::NonLiteral,
+            ObjLiteral::Literal | ObjLiteral::InlineNonLiteral => ObjLiteral::InlineNonLiteral,
             ObjLiteral::Expression | ObjLiteral::LiteralExpression => ObjLiteral::Expression,
+        }
+    }
+
+    pub fn non_object_literal(self) -> Self {
+        match self {
+            ObjLiteral::NonLiteral => ObjLiteral::NonLiteral,
+            ObjLiteral::Literal
+            | ObjLiteral::InlineNonLiteral
+            | ObjLiteral::Expression
+            | ObjLiteral::LiteralExpression => ObjLiteral::InlineNonLiteral,
         }
     }
 }
@@ -14417,6 +14437,7 @@ mod tests {
         assert_eq!(size_of::<super::object::Tool>(), 16);
         assert_eq!(size_of::<super::react::Tool>(), 16);
         assert_eq!(size_of::<super::ObjAssignKind>(), 1);
+        assert_eq!(size_of::<super::ObjLiteral>(), 1);
         assert_eq!(size_of::<super::LookupAction>(), 16);
         assert_eq!(size_of::<super::FieldData>(), 56);
         assert_eq!(size_of::<super::PropertyInner>(), 56);

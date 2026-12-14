@@ -6278,7 +6278,7 @@ fn object_<'a>(
         }))
     };
     let literal = if frozen || as_const {
-        type_::ObjLiteral::NonLiteral
+        type_::ObjLiteral::InlineNonLiteral
     } else {
         type_::ObjLiteral::of_expression(*has_hint.get_forced(cx))
     };

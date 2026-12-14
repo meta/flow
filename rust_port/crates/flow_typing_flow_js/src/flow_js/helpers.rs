@@ -242,9 +242,16 @@ pub(super) fn perform_lookup_action<'cx>(
                         upper: reason_of_t(upper).dupe(),
                         lower_t: flow_js_utils::type_or_type_desc_for_error(lower),
                         upper_t: flow_js_utils::type_or_type_desc_for_error(upper),
-                        lower_prop_loc: prop.and_then(|(lp, _)| {
-                            subtyping_kit::lower_prop_loc_for_compat(false, lp, p, &up_type)
-                        }),
+                        lower_prop_loc: if subtyping_kit::is_inline_obj_t(l)
+                            && (subtyping_kit::is_inline_obj_t(lower)
+                                || matches!(lower.deref(), TypeInner::OpenT(_)))
+                        {
+                            prop.and_then(|(lp, _)| {
+                                subtyping_kit::lower_prop_loc_for_compat(false, lp, p, &up_type)
+                            })
+                        } else {
+                            None
+                        },
                     })),
                     use_op.dupe(),
                 );

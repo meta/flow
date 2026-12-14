@@ -167,6 +167,13 @@ use crate::speculation_kit;
 use crate::template_literal_type;
 use crate::type_inference_hooks_js;
 
+pub(crate) fn is_inline_obj_t(t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        DefT(_, def_t) if matches!(def_t.deref(), ObjT(o) if o.literal.is_inline())
+    )
+}
+
 fn lower_prop_loc_for_compat_loc(
     lit: bool,
     read_loc: impl FnOnce() -> Option<ALoc>,
@@ -1960,6 +1967,7 @@ impl PropsToIndexerContext<'_> {
         let ureason = type_util::reason_of_t(&self.upper);
         let strictness_kind = self.strictness_kind;
         let lit = self.lit;
+        let is_inline_obj = is_inline_obj_t(&self.lower);
         let flow_prop_to_indexer = |cx: &mut Context<'cx>,
                                     lp: &Property,
                                     name: &Name,
@@ -1994,7 +2002,11 @@ impl PropsToIndexerContext<'_> {
                     upper: ureason.dupe(),
                     lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
                     upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
-                    lower_prop_loc: lower_prop_loc_for_compat(lit, lp, &lp_type, &up_type),
+                    lower_prop_loc: if is_inline_obj {
+                        lower_prop_loc_for_compat(lit, lp, &lp_type, &up_type)
+                    } else {
+                        None
+                    },
                 })),
                 use_op.dupe(),
             );
@@ -2332,7 +2344,11 @@ impl DictsSubtypingContext<'_> {
                     polarity: ld.dict_polarity,
                     optional: false,
                 };
-                let lower_prop_loc = lower_prop_loc_for_dict_pair_compat(lit, ld, ud);
+                let lower_prop_loc = if is_inline_obj_t(l) {
+                    lower_prop_loc_for_dict_pair_compat(lit, ld, ud)
+                } else {
+                    None
+                };
                 check_prop_against_ud(cx, &lp_type, lower_prop_loc, ud)
             };
 
@@ -2596,6 +2612,7 @@ fn flow_obj_to_obj<'cx>(
     // if inflowing type is literal (thus guaranteed to be
     // unaliased), propertywise subtyping is sound
     let lit = l_obj.literal.is_literal();
+    let is_inline_obj = l_obj.literal.is_inline();
     // If both are dictionaries, ensure the keys and values are compatible
     // with each other.
     let ldicts = obj_type::get_dicts(&lflags.obj_kind);
@@ -2760,8 +2777,6 @@ fn flow_obj_to_obj<'cx>(
             && !env.in_implicit_instantiation()
             && !is_common_interface
             && u_props.len() > 1;
-        let is_inline_obj =
-            lit || l_obj.literal.is_expression() || lreason.loc() == lreason.def_loc();
         let inline_key_loc_counts: HashMap<Option<ALoc>, usize> =
             if can_group_covariant && is_inline_obj {
                 let mut counts: HashMap<Option<ALoc>, usize> = HashMap::new();
@@ -2837,7 +2852,9 @@ fn flow_obj_to_obj<'cx>(
             let mk_use_op = || mk_use_op_with_loc(None);
             match (l_props.get(name), ldicts) {
                 (Some(lp), _) => {
-                    let mk_prop_use_op = || mk_use_op_with_loc(property::read_loc(lp));
+                    let mk_prop_use_op = || {
+                        mk_use_op_with_loc(is_inline_obj.then(|| property::read_loc(lp)).flatten())
+                    };
                     if lit {
                         // prop from unaliased LB: check <:
                         let bivariant_handled = if strictness_kind.is_typescript_loose() {
@@ -2971,9 +2988,11 @@ fn flow_obj_to_obj<'cx>(
                                         ureason.dupe(),
                                         DefT::new(ObjT(u_obj.dupe())),
                                     ));
-                                    let prop_use_op = mk_use_op_with_loc(
-                                        lower_prop_loc_for_compat(false, lp, &lp_type, &up_type),
-                                    );
+                                    let prop_use_op = mk_use_op_with_loc(if is_inline_obj {
+                                        lower_prop_loc_for_compat(false, lp, &lp_type, &up_type)
+                                    } else {
+                                        None
+                                    });
                                     rec_flow_p_inner(
                                         cx,
                                         env,
@@ -3063,8 +3082,11 @@ fn flow_obj_to_obj<'cx>(
                                 polarity: dict.dict_polarity,
                                 optional: false,
                             };
-                            let lower_prop_loc =
-                                lower_prop_loc_for_dict_compat(lit, dict, &up_for_idx);
+                            let lower_prop_loc = if is_inline_obj {
+                                lower_prop_loc_for_dict_compat(lit, dict, &up_for_idx)
+                            } else {
+                                None
+                            };
                             subtype_prop_against_upper(
                                 cx,
                                 &lp_for_idx,
@@ -3404,14 +3426,17 @@ fn flow_obj_to_obj<'cx>(
                     upper: ureason.dupe(),
                     lower_t: flow_js_utils::type_or_type_desc_for_error(l),
                     upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                    lower_prop_loc: cx
-                        .get_prop(lflds.dupe(), name)
-                        .zip(cx.get_prop(uflds.dupe(), name))
-                        .and_then(|(lp, up)| {
-                            let lp_type = property_type_for_subtyping(&lp, strictness_kind);
-                            let up_type = property::property_type(&up);
-                            lower_prop_loc_for_compat(false, &lp, &lp_type, &up_type)
-                        }),
+                    lower_prop_loc: if is_inline_obj {
+                        cx.get_prop(lflds.dupe(), name)
+                            .zip(cx.get_prop(uflds.dupe(), name))
+                            .and_then(|(lp, up)| {
+                                let lp_type = property_type_for_subtyping(&lp, strictness_kind);
+                                let up_type = property::property_type(&up);
+                                lower_prop_loc_for_compat(false, &lp, &lp_type, &up_type)
+                            })
+                    } else {
+                        None
+                    },
                 })),
                 use_op.dupe(),
             );
@@ -7495,27 +7520,25 @@ pub fn rec_sub_t<'cx>(
                     );
                     match lflds_map.get(name) {
                         Some(lp) => {
-                            let mk_prop_use_op = |lower_prop_loc: Option<ALoc>| {
-                                VirtualUseOp::frame(
-                                    VirtualFrameUseOp::PropertyCompatibility(Box::new(
-                                        PropertyCompatibilityData {
-                                            prop: Some(name.dupe()),
-                                            lower: lreason.dupe(),
-                                            upper: ureason.dupe(),
-                                            lower_t: flow_js_utils::type_or_type_desc_for_error(l),
-                                            upper_t: flow_js_utils::type_or_type_desc_for_error(u),
-                                            lower_prop_loc,
-                                        },
-                                    )),
-                                    use_op.dupe(),
-                                )
-                            };
+                            let prop_use_op = VirtualUseOp::frame(
+                                VirtualFrameUseOp::PropertyCompatibility(Box::new(
+                                    PropertyCompatibilityData {
+                                        prop: Some(name.dupe()),
+                                        lower: lreason.dupe(),
+                                        upper: ureason.dupe(),
+                                        lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                                        upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                                        lower_prop_loc: None,
+                                    },
+                                )),
+                                use_op.dupe(),
+                            );
                             let bivariant_handled = if strictness_kind.is_typescript_loose() {
                                 try_property_method_bivariant(
                                     cx,
                                     env,
                                     trace,
-                                    mk_prop_use_op(property::read_loc(lp)),
+                                    prop_use_op.dupe(),
                                     lp,
                                     up,
                                 )?
@@ -7528,12 +7551,6 @@ pub fn rec_sub_t<'cx>(
                                     strictness_kind,
                                 );
                                 let upper_prop_type = property::property_type(up);
-                                let prop_use_op = mk_prop_use_op(lower_prop_loc_for_compat(
-                                    false,
-                                    lp,
-                                    &lower_prop_type,
-                                    &upper_prop_type,
-                                ));
                                 let new_errs = rec_flow_p_inner(
                                     cx, env,
                                     Some(trace),

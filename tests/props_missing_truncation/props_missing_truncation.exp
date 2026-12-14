@@ -413,38 +413,20 @@ References:
 
 Error -------------------------------------------------------------------------------- props_missing_truncation.js:117:2
 
-Cannot cast `badNestedObj` to `LargeNested` because in property `a.x`: `string` [1] is incompatible with `number` [2].
-[incompatible-type]
+Cannot cast `badNestedObj` to `LargeNested` because in property `a`: properties `x` and `y` of
+`{x: string, y: string}` [1] are incompatible with `{readonly x: number, readonly y: number}` [2]. [incompatible-type]
 
    props_missing_truncation.js:117:2
    117| (badNestedObj as LargeNested); // reports both a.x and a.y
          ^^^^^^^^^^^^
 
 References:
-   props_missing_truncation.js:110:10
+   props_missing_truncation.js:110:6
    110|   a: {x: string, y: string},
-                 ^^^^^^ [1]
-   props_missing_truncation.js:102:19
+             ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   props_missing_truncation.js:102:6
    102|   a: {readonly x: number, readonly y: number},
-                          ^^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------- props_missing_truncation.js:117:2
-
-Cannot cast `badNestedObj` to `LargeNested` because in property `a.y`: `string` [1] is incompatible with `number` [2].
-[incompatible-type]
-
-   props_missing_truncation.js:117:2
-   117| (badNestedObj as LargeNested); // reports both a.x and a.y
-         ^^^^^^^^^^^^
-
-References:
-   props_missing_truncation.js:110:21
-   110|   a: {x: string, y: string},
-                            ^^^^^^ [1]
-   props_missing_truncation.js:102:39
-   102|   a: {readonly x: number, readonly y: number},
-                                              ^^^^^^ [2]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- props_missing_truncation.js:127:2
@@ -499,4 +481,4 @@ References:
 
 
 
-Found 27 errors
+Found 26 errors
