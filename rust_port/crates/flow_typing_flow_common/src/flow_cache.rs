@@ -104,7 +104,6 @@ pub mod flow_constraint {
                 | UseTInner::GetPropT(..)
                 | UseTInner::ObjRestT { .. }
                 | UseTInner::SpecializeT(..)
-                | UseTInner::EvalTypeDestructorT(..)
                 | UseTInner::ConcretizeTypeAppsT { .. }
                 | UseTInner::ConditionalT(..)
                 | UseTInner::ReposLowerT { .. }

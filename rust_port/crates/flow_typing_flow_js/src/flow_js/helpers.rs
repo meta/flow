@@ -44,7 +44,6 @@ use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::ConformToCommonInterfaceData;
 use flow_typing_type::type_::DerivedReference;
 use flow_typing_type::type_::EvalMappedTypeData;
-use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::FunCallData;
 use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::FunImplicitReturnData;
@@ -498,12 +497,12 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForLowerBounds
                     | ConcretizationKind::ConcretizeForDefaultProps { .. }
-                    | ConcretizationKind::ConcretizeForUnionResolution,
+                    | ConcretizationKind::ConcretizeForUnionResolution
+                    | ConcretizationKind::ConcretizeForTypeDestructor,
                 ..
             }),
         ) => false,
         UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::OpenT(_)) => false,
-        UseTInner::EvalTypeDestructorT(..) => false,
         UseTInner::UseT(_, t)
             if matches!(
                 t.deref(),
@@ -1452,7 +1451,12 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, None)
             }
         }
-        UseTInner::EvalTypeDestructorT(..) => {
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForTypeDestructor,
+                ..
+            }),
+        ) => {
             if is_concrete(bound) {
                 Ok(false)
             } else {
@@ -1469,6 +1473,28 @@ pub(super) fn handle_bounded<'cx>(
     }
 }
 
+/// A placeholder derived from `tvar` by a use with the reason `use_reason`. The derived
+/// placeholder is bounded by what the use computes from the bound, `bound_of`. Whether the use
+/// holds for the placeholder is left to the final check, so a use that fails on the bound computes
+/// a placeholder bounded by `mixed`.
+pub(super) fn derive_placeholder<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    tvar: &PlaceholderTData,
+    use_reason: &Reason,
+    bound_of: &dyn Fn(&mut Context<'cx>, Type) -> Result<Type, FlowJsException>,
+) -> Result<Type, FlowJsException> {
+    let PlaceholderTData { reason, bound, .. } = tvar;
+    let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+    let bound = match bound_of(cx, repos_bound) {
+        Ok(t) => t,
+        Err(FlowJsException::SpeculationSingletonError) => mixed_t::make(use_reason.dupe()),
+        Err(e) => return Err(e),
+    };
+    Ok(cx.mk_placeholder(use_reason.dupe(), bound, tvar.reached))
+}
+
 /// A placeholder is frozen in every solve. What a type destructor or the object
 /// kit computes from it is a placeholder too, and every other use sees it as its
 /// permissive instantiation, as it would see `any`.
@@ -1480,53 +1506,7 @@ pub(super) fn handle_placeholder<'cx>(
     u: &UseT<Cx>,
 ) -> Result<bool, FlowJsException> {
     let PlaceholderTData { reason, bound, .. } = tvar;
-    let derive = |cx: &mut Context<'cx>,
-                  use_reason: &Reason,
-                  bound_of: &dyn Fn(&mut Context<'cx>, Type) -> Result<Type, FlowJsException>|
-     -> Result<Type, FlowJsException> {
-        // The derived placeholder is bounded by what the use computes from the bound.
-        // Whether the use holds for the placeholder is left to the final check, so a use
-        // that fails on the bound computes a placeholder bounded by `mixed`.
-        let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-        let bound = match bound_of(cx, repos_bound) {
-            Ok(t) => t,
-            Err(FlowJsException::SpeculationSingletonError) => mixed_t::make(use_reason.dupe()),
-            Err(e) => return Err(e),
-        };
-        Ok(cx.mk_placeholder(use_reason.dupe(), bound, tvar.reached))
-    };
     match u.deref() {
-        // Whether a conditional holds for the bound says nothing about the tvar.
-        // `run_conditional` decides one over a placeholder itself.
-        UseTInner::EvalTypeDestructorT(deref!(EvalTypeDestructorTData {
-            destructor_use_op,
-            reason: use_reason,
-            repos,
-            destructor,
-            tout,
-        })) if !matches!(**destructor, Destructor::ConditionalType(_)) => {
-            let derived = derive(cx, use_reason, &|cx, repos_bound| {
-                tvar_resolver::collect_and_fully_resolve_where(cx, use_reason.dupe(), |cx, rigid| {
-                    speculation_kit::try_singleton_throw_on_failure(
-                        cx,
-                        env,
-                        trace,
-                        repos_bound,
-                        UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                            EvalTypeDestructorTData {
-                                destructor_use_op: destructor_use_op.dupe(),
-                                reason: use_reason.dupe(),
-                                repos: repos.clone(),
-                                destructor: destructor.clone(),
-                                tout: rigid.dupe(),
-                            },
-                        ))),
-                    )
-                })
-            })?;
-            tout.add(derived);
-            Ok(true)
-        }
         UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, _)
             if let object::Tool::SpreadOperand(data) = tool.deref() =>
         {
@@ -1547,7 +1527,7 @@ pub(super) fn handle_placeholder<'cx>(
             Ok(true)
         }
         UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, tout) => {
-            let derived = derive(cx, reason_op, &|cx, repos_bound| {
+            let derived = derive_placeholder(cx, env, trace, tvar, reason_op, &|cx, repos_bound| {
                 tvar_resolver::collect_and_fully_resolve_where(cx, reason_op.dupe(), |cx, rigid| {
                     speculation_kit::try_singleton_throw_on_failure(
                         cx,
@@ -3679,7 +3659,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
         UseTInner::LookupT(data) => {
             Some(flow_js_utils::use_op_of_lookup_action(&data.lookup_action))
         }
-        UseTInner::EvalTypeDestructorT(data) => Some(data.destructor_use_op.dupe()),
         UseTInner::ReposLowerT { use_t, .. } => use_op_of_use_t_for_recursion_limit(use_t),
         UseTInner::SealGenericT(data) => match &data.cont {
             Cont::Lower(use_op, _) => Some(use_op.dupe()),
@@ -4724,6 +4703,23 @@ pub(super) fn possible_concrete_types_for_union_resolution<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForUnionResolution,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_type_destructor<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForTypeDestructor,
         cx,
         env,
         trace,

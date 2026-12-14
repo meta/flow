@@ -18,7 +18,6 @@ use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
-use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::LookupDefaultResult;
@@ -213,18 +212,12 @@ fn evaluate_type_destructor_<'cx>(
     // As an optimization, unwrap resolved tvars so that they are only evaluated
     // once to an annotation instead of a tvar that gets a bound on both sides.
     let t = super::helpers::drop_resolved(cx, t);
-    match t.deref() {
-        TypeInner::OpenT(_) => {
-            let x = UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                EvalTypeDestructorTData {
-                    destructor_use_op: use_op,
-                    reason: reason.dupe(),
-                    repos: None,
-                    destructor: Box::new(d.clone()),
-                    tout: tout.dupe(),
-                },
-            )));
-            rec_flow(cx, env, trace, (&t, &x))
+    let (reason, repos, operand) = match t.deref() {
+        TypeInner::OpenT(_) | TypeInner::EvalT { .. } => (reason, None, t.dupe()),
+        TypeInner::GenericT(deref!(GenericTData { bound, .. }))
+            if matches!(bound.deref(), TypeInner::OpenT(_)) =>
+        {
+            (reason, None, t.dupe())
         }
         TypeInner::GenericT(
             deref!(GenericTData {
@@ -234,75 +227,135 @@ fn evaluate_type_destructor_<'cx>(
                 id,
                 no_infer,
             }),
-        ) if matches!(bound.deref(), TypeInner::OpenT(_)) => {
-            let x = UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                EvalTypeDestructorTData {
-                    destructor_use_op: use_op,
-                    reason: reason.dupe(),
-                    repos: None,
-                    destructor: Box::new(d.clone()),
-                    tout: tout.dupe(),
-                },
-            )));
-            rec_flow(cx, env, trace, (&t, &x))
+        ) if let TypeInner::AnnotT(r, inner_t, use_desc) = bound.deref() => {
+            let generic_t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
+                reason: g_reason.dupe(),
+                name: name.dupe(),
+                id: id.clone(),
+                bound: inner_t.dupe(),
+                no_infer: *no_infer,
+            })));
+            (g_reason, Some((r, *use_desc)), generic_t)
         }
-        TypeInner::GenericT(
-            deref!(GenericTData {
-                bound,
-                reason: g_reason,
-                name,
-                id,
-                no_infer,
-            }),
-        ) => {
-            if let TypeInner::AnnotT(r, inner_t, use_desc) = bound.deref() {
-                let x = UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                    EvalTypeDestructorTData {
-                        destructor_use_op: use_op,
-                        reason: g_reason.dupe(),
-                        repos: Some((r.dupe(), *use_desc)),
-                        destructor: Box::new(d.clone()),
-                        tout: tout.dupe(),
-                    },
-                )));
-                let generic_t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
-                    reason: g_reason.dupe(),
-                    name: name.dupe(),
-                    id: id.clone(),
-                    bound: inner_t.dupe(),
-                    no_infer: *no_infer,
-                })));
-                rec_flow(cx, env, trace, (&generic_t, &x))
-            } else {
-                eval_destructor(cx, env, trace, use_op, reason, &t, d, tout)
+        TypeInner::AnnotT(r, inner_t, use_desc) => (reason, Some((r, *use_desc)), inner_t.dupe()),
+        _ => return eval_destructor(cx, env, trace, use_op, reason, &t, d, tout),
+    };
+    eval_destructor_on_possible_types(cx, env, trace, use_op, reason, repos, &operand, d, tout)
+}
+
+/// Evaluates `d` on each possible type of `t`, repositioned to `repos`. Inlined, as nested
+/// evaluations recurse through the concretization.
+#[inline(always)]
+fn eval_destructor_on_possible_types<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    repos: Option<(&Reason, bool)>,
+    t: &Type,
+    d: &Destructor,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    let ts = possible_concrete_types_for_type_destructor(cx, env, Some(trace), reason, t)?;
+    eval_destructor_on_each(
+        cx,
+        env,
+        DepthTrace::rec_trace(trace),
+        use_op,
+        reason,
+        repos,
+        ts,
+        d,
+        tout,
+    )
+}
+
+/// Evaluates `d` on each of `ts`, repositioned to `repos`. Kept apart from the concretization, so
+/// that its frame is not on the stack while nested evaluations recurse.
+#[inline(never)]
+fn eval_destructor_on_each<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    reason: &Reason,
+    repos: Option<(&Reason, bool)>,
+    ts: Vec<Type>,
+    d: &Destructor,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    for l in ts {
+        match l.deref() {
+            // Whether a conditional holds for the bound says nothing about the placeholder.
+            // `run_conditional` decides one over a placeholder itself.
+            TypeInner::PlaceholderT(placeholder)
+                if !matches!(d, Destructor::ConditionalType(_)) =>
+            {
+                eval_destructor_on_placeholder(
+                    cx,
+                    env,
+                    trace,
+                    &use_op,
+                    reason,
+                    repos,
+                    placeholder,
+                    d,
+                    tout,
+                )?;
+            }
+            _ => {
+                let l = match repos {
+                    None => l,
+                    Some((r, use_desc)) => {
+                        reposition_reason(cx, env, Some(trace), r, use_desc, &l)?
+                    }
+                };
+                eval_destructor(cx, env, trace, use_op.dupe(), reason, &l, d, tout)?;
             }
         }
-        TypeInner::EvalT { .. } => {
-            let x = UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                EvalTypeDestructorTData {
-                    destructor_use_op: use_op,
-                    reason: reason.dupe(),
-                    repos: None,
-                    destructor: Box::new(d.clone()),
-                    tout: tout.dupe(),
-                },
-            )));
-            rec_flow(cx, env, trace, (&t, &x))
-        }
-        TypeInner::AnnotT(r, inner_t, use_desc) => {
-            let x = UseT::new(UseTInner::EvalTypeDestructorT(Box::new(
-                EvalTypeDestructorTData {
-                    destructor_use_op: use_op,
-                    reason: reason.dupe(),
-                    repos: Some((r.dupe(), *use_desc)),
-                    destructor: Box::new(d.clone()),
-                    tout: tout.dupe(),
-                },
-            )));
-            rec_flow(cx, env, trace, (inner_t, &x))
-        }
-        _ => eval_destructor(cx, env, trace, use_op, reason, &t, d, tout),
     }
+    Ok(())
+}
+
+/// What `d` evaluates to on `placeholder`: a placeholder bounded by what `d` evaluates to on the
+/// bound of `placeholder`, repositioned to `repos`.
+#[cold]
+#[inline(never)]
+fn eval_destructor_on_placeholder<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    repos: Option<(&Reason, bool)>,
+    placeholder: &PlaceholderTData,
+    d: &Destructor,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    let derived = derive_placeholder(cx, env, trace, placeholder, reason, &|cx, repos_bound| {
+        tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, rigid| {
+            speculation_kit::try_singleton_custom_throw_on_failure(
+                cx,
+                env,
+                Box::new(|cx, env| {
+                    eval_destructor_on_possible_types(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason,
+                        repos,
+                        &repos_bound,
+                        d,
+                        rigid,
+                    )
+                }),
+            )
+        })
+    })?;
+    tout.add(derived);
+    Ok(())
 }
 
 /// The reference to the result of the evaluation `id` of `d` on `t` that types get while the
@@ -1476,6 +1529,20 @@ fn eval_destructor_inner<'cx>(
             }),
         ) = bound.deref() =>
         {
+            // As for a type application below, the bound of a type parameter that keeps expanding
+            // within its own evaluation would otherwise be expanded until the recursion limit. The
+            // bound cut off there gives nothing, as when its expansion reaches the limit while the
+            // type parameter waits for a concrete bound.
+            let Some(env) = instantiation_utils::type_app_expansion::push_unless_loop(
+                cx,
+                env,
+                type_app_expansion::Bound::Destructed,
+                c,
+                targs,
+            ) else {
+                return Ok(());
+            };
+            let env = &env;
             let destructor = TypeDestructorT::new(TypeDestructorTInner(
                 use_op.dupe(),
                 reason.dupe(),

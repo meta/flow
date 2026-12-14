@@ -206,7 +206,6 @@ use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::EnumInfoInner;
-use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::InstanceT;
@@ -1557,20 +1556,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 }
                 type_::Cont::Collect(_) => format!("{} ~> TypeCollector", name),
             };
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::EvalTypeDestructorT(
-            deref!(EvalTypeDestructorTData {
-                destructor,
-                reason,
-                ..
-            }),
-        ) => {
-            let extra = format!(
-                "{} on upper, ({})",
-                string_of_destructor(destructor),
-                string_of_reason(cx, reason),
-            );
             p(cx, use_t, true, &extra)
         }
     }

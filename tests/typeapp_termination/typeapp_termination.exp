@@ -159,5 +159,36 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                   ^
 
 
+Error ------------------------------------------------------------------------------------------- union_expansion.js:8:3
 
-Found 9 errors
+Cannot cast `y.a` to `2` because `1` [1] is incompatible with `2` [2]. [incompatible-type]
+
+   union_expansion.js:8:3
+   8|   y.a as 2; // error
+        ^^^
+
+References:
+   union_expansion.js:6:35
+   6| type D<X> = Id<D<Array<X>>> | {a: 1};
+                                        ^ [1]
+   union_expansion.js:8:10
+   8|   y.a as 2; // error
+               ^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ union_expansion.js:9:10
+
+Cannot return object literal because object literal [1] is incompatible with `Readonly<T>` [2]. [incompatible-type]
+
+   union_expansion.js:9:10
+   9|   return {a: 1}; // error
+               ^^^^^^ [1]
+
+References:
+   union_expansion.js:7:59
+   7| function f<T extends D<number>>(y: Readonly<T>): Readonly<T> {
+                                                                ^ [2]
+
+
+
+Found 11 errors

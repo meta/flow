@@ -2962,15 +2962,6 @@ pub struct ConcretizeTData {
     pub collector: type_collector::TypeCollector,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct EvalTypeDestructorTData {
-    pub destructor_use_op: UseOp,
-    pub reason: Reason,
-    pub repos: Option<(Reason, bool)>,
-    pub destructor: Box<Destructor>,
-    pub tout: type_collector::TypeCollector,
-}
-
 // Data structs for boxed UseTInner variants (with CX parameter - manual impls)
 
 pub struct CallTData<CX: ContextFamily = ()> {
@@ -3500,7 +3491,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
     SealGenericT(Box<SealGenericTData<CX>>),
-    EvalTypeDestructorT(Box<EvalTypeDestructorTData>),
 }
 
 impl<CX: ContextFamily> Clone for UseTInner<CX> {
@@ -3551,7 +3541,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             }
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
             UseTInner::SealGenericT(a) => UseTInner::SealGenericT(a.clone()),
-            UseTInner::EvalTypeDestructorT(a) => UseTInner::EvalTypeDestructorT(a.clone()),
         }
     }
 }
@@ -3603,7 +3592,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             }
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1 == a2,
-            (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1 == a2,
             _ => false,
         }
     }
@@ -3674,7 +3662,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::ConcretizeT(a) => a.hash(state),
             UseTInner::SealGenericT(a) => a.hash(state),
-            UseTInner::EvalTypeDestructorT(a) => a.hash(state),
         }
     }
 }
@@ -3712,7 +3699,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
                 UseTInner::SealGenericT(..) => 56,
-                UseTInner::EvalTypeDestructorT(..) => 61,
             }
         }
         let disc = variant_index(self).cmp(&variant_index(other));
@@ -3784,7 +3770,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| e1.cmp(e2)),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
             (UseTInner::SealGenericT(a1), UseTInner::SealGenericT(a2)) => a1.cmp(a2),
-            (UseTInner::EvalTypeDestructorT(a1), UseTInner::EvalTypeDestructorT(a2)) => a1.cmp(a2),
             _ => std::cmp::Ordering::Equal,
         }
     }
@@ -3854,9 +3839,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
             UseTInner::SealGenericT(a) => f.debug_tuple("SealGenericT").field(a).finish(),
-            UseTInner::EvalTypeDestructorT(a) => {
-                f.debug_tuple("EvalTypeDestructorT").field(a).finish()
-            }
         }
     }
 }
@@ -7092,6 +7074,10 @@ pub enum ConcretizationKind {
     /// For a member of a union that is resolved before the union flows on: keeps unions and
     /// intersections whole.
     ConcretizeForUnionResolution,
+    /// For evaluating a type destructor on a type itself: evaluations and type variables give what
+    /// they resolve to, a type known only through its bound comes back with its bound concrete, and
+    /// every other type is kept as it is, unions, intersections and `empty` included.
+    ConcretizeForTypeDestructor,
     /// For a prop that React's default props replace where it is empty: keeps `empty`. An opaque
     /// type is kept as it is where `keep_opaque`, and gives what its upper bound gives otherwise.
     ConcretizeForDefaultProps {
@@ -13543,6 +13529,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForUnionResolution => {
                 "ConcretizeT ConcretizeForUnionResolution".to_string()
             }
+            ConcretizationKind::ConcretizeForTypeDestructor => {
+                "ConcretizeT ConcretizeForTypeDestructor".to_string()
+            }
             ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
                 format!(
                     "ConcretizeT ConcretizeForDefaultProps {{keep_opaque={}}}",
@@ -13644,7 +13633,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::TestPropT(..) => "TestPropT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
         UseTInner::SealGenericT(..) => "SealGenericT".to_string(),
-        UseTInner::EvalTypeDestructorT(..) => "EvalTypeDestructorT".to_string(),
     }
 }
 

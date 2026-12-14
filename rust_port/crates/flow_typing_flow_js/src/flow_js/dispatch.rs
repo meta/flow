@@ -45,7 +45,6 @@ use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner::*;
 use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
-use flow_typing_type::type_::EvalTypeDestructorTData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetElemTData;
 use flow_typing_type::type_::IndexerFallbackData;
@@ -86,7 +85,6 @@ use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use super::InstanceT;
 use super::any_helpers::*;
 use super::constraint_helpers::*;
-use super::eval_helpers::*;
 use super::get_prop_helpers::*;
 use super::helpers::mk_typeapp_instance_annot;
 use super::helpers::*;
@@ -3106,6 +3104,7 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForValueToTypeReference
+                | ConcretizationKind::ConcretizeForTypeDestructor
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -3218,32 +3217,15 @@ fn __flow_impl<'cx>(
         // ************************
         (
             _,
-            EvalTypeDestructorT(
-                deref!(EvalTypeDestructorTData {
-                    destructor_use_op,
-                    reason,
-                    repos,
-                    destructor,
-                    tout,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForTypeDestructor,
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let l_repos = match repos {
-                None => l.dupe(),
-                Some((reason, use_desc)) => {
-                    helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?
-                }
-            };
-            eval_destructor(
-                cx,
-                env,
-                trace,
-                destructor_use_op.dupe(),
-                reason,
-                &l_repos,
-                destructor,
-                tout,
-            )?;
+            collector.add_including_empty(l.dupe());
         }
 
         // *************

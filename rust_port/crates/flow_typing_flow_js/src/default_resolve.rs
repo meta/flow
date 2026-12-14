@@ -253,7 +253,6 @@ pub fn default_resolve_touts<C>(
         UseTInner::SealGenericT(deref!(SealGenericTData { cont, .. })) => {
             default_resolve_cont(cx, flow, resolve_callee, env, loc.dupe(), cont)
         }
-        UseTInner::EvalTypeDestructorT(..) => Ok(()),
     }
 }
 
