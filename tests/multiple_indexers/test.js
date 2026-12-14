@@ -722,30 +722,17 @@ import type {V1, V2} from './exports_test';
   sdr['x_foo'] as string; // OK
   sdr['x_foo'] as boolean; // ERROR: string ~> boolean
 
-  // Mapped type remapping propagates narrower->broader and merges overlapping/equivalent keys soundly
-  type RemapBroader = {
-    [K in keyof SingleDictRemapSource as K extends 'a' ? string : K]: SingleDictRemapSource[K],
+  // Union source indexer splits per member and merges equivalent destination keys
+  type RemapUnionDictSrc = {a: number, [k: string | number]: boolean};
+  type RemapUnionDict = {
+    [K in keyof RemapUnionDictSrc as K extends 'a' ? string : K]: RemapUnionDictSrc[K],
   };
-  declare const remapBroader: RemapBroader;
-  declare const anyStr: string;
-  remapBroader[anyStr] as string; // ERROR: boolean ~> string
+  declare const remapUnionDict: RemapUnionDict;
+  remapUnionDict['foo'] as boolean; // ERROR: number ~> boolean
+  remapUnionDict['foo'] as number; // ERROR: boolean ~> number
+  remapUnionDict[0] as boolean; // OK
 
-  type RemapOverlapSrc = {a: string, [k: `foo_${string}`]: number};
-  type RemapOverlap = {
-    [K in keyof RemapOverlapSrc as K extends 'a' ? `${string}_bar` : K]: RemapOverlapSrc[K],
-  };
-  declare const remapOverlap: RemapOverlap;
-  remapOverlap['foo_bar'] as number; // ERROR: string ~> number
-  remapOverlap['foo_bar'] as string; // ERROR: number ~> string
-
-  type RemapCoercedSrc = {a: number, [k: string | number]: boolean};
-  type RemapCoerced = {
-    [K in keyof RemapCoercedSrc as K extends 'a' ? string : K]: RemapCoercedSrc[K],
-  };
-  declare const remapCoerced: RemapCoerced;
-  remapCoerced['foo'] as boolean; // ERROR: number ~> boolean
-  remapCoerced['foo'] as number; // ERROR: boolean ~> number
-
+  // Equivalent string-mapping destination keys merge across props and single dicts
   type RemapUpperSrc = {a: boolean, [k: string]: number};
   type RemapUpper = {
     [K in keyof RemapUpperSrc as K extends 'a' ? Uppercase<string> : Uppercase<K>]:
@@ -754,4 +741,11 @@ import type {V1, V2} from './exports_test';
   declare const remapUpper: RemapUpper;
   remapUpper['ABC'] as number; // ERROR: boolean ~> number
   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
+
+  // Remapping a source indexer to a literal key produces a named property without keeping the old indexer
+  type RemapDictToProp = {[K in keyof {[k: string]: number} as 'a']: number};
+  declare const remapDictToProp: RemapDictToProp;
+  remapDictToProp.a as number; // OK
+  remapDictToProp.a as string; // ERROR: number ~> string
+  remapDictToProp.b; // ERROR: prop-missing
 }

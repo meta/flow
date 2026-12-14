@@ -2725,127 +2725,104 @@ References:
 
 Error ---------------------------------------------------------------------------------------------------- test.js:731:3
 
-Cannot cast `remapBroader[anyStr]` to `string` because `boolean` [1] is incompatible with `string` [2].
+Cannot cast `remapUnionDict['foo']` to `boolean` because `number` [1] is incompatible with `boolean` [2].
 [incompatible-type]
 
    test.js:731:3
-   731|   remapBroader[anyStr] as string; // ERROR: boolean ~> string
-          ^^^^^^^^^^^^^^^^^^^^
+   731|   remapUnionDict['foo'] as boolean; // ERROR: number ~> boolean
+          ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:727:71
-   727|     [K in keyof SingleDictRemapSource as K extends 'a' ? string : K]: SingleDictRemapSource[K],
-                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:731:27
-   731|   remapBroader[anyStr] as string; // ERROR: boolean ~> string
-                                  ^^^^^^ [2]
+   test.js:728:67
+   728|     [K in keyof RemapUnionDictSrc as K extends 'a' ? string : K]: RemapUnionDictSrc[K],
+                                                                          ^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:731:28
+   731|   remapUnionDict['foo'] as boolean; // ERROR: number ~> boolean
+                                   ^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:738:3
+Error ---------------------------------------------------------------------------------------------------- test.js:732:3
 
-Cannot cast `remapOverlap['foo_bar']` to `number` because `string` [1] is incompatible with `number` [2].
+Cannot cast `remapUnionDict['foo']` to `number` because `boolean` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.js:738:3
-   738|   remapOverlap['foo_bar'] as number; // ERROR: string ~> number
-          ^^^^^^^^^^^^^^^^^^^^^^^
+   test.js:732:3
+   732|   remapUnionDict['foo'] as number; // ERROR: boolean ~> number
+          ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:735:74
-   735|     [K in keyof RemapOverlapSrc as K extends 'a' ? `${string}_bar` : K]: RemapOverlapSrc[K],
-                                                                                 ^^^^^^^^^^^^^^^^^^ [1]
-   test.js:738:30
-   738|   remapOverlap['foo_bar'] as number; // ERROR: string ~> number
-                                     ^^^^^^ [2]
+   test.js:728:67
+   728|     [K in keyof RemapUnionDictSrc as K extends 'a' ? string : K]: RemapUnionDictSrc[K],
+                                                                          ^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:732:28
+   732|   remapUnionDict['foo'] as number; // ERROR: boolean ~> number
+                                   ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:739:3
-
-Cannot cast `remapOverlap['foo_bar']` to `string` because `number` [1] is incompatible with `string` [2].
-[incompatible-type]
-
-   test.js:739:3
-   739|   remapOverlap['foo_bar'] as string; // ERROR: number ~> string
-          ^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   test.js:735:74
-   735|     [K in keyof RemapOverlapSrc as K extends 'a' ? `${string}_bar` : K]: RemapOverlapSrc[K],
-                                                                                 ^^^^^^^^^^^^^^^^^^ [1]
-   test.js:739:30
-   739|   remapOverlap['foo_bar'] as string; // ERROR: number ~> string
-                                     ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:746:3
-
-Cannot cast `remapCoerced['foo']` to `boolean` because `number` [1] is incompatible with `boolean` [2].
-[incompatible-type]
-
-   test.js:746:3
-   746|   remapCoerced['foo'] as boolean; // ERROR: number ~> boolean
-          ^^^^^^^^^^^^^^^^^^^
-
-References:
-   test.js:743:65
-   743|     [K in keyof RemapCoercedSrc as K extends 'a' ? string : K]: RemapCoercedSrc[K],
-                                                                        ^^^^^^^^^^^^^^^^^^ [1]
-   test.js:746:26
-   746|   remapCoerced['foo'] as boolean; // ERROR: number ~> boolean
-                                 ^^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:747:3
-
-Cannot cast `remapCoerced['foo']` to `number` because `boolean` [1] is incompatible with `number` [2].
-[incompatible-type]
-
-   test.js:747:3
-   747|   remapCoerced['foo'] as number; // ERROR: boolean ~> number
-          ^^^^^^^^^^^^^^^^^^^
-
-References:
-   test.js:743:65
-   743|     [K in keyof RemapCoercedSrc as K extends 'a' ? string : K]: RemapCoercedSrc[K],
-                                                                        ^^^^^^^^^^^^^^^^^^ [1]
-   test.js:747:26
-   747|   remapCoerced['foo'] as number; // ERROR: boolean ~> number
-                                 ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:755:3
+Error ---------------------------------------------------------------------------------------------------- test.js:742:3
 
 Cannot cast `remapUpper['ABC']` to `number` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   test.js:755:3
-   755|   remapUpper['ABC'] as number; // ERROR: boolean ~> number
+   test.js:742:3
+   742|   remapUpper['ABC'] as number; // ERROR: boolean ~> number
           ^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:752:7
-   752|       RemapUpperSrc[K],
+   test.js:739:7
+   739|       RemapUpperSrc[K],
               ^^^^^^^^^^^^^^^^ [1]
-   test.js:755:24
-   755|   remapUpper['ABC'] as number; // ERROR: boolean ~> number
+   test.js:742:24
+   742|   remapUpper['ABC'] as number; // ERROR: boolean ~> number
                                ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:756:3
+Error ---------------------------------------------------------------------------------------------------- test.js:743:3
 
 Cannot cast `remapUpper['ABC']` to `boolean` because `number` [1] is incompatible with `boolean` [2].
 [incompatible-type]
 
-   test.js:756:3
-   756|   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
+   test.js:743:3
+   743|   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
           ^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:752:7
-   752|       RemapUpperSrc[K],
+   test.js:739:7
+   739|       RemapUpperSrc[K],
               ^^^^^^^^^^^^^^^^ [1]
-   test.js:756:24
-   756|   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
+   test.js:743:24
+   743|   remapUpper['ABC'] as boolean; // ERROR: number ~> boolean
                                ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:749:3
+
+Cannot cast `remapDictToProp.a` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:749:3
+   749|   remapDictToProp.a as string; // ERROR: number ~> string
+          ^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:746:70
+   746|   type RemapDictToProp = {[K in keyof {[k: string]: number} as 'a']: number};
+                                                                             ^^^^^^ [1]
+   test.js:749:24
+   749|   remapDictToProp.a as string; // ERROR: number ~> string
+                               ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:750:19
+
+Cannot get `remapDictToProp.b` because property `b` is missing in `{a: number}` [1]. [prop-missing]
+
+   test.js:750:19
+   750|   remapDictToProp.b; // ERROR: prop-missing
+                          ^
+
+References:
+   test.js:747:34
+   747|   declare const remapDictToProp: RemapDictToProp;
+                                         ^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- unification.js:17:3
@@ -3170,4 +3147,4 @@ References:
 
 
 
-Found 171 errors
+Found 170 errors

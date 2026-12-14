@@ -212,6 +212,33 @@ pub fn eq_with_env<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t1: &Type, t2: &
         (TypeInner::KeysT(_, inner_t1), TypeInner::KeysT(_, inner_t2)) => {
             eq_with_env(cx, env, inner_t1, inner_t2)
         }
+        (
+            TypeInner::StringMappingT {
+                kind: k1, arg: a1, ..
+            },
+            TypeInner::StringMappingT {
+                kind: k2, arg: a2, ..
+            },
+        ) => k1 == k2 && eq_with_env(cx, env, a1, a2),
+        (
+            TypeInner::TemplateLiteralT {
+                quasis: q1,
+                types: ts1,
+                ..
+            },
+            TypeInner::TemplateLiteralT {
+                quasis: q2,
+                types: ts2,
+                ..
+            },
+        ) => {
+            q1 == q2
+                && ts1.len() == ts2.len()
+                && ts1
+                    .iter()
+                    .zip(ts2.iter())
+                    .all(|(a, b)| eq_with_env(cx, env, a, b))
+        }
         // A type parameter narrowed to a bound, such as `K & keyof T` in the true branch of
         // `K extends keyof T`.
         (TypeInner::GenericT(g1), TypeInner::GenericT(g2)) => {

@@ -395,49 +395,19 @@ fn compute_name_remap<'cx>(
         );
         all_substituted.push(substituted);
     }
-    let (source_indexers, indexer_substituted): (Vec<slice_utils::SourceIndexerRemap>, Vec<Type>) =
+    let (source_indexers, indexer_substituted): (Vec<slice_utils::PerSourceDispatch>, Vec<Type>) =
         match (selected_keys, &flags.obj_kind) {
             (None, ObjKind::Indexed(dicts)) => {
                 let mut remaps = Vec::with_capacity(dicts.len());
                 let mut subs = Vec::with_capacity(dicts.len());
                 for dict_t in dicts.iter() {
                     let substituted = substitute_name_for_t(cx, dict_t.key.dupe());
-                    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason,
-                        &substituted,
-                    )?;
-                    let non_empty: Vec<Type> = possible
-                        .into_iter()
-                        .filter(|t| {
-                            !matches!(
-                                t.deref(),
-                                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
-                            )
-                        })
-                        .collect();
-                    if non_empty.is_empty() {
-                        remaps.push(slice_utils::SourceIndexerRemap::DropSourceIndexer);
-                    } else {
-                        let resolved_key = if dicts.len() > 1
-                            || matches!(
-                                substituted.deref(),
-                                TypeInner::EvalT { defer_use_t, .. }
-                                    if matches!(
-                                        defer_use_t.2.deref(),
-                                        flow_typing_type::type_::Destructor::ConditionalType { .. }
-                                    )
-                            ) {
-                            type_util::union_of_ts(reason.dupe(), non_empty, None)
-                        } else {
-                            substituted.dupe()
-                        };
-                        remaps.push(slice_utils::SourceIndexerRemap::KeepSourceIndexerKey(
-                            resolved_key,
-                        ));
-                    }
+                    let (dests, idx_keys) =
+                        dispatch_substituted_name(cx, env, trace, reason, &substituted)?;
+                    remaps.push(slice_utils::PerSourceDispatch {
+                        dest_names: dests,
+                        indexer_keys: idx_keys,
+                    });
                     subs.push(substituted);
                 }
                 (remaps, subs)
@@ -446,56 +416,33 @@ fn compute_name_remap<'cx>(
         };
     /* For semi-homomorphic mapped types, the selected_keys.xs entries are non-literal indexer
      * sources (e.g. `string` from `K = 'a' | string`). Substitute name_type over each xs entry to
-     * produce destination indexer keys. Filter out entries that substitute to empty. */
-    let (selected_xs_keys, xs_substituted_for_check): (Vec<(Type, Type)>, Vec<Type>) =
-        match selected_keys {
-            Some((_, xs)) => {
-                let mut keys: Vec<(Type, Type)> = Vec::new();
-                let mut all: Vec<Type> = Vec::new();
-                let multi_source =
-                    matches!(&flags.obj_kind, ObjKind::Indexed(dicts) if dicts.len() > 1);
-                for xs_t in xs {
-                    let substituted = substitute_name_for_t(cx, xs_t.dupe());
-                    let possible = FlowJs::possible_concrete_types_for_inspection_with_env(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason,
-                        &substituted,
-                    )?;
-                    let non_empty: Vec<Type> = possible
-                        .into_iter()
-                        .filter(|t| {
-                            !matches!(
-                                t.deref(),
-                                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
-                            )
-                        })
-                        .collect();
-                    if non_empty.is_empty() {
-                        all.push(substituted);
-                    } else {
-                        let resolved_key = if multi_source
-                            || matches!(
-                                substituted.deref(),
-                                TypeInner::EvalT { defer_use_t, .. }
-                                    if matches!(
-                                        defer_use_t.2.deref(),
-                                        flow_typing_type::type_::Destructor::ConditionalType { .. }
-                                    )
-                            ) {
-                            type_util::union_of_ts(reason.dupe(), non_empty, None)
-                        } else {
-                            substituted.dupe()
-                        };
-                        keys.push((xs_t.dupe(), resolved_key));
-                        all.push(substituted);
-                    }
+     * produce destination properties and indexer keys. */
+    let (selected_xs_keys, xs_substituted_for_check): (
+        Vec<(Type, slice_utils::PerSourceDispatch)>,
+        Vec<Type>,
+    ) = match selected_keys {
+        Some((_, xs)) => {
+            let mut keys = Vec::with_capacity(xs.len());
+            let mut all = Vec::with_capacity(xs.len());
+            for xs_t in xs {
+                let substituted = substitute_name_for_t(cx, xs_t.dupe());
+                let (dests, idx_keys) =
+                    dispatch_substituted_name(cx, env, trace, reason, &substituted)?;
+                if !dests.is_empty() || !idx_keys.is_empty() {
+                    keys.push((
+                        xs_t.dupe(),
+                        slice_utils::PerSourceDispatch {
+                            dest_names: dests,
+                            indexer_keys: idx_keys,
+                        },
+                    ));
                 }
-                (keys, all)
+                all.push(substituted);
             }
-            None => (vec![], vec![]),
-        };
+            (keys, all)
+        }
+        None => (vec![], vec![]),
+    };
     let all_substituted = {
         let mut acc = all_substituted;
         acc.extend(indexer_substituted);

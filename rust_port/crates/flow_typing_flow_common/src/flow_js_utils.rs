@@ -8643,42 +8643,6 @@ fn indexer_keys_overlap_impl<E>(
         if conservative_unknown && (!is_known_primitive_key(k1) || !is_known_primitive_key(k2)) {
             return Ok(true);
         }
-        let tpl_may_match_num = |quasis: &[FlowSmolStr]| -> bool {
-            let Some(first) = quasis.first() else {
-                return true;
-            };
-            let Some(c) = first.chars().next() else {
-                return true;
-            };
-            c.is_ascii_digit() || matches!(c, '-' | 'I' | 'N')
-        };
-        match (k1.deref(), k2.deref()) {
-            (
-                TypeInner::TemplateLiteralT { quasis: q1, .. },
-                TypeInner::TemplateLiteralT { quasis: q2, .. },
-            ) => {
-                if let (Some(f1), Some(f2)) = (q1.first(), q2.first())
-                    && !f1.starts_with(f2.as_str())
-                    && !f2.starts_with(f1.as_str())
-                {
-                    return Ok(false);
-                }
-                if let (Some(l1), Some(l2)) = (q1.last(), q2.last())
-                    && !l1.ends_with(l2.as_str())
-                    && !l2.ends_with(l1.as_str())
-                {
-                    return Ok(false);
-                }
-                return Ok(true);
-            }
-            (TypeInner::TemplateLiteralT { quasis, .. }, TypeInner::DefT(_, d))
-            | (TypeInner::DefT(_, d), TypeInner::TemplateLiteralT { quasis, .. })
-                if matches!(d.deref(), DefTInner::NumGeneralT(_)) =>
-            {
-                return Ok(tpl_may_match_num(quasis));
-            }
-            _ => {}
-        }
         if matches!(
             k1.deref(),
             TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. }

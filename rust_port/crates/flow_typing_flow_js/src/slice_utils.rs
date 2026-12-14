@@ -4132,12 +4132,6 @@ pub struct PerSourceDispatch {
 }
 
 /* What to do with the source object's indexer (the `(None, ObjKind::Indexed(dict_t))` arm). */
-#[derive(Debug, Clone)]
-pub enum SourceIndexerRemap {
-    DropSourceIndexer,
-    KeepSourceIndexerKey(Type),
-}
-
 /// Partition mapped-type indexer keys into broad primitive/universal domains
 /// (`any`, `number`, `string`, `symbol`) kept as separate indexers, and all
 /// remaining keys (such as numeric literal unions `0 | 1 | ...`, opaque types,
@@ -4211,10 +4205,10 @@ pub(crate) fn group_mapped_type_indexer_keys(reason: &Reason, indexers: &[Type])
 pub struct NameRemap {
     pub per_source: BTreeMap<Name, PerSourceDispatch>,
     /* Source dicts (when `(None, ObjKind::Indexed(_))`) remaps, parallel to the source's indexers. */
-    pub source_indexers: Vec<SourceIndexerRemap>,
-    /* Pairs of `(original_xs_key, substituted_dest_key)` derived from the "indexer side" of
+    pub source_indexers: Vec<PerSourceDispatch>,
+    /* Pairs of `(original_xs_key, dispatch)` derived from the "indexer side" of
      * `selected_keys` (`xs` in `Some((named, xs))`). */
-    pub selected_xs_keys: Vec<(Type, Type)>,
+    pub selected_xs_keys: Vec<(Type, PerSourceDispatch)>,
 }
 
 /* The greatest lower bound on the access lattice: the result must satisfy every contributor's
@@ -4526,17 +4520,8 @@ pub fn map_object<'cx>(
         }))
     };
     let meet_polarity = mapped_type_meet_polarity;
-    let (
-        out_props,
-        extra_indexer_keys,
-        extra_indexer_value_ts,
-        extra_indexer_polarity_opt,
-        extra_indexer_entries,
-    ): (
+    let (mut out_props, extra_indexer_entries): (
         BTreeMap<Name, Property>,
-        Vec<Type>,
-        Vec<Type>,
-        Option<Polarity>,
         Vec<(Type, Type, Polarity)>,
     ) = match name_remap {
         None => {
@@ -4558,7 +4543,7 @@ pub fn map_object<'cx>(
                     }
                 }
             }
-            (out, vec![], vec![], None, vec![])
+            (out, vec![])
         }
         Some(NameRemap {
             per_source,
@@ -4572,9 +4557,6 @@ pub fn map_object<'cx>(
                 None => props.keys().duped().collect(),
             };
             let mut out_map: BTreeMap<Name, Property> = BTreeMap::new();
-            let mut idx_keys: Vec<Type> = Vec::new();
-            let mut idx_values: Vec<Type> = Vec::new();
-            let mut idx_polarity: Option<Polarity> = None;
             let mut idx_entries: Vec<(Type, Type, Polarity)> = Vec::new();
             for src_key in &source_keys {
                 match per_source.get(src_key) {
@@ -4624,26 +4606,14 @@ pub fn map_object<'cx>(
                                         idx_entries.push((k.dupe(), v.dupe(), pol));
                                     }
                                 }
-                                let mut new_idx_keys = indexer_keys.clone();
-                                new_idx_keys.append(&mut idx_keys);
-                                idx_keys = new_idx_keys;
-                                let mut new_idx_values = value_ts_for_indexer;
-                                new_idx_values.append(&mut idx_values);
-                                idx_values = new_idx_values;
-                                idx_polarity = match (idx_polarity, field_polarity) {
-                                    (None, p) => p,
-                                    (p, None) => p,
-                                    (Some(a), Some(b)) => Some(meet_polarity(a, b)),
-                                };
                             }
                         }
                     },
                 }
             }
-            (out_map, idx_keys, idx_values, idx_polarity, idx_entries)
+            (out_map, idx_entries)
         }
     };
-    let props_map = out_props;
     let source_polarity = |cx: &mut Context<'cx>, key: &Type, dicts: &[DictType]| -> Polarity {
         let cov = most_specific_covering(cx, env, key, dicts);
         if let Some(p) = cov.iter().map(|d| d.dict_polarity).reduce(meet_polarity) {
@@ -4716,10 +4686,6 @@ pub fn map_object<'cx>(
             source_indexers,
             selected_xs_keys,
         }) => {
-            let source_indexers_dropped = !source_indexers.is_empty()
-                && source_indexers
-                    .iter()
-                    .all(|r| matches!(r, SourceIndexerRemap::DropSourceIndexer));
             let is_identity_remap = per_source.iter().all(|(src_key, dispatch)| {
                 /* True when every source key remaps to exactly itself with no indexer keys.
                  * Non-identity remaps cannot inherit the source's open shape: the result's
@@ -4733,241 +4699,140 @@ pub fn map_object<'cx>(
                     _ => false,
                 }
             });
-            if let ObjKind::Indexed(dicts) = &flags.obj_kind {
-                let mut out: Vec<(DictType, bool)> = Vec::new();
-                // Merge destination indexers that remap to equivalent keys by unioning values
-                // and meeting polarity, rather than emitting duplicate same-key dicts.
-                let push_or_merge_dict =
-                    |cx: &mut Context<'cx>,
-                     out: &mut Vec<(DictType, bool)>,
-                     new_dict: DictType,
-                     non_identity: bool| {
-                        for (existing, existing_non_identity) in out.iter_mut() {
-                            if slice_keys_equiv(cx, env, &existing.key, &new_dict.key)
-                                || (slice_key_sub(&existing.key, &new_dict.key)
-                                    && slice_key_sub(&new_dict.key, &existing.key))
-                            {
-                                existing.value = type_util::union_of_ts(
-                                    reason.dupe(),
-                                    vec![existing.value.dupe(), new_dict.value],
-                                    None,
-                                );
-                                existing.dict_polarity =
-                                    meet_polarity(existing.dict_polarity, new_dict.dict_polarity);
-                                *existing_non_identity |= non_identity;
-                                return;
-                            }
+            let dicts: &[DictType] = match &flags.obj_kind {
+                ObjKind::Indexed(dicts) => dicts.as_slice(),
+                _ => &[],
+            };
+            let mut out: Vec<DictType> = Vec::new();
+            // Merge destination indexers with equivalent keys by unioning values
+            // and meeting polarity, rather than emitting duplicate same-key dicts.
+            let push_or_merge_dict =
+                |cx: &mut Context<'cx>, out: &mut Vec<DictType>, new_dict: DictType| {
+                    for existing in out.iter_mut() {
+                        if slice_keys_equiv(cx, env, &existing.key, &new_dict.key) {
+                            existing.value = type_util::union_of_ts(
+                                reason.dupe(),
+                                vec![existing.value.dupe(), new_dict.value],
+                                None,
+                            );
+                            existing.dict_polarity =
+                                meet_polarity(existing.dict_polarity, new_dict.dict_polarity);
+                            return;
                         }
-                        out.push((new_dict, non_identity));
+                    }
+                    out.push(new_dict);
+                };
+            let emit_dispatch = |cx: &mut Context<'cx>,
+                                 out_props: &mut BTreeMap<Name, Property>,
+                                 out_dicts: &mut Vec<DictType>,
+                                 dispatch: &PerSourceDispatch,
+                                 key_t: Type,
+                                 pol: Polarity,
+                                 has_source_dict: bool|
+             -> Result<(), FlowJsException> {
+                if dispatch.dest_names.is_empty() && dispatch.indexer_keys.is_empty() {
+                    return Ok(());
+                }
+                if !dispatch.dest_names.is_empty() {
+                    let field = if has_source_dict {
+                        let (type_, optional) = mk_prop_type(cx, key_t.dupe(), false)?;
+                        Property::new(PropertyInner::Field(FieldData {
+                            preferred_def_locs: None,
+                            key_loc: None,
+                            type_,
+                            polarity: pol,
+                            optional,
+                        }))
+                    } else {
+                        any_field()
                     };
-                for (remap, dict_t) in source_indexers.iter().zip(dicts.iter()) {
-                    if let SourceIndexerRemap::KeepSourceIndexerKey(new_key) = remap {
-                        let value = mk_dict_value_type(cx, dict_t.key.dupe())?;
-                        let non_identity = !slice_keys_equiv(cx, env, &dict_t.key, new_key);
-                        push_or_merge_dict(
-                            cx,
-                            &mut out,
-                            DictType {
-                                dict_name: None,
-                                key: new_key.dupe(),
-                                value,
-                                dict_polarity: mk_variance(variance, dict_t.dict_polarity),
-                                entry_loc: None,
-                            },
-                            non_identity,
+                    for (n, _r) in &dispatch.dest_names {
+                        name_utils::map::update(
+                            n.dupe(),
+                            |e| merge_field(reason, e, &field),
+                            out_props,
                         );
                     }
                 }
-                for (orig_x, new_key) in selected_xs_keys {
-                    let (val_key, src_pol) = if let [dict_t] = dicts.as_slice() {
-                        let vk = if crate::flow_js::FlowJs::speculative_subtyping_succeeds_with_flow_errors(
-                            cx,
-                            env,
-                            orig_x,
-                            &dict_t.key,
-                        )? {
-                            orig_x.dupe()
-                        } else {
-                            dict_t.key.dupe()
-                        };
-                        (vk, dict_t.dict_polarity)
+                if !dispatch.indexer_keys.is_empty() {
+                    let value = if has_source_dict {
+                        mk_dict_value_type(cx, key_t)?
                     } else {
-                        (orig_x.dupe(), source_polarity(cx, orig_x, dicts))
+                        any_t::why(AnySource::AnyError(None), reason.dupe())
                     };
-                    let value = mk_dict_value_type(cx, val_key)?;
-                    let non_identity =
-                        dicts.len() == 1 || !slice_keys_equiv(cx, env, orig_x, new_key);
-                    push_or_merge_dict(
-                        cx,
-                        &mut out,
-                        DictType {
-                            dict_name: None,
-                            key: new_key.dupe(),
-                            value,
-                            dict_polarity: mk_variance(variance, src_pol),
-                            entry_loc: None,
-                        },
-                        non_identity,
-                    );
-                }
-                for (key, value, dict_polarity) in extra_indexer_entries {
-                    push_or_merge_dict(
-                        cx,
-                        &mut out,
-                        DictType {
-                            dict_name: None,
-                            key,
-                            value,
-                            dict_polarity,
-                            entry_loc: None,
-                        },
-                        true,
-                    );
-                }
-                // Merge incomparable overlapping destination dicts (e.g. `` `foo_${string}` ``
-                // and `` `${string}_bar` ``, or `number` and `` `1${string}` ``, or unreduced
-                // duplicate `TemplateLiteralT`/`StringMappingT` keys) so shared keys read the
-                // union of their remapped values rather than intersecting them.
-                let mut merged: Vec<(DictType, bool)> = Vec::with_capacity(out.len());
-                for (d, ni) in out {
-                    let mut cur = d;
-                    let mut cur_ni = ni;
-                    let mut i = 0;
-                    while i < merged.len() {
-                        let (ref m, m_ni) = merged[i];
-                        let incomparable_overlap = (cur_ni || m_ni || selected_keys.is_some())
-                            && slice_keys_overlap(&cur.key, &m.key)
-                            && !slice_key_sub(&cur.key, &m.key)
-                            && !slice_key_sub(&m.key, &cur.key);
-                        if incomparable_overlap {
-                            let (prev, prev_ni) = merged.remove(i);
-                            let key = if slice_keys_equiv(cx, env, &prev.key, &cur.key) {
-                                prev.key
-                            } else {
-                                type_util::union_of_ts(reason.dupe(), vec![prev.key, cur.key], None)
-                            };
-                            cur = DictType {
+                    for new_key in &dispatch.indexer_keys {
+                        push_or_merge_dict(
+                            cx,
+                            out_dicts,
+                            DictType {
                                 dict_name: None,
-                                key,
-                                value: type_util::union_of_ts(
-                                    reason.dupe(),
-                                    vec![prev.value, cur.value],
-                                    None,
-                                ),
-                                dict_polarity: meet_polarity(prev.dict_polarity, cur.dict_polarity),
+                                key: new_key.dupe(),
+                                value: value.dupe(),
+                                dict_polarity: pol,
                                 entry_loc: None,
-                            };
-                            cur_ni |= prev_ni;
-                            i = 0;
-                        } else {
-                            i += 1;
-                        }
-                    }
-                    merged.push((cur, cur_ni));
-                }
-                let mut out = merged;
-                // Propagate values both ways between strictly nested remapped dicts
-                // (`di.key <: dj.key`) when at least one side was non-identity remapped,
-                // so neither a narrower nor a broader read can observe a missing union arm.
-                let orig_vals: Vec<(Type, Type, Polarity, bool)> = out
-                    .iter()
-                    .map(|(d, ni)| (d.key.dupe(), d.value.dupe(), d.dict_polarity, *ni))
-                    .collect();
-                for (i, (di, ni_i)) in out.iter_mut().enumerate() {
-                    for (j, (kj, vj, pj, ni_j)) in orig_vals.iter().enumerate() {
-                        if i != j
-                            && (*ni_i || *ni_j)
-                            && ((slice_key_sub(&di.key, kj) && !slice_key_sub(kj, &di.key))
-                                || (slice_key_sub(kj, &di.key) && !slice_key_sub(&di.key, kj)))
-                        {
-                            di.value = type_util::union_of_ts(
-                                reason.dupe(),
-                                vec![di.value.dupe(), vj.dupe()],
-                                None,
-                            );
-                            di.dict_polarity = meet_polarity(di.dict_polarity, *pj);
-                        }
+                            },
+                        );
                     }
                 }
-                let out_dicts: Vec<DictType> = out.into_iter().map(|(d, _)| d).collect();
-                if out_dicts.is_empty() {
-                    match selected_keys {
-                        Some(_) => ObjKind::Exact,
-                        None if source_indexers_dropped => ObjKind::Exact,
-                        None if is_identity_remap => flags.obj_kind.clone(),
-                        None => ObjKind::Exact,
-                    }
+                Ok(())
+            };
+            for (dispatch, dict_t) in source_indexers.iter().zip(dicts.iter()) {
+                let pol = mk_variance(variance, dict_t.dict_polarity);
+                emit_dispatch(
+                    cx,
+                    &mut out_props,
+                    &mut out,
+                    dispatch,
+                    dict_t.key.dupe(),
+                    pol,
+                    true,
+                )?;
+            }
+            for (orig_x, dispatch) in selected_xs_keys {
+                let (pol, has_dict) = if dicts.is_empty() {
+                    (Polarity::Neutral, false)
                 } else {
-                    obj_type::obj_kind_from_dicts(out_dicts, ObjKind::Exact)
+                    (
+                        mk_variance(variance, source_polarity(cx, orig_x, dicts)),
+                        true,
+                    )
+                };
+                emit_dispatch(
+                    cx,
+                    &mut out_props,
+                    &mut out,
+                    dispatch,
+                    orig_x.dupe(),
+                    pol,
+                    has_dict,
+                )?;
+            }
+            for (key, value, dict_polarity) in extra_indexer_entries {
+                push_or_merge_dict(
+                    cx,
+                    &mut out,
+                    DictType {
+                        dict_name: None,
+                        key,
+                        value,
+                        dict_polarity,
+                        entry_loc: None,
+                    },
+                );
+            }
+            if out.is_empty() {
+                match selected_keys {
+                    None if is_identity_remap && source_indexers.is_empty() => {
+                        flags.obj_kind.clone()
+                    }
+                    _ => ObjKind::Exact,
                 }
             } else {
-                let (dict_idx_keys, dict_value_opt, dict_polarity_opt): (
-                    Vec<Type>,
-                    Option<Type>,
-                    Option<Polarity>,
-                ) = if !selected_xs_keys.is_empty() {
-                    (
-                        selected_xs_keys.iter().map(|(_, k)| k.dupe()).collect(),
-                        Some(any_t::why(AnySource::AnyError(None), reason.dupe())),
-                        Some(Polarity::Neutral),
-                    )
-                } else {
-                    (vec![], None, None)
-                };
-                let mut all_idx_keys = extra_indexer_keys.clone();
-                all_idx_keys.extend(dict_idx_keys.iter().duped());
-                let combined_polarity = match (extra_indexer_polarity_opt, dict_polarity_opt) {
-                    (None, None) => Polarity::Neutral,
-                    (Some(p), None) | (None, Some(p)) => p,
-                    (Some(a), Some(b)) => meet_polarity(a, b),
-                };
-                let combined_value = || -> Type {
-                    match (&extra_indexer_value_ts, &dict_value_opt) {
-                        (vs, Some(v)) if vs.is_empty() => v.dupe(),
-                        (vs, None) => type_util::union_of_ts(reason.dupe(), vs.clone(), None),
-                        (vs, Some(v)) => {
-                            let mut all = vec![v.dupe()];
-                            all.extend(vs.iter().duped());
-                            type_util::union_of_ts(reason.dupe(), all, None)
-                        }
-                    }
-                };
-                match all_idx_keys.as_slice() {
-                    [] => {
-                        /* No destination indexer contributions. We default to Exact when selected_keys is Some
-                         * (matching the legacy arm for `Some` with no indexers) or when name_type explicitly dropped the
-                         * source dict (`as empty` on the dict key). For homomorphic remaps without a destination
-                         * indexer, preserve flags.obj_kind only when the remap is identity (every source key maps
-                         * to itself); a non-identity remap produces a closed shape because the result's only
-                         * known properties are the explicitly-named destinations. */
-                        match selected_keys {
-                            Some(_) => ObjKind::Exact,
-                            None if source_indexers_dropped => ObjKind::Exact,
-                            None if is_identity_remap => flags.obj_kind.clone(),
-                            None => ObjKind::Exact,
-                        }
-                    }
-                    [k] => ObjKind::indexed(DictType {
-                        dict_name: None,
-                        key: k.dupe(),
-                        value: combined_value(),
-                        dict_polarity: combined_polarity,
-                        entry_loc: None,
-                    }),
-                    _ => {
-                        let key = type_util::union_of_ts(reason.dupe(), all_idx_keys.clone(), None);
-                        ObjKind::indexed(DictType {
-                            dict_name: None,
-                            key,
-                            value: combined_value(),
-                            dict_polarity: combined_polarity,
-                            entry_loc: None,
-                        })
-                    }
-                }
+                obj_type::obj_kind_from_dicts(out, ObjKind::Exact)
             }
         }
     };
+    let props_map = out_props;
     let call = None;
     let id = cx.generate_property_map(props_map.into());
     let proto = Type::new(TypeInner::ObjProtoT(reason.dupe()));
