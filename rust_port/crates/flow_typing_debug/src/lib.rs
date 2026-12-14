@@ -3098,6 +3098,7 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
         ErrorMessage::EInvalidObjectKit(
             deref!(EInvalidObjectKitData {
                 loc,
+                operand_loc,
                 value,
                 use_op,
                 requirement,
@@ -3108,8 +3109,11 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 TypeOrTypeDescT::TypeDesc(desc) => format!("{desc:?}"),
             };
             format!(
-                "EInvalidObjectKit(Box::new(EInvalidObjectKitData {{ loc = {}; value = {}; use_op = {}; requirement = {:?} }}))",
+                "EInvalidObjectKit(Box::new(EInvalidObjectKitData {{ loc = {}; operand_loc = {}; value = {}; use_op = {}; requirement = {:?} }}))",
                 string_of_aloc(None, loc),
+                operand_loc
+                    .as_ref()
+                    .map_or_else(|| "None".to_string(), |l| string_of_aloc(None, l)),
                 value,
                 string_of_use_op(use_op),
                 requirement

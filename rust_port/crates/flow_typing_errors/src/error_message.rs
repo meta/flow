@@ -2230,6 +2230,7 @@ pub struct EExportRenamedDefaultData<L: Dupe + PartialOrd + Ord + PartialEq + Eq
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct EInvalidObjectKitData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
+    pub operand_loc: Option<L>,
     pub value: ErrorTypeReferenceData<L>,
     pub use_op: VirtualUseOp<L>,
     pub requirement: LowerRequirement,
@@ -2319,6 +2320,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Ord for ECannotDeleteData<L> {
 impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> PartialEq for EInvalidObjectKitData<L> {
     fn eq(&self, other: &Self) -> bool {
         self.loc == other.loc
+            && self.operand_loc == other.operand_loc
             && self.value == other.value
             && self.use_op == other.use_op
             && self.requirement == other.requirement
@@ -2330,6 +2332,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Eq for EInvalidObjectKitData<L
 impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq + Hash> Hash for EInvalidObjectKitData<L> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.loc.hash(state);
+        self.operand_loc.hash(state);
         self.value.hash(state);
         self.use_op.hash(state);
         self.requirement.hash(state);
@@ -2346,6 +2349,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Ord for EInvalidObjectKitData<
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.loc
             .cmp(&other.loc)
+            .then_with(|| self.operand_loc.cmp(&other.operand_loc))
             .then_with(|| self.value.cmp(&other.value))
             .then_with(|| self.use_op.cmp(&other.use_op))
             .then_with(|| self.requirement.cmp(&other.requirement))
@@ -5323,12 +5327,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             EInvalidObjectKit(
                 deref!(EInvalidObjectKitData {
                     loc,
+                    operand_loc,
                     value,
                     use_op,
                     requirement,
                 }),
             ) => EInvalidObjectKit(Box::new(EInvalidObjectKitData {
                 loc: f(loc),
+                operand_loc: operand_loc.map(&f),
                 value: map_error_type_ref(value),
                 use_op: map_use_op(use_op),
                 requirement,
@@ -8868,12 +8874,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             EInvalidObjectKit(
                 deref!(EInvalidObjectKitData {
                     loc,
+                    operand_loc,
                     value,
                     use_op,
                     requirement,
                 }),
             ) => EInvalidObjectKit(Box::new(EInvalidObjectKitData {
                 loc,
+                operand_loc,
                 value: map_error_type_ref(f, value),
                 use_op: map_use_op(f, use_op),
                 requirement,
@@ -10462,6 +10470,7 @@ pub struct IndexerCheckFailedData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct UseOpData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
+    pub fallback_loc: Option<L>,
     pub message: Message<L>,
     pub use_op: VirtualUseOp<L>,
     pub explanation: Option<Explanation<L>>,
@@ -10738,6 +10747,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     suggestion,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc: prop_loc,
                 message: Message::MessagePropMissingWithPrintedType {
                     lower: Box::new(MessageTypeReferenceData {
@@ -10782,6 +10792,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc: lower.loc.dupe(),
                 message: Message::MessageConstructSignatureMissing(Box::new(
                     MessageConstructSignatureMissingData {
@@ -10907,6 +10918,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc: prop_loc,
                 message: Message::MessagePropNotReadable(prop_name),
                 use_op,
@@ -10920,6 +10932,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc: prop_loc,
                 message: Message::MessagePropNotWritable(prop_name),
                 use_op,
@@ -11019,6 +11032,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::ERecursionLimitWithUseOp(
                 deref!(ERecursionLimitWithUseOpData { loc, use_op }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageRecursionLimitExceededWithUseOp,
                 use_op,
@@ -11088,6 +11102,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                             },
                         )),
                         None => UseOp(Box::new(UseOpData {
+                            fallback_loc: None,
                             loc: lower_loc,
                             message: Message::MessageIncompatibleGeneralWithPrintedTypes(Box::new(
                                 MessageIncompatibleGeneralWithPrintedTypesData {
@@ -11315,6 +11330,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageCannotCallFunctionWithExtraArg {
                     function_reference,
@@ -11338,6 +11354,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         desc: expect_type_desc(t.type_desc),
                     };
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageExponentialSpread(Box::new(
                         MessageExponentialSpreadData {
@@ -11998,6 +12015,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     },
                 };
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc: prop_loc,
                     message,
                     use_op: use_op.unwrap_or(VirtualUseOp::op(VirtualRootUseOp::UnknownUse)),
@@ -12257,6 +12275,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleTupleArity(Box::new(
                         MessageIncompatibleTupleArityData {
@@ -12313,6 +12332,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::ENonLitArrayToTuple((lower, upper), use_op) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleNonLiteralArrayToTuple {
                         lower: MessageTypeReferenceData {
@@ -12339,6 +12359,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageTupleIndexOutOfBound(Box::new(
                     MessageTupleIndexOutOfBoundData {
@@ -12363,6 +12384,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageTupleNonIntegerIndex(Box::new(
                     MessageTupleNonIntegerIndexData {
@@ -12375,6 +12397,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             })),
 
             ErrorMessage::ETupleUnsafeWrite { loc, use_op } => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageTupleNonStaticallyKnownIndex,
                 use_op,
@@ -12390,6 +12413,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageTupleElementNotReadable(Box::new(
                     MessageTupleElementNotReadableData {
@@ -12411,6 +12435,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageTupleElementNotWritable(Box::new(
                     MessageTupleElementNotWritableData {
@@ -12435,6 +12460,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageTuplePolarityMismatch {
                         index,
@@ -12455,6 +12481,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             }
 
             ErrorMessage::EROArrayWrite(loc, use_op) => UseOp(Box::new(UseOpData {
+                fallback_loc: None,
                 loc,
                 message: Message::MessageReadonlyArraysCannotBeWrittenTo,
                 use_op,
@@ -12464,6 +12491,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::EIncompatibleWithExact((lower, upper), use_op, kind) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleWithExact {
                         kind,
@@ -12484,6 +12512,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::EFunctionIncompatibleWithIndexer((lower, upper), use_op) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleWithIndexed {
                         lower: MessageTypeReferenceData {
@@ -12541,6 +12570,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                     }
                 };
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleNonTypeGuardToTypeGuard {
                         lower: message_reference(lower),
@@ -12569,6 +12599,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             } => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageTypeGuardIndexMismatch { lower, upper },
                     use_op,
@@ -12583,6 +12614,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             } => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageTypeGuardImpliesMismatch { lower, upper },
                     use_op,
@@ -12645,6 +12677,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatiblETypeParamConstIncompatibility {
                         lower,
@@ -12900,12 +12933,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::EInvalidObjectKit(
                 deref!(EInvalidObjectKitData {
                     loc,
+                    operand_loc,
                     value,
                     use_op,
                     requirement,
                 }),
             ) => UseOp(Box::new(UseOpData {
                 loc,
+                fallback_loc: operand_loc,
                 message: Message::MessageLowerIsNotWithPrintedType {
                     lower: Box::new(expect_error_type_reference(value)),
                     requirement,
@@ -12984,6 +13019,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = component.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageLowerIsNotReactComponent(Box::new(
                         MessageTypeReferenceData {
@@ -13088,6 +13124,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageCannotUsePrimitiveAsInterface {
                         lower: MessageTypeReferenceData {
@@ -13114,6 +13151,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = spread_loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageCannotSpreadInterface {
                         spread_loc,
@@ -13138,6 +13176,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = spread_loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageCannotSpreadDueToPotentialOverwrite {
                         spread_loc,
@@ -13167,6 +13206,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = spread_loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageCannotSpreadGeneral(Box::new(
                         MessageCannotSpreadGeneralData {
@@ -13201,6 +13241,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = spread_loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageCannotSpreadInexactMayOverwriteIndexer(Box::new(
                         MessageCannotSpreadInexactMayOverwriteIndexerData {
@@ -13300,6 +13341,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = call.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     use_op,
                     message: Message::MessageUnderconstrainedImplicitInstantiaton {
                         call,
@@ -13323,6 +13365,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleClassToObject {
                         lower: MessageTypeReferenceData {
@@ -13351,6 +13394,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleReactHooksWithNonReactHook {
                         lower: MessageTypeReferenceData {
@@ -13380,6 +13424,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ) => {
                 let loc = lower.loc.dupe();
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageIncompatibleReactHooksDueToUniqueness {
                         lower: MessageTypeReferenceData {
@@ -13661,6 +13706,7 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
             ErrorMessage::EAbstractConstructorAssignedToNonAbstract { loc, use_op } => {
                 UseOp(Box::new(UseOpData {
+                    fallback_loc: None,
                     loc,
                     message: Message::MessageAbstractConstructorAssignedToNonAbstract,
                     use_op,

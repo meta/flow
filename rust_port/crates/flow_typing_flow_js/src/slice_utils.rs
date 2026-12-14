@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::name_utils;
 use flow_common::polarity::Polarity;
@@ -3842,28 +3843,26 @@ fn resolve_with_env<'cx, A>(
             )?;
         }
         _ => {
-            let loc = match root_use_op_unwrapping_speculation(&use_op) {
-                VirtualRootUseOp::UnknownUse => match tool {
-                    object::Tool::Spread(deref!((_, state))) => state
-                        .curr_operand_loc
-                        .as_ref()
-                        .unwrap_or_else(|| reason.loc())
-                        .dupe(),
-                    object::Tool::SpreadOperand(data) => data
-                        .state
-                        .curr_operand_loc
-                        .as_ref()
-                        .unwrap_or_else(|| reason.loc())
-                        .dupe(),
-                    _ => reason.loc().dupe(),
-                },
-                _ => type_util::reason_of_t(&t).loc().dupe(),
+            let operand_loc = match tool {
+                object::Tool::Spread(deref!((_, state))) => state.curr_operand_loc.as_ref(),
+                object::Tool::SpreadOperand(data) => data.state.curr_operand_loc.as_ref(),
+                _ => None,
+            };
+            let (loc, operand_loc) = match root_use_op_unwrapping_speculation(&use_op) {
+                VirtualRootUseOp::UnknownUse => {
+                    (operand_loc.unwrap_or_else(|| reason.loc()).dupe(), None)
+                }
+                VirtualRootUseOp::ObjectSpread { .. } => {
+                    (type_util::reason_of_t(&t).loc().dupe(), operand_loc.duped())
+                }
+                _ => (type_util::reason_of_t(&t).loc().dupe(), None),
             };
             add_output(
                 cx,
                 env,
                 ErrorMessage::EInvalidObjectKit(Box::new(EInvalidObjectKitData {
                     loc,
+                    operand_loc,
                     value: flow_js_utils::type_reference_for_error(&t),
                     use_op: use_op.clone(),
                     requirement: if matches!(tool, object::Tool::ReadOnly) {

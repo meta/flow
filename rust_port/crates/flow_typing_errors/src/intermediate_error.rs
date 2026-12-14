@@ -1344,6 +1344,7 @@ where
         loc_of_aloc: impl Fn(&L) -> Loc + Clone,
         speculation: bool,
         initial_allow_lower_prop_loc: bool,
+        initial_fallback_loc: Option<Loc>,
     ) -> impl Fn(
         Loc,
         VirtualUseOp<L>,
@@ -1624,6 +1625,7 @@ where
                     -> Option<(VirtualReason<L>, VirtualReason<L>)>,
                 speculation: bool,
                 allow_lower_prop_loc: bool,
+                fallback_loc: Option<&Loc>,
             ) -> (
                 Option<(Loc, RootMessage<L>)>,
                 Option<Message<L>>,
@@ -1758,6 +1760,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                fallback_loc,
                             ),
 
                             // Object operations
@@ -1771,10 +1774,21 @@ where
 
                             VirtualRootUseOp::ObjectSpread { op } => {
                                 let (op_loc, op) = value_desc_of_reference(op);
+                                let root_loc = loc_of_aloc(op_loc);
+                                let loc = match fallback_loc {
+                                    Some(floc) if root_loc.contains(floc) && root_loc != *floc => {
+                                        if floc.contains(&loc) {
+                                            loc
+                                        } else {
+                                            floc.dupe()
+                                        }
+                                    }
+                                    _ => loc,
+                                };
                                 root_at_loc(
                                     loc,
                                     frames,
-                                    loc_of_aloc(op_loc),
+                                    root_loc,
                                     RootMessage::RootCannotSpread(op),
                                     custom_error_message,
                                 )
@@ -2540,6 +2554,7 @@ where
                             opt_incompatibility_pair,
                             speculation,
                             false,
+                            None,
                         )
                     }
 
@@ -2726,6 +2741,7 @@ where
                             opt_incompatibility_pair,
                             speculation,
                             false,
+                            None,
                         ),
 
                         VirtualFrameUseOp::UnifyFlip => match inner.deref() {
@@ -2746,6 +2762,7 @@ where
                                     opt_incompatibility_pair,
                                     speculation,
                                     allow_lower_prop_loc,
+                                    fallback_loc,
                                 )
                             }
                             VirtualUseOpInner::Frame(
@@ -2767,6 +2784,7 @@ where
                                     opt_incompatibility_pair,
                                     speculation,
                                     allow_lower_prop_loc && prop.is_some(),
+                                    fallback_loc,
                                 )
                             }
                             _ => loop_impl(
@@ -2780,6 +2798,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                fallback_loc,
                             ),
                         },
 
@@ -2795,6 +2814,7 @@ where
                             opt_incompatibility_pair,
                             speculation,
                             allow_lower_prop_loc,
+                            fallback_loc,
                         ),
 
                         VirtualFrameUseOp::FunMissingArg(..)
@@ -2814,6 +2834,7 @@ where
                             opt_incompatibility_pair,
                             speculation,
                             false,
+                            None,
                         ),
 
                         VirtualFrameUseOp::RendersCompatibility(anchor) => {
@@ -2839,6 +2860,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -2854,6 +2876,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                fallback_loc,
                             )
                         }
 
@@ -2901,6 +2924,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -2933,6 +2957,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -2950,6 +2975,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -2984,6 +3010,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                fallback_loc,
                             )
                         }
 
@@ -3007,6 +3034,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                fallback_loc,
                             )
                         }
 
@@ -3028,6 +3056,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                fallback_loc,
                             )
                         }
 
@@ -3049,6 +3078,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                fallback_loc,
                             )
                         }
 
@@ -3078,6 +3108,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                fallback_loc,
                             )
                         }
 
@@ -3099,6 +3130,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3120,6 +3152,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3167,6 +3200,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3205,6 +3239,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3231,6 +3266,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3257,6 +3293,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3315,6 +3352,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3369,6 +3407,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3416,6 +3455,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3456,6 +3496,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3481,6 +3522,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3544,6 +3586,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 allow_lower_prop_loc,
+                                None,
                             )
                         }
 
@@ -3604,6 +3647,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
 
@@ -3661,6 +3705,7 @@ where
                                 opt_incompatibility_pair,
                                 speculation,
                                 false,
+                                None,
                             )
                         }
                     },
@@ -3678,6 +3723,7 @@ where
                 &opt_incompatibility_pair,
                 speculation,
                 initial_allow_lower_prop_loc,
+                initial_fallback_loc.as_ref(),
             );
             frames.reverse();
             explanations.reverse();
@@ -3691,11 +3737,12 @@ where
     let kind = msg.kind_of_msg();
 
     let mk_use_op_error = |loc: Loc,
+                           fallback_loc: Option<Loc>,
                            use_op: VirtualUseOp<L>,
                            explanation: Option<Explanation<L>>,
                            message: Message<L>|
      -> IntermediateError<L> {
-        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation, true);
+        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation, true, fallback_loc);
         let (root, custom_error_msg, loc, frames, explanations) = unwrapper(loc, use_op);
 
         let code = error.code_of_error();
@@ -3719,7 +3766,7 @@ where
                                   explanation: Option<Explanation<L>>,
                                   message: Message<L>|
      -> IntermediateError<L> {
-        mk_use_op_error(loc_of_aloc(&reason.loc), use_op, explanation, message)
+        mk_use_op_error(loc_of_aloc(&reason.loc), None, use_op, explanation, message)
     };
 
     let mk_no_frame_or_explanation_error = |loc: &L, message: Message<L>| -> IntermediateError<L> {
@@ -3737,6 +3784,7 @@ where
      -> IntermediateError<L> {
         mk_use_op_error(
             loc_of_aloc(&loc),
+            None,
             use_op,
             None,
             Message::MessagePropMissingWithPrintedType {
@@ -3756,6 +3804,7 @@ where
      -> IntermediateError<L> {
         mk_use_op_error(
             loc_of_aloc(&loc),
+            None,
             use_op,
             None,
             Message::MessagePropsMissingWithPrintedType(Box::new(
@@ -3799,6 +3848,7 @@ where
 
             mk_use_op_error(
                 loc_of_aloc(&loc),
+                None,
                 use_op,
                 None,
                 Message::MessagePropPolarityMismatch(Box::new(MessagePropPolarityMismatchData {
@@ -3820,6 +3870,7 @@ where
          -> IntermediateError<L> {
             mk_use_op_error(
                 loc_of_aloc(&lower_loc),
+                None,
                 use_op,
                 additional_explanation,
                 Message::MessageIncompatibleDueToInvariantSubtyping(Box::new(
@@ -3857,6 +3908,7 @@ where
         );
         mk_use_op_error(
             loc_of_aloc(&loc),
+            None,
             use_op,
             explanation,
             Message::MessagePropsMissingWithPrintedType(Box::new(
@@ -3889,6 +3941,7 @@ where
         {
             return mk_use_op_error(
                 loc_of_aloc(source_type_loc),
+                None,
                 inner_use_op.dupe(),
                 None,
                 Message::MessageIncompatibleMappedTypeKey {
@@ -3942,7 +3995,12 @@ where
                 .iter()
                 .all(|(_, branch)| branch_has_no_inner_frames(branch));
 
-        let unwrapper = unwrap_use_ops(&loc_of_aloc, speculation, branches_allow_lower_prop_loc);
+        let unwrapper = unwrap_use_ops(
+            &loc_of_aloc,
+            speculation,
+            branches_allow_lower_prop_loc,
+            None,
+        );
         let (root, custom_error_msg, unwrapped_loc, frames, explanations) =
             unwrapper(loc_of_aloc(&loc), use_op);
 
@@ -4037,6 +4095,7 @@ where
         match use_kind {
             UpperKind::IncompatibleElemTOfArrT => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 lower_is_not(LowerRequirement::ArrayIndex),
@@ -4045,6 +4104,7 @@ where
             UpperKind::IncompatibleGetPrivatePropT | UpperKind::IncompatibleSetPrivatePropT => {
                 mk_use_op_error(
                     use_loc,
+                    None,
                     use_op,
                     None,
                     lower_is_not(LowerRequirement::ClassWithPrivateProperties),
@@ -4053,6 +4113,7 @@ where
 
             UpperKind::IncompatibleMixedCallT => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 Message::MessageUnknownParameterTypes(lower_type_ref.loc.dupe()),
@@ -4060,13 +4121,20 @@ where
 
             UpperKind::IncompatibleCallT => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 lower_is_not(LowerRequirement::Function),
             ),
 
             UpperKind::IncompatibleObjAssignFromTSpread | UpperKind::IncompatibleArrRestT => {
-                mk_use_op_error(use_loc, use_op, None, lower_is_not(LowerRequirement::Array))
+                mk_use_op_error(
+                    use_loc,
+                    None,
+                    use_op,
+                    None,
+                    lower_is_not(LowerRequirement::Array),
+                )
             }
 
             UpperKind::IncompatibleObjAssignFromT
@@ -4074,6 +4142,7 @@ where
             | UpperKind::IncompatibleGetKeysT
             | UpperKind::IncompatibleGetValuesT => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 lower_is_not(LowerRequirement::Object),
@@ -4081,6 +4150,7 @@ where
 
             UpperKind::IncompatibleMapTypeTObject => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 Message::MessageInvalidKeyMirrorArgument(Box::new(
@@ -4091,11 +4161,18 @@ where
             ),
 
             UpperKind::IncompatibleMixinT | UpperKind::IncompatibleThisSpecializeT => {
-                mk_use_op_error(use_loc, use_op, None, lower_is_not(LowerRequirement::Class))
+                mk_use_op_error(
+                    use_loc,
+                    None,
+                    use_op,
+                    None,
+                    lower_is_not(LowerRequirement::Class),
+                )
             }
 
             UpperKind::IncompatibleSpecializeT => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 lower_is_not(LowerRequirement::PolymorphicType),
@@ -4103,6 +4180,7 @@ where
 
             UpperKind::IncompatibleSuperT => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 lower_is_not(LowerRequirement::Inheritable),
@@ -4113,6 +4191,7 @@ where
             | UpperKind::IncompatibleHasOwnPropT(prop_loc, prop)
             | UpperKind::IncompatibleMethodT(prop_loc, prop) => mk_use_op_error(
                 loc_of_aloc(&prop_loc),
+                None,
                 use_op,
                 None,
                 prop_missing(prop.map(|p| p.display_smol_str())),
@@ -4120,12 +4199,17 @@ where
 
             UpperKind::IncompatibleGetElemT(prop_loc)
             | UpperKind::IncompatibleSetElemT(prop_loc)
-            | UpperKind::IncompatibleCallElemT(prop_loc) => {
-                mk_use_op_error(loc_of_aloc(&prop_loc), use_op, None, prop_missing(None))
-            }
+            | UpperKind::IncompatibleCallElemT(prop_loc) => mk_use_op_error(
+                loc_of_aloc(&prop_loc),
+                None,
+                use_op,
+                None,
+                prop_missing(None),
+            ),
 
             UpperKind::IncompatibleGetStaticsT => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 lower_is_not(LowerRequirement::InstanceType),
@@ -4133,6 +4217,7 @@ where
 
             UpperKind::IncompatibleUnclassified(ctor) => mk_use_op_error(
                 use_loc,
+                None,
                 use_op,
                 None,
                 Message::MessageLowerIsNotSupportedByUnclassifiedUseWithPrintedType {
@@ -4162,6 +4247,7 @@ where
             FriendlyMessageRecipe::UseOp(
                 deref!(UseOpData {
                     loc: primary_loc,
+                    fallback_loc,
                     message: Message::MessageIncompatibleGeneralWithPrintedTypes(deref!(
                         MessageIncompatibleGeneralWithPrintedTypesData {
                             lower_loc,
@@ -4212,7 +4298,13 @@ where
                     }
                     _ => Message::MessageIncompatibleGeneralWithPrintedTypes(data),
                 };
-                mk_use_op_error(loc_of_aloc(&primary_loc), use_op, explanation, message)
+                mk_use_op_error(
+                    loc_of_aloc(&primary_loc),
+                    fallback_loc.as_ref().map(&loc_of_aloc),
+                    use_op,
+                    explanation,
+                    message,
+                )
             }
         }
 
@@ -4235,6 +4327,7 @@ where
 
             let mut outer = mk_use_op_error(
                 loc_of_aloc(&loc),
+                None,
                 use_op,
                 explanation,
                 Message::MessageIncompatibleGeneralWithPrintedTypes(Box::new(
@@ -4270,12 +4363,19 @@ where
             FriendlyMessageRecipe::UseOp(
                 deref!(UseOpData {
                     loc,
+                    fallback_loc,
                     message,
                     use_op,
                     explanation,
                 }),
             ),
-        ) => mk_use_op_error(loc_of_aloc(&loc), use_op, explanation, message),
+        ) => mk_use_op_error(
+            loc_of_aloc(&loc),
+            fallback_loc.as_ref().map(&loc_of_aloc),
+            use_op,
+            explanation,
+            message,
+        ),
 
         (
             None,
@@ -4289,6 +4389,7 @@ where
             ),
         ) => mk_use_op_error(
             loc_of_aloc(&loc),
+            None,
             use_op,
             None,
             Message::MessagePrivatePropMissing { object, prop },
@@ -4307,6 +4408,7 @@ where
             ),
         ) => mk_use_op_error(
             loc_of_aloc(&lower.loc),
+            None,
             use_op,
             None,
             Message::MessageIndexerCheckFailed(Box::new(MessageIndexerCheckFailedData {
@@ -4371,6 +4473,7 @@ where
             ),
         ) => mk_use_op_error(
             loc_of_aloc(&loc),
+            None,
             use_op,
             None,
             Message::MessagePropsIncompatibleWithPrintedType(Box::new(
@@ -4445,6 +4548,7 @@ where
             );
             mk_use_op_error(
                 loc_of_aloc(&loc),
+                None,
                 use_op,
                 None,
                 Message::MessagePropExtraAgainstExactObject(Box::new(
