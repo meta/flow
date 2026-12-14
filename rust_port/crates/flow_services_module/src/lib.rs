@@ -1356,6 +1356,11 @@ mod haste {
             if let Some(provider_file) = dependency
                 .as_ref()
                 .and_then(|dep| transaction.get_provider(dep))
+                .filter(|provider_file| {
+                    options
+                        .projects_options
+                        .can_import_haste_module(importing_file.as_str(), provider_file.as_str())
+                })
             {
                 match (
                     package_dir_opt(transaction, &provider_file),

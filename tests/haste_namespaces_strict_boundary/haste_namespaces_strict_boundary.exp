@@ -1,3 +1,19 @@
+Error --------------------------------------------------------------------------------------------- common/Common.js:1:8
+
+Cannot resolve module `SameNameNotCommon`. [cannot-resolve-module]
+
+   1| import 'SameNameNotCommon'; // banned under experimental.projects.strict_boundary=true
+             ^^^^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- common/Common.js:2:8
+
+Cannot resolve module `WebOnly`. [cannot-resolve-module]
+
+   2| import 'WebOnly'; // banned: only web code provides WebOnly
+             ^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------- web/SameNameNotCommon.js:1:1
 
 Duplicate module provider for `SameNameNotCommon`. Change either the name of this file or the name of the current module
@@ -14,4 +30,4 @@ References:
 
 
 
-Found 1 error
+Found 3 errors

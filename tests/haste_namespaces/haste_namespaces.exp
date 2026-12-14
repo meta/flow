@@ -36,7 +36,7 @@ This file is being illegally shadowed by the js.flow file [1]. This file can onl
 same directory with the same base name. [duplicate-module]
 
    web/JsFlowConflict1.js:1:1
-   1| declare const foo: number; // error in common interface file
+   1| declare const foo: number; // error: illegally shadowed by common/JsFlowConflict1.js.flow
       
 
 References:

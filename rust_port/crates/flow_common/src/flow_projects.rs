@@ -121,6 +121,30 @@ impl ProjectsOptions {
         }
     }
 
+    /// Under `experimental.projects.strict_boundary`, a file can import Haste modules from its own
+    /// projects, and a file in a single project can also import the common code that includes the
+    /// project. Common code cannot import code that belongs to only one of its projects. Files that
+    /// match no `experimental.projects_path_mapping` are not restricted.
+    pub fn can_import_haste_module(&self, importing_file: &str, provider_file: &str) -> bool {
+        if !self.projects_strict_boundary {
+            return true;
+        }
+        let (Some(importer), Some(provider)) = (
+            FlowProjects::from_path(self, importing_file),
+            FlowProjects::from_path(self, provider_file),
+        ) else {
+            return true;
+        };
+        importer == provider
+            || self
+                .projects_overlap_mapping
+                .iter()
+                .any(|(i, common_project_bitset)| {
+                    importer.0 == Bitset::all_zero(self.projects.len()).set(*i)
+                        && provider.0 == *common_project_bitset
+                })
+    }
+
     pub fn multi_platform_ambient_supports_platform_for_project(
         &self,
         p: FlowProjects,

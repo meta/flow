@@ -24,3 +24,16 @@ echo "Reintroduce errors"
 mv web/JsNoConflict.js web/JsConflict.js
 assert_ok "$FLOW" force-recheck web/JsNoConflict.js web/JsConflict.js
 assert_errors "$FLOW" status .
+echo ""
+
+echo "Common code cannot import a web-only module"
+echo "import 'WebOnly';" > common/ImportsWebOnly.js
+touch web/WebOnly.js
+assert_ok "$FLOW" force-recheck common/ImportsWebOnly.js web/WebOnly.js
+assert_errors "$FLOW" status .
+echo ""
+
+echo "Moving the module into common code fixes the import"
+mv web/WebOnly.js common/WebOnly.js
+assert_ok "$FLOW" force-recheck web/WebOnly.js common/WebOnly.js
+assert_errors "$FLOW" status .

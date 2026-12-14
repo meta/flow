@@ -57,3 +57,49 @@ References:
 
 
 Found 1 error
+
+Common code cannot import a web-only module
+Error ------------------------------------------------------------------------------------- common/ImportsWebOnly.js:1:8
+
+Cannot resolve module `WebOnly`. [cannot-resolve-module]
+
+   1| import 'WebOnly';
+             ^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- web/JsConflict.js:1:1
+
+Duplicate module provider for `JsConflict`. Change either the name of this file or the name of the current module
+provider [1]. [duplicate-module]
+
+   web/JsConflict.js:1:1
+   1|
+      
+
+References:
+   common/JsConflict.js:1:1
+   1|
+       [1]
+
+
+
+Found 2 errors
+
+Moving the module into common code fixes the import
+Error -------------------------------------------------------------------------------------------- web/JsConflict.js:1:1
+
+Duplicate module provider for `JsConflict`. Change either the name of this file or the name of the current module
+provider [1]. [duplicate-module]
+
+   web/JsConflict.js:1:1
+   1|
+      
+
+References:
+   common/JsConflict.js:1:1
+   1|
+       [1]
+
+
+
+Found 1 error
