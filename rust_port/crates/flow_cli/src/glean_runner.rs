@@ -1656,7 +1656,13 @@ fn declaration_infos<'a, 'cx>(
     let mut infos = infos.into_inner();
     infos.reverse();
 
-    let options = TyNormalizerOptions::default();
+    let printer_opts = ty_printer::PrinterOptions::default();
+    // Bound the normalizer's work. Normalizing a type can take far more steps than the
+    // printer shows, so the bound is well above the printer's size.
+    let options = TyNormalizerOptions {
+        max_type_size: Some(100 * printer_opts.size),
+        ..TyNormalizerOptions::default()
+    };
     let genv = ty_normalizer_flow::mk_genv_with_imported_names(
         options,
         Some(typed_ast),
@@ -1664,7 +1670,6 @@ fn declaration_infos<'a, 'cx>(
         imported_names.dupe(),
     );
     let docs_and_spans = documentation_fullspan_map::create(ast, Some(file));
-    let printer_opts = ty_printer::PrinterOptions::default();
     let mut var_infos = Vec::new();
     let mut member_infos = Vec::new();
     let mut type_infos = Vec::new();
