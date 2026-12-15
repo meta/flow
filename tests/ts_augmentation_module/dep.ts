@@ -5,4 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-export type Color = 'red' | 'blue';
+export type DepPayload = {
+  id: number;
+  tag: string;
+};
+
+export interface ExtraConfig {
+  enabled: boolean;
+}

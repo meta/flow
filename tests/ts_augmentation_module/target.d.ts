@@ -7,12 +7,44 @@
 
 import type {Size} from './tdep';
 
-export declare class Widget {
+export interface Widget {
   name: string;
-}
-
-export interface Options {
   size: Size;
+  selfRef: Widget;
 }
-
-export declare function make(options: Options): Widget;
+export declare const widget: Widget;
+export interface Box<T> {
+  value: T;
+  clone(): this;
+}
+export declare function overloaded(x: number): string;
+export declare namespace Ns {
+  export interface Existing {
+    a: number;
+  }
+  export const baseVal: number;
+  export namespace Inner {
+    export interface NestedTarget {
+      base: string;
+    }
+  }
+}
+export declare class TargetClass {
+  x: number;
+}
+export interface TargetIface {
+  base: boolean;
+}
+export declare function fnWithNs(): void;
+export declare namespace fnWithNs {
+  export type Old = string;
+}
+export declare function fnWithIface(): void;
+export interface AbstractIface {
+  a: number;
+}
+export declare namespace Ns {
+  export interface NestedBar {
+    base: number;
+  }
+}

@@ -1,0 +1,351 @@
+=== 1. Generate saved states A and B ===
+No errors!
+
+=== 2. Same-root saved state (lazy) + transitive dep edit after load ===
+No errors!
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:26
+   11| export const s: string = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:17
+   11| export const s: string = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:13:28
+   13| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:13:19
+   13| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 3. Saved state with transitive dep changed BEFORE load (non-lazy & lazy) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:26
+   11| export const s: string = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:17
+   11| export const s: string = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:13:28
+   13| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:13:19
+   13| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 2 errors
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:26
+   11| export const s: string = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:17
+   11| export const s: string = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:13:28
+   13| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:13:19
+   13| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 4. Saved state where ONLY consumer.ts changed before load (non-lazy & lazy --saved-state-force-recheck) ===
+Error ------------------------------------------------------------------------------------------------- consumer.ts:2:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:2:26
+    2| export const s: number = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:2:17
+    2| export const s: number = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+Error ------------------------------------------------------------------------------------------------- consumer.ts:2:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:2:26
+    2| export const s: number = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:2:17
+    2| export const s: number = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 5. Saved state with the target or a dependency of the target changed BEFORE load (non-lazy & lazy) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:37
+
+Cannot get `widget.mid.leaf` because property `leaf` is missing in `Number` [1]. [prop-missing]
+
+   consumer.ts:11:37
+   11| export const s: string = widget.mid.leaf;
+                                           ^^^^
+
+References:
+   target.d.ts:5:8
+    5|   mid: number;
+              ^^^^^^ [1]
+
+
+
+Found 1 error
+Error ------------------------------------------------------------------------------------------------ consumer.ts:12:27
+
+Cannot assign `widget.size` to `sz` because `Size` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:12:27
+   12| export const sz: number = widget.size;
+                                 ^^^^^^^^^^^
+
+References:
+   target.d.ts:11:9
+   11|   size: Size;
+               ^^^^ [1]
+   consumer.ts:12:18
+   12| export const sz: number = widget.size;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 6. Saved-state reinit on libdef + mergebase change preserves aug.ts and the target in checked_files ===
+No errors!
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:26
+   11| export const s: string = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:17
+   11| export const s: string = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:13:28
+   13| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:13:19
+   13| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 2 errors
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:26
+   11| export const s: string = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:17
+   11| export const s: string = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:12:27
+
+Cannot assign `widget.size` to `sz` because `Size` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:12:27
+   12| export const sz: number = widget.size;
+                                 ^^^^^^^^^^^
+
+References:
+   target.d.ts:11:9
+   11|   size: Size;
+               ^^^^ [1]
+   consumer.ts:12:18
+   12| export const sz: number = widget.size;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:13:28
+   13| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:13:19
+   13| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 3 errors
+
+=== 7. Different-root saved state (lazy) + transitive dep invalidation ===
+No errors!
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:26
+
+Cannot assign `widget.mid.leaf` to `s` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:11:26
+   11| export const s: string = widget.mid.leaf;
+                                ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:11:17
+   11| export const s: string = widget.mid.leaf;
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:13:28
+   13| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:13:19
+   13| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 8. Different-root saved state rejects aug.ts change (no-fallback) & falls back cleanly ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:2:28
+
+Cannot assign `widget.extraNum` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:2:28
+   2| export const bad: string = widget.extraNum;
+                                 ^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:5:15
+   5|     extraNum: number;
+                    ^^^^^^ [1]
+   consumer.ts:2:19
+   2| export const bad: string = widget.extraNum;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error

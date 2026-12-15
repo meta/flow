@@ -1,0 +1,551 @@
+=== 1. Initial check ===
+No errors!
+
+=== 2. Transitive dep edit (trans2 -> trans1 barrel -> dep -> aug -> consumer + inline import) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:27
+
+Cannot assign `widget.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:14:27
+   14| export const s1: string = widget.mid.leaf;
+                                 ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:14:18
+   14| export const s1: string = widget.mid.leaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:15:27
+
+Cannot assign `widget.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:15:27
+   15| export const s2: string = widget.inlineLeaf;
+                                 ^^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:16:17
+   16|     inlineLeaf: import('./trans2').Leaf;
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:15:18
+   15| export const s2: string = widget.inlineLeaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:20:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:20:28
+   20| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:20:19
+   20| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 3 errors
+
+=== 3. Revert trans2.ts ===
+No errors!
+
+=== 4. Direct dep edit while consumer also depends on dep via unchanged other.ts ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:27
+
+Cannot assign `widget.mid.leaf` to `s1` because `boolean` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:14:27
+   14| export const s1: string = widget.mid.leaf;
+                                 ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: boolean};
+                                ^^^^^^^ [1]
+   consumer.ts:14:18
+   14| export const s1: string = widget.mid.leaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:20:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:20:28
+   20| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: boolean};
+                                ^^^^^^^ [1]
+   consumer.ts:20:19
+   20| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 5. Revert dep.ts ===
+No errors!
+
+=== 6. Cyclic transitive dep edit (cyc_a <-> cyc_b -> aug -> consumer) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:16:27
+
+Cannot assign `widget.cyc.a.val` to `s3` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:16:27
+   16| export const s3: string = widget.cyc.a.val;
+                                 ^^^^^^^^^^^^^^^^
+
+References:
+   cyc_a.ts:2:26
+    2| export type CycA = {val: number; next?: CycB};
+                                ^^^^^^ [1]
+   consumer.ts:16:18
+   16| export const s3: string = widget.cyc.a.val;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 7. Revert cyc_a.ts ===
+No errors!
+
+=== 8. External .d.ts dependency edit under incremental_dts=true ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:27
+
+Cannot assign `widget.dtsTag` to `s4` because `DtsTag` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:17:27
+   17| export const s4: string = widget.dtsTag;
+                                 ^^^^^^^^^^^^^
+
+References:
+   aug.ts:18:13
+   18|     dtsTag: DtsTag;
+                   ^^^^^^ [1]
+   consumer.ts:17:18
+   17| export const s4: string = widget.dtsTag;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+
+=== 9. Revert dep_dts.d.ts ===
+No errors!
+
+=== 10. Edit aug.ts directly (reinit) ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:2:28
+
+Cannot assign `widget.addedProp` to `bad` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:2:28
+    2| export const bad: number = widget.addedProp;
+                                  ^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:14:16
+   14|     addedProp: boolean;
+                      ^^^^^^^ [1]
+   consumer.ts:2:19
+    2| export const bad: number = widget.addedProp;
+                         ^^^^^^ [2]
+
+
+
+Found 1 error
+No errors!
+
+=== 11. Unsaved check-contents adding declare module matches on-disk checking ===
+Error ----------------------------------------------------------------------------------------------------- other.ts:3:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   3|   const bad: string = 1;
+        ^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- other.ts:5:16
+
+Cannot resolve name `Missing`. [cannot-resolve-name]
+
+   5|     fromOther: Missing;
+                     ^^^^^^^
+
+
+
+Found 2 errors
+
+=== 12. Edit the target (reinit) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:38
+
+Cannot get `widget.mid.leaf` because property `leaf` is missing in `Number` [1]. [prop-missing]
+
+   consumer.ts:14:38
+   14| export const s1: string = widget.mid.leaf;
+                                            ^^^^
+
+References:
+   target.d.ts:6:8
+    6|   mid: number;
+              ^^^^^^ [1]
+
+
+
+Found 1 error
+
+=== 13. Revert target.d.ts ===
+No errors!
+
+=== 14. Edit a dependency of the target ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:27
+
+Cannot assign `widget.size` to `sz` because `Size` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:13:27
+   13| export const sz: number = widget.size;
+                                 ^^^^^^^^^^^
+
+References:
+   target.d.ts:12:9
+   12|   size: Size;
+               ^^^^ [1]
+   consumer.ts:13:18
+   13| export const sz: number = widget.size;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+No errors!
+
+=== 15. A new file shadows the target, then goes away ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:34
+
+Cannot get `widget.size` because property `size` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:13:34
+   13| export const sz: number = widget.size;
+                                        ^^^^
+
+References:
+   target.ts:5:30
+    5| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+
+Found 1 error
+No errors!
+
+=== 16. A file becomes an augmenting file, then a plain file again ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:2:28
+
+Cannot assign `widget.fromOther` to `bad` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:2:28
+   2| export const bad: string = widget.fromOther;
+                                 ^^^^^^^^^^^^^^^^
+
+References:
+   other.ts:7:16
+   7|     fromOther: number;
+                     ^^^^^^ [1]
+   consumer.ts:2:19
+   2| export const bad: string = widget.fromOther;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:2:35
+
+Cannot get `widget.fromOther` because property `fromOther` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:2:35
+    2| export const bad: string = widget.fromOther;
+                                         ^^^^^^^^^
+
+References:
+   target.d.ts:15:30
+   15| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+
+Found 1 error
+
+=== 17. Edit the library target (reinit) ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:20:46
+
+Cannot get `getLibThing().mid.leaf` because property `leaf` is missing in `String` [1]. [prop-missing]
+
+   consumer.ts:20:46
+   20| export const lib: string = getLibThing().mid.leaf;
+                                                    ^^^^
+
+References:
+   lib/libmod.js:4:10
+    4|     mid: string;
+                ^^^^^^ [1]
+
+
+
+Found 1 error
+No errors!
+
+=== 18. A package shadows the library target, so the block augments the package, then goes away ===
+No errors!
+Error ------------------------------------------------------------------------------------------------- consumer.ts:2:28
+
+Cannot assign `getLibThing().id` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:2:28
+   2| export const bad: number = getLibThing().id;
+                                 ^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/libmod/index.d.ts:2:7
+   2|   id: string;
+            ^^^^^^ [1]
+   consumer.ts:2:19
+   2| export const bad: number = getLibThing().id;
+                        ^^^^^^ [2]
+
+
+
+Found 1 error
+No errors!
+
+=== 19. Lazy mode: focus consumer, then transitive dep edit + check-contents ===
+No errors!
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:27
+
+Cannot assign `widget.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:14:27
+   14| export const s1: string = widget.mid.leaf;
+                                 ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:14:18
+   14| export const s1: string = widget.mid.leaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:15:27
+
+Cannot assign `widget.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:15:27
+   15| export const s2: string = widget.inlineLeaf;
+                                 ^^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:16:17
+   16|     inlineLeaf: import('./trans2').Leaf;
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:15:18
+   15| export const s2: string = widget.inlineLeaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:20:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:20:28
+   20| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:20:19
+   20| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 3 errors
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:27
+
+Cannot assign `widget.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:14:27
+   14| export const s1: string = widget.mid.leaf;
+                                 ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:14:18
+   14| export const s1: string = widget.mid.leaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:15:27
+
+Cannot assign `widget.inlineLeaf` to `s2` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:15:27
+   15| export const s2: string = widget.inlineLeaf;
+                                 ^^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:16:17
+   16|     inlineLeaf: import('./trans2').Leaf;
+                       ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:15:18
+   15| export const s2: string = widget.inlineLeaf;
+                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:20:28
+
+Cannot assign `getLibThing().mid.leaf` to `lib` because `Leaf` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:20:28
+   20| export const lib: string = getLibThing().mid.leaf;
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:20:19
+   20| export const lib: string = getLibThing().mid.leaf;
+                         ^^^^^^ [2]
+
+
+
+Found 3 errors
+No errors!
+
+=== 20. Partial reinit when lib/libmod.js changes and aug.ts is deleted ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:34
+
+Cannot get `widget.mid` because property `mid` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:14:34
+   14| export const s1: string = widget.mid.leaf;
+                                        ^^^
+
+References:
+   target.d.ts:15:30
+   15| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:15:34
+
+Cannot get `widget.inlineLeaf` because property `inlineLeaf` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:15:34
+   15| export const s2: string = widget.inlineLeaf;
+                                        ^^^^^^^^^^
+
+References:
+   target.d.ts:15:30
+   15| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:16:34
+
+Cannot get `widget.cyc` because property `cyc` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:16:34
+   16| export const s3: string = widget.cyc.a.val;
+                                        ^^^
+
+References:
+   target.d.ts:15:30
+   15| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:34
+
+Cannot get `widget.dtsTag` because property `dtsTag` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:17:34
+   17| export const s4: string = widget.dtsTag;
+                                        ^^^^^^
+
+References:
+   target.d.ts:15:30
+   15| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:18:34
+
+Cannot get `widget.customEvent` because property `customEvent` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:18:34
+   18| export const ev: number = widget.customEvent.customProp;
+                                        ^^^^^^^^^^^
+
+References:
+   target.d.ts:15:30
+   15| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:19:34
+
+Cannot call `widget.unannotatedMethod` because property `unannotatedMethod` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:19:34
+   19| export const um: number = widget.unannotatedMethod();
+                                        ^^^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:15:30
+   15| export declare const widget: Widget;
+                                    ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:20:42
+
+Cannot get `getLibThing().mid` because property `mid` (did you mean `id`?) is missing in `LibThing` [1]. [prop-missing]
+
+   consumer.ts:20:42
+   20| export const lib: string = getLibThing().mid.leaf;
+                                                ^^^
+
+References:
+   lib/libmod.js:7:42
+    7|   declare export function getLibThing(): LibThing;
+                                                ^^^^^^^^ [1]
+
+
+
+Found 7 errors
