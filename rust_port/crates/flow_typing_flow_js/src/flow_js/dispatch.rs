@@ -3462,6 +3462,467 @@ fn react_kit_concrete<'cx>(
     }
 }
 
+/// Adds to `ctor.tout` the instance that the construction `ctor` gives for each possible type of
+/// the class `class_`. `trace` is that of the flow this runs in, if any.
+pub(super) fn construct<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    class_: &Type,
+    ctor: &Construct<Cx>,
+) -> Result<(), FlowJsException> {
+    // At the top level, the recursion limit is reported as a top-level flow reports it.
+    let Some(trace) = trace else {
+        return match construct(cx, env, Some(DepthTrace::dummy_trace()), class_, ctor) {
+            Err(FlowJsException::LimitExceeded) => {
+                let reason = reason_of_t(class_);
+                let use_op_reason = flow_js_utils::primary_reason_of_use_op(&ctor.use_op)
+                    .unwrap_or_else(|| reason.dupe());
+                let loc = pick_recursion_limit_loc(cx, reason, &use_op_reason);
+                add_recursion_limit_error(cx, env, loc, Some(ctor.use_op.dupe()))
+            }
+            result => result,
+        };
+    };
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForConstructor(ctor.use_op.dupe()),
+        cx,
+        env,
+        trace,
+        &ctor.reason,
+        class_,
+        |cx, Reached { t: l, env, trace }| construct_concrete(cx, &env, trace, &l, ctor),
+    )
+}
+
+/// Adds to `ctor.tout` the instance that the construction `ctor` gives for `l`, which the
+/// concretization of its class reached, under the env where it was reached. A polymorphic class
+/// is instantiated for the construction and constructed again, an intersection is constructed
+/// with the first of its members that it works with, and the members of a union of literals of
+/// one kind are taken alike.
+fn construct_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    ctor: &Construct<Cx>,
+) -> Result<(), FlowJsException> {
+    match l.deref() {
+        // A type known only through a bound with a construct signature keeps its identity, with
+        // the instance of its bound.
+        _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l)
+            && helpers::construction_narrows_bound(&bound, &bounded_id) =>
+        {
+            helpers::narrow_bound(
+                cx,
+                env,
+                trace,
+                reason,
+                &bound,
+                &bounded_id,
+                &|| {
+                    helpers::NARROWING_KEY_COLLECTOR.with(|collector| {
+                        Narrowing::Construct(Rc::new(Construct {
+                            tout: collector.dupe(),
+                            ..ctor.clone()
+                        }))
+                    })
+                },
+                &|cx, bound_env, narrowed| {
+                    let repos_bound =
+                        helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
+                    construct(
+                        cx,
+                        bound_env,
+                        Some(trace),
+                        &repos_bound,
+                        &Construct {
+                            tout: narrowed.dupe(),
+                            ..ctor.clone()
+                        },
+                    )
+                },
+                Cont::Collect(ctor.tout.dupe()),
+            )
+        }
+        #[rustfmt::skip]
+        DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
+            tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
+        })))) => {
+            let lparts = (
+                reason_tapp.dupe(),
+                tparams_loc.dupe(),
+                Vec1::try_from_vec(ids.to_vec()).unwrap(),
+                t.dupe(),
+            );
+            let uparts = (
+                ctor.use_op.dupe(),
+                ctor.reason.dupe(),
+                ctor.targs.dupe(),
+                ctor.return_hint.clone(),
+            );
+            let l_clone = l.dupe();
+            let tparams_loc_c = tparams_loc.dupe();
+            let ids_c = ids.dupe();
+            let t_c = t.dupe();
+            let strictness_kind_c = *strictness_kind;
+            let use_op_c = ctor.use_op.dupe();
+            let reason_op_c = ctor.reason.dupe();
+            let targs_c = ctor.targs.dupe();
+            let args_c = ctor.args.dupe();
+            let check = move || {
+                flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck::of_ctor(
+                    l_clone.dupe(),
+                    (
+                        tparams_loc_c.dupe(),
+                        Vec1::try_from_vec(ids_c.to_vec()).unwrap(),
+                        t_c.dupe(),
+                        strictness_kind_c,
+                    ),
+                    use_op_c.dupe(),
+                    reason_op_c.dupe(),
+                    targs_c.dupe(),
+                    args_c.dupe(),
+                )
+            };
+            let (t_, targs) =
+                instantiate_poly_call_or_new_with_soln(cx, env, trace, lparts, uparts, &check)?;
+            construct(
+                cx,
+                env,
+                Some(trace),
+                &t_,
+                &Construct {
+                    targs: None,
+                    specialized_ctor: ctor.specialized_ctor.as_ref().map(|c| SpecializedCallee {
+                        instantiation: Some(CalleeInstantiation {
+                            poly: l.dupe(),
+                            targs: targs.into(),
+                        }),
+                        ..c.clone()
+                    }),
+                    ..ctor.clone()
+                },
+            )
+        }
+        DefT(reason, deref!(ClassT(this))) => {
+            let use_op = &ctor.use_op;
+            let reason_op = &ctor.reason;
+            let targs = &ctor.targs;
+            let args = &ctor.args;
+            let t = &ctor.tout;
+            let return_hint = &ctor.return_hint;
+            let specialized_ctor = &ctor.specialized_ctor;
+            let reason_o = reason.dupe().replace_desc(None);
+            let annot_loc = reason_op.loc().dupe();
+            // Reject [new C(...)] where [C] is an abstract class. We do not
+            // short-circuit — let the constructor call proceed so downstream
+            // typing still produces sensible results.
+            let concretize =
+                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
+                };
+            if flow_js_utils::is_class_abstract(cx, &concretize, this)? {
+                flow_js_utils::add_output_with_env(
+                    cx,env,
+                    ErrorMessage::EAbstractClass(Box::new(
+                        flow_typing_errors::error_message::EAbstractClassData {
+                            kind: flow_typing_errors::intermediate_error_types::AbstractErrorKind::AbstractClassInstantiation,
+                            loc: annot_loc.dupe(),
+                        },
+                    )),
+                )?;
+            }
+            // early error if type args passed to non-polymorphic class
+            if targs.is_some() {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::ECallTypeArity(Box::new(ECallTypeArityData {
+                        call_loc: annot_loc.dupe(),
+                        is_new: true,
+                        callee: CallTypeArityCallee::Type(flow_js_utils::type_reference_for_error(
+                            this,
+                        )),
+                        expected_arity: 0,
+                    })),
+                )?;
+            }
+            // call this.constructor(args)
+            let ret = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_op.dupe(),
+                |cx, tout| {
+                    let funtype = MethodCallType {
+                        meth_generic_this: None,
+                        meth_targs: None,
+                        meth_args_tlist: args.dupe(),
+                        meth_tout: tout.dupe(),
+                        meth_strict_arity: true,
+                    };
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            this,
+                            &UseT::new(MethodT(Box::new(MethodTData {
+                                use_op: use_op.dupe(),
+                                reason: reason_op.dupe(),
+                                prop_reason: reason_o.dupe(),
+                                propref: Box::new(PropRef::Constructor(reason_o.dupe())),
+                                method_action: Box::new(MethodAction::CallM(Box::new(CallMData {
+                                    methodcalltype: funtype,
+                                    return_hint: return_hint.clone(),
+                                    specialized_callee: specialized_ctor.clone(),
+                                }))),
+                            }))),
+                        ),
+                    )?;
+                    Ok::<(), FlowJsException>(())
+                },
+            )?;
+            let annot_r = reason_op.dupe().reposition_and_annotate(annot_loc);
+            // return this
+            for ret_t in helpers::possible_concrete_types_for_constructor_return(
+                cx,
+                env,
+                Some(trace),
+                reason_op,
+                &ret,
+            )? {
+                if let AnyT(_, _) | PlaceholderT(_) = ret_t.deref() {
+                    t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));
+                } else {
+                    let ret_or_this = if flow_js_utils::object_like(&ret_t) {
+                        &ret_t
+                    } else {
+                        this
+                    };
+                    t.add(helpers::reposition_reason(
+                        cx,
+                        env,
+                        Some(trace),
+                        &annot_r,
+                        false,
+                        ret_or_this,
+                    )?);
+                }
+            }
+            Ok(())
+        }
+        AnyT(_, _) | PlaceholderT(_) => {
+            let any_op = flow_js_utils::untyped_any_result(l, ctor.reason.dupe());
+            // An untyped receiver can't do anything with type args
+            call_args_iter(
+                |arg_t| {
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (arg_t, &UseT::new(UseT(ctor.use_op.dupe(), any_op.dupe()))),
+                    )?;
+                    Ok::<(), FlowJsException>(())
+                },
+                &ctor.args,
+            )?;
+            ctor.tout.add(any_op);
+            Ok(())
+        }
+        // Interfaces with a construct signature can be constructed. The
+        // sig is the [inst_construct_t] slot plus anything inherited via
+        // [extends]; [collect_construct_ts] collects both in
+        // derived-first order.
+        DefT(reason, deref!(InstanceT(_))) => {
+            let use_op = &ctor.use_op;
+            let reason_op = &ctor.reason;
+            let targs = &ctor.targs;
+            let args = &ctor.args;
+            let t = &ctor.tout;
+            let return_hint = &ctor.return_hint;
+            let specialized_ctor = &ctor.specialized_ctor;
+            let concretize =
+                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
+                };
+            if flow_js_utils::is_class_abstract(cx, &concretize, l)? {
+                flow_js_utils::add_output_with_env(
+                    cx,env,
+                    ErrorMessage::EAbstractClass(Box::new(
+                        flow_typing_errors::error_message::EAbstractClassData {
+                            kind: flow_typing_errors::intermediate_error_types::AbstractErrorKind::AbstractClassInstantiation,
+                            loc: reason_op.loc().dupe(),
+                        },
+                    )),
+                )?;
+            }
+            match flow_js_utils::combine_construct_ts(flow_js_utils::collect_construct_ts(
+                &concretize,
+                cx,
+                l,
+            )?) {
+                Some(construct_t) => {
+                    let construct_t = helpers::reposition(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason.loc().dupe(),
+                        None,
+                        None,
+                        construct_t,
+                    )?;
+                    let calltype = flow_typing_type::type_::mk_functioncalltype(
+                        reason_op.dupe(),
+                        targs.clone(),
+                        args.dupe(),
+                        true,
+                        t.dupe(),
+                    );
+                    let calltype = flow_typing_type::type_::FuncallType {
+                        call_specialized_callee: specialized_ctor.clone(),
+                        ..calltype
+                    };
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            &construct_t,
+                            &UseT::new(CallT(Box::new(CallTData {
+                                use_op: use_op.dupe(),
+                                reason: reason_op.dupe(),
+                                call_action: Box::new(CallAction::Funcalltype(Box::new(calltype))),
+                                return_hint: return_hint.clone(),
+                            }))),
+                        ),
+                    )
+                }
+                None => {
+                    let callee_loc = call_callee_loc(use_op, reason_op.loc()).dupe();
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        flow_js_utils::invalid_constructor_error(callee_loc, l),
+                    )?;
+                    t.add(any_t::error(reason_op.dupe()));
+                    Ok(())
+                }
+            }
+        }
+        // Each member of an intersection is constructed in turn, until one is constructed without
+        // errors. Where none is, the instance is `any`.
+        IntersectionT(r, rep) => {
+            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(ctor.use_op.dupe())));
+            let cases = rep
+                .members_iter()
+                .map(|member| {
+                    let spec_use_op = spec_use_op.dupe();
+                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        let member_tout = type_collector::TypeCollector::create();
+                        construct(
+                            cx,
+                            env,
+                            Some(trace),
+                            member,
+                            &Construct {
+                                use_op: spec_use_op,
+                                tout: member_tout.dupe(),
+                                ..ctor.clone()
+                            },
+                        )?;
+                        (member_tout.collect_to_vec().into_iter()).for_each(|t| ctor.tout.add(t));
+                        Ok(())
+                    }) as _
+                })
+                .collect();
+            let any = any_t::at(AnySource::AnyError(None), r.loc().dupe());
+            speculation_kit::try_custom(
+                cx,
+                env,
+                Some(ctor.use_op.dupe()),
+                None,
+                Some(Box::new(move |_, _| {
+                    ctor.tout.add(any);
+                    Ok(())
+                })),
+                ctor.reason.loc().dupe(),
+                cases,
+            )
+        }
+        // Of a union of literals that would all fail alike, a single member is tried first, and if
+        // it fails only its error is reported.
+        UnionT(_, rep) => {
+            let representative = rep
+                .members_iter()
+                .next()
+                .expect("should have members: a union has at least two");
+            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(ctor.use_op.dupe())));
+            match speculation_kit::try_singleton_custom_throw_on_failure(
+                cx,
+                env,
+                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                    construct(
+                        cx,
+                        env,
+                        Some(trace),
+                        representative,
+                        &Construct {
+                            use_op: spec_use_op,
+                            ..ctor.clone()
+                        },
+                    )
+                }),
+            ) {
+                Err(FlowJsException::SpeculationSingletonError) => {
+                    let use_op = flow_js_utils::union_representative_use_op(
+                        cx,
+                        l,
+                        representative,
+                        ctor.use_op.dupe(),
+                    );
+                    construct(
+                        cx,
+                        env,
+                        Some(trace),
+                        representative,
+                        &Construct {
+                            use_op,
+                            ..ctor.clone()
+                        },
+                    )
+                }
+                Ok(()) => rep
+                    .members_iter()
+                    .try_for_each(|member| construct(cx, env, Some(trace), member, ctor)),
+                Err(e) => Err(e),
+            }
+        }
+        // Only classes (and `any`) can be constructed.
+        _ => {
+            let callee_loc = call_callee_loc(&ctor.use_op, ctor.reason.loc()).dupe();
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::invalid_constructor_error(callee_loc, l),
+            )?;
+            ctor.tout.add(any_t::error(ctor.reason.dupe()));
+            Ok(())
+        }
+    }
+}
+
 /// NOTE: Do not call this function directly. Instead, call the wrapper
 /// functions `rec_flow`, `join_flow`, or `flow_opt` (described below) inside
 /// this module, and the function `flow` outside this module.
@@ -4161,10 +4622,10 @@ fn __flow_impl<'cx>(
         }
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
         // private member access, an index signature key, a conversion to a string, a React tool, a
-        // seal of a generic, a repositioning or the check type of a conditional type leaves a union
-        // to the rules for unions below: an optional slot is split unless its values are
-        // repositioned, the key sets and evaluations in a union are resolved first, and the rest of
-        // the union is taken as each of these does.
+        // seal of a generic, a repositioning, the check type of a conditional type or the class of
+        // a construction leaves a union to the rules for unions below: an optional slot is split
+        // unless its values are repositioned, the key sets and evaluations in a union are resolved
+        // first, and the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -4182,6 +4643,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForReposLower
                     | ConcretizationKind::ConcretizeForConditional { .. }
+                    | ConcretizationKind::ConcretizeForConstructor(_)
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -5537,10 +5999,10 @@ fn __flow_impl<'cx>(
                 cx, env, trace, l, r, rep, data, nested,
             )?);
         }
-        // An index signature key, a conversion to a string, a React tool and the object of an
-        // element access or of a private member access take the members of a union of literals of
-        // one kind alike, so that a failure is reported once for the union, and go through the
-        // members of any other union.
+        // An index signature key, a conversion to a string, a React tool, the object of an element
+        // access or of a private member access and the class of a construction take the members of
+        // a union of literals of one kind alike, so that a failure is reported once for the union,
+        // and go through the members of any other union.
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -5564,7 +6026,8 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                        | ConcretizationKind::ConcretizeForConstructor(_),
                     collector,
                     ..
                 }),
@@ -5584,7 +6047,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForCallElem
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                        | ConcretizationKind::ConcretizeForConstructor(_),
                     ..
                 }),
             ),
@@ -5901,7 +6365,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                        | ConcretizationKind::ConcretizeForConditional { .. },
+                        | ConcretizationKind::ConcretizeForConditional { .. }
+                        | ConcretizationKind::ConcretizeForConstructor(_),
                     collector,
                     ..
                 }),
@@ -6916,67 +7381,18 @@ fn __flow_impl<'cx>(
             })));
             rec_flow(cx, env, trace, (&t_, &new_u))?;
         }
-        #[rustfmt::skip]
+        // A construction instantiates a polymorphic class itself (see `construct`).
         (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
-                tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
-            })))),
-            ConstructorT(deref!(ctor_data)),
-        ) => {
-            let lparts = (
-                reason_tapp.dupe(),
-                tparams_loc.dupe(),
-                Vec1::try_from_vec(ids.to_vec()).unwrap(),
-                t.dupe(),
-            );
-            let uparts = (
-                ctor_data.use_op.dupe(),
-                ctor_data.reason.dupe(),
-                ctor_data.targs.dupe(),
-                ctor_data.return_hint.clone(),
-            );
-            let l_clone = l.dupe();
-            let tparams_loc_c = tparams_loc.dupe();
-            let ids_c = ids.dupe();
-            let t_c = t.dupe();
-            let strictness_kind_c = *strictness_kind;
-            let use_op_c = ctor_data.use_op.dupe();
-            let reason_op_c = ctor_data.reason.dupe();
-            let targs_c = ctor_data.targs.dupe();
-            let args_c = ctor_data.args.dupe();
-            let check = move || {
-                flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck::of_ctor(
-                    l_clone.dupe(),
-                    (
-                        tparams_loc_c.dupe(),
-                        Vec1::try_from_vec(ids_c.to_vec()).unwrap(),
-                        t_c.dupe(),
-                        strictness_kind_c,
-                    ),
-                    use_op_c.dupe(),
-                    reason_op_c.dupe(),
-                    targs_c.dupe(),
-                    args_c.dupe(),
-                )
-            };
-            let (t_, targs) =
-                instantiate_poly_call_or_new_with_soln(cx, env, trace, lparts, uparts, &check)?;
-            let new_u = UseT::new(ConstructorT(Box::new(ConstructorTData {
-                use_op: ctor_data.use_op.dupe(),
-                reason: ctor_data.reason.dupe(),
-                targs: None,
-                args: ctor_data.args.dupe(),
-                tout: ctor_data.tout.dupe(),
-                return_hint: ctor_data.return_hint.clone(),
-                specialized_ctor: ctor_data.specialized_ctor.as_ref().map(|c| SpecializedCallee {
-                    instantiation: Some(CalleeInstantiation {
-                        poly: l.dupe(),
-                        targs: targs.into(),
-                    }),
-                    ..c.clone()
+            DefT(_, deref!(PolyT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForConstructor(_),
+                    collector,
+                    ..
                 }),
-            })));
-            rec_flow(cx, env, trace, (&t_, &new_u))?;
+            ),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // A callable object whose call is polymorphic is a polymorphic component, which the react
         // kit instantiates.
@@ -7550,231 +7966,17 @@ fn __flow_impl<'cx>(
         // *********************************************************
         // * class types derive instance types (with constructors) *
         // *********************************************************
-        (DefT(reason, deref!(ClassT(this))), ConstructorT(deref!(ctor_data))) => {
-            let use_op = &ctor_data.use_op;
-            let reason_op = &ctor_data.reason;
-            let targs = &ctor_data.targs;
-            let args = &ctor_data.args;
-            let t = &ctor_data.tout;
-            let return_hint = &ctor_data.return_hint;
-            let specialized_ctor = &ctor_data.specialized_ctor;
-            let reason_o = reason.dupe().replace_desc(None);
-            let annot_loc = reason_op.loc().dupe();
-            // Reject [new C(...)] where [C] is an abstract class. We do not
-            // short-circuit — let the constructor call proceed so downstream
-            // typing still produces sensible results.
-            let concretize =
-                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason_of_t(t),
-                        t,
-                    )
-                };
-            if flow_js_utils::is_class_abstract(cx, &concretize, this)? {
-                flow_js_utils::add_output_with_env(
-                    cx,env,
-                    ErrorMessage::EAbstractClass(Box::new(
-                        flow_typing_errors::error_message::EAbstractClassData {
-                            kind: flow_typing_errors::intermediate_error_types::AbstractErrorKind::AbstractClassInstantiation,
-                            loc: annot_loc.dupe(),
-                        },
-                    )),
-                )?;
-            }
-            // early error if type args passed to non-polymorphic class
-            if targs.is_some() {
-                flow_js_utils::add_output_with_env(
-                    cx,
-                    env,
-                    ErrorMessage::ECallTypeArity(Box::new(ECallTypeArityData {
-                        call_loc: annot_loc.dupe(),
-                        is_new: true,
-                        callee: CallTypeArityCallee::Type(flow_js_utils::type_reference_for_error(
-                            this,
-                        )),
-                        expected_arity: 0,
-                    })),
-                )?;
-            }
-            // call this.constructor(args)
-            let ret = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                reason_op.dupe(),
-                |cx, tout| {
-                    let funtype = MethodCallType {
-                        meth_generic_this: None,
-                        meth_targs: None,
-                        meth_args_tlist: args.dupe(),
-                        meth_tout: tout.dupe(),
-                        meth_strict_arity: true,
-                    };
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            this,
-                            &UseT::new(MethodT(Box::new(MethodTData {
-                                use_op: use_op.dupe(),
-                                reason: reason_op.dupe(),
-                                prop_reason: reason_o.dupe(),
-                                propref: Box::new(PropRef::Constructor(reason_o.dupe())),
-                                method_action: Box::new(MethodAction::CallM(Box::new(CallMData {
-                                    methodcalltype: funtype,
-                                    return_hint: return_hint.clone(),
-                                    specialized_callee: specialized_ctor.clone(),
-                                }))),
-                            }))),
-                        ),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            let annot_r = reason_op.dupe().reposition_and_annotate(annot_loc);
-            // return this
-            for ret_t in helpers::possible_concrete_types_for_constructor_return(
-                cx,
-                env,
-                Some(trace),
-                reason_op,
-                &ret,
-            )? {
-                if let AnyT(_, _) | PlaceholderT(_) = ret_t.deref() {
-                    t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));
-                } else {
-                    let ret_or_this = if flow_js_utils::object_like(&ret_t) {
-                        &ret_t
-                    } else {
-                        this
-                    };
-                    t.add(helpers::reposition_reason(
-                        cx,
-                        env,
-                        Some(trace),
-                        &annot_r,
-                        false,
-                        ret_or_this,
-                    )?);
-                }
-            }
-        }
-        (AnyT(_, _) | PlaceholderT(_), ConstructorT(deref!(ctor_data))) => {
-            let any_op = flow_js_utils::untyped_any_result(l, ctor_data.reason.dupe());
-            // An untyped receiver can't do anything with type args
-            call_args_iter(
-                |arg_t| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            arg_t,
-                            &UseT::new(UseT(ctor_data.use_op.dupe(), any_op.dupe())),
-                        ),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-                &ctor_data.args,
-            )?;
-            ctor_data.tout.add(any_op);
-        }
-        // Interfaces with a construct signature can be constructed. The
-        // sig is the [inst_construct_t] slot plus anything inherited via
-        // [extends]; [collect_construct_ts] collects both in
-        // derived-first order.
-        (DefT(reason, deref!(InstanceT(_))), ConstructorT(deref!(ctor_data))) => {
-            let use_op = &ctor_data.use_op;
-            let reason_op = &ctor_data.reason;
-            let targs = &ctor_data.targs;
-            let args = &ctor_data.args;
-            let t = &ctor_data.tout;
-            let return_hint = &ctor_data.return_hint;
-            let specialized_ctor = &ctor_data.specialized_ctor;
-            let concretize =
-                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason_of_t(t),
-                        t,
-                    )
-                };
-            if flow_js_utils::is_class_abstract(cx, &concretize, l)? {
-                flow_js_utils::add_output_with_env(
-                    cx,env,
-                    ErrorMessage::EAbstractClass(Box::new(
-                        flow_typing_errors::error_message::EAbstractClassData {
-                            kind: flow_typing_errors::intermediate_error_types::AbstractErrorKind::AbstractClassInstantiation,
-                            loc: reason_op.loc().dupe(),
-                        },
-                    )),
-                )?;
-            }
-            match flow_js_utils::combine_construct_ts(flow_js_utils::collect_construct_ts(
-                &concretize,
-                cx,
-                l,
-            )?) {
-                Some(construct_t) => {
-                    let construct_t = helpers::reposition(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason.loc().dupe(),
-                        None,
-                        None,
-                        construct_t,
-                    )?;
-                    let calltype = flow_typing_type::type_::mk_functioncalltype(
-                        reason_op.dupe(),
-                        targs.clone(),
-                        args.dupe(),
-                        true,
-                        t.dupe(),
-                    );
-                    let calltype = flow_typing_type::type_::FuncallType {
-                        call_specialized_callee: specialized_ctor.clone(),
-                        ..calltype
-                    };
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &construct_t,
-                            &UseT::new(CallT(Box::new(CallTData {
-                                use_op: use_op.dupe(),
-                                reason: reason_op.dupe(),
-                                call_action: Box::new(CallAction::Funcalltype(Box::new(calltype))),
-                                return_hint: return_hint.clone(),
-                            }))),
-                        ),
-                    )?;
-                }
-                None => {
-                    let callee_loc = call_callee_loc(use_op, reason_op.loc()).dupe();
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        flow_js_utils::invalid_constructor_error(callee_loc, l),
-                    )?;
-                    t.add(any_t::error(reason_op.dupe()));
-                }
-            }
-        }
-        // Only classes (and `any`) can be constructed.
-        (_, ConstructorT(deref!(ctor_data))) => {
-            let callee_loc = call_callee_loc(&ctor_data.use_op, ctor_data.reason.loc()).dupe();
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                flow_js_utils::invalid_constructor_error(callee_loc, l),
-            )?;
-            ctor_data.tout.add(any_t::error(ctor_data.reason.dupe()));
+        (
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForConstructor(_),
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // Since we don't know the signature of a method on AnyT, assume every
         // parameter is an AnyT.

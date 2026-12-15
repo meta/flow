@@ -37,7 +37,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         )
         | UseTInner::ConcretizeTypeAppsT(..) => true,
         UseTInner::CallT(..)
-        | UseTInner::ConstructorT(..)
         | UseTInner::GetPropT(..)
         | UseTInner::ConcretizeT(..)
         | UseTInner::LookupT(..)

@@ -285,5 +285,20 @@ definition. To get the type of a non-class value, use `typeof`. [value-as-type]
                         ^
 
 
+Error ------------------------------------------------------------------------------------------------ union_dag.js:35:5
 
-Found 17 errors
+Cannot use `new` on `1` [1]. Only classes and interfaces with a construct signature can be constructed.
+[invalid-constructor]
+
+   union_dag.js:35:5
+   35| new u(); // error
+           ^
+
+References:
+   union_dag.js:33:18
+   33| declare const u: U30;
+                        ^^^ [1]
+
+
+
+Found 18 errors

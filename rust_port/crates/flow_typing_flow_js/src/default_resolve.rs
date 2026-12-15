@@ -223,10 +223,6 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::ReposUseT(..) => Ok(()),
-        UseTInner::ConstructorT(data) => {
-            data.tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => match mode.upper() {
             Some(Cont::Upper(upper)) => flow(cx, &any, upper),
             Some(Cont::Collect(collector)) => {

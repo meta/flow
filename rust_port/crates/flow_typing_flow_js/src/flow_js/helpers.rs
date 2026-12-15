@@ -111,7 +111,7 @@ thread_local! {
 thread_local! {
     /// The collector that the uses in the keys of the narrowing cache write into. A key stands for
     /// the use, not for where its result goes, so every key shares it and nothing reads it.
-    static NARROWING_KEY_COLLECTOR: type_collector::TypeCollector =
+    pub(super) static NARROWING_KEY_COLLECTOR: type_collector::TypeCollector =
         type_collector::TypeCollector::create();
 }
 
@@ -627,6 +627,18 @@ fn leaves_bounded(bound: &Type, bounded_id: &BoundedId) -> bool {
 pub(super) fn is_narrowed_bounded(cx: &Context<'_>, t: &Type) -> bool {
     flow_js_utils::as_bounded(cx, t)
         .is_some_and(|(_, bound, bounded_id)| !leaves_bounded(&bound, &bounded_id))
+}
+
+/// Whether the type with the bound `bound` and the identity `bounded_id`, a possible type of the
+/// class of a construction, comes with its bound constructed: a class or an instance bound, which
+/// `handle_bounded` would not leave as it is.
+pub(super) fn construction_narrows_bound(bound: &Type, bounded_id: &BoundedId) -> bool {
+    !leaves_bounded(bound, bounded_id)
+        && matches!(
+            bound.deref(),
+            TypeInner::DefT(_, def_t)
+                if matches!(&**def_t, DefTInner::ClassT(_) | DefTInner::InstanceT(_))
+        )
 }
 
 /// Gives each possible type of `t` the identity `bounded_id`, as the bound of a type with that
@@ -1309,38 +1321,17 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, None)
             }
         }
-        UseTInner::ConstructorT(data) => {
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForConstructor(_),
+                collector,
+                ..
+            }),
+        ) => {
             if is_concrete(bound) {
-                let has_construct_sig = match bound.deref() {
-                    TypeInner::DefT(_, def_t)
-                        if matches!(&**def_t, DefTInner::ClassT(_) | DefTInner::InstanceT(_)) =>
-                    {
-                        true
-                    }
-                    _ => false,
-                };
-                if has_construct_sig {
-                    let ctor_use_op = data.use_op.dupe();
-                    let reason_op = data.reason.dupe();
-                    let targs = data.targs.clone();
-                    let args = data.args.clone();
-                    let return_hint = data.return_hint.clone();
-                    let specialized_ctor = data.specialized_ctor.clone();
-                    narrow_generic(
-                        cx,
-                        &|tout_prime, _| -> UseT<Cx> {
-                            UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
-                                use_op: ctor_use_op.dupe(),
-                                reason: reason_op.dupe(),
-                                targs: targs.clone(),
-                                args: args.clone(),
-                                tout: tout_prime,
-                                return_hint: return_hint.clone(),
-                                specialized_ctor: specialized_ctor.clone(),
-                            })))
-                        },
-                        Cont::Collect(data.tout.dupe()),
-                    )?;
+                // `construct` narrows the bound itself, where it runs.
+                if construction_narrows_bound(bound, bounded_id) {
+                    env.add_reached_type(collector, l.dupe(), trace);
                     Ok(true)
                 } else {
                     Ok(false)
@@ -1656,11 +1647,11 @@ pub(super) fn handle_placeholder<'cx>(
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
-        | UseTInner::ConstructorT(..)
             | UseTInner::ConcretizeT(deref!(ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForOperatorsChecking
                     | ConcretizationKind::ConcretizeForReactKit
+                    | ConcretizationKind::ConcretizeForConstructor(_)
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
                     | ConcretizationKind::ConcretizeForOptionalChain
                     | ConcretizationKind::ConcretizeForStatics

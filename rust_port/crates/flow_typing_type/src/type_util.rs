@@ -41,7 +41,6 @@ use crate::type_::ConcretizationKind;
 use crate::type_::ConcretizeTData;
 use crate::type_::ConformToCommonInterfaceData;
 use crate::type_::ConstrainedAssignmentData;
-use crate::type_::ConstructorTData;
 use crate::type_::Destructor;
 use crate::type_::EvalMappedTypeData;
 use crate::type_::FunCallData;
@@ -504,25 +503,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::ConstructorT(data) => {
-            let reason = data.reason.dupe();
-            let targs = data.targs.clone();
-            let args = data.args.clone();
-            let tout = data.tout.clone();
-            let return_hint = data.return_hint.clone();
-            let specialized_ctor = data.specialized_ctor.clone();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
-                    use_op,
-                    reason: reason.dupe(),
-                    targs: targs.clone(),
-                    args: args.clone(),
-                    tout: tout.clone(),
-                    return_hint: return_hint.clone(),
-                    specialized_ctor: specialized_ctor.clone(),
-                })))
-            })
-        }
         UseTInner::SpecializeT(data) => {
             let r1 = data.reason.dupe();
             let r2 = data.reason2.dupe();
@@ -738,6 +718,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                         use_op,
                         distributive,
                     },
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForConstructor(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForConstructor(use_op),
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

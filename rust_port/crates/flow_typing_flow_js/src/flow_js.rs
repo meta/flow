@@ -76,7 +76,7 @@ use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::ClassBinding;
 use flow_typing_type::type_::ConcretizationKind;
-use flow_typing_type::type_::ConstructorTData;
+use flow_typing_type::type_::Construct;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
@@ -986,6 +986,16 @@ impl FlowJs {
         tout: &type_collector::TypeCollector,
     ) -> Result<(), FlowJsException> {
         helpers::obj_rest(cx, env, trace, reason_op, t, rest, tout)
+    }
+
+    pub fn construct_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        class_: &Type,
+        ctor: &Construct<Cx>,
+    ) -> Result<(), FlowJsException> {
+        dispatch::construct(cx, env, trace, class_, ctor)
     }
 
     pub(super) fn multiflow_subtype_with_env<'cx>(

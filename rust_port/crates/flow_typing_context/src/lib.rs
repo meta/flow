@@ -732,14 +732,15 @@ pub type PostInferenceValidationCallback =
 #[derive(Debug, Clone, Copy, Dupe)]
 pub enum Cx {}
 
-/// What narrows the bound of a bounded type, for the narrowing cache: a use, with its output
-/// replaced by a placeholder, a filter of nullish values at a reason, making it deep read-only or
-/// hook-like at a reason, the keys an index signature key adds to a key set at a reason, or the rest of an object at a reason, or the
-/// conversion to a string at a reason. Also what the upper bound of a stuck evaluation flows into
-/// (`flow_upper_bound_unless_cycle`).
+/// What narrows the bound of a bounded type, for the narrowing cache: a use or a construction,
+/// with its output replaced by a placeholder, a filter of nullish values at a reason, making it
+/// deep read-only or hook-like at a reason, the keys an index signature key adds to a key set at a
+/// reason, the rest of an object at a reason, or the conversion to a string at a reason. Also what
+/// the upper bound of a stuck evaluation flows into (`flow_upper_bound_unless_cycle`).
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Narrowing {
     Use(type_::UseT<Cx>),
+    Construct(Rc<type_::Construct<Cx>>),
     NullishFilter(Reason, type_::NullishFilter),
     DeepReadOnly(Reason, type_::ReactDro),
     Hooklike(Reason),

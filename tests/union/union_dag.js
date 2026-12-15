@@ -32,3 +32,4 @@ type U29 = U28 | U28;
 type U30 = U29 | U29;
 declare const u: U30;
 u + 1; // ok
+new u(); // error

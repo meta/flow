@@ -98,7 +98,6 @@ pub mod flow_constraint {
                 _,
                 UseTInner::CallT(..)
                 | UseTInner::MethodT(..)
-                | UseTInner::ConstructorT(..)
                 | UseTInner::LookupT(..)
                 | UseTInner::GetPropT(..)
                 | UseTInner::SpecializeT(..)

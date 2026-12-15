@@ -52,7 +52,7 @@ use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::ChainMData;
 use flow_typing_type::type_::ComponentKind;
-use flow_typing_type::type_::ConstructorTData;
+use flow_typing_type::type_::Construct;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -896,7 +896,7 @@ fn check_instantiation<'cx>(
 
     let has_output = !matches!(op, Operation::SubtypeLowerPoly(_));
     let collector = TypeCollector::create();
-    let (lower_t, use_t) = match op {
+    match op {
         Operation::Call(calltype) => {
             let targs = merge_targs(cx, calltype.call_targs.as_deref())?;
             let call_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
@@ -913,13 +913,13 @@ fn check_instantiation<'cx>(
                 }))),
                 return_hint: hint_unavailable(),
             })));
-            (check.lhs.dupe(), call_t)
+            FlowJs::flow_with_env(cx, env, &check.lhs, &call_t)?;
         }
         Operation::SubtypeLowerPoly(u) => {
             let targs = merge_targs(cx, None)?;
             let lower_t = instance(cx, &targs)?;
             let use_t = UseT::new(UseTInner::UseT(use_op.dupe(), u.dupe()));
-            (lower_t, use_t)
+            FlowJs::flow_with_env(cx, env, &lower_t, &use_t)?;
         }
         Operation::Method {
             prop_reason,
@@ -956,20 +956,25 @@ fn check_instantiation<'cx>(
                 propref: Box::new(propref.clone()),
                 method_action: Box::new(method_action),
             })));
-            (lower_t, method_t)
+            FlowJs::flow_with_env(cx, env, &lower_t, &method_t)?;
         }
         Operation::Constructor(explicit, call_args) => {
             let targs = merge_targs(cx, explicit.as_deref())?;
-            let constructor_t = UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
-                use_op: use_op.dupe(),
-                reason: reason_op.dupe(),
-                targs: Some(explicit_targs(&targs)),
-                args: call_args.dupe(),
-                tout: collector.dupe(),
-                return_hint: hint_unavailable(),
-                specialized_ctor: None,
-            })));
-            (check.lhs.dupe(), constructor_t)
+            FlowJs::construct_with_env(
+                cx,
+                env,
+                None,
+                &check.lhs,
+                &Construct {
+                    use_op: use_op.dupe(),
+                    reason: reason_op.dupe(),
+                    targs: Some(explicit_targs(&targs)),
+                    args: call_args.dupe(),
+                    tout: collector.dupe(),
+                    return_hint: hint_unavailable(),
+                    specialized_ctor: None,
+                },
+            )?;
         }
         Operation::ReactJSX {
             jsx_props,
@@ -988,14 +993,8 @@ fn check_instantiation<'cx>(
                 specialized_props: None,
             }));
             FlowJs::react_kit_with_env(cx, env, None, use_op, reason_op, &lower, &tool)?;
-            return Ok(Some(tvar_resolver::mk_fully_resolved_of_collector(
-                cx,
-                reason_op.dupe(),
-                &collector,
-            )));
         }
-    };
-    FlowJs::flow_with_env(cx, env, &lower_t, &use_t)?;
+    }
     Ok(has_output
         .then(|| tvar_resolver::mk_fully_resolved_of_collector(cx, reason_op.dupe(), &collector)))
 }

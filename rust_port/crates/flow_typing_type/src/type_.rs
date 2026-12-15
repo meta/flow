@@ -2506,7 +2506,9 @@ impl<CX: ContextFamily> std::fmt::Debug for GetPropTData<CX> {
     }
 }
 
-pub struct ConstructorTData<CX: ContextFamily = ()> {
+/// A construction with `new`: its use and reason, its explicit type arguments and arguments, where
+/// the instance goes (`tout`), the hint for the instance, and the callee it specializes.
+pub struct Construct<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
     pub targs: Option<Rc<[Targ]>>,
@@ -2516,9 +2518,9 @@ pub struct ConstructorTData<CX: ContextFamily = ()> {
     pub specialized_ctor: Option<SpecializedCallee>,
 }
 
-impl<CX: ContextFamily> Clone for ConstructorTData<CX> {
+impl<CX: ContextFamily> Clone for Construct<CX> {
     fn clone(&self) -> Self {
-        ConstructorTData {
+        Construct {
             use_op: self.use_op.clone(),
             reason: self.reason.clone(),
             targs: self.targs.clone(),
@@ -2530,7 +2532,7 @@ impl<CX: ContextFamily> Clone for ConstructorTData<CX> {
     }
 }
 
-impl<CX: ContextFamily> PartialEq for ConstructorTData<CX> {
+impl<CX: ContextFamily> PartialEq for Construct<CX> {
     fn eq(&self, other: &Self) -> bool {
         self.use_op == other.use_op
             && self.reason == other.reason
@@ -2542,9 +2544,9 @@ impl<CX: ContextFamily> PartialEq for ConstructorTData<CX> {
     }
 }
 
-impl<CX: ContextFamily> Eq for ConstructorTData<CX> {}
+impl<CX: ContextFamily> Eq for Construct<CX> {}
 
-impl<CX: ContextFamily> std::hash::Hash for ConstructorTData<CX> {
+impl<CX: ContextFamily> std::hash::Hash for Construct<CX> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.use_op.hash(state);
         self.reason.hash(state);
@@ -2556,13 +2558,13 @@ impl<CX: ContextFamily> std::hash::Hash for ConstructorTData<CX> {
     }
 }
 
-impl<CX: ContextFamily> PartialOrd for ConstructorTData<CX> {
+impl<CX: ContextFamily> PartialOrd for Construct<CX> {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<CX: ContextFamily> Ord for ConstructorTData<CX> {
+impl<CX: ContextFamily> Ord for Construct<CX> {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.use_op
             .cmp(&other.use_op)
@@ -2575,9 +2577,9 @@ impl<CX: ContextFamily> Ord for ConstructorTData<CX> {
     }
 }
 
-impl<CX: ContextFamily> std::fmt::Debug for ConstructorTData<CX> {
+impl<CX: ContextFamily> std::fmt::Debug for Construct<CX> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ConstructorTData")
+        f.debug_struct("Construct")
             .field("use_op", &self.use_op)
             .field("reason", &self.reason)
             .field("targs", &self.targs)
@@ -3271,9 +3273,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Repositioning
     ReposUseT(Box<ReposUseTData>),
 
-    // Operations on runtime types
-    ConstructorT(Box<ConstructorTData<CX>>),
-
     // Operation on polymorphic types
     SpecializeT(Box<SpecializeTData<CX>>),
     ConcretizeTypeAppsT(
@@ -3316,7 +3315,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::TestPropT(a) => UseTInner::TestPropT(a.clone()),
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
-            UseTInner::ConstructorT(a) => UseTInner::ConstructorT(a.clone()),
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 UseTInner::ConcretizeTypeAppsT(a.clone(), b.clone(), c.clone(), *d)
@@ -3343,7 +3341,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1 == a2,
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
-            (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1 == a2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
@@ -3383,7 +3380,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::TestPropT(a) => a.hash(state),
             UseTInner::ReposUseT(a) => a.hash(state),
-            UseTInner::ConstructorT(a) => a.hash(state),
             UseTInner::SpecializeT(a) => a.hash(state),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 a.hash(state);
@@ -3421,7 +3417,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::TestPropT(..) => 11,
                 UseTInner::ReposUseT(..) => 19,
-                UseTInner::ConstructorT(..) => 20,
                 UseTInner::SpecializeT(..) => 25,
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
@@ -3453,7 +3448,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1.cmp(a2),
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
-            (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1.cmp(a2),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
@@ -3495,7 +3489,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::TestPropT(a) => f.debug_tuple("TestPropT").field(a).finish(),
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
-            UseTInner::ConstructorT(a) => f.debug_tuple("ConstructorT").field(a).finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => f
                 .debug_tuple("ConcretizeTypeAppsT")
@@ -6759,6 +6752,11 @@ pub enum ConcretizationKind {
     /// is a type known only through its bound, which the call takes as `this`. The types are
     /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForPrivateMethod(UseOp),
+    /// For the class of a construction (`new`), with the use of the construction. Intersections
+    /// and unions of literals of one kind are kept whole, and so is a type known only through a
+    /// bound with a construct signature, for the construction to narrow its bound. The types are
+    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForConstructor(UseOp),
     /// For the key an index signature adds to a key set, with whether the key set includes
     /// symbols. Intersections are kept whole, with their members concretized where they stand,
     /// and so are unions of literals of one kind, opaque types, template literals and, where
@@ -13336,7 +13334,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
     match use_t.deref() {
         UseTInner::UseT(op, t) => format!("UseT({}, {})", string_of_use_op(op), string_of_ctor(t)),
         UseTInner::CallT(..) => "CallT".to_string(),
-        UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
@@ -13494,6 +13491,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForPrivateMethod(_) => {
                 "ConcretizeT ConcretizeForPrivateMethod".to_string()
+            }
+            ConcretizationKind::ConcretizeForConstructor(_) => {
+                "ConcretizeT ConcretizeForConstructor".to_string()
             }
             ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
                 "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",

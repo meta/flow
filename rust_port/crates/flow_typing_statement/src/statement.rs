@@ -1302,21 +1302,22 @@ fn new_call<'a>(
 ) -> Result<(Type, Type), JobError> {
     let specialized_ctor = cx.new_specialized_callee();
     let t = tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, tout| {
-        flow_js::flow_non_speculating(
+        let return_hint = type_env::get_hint(cx, loc.dupe());
+        flow_js_utils::flow_js_result_to_job_error(FlowJs::construct_with_env(
             cx,
-            (
-                &class_,
-                &UseT::new(UseTInner::ConstructorT(Box::new(ConstructorTData {
-                    use_op: use_op.dupe(),
-                    reason: reason.dupe(),
-                    targs: targs.clone().map(|v| v.into()),
-                    args: args.clone().into(),
-                    tout: tout.dupe(),
-                    return_hint: type_env::get_hint(cx, loc.dupe()),
-                    specialized_ctor: Some(specialized_ctor.clone()),
-                }))),
-            ),
-        )
+            &FlowJsEnv::entry(),
+            None,
+            &class_,
+            &Construct {
+                use_op: use_op.dupe(),
+                reason: reason.dupe(),
+                targs: targs.clone().map(|v| v.into()),
+                args: args.clone().into(),
+                tout: tout.dupe(),
+                return_hint,
+                specialized_ctor: Some(specialized_ctor.clone()),
+            },
+        ))
     })?;
     let ctor_t = flow_js_utils::callee_recorder::type_for_tast_opt(reason, &specialized_ctor)
         .unwrap_or_else(|| class_.dupe());
