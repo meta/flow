@@ -1,94 +1,167 @@
 === 1. Initial check ===
-Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
 
 Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
 
-   20|   const notAmbient = 1; // error: unsupported in an augmentation
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
          ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
 
 Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
 with `number` [2]. [incompatible-type]
 
-   consumer.ts:17:33
-   17| export const badColor: number = thing.color; // error
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
                                        ^^^^^^^^^^^
 
 References:
-   aug.ts:14:12
-   14|     color: Color;
+   aug.ts:36:12
+   36|     color: Color;
                   ^^^^^ [1]
-   consumer.ts:17:24
-   17| export const badColor: number = thing.color; // error
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
                               ^^^^^^ [2]
 
 
 
-Found 2 errors
+Found 3 errors
 
 === 2. Edit a dependency of the augmenting file ===
-Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
 
 Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
 
-   20|   const notAmbient = 1; // error: unsupported in an augmentation
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
          ^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
+Error ------------------------------------------------------------------------------------------------ consumer.ts:16:38
 
 Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
 [incompatible-type]
 
-   consumer.ts:11:38
-   11| export const color: 'red' | 'blue' = thing.color;
+   consumer.ts:16:38
+   16| export const color: 'red' | 'blue' = thing.color;
                                             ^^^^^^^^^^^
 
 References:
-   aug.ts:14:12
-   14|     color: Color;
+   aug.ts:36:12
+   36|     color: Color;
                   ^^^^^ [1]
-   consumer.ts:11:21
-   11| export const color: 'red' | 'blue' = thing.color;
+   consumer.ts:16:21
+   16| export const color: 'red' | 'blue' = thing.color;
                            ^^^^^^^^^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.ts:22:21
 
-Found 2 errors
+Cannot call `make` with object literal bound to `options` because object literal [1] is incompatible with `Options` [2].
+For example, `"red"` [3] is incompatible with `Color` [4]. [incompatible-type]
 
-=== 3. Revert dep.ts ===
-Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
-
-Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
-
-   20|   const notAmbient = 1; // error: unsupported in an augmentation
-         ^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
-
-Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
-with `number` [2]. [incompatible-type]
-
-   consumer.ts:17:33
-   17| export const badColor: number = thing.color; // error
-                                       ^^^^^^^^^^^
+   consumer.ts:22:21
+   22| const widget = make({size: 1, color: 'red'});
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   aug.ts:14:12
-   14|     color: Color;
+   target.d.ts:18:39
+   18| export declare function make(options: Options): Widget;
+                                             ^^^^^^^ [2]
+   consumer.ts:22:38
+   22| const widget = make({size: 1, color: 'red'});
+                                            ^^^^^ [3]
+   aug.ts:22:13
+   22|     color?: Color;
+                   ^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:23:44
+
+Cannot assign `widget.color` to `widgetColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:23:44
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                                  ^^^^^^^^^^^^
+
+References:
+   aug.ts:15:12
+   15|     color: Color;
                   ^^^^^ [1]
-   consumer.ts:17:24
-   17| export const badColor: number = thing.color; // error
-                              ^^^^^^ [2]
+   consumer.ts:23:27
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:29:41
+
+Cannot assign `getThing().widget.color` to `pkgColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:29:41
+   29| export const pkgColor: 'red' | 'blue' = getThing().widget.color;
+                                               ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:15:12
+   15|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:29:24
+   29| export const pkgColor: 'red' | 'blue' = getThing().widget.color;
+                              ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:33:44
+
+Cannot assign `munged.color` to `mungedColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:33:44
+   33| export const mungedColor: 'red' | 'blue' = munged.color;
+                                                  ^^^^^^^^^^^^
+
+References:
+   aug.ts:46:12
+   46|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:33:27
+   33| export const mungedColor: 'red' | 'blue' = munged.color;
+                                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
 
 
 
-Found 2 errors
+Found 7 errors
 
-=== 4. Edit the augmenting file ===
+=== 3. Edit the augmenting file ===
 Error ------------------------------------------------------------------------------------------------- consumer.ts:8:22
 
 Cannot import `extra` because there is no `extra` export in `libmod`. [missing-export]
@@ -97,30 +170,38 @@ Cannot import `extra` because there is no `extra` export in `libmod`. [missing-e
                            ^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
+Error ------------------------------------------------------------------------------------------------- consumer.ts:9:15
+
+Cannot import `extra` because there is no `extra` export in `./target`. [missing-export]
+
+   9| import {make, extra as extraWidget} from './target';
+                    ^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:16:38
 
 Cannot assign `thing.color` to `color` because `string` [1] is incompatible with `"red" | "blue"` [2].
 [incompatible-type]
 
-   consumer.ts:11:38
-   11| export const color: 'red' | 'blue' = thing.color;
+   consumer.ts:16:38
+   16| export const color: 'red' | 'blue' = thing.color;
                                             ^^^^^^^^^^^
 
 References:
    aug.ts:3:12
     3|     color: string;
                   ^^^^^^ [1]
-   consumer.ts:11:21
-   11| export const color: 'red' | 'blue' = thing.color;
+   consumer.ts:16:21
+   16| export const color: 'red' | 'blue' = thing.color;
                            ^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:12:36
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:36
 
 Cannot get `thing.local` because property `local` is missing in `LibThing` [1]. [prop-missing]
 
-   consumer.ts:12:36
-   12| export const flag: boolean = thing.local.flag;
+   consumer.ts:17:36
+   17| export const flag: boolean = thing.local.flag;
                                           ^^^^^
 
 References:
@@ -129,12 +210,12 @@ References:
                                                 ^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:13:37
+Error ------------------------------------------------------------------------------------------------ consumer.ts:18:37
 
 Cannot get `thing.self` because property `self` is missing in `LibThing` [1]. [prop-missing]
 
-   consumer.ts:13:37
-   13| export const selfId: number = thing.self.id;
+   consumer.ts:18:37
+   18| export const selfId: number = thing.self.id;
                                            ^^^^
 
 References:
@@ -143,12 +224,12 @@ References:
                                                 ^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:14:37
+Error ------------------------------------------------------------------------------------------------ consumer.ts:19:37
 
 Cannot get `thing.idCopy` because property `idCopy` is missing in `LibThing` [1]. [prop-missing]
 
-   consumer.ts:14:37
-   14| export const idCopy: number = thing.idCopy;
+   consumer.ts:19:37
+   19| export const idCopy: number = thing.idCopy;
                                            ^^^^^^
 
 References:
@@ -157,12 +238,12 @@ References:
                                                 ^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:15:32
+Error ------------------------------------------------------------------------------------------------ consumer.ts:20:32
 
 Cannot use type `extra` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
 
-   consumer.ts:15:32
-   15| export const extraId: number = extra().id;
+   consumer.ts:20:32
+   20| export const extraId: number = extra().id;
                                       ^^^^^
 
 References:
@@ -171,102 +252,1149 @@ References:
                             ^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+Error ------------------------------------------------------------------------------------------------ consumer.ts:23:44
+
+Cannot assign `widget.color` to `widgetColor` because `string` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:23:44
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                                  ^^^^^^^^^^^^
+
+References:
+   aug.ts:9:12
+    9|     color: string;
+                  ^^^^^^ [1]
+   consumer.ts:23:27
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:24:43
+
+Cannot get `widget.local` because property `local` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:24:43
+   24| export const widgetFlag: boolean = widget.local.flag;
+                                                 ^^^^^
+
+References:
+   target.d.ts:18:49
+   18| export declare function make(options: Options): Widget;
+                                                       ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:25:40
+
+Cannot get `widget.self` because property `self` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:25:40
+   25| export const selfName: string = widget.self.name;
+                                              ^^^^
+
+References:
+   target.d.ts:18:49
+   18| export declare function make(options: Options): Widget;
+                                                       ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:26:43
+
+Cannot get `widget.options` because property `options` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:26:43
+   26| export const optionsSize: number = widget.options.size;
+                                                 ^^^^^^^
+
+References:
+   target.d.ts:18:49
+   18| export declare function make(options: Options): Widget;
+                                                       ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:27:40
+
+Cannot get `widget.nameCopy` because property `nameCopy` is missing in `Widget` [1]. [prop-missing]
+
+   consumer.ts:27:40
+   27| export const nameCopy: string = widget.nameCopy;
+                                              ^^^^^^^^
+
+References:
+   target.d.ts:18:49
+   18| export declare function make(options: Options): Widget;
+                                                       ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:28:34
+
+Cannot use type `extraWidget` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
+
+   consumer.ts:28:34
+   28| export const extraName: string = extraWidget().name;
+                                        ^^^^^^^^^^^
+
+References:
+   consumer.ts:9:24
+    9| import {make, extra as extraWidget} from './target';
+                              ^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:29:52
+
+Cannot get `getThing().widget` because property `widget` is missing in `PkgThing` [1]. [prop-missing]
+
+   consumer.ts:29:52
+   29| export const pkgColor: 'red' | 'blue' = getThing().widget.color;
+                                                          ^^^^^^
+
+References:
+   node_modules/pkg/index.d.ts:5:37
+    5| export declare function getThing(): PkgThing;
+                                           ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:33:51
+
+Cannot get `munged.color` because property `color` is missing in `MungedThing` [1]. [prop-missing]
+
+   consumer.ts:33:51
+   33| export const mungedColor: 'red' | 'blue' = munged.color;
+                                                         ^^^^^
+
+References:
+   consumer.ts:32:23
+   32| declare const munged: MungedThing;
+                             ^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
 
 Cannot assign `thing.color` to `badColor` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   consumer.ts:17:33
-   17| export const badColor: number = thing.color; // error
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
                                        ^^^^^^^^^^^
 
 References:
    aug.ts:3:12
     3|     color: string;
                   ^^^^^^ [1]
-   consumer.ts:17:24
-   17| export const badColor: number = thing.color; // error
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
                               ^^^^^^ [2]
+
+
+
+Found 17 errors
+
+=== 4. Edit the target ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:25:33
+
+Cannot assign `widget.self.name` to `selfName` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:25:33
+   25| export const selfName: string = widget.self.name;
+                                       ^^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:2:9
+    2|   name: number;
+               ^^^^^^ [1]
+   consumer.ts:25:24
+   25| export const selfName: string = widget.self.name;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:27:33
+
+Cannot assign `widget.nameCopy` to `nameCopy` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:27:33
+   27| export const nameCopy: string = widget.nameCopy;
+                                       ^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:2:9
+    2|   name: number;
+               ^^^^^^ [1]
+   consumer.ts:27:24
+   27| export const nameCopy: string = widget.nameCopy;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:28:34
+
+Cannot assign `extraWidget().name` to `extraName` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:28:34
+   28| export const extraName: string = extraWidget().name;
+                                        ^^^^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:2:9
+    2|   name: number;
+               ^^^^^^ [1]
+   consumer.ts:28:25
+   28| export const extraName: string = extraWidget().name;
+                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 6 errors
+
+=== 5. Edit a dependency of the target ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:22:21
+
+Cannot call `make` with object literal bound to `options` because object literal [1] is incompatible with `Options` [2].
+For example, `1` [3] is incompatible with `Size` [4]. [incompatible-type]
+
+   consumer.ts:22:21
+   22| const widget = make({size: 1, color: 'red'});
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   target.d.ts:18:39
+   18| export declare function make(options: Options): Widget;
+                                             ^^^^^^^ [2]
+   consumer.ts:22:28
+   22| const widget = make({size: 1, color: 'red'});
+                                  ^ [3]
+   target.d.ts:15:9
+   15|   size: Size;
+               ^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:26:36
+
+Cannot assign `widget.options.size` to `optionsSize` because `Size` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   consumer.ts:26:36
+   26| export const optionsSize: number = widget.options.size;
+                                          ^^^^^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:15:9
+   15|   size: Size;
+               ^^^^ [1]
+   consumer.ts:26:27
+   26| export const optionsSize: number = widget.options.size;
+                                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 5 errors
+
+=== 6. A new file shadows the target, then goes away ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:25:33
+
+Cannot assign `widget.self.name` to `selfName` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:25:33
+   25| export const selfName: string = widget.self.name;
+                                       ^^^^^^^^^^^^^^^^
+
+References:
+   target.ts:2:9
+    2|   name: boolean;
+               ^^^^^^^ [1]
+   consumer.ts:25:24
+   25| export const selfName: string = widget.self.name;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:27:33
+
+Cannot assign `widget.nameCopy` to `nameCopy` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:27:33
+   27| export const nameCopy: string = widget.nameCopy;
+                                       ^^^^^^^^^^^^^^^
+
+References:
+   target.ts:2:9
+    2|   name: boolean;
+               ^^^^^^^ [1]
+   consumer.ts:27:24
+   27| export const nameCopy: string = widget.nameCopy;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:28:34
+
+Cannot assign `extraWidget().name` to `extraName` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:28:34
+   28| export const extraName: string = extraWidget().name;
+                                        ^^^^^^^^^^^^^^^^^^
+
+References:
+   target.ts:2:9
+    2|   name: boolean;
+               ^^^^^^^ [1]
+   consumer.ts:28:25
+   28| export const extraName: string = extraWidget().name;
+                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 6 errors
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 3 errors
+
+=== 7. A file becomes an augmenting file, then a plain file again ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- other.ts:2:33
+
+Cannot assign `make(...).viaOther` to `viaOther` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   other.ts:2:33
+   2| export const viaOther: string = make({size: 1}).viaOther;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   other.ts:5:15
+   5|     viaOther: number;
+                    ^^^^^^ [1]
+   other.ts:2:24
+   2| export const viaOther: string = make({size: 1}).viaOther;
+                             ^^^^^^ [2]
+
+
+
+Found 4 errors
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 3 errors
+
+=== 8. check-contents of an importer and of the augmenting file ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 2 errors
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 1 error
+
+=== 9. Lazy saved state: focus consumer.ts, then edit a dependency of the target and of the augmenting file ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 2 errors
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:22:21
+
+Cannot call `make` with object literal bound to `options` because object literal [1] is incompatible with `Options` [2].
+For example, `1` [3] is incompatible with `Size` [4]. [incompatible-type]
+
+   consumer.ts:22:21
+   22| const widget = make({size: 1, color: 'red'});
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   target.d.ts:18:39
+   18| export declare function make(options: Options): Widget;
+                                             ^^^^^^^ [2]
+   consumer.ts:22:28
+   22| const widget = make({size: 1, color: 'red'});
+                                  ^ [3]
+   target.d.ts:15:9
+   15|   size: Size;
+               ^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:26:36
+
+Cannot assign `widget.options.size` to `optionsSize` because `Size` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   consumer.ts:26:36
+   26| export const optionsSize: number = widget.options.size;
+                                          ^^^^^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:15:9
+   15|   size: Size;
+               ^^^^ [1]
+   consumer.ts:26:27
+   26| export const optionsSize: number = widget.options.size;
+                                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 5 errors
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:16:38
+
+Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:16:38
+   16| export const color: 'red' | 'blue' = thing.color;
+                                            ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:16:21
+   16| export const color: 'red' | 'blue' = thing.color;
+                           ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:22:21
+
+Cannot call `make` with object literal bound to `options` because object literal [1] is incompatible with `Options` [2].
+For example, `"red"` [3] is incompatible with `Color` [4]. [incompatible-type]
+
+   consumer.ts:22:21
+   22| const widget = make({size: 1, color: 'red'});
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   target.d.ts:18:39
+   18| export declare function make(options: Options): Widget;
+                                             ^^^^^^^ [2]
+   consumer.ts:22:38
+   22| const widget = make({size: 1, color: 'red'});
+                                            ^^^^^ [3]
+   aug.ts:22:13
+   22|     color?: Color;
+                   ^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:23:44
+
+Cannot assign `widget.color` to `widgetColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:23:44
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                                  ^^^^^^^^^^^^
+
+References:
+   aug.ts:15:12
+   15|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:23:27
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:29:41
+
+Cannot assign `getThing().widget.color` to `pkgColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:29:41
+   29| export const pkgColor: 'red' | 'blue' = getThing().widget.color;
+                                               ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:15:12
+   15|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:29:24
+   29| export const pkgColor: 'red' | 'blue' = getThing().widget.color;
+                              ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:33:44
+
+Cannot assign `munged.color` to `mungedColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:33:44
+   33| export const mungedColor: 'red' | 'blue' = munged.color;
+                                                  ^^^^^^^^^^^^
+
+References:
+   aug.ts:46:12
+   46|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:33:27
+   33| export const mungedColor: 'red' | 'blue' = munged.color;
+                                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
 
 
 
 Found 7 errors
 
-=== 5. Lazy saved state: focus consumer.ts, then edit a dependency of the augmenting file ===
-Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+=== 10. Saved state with a dependency of the augmenting file changed before load ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:16:38
+
+Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:16:38
+   16| export const color: 'red' | 'blue' = thing.color;
+                                            ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:16:21
+   16| export const color: 'red' | 'blue' = thing.color;
+                           ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:22:21
+
+Cannot call `make` with object literal bound to `options` because object literal [1] is incompatible with `Options` [2].
+For example, `"red"` [3] is incompatible with `Color` [4]. [incompatible-type]
+
+   consumer.ts:22:21
+   22| const widget = make({size: 1, color: 'red'});
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   target.d.ts:18:39
+   18| export declare function make(options: Options): Widget;
+                                             ^^^^^^^ [2]
+   consumer.ts:22:38
+   22| const widget = make({size: 1, color: 'red'});
+                                            ^^^^^ [3]
+   aug.ts:22:13
+   22|     color?: Color;
+                   ^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:23:44
+
+Cannot assign `widget.color` to `widgetColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:23:44
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                                  ^^^^^^^^^^^^
+
+References:
+   aug.ts:15:12
+   15|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:23:27
+   23| export const widgetColor: 'red' | 'blue' = widget.color;
+                                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:29:41
+
+Cannot assign `getThing().widget.color` to `pkgColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:29:41
+   29| export const pkgColor: 'red' | 'blue' = getThing().widget.color;
+                                               ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   aug.ts:15:12
+   15|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:29:24
+   29| export const pkgColor: 'red' | 'blue' = getThing().widget.color;
+                              ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:33:44
+
+Cannot assign `munged.color` to `mungedColor` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:33:44
+   33| export const mungedColor: 'red' | 'blue' = munged.color;
+                                                  ^^^^^^^^^^^^
+
+References:
+   aug.ts:46:12
+   46|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:33:27
+   33| export const mungedColor: 'red' | 'blue' = munged.color;
+                                 ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+
+Found 7 errors
+
+=== 11. Saved state with the target changed before load ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:25:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   25|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:25:33
+
+Cannot assign `widget.self.name` to `selfName` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:25:33
+   25| export const selfName: string = widget.self.name;
+                                       ^^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:2:9
+    2|   name: number;
+               ^^^^^^ [1]
+   consumer.ts:25:24
+   25| export const selfName: string = widget.self.name;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:27:33
+
+Cannot assign `widget.nameCopy` to `nameCopy` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:27:33
+   27| export const nameCopy: string = widget.nameCopy;
+                                       ^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:2:9
+    2|   name: number;
+               ^^^^^^ [1]
+   consumer.ts:27:24
+   27| export const nameCopy: string = widget.nameCopy;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:28:34
+
+Cannot assign `extraWidget().name` to `extraName` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:28:34
+   28| export const extraName: string = extraWidget().name;
+                                        ^^^^^^^^^^^^^^^^^^
+
+References:
+   target.d.ts:2:9
+    2|   name: number;
+               ^^^^^^ [1]
+   consumer.ts:28:25
+   28| export const extraName: string = extraWidget().name;
+                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
 
 Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
 with `number` [2]. [incompatible-type]
 
-   consumer.ts:17:33
-   17| export const badColor: number = thing.color; // error
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
                                        ^^^^^^^^^^^
 
 References:
-   aug.ts:14:12
-   14|     color: Color;
+   aug.ts:36:12
+   36|     color: Color;
                   ^^^^^ [1]
-   consumer.ts:17:24
-   17| export const badColor: number = thing.color; // error
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
                               ^^^^^^ [2]
 
 
 
-Found 1 error
-Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+Found 6 errors
 
-Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+=== 12. Lazy saved state with a dependency of the target changed before load ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:22:21
 
-   20|   const notAmbient = 1; // error: unsupported in an augmentation
-         ^^^^^^^^^^^^^^^^^^^^^
+Cannot call `make` with object literal bound to `options` because object literal [1] is incompatible with `Options` [2].
+For example, `1` [3] is incompatible with `Size` [4]. [incompatible-type]
 
-
-Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
-
-Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
-[incompatible-type]
-
-   consumer.ts:11:38
-   11| export const color: 'red' | 'blue' = thing.color;
-                                            ^^^^^^^^^^^
+   consumer.ts:22:21
+   22| const widget = make({size: 1, color: 'red'});
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   aug.ts:14:12
-   14|     color: Color;
-                  ^^^^^ [1]
-   consumer.ts:11:21
-   11| export const color: 'red' | 'blue' = thing.color;
-                           ^^^^^^^^^^^^^^ [2]
+   target.d.ts:18:39
+   18| export declare function make(options: Options): Widget;
+                                             ^^^^^^^ [2]
+   consumer.ts:22:28
+   22| const widget = make({size: 1, color: 'red'});
+                                  ^ [3]
+   target.d.ts:15:9
+   15|   size: Size;
+               ^^^^ [4]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.ts:26:36
 
-Found 2 errors
-
-=== 6. Saved state with a dependency of the augmenting file changed before load ===
-Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
-
-Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
-
-   20|   const notAmbient = 1; // error: unsupported in an augmentation
-         ^^^^^^^^^^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
-
-Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+Cannot assign `widget.options.size` to `optionsSize` because `Size` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   consumer.ts:11:38
-   11| export const color: 'red' | 'blue' = thing.color;
-                                            ^^^^^^^^^^^
+   consumer.ts:26:36
+   26| export const optionsSize: number = widget.options.size;
+                                          ^^^^^^^^^^^^^^^^^^^
 
 References:
-   aug.ts:14:12
-   14|     color: Color;
+   target.d.ts:15:9
+   15|   size: Size;
+               ^^^^ [1]
+   consumer.ts:26:27
+   26| export const optionsSize: number = widget.options.size;
+                                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:34:51
+
+Cannot get `(new Munged())._private` because property `_private` is missing in `Munged` [1]. [prop-missing]
+
+   consumer.ts:34:51
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                                         ^^^^^^^^
+
+References:
+   consumer.ts:34:38
+   34| export const mungedPrivate: number = new Munged()._private; // error: munged
+                                            ^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:36:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:36:33
+   36| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:36:12
+   36|     color: Color;
                   ^^^^^ [1]
-   consumer.ts:11:21
-   11| export const color: 'red' | 'blue' = thing.color;
-                           ^^^^^^^^^^^^^^ [2]
+   consumer.ts:36:24
+   36| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
 
 
 
-Found 2 errors
+Found 4 errors

@@ -6,8 +6,30 @@
  */
 
 import type {Color} from './dep';
+import type {Widget} from './target';
 
 type Local = {flag: boolean};
+
+declare module './target' {
+  interface Widget {
+    color: Color;
+    local: Local;
+    self: Widget;
+    options: Options;
+    nameCopy: Widget['name'];
+  }
+  interface Options {
+    color?: Color;
+  }
+  function extra(): Widget;
+  const notAmbient = 1; // error: unsupported in an augmentation
+}
+
+declare module 'pkg' {
+  interface PkgThing {
+    widget: Widget;
+  }
+}
 
 declare module 'libmod' {
   interface LibThing {
@@ -17,7 +39,12 @@ declare module 'libmod' {
     idCopy: LibThing['id'];
   }
   function extra(): LibThing;
-  const notAmbient = 1; // error: unsupported in an augmentation
+}
+
+declare module './munged' {
+  interface MungedThing {
+    color: Color;
+  }
 }
 
 // Doesn't resolve, so it augments nothing, and its names are its own.

@@ -8,3 +8,4 @@ experimental.ts_augmentation_support=all
 module.file_ext=.js
 module.file_ext=.ts
 module.file_ext=.d.ts
+munge_underscores=true

@@ -123,6 +123,14 @@ fn typed_builtin_module_opt(
     Some(Rc::new(move |_cx: &mut Context<'_>| module.dupe()))
 }
 
+/// The module `file` with the TypeScript `declare module` blocks that augment it merged in, which
+/// the builtins hold when blocks augment it.
+fn typed_augmented_module_opt(cx: &mut Context<'_>, file: &FileKey) -> Option<ModuleTypeThunk> {
+    let builtins = cx.builtins();
+    let (_reason, module) = builtins.read_augmented_module_opt(cx, file)?;
+    Some(Rc::new(move |_cx: &mut Context<'_>| module.dupe()))
+}
+
 fn unknown_module_t(cx: &mut Context<'_>, module_name: &FlowImportSpecifier) -> ResolvedRequire {
     match module_name {
         FlowImportSpecifier::Userland(user_land_module_name) => {
@@ -308,6 +316,13 @@ pub fn mk_check_file(
                                 ResolvedRequire::TypedModule(thunk, Some(dep_file_key.dupe()))
                             }
                         }
+                    }
+                    // Like TypeScript, every file sees the module with the blocks that augment it
+                    // merged in.
+                    _ if cx.ts_augmentation_support().module_enabled()
+                        && let Some(typed) = typed_augmented_module_opt(cx, &dep_file_key) =>
+                    {
+                        ResolvedRequire::TypedModule(typed, Some(dep_file_key.dupe()))
                     }
                     _ => match transaction.get_typed_parse(&dep_file_key) {
                         Some(parse) => ResolvedRequire::TypedModule(
