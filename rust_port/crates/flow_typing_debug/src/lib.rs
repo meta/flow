@@ -1397,15 +1397,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             let extra = format!("use_desc={}, {}", use_desc, use_kid(tvars, &inner));
             p(cx, use_t, true, &extra)
         }
-        UseTInner::SetPropT(use_op, _, prop, _, _, ptype, _) => {
-            let extra = format!(
-                "{}, ({}), {}",
-                string_of_use_op(use_op),
-                propref(tvars, prop),
-                kid(tvars, ptype)
-            );
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => {
             let ret = match mode.upper() {
                 Some(type_::Cont::Upper(ret)) => dump_use_t_(depth - 1, tvars, cx, ret),

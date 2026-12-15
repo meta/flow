@@ -18,6 +18,7 @@ use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::ReadElemData;
+use flow_typing_type::type_::SetPropData;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::type_collector::TypeCollector;
 
@@ -911,22 +912,20 @@ pub(super) fn elem_action_on_obj<'cx>(
                 mode,
                 write_ctx,
             }),
-        ) => rec_flow(
+        ) => dispatch::set_prop(
             cx,
             env,
-            trace,
-            (
-                obj,
-                &UseT::new(UseTInner::SetPropT(
-                    use_op.dupe(),
-                    reason_op.dupe(),
-                    Box::new(propref),
-                    mode.clone(),
-                    *write_ctx,
-                    tin.dupe(),
-                    None,
-                )),
-            ),
+            Some(trace),
+            obj,
+            &SetPropData {
+                use_op: use_op.dupe(),
+                reason: reason_op.dupe(),
+                propref: Box::new(propref),
+                mode: *mode,
+                write_ctx: *write_ctx,
+                tin: tin.dupe(),
+                prop_tout: None,
+            },
         ),
         ElemAction::CallElem(reason_call, ft) => rec_flow(
             cx,

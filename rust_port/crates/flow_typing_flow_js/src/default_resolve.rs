@@ -32,6 +32,7 @@ use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::PrivateMemberAction;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
+use flow_typing_type::type_::SetPropData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
@@ -171,6 +172,17 @@ pub fn default_resolve_chain_upper<C>(
             data.tout.add(any_t::at(AnySource::AnyError(None), loc));
             Ok(())
         }
+        ChainUpper::SetProp(data) => {
+            default_resolve_set_prop(loc, data);
+            Ok(())
+        }
+    }
+}
+
+/// Resolves the output of the property write `data` to `any`, as `default_resolve_touts` does.
+pub fn default_resolve_set_prop(loc: ALoc, data: &SetPropData) {
+    if let Some(prop_tout) = &data.prop_tout {
+        prop_tout.add(any_t::at(AnySource::AnyError(None), loc));
     }
 }
 
@@ -239,7 +251,6 @@ pub fn default_resolve_touts<C>(
             resolve_method_action(env, resolve_callee, &any, action);
             Ok(())
         }
-        UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(topt),
         UseTInner::GetPropT(data) => {
             data.tout.add(any.dupe());
             Ok(())

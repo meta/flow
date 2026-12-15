@@ -3019,6 +3019,19 @@ impl<CX: ContextFamily> Clone for TestPropData<CX> {
     }
 }
 
+/// A write of `tin` to the property `propref`: an assignment `o.p = v`, or a deletion `delete o.p`
+/// as `mode` says. What the property is written as is collected into `prop_tout`.
+#[derive(Debug, Clone)]
+pub struct SetPropData {
+    pub use_op: UseOp,
+    pub reason: Reason,
+    pub propref: Box<PropRef>,
+    pub mode: SetMode,
+    pub write_ctx: WriteCtx,
+    pub tin: Type,
+    pub prop_tout: Option<type_collector::TypeCollector>,
+}
+
 pub struct MethodTData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
@@ -3206,15 +3219,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Operations on runtime values
     CallT(Box<CallTData<CX>>),
     MethodT(Box<MethodTData<CX>>),
-    SetPropT(
-        UseOp,
-        Reason,
-        Box<PropRef>,
-        SetMode,
-        WriteCtx,
-        Type,
-        Option<type_collector::TypeCollector>,
-    ),
     GetPropT(Box<GetPropTData<CX>>),
 
     // Repositioning
@@ -3250,15 +3254,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
             UseTInner::CallT(a) => UseTInner::CallT(a.clone()),
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
-            UseTInner::SetPropT(a, b, c, d, e, f, g) => UseTInner::SetPropT(
-                a.clone(),
-                b.clone(),
-                c.clone(),
-                d.clone(),
-                e.clone(),
-                f.clone(),
-                g.clone(),
-            ),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
@@ -3280,10 +3275,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1 == a2,
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
-            (
-                UseTInner::SetPropT(a1, b1, c1, d1, e1, f1, g1),
-                UseTInner::SetPropT(a2, b2, c2, d2, e2, f2, g2),
-            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2 && f1 == f2 && g1 == g2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
@@ -3313,15 +3304,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::CallT(a) => a.hash(state),
             UseTInner::MethodT(a) => a.hash(state),
-            UseTInner::SetPropT(a, b, c, d, e, f, g) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-                d.hash(state);
-                e.hash(state);
-                f.hash(state);
-                g.hash(state);
-            }
             UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::SpecializeT(a) => a.hash(state),
@@ -3357,7 +3339,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::UseT(..) => 0,
                 UseTInner::CallT(..) => 2,
                 UseTInner::MethodT(..) => 4,
-                UseTInner::SetPropT(..) => 6,
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::SpecializeT(..) => 25,
@@ -3377,17 +3358,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             }
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1.cmp(a2),
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
-            (
-                UseTInner::SetPropT(a1, b1, c1, d1, e1, f1, g1),
-                UseTInner::SetPropT(a2, b2, c2, d2, e2, f2, g2),
-            ) => a1
-                .cmp(a2)
-                .then_with(|| b1.cmp(b2))
-                .then_with(|| c1.cmp(c2))
-                .then_with(|| d1.cmp(d2))
-                .then_with(|| e1.cmp(e2))
-                .then_with(|| f1.cmp(f2))
-                .then_with(|| g1.cmp(g2)),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
@@ -3418,16 +3388,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
             UseTInner::CallT(a) => f.debug_tuple("CallT").field(a).finish(),
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
-            UseTInner::SetPropT(a, b, c, d, e, ff, g) => f
-                .debug_tuple("SetPropT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .field(d)
-                .field(e)
-                .field(ff)
-                .field(g)
-                .finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
@@ -6723,6 +6683,10 @@ pub enum ConcretizationKind {
     /// intersection whole, for the read to look the property up in its members in turn. The types
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForTestProp(UseOp),
+    /// For the object of a property write, with the use of the write: keeps an intersection
+    /// whole, for the write to go through its members, and so are unions of literals of one kind.
+    /// The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForSetProp(UseOp),
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
         /// Unions encountered during concretization, recorded before flattening their members in
@@ -13460,6 +13424,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForTestProp(_) => {
                 "ConcretizeT ConcretizeForTestProp".to_string()
             }
+            ConcretizationKind::ConcretizeForSetProp(_) => {
+                "ConcretizeT ConcretizeForSetProp".to_string()
+            }
             ConcretizationKind::ConcretizeForMatchArg {
                 unions,
                 keep_bounded,
@@ -13481,7 +13448,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
-        UseTInner::SetPropT(..) => "SetPropT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
@@ -13997,8 +13963,8 @@ pub fn apply_opt_action<CX: ContextFamily>(
 }
 
 /// What the object of an operation that can be part of an optional chain flows into: a use, an
-/// access to its element at `key` or to one of its private members, or a read of a property in a
-/// conditional test, which are not uses.
+/// access to its element at `key` or to one of its private members, a read of a property in a
+/// conditional test, or a write to a property, which are not uses.
 pub enum ChainUpper<CX: ContextFamily = ()> {
     Use(UseT<CX>),
     Elem {
@@ -14010,6 +13976,7 @@ pub enum ChainUpper<CX: ContextFamily = ()> {
     },
     PrivateMember(PrivateMemberAccess<CX>),
     TestProp(Box<TestPropData<CX>>),
+    SetProp(Box<SetPropData>),
 }
 
 impl<CX: ContextFamily> Clone for ChainUpper<CX> {
@@ -14031,6 +13998,7 @@ impl<CX: ContextFamily> Clone for ChainUpper<CX> {
             },
             ChainUpper::PrivateMember(access) => ChainUpper::PrivateMember(access.clone()),
             ChainUpper::TestProp(data) => ChainUpper::TestProp(data.clone()),
+            ChainUpper::SetProp(data) => ChainUpper::SetProp(data.clone()),
         }
     }
 }

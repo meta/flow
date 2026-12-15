@@ -12666,12 +12666,12 @@ fn assign_member<'a>(
          obj: &expression::Expression<ALoc, ALoc>|
          -> Result<(Type, expression::Expression<ALoc, (ALoc, Type)>), CheckExprError> {
             // If we're deleting a member expression, it's allowed to be an optional chain, and we
-            // need to respect short-circuiting, which means the type that's flowed into the
-            // SetPropT (or similar) upper bound must be the "filtered," non-nullish type.
+            // need to respect short-circuiting, which means the type whose property is written (or
+            // similar) must be the "filtered," non-nullish type.
             // However, syntactically `a?.x = e` is banned, so if this is an assignment expression,
             // we should just use `expression` to evaluate the object. It still might contain
             // an optional chain, but if so the chain is in parentheses (like `(a?.b).x = e`),
-            // which means that the type that flows into SetPropT should include the nullish case.
+            // which means that the type whose property is written should include the nullish case.
             Ok(match (&optional, &mode) {
                 (
                     OptState::NewChain | OptState::ContinueChain | OptState::AssertChain,
@@ -12715,23 +12715,23 @@ fn assign_member<'a>(
                             kind: lhs_prop_ref.kind.dupe(),
                         },
                     );
-                    flow_js::flow_non_speculating(
+                    flow_js::flow_chain_upper_non_speculating(
                         cx,
                         (
                             &super_t,
-                            &UseT::new(UseTInner::SetPropT(
+                            &ChainUpper::SetProp(Box::new(SetPropData {
                                 use_op,
-                                reason.dupe(),
-                                Box::new(mk_named_prop(
+                                reason: reason.dupe(),
+                                propref: Box::new(mk_named_prop(
                                     prop_reason.dupe(),
                                     false,
                                     prop_name.dupe(),
                                 )),
                                 mode,
-                                WriteCtx::Normal,
-                                t.dupe(),
-                                Some(prop_t.dupe()),
-                            )),
+                                write_ctx: WriteCtx::Normal,
+                                tin: t.dupe(),
+                                prop_tout: Some(prop_t.dupe()),
+                            })),
                         ),
                     )?;
                     Ok(())
@@ -12867,19 +12867,19 @@ fn assign_member<'a>(
                             &o,
                             &lhs_reason,
                             &lhs_expression,
-                            ChainUpper::Use(UseT::new(UseTInner::SetPropT(
+                            ChainUpper::SetProp(Box::new(SetPropData {
                                 use_op,
-                                reason.dupe(),
-                                Box::new(mk_named_prop(
+                                reason: reason.dupe(),
+                                propref: Box::new(mk_named_prop(
                                     prop_reason.dupe(),
                                     false,
                                     prop_name.dupe(),
                                 )),
                                 mode,
-                                wr_ctx,
-                                t.dupe(),
-                                Some(prop_t.dupe()),
-                            ))),
+                                write_ctx: wr_ctx,
+                                tin: t.dupe(),
+                                prop_tout: Some(prop_t.dupe()),
+                            })),
                         )?;
                         Ok(())
                     },
@@ -13105,23 +13105,23 @@ fn try_cjs_export_assignment<'a>(
                                 value: mk_expression_reference(rhs),
                             },
                         )));
-                        flow_js::flow_non_speculating(
+                        flow_js::flow_chain_upper_non_speculating(
                             cx,
                             (
                                 &refined_t,
-                                &UseT::new(UseTInner::SetPropT(
+                                &ChainUpper::SetProp(Box::new(SetPropData {
                                     use_op,
-                                    reason.dupe(),
-                                    Box::new(mk_named_prop(
+                                    reason: reason.dupe(),
+                                    propref: Box::new(mk_named_prop(
                                         prop_reason.dupe(),
                                         false,
                                         prop_name.dupe(),
                                     )),
-                                    SetMode::Assign,
-                                    WriteCtx::Normal,
-                                    t.dupe(),
-                                    Some(prop_t.dupe()),
-                                )),
+                                    mode: SetMode::Assign,
+                                    write_ctx: WriteCtx::Normal,
+                                    tin: t.dupe(),
+                                    prop_tout: Some(prop_t.dupe()),
+                                })),
                             ),
                         )?;
                         Ok(())

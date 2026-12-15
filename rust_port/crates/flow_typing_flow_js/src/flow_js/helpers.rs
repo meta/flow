@@ -1642,7 +1642,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::CallT(..)
             | UseTInner::MethodT(..)
             | UseTInner::LookupT(..)
-            | UseTInner::SetPropT(..)
             | UseTInner::GetPropT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
@@ -1671,7 +1670,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                     | ConcretizationKind::ConcretizeForPrivateMethod(_)
                     | ConcretizationKind::ConcretizeForObjRest(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_),
+                    | ConcretizationKind::ConcretizeForTestProp(_)
+                    | ConcretizationKind::ConcretizeForSetProp(_),
                 ..
             })) => {
             let bound = env.placeholder_bound(tvar);

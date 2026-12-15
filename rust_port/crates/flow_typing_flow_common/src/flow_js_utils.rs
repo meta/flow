@@ -1756,8 +1756,7 @@ pub fn object_like(t: &Type) -> bool {
 
 pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
     match u.deref() {
-        UseTInner::SetPropT(..)
-        | UseTInner::GetPropT(..)
+        UseTInner::GetPropT(..)
         | UseTInner::MethodT(..)
         | UseTInner::LookupT(..)
         | UseTInner::ConcretizeT(
@@ -1794,7 +1793,8 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForSetElem(_)
                     | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_),
+                    | ConcretizationKind::ConcretizeForTestProp(_)
+                    | ConcretizationKind::ConcretizeForSetProp(_),
                 ..
             }),
         )
@@ -2154,14 +2154,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleGetPropT(reason.loc().dupe(), None)
             }
         },
-        UseTInner::SetPropT(_, _, propref, _, _, _, _) => match propref.as_ref() {
-            PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
-                UpperKind::IncompatibleSetPropT(reason.loc().dupe(), name_of_propref(propref))
-            }
-            PropRef::Computed { reason, .. } => {
-                UpperKind::IncompatibleSetPropT(reason.loc().dupe(), None)
-            }
-        },
         UseTInner::MethodT(deref!(MethodTData { propref, .. })) => match propref.as_ref() {
             PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
                 UpperKind::IncompatibleMethodT(reason.loc().dupe(), name_of_propref(propref))
@@ -2195,7 +2187,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::UseT(_, t) => loc_of_t(t).dupe(),
         UseTInner::CallT(data) => data.reason.loc().dupe(),
         UseTInner::MethodT(data) => data.reason.loc().dupe(),
-        UseTInner::SetPropT(_, reason, ..) => reason.loc().dupe(),
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),
         UseTInner::SpecializeT(data) => data.reason2.loc().dupe(),

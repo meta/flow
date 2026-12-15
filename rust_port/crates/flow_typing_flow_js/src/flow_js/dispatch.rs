@@ -1498,6 +1498,398 @@ fn test_prop_at<'cx>(
     }
 }
 
+/// Does the property write `data` on `obj`: an assignment `o.p = v` or a deletion `delete o.p`.
+/// `obj` is concretized as these writes took it, and each of its possible types is written where
+/// it was reached, as a use flowing in its place would be. Under `trace` the write is part of the
+/// flow that runs it; without one it is a flow of its own, which reports reaching the recursion
+/// limit at the write.
+pub(super) fn set_prop<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    obj: &Type,
+    data: &SetPropData,
+) -> Result<(), FlowJsException> {
+    let Some(trace) = trace else {
+        return match set_prop(cx, env, Some(DepthTrace::dummy_trace()), obj, data) {
+            Err(FlowJsException::LimitExceeded) => {
+                let rl = reason_of_t(obj).dupe();
+                let ru = flow_js_utils::primary_reason_of_use_op(&data.use_op)
+                    .unwrap_or_else(|| rl.dupe());
+                let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+                helpers::add_recursion_limit_error(cx, env, loc, Some(data.use_op.dupe()))
+            }
+            result => result,
+        };
+    };
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForSetProp(data.use_op.dupe()),
+        cx,
+        env,
+        trace,
+        &data.reason,
+        obj,
+        |cx,
+         Reached {
+             t,
+             env,
+             trace,
+             use_op,
+         }| match use_op {
+            Some(use_op) => set_prop_at(
+                cx,
+                &env,
+                trace,
+                &t,
+                &SetPropData {
+                    use_op,
+                    ..data.clone()
+                },
+            ),
+            None => set_prop_at(cx, &env, trace, &t, data),
+        },
+    )
+}
+
+/// `set_prop` on `l`, a possible type of the object, under the env where it was reached.
+fn set_prop_at<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    data: &SetPropData,
+) -> Result<(), FlowJsException> {
+    let SetPropData {
+        use_op,
+        reason: reason_op,
+        propref,
+        mode,
+        write_ctx,
+        tin,
+        prop_tout,
+    } = data;
+    let under_react_dro = |ReactDro(dro_loc, dro_type): &ReactDro| SetPropData {
+        use_op: UseOp::frame(
+            VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro_loc.dupe(), dro_type.clone()))),
+            use_op.dupe(),
+        ),
+        ..data.clone()
+    };
+    match l.deref() {
+        // A deep read-only map or set is written as a read-only one, under the frame of its deep
+        // read-only.
+        DefT(r, deref!(InstanceT(instance)))
+            if let Some(dro) = instance.inst.inst_react_dro.as_ref()
+                && let Some(read_only) =
+                    read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
+        {
+            set_prop(cx, env, Some(trace), &read_only, &under_react_dro(dro))
+        }
+        DefT(_, deref!(InstanceT(inst_t)))
+            if let Some(dro) = inst_t.inst.inst_react_dro.as_ref()
+                && !flow_js_utils::is_exception_to_react_dro(propref) =>
+        {
+            add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EPropNotWritable(Box::new(EPropNotWritableData {
+                    prop_loc: type_util::reason_of_propref(propref).loc().dupe(),
+                    prop_name: name_of_propref(propref),
+                    use_op: under_react_dro(dro).use_op,
+                })),
+            )
+        }
+        DefT(_, deref!(InstanceT(_))) => {
+            let lookup_action = LookupAction::WriteProp(Box::new(WritePropData {
+                use_op: use_op.dupe(),
+                obj_t: l.dupe(),
+                prop_tout: prop_tout.as_ref().map(|t| t.dupe()),
+                tin: tin.dupe(),
+                write_ctx: *write_ctx,
+                mode: *mode,
+            }));
+            let method_accessible = true;
+            let lookup_kind = instance_lookup_kind(
+                cx,
+                reason_op,
+                method_accessible,
+                l,
+                propref,
+                lookup_action.clone(),
+            );
+            rec_flow(
+                cx,
+                env,
+                trace,
+                (
+                    l,
+                    &UseT::new(LookupT(Box::new(LookupTData {
+                        reason: reason_op.dupe(),
+                        lookup_kind: Box::new(lookup_kind),
+                        indexer_fallback: None,
+                        try_ts_on_failure: Rc::from([]),
+                        propref: propref.clone(),
+                        lookup_action: Box::new(lookup_action),
+                        ids: None,
+                        chain: Chain::new(),
+                        method_accessible,
+                        ignore_dicts: true,
+                    }))),
+                ),
+            )
+        }
+        // o.x = ... has the additional effect of o[_] = ...
+        DefT(_, deref!(ObjT(o)))
+            if flow_js_utils::obj_is_readonlyish(o)
+                && !flow_js_utils::is_exception_to_react_dro(propref) =>
+        {
+            let use_op = match &o.flags.react_dro {
+                Some(dro) => under_react_dro(dro).use_op,
+                None => use_op.dupe(),
+            };
+            add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EPropNotWritable(Box::new(EPropNotWritableData {
+                    prop_loc: type_util::reason_of_propref(propref).loc().dupe(),
+                    prop_name: name_of_propref(propref),
+                    use_op,
+                })),
+            )
+        }
+        DefT(reason_obj, deref!(ObjT(o))) => write_obj_prop(
+            cx, env, trace, use_op, mode, o, propref, reason_obj, reason_op, tin, prop_tout,
+        ),
+        // Since we don't know the type of the prop, use AnyT.
+        AnyT(_, _) | PlaceholderT(_) => {
+            let any = flow_js_utils::untyped_any_result(l, reason_op.dupe());
+            if let Some(prop_tout) = prop_tout {
+                prop_tout.add(any.dupe());
+            }
+            rec_flow(cx, env, trace, (tin, &UseT::new(UseT(use_op.dupe(), any))))
+        }
+        DefT(_, deref!(ArrT(_))) if matches!(&**propref, PropRef::Named { name, .. } if name.matches_str("constructor")) => {
+            Ok(())
+        }
+        // The members of an array are those of the builtin `Array` instance, with `this` being the
+        // array type `T[]` of the receiver, and those of a tuple or a read-only array are those of
+        // a `ReadonlyArray`. A deep read-only array is written as a `ReadonlyArray` of deep
+        // read-only elements, under the frame of its deep read-only.
+        DefT(reason, deref!(ArrT(arr))) => {
+            let (members, data) = match arr.deref() {
+                ArrayAT(
+                    deref!(ArrayATData {
+                        elem_t,
+                        react_dro: Some(dro),
+                        ..
+                    }),
+                )
+                | TupleAT(
+                    deref!(TupleATData {
+                        elem_t,
+                        react_dro: Some(dro),
+                        ..
+                    }),
+                )
+                | ROArrayAT(
+                    deref!(ROArrayATData {
+                        elem_t,
+                        react_dro: Some(dro),
+                        ..
+                    }),
+                ) => {
+                    let elem_t = mk_react_dro(cx, unknown_use(), dro.clone(), elem_t.dupe());
+                    let ro_arr = get_builtin_typeapp(
+                        cx,
+                        env,
+                        reason,
+                        Some(true),
+                        "ReadonlyArray",
+                        vec![elem_t],
+                    );
+                    (ro_arr, under_react_dro(dro))
+                }
+                ArrayAT(
+                    deref!(ArrayATData {
+                        elem_t,
+                        strictness_kind,
+                        ..
+                    }),
+                ) => {
+                    let this_t = Type::new(DefT(
+                        reason.dupe(),
+                        DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
+                            react_dro: None,
+                            elem_t: elem_t.dupe(),
+                            tuple_view: None,
+                            strictness_kind: *strictness_kind,
+                            literal: ArrLiteral::NonLiteral,
+                            fresh: false,
+                        }))))),
+                    ));
+                    let arr_t = Type::new(ThisTypeAppT(Box::new(ThisTypeAppTData {
+                        reason: reason.dupe(),
+                        this_t,
+                        type_: flow_js_utils::lookup_builtin_type_with_env(
+                            cx,
+                            env,
+                            "Array",
+                            reason.dupe(),
+                        ),
+                        targs: Some(Rc::from([elem_t.dupe()])),
+                        kind: ThisTypeAppKind::Value,
+                    })));
+                    (arr_t, data.clone())
+                }
+                TupleAT(..) | ROArrayAT(..) => {
+                    let t = elemt_of_arrtype(arr);
+                    let ro_arr =
+                        get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
+                    (ro_arr, data.clone())
+                }
+            };
+            set_prop(cx, env, Some(trace), &members, &data)
+        }
+        DefT(_, deref!(EnumObjectT { enum_info, .. })) => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EEnumError(EnumErrorKind::EnumModification(Box::new(
+                    EnumModificationData {
+                        loc: reason_op.loc().dupe(),
+                        enum_: EnumReferenceData {
+                            loc: type_util::ref_loc_of_t(l).dupe(),
+                            name: enum_info.enum_name().map(Dupe::dupe),
+                        },
+                    },
+                ))),
+            )?;
+            if let Some(prop_tout) = prop_tout {
+                prop_tout.add(any_t::error(reason_op.dupe()));
+            }
+            Ok(())
+        }
+        IntersectionT(_, rep) => set_prop_on_members(cx, env, trace, l, rep, data),
+        // A union here is a union of literals of one kind, which would all fail alike: a single
+        // member is tried first, and if it fails only its error is reported.
+        UnionT(_, rep) => {
+            let representative = match rep.check_enum_with_tag() {
+                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                _ => None,
+            };
+            if let Some(representative) = representative {
+                let spec_data = SetPropData {
+                    use_op: UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))),
+                    ..data.clone()
+                };
+                match speculation_kit::try_singleton_custom_throw_on_failure(
+                    cx,
+                    env,
+                    Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        set_prop(cx, env, Some(trace), representative, &spec_data)
+                    }),
+                ) {
+                    Err(FlowJsException::SpeculationSingletonError) => {
+                        let data = SetPropData {
+                            use_op: flow_js_utils::union_representative_use_op(
+                                cx,
+                                l,
+                                representative,
+                                use_op.dupe(),
+                            ),
+                            ..data.clone()
+                        };
+                        return set_prop(cx, env, Some(trace), representative, &data);
+                    }
+                    Ok(()) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            for member in rep.members_iter() {
+                set_prop(cx, env, Some(trace), member, data)?;
+            }
+            Ok(())
+        }
+        _ => {
+            let prop_loc = match &**propref {
+                PropRef::Named { reason, .. }
+                | PropRef::Constructor(reason)
+                | PropRef::Computed { reason, .. } => reason.loc().dupe(),
+            };
+            let prop_name = match &**propref {
+                PropRef::Named { .. } | PropRef::Constructor(_) => name_of_propref(propref),
+                PropRef::Computed { .. } => None,
+            };
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    IncompatibleUpperData {
+                        loc: reason_op.loc().dupe(),
+                        kind: UpperKind::IncompatibleSetPropT(prop_loc, prop_name),
+                    },
+                    Some(use_op.dupe()),
+                ),
+            )?;
+            default_resolve::default_resolve_set_prop(reason_of_t(l).loc().dupe(), data);
+            Ok(())
+        }
+    }
+}
+
+/// `set_prop` on the intersection `obj`, kept whole with its members `rep`: the write holds for
+/// `obj` if it holds for one of its members, and goes through the first that it holds for. Each
+/// member is written from where the intersection was reached, and what a member collects is kept
+/// only if the write holds for that member.
+fn set_prop_on_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    obj: &Type,
+    rep: &InterRep,
+    data: &SetPropData,
+) -> Result<(), FlowJsException> {
+    let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(data.use_op.dupe())));
+    let cases: Vec<
+        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
+    > = rep
+        .members_iter()
+        .map(|member| {
+            let member_data = SetPropData {
+                use_op: spec_use_op.dupe(),
+                prop_tout: data
+                    .prop_tout
+                    .as_ref()
+                    .map(|_| type_collector::TypeCollector::create()),
+                ..data.clone()
+            };
+            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                set_prop(cx, env, Some(trace), member, &member_data)?;
+                if let (Some(member_tout), Some(prop_tout)) =
+                    (&member_data.prop_tout, &data.prop_tout)
+                {
+                    (member_tout.collect_to_vec().into_iter()).for_each(|t| prop_tout.add(t));
+                }
+                Ok(())
+            }) as _
+        })
+        .collect();
+    let resolve_loc = reason_of_t(obj).loc().dupe();
+    speculation_kit::try_custom(
+        cx,
+        env,
+        Some(data.use_op.dupe()),
+        None,
+        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+            default_resolve::default_resolve_set_prop(resolve_loc, data);
+            Ok(())
+        })),
+        data.reason.loc().dupe(),
+        cases,
+    )
+}
+
 /// Does `action` on the element of `obj` at `key`: a read `o[k]`, a write `o[k] = v` or a call
 /// `o[k](...)`. `obj` is concretized as these accesses took it, and each of its possible types is
 /// accessed as the rules for the access did. Under `trace` the access is part of the flow that
@@ -4809,12 +5201,12 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
-        // private member access or of a property read in a conditional test, an index signature
-        // key, a conversion to a string, a React tool, a seal of a generic, a repositioning, the
-        // check type of a conditional type or the class of a construction leaves a union to the
-        // rules for unions below: an optional slot is split unless its values are repositioned,
-        // the key sets and evaluations in a union are resolved first, and the rest of the union is
-        // taken as each of these does.
+        // private member access, of a property read in a conditional test or of a property write,
+        // an index signature key, a conversion to a string, a React tool, a seal of a generic, a
+        // repositioning, the check type of a conditional type or the class of a construction leaves
+        // a union to the rules for unions below: an optional slot is split unless its values are
+        // repositioned, the key sets and evaluations in a union are resolved first, and the rest of
+        // the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -4834,6 +5226,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForConditional { .. }
                     | ConcretizationKind::ConcretizeForConstructor(_)
                     | ConcretizationKind::ConcretizeForTestProp(_)
+                    | ConcretizationKind::ConcretizeForSetProp(_)
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -5053,7 +5446,6 @@ fn __flow_impl<'cx>(
             )
             | CallT(..)
             | LookupT(..)
-            | SetPropT(..)
             | GetPropT(..)
             | MethodT(
                 deref!(MethodTData {
@@ -5181,7 +5573,6 @@ fn __flow_impl<'cx>(
             )
             | CallT(..)
             | LookupT(..)
-            | SetPropT(..)
             | GetPropT(..)
             | MethodT(
                 deref!(MethodTData {
@@ -6190,9 +6581,9 @@ fn __flow_impl<'cx>(
             )?);
         }
         // An index signature key, a conversion to a string, a React tool, the object of an element
-        // access or of a private member access and the class of a construction take the members of
-        // a union of literals of one kind alike, so that a failure is reported once for the union,
-        // and go through the members of any other union.
+        // access, of a private member access or of a property write and the class of a construction
+        // take the members of a union of literals of one kind alike, so that a failure is reported
+        // once for the union, and go through the members of any other union.
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -6217,7 +6608,8 @@ fn __flow_impl<'cx>(
                     kind: ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                        | ConcretizationKind::ConcretizeForConstructor(_),
+                        | ConcretizationKind::ConcretizeForConstructor(_)
+                        | ConcretizationKind::ConcretizeForSetProp(_),
                     collector,
                     ..
                 }),
@@ -6238,7 +6630,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                        | ConcretizationKind::ConcretizeForConstructor(_),
+                        | ConcretizationKind::ConcretizeForConstructor(_)
+                        | ConcretizationKind::ConcretizeForSetProp(_),
                     ..
                 }),
             ),
@@ -6569,7 +6962,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForConditional { .. }
                         | ConcretizationKind::ConcretizeForConstructor(_)
-                        | ConcretizationKind::ConcretizeForTestProp(_),
+                        | ConcretizationKind::ConcretizeForTestProp(_)
+                        | ConcretizationKind::ConcretizeForSetProp(_),
                     collector,
                     ..
                 }),
@@ -7835,12 +8229,12 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
             GetPropT(..)
-            | SetPropT(..)
             | ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForGetElem(_)
                         | ConcretizationKind::ConcretizeForSetElem(_)
-                        | ConcretizationKind::ConcretizeForTestProp(_),
+                        | ConcretizationKind::ConcretizeForTestProp(_)
+                        | ConcretizationKind::ConcretizeForSetProp(_),
                     ..
                 }),
             ),
@@ -8415,67 +8809,22 @@ fn __flow_impl<'cx>(
         // ********************************
         // * ... and their fields written *
         // ********************************
-        (DefT(_, deref!(InstanceT(inst_t))), SetPropT(use_op, _, propref, _, _, _, _))
-            if let Some(ReactDro(dro_loc, dro_type)) = inst_t.inst.inst_react_dro.as_ref()
-                && !flow_js_utils::is_exception_to_react_dro(propref) =>
-        {
-            let reason_prop = type_util::reason_of_propref(propref);
-            let prop_name = name_of_propref(propref);
-            let use_op = UseOp::frame(
-                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro_loc.dupe(), dro_type.clone()))),
-                use_op.dupe(),
-            );
-            add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EPropNotWritable(Box::new(EPropNotWritableData {
-                    prop_loc: reason_prop.loc().dupe(),
-                    prop_name,
-                    use_op,
-                })),
-            )?;
-        }
+        // A property write (`set_prop`) takes these objects from here on. A function and a class
+        // are written through their statics above, and the prototypes of objects and functions
+        // through the instances below.
         (
-            DefT(_, deref!(InstanceT(_))),
-            SetPropT(use_op, reason_op, propref, mode, write_ctx, tin, prop_tout),
+            DefT(_, deref!(InstanceT(_) | ObjT(_) | ArrT(_) | EnumObjectT { .. }))
+            | AnyT(_, _)
+            | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSetProp(_),
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let lookup_action = LookupAction::WriteProp(Box::new(WritePropData {
-                use_op: use_op.dupe(),
-                obj_t: l.dupe(),
-                prop_tout: prop_tout.as_ref().map(|t| t.dupe()),
-                tin: tin.dupe(),
-                write_ctx: write_ctx.clone(),
-                mode: mode.clone(),
-            }));
-            let method_accessible = true;
-            let lookup_kind = instance_lookup_kind(
-                cx,
-                reason_op,
-                method_accessible,
-                l,
-                propref,
-                lookup_action.clone(),
-            );
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(LookupT(Box::new(LookupTData {
-                        reason: reason_op.dupe(),
-                        lookup_kind: Box::new(lookup_kind),
-                        indexer_fallback: None,
-                        try_ts_on_failure: Rc::from([]),
-                        propref: propref.clone(),
-                        lookup_action: Box::new(lookup_action),
-                        ids: None,
-                        chain: Chain::new(),
-                        method_accessible,
-                        ignore_dicts: true,
-                    }))),
-                ),
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
         // *****************************
@@ -8795,52 +9144,6 @@ fn __flow_impl<'cx>(
             }
         }
 
-        // ********************************
-        // * ... and their fields written *
-        // ********************************
-
-        // o.x = ... has the additional effect of o[_] = ...
-        (DefT(_, deref!(ObjT(o))), SetPropT(use_op, _, propref, _, _, _, _))
-            if flow_js_utils::obj_is_readonlyish(o)
-                && !flow_js_utils::is_exception_to_react_dro(propref) =>
-        {
-            let reason_prop = type_util::reason_of_propref(propref);
-            let prop_name = name_of_propref(propref);
-            let use_op = match &o.flags.react_dro {
-                Some(ReactDro(loc, dro_type)) => UseOp::frame(
-                    VirtualFrameUseOp::ReactDeepReadOnly(Box::new((loc.dupe(), dro_type.clone()))),
-                    use_op.dupe(),
-                ),
-                None => use_op.dupe(),
-            };
-            add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EPropNotWritable(Box::new(EPropNotWritableData {
-                    prop_loc: reason_prop.loc().dupe(),
-                    prop_name,
-                    use_op,
-                })),
-            )?;
-        }
-        (
-            DefT(reason_obj, deref!(ObjT(o))),
-            SetPropT(use_op, reason_op, propref, mode, _, tin, prop_t),
-        ) => {
-            write_obj_prop(
-                cx, env, trace, use_op, mode, o, propref, reason_obj, reason_op, tin, prop_t,
-            )?;
-        }
-
-        // Since we don't know the type of the prop, use AnyT.
-        (AnyT(_, _) | PlaceholderT(_), SetPropT(use_op, reason_op, _, _, _, t, prop_t)) => {
-            let any = flow_js_utils::untyped_any_result(l, reason_op.dupe());
-            if let Some(prop_t) = prop_t {
-                prop_t.add(any.dupe());
-            }
-            rec_flow(cx, env, trace, (t, &UseT::new(UseT(use_op.dupe(), any))))?;
-        }
-
         // *****************************
         // * ... and their fields read *
         // *****************************
@@ -9026,10 +9329,6 @@ fn __flow_impl<'cx>(
                 data.reason.dupe(),
             ));
         }
-        (
-            DefT(_, deref!(ArrT(_))),
-            SetPropT(_, _, deref!(PropRef::Named { name, .. }), _, _, _, _),
-        ) if name.matches_str("constructor") => {}
         (
             DefT(_, deref!(ArrT(_))),
             MethodT(
@@ -9836,27 +10135,6 @@ fn __flow_impl<'cx>(
             )?;
         }
         (
-            DefT(_, deref!(EnumObjectT { enum_info, .. })),
-            SetPropT(_, op_reason, _, _, _, _, tout),
-        ) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EEnumError(EnumErrorKind::EnumModification(Box::new(
-                    EnumModificationData {
-                        loc: op_reason.loc().dupe(),
-                        enum_: EnumReferenceData {
-                            loc: type_util::ref_loc_of_t(l).dupe(),
-                            name: enum_info.enum_name().map(Dupe::dupe),
-                        },
-                    },
-                ))),
-            )?;
-            if let Some(tout) = tout {
-                tout.add(any_t::error(op_reason.dupe()));
-            }
-        }
-        (
             DefT(_, deref!(EnumValueT(enum_info))),
             MethodT(
                 deref!(MethodTData {
@@ -10603,7 +10881,7 @@ fn __flow_impl<'cx>(
                 literal,
                 fresh,
             })))))),
-            GetPropT(..) | SetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..) | MethodT(..) | LookupT(..),
         ) => {
             match u.deref() {
                 MethodT(deref!(MethodTData {
@@ -10725,7 +11003,7 @@ fn __flow_impl<'cx>(
             DefT(reason, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
                 elem_t, strictness_kind, ..
             })))))),
-            GetPropT(..) | SetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..) | MethodT(..) | LookupT(..),
         ) => {
             // The members are those of the builtin `Array` instance, with `this` being the array
             // type `T[]` of the receiver.
@@ -10783,7 +11061,7 @@ fn __flow_impl<'cx>(
                     elem_t, react_dro: Some(ReactDro(dro_loc, dro_type)), ..
                 }))
             )))),
-            GetPropT(..) | SetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..) | MethodT(..) | LookupT(..),
         ) => {
             let u_mod = type_util::mod_use_op_of_use_t(
                 |use_op: &UseOp| {
@@ -10806,7 +11084,7 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(reason, deref!(ArrT(arr @ deref!(TupleAT(..) | ROArrayAT(..))))),
-            GetPropT(..) | SetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..) | MethodT(..) | LookupT(..),
         ) => {
             let t = elemt_of_arrtype(arr);
             let ro_arr = get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
@@ -10860,7 +11138,15 @@ fn __flow_impl<'cx>(
         // *****************************************************
         (
             DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
-            MethodT(..) | SetPropT(..) | GetPropT(..) | LookupT(..),
+            MethodT(..)
+            | GetPropT(..)
+            | LookupT(..)
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSetProp(_),
+                    ..
+                }),
+            ),
         ) => {
             let fun_proto = Type::new(FunProtoT(lreason.dupe()));
             rec_flow(cx, env, trace, (&fun_proto, u))?;
@@ -10994,7 +11280,8 @@ fn __flow_impl<'cx>(
                     kind: ConcretizationKind::ConcretizeForObjRest(_)
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                        | ConcretizationKind::ConcretizeForSetProp(_),
                     collector,
                     ..
                 }),

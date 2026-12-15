@@ -1254,8 +1254,7 @@ pub mod special_cased_functions {
         use flow_typing_type::type_::CallArgInner;
         use flow_typing_type::type_::ObjAssignKind;
         use flow_typing_type::type_::SetMode;
-        use flow_typing_type::type_::UseT;
-        use flow_typing_type::type_::UseTInner;
+        use flow_typing_type::type_::SetPropData;
         use flow_typing_type::type_::WriteCtx;
 
         /*
@@ -1423,16 +1422,16 @@ pub mod special_cased_functions {
                                     &reason_prop,
                                     &prop_t,
                                 )?;
-                                let set_prop_use = UseT::new(UseTInner::SetPropT(
-                                    use_op.clone(),
-                                    reason_prop,
-                                    Box::new(propref),
-                                    SetMode::Assign,
-                                    WriteCtx::Normal,
-                                    prop_t,
-                                    None,
-                                ));
-                                flow_js::flow_with_env(cx, env, (to_obj, &set_prop_use))?;
+                                let set_prop = SetPropData {
+                                    use_op: use_op.clone(),
+                                    reason: reason_prop,
+                                    propref: Box::new(propref),
+                                    mode: SetMode::Assign,
+                                    write_ctx: WriteCtx::Normal,
+                                    tin: prop_t,
+                                    prop_tout: None,
+                                };
+                                flow_js::set_prop_with_env(cx, env, (to_obj, &set_prop))?;
                             }
                             None => {
                                 flow_js_utils::add_output_with_env(
@@ -1481,16 +1480,16 @@ pub mod special_cased_functions {
                                     false,
                                     name.dupe(),
                                 );
-                                let set_prop_use = UseT::new(UseTInner::SetPropT(
-                                    use_op.clone(),
-                                    reason_op.dupe(),
-                                    Box::new(propref),
-                                    SetMode::Assign,
-                                    WriteCtx::Normal,
-                                    prop_t,
-                                    None,
-                                ));
-                                flow_js::flow_with_env(cx, env, (to_obj, &set_prop_use))?;
+                                let set_prop = SetPropData {
+                                    use_op: use_op.clone(),
+                                    reason: reason_op.dupe(),
+                                    propref: Box::new(propref),
+                                    mode: SetMode::Assign,
+                                    write_ctx: WriteCtx::Normal,
+                                    tin: prop_t,
+                                    prop_tout: None,
+                                };
+                                flow_js::set_prop_with_env(cx, env, (to_obj, &set_prop))?;
                             }
                             None => {
                                 flow_js_utils::add_output_with_env(

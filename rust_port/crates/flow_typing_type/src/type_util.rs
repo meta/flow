@@ -432,25 +432,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::SetPropT(op, r, p, m, w, t, tp) => {
-            let r = r.dupe();
-            let p = p.clone();
-            let m = m.clone();
-            let w = w.clone();
-            let t = t.clone();
-            let tp = tp.clone();
-            call_util(op, &move |op| {
-                UseT::new(UseTInner::SetPropT(
-                    op,
-                    r.dupe(),
-                    p.clone(),
-                    m.clone(),
-                    w.clone(),
-                    t.clone(),
-                    tp.clone(),
-                ))
-            })
-        }
         UseTInner::GetPropT(data) => {
             let reason = data.reason.dupe();
             let id = data.id.clone();
@@ -730,6 +711,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForTestProp(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForSetProp(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForSetProp(use_op),
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

@@ -140,6 +140,7 @@ use flow_typing_type::type_::ResolvedParam;
 use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SetMode;
+use flow_typing_type::type_::SetPropData;
 use flow_typing_type::type_::SpreadResolve;
 use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::ThisTypeAppKind;
@@ -942,8 +943,8 @@ impl FlowJs {
         dispatch::elem_access(cx, env, trace, use_op, reason, key_loc, key, obj, action)
     }
 
-    /// Flows `l` into the use of `upper`, accesses its element or one of its private members, or
-    /// reads its property in a conditional test.
+    /// Flows `l` into the use of `upper`, accesses its element or one of its private members,
+    /// reads its property in a conditional test, or writes its property.
     pub(crate) fn flow_chain_upper_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -965,6 +966,7 @@ impl FlowJs {
                 get_prop_helpers::private_member_access(cx, env, None, l, access)
             }
             ChainUpper::TestProp(data) => dispatch::test_prop(cx, env, None, l, data),
+            ChainUpper::SetProp(data) => dispatch::set_prop(cx, env, None, l, data),
         }
     }
 
@@ -2043,6 +2045,15 @@ pub fn flow_with_env<'cx>(
     (l, u): (&Type, &UseT<Cx>),
 ) -> Result<(), FlowJsException> {
     FlowJs::flow_with_env(cx, env, l, u)
+}
+
+/// Does the property write `data` on `obj`, as a flow of its own.
+pub fn set_prop_with_env<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    (obj, data): (&Type, &SetPropData),
+) -> Result<(), FlowJsException> {
+    dispatch::set_prop(cx, env, None, obj, data)
 }
 
 pub fn flow_t_with_env<'cx>(
