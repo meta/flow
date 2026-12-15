@@ -13,7 +13,7 @@
     "minimist": "~1.2.6",
     "mkdirp": "^0.5.1",
     "rimraf": "^2.5.2",
-    "semver": "^7.5.2",
+    "semver": "^7.8.6",
     "vscode-jsonrpc": "^6.0.0",
     "vscode-uri": "^2.1.2"
   },
