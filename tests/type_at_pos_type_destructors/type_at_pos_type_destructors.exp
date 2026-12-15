@@ -185,7 +185,7 @@ Flags:
 type ReactA = React.ComponentProps<typeof MyComponent>
 
 'MyComponent' defined at react-component.js:5:6
-'React.ComponentProps' defined at (lib) react.js:928:22
+'React.ComponentProps' defined at (lib) react.js:930:22
 
 react-component.js:12:6,12:11
 
@@ -193,8 +193,8 @@ react-component.js:14:6
 Flags:
 type ReactAP<X extends React.ElementType> = React.ComponentProps<X>
 
-'React.ComponentProps' defined at (lib) react.js:928:22
-'React.ElementType' defined at (lib) react.js:601:22
+'React.ComponentProps' defined at (lib) react.js:930:22
+'React.ElementType' defined at (lib) react.js:603:22
 
 react-component.js:14:6,14:12
 

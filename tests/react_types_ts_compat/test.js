@@ -15,6 +15,10 @@ JsxDevRuntime.Fragment as typeof Fragment; // ok
 declare const fce: React.FunctionComponentElement<{x: number}>;
 fce as React.ReactElement<{x: number}>; // ok
 fce as React.ReactElement<{x: string}>; // error
+declare const node: React.Node;
+if (React.isValidElement(node)) {
+  node as React.MixedElement; // ok
+}
 
 declare const html: React.DetailedReactHTMLElement<{readonly role: string}, HTMLDivElement>;
 html as React.ReactElement<{readonly role: string}, string>; // ok

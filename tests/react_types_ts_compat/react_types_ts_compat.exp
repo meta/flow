@@ -44,8 +44,8 @@ Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-fu
          ^^^
 
 References:
-   <BUILTINS>/react.js:1914:29
-   1914|   declare export const jsx: React$CreateElement;
+   <BUILTINS>/react.js:1918:29
+   1918|   declare export const jsx: React$CreateElement;
                                      ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -58,8 +58,8 @@ Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:1948:32
-   1948|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:1952:32
+   1952|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -95,14 +95,14 @@ References:
                                  ^^^^^^^^^^^ [5]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:21:1
+Error ----------------------------------------------------------------------------------------------------- test.js:25:1
 
 Cannot cast `html` to `React.ReactElement<{readonly role: string}, React.FC<{}>>` because in type argument
 `ElementType` [1] > at least one member of `React.HTMLElementType` [2]: `"a"` [2] is incompatible with
 `component()` [3]. [incompatible-type]
 
-   test.js:21:1
-    21| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
+   test.js:25:1
+    25| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
         ^^^^
 
 References:
@@ -112,27 +112,27 @@ References:
    <BUILTINS>/react.js:203:91
    203|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
                                                                                                   ^^^^^^^^^^^^^^^ [2]
-   test.js:21:53
-    21| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
+   test.js:25:53
+    25| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
                                                             ^^^^^^^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:25:43
+Error ---------------------------------------------------------------------------------------------------- test.js:29:43
 
 Cannot instantiate `React.DetailedReactHTMLElement` because in type argument `P`: `{role: number}` [1] is incompatible
 with `React.HTMLAttributes<HTMLDivElement>` [2]. For example, `number` [3] is incompatible with `undefined` [4].
 [incompatible-type]
 
-   test.js:25:43
-    25| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+   test.js:29:43
+    29| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
                                                   ^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:874:62
-   874|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
+   <BUILTINS>/react.js:876:62
+   876|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
                                                                      ^^^^^^^^^^^^^^^^^ [2]
-   test.js:25:50
-    25| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+   test.js:29:50
+    29| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
                                                          ^^^^^^ [3]
    <BUILTINS>/react-dom.d.ts:825:27
    825|         role?: AriaRole | undefined;

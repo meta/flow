@@ -8,8 +8,8 @@ Cannot cast `React.Component` to `number` because class `Component` [1] is incom
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1277:19
-   1277|     declare class Component<Props, State = void> {
+   <BUILTINS>/react.js:1281:19
+   1281|     declare class Component<Props, State = void> {
                            ^^^^^^^^^ [1]
    commonjs.js:4:20
       4| React.Component as number; // Error
@@ -67,8 +67,8 @@ Cannot cast `React.Component` to `number` because class `Component` [1] is incom
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1277:19
-   1277|     declare class Component<Props, State = void> {
+   <BUILTINS>/react.js:1281:19
+   1281|     declare class Component<Props, State = void> {
                            ^^^^^^^^^ [1]
    es-default.js:4:20
       4| React.Component as number; // Error
@@ -111,8 +111,8 @@ Cannot get `React.Missing` because property `Missing` is missing in `...` [1]. [
                        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1883:26
-   1883|   declare export default typeof React;
+   <BUILTINS>/react.js:1887:26
+   1887|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -126,8 +126,8 @@ Cannot cast `React.Component` to `number` because class `Component` [1] is incom
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1277:19
-   1277|     declare class Component<Props, State = void> {
+   <BUILTINS>/react.js:1281:19
+   1281|     declare class Component<Props, State = void> {
                            ^^^^^^^^^ [1]
    es-namespace.js:4:20
       4| React.Component as number; // Error
