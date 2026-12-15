@@ -1985,6 +1985,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "flow_tsrs"
+version = "0.0.0"
+dependencies = [
+ "bumpalo",
+ "dupe",
+ "flow_common",
+ "flow_data_structure_wrapper",
+ "flow_flowlib",
+ "flow_parser",
+ "flow_parser_utils",
+ "flow_type_sig",
+ "rayon",
+ "regex",
+ "rustc-hash",
+ "serde_json",
+ "tsrs_ast",
+ "tsrs_binder",
+ "tsrs_checker",
+ "tsrs_core",
+ "tsrs_diagnostics",
+ "tsrs_module",
+ "tsrs_modulespecifiers",
+ "tsrs_scanner",
+ "tsrs_tsoptions",
+]
+
+[[package]]
 name = "flow_type_sig"
 version = "0.0.0"
 dependencies = [
