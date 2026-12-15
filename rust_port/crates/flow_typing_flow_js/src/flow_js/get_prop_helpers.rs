@@ -38,12 +38,13 @@ impl flow_js_utils::GetPropHelper for FlowJs {
     }
 
     fn return_<'cx>(
-        _cx: &mut Context<'cx>,
-        _env: &FlowJsEnv,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
         _use_op: UseOp,
-        _trace: DepthTrace,
+        trace: DepthTrace,
         t: Type,
     ) -> Result<Self::R, FlowJsException> {
+        let t = helpers::eval_top_level_eval_t(cx, env, trace, t)?;
         Ok(Box::new(move |_cx, tout| {
             tout.add(t);
             Ok(())

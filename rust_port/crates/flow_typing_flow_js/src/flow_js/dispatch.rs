@@ -4100,6 +4100,7 @@ fn __flow_impl<'cx>(
         // site to downstream uses.
         (AnnotT(r, t, use_desc), _) => {
             let t = helpers::reposition_reason(cx, env, Some(trace), r, *use_desc, t)?;
+            let t = helpers::eval_top_level_eval_t(cx, env, trace, t)?;
             return Ok(Some(TailCall::RecFlow(
                 t,
                 u.dupe(),

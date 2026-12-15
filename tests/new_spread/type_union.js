@@ -36,3 +36,53 @@ interface I1 {}
 type Union5 = I1 | Union3 | Union4;
 declare const x4: {...Union5, ...}; // OK
 x4 as {...};
+
+// Indexed access over a union key on a ReactDRO-wrapped Record or Array
+// collapses duplicate evaluated EvalTs before object spread (no bogus
+// exponential-spread even without reposition_inner).
+declare hook useState<S>(init: () => S): [S, (updater: (prev: S) => S) => void];
+declare hook useConfig<C>(x: C): C;
+
+type Dim = 'a' | 'b' | 'c' | 'd';
+type Strength = 'strong' | 'partial' | 'weak';
+type Row = {strength: Strength, reason: string};
+
+component RecordHookSpread(dim: Dim, initial: Readonly<{[K in Dim]: Row}>) {
+  const [applicability] = useState<Readonly<{[K in Dim]: Row}>>(() => initial);
+  const row = applicability[dim];
+  const mergeRow = (patch: Partial<typeof row>) => {
+    const merged = {...row, ...patch}; // OK: not exponential-spread
+    merged.strength as Strength; // OK
+    merged.strength as number; // Error: Strength ~> number
+    return merged;
+  };
+  const cfg = useConfig<{[K in Dim]: {readonly [key: string]: string}}>({
+    a: {},
+    b: {},
+    c: {},
+    d: {},
+  });
+  const base = cfg[dim];
+  const mergedDict = {...base, ...cfg[dim]}; // OK: not exponential-spread
+  mergedDict as {readonly [key: string]: string}; // OK
+  return null;
+}
+
+component ArrayHookSpread(
+  cond: boolean,
+  idx: 0 | 1 | 2 | 3,
+  initial: Array<Row>,
+  fallback: {extra: number},
+) {
+  const [arr] = useState<Array<Row>>(() => initial);
+  const row = arr[idx];
+  const mergeRow = (patch: Partial<typeof row>) => {
+    const merged = {...row, ...patch}; // OK: not exponential-spread
+    merged.reason as string; // OK
+    return merged;
+  };
+  const nested = cond ? arr[idx] : fallback;
+  const mergedNested = {...nested, tag: 'ok'}; // OK: collapsed OpenT inside union
+  mergedNested.tag as string; // OK
+  return null;
+}

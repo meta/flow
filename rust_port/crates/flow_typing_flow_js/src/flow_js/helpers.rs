@@ -14,6 +14,7 @@ use std::sync::Arc;
 use dupe::OptionDupedExt;
 use flow_common::reason::Name;
 use flow_common_utils::option_utils;
+use flow_data_structure_wrapper::int_map::IntHashSet;
 use flow_typing_context::Narrowing;
 use flow_typing_context::TypingMode;
 use flow_typing_errors::error_message::EPropNotReadableData;
@@ -2230,6 +2231,89 @@ pub(super) fn apply_method_action<'cx>(
     }
 }
 
+/// Evaluates top-level `EvalT`s (including through non-implicit resolved
+/// `OpenT`s) and unwraps non-implicit resolved `OpenT`s produced by those
+/// evaluations. Used by `GetPropHelper::return_`, `perform_elem_action`, and
+/// `(AnnotT, _)` so property/element reads and annotated aliases do not rely
+/// on `reposition_inner` to force destructors. When no `EvalT` is reached,
+/// returns `t` unchanged so callers preserve `OpenT` wrappers such as cyclic
+/// tvars or `OpenT(EmptyT)`.
+#[inline]
+pub(super) fn eval_top_level_eval_t<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t: Type,
+) -> Result<Type, FlowJsException> {
+    match t.deref() {
+        TypeInner::EvalT { .. } => eval_top_level_eval_t_slow(cx, env, trace, t),
+        TypeInner::OpenT(tvar) if tvar.implicit_type_param().is_none() => {
+            eval_top_level_eval_t_slow(cx, env, trace, t)
+        }
+        _ => Ok(t),
+    }
+}
+
+#[inline(never)]
+fn eval_top_level_eval_t_slow<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t: Type,
+) -> Result<Type, FlowJsException> {
+    let orig = t.dupe();
+    let mut t = t;
+    let mut evaluated = false;
+    let mut eval_trace = trace;
+    let mut inline_seen = [0i32; 8];
+    let mut inline_len = 0usize;
+    let mut overflow_seen: Option<IntHashSet<i32>> = None;
+    loop {
+        match t.deref() {
+            TypeInner::EvalT {
+                type_: root,
+                defer_use_t,
+                id: eval_id,
+            } => {
+                let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
+                eval_trace = DepthTrace::rec_trace(eval_trace);
+                recursion_check::check(cx, eval_trace)?;
+                t = eval_helpers::mk_type_destructor(
+                    cx,
+                    env,
+                    eval_trace,
+                    use_op_prime.dupe(),
+                    orig_reason,
+                    root,
+                    d,
+                    eval_id.dupe(),
+                )?;
+                evaluated = true;
+            }
+            TypeInner::OpenT(tvar) if tvar.implicit_type_param().is_none() => {
+                let id = tvar.id() as i32;
+                if let Some(set) = &mut overflow_seen {
+                    if !set.insert(id) {
+                        break;
+                    }
+                } else if inline_seen[..inline_len].contains(&id) {
+                    break;
+                } else if inline_len < inline_seen.len() {
+                    inline_seen[inline_len] = id;
+                    inline_len += 1;
+                } else {
+                    let mut set: IntHashSet<i32> = inline_seen.into_iter().collect();
+                    set.insert(id);
+                    overflow_seen = Some(set);
+                }
+                t = cx.resolve_tvar(id);
+            }
+            _ => break,
+        }
+    }
+    Ok(if evaluated { t } else { orig })
+}
+
 pub(super) fn perform_elem_action<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2244,15 +2328,9 @@ pub(super) fn perform_elem_action<'cx>(
     match (action, restrict_deletes) {
         (ElemAction::ReadElem(deref!(ReadElemData { tout, .. })), _) => {
             let loc = reason_op.loc().dupe();
-            tout.add(reposition(
-                cx,
-                env,
-                Some(trace),
-                loc,
-                None,
-                None,
-                value.dupe(),
-            )?);
+            let value = reposition(cx, env, Some(trace), loc, None, None, value.dupe())?;
+            let value = eval_top_level_eval_t(cx, env, trace, value)?;
+            tout.add(value);
         }
         (
             ElemAction::WriteElem(

@@ -748,6 +748,24 @@ References:
                       ^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------- type_union.js:56:5
+
+Cannot cast `merged.strength` to `number` because in at least one member of `Strength` [1]: `"strong"` [1] is
+incompatible with `number` [2]. [incompatible-type]
+
+   type_union.js:56:5
+   56|     merged.strength as number; // Error: Strength ~> number
+           ^^^^^^^^^^^^^^^
+
+References:
+   type_union.js:48:23
+   48| type Row = {strength: Strength, reason: string};
+                             ^^^^^^^^ [1]
+   type_union.js:56:24
+   56|     merged.strength as number; // Error: Strength ~> number
+                              ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------ type_void.js:10:1
 
 Cannot cast `o1` to `{}` because inexact `{...}` [1] is incompatible with exact `{}` [2]. [incompatible-exact]
@@ -978,4 +996,4 @@ References:
 
 
 
-Found 55 errors
+Found 56 errors
