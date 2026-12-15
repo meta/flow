@@ -1082,7 +1082,7 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
         ts_accessibility: Option<&class::ts_accessibility::TSAccessibility<Loc>>,
         leading: &[Comment<Loc>],
     ) -> Result<Option<class::BodyElement<Loc, Loc>>, Rollback> {
-        match declaration_parser::convert_function_params_to_type_params(params) {
+        match declaration_parser::convert_function_params_to_type_params(params, env.is_tsrs_ts()) {
             Ok(type_params) => {
                 if !env.should_parse_types() {
                     env.error(ParseError::UnexpectedTypeDeclaration)?;
@@ -1160,7 +1160,7 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
         ts_accessibility: Option<&class::ts_accessibility::TSAccessibility<Loc>>,
         leading: &[Comment<Loc>],
     ) -> Result<Option<class::BodyElement<Loc, Loc>>, Rollback> {
-        match declaration_parser::convert_function_params_to_type_params(params) {
+        match declaration_parser::convert_function_params_to_type_params(params, env.is_tsrs_ts()) {
             Ok(type_params) => {
                 let return_ = match return_annot {
                     function::ReturnAnnot::Available(annot) => {
@@ -1896,12 +1896,12 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
             // for abstract methods. A `{` after a newline is still a method
             // body, which is invalid for an abstract method.
             let is_bodyless_method = (peek::token(env) == &TokenKind::TSemicolon
-                || ((env.in_ambient_context() || abstract_)
-                    && (!abstract_ || peek::token(env) != &TokenKind::TLcurly)
+                || ((env.in_ambient_context() || abstract_ || env.is_tsrs_ts())
+                    && peek::token(env) != &TokenKind::TLcurly
                     && peek::is_implicit_semicolon(env)))
                 && !async_
                 && !generator
-                && (kind != class::MethodKind::Constructor || env.is_d_ts());
+                && (kind != class::MethodKind::Constructor || env.is_d_ts() || env.is_tsrs_ts());
 
             // Wrap function type as Type.annotation for DeclareMethod
             let make_method_value =
@@ -1958,7 +1958,10 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
 
             if abstract_ && is_bodyless_method {
                 // Abstract method - try to convert params to type params
-                match declaration_parser::convert_function_params_to_type_params(&params) {
+                match declaration_parser::convert_function_params_to_type_params(
+                    &params,
+                    env.is_tsrs_ts(),
+                ) {
                     Ok(type_params) => {
                         match &key {
                             expression::object::Key::PrivateName(priv_name) => {
@@ -1994,7 +1997,7 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
                 && kind != class::MethodKind::Set
                 && decorators.is_empty()
                 && match &return_annot {
-                    function::ReturnAnnot::Missing(_) => env.is_d_ts(),
+                    function::ReturnAnnot::Missing(_) => env.is_d_ts() || env.is_tsrs_ts(),
                     _ => true,
                 }
             {
@@ -2243,6 +2246,18 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
         generator,
     )?;
 
+    let is_accessor = env.is_tsrs_ts()
+        && matches!(peek::token(env), TokenKind::TIdentifier { raw, .. } if raw == "accessor")
+        && !peek::has_line_terminator_after_current(env)
+        && peek::current_token_is_followed_by_object_key(env, true);
+    let leading_accessor = if is_accessor {
+        let leading = peek::comments(env);
+        eat::token(env)?;
+        leading
+    } else {
+        Vec::new()
+    };
+
     if !generator && variance.is_some() {
         let result_generator_start_loc = if peek::token(env) == &TokenKind::TMult {
             Some(peek::loc(env).dupe())
@@ -2266,10 +2281,12 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
         leading_override,
         leading_async,
         leading_generator,
+        leading_accessor,
     ]
     .concat();
 
     let in_ambient_context = env.in_ambient_context();
+    let is_tsrs_ts = env.is_tsrs_ts();
     match (async_, generator, peek::token(env)) {
         (false, false, TokenKind::TIdentifier { raw, .. }) if raw == "get" => {
             let leading_get = peek::comments(env);
@@ -2351,11 +2368,12 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
                 )
             }
         }
-        (false, false, TokenKind::TLbracket) if in_ambient_context => {
+        (false, false, TokenKind::TLbracket) if in_ambient_context || is_tsrs_ts => {
             // Consume `[`, then disambiguate: index signature vs computed property.
             // Index signature: [id: type]: type — the token after the identifier is T_COLON.
             // Computed property: [expr] — anything else.
             let leading_lbracket = peek::comments(env);
+            let lbracket_loc = peek::loc(env).dupe();
             expect::token(env, TokenKind::TLbracket)?;
             if peek::ambient_computed_property_is_indexer(env) {
                 if !env.should_parse_types() {
@@ -2409,7 +2427,7 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
                 Ok(class::BodyElement::IndexSignature(indexer))
             } else {
                 // Computed property — `[` already consumed, parse expression and `]`
-                let (loc, mut computed_key) = with_loc(Some(start_loc.dupe()), env, |env| {
+                let (loc, mut computed_key) = with_loc(Some(lbracket_loc), env, |env| {
                     let expr = env.with_no_in(false, expression_parser::assignment)?;
                     expect::token(env, TokenKind::TRbracket)?;
                     let trailing = eat::trailing_comments(env);

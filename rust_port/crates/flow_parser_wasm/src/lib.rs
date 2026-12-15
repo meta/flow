@@ -325,6 +325,7 @@ pub extern "C" fn hermesParse(
         ambient: false,
         allow_return_outside_function: allow_return_outside != 0,
         oxc_type_feature_parser_rules: false,
+        tsrs_checker: false,
     };
     // Mirror upstream Hermes' ParseFlowSetting: a file with the pragma parses
     // all Flow syntax (ALL). Without it, `Detect` still parses unambiguous Flow
@@ -920,6 +921,7 @@ mod tests {
             ambient: false,
             allow_return_outside_function: false,
             oxc_type_feature_parser_rules: false,
+            tsrs_checker: false,
         };
         let file_key = flow_parser::file_key::FileKey::new(
             flow_parser::file_key::FileKeyInner::SourceFile(filename.to_string()),

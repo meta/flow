@@ -2019,29 +2019,34 @@ fn declare_function(
             let mut tparams = type_parser::parse_type_params(env)?;
             comment_attachment::type_params_remove_trailing(env, tparams.as_mut());
             let params = type_parser::parse_function_param_list(env)?;
-            expect::token(env, TokenKind::TColon)?;
-            eat::push_lex_mode(env, LexMode::Type);
-            let return_ = if is_start_of_type_guard(env) && effect != function::Effect::Hook {
-                let guard = type_parser::parse_type_guard(env)?;
-                types::function::ReturnAnnotation::TypeGuard(guard)
+            let return_ = if env.is_tsrs_ts() && peek::token(env) != &TokenKind::TColon {
+                types::function::ReturnAnnotation::Missing(peek::loc(env).start_loc())
             } else {
-                let return_type = type_parser::parse_type(env)?;
-                let has_predicate = peek::token(env) == &TokenKind::TChecks;
-                if has_predicate && effect != function::Effect::Hook {
-                    let mut rt = return_type;
-                    comment_attachment::type_remove_trailing(env, &mut rt);
-                    types::function::ReturnAnnotation::Available(types::Annotation {
-                        loc: rt.loc().dupe(),
-                        annotation: rt,
-                    })
+                expect::token(env, TokenKind::TColon)?;
+                eat::push_lex_mode(env, LexMode::Type);
+                let r = if is_start_of_type_guard(env) && effect != function::Effect::Hook {
+                    let guard = type_parser::parse_type_guard(env)?;
+                    types::function::ReturnAnnotation::TypeGuard(guard)
                 } else {
-                    types::function::ReturnAnnotation::Available(types::Annotation {
-                        loc: return_type.loc().dupe(),
-                        annotation: return_type,
-                    })
-                }
+                    let return_type = type_parser::parse_type(env)?;
+                    let has_predicate = peek::token(env) == &TokenKind::TChecks;
+                    if has_predicate && effect != function::Effect::Hook {
+                        let mut rt = return_type;
+                        comment_attachment::type_remove_trailing(env, &mut rt);
+                        types::function::ReturnAnnotation::Available(types::Annotation {
+                            loc: rt.loc().dupe(),
+                            annotation: rt,
+                        })
+                    } else {
+                        types::function::ReturnAnnotation::Available(types::Annotation {
+                            loc: return_type.loc().dupe(),
+                            annotation: return_type,
+                        })
+                    }
+                };
+                eat::pop_lex_mode(env);
+                r
             };
-            eat::pop_lex_mode(env);
             Ok(types::Function {
                 params,
                 return_,

@@ -691,57 +691,113 @@ pub(super) fn parse_async(env: &mut ParserEnv) -> Result<(bool, Vec<Comment<Loc>
 /// Returns Ok type_param or Err error_reason.
 fn convert_function_param_to_type_param(
     param: &function::Param<Loc, Loc>,
+    allow_untyped: bool,
 ) -> Result<types::function::Param<Loc, Loc>, &'static str> {
     match param {
         function::Param::RegularParam {
             loc,
             argument,
-            default: _,
-        } => match argument {
-            pattern::Pattern::Identifier { inner, .. } => {
-                let pattern::Identifier {
-                    name,
-                    annot,
-                    optional,
-                    ..
-                } = inner.as_ref();
-                match annot {
-                    types::AnnotationOrHint::Available(types::Annotation {
-                        annotation, ..
-                    }) => Ok(types::function::Param {
-                        loc: loc.dupe(),
-                        param: types::function::ParamKind::Labeled {
-                            name: name.clone(),
-                            annot: annotation.clone(),
-                            optional: *optional,
-                        },
-                    }),
-                    types::AnnotationOrHint::Missing(_) => {
-                        Err("parameter is missing a type annotation")
+            default,
+        } => {
+            if allow_untyped && default.is_some() {
+                return Err("parameter initializer is not allowed in overload signature");
+            }
+            match argument {
+                pattern::Pattern::Identifier { inner, .. } => {
+                    let pattern::Identifier {
+                        name,
+                        annot,
+                        optional,
+                        ..
+                    } = inner.as_ref();
+                    match annot {
+                        types::AnnotationOrHint::Available(types::Annotation {
+                            annotation,
+                            ..
+                        }) => Ok(types::function::Param {
+                            loc: loc.dupe(),
+                            param: types::function::ParamKind::Labeled {
+                                name: name.clone(),
+                                annot: annotation.clone(),
+                                optional: *optional,
+                            },
+                        }),
+                        types::AnnotationOrHint::Missing(_) if allow_untyped => {
+                            Ok(types::function::Param {
+                                loc: loc.dupe(),
+                                param: types::function::ParamKind::Labeled {
+                                    name: name.clone(),
+                                    annot: types::Type::new(types::TypeInner::Any {
+                                        loc: name.loc.end_loc(),
+                                        comments: None,
+                                    }),
+                                    optional: *optional,
+                                },
+                            })
+                        }
+                        types::AnnotationOrHint::Missing(_) => {
+                            Err("parameter is missing a type annotation")
+                        }
                     }
                 }
+                pattern::Pattern::Object { inner, .. }
+                    if matches!(inner.annot, types::AnnotationOrHint::Available(_)) =>
+                {
+                    Ok(types::function::Param {
+                        loc: loc.dupe(),
+                        param: types::function::ParamKind::Destructuring(argument.clone()),
+                    })
+                }
+                pattern::Pattern::Array { inner, .. }
+                    if matches!(inner.annot, types::AnnotationOrHint::Available(_)) =>
+                {
+                    Ok(types::function::Param {
+                        loc: loc.dupe(),
+                        param: types::function::ParamKind::Destructuring(argument.clone()),
+                    })
+                }
+                pattern::Pattern::Object { loc: ploc, inner } if allow_untyped => {
+                    let mut obj = (**inner).clone();
+                    obj.annot = types::AnnotationOrHint::Available(types::Annotation {
+                        loc: ploc.end_loc(),
+                        annotation: types::Type::new(types::TypeInner::Any {
+                            loc: ploc.end_loc(),
+                            comments: None,
+                        }),
+                    });
+                    Ok(types::function::Param {
+                        loc: loc.dupe(),
+                        param: types::function::ParamKind::Destructuring(
+                            pattern::Pattern::Object {
+                                loc: ploc.dupe(),
+                                inner: Arc::new(obj),
+                            },
+                        ),
+                    })
+                }
+                pattern::Pattern::Array { loc: ploc, inner } if allow_untyped => {
+                    let mut arr = (**inner).clone();
+                    arr.annot = types::AnnotationOrHint::Available(types::Annotation {
+                        loc: ploc.end_loc(),
+                        annotation: types::Type::new(types::TypeInner::Any {
+                            loc: ploc.end_loc(),
+                            comments: None,
+                        }),
+                    });
+                    Ok(types::function::Param {
+                        loc: loc.dupe(),
+                        param: types::function::ParamKind::Destructuring(pattern::Pattern::Array {
+                            loc: ploc.dupe(),
+                            inner: Arc::new(arr),
+                        }),
+                    })
+                }
+                pattern::Pattern::Object { .. } | pattern::Pattern::Array { .. } => {
+                    Err("destructuring parameter is missing a type annotation")
+                }
+                _ => Err("complex parameter patterns are not allowed"),
             }
-            pattern::Pattern::Object { inner, .. }
-                if matches!(inner.annot, types::AnnotationOrHint::Available(_)) =>
-            {
-                Ok(types::function::Param {
-                    loc: loc.dupe(),
-                    param: types::function::ParamKind::Destructuring(argument.clone()),
-                })
-            }
-            pattern::Pattern::Array { inner, .. }
-                if matches!(inner.annot, types::AnnotationOrHint::Available(_)) =>
-            {
-                Ok(types::function::Param {
-                    loc: loc.dupe(),
-                    param: types::function::ParamKind::Destructuring(argument.clone()),
-                })
-            }
-            pattern::Pattern::Object { .. } | pattern::Pattern::Array { .. } => {
-                Err("destructuring parameter is missing a type annotation")
-            }
-            _ => Err("complex parameter patterns are not allowed"),
-        },
+        }
         function::Param::ParamProperty { .. } => Err("parameter properties are not allowed"),
     }
 }
@@ -750,12 +806,13 @@ fn convert_function_param_to_type_param(
 /// Returns Ok type_params or Err if any conversion fails.
 pub(super) fn convert_function_params_to_type_params(
     params: &function::Params<Loc, Loc>,
+    allow_untyped: bool,
 ) -> Result<types::function::Params<Loc, Loc>, ()> {
     let mut converted = Vec::new();
     let mut has_error = false;
 
     for param in params.params.iter() {
-        match convert_function_param_to_type_param(param) {
+        match convert_function_param_to_type_param(param, allow_untyped) {
             Ok(p) => converted.push(p),
             Err(_) => has_error = true,
         }
@@ -780,7 +837,7 @@ pub(super) fn convert_function_params_to_type_params(
                 argument: rest_param.argument.clone(),
                 default: None,
             };
-            match convert_function_param_to_type_param(&temp_param) {
+            match convert_function_param_to_type_param(&temp_param, allow_untyped) {
                 Ok(type_param) => {
                     let rest = types::function::RestParam {
                         loc: rest_param.loc.dupe(),
@@ -897,9 +954,9 @@ pub(super) fn parse_function(
             && (peek::token(env) == &TokenKind::TSemicolon || peek::is_implicit_semicolon(env))
             && !async_
             && !generator
-            && !matches!(return_, function::ReturnAnnot::Missing(_))
+            && (!matches!(return_, function::ReturnAnnot::Missing(_)) || env.is_tsrs_ts())
         {
-            convert_function_params_to_type_params(&params)
+            convert_function_params_to_type_params(&params, env.is_tsrs_ts())
         } else {
             Err(())
         };
@@ -931,15 +988,18 @@ pub(super) fn parse_function(
                     function::ReturnAnnot::TypeGuard(tg) => {
                         types::function::ReturnAnnotation::TypeGuard(tg.guard.clone())
                     }
-                    function::ReturnAnnot::Missing(_) => {
-                        // Should not happen - already checked above
-                        types::function::ReturnAnnotation::Available(types::Annotation {
-                            loc: LOC_NONE,
-                            annotation: types::Type::new(types::TypeInner::Any {
+                    function::ReturnAnnot::Missing(loc) => {
+                        if env.is_tsrs_ts() {
+                            types::function::ReturnAnnotation::Missing(loc.dupe())
+                        } else {
+                            types::function::ReturnAnnotation::Available(types::Annotation {
                                 loc: LOC_NONE,
-                                comments: None,
-                            }),
-                        })
+                                annotation: types::Type::new(types::TypeInner::Any {
+                                    loc: LOC_NONE,
+                                    comments: None,
+                                }),
+                            })
+                        }
                     }
                 };
 

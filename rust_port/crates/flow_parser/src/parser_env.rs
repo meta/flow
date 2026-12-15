@@ -353,6 +353,10 @@ pub struct ParseOptions {
     /// parse type syntax shared by Flow and TypeScript by the rules of the oxc
     /// TypeScript parser, reporting Flow-only spellings of that syntax
     pub oxc_type_feature_parser_rules: bool,
+    /// enable TypeScript-only syntax handled by `tsrs_checker` (untyped TS signatures,
+    /// non-ambient namespaces, `using`, `<T>expr`, etc.); must only be enabled when
+    /// `tsrs_checker` checks `.ts` files so invalid/untyped TS constructs are validated
+    pub tsrs_checker: bool,
 }
 
 impl Default for ParseOptions {
@@ -371,6 +375,7 @@ impl Default for ParseOptions {
             ambient: false,
             allow_return_outside_function: false,
             oxc_type_feature_parser_rules: false,
+            tsrs_checker: false,
         }
     }
 }
@@ -389,6 +394,7 @@ pub const PERMISSIVE_PARSE_OPTIONS: ParseOptions = ParseOptions {
     ambient: false,
     allow_return_outside_function: false,
     oxc_type_feature_parser_rules: false,
+    tsrs_checker: false,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -790,6 +796,11 @@ impl<'a> ParserEnv<'a> {
     pub(crate) fn is_ts(&self) -> bool {
         self.source()
             .is_some_and(|file_key| has_ts_ext(file_key.as_str()))
+    }
+
+    /// True when parsing a TypeScript file destined for `tsrs_checker`.
+    pub(crate) fn is_tsrs_ts(&self) -> bool {
+        self.parse_options.tsrs_checker && self.is_ts()
     }
 
     pub(crate) fn source(&self) -> Option<FileKey> {

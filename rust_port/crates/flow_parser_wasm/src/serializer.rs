@@ -5222,6 +5222,7 @@ mod tests {
             ambient: false,
             allow_return_outside_function: false,
             oxc_type_feature_parser_rules: false,
+            tsrs_checker: false,
         };
         let (program, errors) = flow_parser::parse_program_file::<()>(
             false,

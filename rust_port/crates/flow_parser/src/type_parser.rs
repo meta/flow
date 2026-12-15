@@ -1756,8 +1756,16 @@ fn function_param_from_type_annotation(
     let name = reparse_type_annotation_as_identifier(env, &left)?;
     let (loc, (optional, annot)) = with_loc(Some(start_loc), env, |env| {
         let optional = eat::maybe(env, TokenKind::TPling)?;
-        expect::token(env, TokenKind::TColon)?;
-        let annot = type_inner(env)?;
+        let annot = if env.is_tsrs_ts() && peek::token(env) != &TokenKind::TColon {
+            let empty_loc = peek::loc(env).start_loc();
+            types::Type::new(TypeInner::Any {
+                loc: empty_loc,
+                comments: None,
+            })
+        } else {
+            expect::token(env, TokenKind::TColon)?;
+            type_inner(env)?
+        };
         Ok((optional, annot))
     })?;
     Ok(types::function::Param {
@@ -2798,14 +2806,14 @@ fn object_type(
 
         let (loc, mut prop) = with_loc(Some(start_loc), env, |env| {
             let optional = eat::maybe(env, TokenKind::TPling)?;
-            let ate_colon = if is_class {
+            let ate_colon = if is_class || env.is_tsrs_ts() {
                 eat::maybe(env, TokenKind::TColon)?
             } else {
                 expect::token_maybe(env, TokenKind::TColon)?
             };
             let value = if ate_colon {
                 types::object::PropertyValue::Init(Some(type_inner(env)?))
-            } else if is_class {
+            } else if is_class || env.is_tsrs_ts() {
                 types::object::PropertyValue::Init(None)
             } else {
                 types::object::PropertyValue::Init(Some(types::Type::new(TypeInner::Any {
