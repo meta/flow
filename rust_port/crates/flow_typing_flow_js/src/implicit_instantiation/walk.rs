@@ -1694,7 +1694,7 @@ impl<'e> Walker<'e> {
             // the optimized union tells them apart; otherwise member by member.
             TypeInner::UnionT(reason, rep) => match nullish_members(cx, reason, rep, false) {
                 Some(true) => {
-                    let filtered = flow_js_utils::remove_predicate_from_union(
+                    let (filtered, _) = flow_js_utils::remove_predicate_from_union(
                         reason.dupe(),
                         cx,
                         |t| is_nullish(t, false),
@@ -1941,7 +1941,7 @@ impl<'e> Walker<'e> {
                         nullish_members(cx, type_util::reason_of_t(&u), rep, true) =>
             {
                 if nullish {
-                    let filtered = flow_js_utils::remove_predicate_from_union(
+                    let (filtered, _) = flow_js_utils::remove_predicate_from_union(
                         reason.dupe(),
                         cx,
                         |t| is_nullish(t, true),

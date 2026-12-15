@@ -2494,34 +2494,34 @@ fn resolve_op_assign<'cx>(
         | ast::expression::AssignmentOperator::OrAssign
         | ast::expression::AssignmentOperator::NullishAssign => {
             let lhs_patt = statement::assignment_lhs(cx, lhs)?;
-            let (_, lhs_t) = lhs_patt.loc();
+            let (lhs_loc, lhs_t) = lhs_patt.loc();
             let (rhs_result, right_throws) =
                 flow_typing_utils::abnormal::catch_expr_control_flow_exception(|| {
                     statement::expression(None, None, None, cx, rhs)
                 })?;
+            let rhs_loc = &rhs_result.loc().0;
             let rhs_t = rhs_result.loc().1.dupe();
             let rhs_t = if right_throws {
                 type_::empty_t::at(exp_loc.dupe())
             } else {
                 rhs_t
             };
+            use type_operation_utils::operators;
             Ok(match op {
                 ast::expression::AssignmentOperator::NullishAssign => {
-                    type_operation_utils::operators::logical_nullish_coalesce(
-                        cx, &reason, lhs_t, &rhs_t,
+                    operators::logical_nullish_coalesce(
+                        cx,
+                        &reason,
+                        (lhs_loc, lhs_t),
+                        (rhs_loc, &rhs_t),
                     )?
                 }
                 ast::expression::AssignmentOperator::AndAssign => {
-                    type_operation_utils::operators::logical_and(
-                        cx,
-                        &reason,
-                        Some((lhs_patt.loc().0.dupe(), lhs_t)),
-                        lhs_t,
-                        &rhs_t,
-                    )?
+                    let check = Some((lhs_loc.dupe(), lhs_t));
+                    operators::logical_and(cx, &reason, check, (lhs_loc, lhs_t), (rhs_loc, &rhs_t))?
                 }
                 ast::expression::AssignmentOperator::OrAssign => {
-                    type_operation_utils::operators::logical_or(cx, &reason, lhs_t, &rhs_t)?
+                    operators::logical_or(cx, &reason, (lhs_loc, lhs_t), (rhs_loc, &rhs_t))?
                 }
                 _ => unreachable!("Bad conditional guard"),
             })

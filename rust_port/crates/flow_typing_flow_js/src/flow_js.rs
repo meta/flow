@@ -708,10 +708,9 @@ impl FlowJs {
         env: &FlowJsEnv,
         trace: Option<DepthTrace>,
         reason: &Reason,
-        unresolved: &[Type],
-        resolved: &[Type],
-    ) -> Result<Type, FlowJsException> {
-        helpers::resolve_union(cx, env, trace, reason, unresolved, resolved)
+        rep: &union_rep::UnionRep,
+    ) -> Result<(Type, Option<ALoc>), FlowJsException> {
+        helpers::resolve_union_rep(cx, env, trace, reason, rep)
     }
 
     pub fn possible_concrete_types_for_walk_with_env<'cx>(

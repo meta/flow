@@ -320,15 +320,20 @@ fn flow_all_in_union<'cx>(
     rep: &union_rep::UnionRep,
     u: &UseT<Cx>,
 ) -> Result<(), FlowJsException> {
-    flow_js_utils::iter_union(
-        |cx, trace, (t, u)| FlowJs::rec_flow_with_env(cx, env, *trace, t, u),
-        (),
-        |_, _| (),
-        cx,
-        trace,
-        rep,
-        u,
-    )
+    for (t, loc) in rep.members_with_branch_locs() {
+        match (loc, u.deref()) {
+            (Some(loc), UseT(use_op, u_type)) => FlowJs::rec_flow_t_with_env(
+                cx,
+                env,
+                *trace,
+                type_util::with_branch_loc(use_op.dupe(), Some(loc)),
+                t,
+                u_type,
+            )?,
+            _ => FlowJs::rec_flow_with_env(cx, env, *trace, t, u)?,
+        }
+    }
+    Ok(())
 }
 
 /// `l` flows into `rest`, the members of a union with `null` and `void` members other than those:
@@ -5089,6 +5094,10 @@ fn flow_union_with_enum_representative<'cx>(
                             &representative,
                             use_op,
                         );
+                        let use_op = type_util::with_branch_loc(
+                            use_op,
+                            rep.branch_locs().and_then(|l| l.first()),
+                        );
                         FlowJs::rec_flow_with_env(
                             cx,
                             env,
@@ -6312,12 +6321,9 @@ pub fn rec_sub_t<'cx>(
         (UnionT(reason, rep), _)
             if rep.members_iter().any(flow_js_utils::is_union_resolvable) =>
         {
-            let (unresolved, resolved): (Vec<Type>, Vec<Type>) = rep
-                .members_iter()
-                .duped()
-                .partition(flow_js_utils::is_union_resolvable);
-            let union_t =
-                FlowJs::resolve_union_with_env(cx, env, Some(trace), reason, &unresolved, &resolved)?;
+            let (union_t, bloc) =
+                FlowJs::resolve_union_with_env(cx, env, Some(trace), reason, rep)?;
+            let use_op = type_util::with_branch_loc(use_op, bloc.as_ref());
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &union_t, u)
         }
         // A value read from an optional slot flows into another optional slot as its declared
@@ -6343,21 +6349,23 @@ pub fn rec_sub_t<'cx>(
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &rest)
                 }
                 union_rep::QuickMemResult::Yes => {
-                    let filtered = flow_js_utils::remove_predicate_from_union(
+                    let (filtered, bloc) = flow_js_utils::remove_predicate_from_union(
                         reason.dupe(),
                         cx,
                         |t| type_util::quick_subtype(None::<&mut fn(&Type)>, t, &void),
                         rep,
                     );
+                    let use_op = type_util::with_branch_loc(use_op, bloc.as_ref());
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &filtered, &rest)
                 }
                 // Member by member, each `void` meeting the slot as `void` does.
-                _ => {
-                    for t in rep.members_iter() {
-                        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), t, u)?;
-                    }
-                    Ok(())
-                }
+                _ => flow_all_in_union(
+                    cx,
+                    env,
+                    &trace,
+                    rep,
+                    &UseT::new(UseT(use_op, u.dupe())),
+                ),
             }
         }
         // As `?T` is a union of `T`, `null` and `void`, a union with `null` and `void` members is
@@ -6379,13 +6387,15 @@ pub fn rec_sub_t<'cx>(
         {
             Ok(())
         }
-        (UnionT(..), UnionT(..))
-            if type_util::is_maybe_union(u)
+        (UnionT(_, rep), UnionT(..))
+            if rep.branch_locs().is_none()
+                && type_util::is_maybe_union(u)
                 && let Some(rest) = type_util::non_maybe_members(l) =>
         {
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &rest, u)
         }
         (UnionT(reason, rep), UnionT(..)) if let Some(rest) = type_util::non_maybe_members(u) => {
+            use union_rep::QuickMemResult::{No, Yes};
             let r = type_util::reason_of_t(u);
             let void = void::make(r.dupe());
             let null = Type::new(DefT(r.dupe(), DefT::new(NullT(NullSource::Normal))));
@@ -6397,33 +6407,21 @@ pub fn rec_sub_t<'cx>(
                     rep,
                 )
             };
-            let filtered = |cx: &mut Context<'cx>, f: &dyn Fn(&Type) -> bool| {
-                flow_js_utils::remove_predicate_from_union(reason.dupe(), cx, f, rep)
-            };
             let is = |t: &Type, x: &Type| type_util::quick_subtype(None::<&mut fn(&Type)>, t, x);
             match (mem(cx, &void), mem(cx, &null)) {
-                (union_rep::QuickMemResult::No, union_rep::QuickMemResult::No) => {
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &rest)
-                }
-                (union_rep::QuickMemResult::Yes, union_rep::QuickMemResult::No) => {
-                    let filtered = filtered(cx, &|t| is(t, &void));
+                (No, No) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &rest),
+                (vm @ (Yes | No), nm @ (Yes | No)) => {
+                    let (drop_v, drop_n) = (matches!(vm, Yes), matches!(nm, Yes));
+                    let (filtered, bloc) = flow_js_utils::remove_predicate_from_union(
+                        reason.dupe(),
+                        cx,
+                        |t| (drop_v && is(t, &void)) || (drop_n && is(t, &null)),
+                        rep,
+                    );
+                    let use_op = type_util::with_branch_loc(use_op, bloc.as_ref());
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &filtered, &rest)
                 }
-                (union_rep::QuickMemResult::No, union_rep::QuickMemResult::Yes) => {
-                    let filtered = filtered(cx, &|t| is(t, &null));
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &filtered, &rest)
-                }
-                (union_rep::QuickMemResult::Yes, union_rep::QuickMemResult::Yes) => {
-                    let filtered = filtered(cx, &|t| is(t, &void) || is(t, &null));
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &filtered, &rest)
-                }
-                _ => flow_all_in_union(
-                    cx,
-                    env,
-                    &trace,
-                    rep,
-                    &UseT::new(UseT(use_op, u.dupe())),
-                ),
+                _ => flow_all_in_union(cx, env, &trace, rep, &UseT::new(UseT(use_op, u.dupe()))),
             }
         }
         // `undefined` in the upper union is matched only by `undefined` in the lower union, so
@@ -6448,17 +6446,18 @@ pub fn rec_sub_t<'cx>(
                     ) =>
         {
             let is_void = |t: &Type| matches!(t.deref(), DefT(_, deref!(VoidT(_))));
-            let upper = flow_js_utils::remove_predicate_from_union(ureason.dupe(), cx, is_void, urep);
-            let lower = match mem {
+            let (upper, _) =
+                flow_js_utils::remove_predicate_from_union(ureason.dupe(), cx, is_void, urep);
+            let (lower, bloc) = match mem {
                 union_rep::QuickMemResult::Yes => flow_js_utils::remove_predicate_from_union(
                     reason.dupe(),
                     cx,
                     |t| type_util::quick_subtype(None::<&mut fn(&Type)>, t, &void),
                     rep,
                 ),
-                _ => l.dupe(),
+                _ => (l.dupe(), None),
             };
-            let without_void_use_op = use_op.dupe();
+            let without_void_use_op = type_util::with_branch_loc(use_op.dupe(), bloc.as_ref());
             match speculation_kit::try_singleton_custom_throw_on_failure(
                 cx,
                 env,
@@ -7378,6 +7377,7 @@ pub fn rec_sub_t<'cx>(
                 ),
             )?;
             // check rendersl <: rendersu
+            let use_op = type_util::strip_top_branch_locs(use_op);
             FlowJs::react_subtype_class_component_render(
                 cx, env, trace, use_op, this, reasonl, renders,
             )?;
@@ -7412,6 +7412,7 @@ pub fn rec_sub_t<'cx>(
                 },
             )?;
             // check rendered elements are covariant
+            let use_op = type_util::strip_top_branch_locs(use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &ft.return_t, renders)
         }
 
@@ -7465,6 +7466,11 @@ pub fn rec_sub_t<'cx>(
                     ))
                 }
                 ComponentKind::Structural => rendersl.dupe(),
+            };
+            let use_op = if matches!(component_kind, ComponentKind::Structural) {
+                type_util::strip_top_branch_locs(use_op)
+            } else {
+                use_op
             };
             let use_op = UseOp::frame(VirtualFrameUseOp::RendersCompatibility(None), use_op);
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &rendersl, rendersu)

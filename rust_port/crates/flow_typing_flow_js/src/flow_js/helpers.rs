@@ -1690,6 +1690,33 @@ pub(super) fn resolve_union<'cx>(
     Ok(type_util::union_of_ts(reason.dupe(), ts.into(), None))
 }
 
+pub(super) fn resolve_union_rep<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    rep: &union_rep::UnionRep,
+) -> Result<(Type, Option<ALoc>), FlowJsException> {
+    let (unresolved, resolved): (Vec<_>, Vec<_>) = rep
+        .members_with_branch_locs()
+        .map(|(m, l)| (m.dupe(), l.duped()))
+        .partition(|(m, _)| flow_js_utils::is_union_resolvable(m));
+    let mut ts: VecDeque<_> = resolved.into();
+    for (t, loc) in unresolved {
+        for r in possible_concrete_types_for_union_resolution(cx, env, trace, reason, &t)? {
+            ts.push_front((r, loc.dupe()));
+        }
+    }
+    if rep.branch_locs().is_some() {
+        let items = ts.into_iter().map(|(t, l)| (t, l.unwrap())).collect();
+        let u = type_util::union_of_ts_with_branch_locs(reason.dupe(), items, rep.union_kind());
+        Ok(u.unwrap_or_else(|| (empty_t::why(reason.dupe()), None)))
+    } else {
+        let ts = ts.into_iter().map(|(t, _)| t).collect();
+        Ok((type_util::union_of_ts(reason.dupe(), ts, None), None))
+    }
+}
+
 // filter out undefined from a type
 pub(super) fn filter_optional<'cx>(
     cx: &mut Context<'cx>,
@@ -1756,14 +1783,15 @@ pub(super) fn filter_nullish<'cx>(
                         || type_util::quick_subtype(None::<&mut fn(&Type)>, t, &null_t)
                 };
                 match rep.check_enum() {
-                    Some(_) => {
-                        tout.add(flow_js_utils::remove_predicate_from_union(
+                    Some(_) => tout.add(
+                        flow_js_utils::remove_predicate_from_union(
                             union_reason.dupe(),
                             cx,
                             filter_null_and_void,
                             rep,
-                        ));
-                    }
+                        )
+                        .0,
+                    ),
                     None => {
                         let members = rep
                             .members_iter()

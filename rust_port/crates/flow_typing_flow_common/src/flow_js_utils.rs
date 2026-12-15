@@ -3132,16 +3132,26 @@ pub fn remove_predicate_from_union<'cx, F>(
     cx: &mut Context<'cx>,
     predicate: F,
     rep: &flow_typing_type::type_::union_rep::UnionRep,
-) -> Type
+) -> (Type, Option<flow_aloc::ALoc>)
 where
     F: Fn(&Type) -> bool,
 {
     use flow_typing_type::type_util::union_of_ts;
+    use flow_typing_type::type_util::union_of_ts_with_branch_locs;
     use flow_typing_visitors::type_mapper::union_flatten;
+    use flow_typing_visitors::type_mapper::union_flatten_with_branch_locs;
 
+    if rep.branch_locs().is_some() {
+        let filtered = union_flatten_with_branch_locs(cx, rep)
+            .into_iter()
+            .filter(|(t, _)| !predicate(t))
+            .collect();
+        return union_of_ts_with_branch_locs(reason.dupe(), filtered, rep.union_kind())
+            .unwrap_or_else(|| (flow_typing_type::type_::empty_t::why(reason), None));
+    }
     let flattened = union_flatten(cx, rep.members_iter().duped());
     let filtered: Vec<Type> = flattened.into_iter().filter(|t| !predicate(t)).collect();
-    union_of_ts(reason, filtered, None)
+    (union_of_ts(reason, filtered, None), None)
 }
 
 pub fn iter_union<'cx, T, E, F, J, CX: ContextFamily>(

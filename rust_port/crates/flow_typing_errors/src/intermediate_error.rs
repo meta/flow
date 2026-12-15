@@ -228,6 +228,27 @@ const TUPLE_ELEMENT_FRAME_SCORE: i32 = TYPE_ARG_FRAME_SCORE * 2;
 /// Gets the score of a use_op. Used in score_of_msg.
 ///
 /// Calculated by taking the count of all the frames.
+fn peel_branch_locs<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+    mut op: &VirtualUseOp<L>,
+) -> &VirtualUseOp<L> {
+    while let VirtualUseOpInner::Frame(VirtualFrameUseOp::BranchLoc(..), outer) = op.deref() {
+        op = outer;
+    }
+    op
+}
+
+fn map_under_branch_locs_with<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone, T>(
+    op: VirtualUseOp<L>,
+    f: &impl Fn(&VirtualUseOp<L>) -> Option<(T, VirtualUseOp<L>)>,
+) -> Option<(T, VirtualUseOp<L>)> {
+    if let VirtualUseOpInner::Frame(frame @ VirtualFrameUseOp::BranchLoc(..), inner) = op.deref() {
+        map_under_branch_locs_with(inner.dupe(), f)
+            .map(|(v, inner)| (v, VirtualUseOp::frame(frame.clone(), inner)))
+    } else {
+        f(&op)
+    }
+}
+
 fn score_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(use_op: &VirtualUseOp<L>) -> i32 {
     fold_virtual_use_op(
         use_op,
@@ -278,7 +299,8 @@ fn score_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(use_op: &Virtual
                 // about the user's intent.
                 VirtualFrameUseOp::ImplicitTypeParam(..)
                 | VirtualFrameUseOp::RecordConstructor
-                | VirtualFrameUseOp::SpreadArg(..) => 0,
+                | VirtualFrameUseOp::SpreadArg(..)
+                | VirtualFrameUseOp::BranchLoc(..) => 0,
                 VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
                 | VirtualFrameUseOp::UnionRepresentative(..) => 0,
                 _ => FRAME_SCORE,
@@ -422,7 +444,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
                     use_op: Some(use_op),
                     ..
                 }),
-            ) => match use_op.deref() {
+            ) => match peel_branch_locs(use_op).deref() {
                 VirtualUseOpInner::Frame(VirtualFrameUseOp::PropertyCompatibility(..), _) => {
                     -FRAME_SCORE
                 }
@@ -430,7 +452,7 @@ pub fn score_of_msg<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(msg: &FlowError
             },
             FlowErrorMessage::EPropNotFoundInLookup(
                 deref!(EPropNotFoundInLookupData { use_op, .. }),
-            ) => match use_op.deref() {
+            ) => match peel_branch_locs(use_op).deref() {
                 VirtualUseOpInner::Frame(VirtualFrameUseOp::PropertyCompatibility(..), _) => {
                     -FRAME_SCORE
                 }
@@ -628,6 +650,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         | SpreadArg(..) => frame,
         ImplicitTypeParam(_) => ImplicitTypeParam(ImplicitTypeParamLoc(None)),
         RendersCompatibility(_) => RendersCompatibility(None),
+        BranchLoc(_) => BranchLoc(None),
     }
 }
 
@@ -1391,6 +1414,7 @@ where
                 | VirtualFrameUseOp::ImplicitTypeParam(..)
                 | VirtualFrameUseOp::ReactDeepReadOnly(..)
                 | VirtualFrameUseOp::ConstrainedAssignment(..)
+                | VirtualFrameUseOp::BranchLoc(..)
         )
     }
 
@@ -1493,7 +1517,7 @@ where
                     };
 
                     if upper.desc.as_ref().is_some_and(is_named_type) {
-                        match use_op.deref() {
+                        match peel_branch_locs(use_op).deref() {
                             VirtualUseOpInner::Op(
                                 VirtualRootUseOp::AssignVar { var: Some(_), .. }
                                 | VirtualRootUseOp::Cast { .. }
@@ -1517,6 +1541,36 @@ where
                         _ => loc_of_aloc(&reason.loc),
                     }
                 };
+
+            fn strip_branch_locs<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone>(
+                op: VirtualUseOp<L>,
+                pred: &impl Fn(&L) -> bool,
+            ) -> VirtualUseOp<L> {
+                match op.deref() {
+                    VirtualUseOpInner::Frame(VirtualFrameUseOp::BranchLoc(bloc), outer)
+                        if bloc.as_deref().is_none_or(pred) =>
+                    {
+                        strip_branch_locs(outer.dupe(), pred)
+                    }
+                    VirtualUseOpInner::Frame(frame, outer)
+                        if is_transparent_for_lower_prop_loc(frame) =>
+                    {
+                        VirtualUseOp::frame(frame.clone(), strip_branch_locs(outer.dupe(), pred))
+                    }
+                    _ => op,
+                }
+            }
+
+            fn anchor_optional_loc<L>(
+                loc: &Loc,
+                anchor: Option<&L>,
+                loc_of_aloc: &impl Fn(&L) -> Loc,
+            ) -> Loc {
+                anchor
+                    .map(loc_of_aloc)
+                    .filter(|f| !f.contains(loc))
+                    .unwrap_or_else(|| loc.dupe())
+            }
 
             fn loop_to_form_access_chain_impl<
                 L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
@@ -1626,11 +1680,32 @@ where
                                 (final_loc, props, final_use_op, allow_lower_prop_loc)
                             }
 
+                            VirtualFrameUseOp::BranchLoc(branch_loc) => {
+                                let next_loc = anchor_optional_loc(
+                                    &lower_loc,
+                                    branch_loc.as_deref(),
+                                    loc_of_aloc,
+                                );
+                                let res = loop_to_form_access_chain_impl(
+                                    next_loc,
+                                    inner.dupe(),
+                                    loc_of_aloc,
+                                    loc_of_prop_compatibility_reason,
+                                    opt_incompatibility_pair,
+                                    allow_lower_prop_loc,
+                                );
+                                if res.1.is_empty() {
+                                    (lower_loc, vec![], use_op, allow_lower_prop_loc)
+                                } else {
+                                    res
+                                }
+                            }
+
                             VirtualFrameUseOp::ReactConfigCheck => {
                                 let (final_loc, props, final_use_op, allow_lower_prop_loc) =
                                     loop_to_form_access_chain_impl(
                                         lower_loc.dupe(),
-                                        inner.dupe(),
+                                        strip_branch_locs(inner.dupe(), &|_| true),
                                         loc_of_aloc,
                                         loc_of_prop_compatibility_reason,
                                         opt_incompatibility_pair,
@@ -2955,7 +3030,7 @@ where
                                         deref!(TypeArgCompatibilityData { targ, lower, .. }),
                                     ),
                                     outer,
-                                ) = outer_op.deref()
+                                ) = peel_branch_locs(&outer_op).deref()
                                 {
                                     saw_tapp = true;
                                     let tapp_loc = loc_of_aloc(&lower.loc);
@@ -3012,36 +3087,41 @@ where
                         | VirtualFrameUseOp::ReactGetConfig { .. }
                         | VirtualFrameUseOp::RecordConstructor
                         | VirtualFrameUseOp::MappedTypeKeyCompatibility(..)
-                        | VirtualFrameUseOp::TupleAssignment => loop_impl(
-                            loc,
-                            frames,
-                            inner.dupe(),
-                            custom_error_message,
-                            loc_of_aloc,
-                            loc_of_prop_compatibility_reason,
-                            loop_to_form_access_chain,
-                            opt_incompatibility_pair,
-                            speculation,
-                            LowerPropLoc::Disallowed,
-                            None,
-                        ),
+                        | VirtualFrameUseOp::TupleAssignment => {
+                            let next_inner = match frame {
+                                VirtualFrameUseOp::ReactConfigCheck
+                                | VirtualFrameUseOp::ReactGetConfig { .. } => {
+                                    strip_branch_locs(inner.dupe(), &|_| true)
+                                }
+                                _ => inner.dupe(),
+                            };
+                            loop_impl(
+                                loc,
+                                frames,
+                                next_inner,
+                                custom_error_message,
+                                loc_of_aloc,
+                                loc_of_prop_compatibility_reason,
+                                loop_to_form_access_chain,
+                                opt_incompatibility_pair,
+                                speculation,
+                                LowerPropLoc::Disallowed,
+                                None,
+                            )
+                        }
 
                         VirtualFrameUseOp::RendersCompatibility(anchor) => {
-                            let final_loc = match anchor {
-                                Some(deref!(anchor_loc)) => {
-                                    let frame_loc = loc_of_aloc(anchor_loc);
-                                    if frame_loc.contains(&loc) {
-                                        loc
-                                    } else {
-                                        frame_loc
-                                    }
-                                }
-                                None => loc,
+                            let final_loc =
+                                anchor_optional_loc(&loc, anchor.as_deref(), loc_of_aloc);
+                            let next_inner = if final_loc != loc {
+                                strip_branch_locs(inner.dupe(), &|b| loc_of_aloc(b).contains(&loc))
+                            } else {
+                                inner.dupe()
                             };
                             loop_impl(
                                 final_loc,
                                 frames,
-                                inner.dupe(),
+                                next_inner,
                                 custom_error_message,
                                 loc_of_aloc,
                                 loc_of_prop_compatibility_reason,
@@ -3344,6 +3424,20 @@ where
                                 None,
                             )
                         }
+
+                        VirtualFrameUseOp::BranchLoc(branch_loc) => loop_impl(
+                            anchor_optional_loc(&loc, branch_loc.as_deref(), loc_of_aloc),
+                            frames,
+                            inner.dupe(),
+                            custom_error_message,
+                            loc_of_aloc,
+                            loc_of_prop_compatibility_reason,
+                            loop_to_form_access_chain,
+                            opt_incompatibility_pair,
+                            speculation,
+                            allow_lower_prop_loc,
+                            fallback_loc,
+                        ),
 
                         VirtualFrameUseOp::ArrayElementCompatibility(
                             deref!(ArrayElementCompatibilityData {
@@ -4047,7 +4141,7 @@ where
          props: Vec1<(Option<FlowSmolStr>, Polarity, Polarity)>,
          use_op: VirtualUseOp<L>|
          -> IntermediateError<L> {
-            let use_op = match use_op.deref() {
+            let use_op = map_under_branch_locs_with(use_op.dupe(), &|op| match op.deref() {
                 VirtualUseOpInner::Frame(
                     VirtualFrameUseOp::PropertyCompatibility(
                         deref!(PropertyCompatibilityData { prop, .. }),
@@ -4060,14 +4154,14 @@ where
                     // frame labels the message, never which property is
                     // reported, so the collision is cosmetic.
                     let prop_str: Option<FlowSmolStr> = prop.as_ref().map(|n| n.display_smol_str());
-                    if props.iter().any(|(p, _, _)| p == &prop_str) {
-                        inner_use_op.dupe()
-                    } else {
-                        use_op
-                    }
+                    props
+                        .iter()
+                        .any(|(p, _, _)| p == &prop_str)
+                        .then(|| ((), inner_use_op.dupe()))
                 }
-                _ => use_op,
-            };
+                _ => None,
+            })
+            .map_or(use_op, |(_, op)| op);
 
             mk_use_op_error(
                 loc_of_aloc(&loc),
@@ -4150,18 +4244,21 @@ where
      -> IntermediateError<L> {
         use super::flow_error::error_of_msg;
 
-        if let VirtualUseOpInner::Frame(
-            VirtualFrameUseOp::MappedTypeKeyCompatibility(
-                deref!(MappedTypeKeyCompatibilityData {
-                    source_type_loc,
-                    source_type,
-                    mapped_type_loc,
-                    mapped_type,
-                }),
-            ),
+        if let Some((
+            MappedTypeKeyCompatibilityData {
+                ref source_type_loc,
+                ref source_type,
+                ref mapped_type_loc,
+                ref mapped_type,
+            },
             inner_use_op,
-        ) = use_op.deref()
-        {
+        )) = map_under_branch_locs_with(use_op.dupe(), &|op| match op.deref() {
+            VirtualUseOpInner::Frame(
+                VirtualFrameUseOp::MappedTypeKeyCompatibility(data),
+                inner,
+            ) => Some((data.as_ref().clone(), inner.dupe())),
+            _ => None,
+        }) {
             return mk_use_op_error(
                 loc_of_aloc(source_type_loc),
                 None,
@@ -4659,7 +4756,7 @@ where
                     lower_desc,
                     upper_desc,
                 });
-                let message = match use_op.deref() {
+                let message = match peel_branch_locs(&use_op).deref() {
                     VirtualUseOpInner::Frame(VirtualFrameUseOp::RendersCompatibility(..), _) => {
                         Message::MessageDoesNotRenderWithPrintedTypes(data)
                     }
@@ -4900,7 +4997,8 @@ where
                         }
                         VirtualUseOpInner::Frame(
                             VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
-                            | VirtualFrameUseOp::ImplicitTypeParam(..),
+                            | VirtualFrameUseOp::ImplicitTypeParam(..)
+                            | VirtualFrameUseOp::BranchLoc(..),
                             inner,
                         ) => {
                             op = inner;

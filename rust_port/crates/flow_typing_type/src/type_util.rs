@@ -1533,6 +1533,7 @@ where
                 union,
             })),
             SpreadArg(deref!(loc)) => SpreadArg(Box::new(f(loc))),
+            BranchLoc(loc) => BranchLoc(loc.map(|l| Box::new(f(*l)))),
         }
     }
 
@@ -2709,6 +2710,44 @@ pub fn union_of_ts_opt(
             Some(Type::new(TypeInner::UnionT(reason, rep)))
         }
     }
+}
+
+pub fn with_branch_loc(use_op: UseOp, loc: Option<&ALoc>) -> UseOp {
+    match loc {
+        Some(l) => UseOp::frame(
+            crate::type_::VirtualFrameUseOp::BranchLoc(Some(Box::new(l.dupe()))),
+            use_op,
+        ),
+        None => use_op,
+    }
+}
+
+pub fn strip_top_branch_locs(use_op: UseOp) -> UseOp {
+    match use_op.deref() {
+        VirtualUseOpInner::Frame(VirtualFrameUseOp::BranchLoc(..), inner) => {
+            strip_top_branch_locs(inner.dupe())
+        }
+        VirtualUseOpInner::Frame(frame @ VirtualFrameUseOp::OpaqueTypeUpperBound { .. }, inner) => {
+            UseOp::frame(frame.clone(), strip_top_branch_locs(inner.dupe()))
+        }
+        _ => use_op,
+    }
+}
+
+pub fn union_of_ts_with_branch_locs(
+    reason: Reason,
+    items: Vec<(Type, ALoc)>,
+    kind: crate::type_::union_rep::UnionKind,
+) -> Option<(Type, Option<ALoc>)> {
+    if items.len() <= 1 {
+        return items.into_iter().next().map(|(t, loc)| (t, Some(loc)));
+    }
+    let (ts, locs): (Vec<_>, Vec<_>) = items.into_iter().unzip();
+    let mut it = ts.into_iter();
+    let (t0, t1) = (it.next().unwrap(), it.next().unwrap());
+    let rep =
+        crate::type_::union_rep::make_with_branch_locs(kind, t0, t1, it.collect(), locs.into());
+    Some((Type::new(TypeInner::UnionT(reason, rep)), None))
 }
 
 pub fn annotated_or_inferred_of_option(

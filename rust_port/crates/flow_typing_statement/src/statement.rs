@@ -8409,12 +8409,12 @@ fn expression_<'a>(
                 (true, true) => empty_t::at(loc.dupe()),
                 (false, false) => Type::new(TypeInner::UnionT(
                     reason.dupe(),
-                    type_::union_rep::make(
-                        None,
+                    type_::union_rep::make_with_branch_locs(
                         type_::union_rep::UnionKind::ConditionalKind,
                         t1,
                         t2,
                         vec![].into(),
+                        Rc::from([consequent.loc().0.dupe(), alternate.loc().0.dupe()]),
                     ),
                 )),
             };
@@ -12288,7 +12288,8 @@ fn logical<'a>(
                 t2_raw
             };
             let reason = mk_reason(None, loc.dupe());
-            let tout = type_operation_utils::operators::logical_or(cx, &reason, &t1, &t2)?;
+            use type_operation_utils::operators as ops;
+            let tout = ops::logical_or(cx, &reason, (&left.loc().0, &t1), (&right.loc().0, &t2))?;
             (
                 tout,
                 expression::Logical {
@@ -12331,8 +12332,8 @@ fn logical<'a>(
                 cx,
                 &reason,
                 sketchy_check,
-                &left.loc().1,
-                &t2,
+                (&left.loc().0, &left.loc().1),
+                (&right.loc().0, &t2),
             )?;
             (
                 tout,
@@ -12375,8 +12376,12 @@ fn logical<'a>(
                 t2_raw
             };
             let reason = mk_reason(None, loc.dupe());
-            let tout =
-                type_operation_utils::operators::logical_nullish_coalesce(cx, &reason, &t1, &t2)?;
+            let tout = type_operation_utils::operators::logical_nullish_coalesce(
+                cx,
+                &reason,
+                (&left.loc().0, &t1),
+                (&right.loc().0, &t2),
+            )?;
             (
                 tout,
                 expression::Logical {
@@ -13431,7 +13436,10 @@ fn op_assignment<'a>(
                             rhs_ast.loc().1.dupe()
                         };
                         let result_t = type_operation_utils::operators::logical_nullish_coalesce(
-                            cx, &reason, &lhs_t, &rhs_t,
+                            cx,
+                            &reason,
+                            (left_expr.loc(), &lhs_t),
+                            (&rhs_ast.loc().0, &rhs_t),
                         )?;
                         update_env(cx, &result_t)?;
                         (lhs_t, lhs_pattern_ast, rhs_ast)
@@ -13466,8 +13474,8 @@ fn op_assignment<'a>(
                             cx,
                             &reason,
                             Some((cond_result.loc().0.dupe(), &lhs_t)),
-                            &lhs_t,
-                            &rhs_t,
+                            (&cond_result.loc().0, &lhs_t),
+                            (&rhs_ast.loc().0, &rhs_t),
                         )?;
                         update_env(cx, &result_t)?;
                         (lhs_t, lhs_pattern_ast, rhs_ast)
@@ -13500,7 +13508,10 @@ fn op_assignment<'a>(
                             rhs_ast.loc().1.dupe()
                         };
                         let result_t = type_operation_utils::operators::logical_or(
-                            cx, &reason, &lhs_t, &rhs_t,
+                            cx,
+                            &reason,
+                            (&cond_result.loc().0, &lhs_t),
+                            (&rhs_ast.loc().0, &rhs_t),
                         )?;
                         update_env(cx, &result_t)?;
                         (lhs_t, lhs_pattern_ast, rhs_ast)

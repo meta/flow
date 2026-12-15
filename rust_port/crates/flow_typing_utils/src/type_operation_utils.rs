@@ -765,32 +765,115 @@ pub mod operators {
             .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))
     }
 
+    fn is_empty_filter(r: type_filter::FilterResult) -> bool {
+        matches!(r.type_.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT))
+    }
+
+    fn concretize_logical_left<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        orig_reason: &Reason,
+        left: &Type,
+        left_loc: &ALoc,
+        out: &mut Vec<(Type, ALoc)>,
+    ) -> Result<(), FlowJsException> {
+        if let TypeInner::UnionT(r, rep) = left.deref()
+            && rep.branch_locs().is_some()
+            && r.loc() == left_loc
+        {
+            for (m, mloc) in rep.members_with_branch_locs() {
+                concretize_logical_left(cx, env, orig_reason, m, mloc.unwrap_or(left_loc), out)?;
+            }
+            return Ok(());
+        }
+        out.extend(
+            FlowJs::possible_concrete_types_for_inspection_with_env(
+                cx,
+                env,
+                None,
+                orig_reason,
+                left,
+            )?
+            .into_iter()
+            .map(|t| (t, left_loc.dupe())),
+        );
+        Ok(())
+    }
+
     fn collect_logical_union<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
-        f: impl FnOnce(&mut Context<'cx>, &UseT<Cx>) -> Result<(), FlowJsException>,
-    ) -> Result<Type, FlowJsException> {
+        (left_loc, left): (&ALoc, &Type),
+        (right_loc, right): (&ALoc, &Type),
+        left_pred: Predicate,
+        on_left: impl FnOnce(
+            &mut Context<'cx>,
+            &FlowJsEnv,
+            &[(Type, ALoc)],
+        ) -> Result<(), FlowJsException>,
+        classify: impl Fn(&mut Context<'cx>, &FlowJsEnv, &Type) -> Result<(bool, bool), JobError>,
+    ) -> Result<Type, JobError> {
         use std::collections::BTreeSet;
 
         use flow_typing_type::type_::type_collector::TypeCollector;
 
-        let collector = TypeCollector::create();
-        let use_t = type_util::collect_lower_bounds_use_t(reason.dupe(), collector.dupe());
-        f(cx, &use_t)?;
-        let mut lowers = Vec::new();
-        flow_js_utils::collect_lowers(
-            true,
-            cx,
-            &mut BTreeSet::new(),
-            &mut lowers,
-            collector.collect_to_vec(),
-        );
-        Ok(type_util::union_of_ts_opt(
-            reason.dupe(),
-            lowers,
-            Some(type_::union_rep::UnionKind::LogicalKind),
-        )
-        .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))
+        let env = &FlowJsEnv::entry();
+        flow_js_utils::flow_js_result_to_job_error((|| {
+            let mut ts = Vec::new();
+            concretize_logical_left(cx, env, reason_of_t(left), left, left_loc, &mut ts)?;
+            on_left(cx, env, &ts)?;
+            let mut raw = BTreeSet::new();
+            let mut include_right = false;
+            let mut collect =
+                |cx: &mut Context<'cx>,
+                 loc: &ALoc,
+                 f: &dyn Fn(&mut Context<'cx>, &UseT<Cx>) -> Result<(), FlowJsException>|
+                 -> Result<(), FlowJsException> {
+                    let c = TypeCollector::create();
+                    f(
+                        cx,
+                        &type_util::collect_lower_bounds_use_t(reason.dupe(), c.dupe()),
+                    )?;
+                    for t in c.collect_to_vec() {
+                        raw.insert((t, loc.dupe()));
+                    }
+                    Ok(())
+                };
+            for (left, item_loc) in &ts {
+                let (want_left, want_right) = classify(cx, env, left)?;
+                if want_left {
+                    collect(cx, item_loc, &|cx, tout| {
+                        Ok(predicate_kit::run_predicate_for_filtering_with_env(
+                            cx, env, left, &left_pred, tout,
+                        )?)
+                    })?;
+                }
+                include_right |= want_right;
+            }
+            if include_right {
+                collect(cx, right_loc, &|cx, tout| {
+                    flow_js::flow_with_env(cx, env, (right, tout))
+                })?;
+            }
+            let mut items = Vec::with_capacity(raw.len());
+            let mut dedup = BTreeSet::new();
+            for (t, loc) in raw {
+                let mut lowers = Vec::new();
+                flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, vec![t]);
+                for u in lowers {
+                    if dedup.insert((u.dupe(), loc.dupe())) {
+                        items.push((u, loc.dupe()));
+                    }
+                }
+            }
+            Ok(type_util::union_of_ts_with_branch_locs(
+                reason.dupe(),
+                items,
+                type_::union_rep::UnionKind::LogicalKind,
+            )
+            .map(|(t, _)| t)
+            .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))
+        })())
     }
 
     pub fn is_always_falsy<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
@@ -805,11 +888,7 @@ pub mod operators {
             ),
         )?;
         for ti in &ts {
-            let filtered = type_filter::truthy(cx, env, ti.dupe())?;
-            if !matches!(
-                filtered.type_.deref(),
-                TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)
-            ) {
+            if !is_empty_filter(type_filter::truthy(cx, env, ti.dupe())?) {
                 return Ok(false);
             }
         }
@@ -820,229 +899,127 @@ pub mod operators {
         cx: &mut Context<'cx>,
         reason: &Reason,
         sketchy_check: Option<(ALoc, &Type)>,
-        left: &Type,
-        right: &Type,
+        left: (&ALoc, &Type),
+        right: (&ALoc, &Type),
     ) -> Result<Type, JobError> {
-        let env = &FlowJsEnv::entry();
-        flow_js_utils::flow_js_result_to_job_error(collect_logical_union(cx, reason, |cx, tout| {
-            let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                cx,
-                env,
-                None,
-                reason_of_t(left),
-                left,
-            )?;
-            if let Some((check_loc, check_t)) = sketchy_check {
-                let owned_ts;
-                let check_ts = if std::ptr::eq(check_t, left) {
-                    &ts
-                } else {
-                    owned_ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                        cx,
-                        env,
-                        None,
-                        reason_of_t(check_t),
-                        check_t,
-                    )?;
-                    &owned_ts
-                };
-                for t in check_ts {
-                    if let TypeInner::DefT(t_reason, def_t) = t.deref()
-                        && matches!(
-                            def_t.deref(),
-                            DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. }
-                        )
-                    {
-                        flow_js_utils::add_output_with_env(
+        // a falsy && b ~> a; a truthy && b ~> b; a && b ~> a falsy | b
+        let not_truthy =
+            type_::PredicateInner::NotP(Predicate::new(type_::PredicateInner::TruthyP));
+        collect_logical_union(
+            cx,
+            reason,
+            left,
+            right,
+            Predicate::new(not_truthy),
+            |cx, env, ts| {
+                if let Some((check_loc, check_t)) = sketchy_check {
+                    let owned_ts;
+                    let check_ts: Vec<&Type> = if std::ptr::eq(check_t, left.1) {
+                        ts.iter().map(|(t, _)| t).collect()
+                    } else {
+                        owned_ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                             cx,
                             env,
-                            ErrorMessage::ESketchyNumberLint(
-                                flow_lint_settings::lints::SketchyNumberKind::And,
-                                ErrorTypeReferenceWithLocData {
-                                    loc: check_loc.dupe(),
-                                    definition_loc: t_reason.def_loc().dupe(),
-                                    reference_loc: type_util::ref_loc_of_t(t).dupe(),
-                                    type_desc: flow_js_utils::type_or_type_desc_for_error(t),
-                                },
-                            ),
+                            None,
+                            reason_of_t(check_t),
+                            check_t,
                         )?;
-                    }
-                }
-            }
-            for left in &ts {
-                // a falsy && b ~> a
-                // a truthy && b ~> b
-                // a && b ~> a falsy | b
-                match type_filter::truthy(cx, env, left.dupe())? {
-                    type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
-                    {
-                        // falsy
-                        predicate_kit::run_predicate_for_filtering_with_env(
-                            cx,
-                            env,
-                            left,
-                            &Predicate::new(type_::PredicateInner::NotP(Predicate::new(
-                                type_::PredicateInner::TruthyP,
-                            ))),
-                            tout,
-                        )?;
-                    }
-                    _ => {
-                        match type_filter::not_truthy(cx, env, left.dupe())? {
-                            type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
-                            {
-                                // truthy
-                                flow_js::flow_with_env(cx, env, (right, tout))?;
-                            }
-                            _ => {
-                                predicate_kit::run_predicate_for_filtering_with_env(
-                                    cx,
-                                    env,
-                                    left,
-                                    &Predicate::new(type_::PredicateInner::NotP(Predicate::new(
-                                        type_::PredicateInner::TruthyP,
-                                    ))),
-                                    tout,
-                                )?;
-                                flow_js::flow_with_env(cx, env, (right, tout))?;
-                            }
+                        owned_ts.iter().collect()
+                    };
+                    for t in check_ts {
+                        if let TypeInner::DefT(t_reason, def_t) = t.deref()
+                            && matches!(
+                                def_t.deref(),
+                                DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. }
+                            )
+                        {
+                            flow_js_utils::add_output_with_env(
+                                cx,
+                                env,
+                                ErrorMessage::ESketchyNumberLint(
+                                    flow_lint_settings::lints::SketchyNumberKind::And,
+                                    ErrorTypeReferenceWithLocData {
+                                        loc: check_loc.dupe(),
+                                        definition_loc: t_reason.def_loc().dupe(),
+                                        reference_loc: type_util::ref_loc_of_t(t).dupe(),
+                                        type_desc: flow_js_utils::type_or_type_desc_for_error(t),
+                                    },
+                                ),
+                            )?;
                         }
                     }
                 }
-            }
-            Ok(())
-        }))
+                Ok(())
+            },
+            |cx, env, t| {
+                if is_empty_filter(type_filter::truthy(cx, env, t.dupe())?) {
+                    Ok((true, false))
+                } else {
+                    let keep_left = !is_empty_filter(type_filter::not_truthy(cx, env, t.dupe())?);
+                    Ok((keep_left, true))
+                }
+            },
+        )
     }
 
     pub fn logical_or<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
-        left: &Type,
-        right: &Type,
+        left: (&ALoc, &Type),
+        right: (&ALoc, &Type),
     ) -> Result<Type, JobError> {
-        let env = &FlowJsEnv::entry();
-        flow_js_utils::flow_js_result_to_job_error(collect_logical_union(cx, reason, |cx, tout| {
-            let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                cx,
-                env,
-                None,
-                reason_of_t(left),
-                left,
-            )?;
-            for left in &ts {
-                // a truthy || b ~> a
-                // a falsy || b ~> b
-                // a || b ~> a truthy | b
-                match type_filter::not_truthy(cx, env, left.dupe())? {
-                    type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
-                    {
-                        // truthy
-                        predicate_kit::run_predicate_for_filtering_with_env(
-                            cx,
-                            env,
-                            left,
-                            &Predicate::new(type_::PredicateInner::TruthyP),
-                            tout,
-                        )?;
-                    }
-                    _ => {
-                        match type_filter::truthy(cx, env, left.dupe())? {
-                            type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
-                            {
-                                // falsy
-                                flow_js::flow_with_env(cx, env, (right, tout))?;
-                            }
-                            _ => {
-                                predicate_kit::run_predicate_for_filtering_with_env(
-                                    cx,
-                                    env,
-                                    left,
-                                    &Predicate::new(type_::PredicateInner::TruthyP),
-                                    tout,
-                                )?;
-                                flow_js::flow_with_env(cx, env, (right, tout))?;
-                            }
-                        }
-                    }
+        // a truthy || b ~> a; a falsy || b ~> b; a || b ~> a truthy | b
+        collect_logical_union(
+            cx,
+            reason,
+            left,
+            right,
+            Predicate::new(type_::PredicateInner::TruthyP),
+            |_, _, _| Ok(()),
+            |cx, env, t| {
+                if is_empty_filter(type_filter::not_truthy(cx, env, t.dupe())?) {
+                    Ok((true, false))
+                } else {
+                    Ok((
+                        !is_empty_filter(type_filter::truthy(cx, env, t.dupe())?),
+                        true,
+                    ))
                 }
-            }
-            Ok(())
-        }))
+            },
+        )
     }
 
     pub fn logical_nullish_coalesce<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,
-        left: &Type,
-        right: &Type,
+        left: (&ALoc, &Type),
+        right: (&ALoc, &Type),
     ) -> Result<Type, JobError> {
-        let env = &FlowJsEnv::entry();
-        flow_js_utils::flow_js_result_to_job_error(collect_logical_union(cx, reason, |cx, tout| {
-            let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                cx,
-                env,
-                None,
-                reason_of_t(left),
-                left,
-            )?;
-            for left in &ts {
-                let maybe_result = type_filter::maybe(cx, env, left.dupe())?;
-                match &maybe_result {
-                    type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
-                    {
-                        predicate_kit::run_predicate_for_filtering_with_env(
-                            cx,
-                            env,
-                            left,
-                            &Predicate::new(type_::PredicateInner::NotP(Predicate::new(
-                                type_::PredicateInner::MaybeP,
-                            ))),
-                            tout,
-                        )?;
-                    }
-                    // This `AnyT` case is required to have similar behavior to the other logical operators.
-                    type_filter::FilterResult { type_: t, .. }
-                        if matches!(
-                            t.deref(),
-                            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
-                        ) =>
-                    {
-                        // not-nullish
-                        predicate_kit::run_predicate_for_filtering_with_env(
-                            cx,
-                            env,
-                            left,
-                            &Predicate::new(type_::PredicateInner::NotP(Predicate::new(
-                                type_::PredicateInner::MaybeP,
-                            ))),
-                            tout,
-                        )?;
-                    }
-                    _ => {
-                        match type_filter::not_maybe(cx, env, left.dupe())? {
-                            type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
-                            {
-                                // nullish
-                                flow_js::flow_with_env(cx, env, (right, tout))?;
-                            }
-                            _ => {
-                                predicate_kit::run_predicate_for_filtering_with_env(
-                                    cx,
-                                    env,
-                                    left,
-                                    &Predicate::new(type_::PredicateInner::NotP(Predicate::new(
-                                        type_::PredicateInner::MaybeP,
-                                    ))),
-                                    tout,
-                                )?;
-                                flow_js::flow_with_env(cx, env, (right, tout))?;
-                            }
-                        }
-                    }
+        let not_maybe = type_::PredicateInner::NotP(Predicate::new(type_::PredicateInner::MaybeP));
+        collect_logical_union(
+            cx,
+            reason,
+            left,
+            right,
+            Predicate::new(not_maybe),
+            |_, _, _| Ok(()),
+            |cx, env, t| {
+                let maybe = type_filter::maybe(cx, env, t.dupe())?;
+                // This `AnyT` case is required to have similar behavior to the other logical operators.
+                if matches!(
+                    maybe.type_.deref(),
+                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
+                ) || is_empty_filter(maybe)
+                {
+                    Ok((true, false))
+                } else {
+                    Ok((
+                        !is_empty_filter(type_filter::not_maybe(cx, env, t.dupe())?),
+                        true,
+                    ))
                 }
-            }
-            Ok(())
-        }))
+            },
+        )
     }
 
     pub fn unary_not<'cx>(
@@ -2067,6 +2044,10 @@ fn perform_type_cast_with_env<'cx>(
                                     &representative,
                                     use_op.dupe(),
                                 );
+                                let use_op = type_util::with_branch_loc(
+                                    use_op,
+                                    rep.branch_locs().and_then(|l| l.first()),
+                                );
                                 perform_type_cast_with_env(
                                     cx,
                                     env,
@@ -2081,8 +2062,14 @@ fn perform_type_cast_with_env<'cx>(
                     }
                 };
                 if !flowed_single {
-                    for member in rep.members_iter() {
-                        perform_type_cast_with_env(cx, env, use_op.dupe(), member, cast_to_t)?;
+                    for (member, loc) in rep.members_with_branch_locs() {
+                        perform_type_cast_with_env(
+                            cx,
+                            env,
+                            type_util::with_branch_loc(use_op.dupe(), loc),
+                            member,
+                            cast_to_t,
+                        )?;
                     }
                 }
                 Ok(())

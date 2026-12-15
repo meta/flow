@@ -42,7 +42,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use dupe::Dupe;
-use flow_aloc::ALoc;
+pub use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_common::error_ref::ExpressionReferenceData;
 use flow_common::error_ref::FunctionReferenceKind;
@@ -2218,6 +2218,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     },
     UnionRepresentative(Box<UnionRepresentativeData<L>>),
     SpreadArg(Box<L>),
+    BranchLoc(Option<Box<L>>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -8765,14 +8766,31 @@ pub mod union_rep {
         }
     }
 
+    #[derive(Debug, Clone, Dupe)]
+    enum UnionSource {
+        None,
+        SourceAloc(ALocId),
+        BranchLocs(Rc<[ALoc]>),
+    }
+
+    impl UnionSource {
+        fn source_aloc(&self) -> Option<&ALocId> {
+            if let Self::SourceAloc(id) = self {
+                Some(id)
+            } else {
+                None
+            }
+        }
+    }
+
     #[derive(Debug)]
     pub struct UnionRepInner {
         t0: Type,
         t1: Type,
         ts: Rc<[Type]>,
-        /// optional source location of the union,
-        /// used as identity of the union for fast-path check.
-        source_aloc: Option<ALocId>,
+        /// Optional source location of an annotated union (used as identity for fast-path
+        /// checks) or per-member AST branch locations for ternary/logical expression unions.
+        source: UnionSource,
         /// if union is an enum (set of singletons over a common base) then Some (base, set)
         /// (additional specializations probably to come)
         specialization: Specialization,
@@ -8783,14 +8801,15 @@ pub mod union_rep {
     }
 
     // The specialization caches an optimized form of the members and is filled in after the
-    // union is created, so it takes no part in the union's identity.
+    // union is created, so it takes no part in the union's identity. Branch AST locations are
+    // error-anchoring metadata only and are also excluded from identity.
     impl PartialEq for UnionRepInner {
         fn eq(&self, other: &Self) -> bool {
             let UnionRepInner {
                 t0,
                 t1,
                 ts,
-                source_aloc,
+                source,
                 specialization: _,
                 kind,
             } = self;
@@ -8798,14 +8817,14 @@ pub mod union_rep {
                 t0: other_t0,
                 t1: other_t1,
                 ts: other_ts,
-                source_aloc: other_source_aloc,
+                source: other_source,
                 specialization: _,
                 kind: other_kind,
             } = other;
             t0 == other_t0
                 && t1 == other_t1
                 && ts == other_ts
-                && source_aloc == other_source_aloc
+                && source.source_aloc() == other_source.source_aloc()
                 && kind == other_kind
         }
     }
@@ -8824,7 +8843,7 @@ pub mod union_rep {
                 t0,
                 t1,
                 ts,
-                source_aloc,
+                source,
                 specialization: _,
                 kind,
             } = self;
@@ -8832,14 +8851,14 @@ pub mod union_rep {
                 t0: other_t0,
                 t1: other_t1,
                 ts: other_ts,
-                source_aloc: other_source_aloc,
+                source: other_source,
                 specialization: _,
                 kind: other_kind,
             } = other;
             t0.cmp(other_t0)
                 .then_with(|| t1.cmp(other_t1))
                 .then_with(|| ts.cmp(other_ts))
-                .then_with(|| source_aloc.cmp(other_source_aloc))
+                .then_with(|| source.source_aloc().cmp(&other_source.source_aloc()))
                 .then_with(|| kind.cmp(other_kind))
         }
     }
@@ -8858,7 +8877,7 @@ pub mod union_rep {
                 t0,
                 t1,
                 ts,
-                source_aloc,
+                source,
                 specialization: _,
                 kind,
             } = self;
@@ -8868,7 +8887,7 @@ pub mod union_rep {
             for t in ts.iter().take(UNION_HASH_BOUND) {
                 t.hash(state);
             }
-            source_aloc.hash(state);
+            source.source_aloc().hash(state);
             kind.hash(state);
         }
     }
@@ -8888,10 +8907,24 @@ pub mod union_rep {
         }
 
         pub fn same_source(&self, other: &UnionRep) -> bool {
-            match (&self.0.source_aloc, &other.0.source_aloc) {
+            match (self.0.source.source_aloc(), other.0.source.source_aloc()) {
                 (Some(id1), Some(id2)) => id1 == id2,
                 _ => false,
             }
+        }
+
+        pub fn branch_locs(&self) -> Option<&[ALoc]> {
+            match &self.0.source {
+                UnionSource::BranchLocs(locs) => Some(locs),
+                UnionSource::None | UnionSource::SourceAloc(_) => None,
+            }
+        }
+
+        pub fn members_with_branch_locs(&self) -> impl Iterator<Item = (&Type, Option<&ALoc>)> {
+            let locs = self.branch_locs();
+            self.members_iter()
+                .enumerate()
+                .map(move |(i, t)| (t, locs.and_then(|l| l.get(i))))
         }
 
         pub fn same_structure(&self, other: &UnionRep) -> bool {
@@ -9053,28 +9086,43 @@ pub mod union_rep {
                 .chain(self.0.ts.iter())
         }
 
-        /// map rep r to rep r' along type mapping f. if nothing would be changed,
-        /// returns the physically-identical rep.
-        pub fn ident_map<F>(&self, always_keep_source: bool, mut f: F) -> UnionRep
-        where
-            F: FnMut(&Type) -> Type,
-        {
+        fn ident_map_with<F: FnMut(&Type) -> Type>(
+            &self,
+            source: UnionSource,
+            mut f: F,
+        ) -> Option<UnionRep> {
             let t0_prime = f(&self.0.t0);
             let t1_prime = f(&self.0.t1);
             let ts_prime = list_utils::ident_map(&mut f, Type::ptr_eq, self.0.ts.dupe());
             let changed = !Rc::ptr_eq(&t0_prime.0, &self.0.t0.0)
                 || !Rc::ptr_eq(&t1_prime.0, &self.0.t1.0)
                 || !Rc::ptr_eq(&self.0.ts, &ts_prime);
-            if changed {
-                let source_aloc = if always_keep_source {
-                    self.0.source_aloc.dupe()
-                } else {
-                    None
-                };
-                make(source_aloc, self.0.kind, t0_prime, t1_prime, ts_prime)
+            changed.then(|| make_with_source(source, self.0.kind, t0_prime, t1_prime, ts_prime))
+        }
+
+        pub fn ident_map<F: FnMut(&Type) -> Type>(
+            &self,
+            always_keep_source: bool,
+            f: F,
+        ) -> UnionRep {
+            let source = if always_keep_source {
+                self.0.source.dupe()
             } else {
-                self.dupe()
-            }
+                UnionSource::None
+            };
+            self.ident_map_with(source, f)
+                .unwrap_or_else(|| self.dupe())
+        }
+
+        pub fn map_members_preserving_branch_locs<F: FnMut(&Type) -> Type>(
+            &self,
+            f: F,
+        ) -> Option<UnionRep> {
+            let source = match &self.0.source {
+                UnionSource::BranchLocs(locs) => UnionSource::BranchLocs(locs.dupe()),
+                UnionSource::None | UnionSource::SourceAloc(_) => UnionSource::None,
+            };
+            self.ident_map_with(source, f)
         }
 
         /// Map members with `f`, which may only change reasons on direct enum-base members and
@@ -9089,7 +9137,8 @@ pub mod union_rep {
             let ts_prime = list_utils::try_ident_map(&mut f, Type::ptr_eq, self.0.ts.dupe())?;
             let changed = !Rc::ptr_eq(&t0_prime.0, &self.0.t0.0)
                 || !Rc::ptr_eq(&t1_prime.0, &self.0.t1.0)
-                || !Rc::ptr_eq(&self.0.ts, &ts_prime);
+                || !Rc::ptr_eq(&self.0.ts, &ts_prime)
+                || self.branch_locs().is_some();
             Ok(if changed {
                 let specialization = match self.0.specialization.borrow().as_ref() {
                     Some(FinallyOptimizedRep::EnumUnion(enums, tag, true)) => {
@@ -9097,11 +9146,16 @@ pub mod union_rep {
                     }
                     _ => None,
                 };
+                let source = self
+                    .0
+                    .source
+                    .source_aloc()
+                    .map_or(UnionSource::None, |id| UnionSource::SourceAloc(id.dupe()));
                 UnionRep(Rc::new(UnionRepInner {
                     t0: t0_prime,
                     t1: t1_prime,
                     ts: ts_prime,
-                    source_aloc: self.0.source_aloc.dupe(),
+                    source,
                     specialization: Specialization::new(specialization),
                     kind: self.0.kind,
                 }))
@@ -9181,10 +9235,8 @@ pub mod union_rep {
         }
     }
 
-    /// given a list of members, build a rep.
-    /// specialized reps are used on compatible type lists
-    pub fn make(
-        source_aloc: Option<ALocId>,
+    fn make_with_source(
+        source: UnionSource,
         kind: UnionKind,
         t0: Type,
         t1: Type,
@@ -9221,10 +9273,32 @@ pub mod union_rep {
             t0,
             t1,
             ts,
-            source_aloc,
+            source,
             specialization: Specialization::new(enum_opt),
             kind,
         }))
+    }
+
+    pub fn make(
+        source_aloc: Option<ALocId>,
+        kind: UnionKind,
+        t0: Type,
+        t1: Type,
+        ts: Rc<[Type]>,
+    ) -> UnionRep {
+        let source = source_aloc.map_or(UnionSource::None, UnionSource::SourceAloc);
+        make_with_source(source, kind, t0, t1, ts)
+    }
+
+    pub fn make_with_branch_locs(
+        kind: UnionKind,
+        t0: Type,
+        t1: Type,
+        ts: Rc<[Type]>,
+        branch_locs: Rc<[ALoc]>,
+    ) -> UnionRep {
+        debug_assert_eq!(branch_locs.len(), 2 + ts.len());
+        make_with_source(UnionSource::BranchLocs(branch_locs), kind, t0, t1, ts)
     }
 
     pub fn cons(t0: Type, rep: &UnionRep) -> UnionRep {
@@ -11903,7 +11977,7 @@ enum FailedFrameKey {
     Indexed(u8, i32, Option<ALoc>, ALoc, ALoc),
 }
 
-fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> (Option<ALoc>, FailedFrameKey) {
+fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
     use FailedFrameKey::*;
     use VirtualFrameUseOp::*;
     let pair =
@@ -11913,6 +11987,7 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> (Option<ALoc>, FailedFrameK
         Indexed(t, n, e.dupe(), a.def_loc().dupe(), b.def_loc().dupe())
     };
     let mut implicit_targ_loc: Option<ALoc> = None;
+    let mut branch_locs: Vec<ALoc> = Vec::new();
     let base = loop {
         match use_op.deref() {
             VirtualUseOpInner::Frame(frame, inner) => match frame {
@@ -11929,6 +12004,10 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> (Option<ALoc>, FailedFrameK
                     {
                         implicit_targ_loc = Some((**loc).dupe());
                     }
+                    use_op = inner;
+                }
+                BranchLoc(loc) => {
+                    branch_locs.extend(loc.as_deref().map(Dupe::dupe));
                     use_op = inner;
                 }
                 PropertyCompatibility(d) => {
@@ -11989,15 +12068,16 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> (Option<ALoc>, FailedFrameK
             VirtualUseOpInner::Op(_) => break Bare,
         }
     };
-    (implicit_targ_loc, base)
+    (implicit_targ_loc, branch_locs, base)
 }
 
-type FailedFrameSite = (Option<ALoc>, FailedFrameKey);
+type FailedFrameSite = (Option<ALoc>, Vec<ALoc>, FailedFrameKey);
 
 fn failed_frame_key_of_use_t<CX: ContextFamily>(full_u: &UseT<CX>) -> FailedFrameSite {
-    crate::type_util::use_op_of_use_t(full_u)
-        .as_ref()
-        .map_or((None, FailedFrameKey::Bare), failed_frame_key_of_use_op)
+    crate::type_util::use_op_of_use_t(full_u).as_ref().map_or(
+        (None, Vec::new(), FailedFrameKey::Bare),
+        failed_frame_key_of_use_op,
+    )
 }
 
 #[derive(Clone)]
@@ -13326,6 +13406,7 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         }
         VirtualFrameUseOp::UnionRepresentative(..) => "UnionRepresentative",
         VirtualFrameUseOp::SpreadArg(..) => "SpreadArg",
+        VirtualFrameUseOp::BranchLoc(..) => "BranchLoc",
     }
 }
 
@@ -14449,6 +14530,8 @@ mod tests {
         assert_eq!(size_of::<super::FlowCacheKey<()>>(), 24);
         assert_eq!(size_of::<super::EnumPossibleExhaustiveCheckT>(), 16);
         assert_eq!(size_of::<super::union_rep::FinallyOptimizedRep>(), 24);
+        assert_eq!(size_of::<Option<flow_aloc::ALocId>>(), 32);
+        assert_eq!(size_of::<super::union_rep::UnionRepInner>(), 104);
         assert_eq!(size_of::<super::nominal::Id>(), 16);
         assert_eq!(size_of::<super::constraint::Constraints<()>>(), 16);
         assert_eq!(size_of::<super::nominal::UnderlyingT>(), 16);

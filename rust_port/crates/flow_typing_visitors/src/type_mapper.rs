@@ -13,6 +13,7 @@ use flow_common::reason::Reason;
 use flow_common_utils::list_utils;
 use flow_common_utils::option_utils;
 use flow_typing_context::Context;
+use flow_typing_type::type_::ALoc;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::CallArg;
@@ -84,72 +85,84 @@ use flow_typing_type::type_::poly;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::union_rep;
 
+// Push results into a single accumulator instead of returning a fresh
+// `Vec<Type>` per call. The OCaml original returns lists (cons-cell
+// allocation is cheap); the Rust port was returning `Vec` per call,
+// which meant ~N small `Vec` allocations per N-member union — costly
+// under jemalloc + Rc traffic. Collecting into one shared `Vec` keeps
+// the shape identical but avoids the per-member alloc.
+//
+// Use a `HashSet` for the seen-tvar set instead of `BTreeSet`: each
+// `OpenT` lookup becomes O(1) instead of O(log N), and for unions
+// dominated by simple `DefT` members (the common shape) the set is
+// never touched at all so the constant factor matters more than
+// memory layout.
+#[inline]
+fn flatten_into_with_loc<'cx>(
+    cx: &mut Context<'cx>,
+    seen: &mut std::collections::HashSet<i32>,
+    t: Type,
+    loc: Option<&ALoc>,
+    out: &mut impl FnMut(Type, Option<&ALoc>),
+) {
+    match &*t {
+        TypeInner::OpenT(tvar) => {
+            let id = tvar.id() as i32;
+            if seen.insert(id) {
+                let resolved = cx.resolve_tvar(id);
+                flatten_into_with_loc(cx, seen, resolved, loc, out);
+            }
+        }
+        TypeInner::AnnotT(_, inner_t, _) => {
+            flatten_into_with_loc(cx, seen, inner_t.dupe(), loc, out)
+        }
+        TypeInner::UnionT(r, rep) => {
+            let use_inner = loc.is_some_and(|l| rep.branch_locs().is_some() && r.loc() == l);
+            for (inner, inner_loc) in rep.members_with_branch_locs() {
+                let next_loc = if use_inner { inner_loc.or(loc) } else { loc };
+                flatten_into_with_loc(cx, seen, inner.dupe(), next_loc, out);
+            }
+        }
+        TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT) => {}
+        TypeInner::NominalT { nominal_type, .. }
+            if let nominal::UnderlyingT::CustomError(
+                deref!(nominal::CustomErrorData { t, .. }),
+            ) = &nominal_type.underlying_t =>
+        {
+            flatten_into_with_loc(cx, seen, t.dupe(), loc, out)
+        }
+        TypeInner::EvalT {
+            defer_use_t, id, ..
+        } if matches!(&*defer_use_t.2, Destructor::ValuesType)
+            && let Some(cached_t) = cx.get_evaluated(id) =>
+        {
+            flatten_into_with_loc(cx, seen, cached_t, loc, out)
+        }
+        _ => out(t, loc),
+    }
+}
+
 /// NOTE: While union flattening could be performed at any time, it is most effective when we know
 /// that all tvars have been resolved.
 pub fn union_flatten<'cx>(cx: &mut Context<'cx>, ts: impl IntoIterator<Item = Type>) -> Vec<Type> {
-    // Push results into a single accumulator instead of returning a fresh
-    // `Vec<Type>` per call. The OCaml original returns lists (cons-cell
-    // allocation is cheap); the Rust port was returning `Vec` per call,
-    // which meant ~N small `Vec` allocations per N-member union — costly
-    // under jemalloc + Rc traffic. Collecting into one shared `Vec` keeps
-    // the shape identical but avoids the per-member alloc.
-    //
-    // Use a `HashSet` for the seen-tvar set instead of `BTreeSet`: each
-    // `OpenT` lookup becomes O(1) instead of O(log N), and for unions
-    // dominated by simple `DefT` members (the common shape) the set is
-    // never touched at all so the constant factor matters more than
-    // memory layout.
-    #[inline]
-    fn flatten_into<'cx>(
-        cx: &mut Context<'cx>,
-        seen: &mut std::collections::HashSet<i32>,
-        t: Type,
-        out: &mut Vec<Type>,
-    ) {
-        match &*t {
-            TypeInner::OpenT(tvar) => {
-                let id = tvar.id() as i32;
-                if seen.contains(&id) {
-                    return;
-                }
-                seen.insert(id);
-                let resolved = cx.resolve_tvar(id);
-                flatten_into(cx, seen, resolved, out)
-            }
-            TypeInner::AnnotT(_, inner_t, _) => flatten_into(cx, seen, inner_t.dupe(), out),
-            TypeInner::UnionT(_, rep) => {
-                for inner in rep.members_iter() {
-                    flatten_into(cx, seen, inner.dupe(), out);
-                }
-            }
-            TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT) => {}
-            TypeInner::NominalT { nominal_type, .. } => match &nominal_type.underlying_t {
-                nominal::UnderlyingT::CustomError(deref!(nominal::CustomErrorData { t, .. })) => {
-                    flatten_into(cx, seen, t.dupe(), out)
-                }
-                _ => out.push(t),
-            },
-            TypeInner::EvalT {
-                defer_use_t, id, ..
-            } => {
-                let destructor = &defer_use_t.2;
-                if matches!(&**destructor, Destructor::ValuesType) {
-                    match cx.get_evaluated(id) {
-                        Some(cached_t) => flatten_into(cx, seen, cached_t, out),
-                        None => out.push(t),
-                    }
-                } else {
-                    out.push(t);
-                }
-            }
-            _ => out.push(t),
-        }
-    }
-
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for t in ts {
-        flatten_into(cx, &mut seen, t, &mut out);
+        flatten_into_with_loc(cx, &mut seen, t, None, &mut |t, _| out.push(t));
+    }
+    out
+}
+
+pub fn union_flatten_with_branch_locs<'cx>(
+    cx: &mut Context<'cx>,
+    rep: &union_rep::UnionRep,
+) -> Vec<(Type, ALoc)> {
+    let mut out = Vec::new();
+    for (m, loc) in rep.members_with_branch_locs() {
+        let mut seen = std::collections::HashSet::new();
+        flatten_into_with_loc(cx, &mut seen, m.dupe(), loc, &mut |t, l| {
+            out.push((t, l.expect("branch_locs").dupe()));
+        });
     }
     out
 }
@@ -654,22 +667,9 @@ pub fn type_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             }
         }
         TypeInner::UnionT(r, urep) => {
-            let mut members_prime = Vec::new();
-            let mut changed = false;
-            for member in urep.members_iter() {
-                let member_prime = mapper.type_(cx, map_cx, member.dupe());
-                changed = changed || !member_prime.ptr_eq(member);
-                members_prime.push(member_prime);
-            }
-            if changed {
-                let mut iter = members_prime.into_iter();
-                let t0 = iter.next().unwrap();
-                let t1 = iter.next().unwrap();
-                let ts = iter.collect();
-                let urep_prime = union_rep::make(None, urep.union_kind(), t0, t1, ts);
-                Type::new(TypeInner::UnionT(r.dupe(), urep_prime))
-            } else {
-                t
+            match urep.map_members_preserving_branch_locs(|m| mapper.type_(cx, map_cx, m.dupe())) {
+                Some(urep_prime) => Type::new(TypeInner::UnionT(r.dupe(), urep_prime)),
+                None => t,
             }
         }
     }
