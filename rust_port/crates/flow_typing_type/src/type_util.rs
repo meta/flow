@@ -70,7 +70,6 @@ use crate::type_::PropertyCompatibilityData;
 use crate::type_::ROArrayATData;
 use crate::type_::ReactCreateElementCallData;
 use crate::type_::RecordCreateData;
-use crate::type_::ReposUseTData;
 use crate::type_::RootUseOp;
 use crate::type_::SetPropertyData;
 use crate::type_::SpecializeTData;
@@ -450,19 +449,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     propref: propref.clone(),
                     tout: tout.clone(),
                     hint: hint.clone(),
-                })))
-            })
-        }
-        UseTInner::ReposUseT(data) => {
-            let r = data.reason.dupe();
-            let d = data.use_desc;
-            let t = data.type_.dupe();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::ReposUseT(Box::new(ReposUseTData {
-                    reason: r.dupe(),
-                    use_desc: d,
-                    use_op: op,
-                    type_: t.dupe(),
                 })))
             })
         }

@@ -90,7 +90,6 @@ pub mod flow_constraint {
             (_, UseTInner::UseT(_, inner_t)) if matches!(inner_t.deref(), TypeInner::OpenT(_)) => {
                 CacheLookup::Uncached
             }
-            (_, UseTInner::ReposUseT(..)) => CacheLookup::Uncached,
             // Don't cache concretization constraints, since the concretization operation should already
             // have defense against bad cyclic types.
             (_, UseTInner::ConcretizeT(..)) => CacheLookup::Uncached,

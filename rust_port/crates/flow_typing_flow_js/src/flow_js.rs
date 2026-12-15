@@ -331,6 +331,19 @@ impl FlowJs {
         helpers::flow_repositioned_lower(cx, env, trace, reason, t, use_t)
     }
 
+    pub(super) fn flow_to_repositioned_upper_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        reason: &Reason,
+        use_desc: bool,
+        use_op: UseOp,
+        l: &Type,
+        t: &Type,
+    ) -> Result<(), FlowJsException> {
+        helpers::flow_to_repositioned_upper(cx, env, trace, reason, use_desc, use_op, l, t)
+    }
+
     pub(super) fn continue_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

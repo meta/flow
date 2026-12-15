@@ -55,7 +55,6 @@ use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReadElemData;
-use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
@@ -4774,18 +4773,16 @@ fn __flow_impl<'cx>(
                 d,
                 id.dupe(),
             )?;
-            // rec_flow(cx, env, trace, (&result, &UseT::new(UseTInner::ReposUseT(...))))
-            // Tail call: in OCaml this is the last call in the match arm
-            return Ok(Some(TailCall::RecFlow(
-                result,
-                UseT::new(ReposUseT(Box::new(ReposUseTData {
-                    reason: reason.dupe(),
-                    use_desc: false,
-                    use_op: use_op.dupe(),
-                    type_: l.dupe(),
-                }))),
-                DepthTrace::rec_trace(trace),
-            )));
+            helpers::flow_to_repositioned_upper(
+                cx,
+                env,
+                trace,
+                reason,
+                false,
+                use_op.dupe(),
+                l,
+                &result,
+            )?;
         }
 
         // A this-abstracted instance is concrete once fixed, but it stays abstract where a class
@@ -4810,6 +4807,7 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForTypeDestructor
                 | ConcretizationKind::ConcretizeForReposLower
                 | ConcretizationKind::ConcretizeForConditional { .. }
+                | ConcretizationKind::ConcretizeForReposUse
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -4866,7 +4864,8 @@ fn __flow_impl<'cx>(
             OpenT(tvar),
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    kind: ConcretizationKind::ConcretizeForReposLower
+                        | ConcretizationKind::ConcretizeForReposUse,
                     collector,
                     ..
                 }),
@@ -4954,6 +4953,20 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             collector.add_including_empty(l.dupe());
+        }
+        // An upper bound is repositioned to where it is used once its type variables and
+        // evaluations are resolved (`flow_to_repositioned_upper`).
+        (
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposUse,
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
         // *************
@@ -5247,116 +5260,6 @@ fn __flow_impl<'cx>(
         // ***************
         // * annotations *
         // ***************
-
-        // Special cases where we want to recursively concretize types within the lower bound.
-        (
-            UnionT(r, rep),
-            ReposUseT(
-                deref!(ReposUseTData {
-                    reason,
-                    use_desc,
-                    use_op,
-                    type_: l_inner,
-                }),
-            ),
-        ) => {
-            let rep = {
-                let in_implicit = env.in_implicit_instantiation();
-                rep.ident_map(false, |t| annot(in_implicit, *use_desc, t))
-            };
-            let loc = reason.loc().dupe();
-            let annot_loc = reason.annot_loc().map(|l| l.dupe());
-            let r = r.dupe().reposition_and_opt_annotate(loc, annot_loc);
-            let r = if *use_desc {
-                r.replace_desc(reason.desc(true).cloned())
-            } else {
-                r
-            };
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l_inner,
-                    &UseT::new(UseT(use_op.dupe(), Type::new(UnionT(r, rep)))),
-                ),
-            )?;
-        }
-        (
-            DefT(
-                r,
-                deref!(RendersT(
-                    deref!(CanonicalRendersForm::StructuralRenders {
-                        renders_variant,
-                        renders_structural_type: deref!(UnionT(_, rep)),
-                    }),
-                    elem
-                )),
-            ),
-            ReposUseT(
-                deref!(ReposUseTData {
-                    reason,
-                    use_desc,
-                    use_op,
-                    type_: l_inner,
-                }),
-            ),
-        ) => {
-            let rep = {
-                let in_implicit = env.in_implicit_instantiation();
-                rep.ident_map(false, |t| annot(in_implicit, *use_desc, t))
-            };
-            let loc = reason.loc().dupe();
-            let annot_loc = reason.annot_loc().map(|l| l.dupe());
-            let r = r.dupe().reposition_and_opt_annotate(loc, annot_loc);
-            let r = if *use_desc {
-                r.replace_desc(reason.desc(true).cloned())
-            } else {
-                r
-            };
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l_inner,
-                    &UseT::new(UseT(
-                        use_op.dupe(),
-                        Type::new(DefT(
-                            r.dupe(),
-                            DefT::new(RendersT(
-                                Rc::new(CanonicalRendersForm::StructuralRenders {
-                                    renders_variant: *renders_variant,
-                                    renders_structural_type: Type::new(UnionT(r, rep)),
-                                }),
-                                elem.dupe(),
-                            )),
-                        )),
-                    )),
-                ),
-            )?;
-        }
-        // Waits for a def type to become concrete, repositions it as an upper UseT<Cx>
-        // using the stored reason. This can be used to store a reason as it flows
-        // through a tvar.
-        (
-            _,
-            ReposUseT(
-                deref!(ReposUseTData {
-                    reason,
-                    use_desc,
-                    use_op,
-                    type_: l_inner,
-                }),
-            ),
-        ) => {
-            let u_repos = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            return Ok(Some(TailCall::RecFlow(
-                l_inner.dupe(),
-                UseT::new(UseT(use_op.dupe(), u_repos)),
-                DepthTrace::rec_trace(trace),
-            )));
-        }
 
         // The source component of an annotation flows out of the annotated
         // site to downstream uses.

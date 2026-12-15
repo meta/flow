@@ -2593,14 +2593,6 @@ impl<CX: ContextFamily> std::fmt::Debug for Construct<CX> {
 }
 
 // Data structs for boxed UseTInner variants
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ReposUseTData {
-    pub reason: Reason,
-    pub use_desc: bool,
-    pub use_op: UseOp,
-    pub type_: Type,
-}
-
 pub enum SpecializeMode<CX: ContextFamily> {
     Expand {
         targs: Option<Rc<[Type]>>,
@@ -3221,9 +3213,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     MethodT(Box<MethodTData<CX>>),
     GetPropT(Box<GetPropTData<CX>>),
 
-    // Repositioning
-    ReposUseT(Box<ReposUseTData>),
-
     // Operation on polymorphic types
     SpecializeT(Box<SpecializeTData<CX>>),
     ConcretizeTypeAppsT(
@@ -3255,7 +3244,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::CallT(a) => UseTInner::CallT(a.clone()),
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
-            UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 UseTInner::ConcretizeTypeAppsT(a.clone(), b.clone(), c.clone(), *d)
@@ -3276,7 +3264,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1 == a2,
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
-            (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
@@ -3305,7 +3292,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::CallT(a) => a.hash(state),
             UseTInner::MethodT(a) => a.hash(state),
             UseTInner::GetPropT(a) => a.hash(state),
-            UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::SpecializeT(a) => a.hash(state),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
                 a.hash(state);
@@ -3340,7 +3326,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::CallT(..) => 2,
                 UseTInner::MethodT(..) => 4,
                 UseTInner::GetPropT(..) => 9,
-                UseTInner::ReposUseT(..) => 19,
                 UseTInner::SpecializeT(..) => 25,
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
@@ -3359,7 +3344,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1.cmp(a2),
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
-            (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
             (
                 UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
@@ -3389,7 +3373,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::CallT(a) => f.debug_tuple("CallT").field(a).finish(),
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
-            UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => f
                 .debug_tuple("ConcretizeTypeAppsT")
@@ -6746,6 +6729,11 @@ pub enum ConcretizationKind {
     /// polymorphic types, singletons and this-abstracted classes whole. The types are recorded with
     /// where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForReposLower,
+    /// For an upper bound repositioned to where it is used before a lower bound flows into it
+    /// (`flow_to_repositioned_upper`): resolves type variables and evaluations, and keeps every
+    /// other type whole, `empty` included. The types are recorded with where they were reached
+    /// (`FlowJsEnv::reaching_types`).
+    ConcretizeForReposUse,
     ConcretizeAll,
 }
 
@@ -13356,6 +13344,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForReposLower => {
                 "ConcretizeT ConcretizeForReposLower".to_string()
             }
+            ConcretizationKind::ConcretizeForReposUse => {
+                "ConcretizeT ConcretizeForReposUse".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13447,7 +13438,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         },
         UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
-        UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),

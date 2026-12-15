@@ -524,12 +524,12 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                 }) | ConcretizationKind::ConcretizeForHooklike
                     | ConcretizationKind::ConcretizeForValueToTypeReference
                     | ConcretizationKind::ConcretizeForSealGeneric
-                    | ConcretizationKind::ConcretizeForReposLower,
+                    | ConcretizationKind::ConcretizeForReposLower
+                    | ConcretizationKind::ConcretizeForReposUse,
                 ..
             }),
         ) => false,
         UseTInner::ObjKitT(..) => false,
-        UseTInner::ReposUseT(..) => false,
         UseTInner::SpecializeT(..) => false,
         _ => true,
     }
@@ -4199,6 +4199,25 @@ pub(super) fn for_each_reached_concrete_type<'cx>(
     t: &Type,
     mut f: impl FnMut(&mut Context<'cx>, Reached) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
+    let (reached, result) = reach_concrete_types(kind, cx, env, trace, reason, t);
+    for reached in reached {
+        f(cx, reached)?;
+    }
+    result
+}
+
+/// The possible types of `t` for `kind` that `for_each_reached_concrete_type` goes on from, and
+/// whether the concretization succeeded. Kept out of line, so that the frame of the concretization
+/// is not on the stack while the caller goes on.
+#[inline(never)]
+fn reach_concrete_types<'cx>(
+    kind: ConcretizationKind,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+) -> (Vec<Reached>, Result<(), FlowJsException>) {
     let collector = type_collector::TypeCollector::create();
     let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
         reason: reason.dupe(),
@@ -4208,10 +4227,7 @@ pub(super) fn for_each_reached_concrete_type<'cx>(
     })));
     let env = env.reaching_types(&collector);
     let result = rec_flow(cx, &env, trace, (t, &u));
-    for reached in env.take_reached_types() {
-        f(cx, reached)?;
-    }
-    result
+    (env.take_reached_types(), result)
 }
 
 /// Repositions each possible type of `t` to `reason`, where it is used, and flows it into `u`
@@ -4252,6 +4268,103 @@ pub(super) fn flow_repositioned_lower<'cx>(
             }
         },
     )
+}
+
+/// Flows `l` into each possible type of `t`, an upper bound, repositioned to `reason`, where it is
+/// used, where that type was reached. The members of a union keep their own positions, each to be
+/// repositioned as an annotation when `l` flows into it.
+pub(super) fn flow_to_repositioned_upper<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    use_desc: bool,
+    use_op: UseOp,
+    l: &Type,
+    t: &Type,
+) -> Result<(), FlowJsException> {
+    for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForReposUse,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        |cx, Reached { t, env, trace, .. }| match t.deref() {
+            // The use of an implicitly instantiated type argument is under its frame.
+            TypeInner::OpenT(tvar) => {
+                let use_op = UseOp::frame(
+                    VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
+                    use_op.dupe(),
+                );
+                let t = cx.resolve_tvar(tvar.id() as i32);
+                flow_to_repositioned_upper(cx, &env, trace, reason, use_desc, use_op, l, &t)
+            }
+            _ => {
+                let u = repositioned_upper(cx, &env, trace, reason, use_desc, &t)?;
+                rec_flow(
+                    cx,
+                    &env,
+                    trace,
+                    (l, &UseT::new(UseTInner::UseT(use_op.dupe(), u))),
+                )
+            }
+        },
+    )
+}
+
+/// `t`, a possible type of an upper bound, repositioned to `reason` as `flow_to_repositioned_upper`
+/// does. Kept out of line, so that its frame is not on the stack while the lower bound flows into
+/// the result.
+#[inline(never)]
+fn repositioned_upper<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    use_desc: bool,
+    t: &Type,
+) -> Result<Type, FlowJsException> {
+    let repos_union = |r: &Reason, rep: &union_rep::UnionRep| {
+        let in_implicit = env.in_implicit_instantiation();
+        let rep = rep.ident_map(false, |t| annot(in_implicit, use_desc, t));
+        let r = r
+            .dupe()
+            .reposition_and_opt_annotate(reason.loc().dupe(), reason.annot_loc().map(|l| l.dupe()));
+        let r = if use_desc {
+            r.replace_desc(reason.desc(true).cloned())
+        } else {
+            r
+        };
+        (r, rep)
+    };
+    match t.deref() {
+        TypeInner::UnionT(r, rep) => {
+            let (r, rep) = repos_union(r, rep);
+            Ok(Type::new(TypeInner::UnionT(r, rep)))
+        }
+        TypeInner::DefT(r, def_t)
+            if let DefTInner::RendersT(form, elem) = def_t.deref()
+                && let CanonicalRendersForm::StructuralRenders {
+                    renders_variant,
+                    renders_structural_type,
+                } = form.deref()
+                && let TypeInner::UnionT(_, rep) = renders_structural_type.deref() =>
+        {
+            let (r, rep) = repos_union(r, rep);
+            Ok(Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::RendersT(
+                    Rc::new(CanonicalRendersForm::StructuralRenders {
+                        renders_variant: *renders_variant,
+                        renders_structural_type: Type::new(TypeInner::UnionT(r, rep)),
+                    }),
+                    elem.dupe(),
+                )),
+            )))
+        }
+        _ => reposition_reason(cx, env, Some(trace), reason, use_desc, t),
+    }
 }
 
 pub(super) fn singleton_concrete_type<'cx>(

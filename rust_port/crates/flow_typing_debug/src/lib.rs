@@ -217,7 +217,6 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::PropertyType;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::RendersVariant;
-use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisInstanceTData;
@@ -970,10 +969,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
     let kid =
         move |tvars: &mut BTreeSet<i32>, t: &Type| -> String { dump_t_(depth - 1, tvars, cx, t) };
 
-    let use_kid = move |tvars: &mut BTreeSet<i32>, u: &UseT<Cx>| -> String {
-        dump_use_t_(depth - 1, tvars, cx, u)
-    };
-
     let normalized_prop = move |tvars: &mut BTreeSet<i32>, p: &PropertyType| -> String {
         dump_normalized_prop_(depth - 1, tvars, cx, p)
     };
@@ -1383,18 +1378,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 propref(tvars, prop),
                 method_action(tvars, action)
             );
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::ReposUseT(
-            deref!(ReposUseTData {
-                use_desc,
-                use_op,
-                type_: arg,
-                ..
-            }),
-        ) => {
-            let inner = UseT::new(UseTInner::UseT(use_op.clone(), arg.clone()));
-            let extra = format!("use_desc={}, {}", use_desc, use_kid(tvars, &inner));
             p(cx, use_t, true, &extra)
         }
         UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => {

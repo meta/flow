@@ -115,7 +115,6 @@ use flow_typing_type::type_::PropertyType;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReactAbstractComponentTData;
 use flow_typing_type::type_::ReactEffectType;
-use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisStatus;
 use flow_typing_type::type_::ThisTypeAppTData;
@@ -3723,17 +3722,8 @@ fn flow_obj_to_obj<'cx>(
         return Ok(());
     }
     let l_t = Type::new(DefT(lreason.dupe(), DefT::new(ObjT(l_obj.dupe()))));
-    FlowJs::rec_flow_with_env(
-        cx,
-        env,
-        trace,
-        uproto,
-        &UseT::new(ReposUseT(Box::new(ReposUseTData {
-            reason: ureason.dupe(),
-            use_desc: false,
-            use_op,
-            type_: l_t,
-        }))),
+    FlowJs::flow_to_repositioned_upper_with_env(
+        cx, env, trace, ureason, false, use_op, &l_t, uproto,
     )?;
     Ok(())
 }
@@ -5231,16 +5221,14 @@ pub fn rec_sub_t<'cx>(
     match (l.deref(), u.deref()) {
         // The sink component of an annotation constrains values flowing
         // into the annotated site.
-        (_, AnnotT(r, t, use_desc)) => FlowJs::rec_flow_with_env(
+        (_, AnnotT(r, t, use_desc)) => FlowJs::flow_to_repositioned_upper_with_env(
             cx, env,
             trace,
+            r,
+            *use_desc,
+            use_op,
+            l,
             t,
-            &UseT::new(ReposUseT(Box::new(ReposUseTData {
-                reason: r.dupe(),
-                use_desc: *use_desc,
-                use_op,
-                type_: l.dupe(),
-            }))),
         ),
         (AnnotT(r, t, use_desc), _) => {
             let t = FlowJs::reposition_reason(cx, env, Some(trace), r, Some(*use_desc), t)?;
@@ -5515,16 +5503,14 @@ pub fn rec_sub_t<'cx>(
                 // that for us, because ts may not be 0->1, so using them to make an Annot would break
                 // invariants that we rely on. In particular, it would force us to traverse AnnotTs to
                 // do any propagation, which is extremely costly.
-                FlowJs::rec_flow_with_env(
+                FlowJs::flow_to_repositioned_upper_with_env(
                     cx, env,
                     trace,
+                    reason_tapp,
+                    *type_app_use_desc,
+                    use_op,
+                    l,
                     &t,
-                    &UseT::new(ReposUseT(Box::new(ReposUseTData {
-                        reason: reason_tapp.dupe(),
-                        use_desc: *type_app_use_desc,
-                        use_op,
-                        type_: l.dupe(),
-                    }))),
                 )?;
             }
             Ok(())
