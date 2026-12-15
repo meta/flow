@@ -33,3 +33,45 @@ type U30 = U29 | U29;
 declare const u: U30;
 u + 1; // ok
 new u(); // error
+
+// The same with an annotation of the shared union, which repositions the union and its member
+// `A & B` anew each time it is reached.
+declare class A {
+  a: 1;
+}
+declare class B {
+  b: 1;
+}
+type V0 = A & B;
+type V1 = V0 | (A & B) | V0;
+type V2 = V1 | (A & B) | V1;
+type V3 = V2 | (A & B) | V2;
+type V4 = V3 | (A & B) | V3;
+type V5 = V4 | (A & B) | V4;
+type V6 = V5 | (A & B) | V5;
+type V7 = V6 | (A & B) | V6;
+type V8 = V7 | (A & B) | V7;
+type V9 = V8 | (A & B) | V8;
+type V10 = V9 | (A & B) | V9;
+type V11 = V10 | (A & B) | V10;
+type V12 = V11 | (A & B) | V11;
+type V13 = V12 | (A & B) | V12;
+type V14 = V13 | (A & B) | V13;
+type V15 = V14 | (A & B) | V14;
+type V16 = V15 | (A & B) | V15;
+type V17 = V16 | (A & B) | V16;
+type V18 = V17 | (A & B) | V17;
+type V19 = V18 | (A & B) | V18;
+type V20 = V19 | (A & B) | V19;
+type V21 = V20 | (A & B) | V20;
+type V22 = V21 | (A & B) | V21;
+type V23 = V22 | (A & B) | V22;
+type V24 = V23 | (A & B) | V23;
+type V25 = V24 | (A & B) | V24;
+type V26 = V25 | (A & B) | V25;
+type V27 = V26 | (A & B) | V26;
+type V28 = V27 | (A & B) | V27;
+type V29 = V28 | (A & B) | V28;
+type V30 = V29 | (A & B) | V29;
+declare const v: V30;
+v['a']; // ok

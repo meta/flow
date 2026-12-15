@@ -4382,10 +4382,10 @@ fn __flow_impl<'cx>(
         (_, UseT(use_op, u_type)) => {
             subtyping_kit::rec_sub_t(cx, env, use_op.dupe(), l, u_type, trace)?;
         }
-        // A union reached again in the same concretization, such as a shared alias in the members
-        // of a union, adds nothing: its first concretization collected all it gives.
-        (UnionT(..), ConcretizeT(deref!(ConcretizeTData { seen, .. })))
-            if !seen.insert_union(l) => {}
+        // A union or an annotation reached again in the same concretization, such as a shared alias
+        // in the members of a union, adds nothing: its first concretization collected all it gives.
+        (UnionT(..) | AnnotT(..), ConcretizeT(deref!(ConcretizeTData { seen, .. })))
+            if !seen.insert_shared(l) => {}
         // For l.key !== sentinel when sentinel has a union type, don't split the union. This
         // prevents a drastic blowup of cases which can cause perf problems.
         (
