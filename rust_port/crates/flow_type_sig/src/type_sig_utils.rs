@@ -194,6 +194,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
         };
         let augmentation_scope =
             parse::scope::push_declare_global(&mut scopes, parent, global_scope);
+        let mut has_umd_global = false;
         for stmt in ast.statements.iter() {
             if let flow_parser::ast::statement::StatementInner::DeclareNamespace {
                 inner: decl, ..
@@ -214,10 +215,12 @@ fn parse_libs<'arena: 'ast, 'ast>(
                 inner,
                 ..
             } = &**stmt
-                // A UMD global aliases this copy of the module, which cannot resolve imports.
-                && file_sig.requires().is_empty()
+                // A UMD global aliases this copy of the module, which can only resolve imports
+                // when `global_enabled` populates `module_ref_sources`.
+                && (file_sig.requires().is_empty() || global_enabled)
             {
                 parse::scope::bind_umd_global(&mut scopes, &mut tbls, module_scope, &inner.id);
+                has_umd_global = true;
             } else if module_enabled
                 && let StatementInner::DeclareModule { inner, .. } = &**stmt
                 && let declare_module::Id::Literal((_, lit)) = &inner.id
@@ -244,6 +247,8 @@ fn parse_libs<'arena: 'ast, 'ast>(
                 ..LOC_NONE
             });
             augmented_modules.insert(file, (file_loc, exports, module_opts.clone()));
+        } else if has_umd_global {
+            parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
         }
         if global_enabled {
             tbls.set_current_source(None);

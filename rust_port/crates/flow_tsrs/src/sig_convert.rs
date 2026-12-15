@@ -1027,11 +1027,40 @@ impl<'a> SigConverter<'a> {
         // `declare namespace globalThis` creates a parent cycle in `get_fully_qualified_name`).
         let mut global_indices: Vec<usize> = idx_to_global_names.keys().copied().collect();
         global_indices.sort_unstable();
-        // Pre-mark every exposed global index as seen BEFORE converting any def so a lower-indexed
-        // global referencing a higher-indexed global never queues a duplicate emission in the drain.
+        // Pre-bind UMD CJS local_def targets (`export as namespace React; export = React;`) to
+        // their UMD global name BEFORE `index_namespace_members` so their members are canonically
+        // hosted directly inside `declare namespace React` without duplicate `__b_d_*` copies.
+        let mut umd_bound_indices: HashSet<usize> = HashSet::new();
+        for (umd_name, mod_def) in &builtins.global_umd_modules {
+            let umd_str = umd_name.as_str();
+            if umd_str == "globalThis" {
+                continue;
+            }
+            if let pack::ModuleKind::CJSModule {
+                exports: Some(pack::Packed::Ref(pack::PackedRef::LocalRef(lr))),
+                ..
+            } = &mod_def.module_kind
+            {
+                let idx_u = lr.index.as_usize();
+                if !idx_to_global_names.contains_key(&idx_u)
+                    && !idx_to_global_names
+                        .values()
+                        .any(|ns| ns.iter().any(|n| n == umd_str))
+                    && umd_bound_indices.insert(idx_u)
+                {
+                    self.local_def_names[idx_u] = umd_str.to_string();
+                }
+            }
+        }
+        // Pre-mark every exposed global index (including UMD globals) as seen BEFORE converting
+        // any def so a lower-indexed global referencing a higher-indexed global never queues a
+        // duplicate emission in the drain.
         {
             let mut seen = self.seen_local_defs.borrow_mut();
             for &i in &global_indices {
+                seen.insert(i);
+            }
+            for &i in &umd_bound_indices {
                 seen.insert(i);
             }
         }
@@ -1064,18 +1093,99 @@ impl<'a> SigConverter<'a> {
             stmts.push(decl);
         }
 
-        // Emit UMD globals (`export as namespace Name`) as global namespaces.
+        // Emit UMD globals (`export as namespace Name`) as valid top-level declarations
+        // (never putting `export =` / `export { ... }` inside a `declare namespace` block).
         for (umd_name, mod_def) in &builtins.global_umd_modules {
-            let mod_stmts = self.convert_module_kind(&mod_def.module_kind);
-            let block = self.f.new_module_block(self.node_list(mod_stmts));
-            let decl = self.f.new_module_declaration(
-                self.modifiers(&[Kind::DeclareKeyword]),
-                Kind::NamespaceKeyword,
-                self.ident(umd_name.as_str()),
-                None,
-                Some(block),
-            );
-            stmts.push(decl);
+            let umd_str = umd_name.as_str();
+            if umd_str == "globalThis" {
+                continue;
+            }
+            match &mod_def.module_kind {
+                pack::ModuleKind::CJSModule {
+                    exports,
+                    type_exports,
+                    info,
+                } => {
+                    if let Some(pack::Packed::Ref(pack::PackedRef::LocalRef(lr))) = exports {
+                        let def = self.local_defs.get(lr.index);
+                        if self.inlining_defs.insert(lr.index.as_usize()) {
+                            stmts.extend(self.convert_def(def, umd_str, true, false));
+                            self.inlining_defs.remove(&lr.index.as_usize());
+                        }
+                    } else if let Some(exp_packed) = exports {
+                        let ty = self.convert_packed(exp_packed);
+                        stmts.push(self.make_var_decl(umd_str, ty, true, false));
+                    }
+                    if !type_exports.is_empty() {
+                        let mut ns_body = Vec::new();
+                        self.current_ns_path.push(umd_str.to_string());
+                        for (k, te) in info.type_export_keys.iter().zip(type_exports.iter()) {
+                            self.push_type_export_into_namespace(k.as_str(), te, &mut ns_body);
+                        }
+                        self.current_ns_path.pop();
+                        let block = self.f.new_module_block(self.node_list(ns_body));
+                        stmts.push(self.f.new_module_declaration(
+                            self.modifiers(&[Kind::DeclareKeyword]),
+                            Kind::NamespaceKeyword,
+                            self.ident(umd_str),
+                            None,
+                            Some(block),
+                        ));
+                    }
+                }
+                pack::ModuleKind::ESModule {
+                    exports,
+                    type_exports,
+                    info,
+                    ..
+                } => {
+                    let mut ns_body = Vec::new();
+                    self.current_ns_path.push(umd_str.to_string());
+                    for (k, exp) in info.export_keys.iter().zip(exports.iter()) {
+                        if !Self::is_valid_ts_ident(k.as_str()) {
+                            continue;
+                        }
+                        match exp {
+                            pack::Export::ExportBinding(idx) => {
+                                let def = self.local_defs.get(*idx);
+                                if self.inlining_defs.insert(idx.as_usize()) {
+                                    ns_body.extend(self.convert_def(def, k.as_str(), false, true));
+                                    self.inlining_defs.remove(&idx.as_usize());
+                                }
+                            }
+                            pack::Export::ExportRef(r) => {
+                                let ty = self.f.new_type_query_node(
+                                    self.entity_name(&self.resolve_packed_ref_name(r)),
+                                    None,
+                                );
+                                ns_body.push(self.make_var_decl(k.as_str(), ty, false, true));
+                            }
+                            pack::Export::ExportFrom(r_idx) => {
+                                let ty = self.f.new_type_query_node(
+                                    self.entity_name(&self.remote_ref_name(r_idx.as_usize())),
+                                    None,
+                                );
+                                ns_body.push(self.make_var_decl(k.as_str(), ty, false, true));
+                            }
+                            _ => {}
+                        }
+                    }
+                    for (k, te) in info.type_export_keys.iter().zip(type_exports.iter()) {
+                        if Self::is_valid_ts_ident(k.as_str()) {
+                            self.push_type_export_into_namespace(k.as_str(), te, &mut ns_body);
+                        }
+                    }
+                    self.current_ns_path.pop();
+                    let block = self.f.new_module_block(self.node_list(ns_body));
+                    stmts.push(self.f.new_module_declaration(
+                        self.modifiers(&[Kind::DeclareKeyword]),
+                        Kind::NamespaceKeyword,
+                        self.ident(umd_str),
+                        None,
+                        Some(block),
+                    ));
+                }
+            }
         }
 
         // Drain transitively referenced internal helper defs.
