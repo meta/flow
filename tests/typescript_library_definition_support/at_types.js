@@ -39,3 +39,8 @@ trapVal as number; // unreachable — trapVal is `any` (resolution failed)
 // import would succeed and the cast would not error.
 import { at_types_react_marker } from 'react'; // ERROR: not exported by react
 at_types_react_marker as number; // unreachable — at_types_react_marker is `any`
+
+// TS files bypass the react @types exclusion and resolve 'react' via @types/react.
+import { tsReactMarker } from 'at-types-react-consumer';
+tsReactMarker as number; // OK — resolved from @types/react via .d.ts importer
+tsReactMarker as string; // ERROR — number not string

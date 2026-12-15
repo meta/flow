@@ -100,6 +100,23 @@ Cannot import `at_types_react_marker` because there is no `at_types_react_marker
                 ^^^^^^^^^^^^^^^^^^^^^
 
 
+Error ------------------------------------------------------------------------------------------------- at_types.js:46:1
+
+Cannot cast `tsReactMarker` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   at_types.js:46:1
+   46| tsReactMarker as string; // ERROR — number not string
+       ^^^^^^^^^^^^^
+
+References:
+   node_modules/at-types-react-consumer/index.d.ts:9:37
+    9| export declare const tsReactMarker: typeof at_types_react_marker;
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   at_types.js:46:18
+   46| tsReactMarker as string; // ERROR — number not string
+                        ^^^^^^ [2]
+
+
 Error ----------------------------------------------------------------------------------------------------- test.js:20:7
 
 Cannot call `greet` with `42` bound to `name` because `42` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -403,4 +420,4 @@ References:
 
 
 
-Found 26 errors
+Found 27 errors

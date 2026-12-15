@@ -957,11 +957,13 @@ mod node {
     }
 
     // Packages whose types must come from Flow's own lib definitions (e.g.
-    // lib/react.js), not from @types. Flow's JSX support implicitly imports
-    // from the "react" builtin module, so @types/react must never shadow it.
+    // lib/react.js) for Flow files, not from @types. Flow's JSX support
+    // implicitly imports from the "react" builtin module, so @types/react must
+    // never shadow it in Flow files. TypeScript files bypass this exclusion so
+    // they resolve "react" from @types/react.
     const AT_TYPES_EXCLUDED_PACKAGES: &[&str] = &["react"];
 
-    fn resolve_at_types(
+    pub(super) fn resolve_at_types(
         options: &Options,
         transaction: &ModuleResolver<'_>,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
@@ -973,7 +975,8 @@ mod node {
         if options.typescript_library_definition_support {
             let (package_name, package_subpath) = parse_package_name(import_specifier);
             if package_name.is_empty()
-                || AT_TYPES_EXCLUDED_PACKAGES.contains(&package_name.as_str())
+                || (!files::has_ts_ext(importing_file)
+                    && AT_TYPES_EXCLUDED_PACKAGES.contains(&package_name.as_str()))
                 // Don't rewrite an explicit @types/* import: e.g. `import '@types/foo'`
                 // must not fall through to `@types/types__foo`.
                 || package_name.starts_with("@types/")
@@ -1753,11 +1756,32 @@ fn imported_module_with_resolver(
     phantom_acc: Option<&mut PhantomAcc>,
     import_specifier: &FlowImportSpecifier,
 ) -> Result<Dependency, Option<FlowImportSpecifier>> {
-    // `react` is always provided by Flow's builtin libdefs, even if a project installs it.
+    // `react` is always provided by Flow's builtin libdefs for Flow files, even if a project
+    // installs it. When `typescript_library_definition_support` is enabled, TypeScript files
+    // resolve `"react"` via `@types/react` (avoiding untyped/runtime `node_modules/react/index.js`
+    // and Haste mocks) and fall back to Flow's builtin libdef if `@types/react` is absent.
     if matches!(
         import_specifier,
         FlowImportSpecifier::Userland(userland) if userland.as_str() == "react"
     ) {
+        if options.typescript_library_definition_support && files::has_ts_ext(importing_file) {
+            let importing_file_abs = importing_file.to_absolute();
+            if let Some(importing_file_dir) = Path::new(&importing_file_abs)
+                .parent()
+                .and_then(|p| p.to_str())
+                && let Some(dep) = node::resolve_at_types(
+                    options,
+                    transaction,
+                    node_modules_containers,
+                    phantom_acc,
+                    importing_file,
+                    importing_file_dir,
+                    "react",
+                )
+            {
+                return Ok(dep);
+            }
+        }
         return Err(None);
     }
 
