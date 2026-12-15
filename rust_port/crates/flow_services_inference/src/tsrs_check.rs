@@ -90,11 +90,11 @@ impl FlowTransactionDepProvider {
 
 impl TsrsDepProvider for FlowTransactionDepProvider {
     fn resolve_module(&self, from_file: &FileKey, specifier: &str) -> Option<ResolvedDepTarget> {
+        let target_spec = FlowImportSpecifier::userland(FlowSmolStr::new(specifier));
         if let Some(parse) = self.transaction.get_typed_parse(from_file) {
             let requires = parse.requires();
             let resolved_data = parse.resolved_requires_unsafe();
             let resolved_modules = resolved_data.get_resolved_modules();
-            let target_spec = FlowImportSpecifier::userland(FlowSmolStr::new(specifier));
             for (spec, rm) in requires.iter().zip(resolved_modules.iter()) {
                 if spec == &target_spec {
                     let Ok(dep) = rm.to_result() else {
@@ -111,6 +111,29 @@ impl TsrsDepProvider for FlowTransactionDepProvider {
                         has_typed_sig,
                     });
                 }
+            }
+        } else if specifier != "react/jsx-runtime" {
+            // Untyped JS/MJS dependencies loaded via `load_untyped_js` (or unsaved buffers) have
+            // no precomputed `requires` table in `Transaction`; resolve via Flow's module resolver.
+            let node_modules_containers = files::node_modules_containers
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Ok(dep) = flow_services_module::imported_module(
+                &self.options,
+                &self.transaction,
+                &node_modules_containers,
+                from_file,
+                None,
+                &target_spec,
+            ) && let Some(provider) = self.transaction.get_provider(&dep)
+                && !self.is_global_lib(&provider)
+            {
+                let has_typed_sig = self.transaction.get_typed_parse(&provider).is_some();
+                return Some(ResolvedDepTarget {
+                    file_name: provider.to_absolute(),
+                    file_key: provider,
+                    has_typed_sig,
+                });
             }
         }
         if specifier == "react/jsx-runtime" {
@@ -146,6 +169,35 @@ impl TsrsDepProvider for FlowTransactionDepProvider {
         }
         let parse = self.transaction.get_typed_parse(file_key)?;
         Some(parse.type_sig_unsafe(file_key))
+    }
+
+    fn load_untyped_js(&self, file_key: &FileKey) -> Option<(String, ast::Program<Loc, Loc>)> {
+        if self.is_global_lib(file_key) || self.transaction.get_typed_parse(file_key).is_some() {
+            return None;
+        }
+        let abs_path = file_key.to_absolute();
+        let is_js = abs_path.ends_with(".js")
+            || abs_path.ends_with(".mjs")
+            || abs_path.ends_with(".cjs")
+            || abs_path.ends_with(".jsx");
+        if !is_js {
+            return None;
+        }
+        let source = std::fs::read_to_string(&abs_path).ok()?;
+        let parse_opts = flow_parser::ParseOptions {
+            enums: self.options.enums,
+            types: false,
+            use_strict: self.options.modules_are_use_strict,
+            ..Default::default()
+        };
+        let (ast, _errors) = flow_parser::parse_program_file::<()>(
+            false,
+            None,
+            Some(parse_opts),
+            file_key.dupe(),
+            Ok(source.as_str()),
+        );
+        Some((source, ast))
     }
 }
 
@@ -223,6 +275,10 @@ fn build_compiler_options(options: &Options, has_jsx_runtime: bool) -> CompilerO
         module: ModuleKind::ES_NEXT,
         jsx,
         jsx_import_source,
+        allow_js: Tristate::True,
+        resolve_json_module: Tristate::True,
+        allow_importing_ts_extensions: Tristate::True,
+        no_emit: Tristate::True,
         es_module_interop: Tristate::True,
         allow_synthetic_default_imports: Tristate::True,
         skip_lib_check: Tristate::True,

@@ -641,6 +641,15 @@ pub trait TsrsDepProvider: Send + Sync + 'static {
     fn resolve_module(&self, from_file: &FileKey, specifier: &str) -> Option<ResolvedDepTarget>;
 
     fn load_module_sig(&self, file_key: &FileKey) -> Option<Arc<packed_type_sig::Module<Loc>>>;
+
+    /// Load an untyped JS/MJS/CJS dependency's source text and Flow AST on demand when Flow's
+    /// transaction has no `PackedTypeSig` for it (e.g. `.mjs` modules under `all=false`).
+    fn load_untyped_js(
+        &self,
+        _file_key: &FileKey,
+    ) -> Option<(String, flow_parser::ast::Program<Loc, Loc>)> {
+        None
+    }
 }
 
 struct LazyDepCache {
@@ -917,10 +926,20 @@ impl FlowTsrsProgram {
             guard.file_keys_by_path.get(&norm).duped()?
         };
         // Convert outside the lock so nested allocations/lookups never re-enter it.
-        let converted = lazy
-            .provider
-            .load_module_sig(&dep_fk)
-            .map(|sig| crate::sig_convert::convert_module_sig_to_source_file(&sig, &norm, false));
+        let converted = if let Some(sig) = lazy.provider.load_module_sig(&dep_fk) {
+            Some(crate::sig_convert::convert_module_sig_to_source_file(
+                &sig, &norm, false,
+            ))
+        } else if let Some((source, ast)) = lazy.provider.load_untyped_js(&dep_fk) {
+            Some(crate::ast_convert::convert_flow_program_to_source_file(
+                &norm,
+                &source,
+                &ast,
+                &self.options,
+            ))
+        } else {
+            None
+        };
         // When `Builtins::augmented_modules` already holds merged module augmentations, don't
         // trigger the isolated 2-pass fallback purely for `module_augmentations` on a dependency
         // (doing so would double-merge that dep's `declare module` block onto `augmented_files`).
