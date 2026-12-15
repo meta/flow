@@ -10117,6 +10117,9 @@ fn solve_targs_in_snapshot<'cx>(
                 VirtualUseOpInner::Op(RootUseOp::Speculation(inner)) => {
                     op_cur = inner;
                 }
+                VirtualUseOpInner::Frame(VirtualFrameUseOp::ReactDeepReadOnly(..), inner) => {
+                    op_cur = inner;
+                }
                 VirtualUseOpInner::Op(RootUseOp::FunCall(d)) if d.op.loc() == reason_op.loc() => {
                     break &d.args;
                 }

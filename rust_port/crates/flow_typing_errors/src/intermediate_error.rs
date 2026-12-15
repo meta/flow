@@ -1255,6 +1255,82 @@ where
     F: Fn(&L) -> Loc + Clone,
     G: Fn(&FileKey) -> bool + Clone,
 {
+    fn is_contravariant<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug>(
+        frame: &VirtualFrameUseOp<L>,
+        use_op: &VirtualUseOp<L>,
+    ) -> (bool, bool) {
+        use VirtualFrameUseOp::*;
+
+        match (frame, use_op.deref()) {
+            (
+                FunParam(deref!(FunParamData { .. })),
+                VirtualUseOpInner::Frame(FunCompatibility { .. }, _),
+            ) => (true, true),
+            (FunRestParam { .. }, VirtualUseOpInner::Frame(FunCompatibility { .. }, _)) => {
+                (true, true)
+            }
+            (
+                ReactGetConfig {
+                    polarity: Polarity::Negative,
+                },
+                _,
+            ) => (true, false),
+            (
+                TypeArgCompatibility(
+                    deref!(TypeArgCompatibilityData {
+                        polarity: Polarity::Negative,
+                        ..
+                    }),
+                ),
+                _,
+            ) => (true, false),
+            _ => (false, false),
+        }
+    }
+
+    fn is_contravariant_root<
+        L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
+    >(
+        root: &VirtualRootUseOp<L>,
+    ) -> bool {
+        matches!(root, VirtualRootUseOp::FunImplicitReturn(..))
+    }
+
+    fn is_contravariant_position<
+        L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
+    >(
+        mut use_op: &VirtualUseOp<L>,
+    ) -> bool {
+        let mut flipped = false;
+        loop {
+            match use_op.deref() {
+                VirtualUseOpInner::Op(root) => return flipped ^ is_contravariant_root(root),
+                VirtualUseOpInner::Frame(frame, inner) => {
+                    if is_contravariant(frame, inner).0 {
+                        flipped = !flipped;
+                    }
+                    use_op = inner;
+                }
+            }
+        }
+    }
+
+    fn outer_replaces_custom_message<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+        mut use_op: &VirtualUseOp<L>,
+    ) -> bool {
+        while let VirtualUseOpInner::Frame(frame, inner) = use_op.deref() {
+            if matches!(
+                frame,
+                VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
+                    | VirtualFrameUseOp::StandaloneCallThis(..)
+            ) {
+                return true;
+            }
+            use_op = inner;
+        }
+        false
+    }
+
     // In friendly error messages, we always want to point to a value as the primary location.
     // Normally, values are in the lower bound, but in contravariant positions this flips.
     fn flip_contravariant<
@@ -1265,49 +1341,6 @@ where
         upper: T,
         use_op: VirtualUseOp<L>,
     ) -> ((T, T), VirtualUseOp<L>) {
-        fn is_contravariant<
-            L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
-        >(
-            frame: &VirtualFrameUseOp<L>,
-            use_op: &VirtualUseOp<L>,
-        ) -> (bool, bool) {
-            use VirtualFrameUseOp::*;
-
-            match (frame, use_op.deref()) {
-                (
-                    FunParam(deref!(FunParamData { .. })),
-                    VirtualUseOpInner::Frame(FunCompatibility { .. }, _),
-                ) => (true, true),
-                (FunRestParam { .. }, VirtualUseOpInner::Frame(FunCompatibility { .. }, _)) => {
-                    (true, true)
-                }
-                (
-                    ReactGetConfig {
-                        polarity: Polarity::Negative,
-                    },
-                    _,
-                ) => (true, false),
-                (
-                    TypeArgCompatibility(
-                        deref!(TypeArgCompatibilityData {
-                            polarity: Polarity::Negative,
-                            ..
-                        }),
-                    ),
-                    _,
-                ) => (true, false),
-                _ => (false, false),
-            }
-        }
-
-        fn is_contravariant_root<
-            L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug,
-        >(
-            root: &VirtualRootUseOp<L>,
-        ) -> bool {
-            matches!(root, VirtualRootUseOp::FunImplicitReturn(..))
-        }
-
         fn loop_flip<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clone + std::fmt::Debug>(
             use_op: VirtualUseOp<L>,
         ) -> (bool, VirtualUseOp<L>) {
@@ -3322,8 +3355,8 @@ where
                             }),
                         ) => {
                             let frame_loc = loc_of_aloc(&lower.loc);
-                            let final_loc = if frame_loc.contains(&loc) {
-                                loc
+                            let normal_loc = if frame_loc.contains(&loc) {
+                                loc.dupe()
                             } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
                                 && frame_loc.contains(&eloc)
                                 && loc_of_aloc(lower.def_loc()).contains(&eloc)
@@ -3334,6 +3367,10 @@ where
                             };
 
                             let (mut all_frames, explanations) = frames;
+                            let after_unify_flip = matches!(
+                                explanations.last(),
+                                Some(Explanation::ExplanationArrayInvariantTyping)
+                            );
                             let incompatibility_pair =
                                 opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe())).map(
                                     |(lower, upper)| {
@@ -3346,8 +3383,9 @@ where
                             all_frames.push(ErrorFrame::FrameArrayElement {
                                 incompatibility_pair,
                             });
-                            loop_impl(
-                                final_loc,
+                            let had_custom_msg = custom_error_message.is_some();
+                            let (root, msg, mut result_loc, all_frames, explanations) = loop_impl(
+                                normal_loc.dupe(),
                                 (all_frames, explanations),
                                 inner.dupe(),
                                 custom_error_message,
@@ -3358,7 +3396,19 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
-                            )
+                            );
+                            if elem_loc.is_none()
+                                && !after_unify_flip
+                                && (had_custom_msg || msg.is_none())
+                                && !result_loc.contains(&normal_loc)
+                                && result_loc.contains(&loc)
+                                && result_loc != loc
+                                && !outer_replaces_custom_message(inner)
+                                && !is_contravariant_position(inner)
+                            {
+                                result_loc = loc;
+                            }
+                            (root, msg, result_loc, all_frames, explanations)
                         }
 
                         VirtualFrameUseOp::IndexerKeyCompatibility(
