@@ -86,4 +86,6 @@ pub struct Builtins<Loc> {
     pub global_modules: BTreeMap<FlowSmolStr, ModuleDef<Index<Loc>>>,
     /// Modules declaring a UMD global with `export as namespace`, keyed by the global name.
     pub global_umd_modules: BTreeMap<FlowSmolStr, ModuleDef<Index<Loc>>>,
+    /// Source modules that TypeScript `declare module` blocks augment, with the blocks merged in.
+    pub augmented_modules: BTreeMap<FileKey, ModuleDef<Index<Loc>>>,
 }

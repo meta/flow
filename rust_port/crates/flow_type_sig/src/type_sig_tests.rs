@@ -10,6 +10,9 @@
 // Do NOT write partial assertions such as `assert!(output.contains(...))`,
 // `assert!(!output.contains(...))`, or `output.matches(...).count()` checks.
 
+use std::collections::BTreeMap;
+
+use flow_common::augmentation_index::ModuleAugmentationTarget;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::FileKeyInner;
@@ -202,24 +205,31 @@ fn print_builtins_with_global_augmentations(
         .iter()
         .map(|ast| FileSig::from_program(&file_key, ast, &FileSigOptions::default()))
         .collect();
-    let global_augmentation_ast_refs: Vec<_> = global_augmentation_asts
+    let no_module_augmentations = BTreeMap::new();
+    let source_modules: Vec<_> = global_augmentation_asts
         .iter()
         .zip(&file_sigs)
-        .map(|(ast, file_sig)| {
-            (
-                ast,
-                flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(true),
-                file_sig,
-            )
+        .map(|(ast, file_sig)| type_sig_utils::BuiltinSourceModule {
+            ast,
+            strictness_kind: flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(
+                true,
+            ),
+            file_sig,
+            module_augmentations: &no_module_augmentations,
+            own_signature: None,
+            augmented: false,
         })
         .collect();
-    let (errors, locs, builtins) = type_sig_utils::parse_and_pack_builtins(
-        &opts,
-        &arena,
-        &ast_refs,
-        &global_augmentation_ast_refs,
-    );
+    let (errors, locs, builtins) =
+        type_sig_utils::parse_and_pack_builtins(&opts, &arena, &ast_refs, &source_modules);
+    format_builtins(&errors, &locs, &builtins)
+}
 
+fn format_builtins(
+    errors: &[crate::type_sig::Errno<crate::compact_table::Index<flow_parser::loc::Loc>>],
+    locs: &crate::compact_table::Table<flow_parser::loc::Loc>,
+    builtins: &crate::packed_type_sig::Builtins<flow_parser::loc::Loc>,
+) -> String {
     let mut loc_string = String::new();
     for (i, loc) in locs.iter().enumerate() {
         loc_string.push_str(&i.to_string());
@@ -297,6 +307,19 @@ fn print_builtins_with_global_augmentations(
         output.push_str(&format!("{:#?}\n", module_def.module_kind));
     }
 
+    for (file, module_def) in &builtins.augmented_modules {
+        output.push_str(&format!("\nBuiltin augmented module {}:\n", file.as_str()));
+        output.push_str(&format!("Loc: {:?}\n", module_def.loc));
+        output.push_str(&format!("{:#?}\n", module_def.module_kind));
+    }
+
+    if !builtins.module_ref_sources.is_empty() {
+        output.push_str(&format!(
+            "\nModule ref sources:\n{:#?}\n",
+            builtins.module_ref_sources
+        ));
+    }
+
     if !errors.is_empty() {
         output.push_str("\nErrors:\n");
         for err in errors.iter() {
@@ -307,58 +330,67 @@ fn print_builtins_with_global_augmentations(
     output
 }
 
-/// Prints `target.d.ts` packed with the blocks named by each augmenting file's specifiers.
-fn print_sig_with_augmentations(
-    target: &str,
-    augmenting_files: Vec<(&str, &str, Vec<&str>)>,
+/// Prints the builtins of the libraries `libs` and of the TypeScript modules `source_modules`:
+/// for each, its file, its contents, what the names of its `declare module` blocks resolve to,
+/// and whether blocks augment it.
+fn print_builtins_with_source_modules(
+    libs: Vec<&str>,
+    source_modules: Vec<(&str, &str, Vec<(&str, ModuleAugmentationTarget)>, bool)>,
 ) -> String {
-    let parse = |file: &str, contents: &str| {
-        let contents = dedent_trim(contents);
-        let file = FileKey::new(FileKeyInner::SourceFile(file.to_owned()));
-        let (ast, _errors) = flow_parser::parse_program_file::<()>(
-            false,
-            None,
-            Some(flow_parser::PERMISSIVE_PARSE_OPTIONS),
-            file.clone(),
-            Ok(&contents),
-        );
-        (file, ast)
-    };
-    let (target_file, target_ast) = parse("target.d.ts", target);
-    let augmenting_asts: Vec<_> = augmenting_files
+    let lib_asts: Vec<_> = libs
         .iter()
-        .map(|(file, contents, specifiers)| (parse(file, contents), specifiers))
+        .map(|contents| {
+            let contents = dedent_trim(contents);
+            parse_program_without_file(false, None, None, Ok(&contents)).0
+        })
         .collect();
-    let augmenting_files: Vec<_> = augmenting_asts
-        .iter()
-        .map(|((file, ast), specifiers)| type_sig_utils::AugmentingFile {
-            file: file.clone(),
-            ast,
-            specifiers: specifiers.iter().map(FlowSmolStr::new).collect(),
+    let parsed: Vec<_> = source_modules
+        .into_iter()
+        .map(|(file, contents, module_augmentations, augmented)| {
+            let contents = dedent_trim(contents);
+            let file = FileKey::new(FileKeyInner::SourceFile(file.to_owned()));
+            let (ast, _errors) = flow_parser::parse_program_file::<()>(
+                false,
+                None,
+                Some(flow_parser::PERMISSIVE_PARSE_OPTIONS),
+                file.clone(),
+                Ok(&contents),
+            );
+            let file_sig = FileSig::from_program(&file, &ast, &FileSigOptions::default());
+            let module_augmentations: BTreeMap<_, _> = module_augmentations
+                .into_iter()
+                .map(|(name, target)| (FlowSmolStr::new(name), target))
+                .collect();
+            (ast, file_sig, module_augmentations, augmented)
         })
         .collect();
     let opts = TypeSigOptions {
-        is_dts_file: true,
-        tslib_syntax: true,
+        for_builtins: true,
         ts_augmentation_support: flow_common::options::TsAugmentationSupport::All,
         ..default_sig_options()
     };
     let arena = bumpalo::Bump::new();
-    let (errors, locs, module, module_ref_sources) =
-        type_sig_utils::parse_and_pack_module_with_augmentations(
-            &opts,
-            &arena,
-            true,
-            None,
-            Some(target_file),
-            &target_ast,
-            &augmenting_files,
-        );
-    format!(
-        "{}\nModule ref sources:\n{:#?}",
-        format_packed_module(&errors, &locs, &module),
-        module_ref_sources
-    )
+    let lib_asts: Vec<_> = lib_asts
+        .iter()
+        .map(|ast| (ast, flow_common::type_strictness::TypeStrictnessKind::Flow))
+        .collect();
+    let source_modules: Vec<_> = parsed
+        .iter()
+        .map(|(ast, file_sig, module_augmentations, augmented)| {
+            type_sig_utils::BuiltinSourceModule {
+                ast,
+                strictness_kind:
+                    flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(true),
+                file_sig,
+                module_augmentations,
+                own_signature: None,
+                augmented: *augmented,
+            }
+        })
+        .collect();
+    let (errors, locs, builtins) =
+        type_sig_utils::parse_and_pack_builtins(&opts, &arena, &lib_asts, &source_modules);
+    format_builtins(&errors, &locs, &builtins)
 }
 
 #[test]
@@ -26617,7 +26649,14 @@ Module {
 }
 
 #[test]
-fn ts_module_augmentation_merged_into_target() {
+fn ts_module_augmentations_merged_into_builtins() {
+    let lib = r#"
+        declare module "libmod" {
+            declare export interface LibThing {
+                id: number;
+            }
+        }
+    "#;
     let target = r#"
         export declare class Widget {
             name: string;
@@ -26628,6 +26667,7 @@ fn ts_module_augmentation_merged_into_target() {
     "#;
     let augmenting = r#"
         import type {Color} from "./dep";
+        import type {Widget} from "./target";
         declare module "./target" {
             interface Widget {
                 color: Color;
@@ -26637,225 +26677,317 @@ fn ts_module_augmentation_merged_into_target() {
             }
             function extra(): Widget;
         }
-        declare module "./other" {
-            interface Unrelated {}
+        declare module "libmod" {
+            interface LibThing {
+                widget: Widget;
+            }
+        }
+        declare module "./missing" {
+            interface Missing {}
         }
     "#;
+    let target_file = FileKey::new(FileKeyInner::SourceFile("target.d.ts".to_owned()));
     let expected_output = r#"
 Locs:
-0. [1:21-27]
-1. [2:4-8]
-2. [2:10-16]
-3. [4:17-24]
-4. [5:4-8]
-5. [5:10-16]
-6. [1:13-18]
-7. [4:8-13]
-8. [4:15-20]
-9. [7:8-13]
-10. [7:16-21]
-11. [9:13-18]
-12. [9:18-20]
-13. [9:22-28]
-Type Sig:
-Module {
-    module_kind: ESModule {
-        type_exports: [
-            ExportTypeBinding(
-                1,
-            ),
-        ],
-        exports: [
-            ExportBinding(
-                0,
-            ),
-            ExportBinding(
-                2,
-            ),
-        ],
-        ts_pending: [],
-        info: ESModuleInfo {
-            type_export_keys: [
-                "Options",
-            ],
-            type_stars: [],
-            export_keys: [
-                "Widget",
-                "extra",
-            ],
-            stars: [],
-            ts_pending_keys: [],
-            strict: true,
-            platform_availability_set: None,
+0. [1:15-23]
+1. [2:29-37]
+2. [3:8-10]
+3. [3:12-18]
+4. [1:21-27]
+5. [2:4-8]
+6. [2:10-16]
+7. [4:17-24]
+8. [5:4-8]
+9. [5:10-16]
+10. [0:0]
+11. [1:13-18]
+12. [2:13-19]
+13. [5:8-13]
+14. [5:15-20]
+15. [8:8-13]
+16. [8:16-21]
+17. [10:13-18]
+18. [10:18-20]
+19. [10:22-28]
+20. [14:8-14]
+21. [14:16-22]
+22. [0:0]
+Module refs:
+0. Userland("./dep")
+1. Userland("./target")
+Local defs:
+0. Interface(
+    DefInterface {
+        id_loc: 1,
+        name: "LibThing",
+        tparams: Mono,
+        def: InterfaceSig {
+            extends: [],
+            props: {
+                "id": InterfaceField(
+                    (
+                        Some(
+                            2,
+                        ),
+                        Annot(
+                            Number(
+                                3,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
+                "widget": InterfaceField(
+                    (
+                        Some(
+                            20,
+                        ),
+                        TyRef(
+                            Unqualified(
+                                RemoteRef(
+                                    PackedRefRemote {
+                                        ref_loc: 21,
+                                        index: 1,
+                                    },
+                                ),
+                                TypeScriptLoose,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
+            },
+            computed_props: [],
+            calls: [],
+            constructs: [],
+            dicts: [],
+            abstract_: false,
             strictness_kind: TypeScriptLoose,
         },
     },
-    module_refs: [
-        Userland(
-            "./dep",
-        ),
-    ],
-    local_defs: [
-        DeclareClassBinding(
-            DefDeclareClassBinding {
-                id_loc: 0,
-                name: "Widget",
-                def: DeclareClassSig {
-                    tparams: Mono,
-                    extends: ClassImplicitExtends,
-                    mixins: [],
-                    implements: [],
-                    interface_extends: [],
-                    static_props: {},
-                    own_props: {
-                        "name": InterfaceField(
-                            (
-                                Some(
-                                    1,
-                                ),
-                                Annot(
-                                    String(
-                                        2,
-                                    ),
-                                ),
-                                Neutral,
+)
+1. DeclareClassBinding(
+    DefDeclareClassBinding {
+        id_loc: 4,
+        name: "Widget",
+        def: DeclareClassSig {
+            tparams: Mono,
+            extends: ClassImplicitExtends,
+            mixins: [],
+            implements: [],
+            interface_extends: [],
+            static_props: {},
+            own_props: {
+                "name": InterfaceField(
+                    (
+                        Some(
+                            5,
+                        ),
+                        Annot(
+                            String(
+                                6,
                             ),
                         ),
-                    },
-                    proto_props: {
-                        "color": InterfaceField(
-                            (
-                                Some(
-                                    7,
+                        Neutral,
+                    ),
+                ),
+            },
+            proto_props: {
+                "color": InterfaceField(
+                    (
+                        Some(
+                            13,
+                        ),
+                        TyRef(
+                            Unqualified(
+                                RemoteRef(
+                                    PackedRefRemote {
+                                        ref_loc: 14,
+                                        index: 0,
+                                    },
                                 ),
+                                TypeScriptLoose,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
+            },
+            computed_own_props: [],
+            computed_proto_props: [],
+            computed_static_props: [],
+            static_calls: [],
+            calls: [],
+            constructs: [],
+            dicts: [],
+            static_dicts: [],
+            abstract_: false,
+            abstract_props: {},
+            strictness_kind: TypeScriptLoose,
+        },
+        namespace_types: {},
+    },
+)
+2. Interface(
+    DefInterface {
+        id_loc: 7,
+        name: "Options",
+        tparams: Mono,
+        def: InterfaceSig {
+            extends: [],
+            props: {
+                "color": InterfaceField(
+                    (
+                        Some(
+                            15,
+                        ),
+                        Annot(
+                            Optional(
                                 TyRef(
                                     Unqualified(
                                         RemoteRef(
                                             PackedRefRemote {
-                                                ref_loc: 8,
+                                                ref_loc: 16,
                                                 index: 0,
                                             },
                                         ),
                                         TypeScriptLoose,
                                     ),
                                 ),
-                                Neutral,
                             ),
                         ),
-                    },
-                    computed_own_props: [],
-                    computed_proto_props: [],
-                    computed_static_props: [],
-                    static_calls: [],
-                    calls: [],
-                    constructs: [],
-                    dicts: [],
-                    static_dicts: [],
-                    abstract_: false,
-                    abstract_props: {},
-                    strictness_kind: TypeScriptLoose,
-                },
-                namespace_types: {},
-            },
-        ),
-        Interface(
-            DefInterface {
-                id_loc: 3,
-                name: "Options",
-                tparams: Mono,
-                def: InterfaceSig {
-                    extends: [],
-                    props: {
-                        "color": InterfaceField(
-                            (
-                                Some(
-                                    9,
-                                ),
-                                Annot(
-                                    Optional(
-                                        TyRef(
-                                            Unqualified(
-                                                RemoteRef(
-                                                    PackedRefRemote {
-                                                        ref_loc: 10,
-                                                        index: 0,
-                                                    },
-                                                ),
-                                                TypeScriptLoose,
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                                Neutral,
-                            ),
-                        ),
-                        "size": InterfaceField(
-                            (
-                                Some(
-                                    4,
-                                ),
-                                Annot(
-                                    Number(
-                                        5,
-                                    ),
-                                ),
-                                Neutral,
-                            ),
-                        ),
-                    },
-                    computed_props: [],
-                    calls: [],
-                    constructs: [],
-                    dicts: [],
-                    abstract_: false,
-                    strictness_kind: TypeScriptLoose,
-                },
-            },
-        ),
-        DeclareFun(
-            DefDeclareFun {
-                id_loc: 11,
-                name: "extra",
-                fn_loc: 12,
-                def: FunSig {
-                    tparams: Mono,
-                    params: [],
-                    rest_param: None,
-                    this_param: None,
-                    return_: TyRef(
-                        Unqualified(
-                            LocalRef(
-                                PackedRefLocal {
-                                    ref_loc: 13,
-                                    index: 0,
-                                },
-                            ),
-                            TypeScriptLoose,
-                        ),
+                        Neutral,
                     ),
-                    type_guard: None,
-                    effect_: ArbitraryEffect,
-                    strictness_kind: TypeScriptLoose,
-                },
-                statics: {},
-                namespace_types: {},
-                tail: [],
+                ),
+                "size": InterfaceField(
+                    (
+                        Some(
+                            8,
+                        ),
+                        Annot(
+                            Number(
+                                9,
+                            ),
+                        ),
+                        Neutral,
+                    ),
+                ),
             },
-        ),
-    ],
-    dirty_local_defs: [],
-    remote_refs: [
-        ImportType {
-            id_loc: 6,
-            name: "Color",
-            index: 0,
-            remote: "Color",
+            computed_props: [],
+            calls: [],
+            constructs: [],
+            dicts: [],
+            abstract_: false,
             strictness_kind: TypeScriptLoose,
         },
+    },
+)
+3. DeclareFun(
+    DefDeclareFun {
+        id_loc: 17,
+        name: "extra",
+        fn_loc: 18,
+        def: FunSig {
+            tparams: Mono,
+            params: [],
+            rest_param: None,
+            this_param: None,
+            return_: TyRef(
+                Unqualified(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 19,
+                            index: 1,
+                        },
+                    ),
+                    TypeScriptLoose,
+                ),
+            ),
+            type_guard: None,
+            effect_: ArbitraryEffect,
+            strictness_kind: TypeScriptLoose,
+        },
+        statics: {},
+        namespace_types: {},
+        tail: [],
+    },
+)
+4. NamespaceBinding(
+    DefNamespaceBinding {
+        id_loc: 22,
+        name: "globalThis",
+        values: {
+            "globalThis": (
+                22,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 22,
+                            index: 4,
+                        },
+                    ),
+                ),
+            ),
+        },
+        types: {},
+        strictness_kind: TypeScriptLoose,
+    },
+)
+Remote refs:
+0. ImportType { id_loc: 11, name: "Color", index: 0, remote: "Color", strictness_kind: TypeScriptLoose }
+1. ImportType { id_loc: 12, name: "Widget", index: 1, remote: "Widget", strictness_kind: TypeScriptLoose }
+Builtin global value globalThis
+Builtin module libmod:
+Loc: 0
+CJSModule {
+    type_exports: [
+        ExportTypeBinding(
+            0,
+        ),
     ],
-    pattern_defs: [],
-    dirty_pattern_defs: [],
-    patterns: [],
+    exports: None,
+    info: CJSModuleInfo {
+        type_export_keys: [
+            "LibThing",
+        ],
+        type_stars: [],
+        strict: true,
+        platform_availability_set: None,
+        strictness_kind: TypeScriptLoose,
+    },
+}
+Builtin augmented module target.d.ts:
+Loc: 10
+ESModule {
+    type_exports: [
+        ExportTypeBinding(
+            2,
+        ),
+    ],
+    exports: [
+        ExportBinding(
+            1,
+        ),
+        ExportBinding(
+            3,
+        ),
+    ],
+    ts_pending: [],
+    info: ESModuleInfo {
+        type_export_keys: [
+            "Options",
+        ],
+        type_stars: [],
+        export_keys: [
+            "Widget",
+            "extra",
+        ],
+        stars: [],
+        ts_pending_keys: [],
+        strict: true,
+        platform_availability_set: None,
+        strictness_kind: TypeScriptLoose,
+    },
 }
 Module ref sources:
 {
@@ -26864,13 +26996,32 @@ Module ref sources:
             "aug.ts",
         ),
     },
+    1: FileKey {
+        inner: SourceFile(
+            "aug.ts",
+        ),
+    },
 }
     "#;
     assert_eq!(
         dedent_trim(expected_output),
-        dedent_trim(&print_sig_with_augmentations(
-            target,
-            vec![("aug.ts", augmenting, vec!["./target"])],
+        dedent_trim(&print_builtins_with_source_modules(
+            vec![lib],
+            vec![
+                ("target.d.ts", target, vec![], true),
+                (
+                    "aug.ts",
+                    augmenting,
+                    vec![
+                        ("./target", ModuleAugmentationTarget::File(target_file)),
+                        (
+                            "libmod",
+                            ModuleAugmentationTarget::Library(FlowSmolStr::new("libmod")),
+                        ),
+                    ],
+                    false,
+                ),
+            ],
         ))
     )
 }

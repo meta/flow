@@ -7,7 +7,17 @@
 
 use std::collections::BTreeSet;
 
+use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::file_key::FileKey;
+
+/// What the name of a top-level TypeScript `declare module` block resolves to from its file, like
+/// an import of the name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModuleAugmentationTarget {
+    File(FileKey),
+    /// A name that resolves to no module file names a library `declare module`.
+    Library(FlowSmolStr),
+}
 
 /// Cross-file index of TS `declare global` (and later `declare module`) augmentations.
 #[derive(

@@ -1586,13 +1586,15 @@ pub(crate) mod scope {
     pub(crate) fn create_augmentation_module<'arena, 'ast>(
         scopes: &mut Scopes<'arena, 'ast>,
         global_target: ScopeId,
+        strict: bool,
+        platform_availability_set: Option<PlatformSet>,
         strictness_kind: TypeStrictnessKind,
     ) -> ScopeId {
         scopes.push(Scope::Module {
             parent: Some(global_target),
             values: BTreeMap::new(),
             types: BTreeMap::new(),
-            exports: Exports::create(true, None, strictness_kind),
+            exports: Exports::create(strict, platform_availability_set, strictness_kind),
             global_augmentation: None,
             module_augmentations: Vec::new(),
         })
@@ -1812,6 +1814,21 @@ pub(crate) mod scope {
             parent,
             module_exports: Some(module_exports),
         })
+    }
+
+    /// The library module `name` that the library `declare module` blocks parsed into the global
+    /// scope `global` declare, with the loc of its first block.
+    pub(crate) fn library_module<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        global: ScopeId,
+        name: &str,
+    ) -> Option<(LocNode<'arena>, Rc<RefCell<Exports<'arena, 'ast>>>)> {
+        let Scope::Global { modules, .. } = scopes.get(global) else {
+            return None;
+        };
+        modules
+            .get(name)
+            .map(|(loc, exports)| (loc.dupe(), exports.dupe()))
     }
 
     /// The declaration that `exports` exports under `name`. TypeScript puts these exports of a

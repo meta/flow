@@ -50,6 +50,7 @@ use flow_parser_utils::file_sig::FileSig;
 use flow_parser_utils::file_sig::FileSigOptions;
 use flow_parsing::docblock_parser;
 use flow_type_sig::type_sig_options::TypeSigOptions;
+use flow_type_sig::type_sig_utils::BuiltinSourceModule;
 use flow_typing::merge;
 use flow_typing::type_inference;
 use flow_typing_context::Context;
@@ -643,15 +644,27 @@ fn init_builtins(params: &Value) -> Result<Value, String> {
         .into_iter()
         .map(|(_, strictness_kind, parsed)| (strictness_kind, parsed.ast))
         .collect();
-    let global_augmentation_asts: Vec<_> = ts_modules
+    let ts_modules: Vec<_> = ts_modules
         .into_iter()
         .map(|(_, strictness_kind, parsed)| (strictness_kind, parsed.ast, parsed.file_sig))
+        .collect();
+    let no_module_augmentations = BTreeMap::new();
+    let source_modules: Vec<_> = ts_modules
+        .iter()
+        .map(|(strictness_kind, ast, file_sig)| BuiltinSourceModule {
+            ast,
+            strictness_kind: *strictness_kind,
+            file_sig,
+            module_augmentations: &no_module_augmentations,
+            own_signature: None,
+            augmented: false,
+        })
         .collect();
     let (_errors, master_cx) = merge::merge_lib_files(
         &builtin_sig_options(),
         Arc::default(),
         &asts,
-        &global_augmentation_asts,
+        &source_modules,
     );
     STATE.with(|state| {
         state.borrow_mut().master_cx = Arc::new(master_cx);

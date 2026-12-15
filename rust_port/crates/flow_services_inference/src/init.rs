@@ -35,6 +35,7 @@ use flow_parser::ast;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
 use flow_type_sig::type_sig_options::TypeSigOptions;
+use flow_type_sig::type_sig_utils::BuiltinSourceModule;
 use flow_typing::merge;
 use flow_typing::type_inference;
 use flow_typing_builtins::builtins::Builtins;
@@ -158,13 +159,25 @@ fn load_lib_files<'cx>(
     }
     ordered_asts.reverse();
 
+    let no_module_augmentations = BTreeMap::new();
+    let source_modules: Vec<_> = global_augmentation_asts
+        .iter()
+        .map(|(strictness_kind, ast, file_sig)| BuiltinSourceModule {
+            ast,
+            strictness_kind: *strictness_kind,
+            file_sig,
+            module_augmentations: &no_module_augmentations,
+            own_signature: None,
+            augmented: false,
+        })
+        .collect();
     let (builtin_exports, master_cx, cx_opt) = if ok {
         let sig_opts = TypeSigOptions::builtin_options(options);
         let (builtin_errors, master_cx) = merge::merge_lib_files(
             &sig_opts,
             all_unordered_libs,
             &ordered_asts,
-            &global_augmentation_asts,
+            &source_modules,
         );
         match master_cx {
             MasterContext::EmptyMasterContext { .. } => {
