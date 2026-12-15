@@ -13634,6 +13634,13 @@ fn function_def_helper<'arena: 'ast, 'ast>(
     tbls: &mut Tables<'arena, 'ast>,
     xs: &mut tparam_stack::TParamStack,
     constructor: bool,
+    mut param_props_out: Option<
+        &mut Vec<(
+            &'ast ast::class::Property<Loc, Loc>,
+            LocNode<'arena>,
+            Parsed<'arena, 'ast>,
+        )>,
+    >,
     fn_loc: LocNode<'arena>,
     f: &'ast ast::function::Function<Loc, Loc>,
 ) -> FunSig<LocNode<'arena>, Parsed<'arena, 'ast>> {
@@ -13670,8 +13677,72 @@ fn function_def_helper<'arena: 'ast, 'ast>(
                 argument,
                 default,
             } => (loc, argument, default),
-            ast::function::Param::ParamProperty { .. } => {
-                // Parameter properties not supported, skip
+            ast::function::Param::ParamProperty { loc, property } => {
+                if let ast::expression::object::Key::Identifier(id) = &property.key {
+                    let name = id.name.dupe();
+                    let param_loc_node = tbls.push_loc(loc.dupe());
+                    let id_loc = tbls.push_loc(id.loc.dupe());
+                    xs.begin_recording();
+                    let t = match &property.annot {
+                        ast::types::AnnotationOrHint::Available(a) => {
+                            annot(opts, param_scope, scopes, tbls, xs, &a.annotation)
+                        }
+                        ast::types::AnnotationOrHint::Missing(_) => match &property.value {
+                            ast::class::property::Value::Initialized(e) => expression(
+                                opts,
+                                param_scope,
+                                scopes,
+                                tbls,
+                                FrozenKind::NotFrozen,
+                                e,
+                            ),
+                            ast::class::property::Value::Declared
+                            | ast::class::property::Value::Uninitialized => Parsed::Err(
+                                param_loc_node.dupe(),
+                                Errno::SigError(Box::new(
+                                    signature_error::SignatureError::ExpectedAnnotation(
+                                        param_loc_node,
+                                        ExpectedAnnotationSort::Property { name: name.dupe() },
+                                    ),
+                                )),
+                            ),
+                        },
+                    };
+                    let tparams = xs.finish_recording();
+                    let has_default =
+                        matches!(property.value, ast::class::property::Value::Initialized(_));
+                    if let Some(out) = param_props_out.as_deref_mut() {
+                        out.push((property, id_loc.dupe(), t.clone()));
+                    }
+                    let name_t = if property.optional && !has_default {
+                        Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(t.clone()))))
+                    } else {
+                        t.clone()
+                    };
+                    let param_t = if property.optional || has_default {
+                        Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(t))))
+                    } else {
+                        t
+                    };
+                    let next_scope = scope::push_lex(scopes, param_scope);
+                    scope::bind_param(
+                        next_scope,
+                        scopes,
+                        tbls,
+                        id_loc,
+                        name.dupe(),
+                        tbls.lazy(Box::new(move |_, _, _| name_t)),
+                        tparams,
+                        xs.depth(),
+                        false,
+                        |_, _, _| {},
+                    );
+                    params_vec.push(FunParam {
+                        name: Some(name),
+                        t: param_t,
+                    });
+                    param_scope = next_scope;
+                }
                 continue;
             }
         };
@@ -13783,7 +13854,7 @@ fn function_def<'arena: 'ast, 'ast>(
     fn_loc: LocNode<'arena>,
     f: &'ast ast::function::Function<Loc, Loc>,
 ) -> FunSig<LocNode<'arena>, Parsed<'arena, 'ast>> {
-    function_def_helper(opts, scope, scopes, tbls, xs, false, fn_loc, f)
+    function_def_helper(opts, scope, scopes, tbls, xs, false, None, fn_loc, f)
 }
 
 fn constructor_def<'arena: 'ast, 'ast>(
@@ -13794,8 +13865,27 @@ fn constructor_def<'arena: 'ast, 'ast>(
     xs: &mut tparam_stack::TParamStack,
     fn_loc: LocNode<'arena>,
     f: &'ast ast::function::Function<Loc, Loc>,
-) -> FunSig<LocNode<'arena>, Parsed<'arena, 'ast>> {
-    function_def_helper(opts, scope, scopes, tbls, xs, true, fn_loc, f)
+) -> (
+    FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
+    Vec<(
+        &'ast ast::class::Property<Loc, Loc>,
+        LocNode<'arena>,
+        Parsed<'arena, 'ast>,
+    )>,
+) {
+    let mut param_props = Vec::new();
+    let sig = function_def_helper(
+        opts,
+        scope,
+        scopes,
+        tbls,
+        xs,
+        true,
+        Some(&mut param_props),
+        fn_loc,
+        f,
+    );
+    (sig, param_props)
 }
 
 fn component_sig_helper<'arena: 'ast, 'ast>(
@@ -14118,7 +14208,7 @@ fn class_def<'arena: 'ast, 'ast>(
                         class::MethodKind::Constructor => {
                             let fn_loc_node = tbls.push_loc(fn_loc.dupe());
                             let id_loc = tbls.push_loc(key_loc);
-                            let def = constructor_def(
+                            let (def, param_props) = constructor_def(
                                 opts,
                                 scope,
                                 scopes,
@@ -14137,6 +14227,28 @@ fn class_def<'arena: 'ast, 'ast>(
                                 uses_this,
                                 def,
                             );
+                            for (property, prop_id_loc, prop_t) in param_props {
+                                if !is_ts_private(&property.ts_accessibility)
+                                    && let Some((prop_name, _)) = resolve_named_class_key(
+                                        &property.key,
+                                        property.variance.as_ref(),
+                                    )
+                                {
+                                    let polarity_val = polarity(
+                                        property
+                                            .variance
+                                            .as_ref()
+                                            .map(|v| (v.loc.dupe(), v.clone())),
+                                    );
+                                    acc.add_field(
+                                        false,
+                                        prop_name,
+                                        prop_id_loc,
+                                        polarity_val,
+                                        optional_class_field(property.optional, prop_t),
+                                    );
+                                }
+                            }
                         }
                         class::MethodKind::Get => {
                             let getter = accessor_with_jsdoc(

@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { greet, overload, Models, Color, extraVersion, type User, type ExtraBadge } from './dep';
+import { greet, overload, Models, Color, TaggedItem, extraVersion, type User, type ExtraBadge } from './dep';
 import { makeFlowRecord, type FlowRecord } from './flow_dep';
 
 const okUser: User = { id: 1, name: 'Alice' };
@@ -42,4 +42,10 @@ const augBad: User = { id: 3, name: 'Eve', badge: 42 }; // error: TS2322
 const labeledOk: Models.LabeledBox<number> = { value: 1, label: 'ok', tag: { label: 't' } };
 const labeledBad: Models.LabeledBox<number> = { value: 1, label: 'bad', tag: 99 }; // error: TS2322
 
-export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad };
+// Constructor parameter properties (`public readonly id`, `private readonly secret`, defaulted `label`):
+const item = new TaggedItem(7, 'hidden');
+const itemId: number = item.id;
+const itemLabel: string = item.label;
+const badItem = new TaggedItem(); // error: TS2554
+
+export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad, itemId, itemLabel, badItem };

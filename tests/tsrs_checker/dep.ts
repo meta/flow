@@ -36,3 +36,11 @@ export enum Color {
   Red = 'red',
   Blue = 'blue',
 }
+
+export class TaggedItem {
+  constructor(
+    public readonly id: number,
+    private readonly secret: string,
+    public label: string = 'default',
+  ) {}
+}

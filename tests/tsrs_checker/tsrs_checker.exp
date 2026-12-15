@@ -63,6 +63,24 @@ TS2322: Type 'number' is not assignable to type 'Badge'. [ts-error]
                                                                                ^^^
 
 
+Error ----------------------------------------------------------------------------------------------------- app.ts:49:17
+
+Cannot build a typed interface for this module. You should annotate the exports of this module with types. Cannot
+determine the type of this new expression. Please provide an annotation, e.g., by adding a type cast around this
+expression. [signature-verification-failure]
+
+   49| const badItem = new TaggedItem(); // error: TS2554
+                       ^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- app.ts:49:17
+
+TS2554: Expected 2-3 arguments, but got 0. [ts-error]
+
+   49| const badItem = new TaggedItem(); // error: TS2554
+                       ^^^^^^^^^^^^^^^^
+
+
 Error -------------------------------------------------------------------------------------------- flow_consumer.js:7:21
 
 Cannot assign `greet(...)` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -81,4 +99,4 @@ References:
 
 
 
-Found 9 errors
+Found 11 errors
