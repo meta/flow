@@ -3209,7 +3209,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     UseT(UseOp, Type),
 
     // Operations on runtime values
-    CallT(Box<CallTData<CX>>),
     MethodT(Box<MethodTData<CX>>),
     GetPropT(Box<GetPropTData<CX>>),
 
@@ -3241,7 +3240,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
     fn clone(&self) -> Self {
         match self {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
-            UseTInner::CallT(a) => UseTInner::CallT(a.clone()),
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
@@ -3261,7 +3259,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
-            (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1 == a2,
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
@@ -3289,7 +3286,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 a.hash(state);
                 b.hash(state);
             }
-            UseTInner::CallT(a) => a.hash(state),
             UseTInner::MethodT(a) => a.hash(state),
             UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::SpecializeT(a) => a.hash(state),
@@ -3323,7 +3319,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
         fn variant_index<CX: ContextFamily>(v: &UseTInner<CX>) -> u32 {
             match v {
                 UseTInner::UseT(..) => 0,
-                UseTInner::CallT(..) => 2,
                 UseTInner::MethodT(..) => 4,
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::SpecializeT(..) => 25,
@@ -3341,7 +3336,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
-            (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1.cmp(a2),
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
@@ -3370,7 +3364,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
-            UseTInner::CallT(a) => f.debug_tuple("CallT").field(a).finish(),
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
@@ -6734,6 +6727,11 @@ pub enum ConcretizationKind {
     /// other type whole, `empty` included. The types are recorded with where they were reached
     /// (`FlowJsEnv::reaching_types`).
     ConcretizeForReposUse,
+    /// For the callee of a call, which the call goes on with (`call`): keeps intersections whole,
+    /// with their members as they are, to be called in turn, and unions of literals, whose members
+    /// would all fail alike. The use is that of the call. The types are recorded with where they
+    /// were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForCall(UseOp),
     ConcretizeAll,
 }
 
@@ -13231,7 +13229,6 @@ pub fn string_of_predicate_concretizer_variant(
 pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
     match use_t.deref() {
         UseTInner::UseT(op, t) => format!("UseT({}, {})", string_of_use_op(op), string_of_ctor(t)),
-        UseTInner::CallT(..) => "CallT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
@@ -13347,6 +13344,7 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForReposUse => {
                 "ConcretizeT ConcretizeForReposUse".to_string()
             }
+            ConcretizationKind::ConcretizeForCall(_) => "ConcretizeT ConcretizeForCall".to_string(),
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13952,11 +13950,12 @@ pub fn apply_opt_action<CX: ContextFamily>(
     }
 }
 
-/// What the object of an operation that can be part of an optional chain flows into: a use, an
-/// access to its element at `key` or to one of its private members, a read of a property in a
-/// conditional test, or a write to a property, which are not uses.
+/// What the object of an operation that can be part of an optional chain flows into: a use, a
+/// call of it, an access to its element at `key` or to one of its private members, a read of a
+/// property in a conditional test, or a write to a property, which are not uses.
 pub enum ChainUpper<CX: ContextFamily = ()> {
     Use(UseT<CX>),
+    Call(Box<CallTData<CX>>),
     Elem {
         use_op: UseOp,
         reason: Reason,
@@ -13973,6 +13972,7 @@ impl<CX: ContextFamily> Clone for ChainUpper<CX> {
     fn clone(&self) -> Self {
         match self {
             ChainUpper::Use(u) => ChainUpper::Use(u.clone()),
+            ChainUpper::Call(call) => ChainUpper::Call(call.clone()),
             ChainUpper::Elem {
                 use_op,
                 reason,
@@ -14033,21 +14033,23 @@ pub fn apply_opt_use<CX: ContextFamily>(
             reason,
             opt_funcalltype,
             return_hint,
-        } => UseT::new(UseTInner::CallT(Box::new(CallTData {
-            use_op,
-            reason,
-            call_action: Box::new(apply_opt_funcalltype(
-                (
-                    opt_funcalltype.0,
-                    opt_funcalltype.1,
-                    opt_funcalltype.2,
-                    opt_funcalltype.3,
-                    opt_funcalltype.4,
-                ),
-                t_out,
-            )),
-            return_hint,
-        }))),
+        } => {
+            return ChainUpper::Call(Box::new(CallTData {
+                use_op,
+                reason,
+                call_action: Box::new(apply_opt_funcalltype(
+                    (
+                        opt_funcalltype.0,
+                        opt_funcalltype.1,
+                        opt_funcalltype.2,
+                        opt_funcalltype.3,
+                        opt_funcalltype.4,
+                    ),
+                    t_out,
+                )),
+                return_hint,
+            }));
+        }
         OptUseT::OptGetPropT {
             use_op,
             reason,

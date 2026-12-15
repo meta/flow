@@ -40,14 +40,14 @@ fn run_on_concretized<'cx>(
     upper: &ChainUpper<Cx>,
     voided_out_collector: &Option<TypeCollector>,
 ) -> Result<(), FlowJsException> {
-    let add_callee_use = |kind, l: &Type| {
-        if let ChainUpper::Use(u) = upper {
-            callee_recorder::add_callee_use(env, kind, l.dupe(), u);
+    let add_call_callee = |kind, l: &Type| {
+        if let ChainUpper::Call(call) = upper {
+            callee_recorder::add_call_callee(env, kind, l.dupe(), call);
         }
     };
     match l.deref() {
         TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::VoidT(_)) => {
-            add_callee_use(callee_recorder::Kind::Tast, l);
+            add_call_callee(callee_recorder::Kind::Tast, l);
             cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
             if let Some(c) = voided_out_collector {
                 c.add(l.dupe());
@@ -55,7 +55,7 @@ fn run_on_concretized<'cx>(
             return Ok(());
         }
         TypeInner::DefT(r, def_t) if matches!(def_t.deref(), DefTInner::TsVoidT) => {
-            add_callee_use(callee_recorder::Kind::Tast, l);
+            add_call_callee(callee_recorder::Kind::Tast, l);
             cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
             if let Some(c) = voided_out_collector {
                 c.add(flow_typing_type::type_::void::why(r.dupe()));
@@ -63,7 +63,7 @@ fn run_on_concretized<'cx>(
             return Ok(());
         }
         TypeInner::DefT(r, def_t) if let DefTInner::NullT(source) = def_t.deref() => {
-            add_callee_use(callee_recorder::Kind::Tast, l);
+            add_call_callee(callee_recorder::Kind::Tast, l);
             let void = match source {
                 flow_typing_type::type_::NullSource::Maybe => {
                     flow_typing_type::type_::void::make_with_source(
@@ -101,7 +101,8 @@ fn run_on_concretized<'cx>(
                     }
                     _ => u.dupe(),
                 }),
-                ChainUpper::Elem { .. }
+                ChainUpper::Call(_)
+                | ChainUpper::Elem { .. }
                 | ChainUpper::PrivateMember(_)
                 | ChainUpper::TestProp(_)
                 | ChainUpper::SetProp(_) => upper.clone(),
@@ -109,13 +110,18 @@ fn run_on_concretized<'cx>(
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
             // the specific branch that was selected. Therefore, we do not record
-            // intersections when they hit a CallT constraint. The only time when an
+            // intersections when they are called. The only time when an
             // intersection is allowed is when we have exhausted the branches of a
             // speculation job (this is a Flow error) and fall back to the
             // intersection as the type for the callee node. (This happens in
             // Default_resolver.)
-            if let ChainUpper::Use(u) = &upper {
-                callee_recorder::add_callee_use(env, callee_recorder::Kind::SigHelp, l.dupe(), u);
+            if let ChainUpper::Call(call) = &upper {
+                callee_recorder::add_call_callee(
+                    env,
+                    callee_recorder::Kind::SigHelp,
+                    l.dupe(),
+                    call,
+                );
             }
             let lhs_loc = lhs_reason.loc().dupe();
             let upper_for_default = upper.clone();
@@ -168,6 +174,7 @@ fn run_on_concretized<'cx>(
                 .collect();
             let specialized_callee = match &upper {
                 ChainUpper::Use(u) => speculation_kit::specialized_callee_of_use(u),
+                ChainUpper::Call(call) => speculation_kit::specialized_callee_of_call(call),
                 ChainUpper::Elem { .. }
                 | ChainUpper::PrivateMember(_)
                 | ChainUpper::TestProp(_)

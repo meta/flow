@@ -72,6 +72,7 @@ use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallArg;
 use flow_typing_type::type_::CallArgInner;
+use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::ClassBinding;
@@ -956,8 +957,18 @@ impl FlowJs {
         dispatch::elem_access(cx, env, trace, use_op, reason, key_loc, key, obj, action)
     }
 
-    /// Flows `l` into the use of `upper`, accesses its element or one of its private members,
-    /// reads its property in a conditional test, or writes its property.
+    pub fn call_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        call: &CallTData<Cx>,
+        callee: &Type,
+    ) -> Result<(), FlowJsException> {
+        dispatch::call(cx, env, trace, call, callee)
+    }
+
+    /// Flows `l` into the use of `upper`, calls it, accesses its element or one of its private
+    /// members, reads its property in a conditional test, or writes its property.
     pub(crate) fn flow_chain_upper_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -966,6 +977,7 @@ impl FlowJs {
     ) -> Result<(), FlowJsException> {
         match upper {
             ChainUpper::Use(u) => Self::flow_with_env(cx, env, l, u),
+            ChainUpper::Call(call) => dispatch::call(cx, env, None, call, l),
             ChainUpper::Elem {
                 use_op,
                 reason,
@@ -2069,6 +2081,16 @@ pub fn set_prop_with_env<'cx>(
     dispatch::set_prop(cx, env, None, obj, data)
 }
 
+/// Calls `callee` as `call` says, at the top level.
+pub fn call_with_env<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    call: &CallTData<Cx>,
+    callee: &Type,
+) -> Result<(), FlowJsException> {
+    FlowJs::call_with_env(cx, env, None, call, callee)
+}
+
 pub fn flow_t_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2300,6 +2322,21 @@ pub fn flow_non_speculating<'cx>(
     (l, u): (&Type, &UseT<Cx>),
 ) -> Result<(), JobError> {
     match flow_with_env(cx, &FlowJsEnv::entry(), (l, u)) {
+        Ok(()) => Ok(()),
+        Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
+        Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
+        Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
+        Err(err) => panic!("Non speculating: {:?}", err),
+    }
+}
+
+/// As `flow_non_speculating`, for a call of `callee`.
+pub fn call_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    call: &CallTData<Cx>,
+    callee: &Type,
+) -> Result<(), JobError> {
+    match FlowJs::call_with_env(cx, &FlowJsEnv::entry(), None, call, callee) {
         Ok(()) => Ok(()),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
         Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),

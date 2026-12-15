@@ -1486,13 +1486,13 @@ fn method_call<'a>(
                         call_strict_arity,
                         tout.dupe(),
                     );
-                    let use_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
+                    let call = CallTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
                         call_action: Box::new(type_::CallAction::Funcalltype(Box::new(app))),
                         return_hint: return_hint.clone(),
-                    })));
-                    flow_js::flow_non_speculating(cx, (&f, &use_t))
+                    };
+                    flow_js::call_non_speculating(cx, &call, &f)
                 })?;
             Ok((f, out))
         }
@@ -8722,13 +8722,13 @@ fn expression_<'a>(
                 local: true,
             })));
             // tag`a${b}c${d}` -> tag(['a', 'c'], b, d)
-            let call_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
+            let call = CallTData {
                 use_op,
                 reason: reason.dupe(),
                 call_action: Box::new(type_::CallAction::Funcalltype(Box::new(ft))),
                 return_hint: type_env::get_hint(cx, loc.dupe()),
-            })));
-            flow_js::flow_non_speculating(cx, (&t, &call_t))?;
+            };
+            flow_js::call_non_speculating(cx, &call, &t)?;
             let result_t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &ret);
             expression::Expression::new(ExpressionInner::TaggedTemplate {
                 loc: (loc.dupe(), result_t),
@@ -11021,15 +11021,14 @@ pub fn optional_chain<'a>(
                                         tout.dupe(),
                                     );
                                     prop_collector.add(f.dupe());
-                                    let call_use =
-                                        UseT::new(UseTInner::CallT(Box::new(CallTData {
-                                            use_op: use_op.dupe(),
-                                            reason: reason_call.dupe(),
-                                            call_action: Box::new(CallAction::Funcalltype(
-                                                Box::new(app),
-                                            )),
-                                            return_hint: type_env::get_hint(cx, loc.dupe()),
-                                        })));
+                                    let call = CallTData {
+                                        use_op: use_op.dupe(),
+                                        reason: reason_call.dupe(),
+                                        call_action: Box::new(CallAction::Funcalltype(Box::new(
+                                            app,
+                                        ))),
+                                        return_hint: type_env::get_hint(cx, loc.dupe()),
+                                    };
                                     match opt_state {
                                         OptState::AssertChain | OptState::NewChain => {
                                             let (chain_reason, voided_out_collector_opt) =
@@ -11049,13 +11048,13 @@ pub fn optional_chain<'a>(
                                                     &chain_reason,
                                                     &lhs_reason,
                                                     &lhs_expression,
-                                                    &ChainUpper::Use(call_use.dupe()),
+                                                    &ChainUpper::Call(Box::new(call)),
                                                     &voided_out_collector_opt,
                                                 ),
                                             )?;
                                         }
                                         _ => {
-                                            flow_js::flow_non_speculating(cx, (&f, &call_use))?;
+                                            flow_js::call_non_speculating(cx, &call, &f)?;
                                         }
                                     }
                                     inner_voided_out_collector.iter(|void_t| {
@@ -14606,13 +14605,13 @@ pub fn jsx_mk_props<'a>(
                     true,
                     tout.dupe(),
                 );
-                let use_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
+                let call = CallTData {
                     use_op: use_op_clone2.dupe(),
                     reason: call_reason_clone.dupe(),
                     call_action: Box::new(type_::CallAction::Funcalltype(Box::new(app))),
                     return_hint: type_::hint_unavailable(),
-                })));
-                flow_js::flow_non_speculating(cx, (&stylex_props_t_clone, &use_t))?;
+                };
+                flow_js::call_non_speculating(cx, &call, &stylex_props_t_clone)?;
                 Ok(())
             })?;
             let att = ast::jsx::OpeningAttribute::Attribute(ast::jsx::Attribute {
@@ -14862,17 +14861,15 @@ fn react_jsx_desugar<'a>(
             tout.dupe(),
         );
         let custom_jsx_factory_type = get_custom_jsx_factory_type(cx)?;
-        flow_js::flow_non_speculating(
+        flow_js::call_non_speculating(
             cx,
-            (
-                &custom_jsx_factory_type,
-                &UseT::new(UseTInner::CallT(Box::new(CallTData {
-                    use_op: use_op.dupe(),
-                    reason: reason_jsx.dupe(),
-                    call_action: Box::new(type_::CallAction::Funcalltype(Box::new(funcalltype))),
-                    return_hint: return_hint.clone(),
-                }))),
-            ),
+            &CallTData {
+                use_op: use_op.dupe(),
+                reason: reason_jsx.dupe(),
+                call_action: Box::new(type_::CallAction::Funcalltype(Box::new(funcalltype))),
+                return_hint: return_hint.clone(),
+            },
+            &custom_jsx_factory_type,
         )?;
         let tout = tvar_resolver::mk_fully_resolved_of_collector(cx, reason_jsx.dupe(), &tout);
         (tout, None, None, use_op)

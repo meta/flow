@@ -269,13 +269,13 @@ pub mod callee_finder {
     ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
         let reason = type_util::reason_of_t(func_t).dupe();
         let collector = TypeCollector::create();
-        let u = UseT::new(UseTInner::CallT(Box::new(CallTData {
+        let call = CallTData {
             use_op: unknown_use(),
             reason: reason.dupe(),
             call_action: Box::new(CallAction::ConcretizeCallee(collector.dupe())),
             return_hint: hint_unavailable(),
-        })));
-        flow_js::flow_non_speculating(cx, (func_t, &u))?;
+        };
+        flow_js::call_non_speculating(cx, &call, func_t)?;
         Ok(type_util::union_of_ts(
             reason,
             collector.collect_to_vec(),

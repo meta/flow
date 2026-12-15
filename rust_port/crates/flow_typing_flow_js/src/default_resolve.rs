@@ -160,6 +160,10 @@ pub fn default_resolve_chain_upper<C>(
 ) -> Result<(), FlowJsException> {
     match upper {
         ChainUpper::Use(u) => default_resolve_touts(cx, flow, None, env, loc, u),
+        ChainUpper::Call(call) => {
+            default_resolve_call(env, None, loc, call);
+            Ok(())
+        }
         ChainUpper::Elem { action, .. } => {
             default_resolve_elem_action(env, None, loc, action);
             Ok(())
@@ -183,6 +187,29 @@ pub fn default_resolve_chain_upper<C>(
 pub fn default_resolve_set_prop(loc: ALoc, data: &SetPropData) {
     if let Some(prop_tout) = &data.prop_tout {
         prop_tout.add(any_t::at(AnySource::AnyError(None), loc));
+    }
+}
+
+/// Resolves the outputs of the call `call` to `any`, recording `resolve_callee` as its callee, as
+/// `default_resolve_touts` does.
+pub fn default_resolve_call(
+    env: &FlowJsEnv,
+    resolve_callee: Option<&(Reason, Vec<Type>)>,
+    loc: ALoc,
+    call: &CallTData<Cx>,
+) {
+    let any = any_t::at(AnySource::AnyError(None), loc);
+    match call.call_action.as_ref() {
+        CallAction::Funcalltype(funcalltype) => {
+            funcalltype.call_tout.add(any.dupe());
+            resolve_specialized_callee(
+                env,
+                resolve_callee,
+                &any,
+                &funcalltype.call_specialized_callee,
+            );
+        }
+        CallAction::ConcretizeCallee(tout) => tout.add(any),
     }
 }
 
@@ -218,30 +245,6 @@ pub fn default_resolve_touts<C>(
     };
     match u.deref() {
         UseTInner::UseT(..) => Ok(()),
-        UseTInner::CallT(
-            deref!(CallTData {
-                call_action: deref!(CallAction::Funcalltype(deref!(funcalltype))),
-                ..
-            }),
-        ) => {
-            funcalltype.call_tout.add(any.dupe());
-            resolve_specialized_callee(
-                env,
-                resolve_callee,
-                &any,
-                &funcalltype.call_specialized_callee,
-            );
-            Ok(())
-        }
-        UseTInner::CallT(
-            deref!(CallTData {
-                call_action: deref!(CallAction::ConcretizeCallee(tout)),
-                ..
-            }),
-        ) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::MethodT(
             deref!(MethodTData {
                 method_action: action,

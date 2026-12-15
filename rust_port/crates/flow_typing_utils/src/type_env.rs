@@ -992,23 +992,19 @@ fn maybe_predicate_function<'cx>(
     fn simplify_callee<'cx>(cx: &mut Context<'cx>, func_t: &Type) -> Result<Type, JobError> {
         let errors = cx.errors();
         let result = cx.run_and_rolled_back_cache(|cx| {
-            use flow_typing_type::type_::UseT;
-            use flow_typing_type::type_::UseTInner;
             use flow_typing_type::type_::type_collector::TypeCollector;
             use flow_typing_type::type_::union_rep::UnionKind;
             let reason = flow_typing_type::type_util::reason_of_t(func_t);
             let collector = TypeCollector::create();
-            let u = UseT::new(UseTInner::CallT(Box::new(
-                flow_typing_type::type_::CallTData {
-                    use_op: flow_typing_type::type_::unknown_use(),
-                    reason: reason.dupe(),
-                    call_action: Box::new(flow_typing_type::type_::CallAction::ConcretizeCallee(
-                        collector.dupe(),
-                    )),
-                    return_hint: flow_typing_type::type_::hint_unavailable(),
-                },
-            )));
-            flow_js::flow_non_speculating(cx, (func_t, &u))?;
+            let call = flow_typing_type::type_::CallTData {
+                use_op: flow_typing_type::type_::unknown_use(),
+                reason: reason.dupe(),
+                call_action: Box::new(flow_typing_type::type_::CallAction::ConcretizeCallee(
+                    collector.dupe(),
+                )),
+                return_hint: flow_typing_type::type_::hint_unavailable(),
+            };
+            flow_js::call_non_speculating(cx, &call, func_t)?;
             Ok(flow_typing_type::type_util::union_of_ts(
                 reason.dupe(),
                 collector.collect_to_vec(),

@@ -1814,7 +1814,6 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
 
 pub fn function_like_op(u: &UseT) -> bool {
     match u.deref() {
-        UseTInner::CallT(..) => true,
         UseTInner::UseT(_, t) => matches!(
             t.deref(),
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
@@ -2162,7 +2161,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleMethodT(reason.loc().dupe(), None)
             }
         },
-        UseTInner::CallT(..) => UpperKind::IncompatibleCallT,
         UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
             if matches!(
                 use_op.deref(),
@@ -2185,7 +2183,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
 
     match u.deref() {
         UseTInner::UseT(_, t) => loc_of_t(t).dupe(),
-        UseTInner::CallT(data) => data.reason.loc().dupe(),
         UseTInner::MethodT(data) => data.reason.loc().dupe(),
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
         UseTInner::SpecializeT(data) => data.reason2.loc().dupe(),
@@ -12473,7 +12470,6 @@ pub mod callee_recorder {
     use flow_typing_type::type_::RecordedCallee;
     use flow_typing_type::type_::SpecializedCallee;
     use flow_typing_type::type_::Type;
-    use flow_typing_type::type_::UseT;
     use flow_typing_type::type_util::union_of_ts;
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12550,21 +12546,16 @@ pub mod callee_recorder {
         }
     }
 
-    pub fn add_callee_use<CX: ContextFamily>(env: &FlowJsEnv, kind: Kind, l: Type, u: &UseT<CX>) {
-        use flow_typing_type::type_::UseTInner;
-        match &**u {
-            UseTInner::CallT(deref!(CallTData { call_action, .. })) => match call_action.as_ref() {
-                flow_typing_type::type_::CallAction::Funcalltype(
-                    deref!(flow_typing_type::type_::FuncallType {
-                        call_specialized_callee,
-                        ..
-                    }),
-                ) => {
-                    add_callee(env, kind, l, call_specialized_callee.as_ref());
-                }
-                _ => {}
-            },
-            _ => {}
+    pub fn add_call_callee<CX: ContextFamily>(
+        env: &FlowJsEnv,
+        kind: Kind,
+        l: Type,
+        call: &CallTData<CX>,
+    ) {
+        if let flow_typing_type::type_::CallAction::Funcalltype(funcalltype) =
+            call.call_action.as_ref()
+        {
+            add_callee(env, kind, l, funcalltype.call_specialized_callee.as_ref());
         }
     }
 

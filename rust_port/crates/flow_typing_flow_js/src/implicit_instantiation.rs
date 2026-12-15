@@ -899,7 +899,7 @@ fn check_instantiation<'cx>(
     match op {
         Operation::Call(calltype) => {
             let targs = merge_targs(cx, calltype.call_targs.as_deref())?;
-            let call_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
+            let call = CallTData {
                 use_op: use_op.dupe(),
                 reason: reason_op.dupe(),
                 call_action: Box::new(CallAction::Funcalltype(Box::new(FuncallType {
@@ -912,8 +912,8 @@ fn check_instantiation<'cx>(
                     call_specialized_callee: calltype.call_specialized_callee.clone(),
                 }))),
                 return_hint: hint_unavailable(),
-            })));
-            FlowJs::flow_with_env(cx, env, &check.lhs, &call_t)?;
+            };
+            FlowJs::call_with_env(cx, env, None, &call, &check.lhs)?;
         }
         Operation::SubtypeLowerPoly(u) => {
             let targs = merge_targs(cx, None)?;

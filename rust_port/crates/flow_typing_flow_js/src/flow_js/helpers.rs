@@ -1639,7 +1639,6 @@ pub(super) fn handle_placeholder<'cx>(
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
         UseTInner::SpecializeT(..)
-            | UseTInner::CallT(..)
             | UseTInner::MethodT(..)
             | UseTInner::LookupT(..)
             | UseTInner::GetPropT(..)
@@ -1671,7 +1670,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForPrivateMethod(_)
                     | ConcretizationKind::ConcretizeForObjRest(_)
                     | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_),
+                    | ConcretizationKind::ConcretizeForSetProp(_)
+                    | ConcretizationKind::ConcretizeForCall(_),
                 ..
             })) => {
             let bound = env.placeholder_bound(tvar);
@@ -2223,7 +2223,7 @@ pub(super) fn apply_method_action<'cx>(
                 specialized_callee,
             }),
         ) => {
-            let u = UseT::new(UseTInner::CallT(Box::new(CallTData {
+            let call = CallTData {
                 use_op,
                 reason: reason_call,
                 call_action: Box::new(CallAction::Funcalltype(Box::new(call_of_method_app(
@@ -2232,8 +2232,8 @@ pub(super) fn apply_method_action<'cx>(
                     app.clone(),
                 )))),
                 return_hint: return_hint.clone(),
-            })));
-            rec_flow(cx, env, trace, (l, &u))
+            };
+            dispatch::call(cx, env, Some(trace), &call, l)
         }
         MethodAction::ChainM(
             deref!(ChainMData {
@@ -2253,7 +2253,7 @@ pub(super) fn apply_method_action<'cx>(
             exp_reason,
             lhs_reason,
             lhs_expression,
-            &ChainUpper::Use(UseT::new(UseTInner::CallT(Box::new(CallTData {
+            &ChainUpper::Call(Box::new(CallTData {
                 use_op,
                 reason: reason_call,
                 call_action: Box::new(CallAction::Funcalltype(Box::new(call_of_method_app(
@@ -2262,7 +2262,7 @@ pub(super) fn apply_method_action<'cx>(
                     app.clone(),
                 )))),
                 return_hint: return_hint.clone(),
-            })))),
+            })),
             voided_out_collector,
         ),
         MethodAction::NoMethodAction(prop_t) => {

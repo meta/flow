@@ -335,14 +335,14 @@ fn synthesis_speculation_call<'cx>(
         call_speculation_hint_state: Some(call_speculation_hint_state.dupe()),
         call_specialized_callee: None,
     })));
-    let use_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
+    let call = CallTData {
         use_op,
         reason: call_reason.dupe(),
         call_action,
         return_hint: hint_unavailable(),
-    })));
+    };
     let errors = cx.errors();
-    flow_js::flow_with_env(cx, env, (&intersection, &use_t))?;
+    flow_js::call_with_env(cx, env, &call, &intersection)?;
     match &*call_speculation_hint_state.borrow() {
         SpeculationHintState::SpeculationHintUnset => {
             cx.reset_errors(errors);
@@ -375,13 +375,13 @@ fn simplify_callee<'cx>(
 ) -> Result<Type, SandboxError> {
     let collector = TypeCollector::create();
     let call_action = Box::new(CallAction::ConcretizeCallee(collector.dupe()));
-    let use_t = UseT::new(UseTInner::CallT(Box::new(CallTData {
+    let call = CallTData {
         use_op,
         reason: reason.dupe(),
         call_action,
         return_hint: hint_unavailable(),
-    })));
-    flow_js::flow_with_env(cx, env, (func_t, &use_t))?;
+    };
+    flow_js::call_with_env(cx, env, &call, func_t)?;
     Ok(type_util::union_of_ts(
         reason.dupe(),
         collector.collect_to_vec(),

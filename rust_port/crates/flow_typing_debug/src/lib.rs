@@ -195,7 +195,6 @@ use flow_typing_errors::intermediate_error_types::ValueAsTypeReference;
 use flow_typing_type::type_;
 use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::CallArgInner;
-use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -1301,38 +1300,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             _ => {
                 let extra = kid(tvars, t);
                 format!("UseT ({}, {})", string_of_use_op(use_op), extra)
-            }
-        },
-        UseTInner::CallT(
-            deref!(CallTData {
-                use_op,
-                call_action,
-                ..
-            }),
-        ) => match call_action.as_ref() {
-            type_::CallAction::Funcalltype(funcall) => {
-                let this_str = kid(tvars, &funcall.call_this_t);
-                let args: Vec<String> = funcall
-                    .call_args_tlist
-                    .iter()
-                    .map(|arg| match arg.deref() {
-                        CallArgInner::Arg(t) => kid(tvars, t),
-                        CallArgInner::SpreadArg(spread) => {
-                            format!("...{}", kid(tvars, &spread.0))
-                        }
-                    })
-                    .collect();
-                let extra = format!(
-                    "{}, <this: {}>({})",
-                    string_of_use_op(use_op),
-                    this_str,
-                    args.join("; "),
-                );
-                p(cx, use_t, true, &extra)
-            }
-            type_::CallAction::ConcretizeCallee(_) => {
-                let extra = format!("{} ConcretizeCallee", string_of_use_op(use_op));
-                p(cx, use_t, true, &extra)
             }
         },
         UseTInner::GetPropT(data) => {

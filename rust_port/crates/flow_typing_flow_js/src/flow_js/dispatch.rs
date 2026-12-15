@@ -4023,6 +4023,596 @@ fn react_kit_concrete<'cx>(
     }
 }
 
+/// Calls `callee` as `call` says: with `CallAction::Funcalltype`, checks the call and collects
+/// its result; with `CallAction::ConcretizeCallee`, collects the functions it would call. Each
+/// possible type of the callee is called where it was reached. `trace` is that of the flow the
+/// call runs in, if any.
+pub(super) fn call<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    call: &CallTData<Cx>,
+    callee: &Type,
+) -> Result<(), FlowJsException> {
+    // At the top level, the recursion limit is reported as a top-level flow into the call
+    // reported it.
+    let Some(trace) = trace else {
+        return match self::call(cx, env, Some(DepthTrace::dummy_trace()), call, callee) {
+            Err(FlowJsException::LimitExceeded) => {
+                let rl = reason_of_t(callee).dupe();
+                let ru = flow_js_utils::primary_reason_of_use_op(&call.use_op)
+                    .unwrap_or_else(|| rl.dupe());
+                let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+                helpers::add_recursion_limit_error(cx, env, loc, Some(call.use_op.dupe()))
+            }
+            result => result,
+        };
+    };
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForCall(call.use_op.dupe()),
+        cx,
+        env,
+        trace,
+        &call.reason,
+        callee,
+        |cx,
+         Reached {
+             t,
+             env,
+             trace,
+             use_op,
+         }| match use_op {
+            // A frame the concretization put on the call's use, such as that of an opaque type's
+            // upper bound.
+            Some(use_op) if !use_op.ptr_eq(&call.use_op) => call_concrete(
+                cx,
+                &env,
+                trace,
+                &CallTData {
+                    use_op,
+                    ..call.clone()
+                },
+                &t,
+            ),
+            _ => call_concrete(cx, &env, trace, call, &t),
+        },
+    )
+}
+
+/// `call` on `l`, a possible type of the callee.
+fn call_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    call: &CallTData<Cx>,
+    l: &Type,
+) -> Result<(), FlowJsException> {
+    let with_use_op = |use_op: UseOp| CallTData {
+        use_op,
+        ..call.clone()
+    };
+    match (l.deref(), call.call_action.as_ref()) {
+        // The call of an implicitly instantiated type argument is under its frame.
+        (OpenT(tvar), _) => {
+            let call = with_use_op(UseOp::frame(
+                VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
+                call.use_op.dupe(),
+            ));
+            let t = cx.resolve_tvar(tvar.id() as i32);
+            self::call(cx, env, Some(trace), &call, &t)?;
+        }
+        // A deep read-only map or set is called as a read-only one, under the frame of its deep
+        // read-only.
+        (DefT(r, deref!(InstanceT(instance))), _)
+            if let Some(dro) = instance.inst.inst_react_dro.as_ref()
+                && let Some(read_only) =
+                    read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro) =>
+        {
+            let call = with_use_op(UseOp::frame(
+                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((dro.0.dupe(), dro.1.clone()))),
+                call.use_op.dupe(),
+            ));
+            self::call(cx, env, Some(trace), &call, &read_only)?;
+        }
+        // A union here is a union of literals, kept whole. Of its members, which would all fail
+        // alike, a single member is tried first, and if it fails only its error is reported.
+        (UnionT(_, rep), _) => {
+            let representative = match rep.check_enum_with_tag() {
+                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                _ => None,
+            };
+            let called_single = match representative {
+                None => false,
+                Some(representative) => {
+                    let spec_call = with_use_op(UseOp::op(RootUseOp::Speculation(Arc::new(
+                        call.use_op.dupe(),
+                    ))));
+                    match speculation_kit::try_singleton_custom_throw_on_failure(
+                        cx,
+                        env,
+                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            self::call(cx, env, Some(trace), &spec_call, representative)
+                        }),
+                    ) {
+                        Err(FlowJsException::SpeculationSingletonError) => {
+                            let call = with_use_op(flow_js_utils::union_representative_use_op(
+                                cx,
+                                l,
+                                representative,
+                                call.use_op.dupe(),
+                            ));
+                            self::call(cx, env, Some(trace), &call, representative)?;
+                            true
+                        }
+                        Ok(()) => false,
+                        Err(e) => return Err(e),
+                    }
+                }
+            };
+            if !called_single {
+                for member in rep.members_iter() {
+                    self::call(cx, env, Some(trace), call, member)?;
+                }
+            }
+        }
+        (IntersectionT(_, _), CallAction::ConcretizeCallee(tout)) => {
+            tout.add(l.dupe());
+        }
+        (IntersectionT(_, rep), CallAction::Funcalltype(_)) => {
+            // We only call CalleeRecorder here for sig-help information. As far as
+            // the typed AST is concerned when dealing with intersections we record
+            // the specific branch that was selected. Therefore, we do not record
+            // intersections when they are called. The only time when an
+            // intersection is allowed is when we have exhausted the branches of a
+            // speculation job (this is a Flow error) and fall back to the
+            // intersection as the type for the callee node. (This happens in
+            // Default_resolver.)
+            callee_recorder::add_call_callee(env, callee_recorder::Kind::SigHelp, l.dupe(), call);
+            speculation_kit::try_call_intersection(cx, env, trace, call, l.dupe(), rep)?;
+        }
+        // We are calling the static callable method of a class. We need to be careful
+        // not to apply the targs at this point, because this PolyT represents the class
+        // and not the static function that's being called. We implicitly instantiate
+        // the instance's tparams using the bounds and then forward the result original call
+        // instead of consuming the method call's type arguments.
+        //
+        // We use the bounds to explicitly instantiate so that we don't create yet another implicit
+        // instantiation here that would be un-annotatable.
+        #[rustfmt::skip]
+        (
+            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
+                tparams_loc,
+                tparams: ids,
+                t_out: t @ deref!(DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))),
+                ..
+            })))),
+            _,
+        ) => {
+            let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
+            let targs = ids.iter().map(|tparam| (tparam.bound.dupe(), None)).collect();
+            let (t_, _) = flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
+                cx,
+                env,
+                trace,
+                call.use_op.dupe(),
+                &call.reason,
+                reason_tapp,
+                TypeArgCheck::Bounds,
+                tparams_loc.dupe(),
+                &ids,
+                t.dupe(),
+                targs,
+            )?;
+            self::call(cx, env, Some(trace), call, &t_)?;
+        }
+        // We use the ConcretizeCallee action to simplify types for hint decomposition.
+        // After having instantiated polymorphic classes on static calls (case above),
+        // we can just return the remaining polymorphic types, since there is not
+        // much we can do about them here. These will be handled by the hint
+        // decomposition code that has some knowledge of the call arguments.
+        (DefT(_, deref!(PolyT(deref!(_)))), CallAction::ConcretizeCallee(tout)) => {
+            tout.add(l.dupe());
+        }
+        // Calls to polymorphic functions may cause non-termination, e.g. when the
+        // results of the calls feed back as subtle variations of the original
+        // arguments. This is similar to how we may have non-termination with
+        // method calls on type applications. Thus, it makes sense to replicate
+        // the specialization caching mechanism used in TypeAppT ~> MethodT to
+        // avoid non-termination in calls of polymorphic functions.
+        //
+        // As it turns out, we need a bit more work here. A call may invoke
+        // different cases of an overloaded polymorphic function on different
+        // arguments, so we use the reasons of arguments in addition to the reason
+        // of the call as keys for caching instantiations.
+        //
+        // On the other hand, even the reasons of arguments may not offer sufficient
+        // distinguishing power when the arguments have not been concretized:
+        // differently typed arguments could be incorrectly summarized by common
+        // type variables they flow to, causing spurious errors.
+        //
+        // NOTE: This is probably not the final word on non-termination with
+        // generics. We need to separate the double duty of reasons in the current
+        // implementation as error positions and as caching keys. As error
+        // positions we should be able to subject reasons to arbitrary tweaking,
+        // without fearing regressions in termination guarantees.
+        #[rustfmt::skip]
+        (
+            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
+                tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
+            })))),
+            CallAction::Funcalltype(calltype),
+        ) => {
+            let CallTData {
+                use_op,
+                reason: reason_op,
+                return_hint,
+                ..
+            } = call;
+            let lparts = (
+                reason_tapp.dupe(),
+                tparams_loc.dupe(),
+                Vec1::try_from_vec(ids.to_vec()).unwrap(),
+                t.dupe(),
+            );
+            let uparts = (
+                use_op.dupe(),
+                reason_op.dupe(),
+                calltype.call_targs.dupe(),
+                return_hint.clone(),
+            );
+            let l_clone = l.dupe();
+            let tparams_loc_c = tparams_loc.dupe();
+            let ids_c = ids.dupe();
+            let t_c = t.dupe();
+            let strictness_kind_c = *strictness_kind;
+            let use_op_c = use_op.dupe();
+            let reason_op_c = reason_op.dupe();
+            let calltype_c = (**calltype).clone();
+            let check = move || {
+                flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck::of_call(
+                    l_clone.dupe(),
+                    (
+                        tparams_loc_c.dupe(),
+                        Vec1::try_from_vec(ids_c.to_vec()).unwrap(),
+                        t_c.dupe(),
+                        strictness_kind_c,
+                    ),
+                    use_op_c.dupe(),
+                    reason_op_c.dupe(),
+                    flow_typing_implicit_instantiation_check::Call::from_funcall(
+                        calltype_c.clone(),
+                    ),
+                )
+            };
+            let (t_, targs) =
+                instantiate_poly_call_or_new_with_soln(cx, env, trace, lparts, uparts, &check)?;
+            let new_calltype = FuncallType {
+                call_targs: None,
+                call_specialized_callee: calltype.call_specialized_callee.as_ref().map(|c| {
+                    SpecializedCallee {
+                        instantiation: Some(CalleeInstantiation {
+                            poly: l.dupe(),
+                            targs: targs.into(),
+                        }),
+                        ..c.clone()
+                    }
+                }),
+                ..(**calltype).clone()
+            };
+            let new_call = CallTData {
+                use_op: use_op.dupe(),
+                reason: reason_op.dupe(),
+                call_action: Box::new(CallAction::Funcalltype(Box::new(new_calltype))),
+                return_hint: return_hint.clone(),
+            };
+            self::call(cx, env, Some(trace), &new_call, &t_)?;
+        }
+        // Components can never be called
+        (
+            DefT(_, deref!(ReactAbstractComponentT(deref!(_)))),
+            CallAction::Funcalltype(calltype),
+        ) => {
+            let loc = call_callee_loc(&call.use_op, call.reason.loc()).dupe();
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::ECannotCallReactComponent {
+                    component: flow_js_utils::type_reference_at_loc_for_error(l, loc),
+                },
+            )?;
+            let any_err = any_t::error(call.reason.dupe());
+            calltype.call_tout.add(any_err);
+        }
+        // ***********************************************
+        // * function types deconstruct into their parts *
+        // ***********************************************
+        (DefT(_, deref!(FunT(_, _))), CallAction::ConcretizeCallee(tout)) => {
+            tout.add(l.dupe());
+        }
+        (DefT(reason_fundef, deref!(FunT(_, funtype))), CallAction::Funcalltype(calltype)) => {
+            let use_op = &call.use_op;
+            let reason_callsite = &call.reason;
+            let return_t = match &funtype.effect_ {
+                ReactEffectType::HookDecl(_) | ReactEffectType::HookAnnot => {
+                    if cx.react_rule_enabled(
+                        flow_common::options::ReactRule::DeepReadOnlyHookReturns,
+                    ) {
+                        let ret_reason = reason_of_t(&funtype.return_t);
+                        let destructor = Destructor::ReactDRO(Box::new(ReactDro(
+                            reason_fundef.def_loc().dupe(),
+                            DroType::HookReturn,
+                        )));
+                        Type::new(EvalT {
+                            type_: funtype.return_t.dupe(),
+                            defer_use_t: TypeDestructorT::new(TypeDestructorTInner(
+                                unknown_use(),
+                                ret_reason.dupe(),
+                                Rc::new(destructor),
+                            )),
+                            id: eval::Id::generate_id(),
+                        })
+                    } else {
+                        funtype.return_t.dupe()
+                    }
+                }
+                ReactEffectType::ArbitraryEffect | ReactEffectType::AnyEffect => {
+                    funtype.return_t.dupe()
+                }
+            };
+            let (o1, _) = &funtype.this_t;
+            let t1 = &return_t;
+            let o2 = &calltype.call_this_t;
+            let call_targs = &calltype.call_targs;
+            let tins2 = &calltype.call_args_tlist;
+            let t2 = &calltype.call_tout;
+            let call_strict_arity = calltype.call_strict_arity;
+            let call_specialized_callee = &calltype.call_specialized_callee;
+            let this_use_op = if let RootUseOp::FunCall(data) = root_of_use_op(use_op) {
+                UseOp::frame(
+                    FrameUseOp::StandaloneCallThis(Box::new(StandaloneCallThisData {
+                        op: data.op.dupe(),
+                        fn_: data.fn_.clone(),
+                        receiver_loc: type_util::ref_loc_of_t(o1).dupe(),
+                        receiver: Box::new(TypeOrTypeDescT::Type(o1.dupe())),
+                    })),
+                    use_op.dupe(),
+                )
+            } else {
+                use_op.dupe()
+            };
+            rec_flow(
+                cx,
+                env,
+                trace,
+                (o2, &UseT::new(UseT(this_use_op, o1.dupe()))),
+            )?;
+            callee_recorder::add_callee(
+                env,
+                callee_recorder::Kind::All,
+                l.dupe(),
+                call_specialized_callee.as_ref(),
+            );
+            if call_targs.is_some() {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    ErrorMessage::ECallTypeArity(Box::new(ECallTypeArityData {
+                        call_loc: reason_callsite.loc().dupe(),
+                        is_new: false,
+                        callee: CallTypeArityCallee::Type(flow_js_utils::type_reference_for_error(
+                            l,
+                        )),
+                        expected_arity: 0,
+                    })),
+                )?;
+            }
+            let modified_funtype = FunType {
+                return_t: return_t.dupe(),
+                inferred_return_loc: flow_typing_type::type_::InferredReturnLoc(None),
+                ..(**funtype).clone()
+            };
+            if call_strict_arity {
+                multiflow_call(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason_callsite,
+                    tins2,
+                    &modified_funtype,
+                )?;
+            } else {
+                FlowJs::multiflow_subtype_with_env(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    reason_callsite,
+                    tins2,
+                    &modified_funtype,
+                )?;
+            }
+            // flow return type of function to the tvar holding the return type of the
+            // call. clears the op stack because the result of the call is not the
+            // call itself.
+            let mut eval_t1 = t1.dupe();
+            let mut eval_trace = trace;
+            while let TypeInner::EvalT {
+                type_: root,
+                defer_use_t,
+                id: eval_id,
+            } = eval_t1.deref()
+            {
+                let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
+                eval_trace = DepthTrace::rec_trace(eval_trace);
+                recursion_check::check(cx, eval_trace)?;
+                eval_t1 = eval_helpers::mk_type_destructor(
+                    cx,
+                    env,
+                    eval_trace,
+                    use_op_prime.dupe(),
+                    orig_reason,
+                    root,
+                    d,
+                    eval_id.dupe(),
+                )?;
+            }
+            let repos_t1 = helpers::reposition(
+                cx,
+                env,
+                Some(trace),
+                reason_callsite.loc().dupe(),
+                None,
+                None,
+                eval_t1,
+            )?;
+            t2.add(repos_t1);
+        }
+        (AnyT(_, _) | PlaceholderT(_), CallAction::ConcretizeCallee(tout)) => {
+            tout.add(l.dupe());
+        }
+        (AnyT(_, _) | PlaceholderT(_), CallAction::Funcalltype(calltype)) => {
+            let use_op = &call.use_op;
+            let call_this_t = &calltype.call_this_t;
+            // An untyped receiver can't do anything with type args
+            let call_args_tlist = &calltype.call_args_tlist;
+            let call_tout = &calltype.call_tout;
+            let call_specialized_callee = &calltype.call_specialized_callee;
+            callee_recorder::add_callee(
+                env,
+                callee_recorder::Kind::All,
+                l.dupe(),
+                call_specialized_callee.as_ref(),
+            );
+            let any = flow_js_utils::untyped_any_result(l, reason_of_t(l).dupe());
+            rec_flow_t(cx, env, trace, use_op.dupe(), (call_this_t, &any))?;
+            call_args_iter(
+                |t| {
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (t, &UseT::new(UseT(use_op.dupe(), any.dupe()))),
+                    )?;
+                    Ok::<(), FlowJsException>(())
+                },
+                call_args_tlist,
+            )?;
+            let any_op = flow_js_utils::untyped_any_result(l, call.reason.dupe());
+            call_tout.add(any_op);
+        }
+        // ****************************************
+        // * You can cast an object to a function *
+        // ****************************************
+        (DefT(reason, def_t @ deref!(ObjT(_) | InstanceT(_))), _) => {
+            let reason_op = &call.reason;
+            let prop_name = Some(Name::new(FlowSmolStr::new_inline("$call")));
+            let fun_t = match def_t.deref() {
+                ObjT(
+                    deref!(ObjType {
+                        call_t: Some(id),
+                        ..
+                    }),
+                ) => cx.find_call(*id),
+                InstanceT(inst_t) if let Some(id) = inst_t.inst.inst_call_t.as_ref() => {
+                    cx.find_call(*id)
+                }
+                _ => {
+                    let reason_prop = reason_op.dupe().replace_desc(None);
+                    let error_message =
+                        ErrorMessage::EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
+                            prop_loc: reason_prop.loc().dupe(),
+                            object: flow_js_utils::type_reference_with_reason_for_error(
+                                l,
+                                reason.dupe(),
+                            ),
+                            prop_name,
+                            use_op: call.use_op.dupe(),
+                            suggestion: None,
+                        }));
+                    flow_js_utils::add_output_with_env(cx, env, error_message)?;
+                    any_t::error(reason_op.dupe())
+                }
+            };
+            let repos_fun_t =
+                helpers::reposition(cx, env, Some(trace), reason.loc().dupe(), None, None, fun_t)?;
+            self::call(cx, env, Some(trace), call, &repos_fun_t)?;
+        }
+        /*
+          When a class value flows to a function annotation or call site, check for
+          the presence of a call property in the former (as a static) compatible
+          with the latter.
+
+          TODO: Call properties are excluded from the subclass compatibility
+          checks, which makes it unsafe to call a Class<T> type like this.
+          For example:
+
+              declare class A { static (): string };
+              declare class B extends A { static (): number }
+              var klass: Class<A> = B;
+              var foo: string = klass(); // passes, but `foo` is a number
+
+          The same issue is also true for constructors, which are similarly
+          excluded from subclass compatibility checks, but are allowed on ClassT
+          types.
+        */
+        (DefT(reason, deref!(ClassT(instance))), _) => {
+            for static_ in
+                helpers::get_statics(cx, env, Some(trace), &call.use_op, reason, instance)?
+            {
+                self::call(cx, env, Some(trace), call, &static_)?;
+            }
+        }
+        (
+            DefT(_, deref!(MixedT(MixedFlavor::MixedFunction, _))),
+            CallAction::ConcretizeCallee(tout),
+        ) => {
+            tout.add(l.dupe());
+        }
+        (
+            DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
+            CallAction::Funcalltype(_),
+        ) => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    IncompatibleUpperData {
+                        loc: call.reason.loc().dupe(),
+                        kind: UpperKind::IncompatibleMixedCallT,
+                    },
+                    Some(call.use_op.dupe()),
+                ),
+            )?;
+            let any = any_t::make(AnySource::AnyError(None), lreason.dupe());
+            self::call(cx, env, Some(trace), call, &any)?;
+        }
+        _ => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    IncompatibleUpperData {
+                        loc: call.reason.loc().dupe(),
+                        kind: UpperKind::IncompatibleCallT,
+                    },
+                    Some(call.use_op.dupe()),
+                ),
+            )?;
+            let resolve_callee = (reason_of_t(l).dupe(), vec![l.dupe()]);
+            default_resolve::default_resolve_call(
+                env,
+                Some(&resolve_callee),
+                reason_of_t(l).loc().dupe(),
+                call,
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Adds to `ctor.tout` the instance that the construction `ctor` gives for each possible type of
 /// the class `class_`. `trace` is that of the flow this runs in, if any.
 pub(super) fn construct<'cx>(
@@ -4373,19 +4963,17 @@ fn construct_concrete<'cx>(
                         call_specialized_callee: specialized_ctor.clone(),
                         ..calltype
                     };
-                    rec_flow(
+                    call(
                         cx,
                         env,
-                        trace,
-                        (
-                            &construct_t,
-                            &UseT::new(CallT(Box::new(CallTData {
-                                use_op: use_op.dupe(),
-                                reason: reason_op.dupe(),
-                                call_action: Box::new(CallAction::Funcalltype(Box::new(calltype))),
-                                return_hint: return_hint.clone(),
-                            }))),
-                        ),
+                        Some(trace),
+                        &CallTData {
+                            use_op: use_op.dupe(),
+                            reason: reason_op.dupe(),
+                            call_action: Box::new(CallAction::Funcalltype(Box::new(calltype))),
+                            return_hint: return_hint.clone(),
+                        },
+                        &construct_t,
                     )
                 }
                 None => {
@@ -4859,13 +5447,14 @@ fn __flow_impl<'cx>(
         ) if tvar.implicit_type_param().is_some() => {
             collector.add(l.dupe());
         }
-        // So is a use of it repositioned where it is used.
+        // So is a use of it repositioned where it is used, or a call of it.
         (
             OpenT(tvar),
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForReposLower
-                        | ConcretizationKind::ConcretizeForReposUse,
+                        | ConcretizationKind::ConcretizeForReposUse
+                        | ConcretizationKind::ConcretizeForCall(_),
                     collector,
                     ..
                 }),
@@ -5216,10 +5805,10 @@ fn __flow_impl<'cx>(
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
         // private member access, of a property read in a conditional test or of a property write,
         // an index signature key, a conversion to a string, a React tool, a seal of a generic, a
-        // repositioning, the check type of a conditional type or the class of a construction leaves
-        // a union to the rules for unions below: an optional slot is split unless its values are
-        // repositioned, the key sets and evaluations in a union are resolved first, and the rest of
-        // the union is taken as each of these does.
+        // repositioning, the check type of a conditional type, the class of a construction or a
+        // call leaves a union to the rules for unions below: an optional slot is split unless its
+        // values are repositioned, the key sets and evaluations in a union are resolved first, and
+        // the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -5240,6 +5829,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForConstructor(_)
                     | ConcretizationKind::ConcretizeForTestProp(_)
                     | ConcretizationKind::ConcretizeForSetProp(_)
+                    | ConcretizationKind::ConcretizeForCall(_)
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -5347,7 +5937,6 @@ fn __flow_impl<'cx>(
                     ..
                 }),
             )
-            | CallT(..)
             | LookupT(..)
             | GetPropT(..)
             | MethodT(
@@ -5474,7 +6063,6 @@ fn __flow_impl<'cx>(
                     ..
                 }),
             )
-            | CallT(..)
             | LookupT(..)
             | GetPropT(..)
             | MethodT(
@@ -6484,9 +7072,9 @@ fn __flow_impl<'cx>(
             )?);
         }
         // An index signature key, a conversion to a string, a React tool, the object of an element
-        // access, of a private member access or of a property write and the class of a construction
-        // take the members of a union of literals of one kind alike, so that a failure is reported
-        // once for the union, and go through the members of any other union.
+        // access, of a private member access or of a property write, the class of a construction
+        // and a callee take the members of a union of literals of one kind alike, so that a failure
+        // is reported once for the union, and go through the members of any other union.
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -6512,7 +7100,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForConstructor(_)
-                        | ConcretizationKind::ConcretizeForSetProp(_),
+                        | ConcretizationKind::ConcretizeForSetProp(_)
+                        | ConcretizationKind::ConcretizeForCall(_),
                     collector,
                     ..
                 }),
@@ -6534,7 +7123,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForConstructor(_)
-                        | ConcretizationKind::ConcretizeForSetProp(_),
+                        | ConcretizationKind::ConcretizeForSetProp(_)
+                        | ConcretizationKind::ConcretizeForCall(_),
                     ..
                 }),
             ),
@@ -6874,16 +7464,19 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
+        // A call goes through the members of an intersection one at a time, from where the
+        // intersection was reached.
         (
             IntersectionT(_, _),
-            CallT(
-                deref!(CallTData {
-                    call_action: deref!(CallAction::ConcretizeCallee(tout)),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForCall(_),
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            tout.add(l.dupe());
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // These kinds keep an intersection whole, and their callers go through its members.
         (
@@ -7044,12 +7637,6 @@ fn __flow_impl<'cx>(
             match flow_js_utils::combine_construct_ts(accepting) {
                 Some(t) if !all_accept => rec_flow(cx, env, trace, (&t, u))?,
                 _ => {
-                    callee_recorder::add_callee_use(
-                        env,
-                        callee_recorder::Kind::SigHelp,
-                        l.dupe(),
-                        u,
-                    );
                     speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
                 }
             }
@@ -7113,7 +7700,6 @@ fn __flow_impl<'cx>(
             if flow_js_utils::is_inheritable(&concretize, cx, &specialized)? {
                 continue_(cx, env, trace, &specialized, upper)?;
             } else {
-                callee_recorder::add_callee_use(env, callee_recorder::Kind::SigHelp, l.dupe(), u);
                 speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
             }
         }
@@ -7179,15 +7765,6 @@ fn __flow_impl<'cx>(
             )?;
         }
         (IntersectionT(_, rep), _) => {
-            // We only call CalleeRecorder here for sig-help information. As far as
-            // the typed AST is concerned when dealing with intersections we record
-            // the specific branch that was selected. Therefore, we do not record
-            // intersections when they hit a CallT constraint. The only time when an
-            // intersection is allowed is when we have exhausted the branches of a
-            // speculation job (this is a Flow error) and fall back to the
-            // intersection as the type for the callee node. (This happens in
-            // Default_resolver.)
-            callee_recorder::add_callee_use(env, callee_recorder::Kind::SigHelp, l.dupe(), u);
             speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
         }
         (
@@ -7686,45 +8263,6 @@ fn __flow_impl<'cx>(
         // extends clauses and at function call sites - without explicit type
         // arguments, since typically they're easily inferred from context.
         //
-        // We are calling the static callable method of a class. We need to be careful
-        // not to apply the targs at this point, because this PolyT represents the class
-        // and not the static function that's being called. We implicitly instantiate
-        // the instance's tparams using the bounds and then forward the result original call
-        // instead of consuming the method call's type arguments.
-        //
-        // We use the bounds to explicitly instantiate so that we don't create yet another implicit
-        // instantiation here that would be un-annotatable.
-        #[rustfmt::skip]
-        (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
-                tparams_loc,
-                tparams: ids,
-                t_out: t @ deref!(DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))),
-                ..
-            })))),
-            CallT(deref!(CallTData {
-                use_op,
-                reason: reason_op,
-                ..
-            })),
-        ) => {
-            let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
-            let targs = ids.iter().map(|tparam| (tparam.bound.dupe(), None)).collect();
-            let (t_, _) = flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason_op,
-                reason_tapp,
-                TypeArgCheck::Bounds,
-                tparams_loc.dupe(),
-                &ids,
-                t.dupe(),
-                targs,
-            )?;
-            rec_flow(cx, env, trace, (&t_, u))?;
-        }
         // Reading the statics of a polymorphic class instantiates the instance's tparams with
         // their bounds too, rather than implicitly instantiating them from the operation: the
         // statics cannot reference them, so only a `this` type in a static member observes the
@@ -7769,115 +8307,18 @@ fn __flow_impl<'cx>(
             )?;
             rec_flow(cx, env, trace, (&t_, u))?;
         }
-        // We use the ConcretizeCallee action to simplify types for hint decomposition.
-        // After having instantiated polymorphic classes on static calls (case above),
-        // we can just return the remaining polymorphic types, since there is not
-        // much we can do about them here. These will be handled by the hint
-        // decomposition code that has some knowledge of the call arguments.
+        // A polymorphic callee is instantiated by the call (`call`).
         (
-            DefT(_, deref!(PolyT(deref!(_)))),
-            CallT(
-                deref!(CallTData {
-                    call_action: deref!(CallAction::ConcretizeCallee(tout)),
+            DefT(_, deref!(PolyT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForCall(_),
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            tout.add(l.dupe());
-        }
-
-        // Calls to polymorphic functions may cause non-termination, e.g. when the
-        // results of the calls feed back as subtle variations of the original
-        // arguments. This is similar to how we may have non-termination with
-        // method calls on type applications. Thus, it makes sense to replicate
-        // the specialization caching mechanism used in TypeAppT ~> MethodT to
-        // avoid non-termination in PolyT ~> CallT.
-        //
-        // As it turns out, we need a bit more work here. A call may invoke
-        // different cases of an overloaded polymorphic function on different
-        // arguments, so we use the reasons of arguments in addition to the reason
-        // of the call as keys for caching instantiations.
-        //
-        // On the other hand, even the reasons of arguments may not offer sufficient
-        // distinguishing power when the arguments have not been concretized:
-        // differently typed arguments could be incorrectly summarized by common
-        // type variables they flow to, causing spurious errors.
-        //
-        // NOTE: This is probably not the final word on non-termination with
-        // generics. We need to separate the double duty of reasons in the current
-        // implementation as error positions and as caching keys. As error
-        // positions we should be able to subject reasons to arbitrary tweaking,
-        // without fearing regressions in termination guarantees.
-        #[rustfmt::skip]
-        (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
-                tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
-            })))),
-            CallT(deref!(CallTData {
-                use_op,
-                reason: reason_op,
-                call_action: deref!(CallAction::Funcalltype(deref!(calltype))),
-                return_hint,
-            })),
-        ) => {
-            let lparts = (
-                reason_tapp.dupe(),
-                tparams_loc.dupe(),
-                Vec1::try_from_vec(ids.to_vec()).unwrap(),
-                t.dupe(),
-            );
-            let uparts = (
-                use_op.dupe(),
-                reason_op.dupe(),
-                calltype.call_targs.dupe(),
-                return_hint.clone(),
-            );
-            let l_clone = l.dupe();
-            let tparams_loc_c = tparams_loc.dupe();
-            let ids_c = ids.dupe();
-            let t_c = t.dupe();
-            let strictness_kind_c = *strictness_kind;
-            let use_op_c = use_op.dupe();
-            let reason_op_c = reason_op.dupe();
-            let calltype_c = calltype.clone();
-            let check = move || {
-                flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck::of_call(
-                    l_clone.dupe(),
-                    (
-                        tparams_loc_c.dupe(),
-                        Vec1::try_from_vec(ids_c.to_vec()).unwrap(),
-                        t_c.dupe(),
-                        strictness_kind_c,
-                    ),
-                    use_op_c.dupe(),
-                    reason_op_c.dupe(),
-                    flow_typing_implicit_instantiation_check::Call::from_funcall(
-                        calltype_c.clone(),
-                    ),
-                )
-            };
-            let (t_, targs) =
-                instantiate_poly_call_or_new_with_soln(cx, env, trace, lparts, uparts, &check)?;
-            let new_calltype = FuncallType {
-                call_targs: None,
-                call_specialized_callee: calltype.call_specialized_callee.as_ref().map(|c| {
-                    SpecializedCallee {
-                        instantiation: Some(CalleeInstantiation {
-                            poly: l.dupe(),
-                            targs: targs.into(),
-                        }),
-                        ..c.clone()
-                    }
-                }),
-                ..calltype.clone()
-            };
-            let new_u = UseT::new(CallT(Box::new(CallTData {
-                use_op: use_op.dupe(),
-                reason: reason_op.dupe(),
-                call_action: Box::new(CallAction::Funcalltype(Box::new(new_calltype))),
-                return_hint: return_hint.clone(),
-            })));
-            rec_flow(cx, env, trace, (&t_, &new_u))?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // A construction instantiates a polymorphic class itself (see `construct`).
         (
@@ -8152,243 +8593,6 @@ fn __flow_impl<'cx>(
             )?;
             rec_flow(cx, env, trace, (&statics, u))?;
         }
-        // Components can never be called
-        (
-            DefT(_, deref!(ReactAbstractComponentT(deref!(_)))),
-            CallT(
-                deref!(CallTData {
-                    use_op,
-                    reason,
-                    call_action: deref!(CallAction::Funcalltype(deref!(calltype))),
-                    ..
-                }),
-            ),
-        ) => {
-            let loc = call_callee_loc(use_op, reason.loc()).dupe();
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::ECannotCallReactComponent {
-                    component: flow_js_utils::type_reference_at_loc_for_error(l, loc),
-                },
-            )?;
-            let any_err = any_t::error(reason.dupe());
-            calltype.call_tout.add(any_err);
-        }
-
-        // ***********************************************
-        // * function types deconstruct into their parts *
-        // ***********************************************
-
-        // FunT ~> CallT
-        (
-            DefT(_, deref!(FunT(_, _))),
-            CallT(
-                deref!(CallTData {
-                    call_action: deref!(CallAction::ConcretizeCallee(tout)),
-                    ..
-                }),
-            ),
-        ) => {
-            tout.add(l.dupe());
-        }
-        (
-            DefT(reason_fundef, deref!(FunT(_, funtype))),
-            CallT(
-                deref!(CallTData {
-                    use_op,
-                    reason: reason_callsite,
-                    call_action: deref!(CallAction::Funcalltype(deref!(calltype))),
-                    return_hint: _,
-                }),
-            ),
-        ) => {
-            let return_t = match &funtype.effect_ {
-                ReactEffectType::HookDecl(_) | ReactEffectType::HookAnnot => {
-                    if cx.react_rule_enabled(
-                        flow_common::options::ReactRule::DeepReadOnlyHookReturns,
-                    ) {
-                        let ret_reason = reason_of_t(&funtype.return_t);
-                        let destructor = Destructor::ReactDRO(Box::new(ReactDro(
-                            reason_fundef.def_loc().dupe(),
-                            DroType::HookReturn,
-                        )));
-                        Type::new(EvalT {
-                            type_: funtype.return_t.dupe(),
-                            defer_use_t: TypeDestructorT::new(TypeDestructorTInner(
-                                unknown_use(),
-                                ret_reason.dupe(),
-                                Rc::new(destructor),
-                            )),
-                            id: eval::Id::generate_id(),
-                        })
-                    } else {
-                        funtype.return_t.dupe()
-                    }
-                }
-                ReactEffectType::ArbitraryEffect | ReactEffectType::AnyEffect => {
-                    funtype.return_t.dupe()
-                }
-            };
-            let (o1, _) = &funtype.this_t;
-            let t1 = &return_t;
-            let o2 = &calltype.call_this_t;
-            let call_targs = &calltype.call_targs;
-            let tins2 = &calltype.call_args_tlist;
-            let t2 = &calltype.call_tout;
-            let call_strict_arity = calltype.call_strict_arity;
-            let call_specialized_callee = &calltype.call_specialized_callee;
-            let this_use_op = if let RootUseOp::FunCall(data) = root_of_use_op(use_op) {
-                UseOp::frame(
-                    FrameUseOp::StandaloneCallThis(Box::new(StandaloneCallThisData {
-                        op: data.op.dupe(),
-                        fn_: data.fn_.clone(),
-                        receiver_loc: type_util::ref_loc_of_t(o1).dupe(),
-                        receiver: Box::new(TypeOrTypeDescT::Type(o1.dupe())),
-                    })),
-                    use_op.dupe(),
-                )
-            } else {
-                use_op.dupe()
-            };
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (o2, &UseT::new(UseT(this_use_op, o1.dupe()))),
-            )?;
-            callee_recorder::add_callee(
-                env,
-                callee_recorder::Kind::All,
-                l.dupe(),
-                call_specialized_callee.as_ref(),
-            );
-            if call_targs.is_some() {
-                flow_js_utils::add_output_with_env(
-                    cx,
-                    env,
-                    ErrorMessage::ECallTypeArity(Box::new(ECallTypeArityData {
-                        call_loc: reason_callsite.loc().dupe(),
-                        is_new: false,
-                        callee: CallTypeArityCallee::Type(flow_js_utils::type_reference_for_error(
-                            l,
-                        )),
-                        expected_arity: 0,
-                    })),
-                )?;
-            }
-            let modified_funtype = FunType {
-                return_t: return_t.dupe(),
-                inferred_return_loc: flow_typing_type::type_::InferredReturnLoc(None),
-                ..(**funtype).clone()
-            };
-            if call_strict_arity {
-                multiflow_call(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    reason_callsite,
-                    tins2,
-                    &modified_funtype,
-                )?;
-            } else {
-                FlowJs::multiflow_subtype_with_env(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    reason_callsite,
-                    tins2,
-                    &modified_funtype,
-                )?;
-            }
-            // flow return type of function to the tvar holding the return type of the
-            // call. clears the op stack because the result of the call is not the
-            // call itself.
-            let mut eval_t1 = t1.dupe();
-            let mut eval_trace = trace;
-            while let TypeInner::EvalT {
-                type_: root,
-                defer_use_t,
-                id: eval_id,
-            } = eval_t1.deref()
-            {
-                let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
-                eval_trace = DepthTrace::rec_trace(eval_trace);
-                recursion_check::check(cx, eval_trace)?;
-                eval_t1 = eval_helpers::mk_type_destructor(
-                    cx,
-                    env,
-                    eval_trace,
-                    use_op_prime.dupe(),
-                    orig_reason,
-                    root,
-                    d,
-                    eval_id.dupe(),
-                )?;
-            }
-            let repos_t1 = helpers::reposition(
-                cx,
-                env,
-                Some(trace),
-                reason_callsite.loc().dupe(),
-                None,
-                None,
-                eval_t1,
-            )?;
-            t2.add(repos_t1);
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            CallT(
-                deref!(CallTData {
-                    call_action: deref!(CallAction::ConcretizeCallee(tout)),
-                    ..
-                }),
-            ),
-        ) => {
-            tout.add(l.dupe());
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            CallT(
-                deref!(CallTData {
-                    use_op,
-                    reason: reason_op,
-                    call_action: deref!(CallAction::Funcalltype(deref!(calltype))),
-                    return_hint: _,
-                }),
-            ),
-        ) => {
-            let call_this_t = &calltype.call_this_t;
-            // An untyped receiver can't do anything with type args
-            let call_args_tlist = &calltype.call_args_tlist;
-            let call_tout = &calltype.call_tout;
-            let call_specialized_callee = &calltype.call_specialized_callee;
-            callee_recorder::add_callee(
-                env,
-                callee_recorder::Kind::All,
-                l.dupe(),
-                call_specialized_callee.as_ref(),
-            );
-            let any = flow_js_utils::untyped_any_result(l, reason_of_t(l).dupe());
-            rec_flow_t(cx, env, trace, use_op.dupe(), (call_this_t, &any))?;
-            call_args_iter(
-                |t| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (t, &UseT::new(UseT(use_op.dupe(), any.dupe()))),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-                call_args_tlist,
-            )?;
-            let any_op = flow_js_utils::untyped_any_result(l, reason_op.dupe());
-            call_tout.add(any_op);
-        }
         // The react kit runs its tool on the component from here on.
         (
             _,
@@ -8401,52 +8605,6 @@ fn __flow_impl<'cx>(
             ),
         ) => {
             collector.add(l.dupe());
-        }
-
-        // ****************************************
-        // * You can cast an object to a function *
-        // ****************************************
-        (
-            DefT(reason, def_t @ deref!(ObjT(_) | InstanceT(_))),
-            CallT(
-                deref!(CallTData {
-                    use_op,
-                    reason: reason_op,
-                    ..
-                }),
-            ),
-        ) => {
-            let prop_name = Some(Name::new(FlowSmolStr::new_inline("$call")));
-            let fun_t = match def_t.deref() {
-                ObjT(
-                    deref!(ObjType {
-                        call_t: Some(id),
-                        ..
-                    }),
-                ) => cx.find_call(*id),
-                InstanceT(inst_t) if let Some(id) = inst_t.inst.inst_call_t.as_ref() => {
-                    cx.find_call(*id)
-                }
-                _ => {
-                    let reason_prop = reason_op.dupe().replace_desc(None);
-                    let error_message =
-                        ErrorMessage::EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
-                            prop_loc: reason_prop.loc().dupe(),
-                            object: flow_js_utils::type_reference_with_reason_for_error(
-                                l,
-                                reason.dupe(),
-                            ),
-                            prop_name,
-                            use_op: use_op.dupe(),
-                            suggestion: None,
-                        }));
-                    flow_js_utils::add_output_with_env(cx, env, error_message)?;
-                    any_t::error(reason_op.dupe())
-                }
-            };
-            let repos_fun_t =
-                helpers::reposition(cx, env, Some(trace), reason.loc().dupe(), None, None, fun_t)?;
-            rec_flow(cx, env, trace, (&repos_fun_t, u))?;
         }
         (
             _,
@@ -9901,36 +10059,6 @@ fn __flow_impl<'cx>(
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
         }
-        // ************************
-        // * classes as functions *
-        // ************************
-
-        /*
-          When a class value flows to a function annotation or call site, check for
-          the presence of a call property in the former (as a static) compatible
-          with the latter.
-
-          TODO: Call properties are excluded from the subclass compatibility
-          checks, which makes it unsafe to call a Class<T> type like this.
-          For example:
-
-              declare class A { static (): string };
-              declare class B extends A { static (): number }
-              var klass: Class<A> = B;
-              var foo: string = klass(); // passes, but `foo` is a number
-
-          The same issue is also true for constructors, which are similarly
-          excluded from subclass compatibility checks, but are allowed on ClassT
-          types.
-        */
-        (DefT(reason, deref!(ClassT(instance))), CallT(..)) => {
-            let statics_use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
-            for static_ in
-                helpers::get_statics(cx, env, Some(trace), &statics_use_op, reason, instance)?
-            {
-                rec_flow(cx, env, trace, (&static_, u))?;
-            }
-        }
         // *********
         // * enums *
         // *********
@@ -11054,41 +11182,18 @@ fn __flow_impl<'cx>(
             let fun_proto = Type::new(FunProtoT(lreason.dupe()));
             rec_flow(cx, env, trace, (&fun_proto, u))?;
         }
+        // A call goes on with the rest of its callees where they were reached (`call`).
         (
-            DefT(_, deref!(MixedT(MixedFlavor::MixedFunction, _))),
-            CallT(
-                deref!(CallTData {
-                    call_action: deref!(CallAction::ConcretizeCallee(tout)),
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForCall(_),
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            tout.add(l.dupe());
-        }
-        (
-            DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
-            CallT(
-                deref!(CallTData {
-                    use_op,
-                    reason: ureason,
-                    ..
-                }),
-            ),
-        ) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                flow_js_utils::incompatible_type_error(
-                    l,
-                    IncompatibleUpperData {
-                        loc: ureason.loc().dupe(),
-                        kind: UpperKind::IncompatibleMixedCallT,
-                    },
-                    Some(use_op.dupe()),
-                ),
-            )?;
-            let any = any_t::make(AnySource::AnyError(None), lreason.dupe());
-            rec_flow(cx, env, trace, (&any, u))?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // A type with no properties to look up does not have the property either, so it is
         // looked up in the next element of try_ts_on_failure, as at the end of a prototype chain.
@@ -11230,16 +11335,12 @@ fn __flow_impl<'cx>(
                     use_op,
                 ),
             )?;
-            let resolve_callee = match u.deref() {
-                CallT(..) => Some((reason_of_t(l).dupe(), vec![l.dupe()])),
-                _ => None,
-            };
             default_resolve::default_resolve_touts(
                 cx,
                 &|cx: &mut Context<'cx>, l_inner, u_inner| {
                     rec_flow(cx, env, trace, (l_inner, u_inner))
                 },
-                resolve_callee.as_ref(),
+                None,
                 env,
                 reason_of_t(l).loc().dupe(),
                 u,

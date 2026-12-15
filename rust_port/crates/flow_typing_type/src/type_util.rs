@@ -31,7 +31,6 @@ use crate::type_::ArrayElementCompatibilityData;
 use crate::type_::AssertionFunctionConsistencyData;
 use crate::type_::AssignVarInit;
 use crate::type_::AssignVarTarget;
-use crate::type_::CallTData;
 use crate::type_::ClassExtendsCheckData;
 use crate::type_::ClassImplementsCheckData;
 use crate::type_::ClassMethodDefinitionData;
@@ -403,19 +402,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let t = t.dupe();
             call_util(op, &move |op| UseT::new(UseTInner::UseT(op, t.dupe())))
         }
-        UseTInner::CallT(data) => {
-            let reason = data.reason.dupe();
-            let call_action = data.call_action.clone();
-            let return_hint = data.return_hint.clone();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::CallT(Box::new(CallTData {
-                    use_op,
-                    reason: reason.dupe(),
-                    call_action: call_action.clone(),
-                    return_hint: return_hint.clone(),
-                })))
-            })
-        }
         UseTInner::MethodT(data) => {
             let r1 = data.reason.dupe();
             let r2 = data.prop_reason.dupe();
@@ -585,6 +571,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForGetElem(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForCall(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForCall(use_op),
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))
