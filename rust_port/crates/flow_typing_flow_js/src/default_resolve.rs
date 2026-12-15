@@ -29,6 +29,7 @@ use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
+use flow_typing_type::type_::PrivateMemberAction;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::SpecializeTData;
@@ -126,6 +127,20 @@ pub fn default_resolve_elem_action(
     }
 }
 
+/// Resolves the outputs of the private member access `action` to `any`, as
+/// `default_resolve_touts` does.
+pub fn default_resolve_private_member_action(loc: ALoc, action: &PrivateMemberAction) {
+    let any = any_t::at(AnySource::AnyError(None), loc);
+    match action {
+        PrivateMemberAction::Get(tout) => tout.add(any),
+        PrivateMemberAction::Set { tout, .. } => {
+            if let Some(tout) = tout {
+                tout.add(any);
+            }
+        }
+    }
+}
+
 /// Resolves the outputs of `u` to `any`, flowing with `flow`, which runs with `cx`.
 pub fn default_resolve_touts<C>(
     cx: &mut C,
@@ -200,13 +215,8 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(topt),
-        UseTInner::SetPrivatePropT(data) => map_opt(&data.tout),
         UseTInner::TestPropT(deref!(TestPropTData { tout, .. })) => {
             tout.add(any.dupe());
-            Ok(())
-        }
-        UseTInner::GetPrivatePropT(data) => {
-            data.tout.add(any.dupe());
             Ok(())
         }
         UseTInner::GetPropT(data) => {

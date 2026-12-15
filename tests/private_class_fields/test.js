@@ -229,3 +229,11 @@ class PrivateReadOnly {
     this.#p = 42; // error
   }
 }
+
+class IntersectionMember<T> {
+  #p: T;
+  static f(x: (IntersectionMember<number> | PrivateReadOnly) & IntersectionMember<boolean>) {
+    const p = x.#p;
+    p as boolean; // ok: the first member fails and adds nothing
+  }
+}

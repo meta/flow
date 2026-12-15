@@ -66,7 +66,6 @@ use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::FuncallType;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetPrivatePropTData;
 use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::HintEvalResult;
 use flow_typing_type::type_::HintInstantiation;
@@ -79,6 +78,8 @@ use flow_typing_type::type_::ObjRest;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::Predicate;
 use flow_typing_type::type_::PredicateInner;
+use flow_typing_type::type_::PrivateMemberAccess;
+use flow_typing_type::type_::PrivateMemberAction;
 use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::ReactEffectType;
@@ -1943,16 +1944,23 @@ fn type_of_hint_decomposition<'cx>(
                 let reason2 = reason.dupe();
                 let name2 = name.dupe();
                 let result = flow_decomposition(cx, reason.dupe(), |cx, prop_t| {
-                    let use_t =
-                        UseT::new(UseTInner::GetPrivatePropT(Box::new(GetPrivatePropTData {
-                            use_op: unknown_use(),
-                            reason: reason2.dupe(),
-                            name: name2,
-                            class_bindings: class_entries.into(),
-                            static_: false,
-                            tout: prop_t.dupe(),
-                        })));
-                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t2, &use_t))?;
+                    let access = PrivateMemberAccess {
+                        use_op: unknown_use(),
+                        reason: reason2.dupe(),
+                        name: name2,
+                        class_bindings: class_entries.into(),
+                        static_: false,
+                        action: PrivateMemberAction::Get(prop_t.dupe()),
+                    };
+                    speculation_flow::resolved_lower_unsafe(
+                        cx,
+                        env,
+                        &reason2,
+                        &t2,
+                        &|cx, env, trace, l| {
+                            FlowJs::private_member_access_with_env(cx, env, trace, l, &access)
+                        },
+                    )?;
                     Ok::<(), FlowJsException>(())
                 });
                 let env = cx.environment_mut();

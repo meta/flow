@@ -14,7 +14,6 @@ use flow_typing_debug::verbose::print_types_if_verbose;
 use flow_typing_errors::error_message::CallTypeArityCallee;
 use flow_typing_errors::error_message::ECallTypeArityData;
 use flow_typing_errors::error_message::EIncompatiblePropData;
-use flow_typing_errors::error_message::EPrivateLookupFailedData;
 use flow_typing_errors::error_message::EPropNotFoundInLookupData;
 use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::EPropNotWritableData;
@@ -3961,11 +3960,11 @@ fn __flow_impl<'cx>(
         ) => {
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
-        // Concretizing for `get_keys`, the key or the object of an element access, an index
-        // signature key, a conversion to a string, a React tool, a seal of a generic or a
-        // repositioning leaves a union to the rules for unions below: an optional slot is split
-        // unless its values are repositioned, the key sets and evaluations in a union are resolved
-        // first, and the rest of the union is taken as each of these does.
+        // Concretizing for `get_keys`, the key or the object of an element access, the object of a
+        // private member access, an index signature key, a conversion to a string, a React tool, a
+        // seal of a generic or a repositioning leaves a union to the rules for unions below: an
+        // optional slot is split unless its values are repositioned, the key sets and evaluations
+        // in a union are resolved first, and the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -3974,6 +3973,8 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForSetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                    | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForReactKit
@@ -5339,8 +5340,9 @@ fn __flow_impl<'cx>(
             )?);
         }
         // An index signature key, a conversion to a string, a React tool and the object of an
-        // element access take the members of a union of literals of one kind alike, so that a
-        // failure is reported once for the union, and go through the members of any other union.
+        // element access or of a private member access take the members of a union of literals of
+        // one kind alike, so that a failure is reported once for the union, and go through the
+        // members of any other union.
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -5359,6 +5361,19 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
         (
+            UnionT(_, rep),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
+                    collector,
+                    ..
+                }),
+            ),
+        ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
+            env.add_reached_type(collector, l.dupe(), trace);
+        }
+        (
             UnionT(_, urep),
             ConcretizeT(
                 deref!(ConcretizeTData {
@@ -5367,7 +5382,9 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForReactKit
                         | ConcretizationKind::ConcretizeForGetElem(_)
                         | ConcretizationKind::ConcretizeForSetElem(_)
-                        | ConcretizationKind::ConcretizeForCallElem,
+                        | ConcretizationKind::ConcretizeForCallElem
+                        | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
                     ..
                 }),
             ),
@@ -5661,7 +5678,9 @@ fn __flow_impl<'cx>(
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForSealGeneric
-                        | ConcretizationKind::ConcretizeForObjRest(_),
+                        | ConcretizationKind::ConcretizeForObjRest(_)
+                        | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
                     collector,
                     ..
                 }),
@@ -8036,99 +8055,6 @@ fn __flow_impl<'cx>(
                 ),
             )?;
         }
-        (DefT(reason_c, deref!(InstanceT(_))), SetPrivatePropT(deref!(spp_data)))
-            if spp_data.class_bindings.is_empty() =>
-        {
-            add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EPrivateLookupFailed(Box::new(EPrivateLookupFailedData {
-                    loc: spp_data.reason.loc().dupe(),
-                    object: flow_js_utils::type_reference_with_reason_for_error(l, reason_c.dupe()),
-                    prop_name: Name::new(spp_data.name.dupe()),
-                    use_op: spp_data.use_op.dupe(),
-                })),
-            )?;
-        }
-        (DefT(reason_c, deref!(InstanceT(inst_t))), SetPrivatePropT(deref!(spp_data)))
-            if !spp_data.class_bindings.is_empty() =>
-        {
-            let inst = &inst_t.inst;
-            let scope = &spp_data.class_bindings[0];
-            let rest_scopes = &spp_data.class_bindings[1..];
-            if scope.class_binding_id != inst.class_id {
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        l,
-                        &UseT::new(SetPrivatePropT(Box::new(SetPrivatePropTData {
-                            use_op: spp_data.use_op.dupe(),
-                            reason: spp_data.reason.dupe(),
-                            name: spp_data.name.dupe(),
-                            set_mode: spp_data.set_mode.clone(),
-                            class_bindings: rest_scopes.to_vec().into(),
-                            static_: spp_data.static_,
-                            write_ctx: spp_data.write_ctx.clone(),
-                            tin: spp_data.tin.dupe(),
-                            tout: spp_data.tout.as_ref().map(|t| t.dupe()),
-                        }))),
-                    ),
-                )?;
-            } else {
-                let map = if spp_data.static_ {
-                    inst.class_private_static_fields.dupe()
-                } else {
-                    inst.class_private_fields.dupe()
-                };
-                let name = Name::new(spp_data.name.dupe());
-                let props = cx.find_props(map);
-                match props.get(&name) {
-                    None => {
-                        add_output_with_env(
-                            cx,
-                            env,
-                            ErrorMessage::EPrivateLookupFailed(Box::new(
-                                EPrivateLookupFailedData {
-                                    loc: spp_data.reason.loc().dupe(),
-                                    object: flow_js_utils::type_reference_with_reason_for_error(
-                                        l,
-                                        reason_c.dupe(),
-                                    ),
-                                    prop_name: name,
-                                    use_op: spp_data.use_op.dupe(),
-                                },
-                            )),
-                        )?;
-                    }
-                    Some(p) => {
-                        let action = LookupAction::WriteProp(Box::new(WritePropData {
-                            use_op: spp_data.use_op.dupe(),
-                            obj_t: l.dupe(),
-                            prop_tout: spp_data.tout.as_ref().map(|t| t.dupe()),
-                            tin: spp_data.tin.dupe(),
-                            write_ctx: spp_data.write_ctx.clone(),
-                            mode: spp_data.set_mode.clone(),
-                        }));
-                        let propref = mk_named_prop(spp_data.reason.dupe(), false, name);
-                        perform_lookup_action(
-                            cx,
-                            env,
-                            trace,
-                            &propref,
-                            &property::property_type(p),
-                            Some((p, inst.strictness_kind)),
-                            PropertySource::PropertyMapProperty,
-                            l,
-                            &spp_data.reason,
-                            &action,
-                            None,
-                        )?;
-                    }
-                }
-            }
-        }
 
         // *****************************
         // * ... and their fields read *
@@ -8186,24 +8112,6 @@ fn __flow_impl<'cx>(
                 &data.reason,
                 access_strictness_kind,
             )?(cx, data.tout.dupe())?;
-        }
-        (DefT(reason_c, deref!(InstanceT(inst_t))), GetPrivatePropT(deref!(gpp_data))) => {
-            let inst = &inst_t.inst;
-            get_private_prop(
-                cx,
-                env,
-                false,
-                trace,
-                l,
-                reason_c,
-                inst,
-                &gpp_data.use_op,
-                &gpp_data.reason,
-                &gpp_data.name,
-                &gpp_data.class_bindings,
-                gpp_data.static_,
-                &gpp_data.tout,
-            )?;
         }
         // ********************************
         // * ... and their methods called *
@@ -8588,11 +8496,6 @@ fn __flow_impl<'cx>(
             }
             data.tout
                 .add(flow_js_utils::untyped_any_result(l, data.reason.dupe()));
-        }
-        (AnyT(_, _) | PlaceholderT(_), GetPrivatePropT(deref!(gpp_data))) => {
-            gpp_data
-                .tout
-                .add(flow_js_utils::untyped_any_result(l, gpp_data.reason.dupe()));
         }
         // ********************************
         // * ... and their methods called *
@@ -9355,37 +9258,12 @@ fn __flow_impl<'cx>(
         // * class statics *
         // *****************
 
-        // For Get/SetPrivatePropT or PrivateMethodT, the instance id is needed to determine whether
+        // For PrivateMethodT, the instance id is needed to determine whether
         // or not the private static field exists on that class. Since we look through the scopes for
         // the type of the field, there is no need to look at the static member of the instance.
         // Instead, we just flip the boolean flag to true, indicating that when the
-        // InstanceT ~> Set/GetPrivatePropT or PrivateMethodT constraint is processed that we should
+        // InstanceT ~> PrivateMethodT constraint is processed that we should
         // look at the private static fields instead of the private instance fields.
-        (DefT(reason, deref!(ClassT(instance))), GetPrivatePropT(deref!(gpp_data))) => {
-            let new_u = UseT::new(GetPrivatePropT(Box::new(GetPrivatePropTData {
-                use_op: gpp_data.use_op.dupe(),
-                reason: gpp_data.reason.dupe(),
-                name: gpp_data.name.dupe(),
-                class_bindings: gpp_data.class_bindings.dupe(),
-                static_: true,
-                tout: gpp_data.tout.clone(),
-            })));
-            helpers::flow_repositioned_lower(cx, env, trace, reason, instance, &new_u)?;
-        }
-        (DefT(reason, deref!(ClassT(instance))), SetPrivatePropT(deref!(spp_data))) => {
-            let new_u = UseT::new(SetPrivatePropT(Box::new(SetPrivatePropTData {
-                use_op: spp_data.use_op.dupe(),
-                reason: spp_data.reason.dupe(),
-                name: spp_data.name.dupe(),
-                set_mode: spp_data.set_mode.clone(),
-                class_bindings: spp_data.class_bindings.dupe(),
-                static_: true,
-                write_ctx: spp_data.write_ctx.clone(),
-                tin: spp_data.tin.dupe(),
-                tout: spp_data.tout.clone(),
-            })));
-            helpers::flow_repositioned_lower(cx, env, trace, reason, instance, &new_u)?;
-        }
         (DefT(reason, deref!(ClassT(instance))), PrivateMethodT(deref!(pm_data))) => {
             let new_u = UseT::new(PrivateMethodT(Box::new(PrivateMethodTData {
                 use_op: pm_data.use_op.dupe(),
@@ -10936,7 +10814,9 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForObjRest(_),
+                    kind: ConcretizationKind::ConcretizeForObjRest(_)
+                        | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
                     collector,
                     ..
                 }),

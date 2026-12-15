@@ -12733,19 +12733,19 @@ fn assign_member<'a>(
                             &o,
                             &lhs_reason,
                             &lhs_expression,
-                            ChainUpper::Use(UseT::new(UseTInner::SetPrivatePropT(Box::new(
-                                SetPrivatePropTData {
-                                    use_op,
-                                    reason: reason.dupe(),
-                                    name: name.dupe(),
+                            ChainUpper::PrivateMember(PrivateMemberAccess {
+                                use_op,
+                                reason: reason.dupe(),
+                                name: name.dupe(),
+                                class_bindings: class_entries.clone().into(),
+                                static_: false,
+                                action: PrivateMemberAction::Set {
                                     set_mode: mode,
-                                    class_bindings: class_entries.clone().into(),
-                                    static_: false,
                                     write_ctx: wr_ctx,
                                     tin: t.dupe(),
                                     tout: Some(prop_t.dupe()),
                                 },
-                            )))),
+                            }),
                         )?;
                         Ok(())
                     },

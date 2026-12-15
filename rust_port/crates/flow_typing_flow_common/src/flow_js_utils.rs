@@ -2155,7 +2155,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleGetPropT(reason.loc().dupe(), None)
             }
         },
-        UseTInner::GetPrivatePropT(..) => UpperKind::IncompatibleGetPrivatePropT,
         UseTInner::SetPropT(_, _, propref, _, _, _, _) => match propref.as_ref() {
             PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
                 UpperKind::IncompatibleSetPropT(reason.loc().dupe(), name_of_propref(propref))
@@ -2164,7 +2163,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleSetPropT(reason.loc().dupe(), None)
             }
         },
-        UseTInner::SetPrivatePropT(..) => UpperKind::IncompatibleSetPrivatePropT,
         UseTInner::MethodT(deref!(MethodTData { propref, .. })) => match propref.as_ref() {
             PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
                 UpperKind::IncompatibleMethodT(reason.loc().dupe(), name_of_propref(propref))
@@ -2201,9 +2199,7 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::MethodT(data) => data.reason.loc().dupe(),
         UseTInner::PrivateMethodT(data) => data.reason.loc().dupe(),
         UseTInner::SetPropT(_, reason, ..) => reason.loc().dupe(),
-        UseTInner::SetPrivatePropT(data) => data.reason.loc().dupe(),
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
-        UseTInner::GetPrivatePropT(data) => data.reason.loc().dupe(),
         UseTInner::TestPropT(data) => data.reason.loc().dupe(),
         UseTInner::ReposUseT(data) => data.reason.loc().dupe(),
         UseTInner::ConstructorT(data) => data.reason.loc().dupe(),

@@ -53,7 +53,6 @@ use crate::type_::FunMissingArgData;
 use crate::type_::FunParamData;
 use crate::type_::FunReturnData;
 use crate::type_::GenericTData;
-use crate::type_::GetPrivatePropTData;
 use crate::type_::GetPropTData;
 use crate::type_::ImplicitTypeParamLoc;
 use crate::type_::IndexedTypeAccessData;
@@ -76,7 +75,6 @@ use crate::type_::ReactCreateElementCallData;
 use crate::type_::RecordCreateData;
 use crate::type_::ReposUseTData;
 use crate::type_::RootUseOp;
-use crate::type_::SetPrivatePropTData;
 use crate::type_::SetPropertyData;
 use crate::type_::SpecializeTData;
 use crate::type_::StandaloneCallThisData;
@@ -499,29 +497,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 ))
             })
         }
-        UseTInner::SetPrivatePropT(data) => {
-            let r = data.reason.dupe();
-            let s = data.name.clone();
-            let m = data.set_mode.clone();
-            let c = data.class_bindings.clone();
-            let b = data.static_;
-            let x = data.write_ctx.clone();
-            let t = data.tin.clone();
-            let tp = data.tout.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::SetPrivatePropT(Box::new(SetPrivatePropTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    name: s.clone(),
-                    set_mode: m.clone(),
-                    class_bindings: c.clone(),
-                    static_: b,
-                    write_ctx: x.clone(),
-                    tin: t.clone(),
-                    tout: tp.clone(),
-                })))
-            })
-        }
         UseTInner::GetPropT(data) => {
             let reason = data.reason.dupe();
             let id = data.id.clone();
@@ -557,23 +532,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                     propref: propref.clone(),
                     tout: tout.clone(),
                     hint: hint.clone(),
-                })))
-            })
-        }
-        UseTInner::GetPrivatePropT(data) => {
-            let r = data.reason.dupe();
-            let s = data.name.clone();
-            let c = data.class_bindings.clone();
-            let b = data.static_;
-            let t = data.tout.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::GetPrivatePropT(Box::new(GetPrivatePropTData {
-                    use_op: op,
-                    reason: r.dupe(),
-                    name: s.clone(),
-                    class_bindings: c.clone(),
-                    static_: b,
-                    tout: t.clone(),
                 })))
             })
         }
@@ -757,6 +715,36 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForSetElem(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForGetPrivateProp(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForGetPrivateProp(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForSetPrivateProp(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForSetPrivateProp(use_op),
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

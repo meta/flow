@@ -2432,17 +2432,30 @@ impl<CX: ContextFamily> std::fmt::Debug for PrivateMethodTData<CX> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct SetPrivatePropTData {
+/// An access to the private member `#name` of a class, from inside the class bodies with
+/// `class_bindings`, innermost first. A static member is accessed through its class, with
+/// `static_`.
+#[derive(Clone)]
+pub struct PrivateMemberAccess {
     pub use_op: UseOp,
     pub reason: Reason,
     pub name: FlowSmolStr,
-    pub set_mode: SetMode,
     pub class_bindings: Rc<[ClassBinding]>,
     pub static_: bool,
-    pub write_ctx: WriteCtx,
-    pub tin: Type,
-    pub tout: Option<type_collector::TypeCollector>,
+    pub action: PrivateMemberAction,
+}
+
+/// What an access to a private member does with it: a read `o.#x`, into `tout`, or a write
+/// `o.#x = tin`, which adds the type of the member to `tout`.
+#[derive(Clone)]
+pub enum PrivateMemberAction {
+    Get(type_collector::TypeCollector),
+    Set {
+        set_mode: SetMode,
+        write_ctx: WriteCtx,
+        tin: Type,
+        tout: Option<type_collector::TypeCollector>,
+    },
 }
 
 pub struct GetPropTData<CX: ContextFamily = ()> {
@@ -2532,16 +2545,6 @@ impl<CX: ContextFamily> std::fmt::Debug for GetPropTData<CX> {
             .field("hint", &self.hint)
             .finish()
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct GetPrivatePropTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub name: FlowSmolStr,
-    pub class_bindings: Rc<[ClassBinding]>,
-    pub static_: bool,
-    pub tout: type_collector::TypeCollector,
 }
 
 pub struct ConstructorTData<CX: ContextFamily = ()> {
@@ -3321,9 +3324,7 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         Type,
         Option<type_collector::TypeCollector>,
     ),
-    SetPrivatePropT(Box<SetPrivatePropTData>),
     GetPropT(Box<GetPropTData<CX>>),
-    GetPrivatePropT(Box<GetPrivatePropTData>),
     TestPropT(Box<TestPropTData<CX>>),
 
     // Repositioning
@@ -3373,9 +3374,7 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 f.clone(),
                 g.clone(),
             ),
-            UseTInner::SetPrivatePropT(a) => UseTInner::SetPrivatePropT(a.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
-            UseTInner::GetPrivatePropT(a) => UseTInner::GetPrivatePropT(a.clone()),
             UseTInner::TestPropT(a) => UseTInner::TestPropT(a.clone()),
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::ConstructorT(a) => UseTInner::ConstructorT(a.clone()),
@@ -3404,9 +3403,7 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                 UseTInner::SetPropT(a1, b1, c1, d1, e1, f1, g1),
                 UseTInner::SetPropT(a2, b2, c2, d2, e2, f2, g2),
             ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2 && f1 == f2 && g1 == g2,
-            (UseTInner::SetPrivatePropT(a1), UseTInner::SetPrivatePropT(a2)) => a1 == a2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
-            (UseTInner::GetPrivatePropT(a1), UseTInner::GetPrivatePropT(a2)) => a1 == a2,
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1 == a2,
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1 == a2,
@@ -3448,9 +3445,7 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 f.hash(state);
                 g.hash(state);
             }
-            UseTInner::SetPrivatePropT(a) => a.hash(state),
             UseTInner::GetPropT(a) => a.hash(state),
-            UseTInner::GetPrivatePropT(a) => a.hash(state),
             UseTInner::TestPropT(a) => a.hash(state),
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::ConstructorT(a) => a.hash(state),
@@ -3490,9 +3485,7 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::MethodT(..) => 4,
                 UseTInner::PrivateMethodT(..) => 5,
                 UseTInner::SetPropT(..) => 6,
-                UseTInner::SetPrivatePropT(..) => 7,
                 UseTInner::GetPropT(..) => 9,
-                UseTInner::GetPrivatePropT(..) => 10,
                 UseTInner::TestPropT(..) => 11,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
@@ -3526,9 +3519,7 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| e1.cmp(e2))
                 .then_with(|| f1.cmp(f2))
                 .then_with(|| g1.cmp(g2)),
-            (UseTInner::SetPrivatePropT(a1), UseTInner::SetPrivatePropT(a2)) => a1.cmp(a2),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
-            (UseTInner::GetPrivatePropT(a1), UseTInner::GetPrivatePropT(a2)) => a1.cmp(a2),
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1.cmp(a2),
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1.cmp(a2),
@@ -3572,9 +3563,7 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(ff)
                 .field(g)
                 .finish(),
-            UseTInner::SetPrivatePropT(a) => f.debug_tuple("SetPrivatePropT").field(a).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
-            UseTInner::GetPrivatePropT(a) => f.debug_tuple("GetPrivatePropT").field(a).finish(),
             UseTInner::TestPropT(a) => f.debug_tuple("TestPropT").field(a).finish(),
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::ConstructorT(a) => f.debug_tuple("ConstructorT").field(a).finish(),
@@ -6828,6 +6817,14 @@ pub enum ConcretizationKind {
     ConcretizeForSetElem(UseOp),
     /// For the object of an element call. Intersections and unions of literals are kept whole.
     ConcretizeForCallElem,
+    /// For the object of a private member read, with the use of the read. Intersections and unions
+    /// of literals are kept whole. The types are recorded with where they were reached
+    /// (`FlowJsEnv::reaching_types`).
+    ConcretizeForGetPrivateProp(UseOp),
+    /// For the object of a private member write, with the use of the write. Intersections and
+    /// unions of literals are kept whole. The types are recorded with where they were reached
+    /// (`FlowJsEnv::reaching_types`).
+    ConcretizeForSetPrivateProp(UseOp),
     /// For the key an index signature adds to a key set, with whether the key set includes
     /// symbols. Intersections are kept whole, with their members concretized where they stand,
     /// and so are unions of literals of one kind, opaque types, template literals and, where
@@ -13085,12 +13082,12 @@ pub fn drop_generic(t: Type) -> Type {
 pub fn primitive_promoting_use_t<CX: ContextFamily>(use_t: &UseT<CX>) -> bool {
     match use_t.deref() {
         UseTInner::GetPropT(..)
-        | UseTInner::GetPrivatePropT(..)
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForCallElem,
+                    | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ConcretizeForGetPrivateProp(_),
                 ..
             }),
         )
@@ -13400,7 +13397,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
         UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
-        UseTInner::GetPrivatePropT(..) => "GetPrivatePropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
                 "ConcretizeT ConcretizeForLowerBounds".to_string()
@@ -13543,6 +13539,12 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForCallElem => {
                 "ConcretizeT ConcretizeForCallElem".to_string()
             }
+            ConcretizationKind::ConcretizeForGetPrivateProp(_) => {
+                "ConcretizeT ConcretizeForGetPrivateProp".to_string()
+            }
+            ConcretizationKind::ConcretizeForSetPrivateProp(_) => {
+                "ConcretizeT ConcretizeForSetPrivateProp".to_string()
+            }
             ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
                 "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
                 include_symbols
@@ -13582,7 +13584,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
         UseTInner::SetPropT(..) => "SetPropT".to_string(),
-        UseTInner::SetPrivatePropT(..) => "SetPrivatePropT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
         UseTInner::TestPropT(..) => "TestPropT".to_string(),
@@ -14099,7 +14100,7 @@ pub fn apply_opt_action<CX: ContextFamily>(
 }
 
 /// What the object of an operation that can be part of an optional chain flows into: a use, or an
-/// access to its element at `key`, which is not a use.
+/// access to its element at `key` or to one of its private members, which is not a use.
 pub enum ChainUpper<CX: ContextFamily = ()> {
     Use(UseT<CX>),
     Elem {
@@ -14109,6 +14110,7 @@ pub enum ChainUpper<CX: ContextFamily = ()> {
         key: Type,
         action: ElemAction<CX>,
     },
+    PrivateMember(PrivateMemberAccess),
 }
 
 impl<CX: ContextFamily> Clone for ChainUpper<CX> {
@@ -14128,6 +14130,7 @@ impl<CX: ContextFamily> Clone for ChainUpper<CX> {
                 key: key.clone(),
                 action: action.clone(),
             },
+            ChainUpper::PrivateMember(access) => ChainUpper::PrivateMember(access.clone()),
         }
     }
 }
@@ -14193,15 +14196,15 @@ pub fn apply_opt_use<CX: ContextFamily>(
             tout: t_out,
             hint,
         }))),
-        OptUseT::OptGetPrivatePropT(u, r, s, cbs, b) => {
-            UseT::new(UseTInner::GetPrivatePropT(Box::new(GetPrivatePropTData {
-                use_op: u,
-                reason: r,
-                name: s,
-                class_bindings: cbs,
-                static_: b,
-                tout: t_out,
-            })))
+        OptUseT::OptGetPrivatePropT(use_op, reason, name, class_bindings, static_) => {
+            return ChainUpper::PrivateMember(PrivateMemberAccess {
+                use_op,
+                reason,
+                name,
+                class_bindings,
+                static_,
+                action: PrivateMemberAction::Get(t_out),
+            });
         }
         OptUseT::OptTestPropT(use_op, reason, id, propref, hint) => {
             UseT::new(UseTInner::TestPropT(Box::new(TestPropTData {

@@ -1377,10 +1377,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::GetPrivatePropT(data) => {
-            let extra = format!("({})", data.name);
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
         UseTInner::LookupT(
             deref!(LookupTData {
@@ -1445,10 +1441,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 propref(tvars, prop),
                 kid(tvars, ptype)
             );
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::SetPrivatePropT(data) => {
-            let extra = format!("({}), {}", data.name, kid(tvars, &data.tin));
             p(cx, use_t, true, &extra)
         }
         UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => {

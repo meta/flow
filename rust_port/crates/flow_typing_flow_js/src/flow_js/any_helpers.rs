@@ -29,8 +29,7 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
             | TypeInner::IntersectionT(..) => false,
             _ => true,
         },
-        UseTInner::SetPrivatePropT(..)
-        | UseTInner::ConcretizeT(
+        UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForSuperCheck(_),
                 ..
@@ -40,7 +39,6 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         UseTInner::CallT(..)
         | UseTInner::ConstructorT(..)
         | UseTInner::ConditionalT(..)
-        | UseTInner::GetPrivatePropT(..)
         | UseTInner::GetPropT(..)
         | UseTInner::ConcretizeT(..)
         | UseTInner::LookupT(..)

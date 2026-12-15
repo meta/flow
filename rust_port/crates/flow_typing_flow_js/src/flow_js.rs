@@ -96,7 +96,6 @@ use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::FuncallType;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::GetPrivatePropTData;
 use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstTypeInner;
@@ -124,6 +123,8 @@ use flow_typing_type::type_::OptionalIndexedAccessIndex;
 use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PredicateConcretetizerVariant;
+use flow_typing_type::type_::PrivateMemberAccess;
+use flow_typing_type::type_::PrivateMemberAction;
 use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::Property;
@@ -140,7 +141,6 @@ use flow_typing_type::type_::ResolvedParam;
 use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SetMode;
-use flow_typing_type::type_::SetPrivatePropTData;
 use flow_typing_type::type_::SpreadResolve;
 use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::ThisTypeAppKind;
@@ -943,7 +943,7 @@ impl FlowJs {
         dispatch::elem_access(cx, env, trace, use_op, reason, key_loc, key, obj, action)
     }
 
-    /// Flows `l` into the use of `upper`, or accesses its element.
+    /// Flows `l` into the use of `upper`, or accesses its element or one of its private members.
     pub(crate) fn flow_chain_upper_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -961,7 +961,20 @@ impl FlowJs {
             } => {
                 dispatch::elem_access(cx, env, None, use_op, reason, Some(key_loc), key, l, action)
             }
+            ChainUpper::PrivateMember(access) => {
+                get_prop_helpers::private_member_access(cx, env, None, l, access)
+            }
         }
+    }
+
+    pub fn private_member_access_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        obj: &Type,
+        access: &PrivateMemberAccess,
+    ) -> Result<(), FlowJsException> {
+        get_prop_helpers::private_member_access(cx, env, trace, obj, access)
     }
 
     pub fn obj_rest_with_env<'cx>(

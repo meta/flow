@@ -1633,7 +1633,6 @@ pub(super) fn handle_placeholder<'cx>(
             | UseTInner::LookupT(..)
             | UseTInner::SetPropT(..)
             | UseTInner::GetPropT(..)
-            | UseTInner::GetPrivatePropT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
@@ -1658,6 +1657,7 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForSetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                     | ConcretizationKind::ConcretizeForObjRest(_),
                 ..
             }))
