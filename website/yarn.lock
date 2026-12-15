@@ -7341,17 +7341,17 @@ flat@^5.0.2:
   resolved "https://registry.yarnpkg.com/flat/-/flat-5.0.2.tgz#8ca6fe332069ffa9d324c327198c598259ceb241"
   integrity sha512-b6suED+5/3rTpUBdG1gupIl8MPFCAMA0QXwmljLhvCUKcUvdE4gWky9zpuGCcXHOsz4J9wPGNWq6OKpmIzz3hQ==
 
-flow-estree@0.340.0:
-  version "0.340.0"
-  resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.340.0.tgz#e86e368f5f33f4f5cc8871a18d3f79122569ebc2"
-  integrity sha512-LpYdzPWHsfDAc5nNmVrUPLo8UedFkJqogIxNyVO19tG7qBhvNwjs+Oo4TfWB+2Qa4arFevu3vdbxR5tfWps53g==
+flow-estree@0.347.0:
+  version "0.347.0"
+  resolved "https://registry.yarnpkg.com/flow-estree/-/flow-estree-0.347.0.tgz#5ea3e66d7d63e090df8d9f9fe478cc08e8d06632"
+  integrity sha512-SmFkUDQlu6hCpmlsbPMOGQbHjMIuomHA76sAGR4kuLUemmfwRyNX5G3z4TBnFPbUMETuA9lykXzCSYxh5K9kvw==
 
-flow-parser@0.340.0:
-  version "0.340.0"
-  resolved "https://registry.yarnpkg.com/flow-parser/-/flow-parser-0.340.0.tgz#7e1790634772a462612cc3d3347e2979ca4261af"
-  integrity sha512-zB1DgZcBVes/hHj/upWKLhukHAIkj+6g2o0yVnxCxS1Wyi/YLX513w8XpFLJ7/LUrbSE7CIHJAEZ94smHujt9Q==
+flow-parser@0.347.0:
+  version "0.347.0"
+  resolved "https://registry.yarnpkg.com/flow-parser/-/flow-parser-0.347.0.tgz#918aee4d82cde4a921be8dccaabd6a163acabb05"
+  integrity sha512-ZXWyrUH+6ystlfk8W3huFc7rpkQnXBPAdq2naODqjZ1N3JhS7oPdtG0382QysxI+/++7iRfFGJi0IhZgVLUbGg==
   dependencies:
-    flow-estree "0.340.0"
+    flow-estree "0.347.0"
 
 flow-typed@^3.7.0:
   version "3.8.0"
