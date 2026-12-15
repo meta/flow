@@ -105,7 +105,6 @@ pub mod flow_constraint {
                 | UseTInner::SpecializeT(..)
                 | UseTInner::ConcretizeTypeAppsT { .. }
                 | UseTInner::ConditionalT(..)
-                | UseTInner::ReposLowerT { .. }
                 | UseTInner::ObjKitT { .. },
             ) => CacheLookup::Uncached,
             _ => {

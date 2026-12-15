@@ -7803,43 +7803,33 @@ pub fn rec_sub_t<'cx>(
                             } else {
                                 LookupKind::Strict(l.dupe())
                             };
-                            FlowJs::rec_flow_with_env(
+                            FlowJs::flow_repositioned_lower_with_env(
                                 cx, env,
                                 trace,
+                                lreason,
                                 super_,
-                                &UseT::new(ReposLowerT {
-                                    reason: lreason.dupe(),
-                                    use_desc: false,
-                                    use_t: Box::new(UseT::new(LookupT(Box::new(
-                                        LookupTData {
-                                            reason: ureason.dupe(),
-                                            lookup_kind: Box::new(lookup_kind),
-                                            indexer_fallback: None,
-                                            try_ts_on_failure: vec![].into(),
-                                            propref: Box::new(propref.clone()),
-                                            lookup_action: Box::new(
-                                                LookupAction::LookupPropsForSubtyping(Box::new(
-                                                    LookupPropsForSubtypingData {
-                                                        use_op: use_op.dupe(),
-                                                        props: Rc::from([(
-                                                            propref.clone(),
-                                                            up.dupe(),
-                                                        )]),
-                                                        strictness_kind,
-                                                        lower: l.dupe(),
-                                                        upper: u.dupe(),
-                                                    },
-                                                )),
-                                            ),
-                                            method_accessible: false,
-                                            ids: Some(
-                                                [lown.dupe(), lproto.dupe()].into_iter().collect(),
-                                            ),
-                                            chain: [ChainLink::of_instance(inst)].into_iter().collect(),
-                                            ignore_dicts: false,
-                                        },
-                                    )))),
-                                }),
+                                &UseT::new(LookupT(Box::new(LookupTData {
+                                    reason: ureason.dupe(),
+                                    lookup_kind: Box::new(lookup_kind),
+                                    indexer_fallback: None,
+                                    try_ts_on_failure: vec![].into(),
+                                    propref: Box::new(propref.clone()),
+                                    lookup_action: Box::new(
+                                        LookupAction::LookupPropsForSubtyping(Box::new(
+                                            LookupPropsForSubtypingData {
+                                                use_op: use_op.dupe(),
+                                                props: Rc::from([(propref.clone(), up.dupe())]),
+                                                strictness_kind,
+                                                lower: l.dupe(),
+                                                upper: u.dupe(),
+                                            },
+                                        )),
+                                    ),
+                                    method_accessible: false,
+                                    ids: Some([lown.dupe(), lproto.dupe()].into_iter().collect()),
+                                    chain: [ChainLink::of_instance(inst)].into_iter().collect(),
+                                    ignore_dicts: false,
+                                }))),
                             )?;
                         }
                     }
@@ -7848,34 +7838,31 @@ pub fn rec_sub_t<'cx>(
             };
             if let Some((first_propref, _)) = missing_props.first() {
                 let propref = first_propref.clone();
-                FlowJs::rec_flow_with_env(
+                FlowJs::flow_repositioned_lower_with_env(
                     cx, env,
                     trace,
+                    lreason,
                     super_,
-                    &UseT::new(ReposLowerT {
-                        reason: lreason.dupe(),
-                        use_desc: false,
-                        use_t: Box::new(UseT::new(LookupT(Box::new(LookupTData {
-                            reason: ureason.dupe(),
-                            lookup_kind: Box::new(LookupKind::Strict(l.dupe())),
-                            indexer_fallback: None,
-                            try_ts_on_failure: vec![].into(),
-                            propref: Box::new(propref),
-                            lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(
-                                Box::new(LookupPropsForSubtypingData {
-                                    use_op: use_op.dupe(),
-                                    props: missing_props.into(),
-                                    strictness_kind,
-                                    lower: l.dupe(),
-                                    upper: u.dupe(),
-                                }),
-                            )),
-                            method_accessible: false,
-                            ids: Some([lown.dupe(), lproto.dupe()].into_iter().collect()),
-                            chain: [ChainLink::of_instance(inst)].into_iter().collect(),
-                            ignore_dicts: false,
-                        })))),
-                    }),
+                    &UseT::new(LookupT(Box::new(LookupTData {
+                        reason: ureason.dupe(),
+                        lookup_kind: Box::new(LookupKind::Strict(l.dupe())),
+                        indexer_fallback: None,
+                        try_ts_on_failure: vec![].into(),
+                        propref: Box::new(propref),
+                        lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(
+                            Box::new(LookupPropsForSubtypingData {
+                                use_op: use_op.dupe(),
+                                props: missing_props.into(),
+                                strictness_kind,
+                                lower: l.dupe(),
+                                upper: u.dupe(),
+                            }),
+                        )),
+                        method_accessible: false,
+                        ids: Some([lown.dupe(), lproto.dupe()].into_iter().collect()),
+                        chain: [ChainLink::of_instance(inst)].into_iter().collect(),
+                        ignore_dicts: false,
+                    }))),
                 )?;
             }
             add_output_prop_polarity_mismatch(
@@ -8805,15 +8792,12 @@ pub fn rec_sub_t<'cx>(
             AnyT(_, _)
             | PlaceholderT(_),
         ) => {
-            FlowJs::rec_flow_with_env(
+            FlowJs::flow_repositioned_lower_with_env(
                 cx, env,
                 trace,
+                reason,
                 static_,
-                &UseT::new(ReposLowerT {
-                    reason: reason.dupe(),
-                    use_desc: false,
-                    use_t: Box::new(UseT::new(UseT(use_op, u.dupe()))),
-                }),
+                &UseT::new(UseT(use_op, u.dupe())),
             )
         }
 

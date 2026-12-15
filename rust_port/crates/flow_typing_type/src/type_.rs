@@ -3327,11 +3327,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     TestPropT(Box<TestPropTData<CX>>),
 
     // Repositioning
-    ReposLowerT {
-        reason: Reason,
-        use_desc: bool,
-        use_t: Box<UseT<CX>>,
-    },
     ReposUseT(Box<ReposUseTData>),
 
     // Operations on runtime types
@@ -3382,15 +3377,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::GetPrivatePropT(a) => UseTInner::GetPrivatePropT(a.clone()),
             UseTInner::TestPropT(a) => UseTInner::TestPropT(a.clone()),
-            UseTInner::ReposLowerT {
-                reason,
-                use_desc,
-                use_t,
-            } => UseTInner::ReposLowerT {
-                reason: reason.clone(),
-                use_desc: *use_desc,
-                use_t: use_t.clone(),
-            },
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::ConstructorT(a) => UseTInner::ConstructorT(a.clone()),
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
@@ -3422,18 +3408,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::GetPrivatePropT(a1), UseTInner::GetPrivatePropT(a2)) => a1 == a2,
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1 == a2,
-            (
-                UseTInner::ReposLowerT {
-                    reason: a1,
-                    use_desc: b1,
-                    use_t: c1,
-                },
-                UseTInner::ReposLowerT {
-                    reason: a2,
-                    use_desc: b2,
-                    use_t: c2,
-                },
-            ) => a1 == a2 && b1 == b2 && c1 == c2,
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1 == a2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
@@ -3478,15 +3452,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::GetPrivatePropT(a) => a.hash(state),
             UseTInner::TestPropT(a) => a.hash(state),
-            UseTInner::ReposLowerT {
-                reason,
-                use_desc,
-                use_t,
-            } => {
-                reason.hash(state);
-                use_desc.hash(state);
-                use_t.hash(state);
-            }
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::ConstructorT(a) => a.hash(state),
             UseTInner::SpecializeT(a) => a.hash(state),
@@ -3529,7 +3494,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::GetPrivatePropT(..) => 10,
                 UseTInner::TestPropT(..) => 11,
-                UseTInner::ReposLowerT { .. } => 18,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::ConstructorT(..) => 20,
                 UseTInner::SpecializeT(..) => 25,
@@ -3566,18 +3530,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::GetPrivatePropT(a1), UseTInner::GetPrivatePropT(a2)) => a1.cmp(a2),
             (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1.cmp(a2),
-            (
-                UseTInner::ReposLowerT {
-                    reason: a1,
-                    use_desc: b1,
-                    use_t: c1,
-                },
-                UseTInner::ReposLowerT {
-                    reason: a2,
-                    use_desc: b2,
-                    use_t: c2,
-                },
-            ) => a1.cmp(a2).then_with(|| b1.cmp(b2)).then_with(|| c1.cmp(c2)),
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::ConstructorT(a1), UseTInner::ConstructorT(a2)) => a1.cmp(a2),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
@@ -3624,16 +3576,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::GetPrivatePropT(a) => f.debug_tuple("GetPrivatePropT").field(a).finish(),
             UseTInner::TestPropT(a) => f.debug_tuple("TestPropT").field(a).finish(),
-            UseTInner::ReposLowerT {
-                reason,
-                use_desc,
-                use_t,
-            } => f
-                .debug_struct("ReposLowerT")
-                .field("reason", reason)
-                .field("use_desc", use_desc)
-                .field("use_t", use_t)
-                .finish(),
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::ConstructorT(a) => f.debug_tuple("ConstructorT").field(a).finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
@@ -6953,6 +6895,11 @@ pub enum ConcretizationKind {
     /// unions, intersections, opaque types and polymorphic types whole, and `empty`. The types are
     /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForSealGeneric,
+    /// For a type repositioned to where it is used before a use flows into it
+    /// (`repositioned_lower`): keeps unions, intersections, type applications, opaque types,
+    /// polymorphic types, singletons and this-abstracted classes whole. The types are recorded with
+    /// where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForReposLower,
     ConcretizeAll,
 }
 
@@ -13556,6 +13503,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForSealGeneric => {
                 "ConcretizeT ConcretizeForSealGeneric".to_string()
             }
+            ConcretizationKind::ConcretizeForReposLower => {
+                "ConcretizeT ConcretizeForReposLower".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13630,7 +13580,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
-        UseTInner::ReposLowerT { .. } => "ReposLowerT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
         UseTInner::SetPropT(..) => "SetPropT".to_string(),
         UseTInner::SetPrivatePropT(..) => "SetPrivatePropT".to_string(),

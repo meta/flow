@@ -577,28 +577,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::ReposLowerT {
-            reason,
-            use_desc,
-            use_t: inner_use_t,
-        } => {
-            let reason = reason.dupe();
-            let use_desc = *use_desc;
-
-            util_use_op_of_use_t(
-                &|_| nope(u),
-                &|_, inner_op, inner_make| {
-                    util(u, inner_op, &|new_op| {
-                        UseT::new(UseTInner::ReposLowerT {
-                            reason: reason.dupe(),
-                            use_desc,
-                            use_t: Box::new(inner_make(new_op)),
-                        })
-                    })
-                },
-                inner_use_t.as_ref(),
-            )
-        }
         UseTInner::ReposUseT(data) => {
             let r = data.reason.dupe();
             let d = data.use_desc;

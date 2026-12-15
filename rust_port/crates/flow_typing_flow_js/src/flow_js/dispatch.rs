@@ -3570,6 +3570,7 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForValueToTypeReference
                 | ConcretizationKind::ConcretizeForTypeDestructor
+                | ConcretizationKind::ConcretizeForReposLower
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -3620,6 +3621,19 @@ fn __flow_impl<'cx>(
             ),
         ) if tvar.implicit_type_param().is_some() => {
             collector.add(l.dupe());
+        }
+        // So is a use of it repositioned where it is used.
+        (
+            OpenT(tvar),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
+        ) if tvar.implicit_type_param().is_some() => {
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (OpenT(tvar), _) => {
             let tvar_id = tvar.id() as i32;
@@ -3948,11 +3962,10 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
         // Concretizing for `get_keys`, the key or the object of an element access, an index
-        // signature key, a conversion to a string, a React tool or a seal of a generic leaves a union to the rules for unions
-        // below:
-        // an optional slot is split, the key sets and evaluations in a union are resolved
-        // first,
-        // and the rest of the union is taken as each of these does.
+        // signature key, a conversion to a string, a React tool, a seal of a generic or a
+        // repositioning leaves a union to the rules for unions below: an optional slot is split
+        // unless its values are repositioned, the key sets and evaluations in a union are resolved
+        // first, and the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -3965,6 +3978,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForSealGeneric
+                    | ConcretizationKind::ConcretizeForReposLower
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -4419,7 +4433,14 @@ fn __flow_impl<'cx>(
         // that does not distribute over them.
         (UnionT(_, rep), _)
             if type_util::optional_slot_type(l).is_some()
-                && !matches!(u.deref(), ReposLowerT { .. } | ObjKitT(..))
+                && !matches!(
+                    u.deref(),
+                    ObjKitT(..)
+                        | ConcretizeT(deref!(ConcretizeTData {
+                            kind: ConcretizationKind::ConcretizeForReposLower,
+                            ..
+                        }))
+                )
                 && match u.deref() {
                     ConditionalT(
                         deref!(ConditionalTData {
@@ -4530,14 +4551,15 @@ fn __flow_impl<'cx>(
         }
         (
             TypeAppT(..),
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: inner_u,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            rec_flow(cx, env, trace, (&repos, inner_u))?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (
             TypeAppT(
@@ -4890,14 +4912,15 @@ fn __flow_impl<'cx>(
         // have the "most recent" location when we do look at the opaque type
         (
             NominalT { .. },
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: inner_u,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            rec_flow(cx, env, trace, (&repos, inner_u))?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
 
         // An opaque indexer key is converted to a string, like every key that is not a
@@ -5245,14 +5268,15 @@ fn __flow_impl<'cx>(
         // Instead, reposition the entire union type.
         (
             UnionT(_, _),
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: u_inner,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos_l = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            rec_flow(cx, env, trace, (&repos_l, u_inner))?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (
             UnionT(..),
@@ -5555,19 +5579,20 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // This duplicates the `ReposLowerT` arm near the end of this match but
+        // This duplicates the repositioning arm near the end of this match but
         // has to appear here to preempt the `IntersectionT` arm in between so
         // that we reposition the entire intersection.
         (
             IntersectionT(_, _),
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: u_inner,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos_l = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            rec_flow(cx, env, trace, (&repos_l, u_inner))?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // A homomorphic mapped type maps each member of an intersection with an array or tuple
         // member on its own and intersects the results, as TypeScript maps an intersection of
@@ -6152,14 +6177,15 @@ fn __flow_impl<'cx>(
         // it would be in practice.
         (
             DefT(_, deref!(SingletonStrT { .. } | SingletonNumT { .. } | SingletonBoolT { .. })),
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: u_inner,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos_l = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            rec_flow(cx, env, trace, (&repos_l, u_inner))?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // NullProtoT is necessary as an upper bound, to distinguish between
         // ObjT ~> NullProtoT constraints and ObjT ~> NullT ones, but as a lower
@@ -6505,25 +6531,27 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(_, deref!(PolyT(deref!(_)))),
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: u_inner,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos_l = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            rec_flow(cx, env, trace, (&repos_l, u_inner))?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (
             DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: u_inner,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos_l = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            rec_flow(cx, env, trace, (&repos_l, u_inner))?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // Special case for `_ instanceof C` where C is polymorphic
         #[rustfmt::skip]
@@ -6925,18 +6953,13 @@ fn __flow_impl<'cx>(
                         tout: tout.dupe(),
                         hint: hint_unavailable(),
                     })));
-                    rec_flow(
+                    helpers::flow_repositioned_lower(
                         cx,
                         env,
                         trace,
-                        (
-                            &method_static,
-                            &UseT::new(ReposLowerT {
-                                reason: reason.dupe(),
-                                use_desc: false,
-                                use_t: Box::new(use_t),
-                            }),
-                        ),
+                        reason,
+                        &method_static,
+                        &use_t,
                     )
                 },
             )?;
@@ -9302,19 +9325,7 @@ fn __flow_impl<'cx>(
         // * functions statics - part B *
         // ******************************
         (DefT(reason, deref!(FunT(static_, _))), _) if flow_js_utils::object_like_op(u) => {
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    static_,
-                    &UseT::new(ReposLowerT {
-                        reason: reason.dupe(),
-                        use_desc: false,
-                        use_t: Box::new(u.dupe()),
-                    }),
-                ),
-            )?;
+            helpers::flow_repositioned_lower(cx, env, trace, reason, static_, u)?;
         }
         // *****************************************
         // * classes can have their prototype read *
@@ -9359,19 +9370,7 @@ fn __flow_impl<'cx>(
                 static_: true,
                 tout: gpp_data.tout.clone(),
             })));
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    instance,
-                    &UseT::new(ReposLowerT {
-                        reason: reason.dupe(),
-                        use_desc: false,
-                        use_t: Box::new(new_u),
-                    }),
-                ),
-            )?;
+            helpers::flow_repositioned_lower(cx, env, trace, reason, instance, &new_u)?;
         }
         (DefT(reason, deref!(ClassT(instance))), SetPrivatePropT(deref!(spp_data))) => {
             let new_u = UseT::new(SetPrivatePropT(Box::new(SetPrivatePropTData {
@@ -9385,19 +9384,7 @@ fn __flow_impl<'cx>(
                 tin: spp_data.tin.dupe(),
                 tout: spp_data.tout.clone(),
             })));
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    instance,
-                    &UseT::new(ReposLowerT {
-                        reason: reason.dupe(),
-                        use_desc: false,
-                        use_t: Box::new(new_u),
-                    }),
-                ),
-            )?;
+            helpers::flow_repositioned_lower(cx, env, trace, reason, instance, &new_u)?;
         }
         (DefT(reason, deref!(ClassT(instance))), PrivateMethodT(deref!(pm_data))) => {
             let new_u = UseT::new(PrivateMethodT(Box::new(PrivateMethodTData {
@@ -9409,19 +9396,7 @@ fn __flow_impl<'cx>(
                 static_: true,
                 method_action: pm_data.method_action.clone(),
             })));
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    instance,
-                    &UseT::new(ReposLowerT {
-                        reason: reason.dupe(),
-                        use_desc: false,
-                        use_t: Box::new(new_u),
-                    }),
-                ),
-            )?;
+            helpers::flow_repositioned_lower(cx, env, trace, reason, instance, &new_u)?;
         }
         (
             DefT(reason, deref!(ClassT(instance))),
@@ -9450,13 +9425,15 @@ fn __flow_impl<'cx>(
                         tout: tout.dupe(),
                         hint: hint_unavailable(),
                     })));
-                    let repos_use = UseT::new(ReposLowerT {
-                        reason: reason.dupe(),
-                        use_desc: false,
-                        use_t: Box::new(get_prop_u),
-                    });
                     for static_ in &statics {
-                        rec_flow(cx, env, trace, (static_, &repos_use))?;
+                        helpers::flow_repositioned_lower(
+                            cx,
+                            env,
+                            trace,
+                            reason,
+                            static_,
+                            &get_prop_u,
+                        )?;
                     }
                     Ok::<(), FlowJsException>(())
                 },
@@ -9914,24 +9891,20 @@ fn __flow_impl<'cx>(
         // * repositioning *
         // *****************
 
-        // waits for a lower bound to become concrete, and then repositions it to
-        // the location stored in the ReposLowerT, which is usually the location
-        // where that lower bound was used; the lower bound's location (which is
-        // being overwritten) is where it was defined.
+        // A lower bound is repositioned to where it is used, usually the location of the use,
+        // once it is concrete; the lower bound's location (which is being overwritten) is where
+        // it was defined (`flow_repositioned_lower`).
         (
             _,
-            ReposLowerT {
-                reason,
-                use_desc,
-                use_t: u_inner,
-            },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    collector,
+                    ..
+                }),
+            ),
         ) => {
-            let repos_l = helpers::reposition_reason(cx, env, Some(trace), reason, *use_desc, l)?;
-            return Ok(Some(TailCall::RecFlow(
-                repos_l,
-                u_inner.as_ref().dupe(),
-                DepthTrace::rec_trace(trace),
-            )));
+            env.add_reached_type(collector, l.dupe(), trace);
         }
 
         // ***********************************************************

@@ -52,6 +52,7 @@ use flow_typing_type::type_::FunCallMethodData;
 use flow_typing_type::type_::FunImplicitReturnData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
+use flow_typing_type::type_::ImplicitTypeParamLoc;
 use flow_typing_type::type_::IndexedTypeAccessData;
 use flow_typing_type::type_::InitFieldData;
 use flow_typing_type::type_::JSXCreateElementData;
@@ -522,12 +523,12 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                     ..
                 }) | ConcretizationKind::ConcretizeForHooklike
                     | ConcretizationKind::ConcretizeForValueToTypeReference
-                    | ConcretizationKind::ConcretizeForSealGeneric,
+                    | ConcretizationKind::ConcretizeForSealGeneric
+                    | ConcretizationKind::ConcretizeForReposLower,
                 ..
             }),
         ) => false,
         UseTInner::ObjKitT(..) => false,
-        UseTInner::ReposLowerT { .. } => false,
         UseTInner::ReposUseT(..) => false,
         UseTInner::SpecializeT(..) => false,
         _ => true,
@@ -3838,7 +3839,6 @@ pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
         UseTInner::LookupT(data) => {
             Some(flow_js_utils::use_op_of_lookup_action(&data.lookup_action))
         }
-        UseTInner::ReposLowerT { use_t, .. } => use_op_of_use_t_for_recursion_limit(use_t),
         _ => type_util::use_op_of_use_t(u),
     }
 }
@@ -4200,6 +4200,46 @@ pub(super) fn for_each_reached_concrete_type<'cx>(
         f(cx, reached)?;
     }
     result
+}
+
+/// Repositions each possible type of `t` to `reason`, where it is used, and flows it into `u`
+/// where it was reached, as a use flowing in its place would have.
+pub(super) fn flow_repositioned_lower<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    u: &UseT<Cx>,
+) -> Result<(), FlowJsException> {
+    for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForReposLower,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        |cx, Reached { t, env, trace }| match t.deref() {
+            // The use of an implicitly instantiated type argument is under its frame.
+            TypeInner::OpenT(tvar) => {
+                let u = type_util::mod_use_op_of_use_t(
+                    |op| {
+                        UseOp::frame(
+                            VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
+                            op.dupe(),
+                        )
+                    },
+                    u,
+                );
+                let t = cx.resolve_tvar(tvar.id() as i32);
+                flow_repositioned_lower(cx, &env, trace, reason, &t, &u)
+            }
+            _ => {
+                let repos = reposition_reason(cx, &env, Some(trace), reason, false, &t)?;
+                rec_flow(cx, &env, trace, (&repos, u))
+            }
+        },
+    )
 }
 
 pub(super) fn singleton_concrete_type<'cx>(

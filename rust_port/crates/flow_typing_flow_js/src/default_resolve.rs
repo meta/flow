@@ -213,7 +213,7 @@ pub fn default_resolve_touts<C>(
             data.tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::ReposLowerT { .. } | UseTInner::ReposUseT(..) => Ok(()),
+        UseTInner::ReposUseT(..) => Ok(()),
         UseTInner::ConstructorT(data) => {
             data.tout.add(any.dupe());
             Ok(())

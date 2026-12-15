@@ -1426,14 +1426,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::ReposLowerT {
-            use_desc,
-            use_t: arg,
-            ..
-        } => {
-            let extra = format!("use_desc={}, {}", use_desc, use_kid(tvars, arg));
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::ReposUseT(
             deref!(ReposUseTData {
                 use_desc,
