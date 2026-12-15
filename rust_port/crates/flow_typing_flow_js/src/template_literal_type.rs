@@ -21,6 +21,7 @@ use flow_typing_errors::error_message::InternalError;
 use flow_typing_errors::error_message::InvalidTemplateLiteralTypeErrorKind;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
+use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_common::string_case_transform;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::BigIntLiteral;
@@ -681,14 +682,6 @@ fn finalize_to_strings(
     }
 }
 
-pub fn try_resolve_to_strings(
-    quasis: &[FlowSmolStr],
-    types: &[Type],
-    expand_generics: bool,
-) -> Option<Vec<FlowSmolStr>> {
-    finalize_to_strings(quasis, try_resolve_eagerly_aux(expand_generics, types))
-}
-
 /// Subtyping-time variant: concretize each type via Flow_js before extracting.
 /// The syntactic `extract_strings_aux` only walks `UnionT` and `GenericT`, so it
 /// misses indirected types like `EvalT` (indexed access, mapped/conditional),
@@ -698,39 +691,123 @@ pub fn try_resolve_to_strings(
 /// than imported directly so this module stays free of Flow_js dependencies
 /// (it is also called from annotation-time code paths that deliberately block
 /// Flow_js).
-pub fn extract_strings_concretized<'cx>(
-    possible_concrete_types_for_inspection: &dyn Fn(
+fn extract_strings_concretized_aux<'cx>(
+    possible_concrete_types_for_inspection: &mut dyn FnMut(
         &mut Context<'cx>,
         &FlowJsEnv,
         &reason::Reason,
         &Type,
-    ) -> Result<Vec<Type>, FlowJsException>,
+    )
+        -> Result<Vec<Type>, FlowJsException>,
+    expand_generics: bool,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    seen_templates: &mut Vec<Type>,
+    t: &Type,
+) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
+    let ts = possible_concrete_types_for_inspection(cx, env, type_util::reason_of_t(t), t)?;
+    let mut out = Vec::new();
+    for ct in &ts {
+        if let Some(ss) = extract_strings_aux(false, ct) {
+            out.extend(ss);
+        } else if expand_generics
+            && let Some((_, bound, bounded_id)) = flow_js_utils::as_bounded(cx, ct)
+        {
+            let Some(bound_env) = instantiation_utils::type_app_expansion::push_bound_unless_loop(
+                cx,
+                env,
+                &bounded_id,
+            ) else {
+                return Ok(None);
+            };
+            match extract_strings_concretized_aux(
+                possible_concrete_types_for_inspection,
+                expand_generics,
+                cx,
+                &bound_env,
+                seen_templates,
+                &bound,
+            )? {
+                Some(ss) => out.extend(ss),
+                None => return Ok(None),
+            }
+        } else if let TypeInner::TemplateLiteralT { quasis, types, .. } = ct.deref() {
+            if seen_templates.iter().any(|s| Type::ptr_eq(s, ct)) {
+                return Ok(None);
+            }
+            seen_templates.push(ct.dupe());
+            let nested = types
+                .iter()
+                .map(|p| {
+                    extract_strings_concretized_aux(
+                        possible_concrete_types_for_inspection,
+                        expand_generics,
+                        cx,
+                        env,
+                        seen_templates,
+                        p,
+                    )
+                })
+                .collect::<Result<Option<Vec<_>>, _>>();
+            seen_templates.pop();
+            match finalize_to_strings(quasis, nested?) {
+                Some(ss) => out.extend(ss),
+                None => return Ok(None),
+            }
+        } else {
+            return Ok(None);
+        }
+    }
+    Ok(Some(out))
+}
+
+pub fn extract_strings_concretized<'cx>(
+    possible_concrete_types_for_inspection: &mut dyn FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &reason::Reason,
+        &Type,
+    )
+        -> Result<Vec<Type>, FlowJsException>,
+    expand_generics: bool,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     t: &Type,
 ) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
-    let ts = possible_concrete_types_for_inspection(cx, env, type_util::reason_of_t(t), t)?;
-    Ok(ts
-        .iter()
-        .map(|t| extract_strings_aux(true, t))
-        .collect::<Option<Vec<_>>>()
-        .map(|v| v.into_iter().flatten().collect()))
+    extract_strings_concretized_aux(
+        possible_concrete_types_for_inspection,
+        expand_generics,
+        cx,
+        env,
+        &mut Vec::new(),
+        t,
+    )
 }
 
 pub fn try_resolve_concretized<'cx>(
-    possible_concrete_types_for_inspection: &dyn Fn(
+    possible_concrete_types_for_inspection: &mut dyn FnMut(
         &mut Context<'cx>,
         &FlowJsEnv,
         &reason::Reason,
         &Type,
-    ) -> Result<Vec<Type>, FlowJsException>,
+    )
+        -> Result<Vec<Type>, FlowJsException>,
+    expand_generics: bool,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     types: &[Type],
 ) -> Result<Option<Vec<Vec<FlowSmolStr>>>, FlowJsException> {
     types
         .iter()
-        .map(|t| extract_strings_concretized(possible_concrete_types_for_inspection, cx, env, t))
+        .map(|t| {
+            extract_strings_concretized(
+                possible_concrete_types_for_inspection,
+                expand_generics,
+                cx,
+                env,
+                t,
+            )
+        })
         .collect::<Result<Option<Vec<_>>, _>>()
 }
 
@@ -770,20 +847,30 @@ pub fn string_literals_of_template_literal(
     )
 }
 
-/// Concretizing analogue of `try_resolve_to_strings`.
+/// Concretize each placeholder and enumerate the finite strings produced by the
+/// template literal, returning `None` if any placeholder isn't literal, any
+/// union is empty, or the cross product exceeds `MAX_CROSS_PRODUCT_SIZE`.
 pub fn try_resolve_to_strings_concretized<'cx>(
-    possible_concrete_types_for_inspection: &dyn Fn(
+    possible_concrete_types_for_inspection: &mut dyn FnMut(
         &mut Context<'cx>,
         &FlowJsEnv,
         &reason::Reason,
         &Type,
-    ) -> Result<Vec<Type>, FlowJsException>,
+    )
+        -> Result<Vec<Type>, FlowJsException>,
+    expand_generics: bool,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     quasis: &[FlowSmolStr],
     types: &[Type],
 ) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
-    let resolved = try_resolve_concretized(possible_concrete_types_for_inspection, cx, env, types)?;
+    let resolved = try_resolve_concretized(
+        possible_concrete_types_for_inspection,
+        expand_generics,
+        cx,
+        env,
+        types,
+    )?;
     Ok(finalize_to_strings(quasis, resolved))
 }
 
@@ -1071,7 +1158,7 @@ pub fn resolve_for_value<'cx>(
 /// inference for APIs like `<T extends 'a'|'b'>(x: \`get${T}\`): T`.
 pub fn concretize_placeholders<'cx>(
     possible_concrete_types_for_inspection: Option<
-        &dyn Fn(
+        &mut dyn FnMut(
             &mut Context<'cx>,
             &FlowJsEnv,
             &reason::Reason,
@@ -1104,7 +1191,7 @@ pub fn concretize_placeholders<'cx>(
             out.push(t.dupe());
             continue;
         }
-        match extract_strings_concretized(concretize, cx, env, t)? {
+        match extract_strings_concretized(concretize, false, cx, env, t)? {
             Some(ss) => {
                 match mk_singleton_or_union(&union_reason, union_aloc.dupe(), mk_str, &ss) {
                     Some(t2) => out.push(t2),
@@ -1128,7 +1215,7 @@ pub fn concretize_placeholders<'cx>(
 /// with their stringified singleton/union form before matching.
 pub fn subtype_str_lit_into_template<'cx>(
     possible_concrete_types_for_inspection: Option<
-        &dyn Fn(
+        &mut dyn FnMut(
             &mut Context<'cx>,
             &FlowJsEnv,
             &reason::Reason,
@@ -1288,19 +1375,37 @@ pub(crate) fn matched_string_part<'cx>(
     Ok(str_t)
 }
 
-/// TemplateLiteralT <: UnionT: enumerate the strings the LHS could produce
-/// (expanding generics) and flow each one into the RHS union independently.
-pub fn subtype_template_into_union<'cx>(
+/// Enumerate the finite strings producible by a template literal for
+/// `TemplateLiteralT <: UnionT`, concretizing placeholders via inspection.
+pub fn try_resolve_template_for_union<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    expand_generics: bool,
+    quasis: &[FlowSmolStr],
+    types: &[Type],
+) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
+    try_resolve_to_strings_concretized(
+        &mut |cx, env, r, t| concrete_types_of_placeholder(cx, env, Some(trace), r, t),
+        expand_generics,
+        cx,
+        env,
+        quasis,
+        types,
+    )
+}
+
+/// Flow each enumerated string produced by `lower` into `upper` and record the
+/// literal check on `lower` once all branches succeed.
+pub fn subtype_template_strings_into_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     use_op: UseOp,
     lower: &Type,
     upper: &Type,
-    quasis: &[FlowSmolStr],
-    types: &[Type],
+    strings: Vec<FlowSmolStr>,
 ) -> Result<(), FlowJsException> {
-    let strings = try_resolve_to_strings(quasis, types, true).unwrap_or_default();
     for s in strings {
         let r = type_util::reason_of_t(lower).dupe().replace_desc(None);
         let str_t = Type::new(TypeInner::DefT(
@@ -1312,7 +1417,106 @@ pub fn subtype_template_into_union<'cx>(
         ));
         crate::flow_js::FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &str_t, upper)?;
     }
+    flow_js_utils::update_lit_type_from_annot(cx, env, lower);
     Ok(())
+}
+
+pub(crate) fn placeholder_coerces_to_string_concretized<'cx>(
+    concretize: &mut dyn FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &reason::Reason,
+        &Type,
+    ) -> Result<Vec<Type>, FlowJsException>,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Result<bool, FlowJsException> {
+    if placeholder_coerces_to_string(t) {
+        return Ok(true);
+    }
+    let ts = concretize(cx, env, type_util::reason_of_t(t), t)?;
+    if ts.is_empty() {
+        return Ok(false);
+    }
+    for ct in &ts {
+        if placeholder_coerces_to_string(ct) {
+            continue;
+        }
+        if let Some((_, bound, bounded_id)) = flow_js_utils::as_bounded(cx, ct)
+            && let Some(bound_env) = instantiation_utils::type_app_expansion::push_bound_unless_loop(
+                cx,
+                env,
+                &bounded_id,
+            )
+            && placeholder_coerces_to_string_concretized(concretize, cx, &bound_env, &bound)?
+        {
+            continue;
+        }
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+pub(crate) fn is_str_general_concretized<'cx>(
+    concretize: &mut dyn FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &reason::Reason,
+        &Type,
+    ) -> Result<Vec<Type>, FlowJsException>,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Result<bool, FlowJsException> {
+    if matches!(
+        t.deref(),
+        TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::StrGeneralT(_))
+    ) {
+        return Ok(true);
+    }
+    let ts = concretize(cx, env, type_util::reason_of_t(t), t)?;
+    Ok(matches!(
+        ts.as_slice(),
+        [ct] if matches!(
+            ct.deref(),
+            TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::StrGeneralT(_))
+        )
+    ))
+}
+
+pub(crate) fn concretize_single_string_or_template<'cx>(
+    concretize: &mut dyn FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &reason::Reason,
+        &Type,
+    ) -> Result<Vec<Type>, FlowJsException>,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    types: &[Type],
+) -> Result<Vec<Type>, FlowJsException> {
+    let mut out = Vec::with_capacity(types.len());
+    for t in types {
+        let reason = type_util::reason_of_t(t);
+        let ts = concretize(cx, env, reason, t)?;
+        match &ts[..] {
+            [concrete] if matches!(concrete.deref(), TypeInner::TemplateLiteralT { .. }) => {
+                out.push(concrete.dupe())
+            }
+            [concrete] if let Some([s]) = extract_strings(concrete).as_deref() => {
+                out.push(Type::new(TypeInner::DefT(
+                    reason.dupe().replace_desc(None),
+                    DefT::new(DefTInner::SingletonStrT {
+                        from_annot: true,
+                        value: s.dupe(),
+                    }),
+                )))
+            }
+            _ => out.push(t.dupe()),
+        }
+    }
+    Ok(out)
 }
 
 /// Whether the wide-string rule accepts the LHS template against a RHS of
@@ -1322,25 +1526,37 @@ pub fn subtype_template_into_union<'cx>(
 /// prior inline subtyping-kit guard's semantics; the RHS is folded so that
 /// annotations with concrete-string placeholders (e.g.
 /// `` `${string}${'dp'}` ``) match the `prefix${string}suffix` shape.
-fn is_wide_string_template_match(
+fn is_wide_string_template_match<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     lq_raw: &[FlowSmolStr],
     lt_raw: &[Type],
     rq: &[FlowSmolStr],
     rt: &[Type],
-) -> bool {
+) -> Result<bool, FlowJsException> {
     if rq.len() != 2 || rt.len() != 1 {
-        return false;
+        return Ok(false);
     }
     let rp = rq[0].as_str();
     let rs = rq[1].as_str();
-    let is_str_general = matches!(
-        rt[0].deref(),
-        TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::StrGeneralT(_))
-    );
-    is_str_general
-        && lt_raw.iter().all(placeholder_coerces_to_string)
-        && lq_raw.first().is_some_and(|first| first.starts_with(rp))
-        && lq_raw.last().is_some_and(|last| last.ends_with(rs))
+    if !lq_raw.first().is_some_and(|first| first.starts_with(rp))
+        || !lq_raw.last().is_some_and(|last| last.ends_with(rs))
+    {
+        return Ok(false);
+    }
+    let mut concretize = |cx: &mut Context<'cx>, env: &FlowJsEnv, r: &reason::Reason, t: &Type| {
+        concrete_types_of_placeholder(cx, env, Some(trace), r, t)
+    };
+    if !is_str_general_concretized(&mut concretize, cx, env, &rt[0])? {
+        return Ok(false);
+    }
+    for t in lt_raw {
+        if !placeholder_coerces_to_string_concretized(&mut concretize, cx, env, t)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The concrete types of `t`, or `t` itself if it is a placeholder: concretizing a placeholder
@@ -1537,31 +1753,16 @@ pub fn try_subtype_template_to_template<'cx>(
     rq_raw: &[FlowSmolStr],
     rt_raw: &[Type],
 ) -> Result<TlToTlResult, FlowJsException> {
-    // As in TypeScript, a placeholder of the lower type that is a literal or a template literal
-    // type joins the texts around it, even behind a tvar.
-    let mut lt_concrete = Vec::with_capacity(lt_raw.len());
-    for t in lt_raw {
-        let reason = type_util::reason_of_t(t);
-        let ts = concrete_types_of_placeholder(cx, env, Some(trace), reason, t)?;
-        match &ts[..] {
-            [concrete] if matches!(concrete.deref(), TypeInner::TemplateLiteralT { .. }) => {
-                lt_concrete.push(concrete.dupe())
-            }
-            [concrete] if let Some([s]) = extract_strings(concrete).as_deref() => {
-                lt_concrete.push(Type::new(TypeInner::DefT(
-                    reason.dupe().replace_desc(None),
-                    DefT::new(DefTInner::SingletonStrT {
-                        from_annot: true,
-                        value: s.dupe(),
-                    }),
-                )))
-            }
-            _ => lt_concrete.push(t.dupe()),
-        }
-    }
+    // As in TypeScript, a placeholder that is a single literal or a nested template literal
+    // joins the texts around it, even behind a tvar or type destructor.
+    let mut concretize = |cx: &mut Context<'cx>, env: &FlowJsEnv, r: &reason::Reason, t: &Type| {
+        concrete_types_of_placeholder(cx, env, Some(trace), r, t)
+    };
+    let lt_concrete = concretize_single_string_or_template(&mut concretize, cx, env, lt_raw)?;
+    let rt_concrete = concretize_single_string_or_template(&mut concretize, cx, env, rt_raw)?;
     let lt_raw = &lt_concrete[..];
     let (lq, lt) = fold_concrete_placeholders(lq_raw, lt_raw);
-    let (rq, rt) = fold_concrete_placeholders(rq_raw, rt_raw);
+    let (rq, rt) = fold_concrete_placeholders(rq_raw, &rt_concrete);
     // If LHS folds to a single concrete string (no remaining placeholders), it
     // is semantically a `SingletonStrT`. Reconstruct it and dispatch to the
     // `SingletonStrT <: TemplateLiteralT` path so the RHS pattern can be
@@ -1595,10 +1796,8 @@ pub fn try_subtype_template_to_template<'cx>(
     }
     if lq == rq {
         for (l, r) in lt.iter().zip(rt.iter()) {
-            let skip = matches!(
-                r.deref(),
-                TypeInner::DefT(_, def) if matches!(def.deref(), DefTInner::StrGeneralT(_))
-            ) && placeholder_coerces_to_string(l);
+            let skip = is_str_general_concretized(&mut concretize, cx, env, r)?
+                && placeholder_coerces_to_string_concretized(&mut concretize, cx, env, l)?;
             if !skip {
                 flow_matched_placeholder(
                     cx,
@@ -1678,7 +1877,7 @@ pub fn try_subtype_template_to_template<'cx>(
         }
         return Ok(TlToTlResult::Handled);
     }
-    if is_wide_string_template_match(lq_raw, lt_raw, &rq, &rt) {
+    if is_wide_string_template_match(cx, env, trace, lq_raw, lt_raw, &rq, &rt)? {
         Ok(TlToTlResult::Handled)
     } else {
         Ok(TlToTlResult::NotApplicable)
@@ -1701,15 +1900,8 @@ pub fn subtype_template_to_other<'cx>(
     types: &[Type],
 ) -> Result<(), FlowJsException> {
     match try_resolve_to_strings_concretized(
-        &|cx, env, r, t| {
-            crate::flow_js::FlowJs::possible_concrete_types_for_inspection_with_env(
-                cx,
-                env,
-                Some(trace),
-                r,
-                t,
-            )
-        },
+        &mut |cx, env, r, t| concrete_types_of_placeholder(cx, env, Some(trace), r, t),
+        true,
         cx,
         env,
         quasis,

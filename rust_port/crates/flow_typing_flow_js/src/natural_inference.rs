@@ -1210,13 +1210,13 @@ pub fn needs_precise_type<'cx>(
         || loc_has_hint(cx, loc)
 }
 
-fn choose_precision<'cx>(
+fn choose_precision<'cx, E>(
     cx: &mut Context<'cx>,
-    precise: impl FnOnce(&mut Context<'cx>) -> Type,
+    precise: impl FnOnce(&mut Context<'cx>) -> Result<Type, E>,
     general: impl FnOnce(&mut Context<'cx>) -> Type,
     loc: &ALoc,
     needs_precise: impl FnOnce(&mut Context<'cx>) -> bool,
-) -> Type {
+) -> Result<Type, E> {
     let typing_mode = cx.typing_mode().dupe();
     if matches!(
         &typing_mode,
@@ -1226,7 +1226,7 @@ fn choose_precision<'cx>(
     ) {
         let general_t = general(cx);
         let reason = reason_of_t(&general_t);
-        return cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), false);
+        return Ok(cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), false));
     }
     if matches!(&typing_mode, TypingMode::SynthesisMode { .. }) {
         cx.set_synthesis_produced_uncacheable_result();
@@ -1234,17 +1234,17 @@ fn choose_precision<'cx>(
     if needs_precise(cx) {
         precise(cx)
     } else {
-        general(cx)
+        Ok(general(cx))
     }
 }
 
-pub fn adjust_precision<'cx>(
+pub fn adjust_precision<'cx, E>(
     cx: &mut Context<'cx>,
     syntactic_flags: &SyntacticFlags,
-    precise: impl FnOnce(&mut Context<'cx>) -> Type,
+    precise: impl FnOnce(&mut Context<'cx>) -> Result<Type, E>,
     general: impl FnOnce(&mut Context<'cx>) -> Type,
     loc: &ALoc,
-) -> Type {
+) -> Result<Type, E> {
     let SyntacticFlags {
         encl_ctx,
         decl,
@@ -1268,9 +1268,14 @@ pub fn adjust_unique_symbol_precision<'cx>(
     general: impl FnOnce(&mut Context<'cx>) -> Type,
     loc: &ALoc,
 ) -> Type {
-    choose_precision(cx, precise, general, loc, |_| {
-        syntactic_flags.decl == Some(VariableKind::Const)
-    })
+    let Ok(t) = choose_precision::<std::convert::Infallible>(
+        cx,
+        |cx| Ok(precise(cx)),
+        general,
+        loc,
+        |_| syntactic_flags.decl == Some(VariableKind::Const),
+    );
+    t
 }
 
 pub fn try_generalize<'cx>(
@@ -1285,8 +1290,9 @@ pub fn try_generalize<'cx>(
             convert_literal_type(cx, |_, _| SingletonAction::DoNotKeep, t_clone)
         };
         let t_precise = t;
-        let precise = |_: &mut Context<'cx>| t_precise;
-        adjust_precision(cx, syntactic_flags, precise, general, loc)
+        let precise = |_: &mut Context<'cx>| Ok::<_, std::convert::Infallible>(t_precise);
+        let Ok(t) = adjust_precision(cx, syntactic_flags, precise, general, loc);
+        t
     } else {
         t
     }

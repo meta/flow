@@ -6681,12 +6681,35 @@ pub fn rec_sub_t<'cx>(
                 }
             }
         }
-        (TemplateLiteralT { quasis, types, .. }, UnionT(_, _))
-            if template_literal_type::try_resolve_to_strings(quasis, types, true).is_some() =>
-        {
-            template_literal_type::subtype_template_into_union(
-                cx, env, trace, use_op, l, u, quasis, types,
-            )
+        (TemplateLiteralT { quasis, types, .. }, UnionT(r, rep)) => {
+            if let Some(strings) = template_literal_type::try_resolve_template_for_union(
+                cx, env, trace, false, quasis, types,
+            )? {
+                return template_literal_type::subtype_template_strings_into_union(
+                    cx, env, trace, use_op, l, u, strings,
+                );
+            }
+            let Some(strings) = template_literal_type::try_resolve_template_for_union(
+                cx, env, trace, true, quasis, types,
+            )?
+            else {
+                return try_union_with_lit_update(cx, env, trace, use_op, l, r, rep);
+            };
+            let members_use_op = use_op.dupe();
+            match speculation_kit::try_singleton_custom_throw_on_failure(
+                cx,
+                env,
+                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                    try_union_with_lit_update(cx, env, trace, members_use_op, l, r, rep)
+                }),
+            ) {
+                Err(FlowJsException::SpeculationSingletonError) => {
+                    template_literal_type::subtype_template_strings_into_union(
+                        cx, env, trace, use_op, l, u, strings,
+                    )
+                }
+                result => result,
+            }
         }
         // As in TypeScript (`structuredTypeRelatedToWorker`), a type parameter that is not a
         // subtype of any member of a union goes on to the rule for type parameters below: its bound
@@ -6720,12 +6743,7 @@ pub fn rec_sub_t<'cx>(
             // Try the branches of the union in turn, with the goal of selecting the
             // correct branch. This process is reused for intersections as well. See
             // comments on try_union and try_intersection.
-            let l_for_annot = l.dupe();
-            let on_success: Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv)> =
-                Box::new(move |cx, env| {
-                    flow_js_utils::update_lit_type_from_annot(cx, env, &l_for_annot);
-                });
-            speculation_kit::try_union(cx, env, Some(on_success), trace, use_op, l.dupe(), r.dupe(), rep)
+            try_union_with_lit_update(cx, env, trace, use_op, l, r, rep)
         }
         // object types: an intersection may satisfy an object UB without
         // any particular member of the intersection doing so completely.
@@ -6859,7 +6877,7 @@ pub fn rec_sub_t<'cx>(
             TemplateLiteralT { quasis, types, .. },
         ) => {
             template_literal_type::subtype_str_lit_into_template(
-                Some(&|cx, env: &FlowJsEnv, r, t| FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, Some(trace), r, t)),
+                Some(&mut |cx, env: &FlowJsEnv, r, t| FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, Some(trace), r, t)),
                 cx,
                 env,
                 trace,
@@ -9193,4 +9211,29 @@ pub fn rec_flow_p_with_lower_upper_property<'cx>(
     )?;
     add_output_prop_polarity_mismatch(cx, env, use_op, lower, upper, errs, strictness_kind)?;
     Ok(())
+}
+
+fn try_union_with_lit_update<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    l: &Type,
+    r: &Reason,
+    rep: &union_rep::UnionRep,
+) -> Result<(), FlowJsException> {
+    let l_for_annot = l.dupe();
+    let on_success: Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv)> = Box::new(move |cx, env| {
+        flow_js_utils::update_lit_type_from_annot(cx, env, &l_for_annot);
+    });
+    speculation_kit::try_union(
+        cx,
+        env,
+        Some(on_success),
+        trace,
+        use_op,
+        l.dupe(),
+        r.dupe(),
+        rep,
+    )
 }

@@ -143,3 +143,63 @@ function literal_refinement(a: string, b: string) {
   }
   if (k === 'distillery_distillery') {} // okay
 }
+
+// Component props (ReactDRO EvalT) and indirected EvalT placeholders concretize
+// when folding value templates and subtyping templates against unions/wide strings.
+function concretized_template_placeholders() {
+  type Props = {type: 'modal' | 'media', name: string, id: number};
+  type EventMap = {
+    open_modal: (x: number) => void,
+    open_media: (x: number) => void,
+  };
+  declare function listen<N extends keyof EventMap>(
+    ev: N,
+    cb: EventMap[N],
+  ): void;
+
+  component ModalWrapper(...props: Props) {
+    const {type, name, id} = props;
+    const ev: 'open_modal' | 'open_media' = `open_${type}`; // okay
+    const badEv: 'open_modal' = `open_${type}`; // error
+    listen(`open_${type}`, (x: number) => {}); // okay
+    const wide: `hi_${string}` = `hi_${name}_${id}`; // okay
+    return [ev, badEv, wide];
+  }
+  ModalWrapper;
+
+  type IndirectUnion = `open_${Readonly<Props>['type']}`;
+  declare const indirectUnion: IndirectUnion;
+  indirectUnion as 'open_modal' | 'open_media'; // okay
+  indirectUnion as 'open_modal'; // error
+
+  type IndirectWide = `hi_${Readonly<Props>['name']}_${Readonly<Props>['id']}`;
+  declare const indirectWide: IndirectWide;
+  indirectWide as `hi_${string}`; // okay
+  indirectWide as `bye_${string}`; // error
+
+  // Literal precision preserved when TemplateLiteralT enumerates into a union
+  declare function idEv<T extends 'open_modal' | 'open_media'>(x: T): T;
+  function keepPrecision<K extends 'modal' | 'media'>(
+    k: K,
+  ): 'open_modal' | 'open_media' {
+    return idEv(`open_${k}`); // okay
+  }
+  keepPrecision;
+
+  // Generic with EvalT bound, nested template, RHS EvalT, and walk.rs inference
+  type Meta = {kind: 'a' | 'b', num: number, str: string, suf: 'px', sep: '__'};
+  function indirectGeneric<K extends Meta['kind'], N extends Meta['num']>(
+    k: K,
+    n: N,
+  ): ['p_a' | 'p_b', `a_${Meta['str']}`, `${string}${Meta['suf']}`] {
+    return [`p_${k}`, `a_b_${n}`, `a_${n}px`]; // okay
+  }
+  indirectGeneric;
+
+  type NestedInner = `b_${Meta['kind']}`;
+  declare const nested: `a_${NestedInner}`;
+  nested as 'a_b_a' | 'a_b_b'; // okay
+
+  declare function parseWithSep<T>(x: `a${Meta['sep']}${T}`): T;
+  parseWithSep('a__hello') as 'hello'; // okay
+}

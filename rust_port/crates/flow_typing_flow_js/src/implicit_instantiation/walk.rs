@@ -2483,8 +2483,16 @@ impl<'e> Walker<'e> {
             (TypeInner::DefT(lr, ld), TypeInner::TemplateLiteralT { quasis, types, .. })
                 if let DefTInner::SingletonStrT { value, .. } = ld.deref() =>
             {
+                let env = self.env;
+                let types = crate::template_literal_type::concretize_placeholders(
+                    Some(&mut |cx, _, _, t| self.concretize(cx, t)),
+                    cx,
+                    env,
+                    &u,
+                    types,
+                )?;
                 let (quasis, types) =
-                    crate::template_literal_type::fold_concrete_placeholders(quasis, types);
+                    crate::template_literal_type::fold_concrete_placeholders(quasis, &types);
                 let crate::template_literal_type::MatchResult::Match(pairs) =
                     crate::template_literal_type::match_string_against_template(
                         value.as_str(),
@@ -2530,7 +2538,14 @@ impl<'e> Walker<'e> {
                     ..
                 },
             ) => {
-                let (lq, lt) = crate::template_literal_type::fold_concrete_placeholders(lq, lt);
+                let env = self.env;
+                let lt = crate::template_literal_type::concretize_single_string_or_template(
+                    &mut |cx, _, _, t| self.concretize(cx, t),
+                    cx,
+                    env,
+                    lt,
+                )?;
+                let (lq, lt) = crate::template_literal_type::fold_concrete_placeholders(lq, &lt);
                 if lt.is_empty() {
                     let value: FlowSmolStr =
                         lq.iter().map(|q| q.as_str()).collect::<String>().into();
@@ -2544,15 +2559,30 @@ impl<'e> Walker<'e> {
                     ));
                     return self.walk(cx, &lit, &u);
                 }
-                let (uq, ut) = crate::template_literal_type::fold_concrete_placeholders(uq, ut);
+                let ut = crate::template_literal_type::concretize_single_string_or_template(
+                    &mut |cx, _, _, t| self.concretize(cx, t),
+                    cx,
+                    env,
+                    ut,
+                )?;
+                let (uq, ut) = crate::template_literal_type::fold_concrete_placeholders(uq, &ut);
                 if lq != uq {
                     return self.give_up(cx, "unhandled pair", &l, &u);
                 }
                 for (lp, up) in lt.iter().zip(ut.iter()) {
-                    let skip = matches!(
-                        up.deref(),
-                        TypeInner::DefT(_, ud) if matches!(ud.deref(), DefTInner::StrGeneralT(_))
-                    ) && crate::template_literal_type::placeholder_coerces_to_string(lp);
+                    let skip = !self.mentions(cx, up)
+                        && crate::template_literal_type::is_str_general_concretized(
+                            &mut |cx, _, _, t| self.concretize(cx, t),
+                            cx,
+                            env,
+                            up,
+                        )?
+                        && crate::template_literal_type::placeholder_coerces_to_string_concretized(
+                            &mut |cx, _, _, t| self.concretize(cx, t),
+                            cx,
+                            env,
+                            lp,
+                        )?;
                     if skip {
                         continue;
                     }

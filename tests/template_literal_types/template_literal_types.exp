@@ -2320,16 +2320,17 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- inference.js:417:1
 
-Cannot cast `'a.b.d'` to `J1` because `"d"` [1] is incompatible with `` `${["c"][0]}` `` [2]. [incompatible-type]
+Cannot cast `'a.b.d'` to `J1` because `"a.b.d"` [1] is incompatible with
+`` `${["a", "b", "c"][0]}${"."}${Join<["b", "c"], ".">}` `` [2]. [incompatible-type]
 
    inference.js:417:1
    417| 'a.b.d' as J1; // ERROR
         ^^^^^^^ [1]
 
 References:
-   inference.js:412:148
-   412|     T extends Readonly<[string | number | boolean | bigint, ...infer U extends ReadonlyArray<string | number | boolean | bigint>]> ? `${T[0]}${D}${Join<U, D>}` :
-                                                                                                                                                           ^^^^^^^^^^ [2]
+   inference.js:417:12
+   417| 'a.b.d' as J1; // ERROR
+                   ^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------------- inference.js:421:1
@@ -2652,6 +2653,57 @@ References:
                           ^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------------- literal_precision.js:163:33
+
+Cannot assign `` `...` `` to `badEv` because `"open_media"` [1] is incompatible with `"open_modal"` [2].
+[incompatible-type]
+
+   literal_precision.js:163:33
+   163|     const badEv: 'open_modal' = `open_${type}`; // error
+                                        ^^^^^^^^^^^^^^ [1]
+
+References:
+   literal_precision.js:163:18
+   163|     const badEv: 'open_modal' = `open_${type}`; // error
+                         ^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- literal_precision.js:173:3
+
+Cannot cast `indirectUnion` to `"open_modal"` because `IndirectUnion` [1] is incompatible with `"open_modal"` [2].
+[incompatible-type]
+
+   literal_precision.js:173:3
+   173|   indirectUnion as 'open_modal'; // error
+          ^^^^^^^^^^^^^
+
+References:
+   literal_precision.js:171:32
+   171|   declare const indirectUnion: IndirectUnion;
+                                       ^^^^^^^^^^^^^ [1]
+   literal_precision.js:173:20
+   173|   indirectUnion as 'open_modal'; // error
+                           ^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- literal_precision.js:178:3
+
+Cannot cast `indirectWide` to `` `bye_${string}` `` because `IndirectWide` [1] is incompatible with
+`` `bye_${string}` `` [2]. [incompatible-type]
+
+   literal_precision.js:178:3
+   178|   indirectWide as `bye_${string}`; // error
+          ^^^^^^^^^^^^
+
+References:
+   literal_precision.js:176:31
+   176|   declare const indirectWide: IndirectWide;
+                                      ^^^^^^^^^^^^ [1]
+   literal_precision.js:178:19
+   178|   indirectWide as `bye_${string}`; // error
+                          ^^^^^^^^^^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------------ path_test.js:4:34
 
 Cannot instantiate `PathImpl` because in type argument `K`: `unknown` [1] is not an object. [not-an-object]
@@ -2717,9 +2769,7 @@ Cannot call `get` because in type argument `P`: [incompatible-type]
  - Or `"address.invalid"` [1] is incompatible with `"firstName"` [2].
  - Or `"address.invalid"` [1] is incompatible with `"lastName"` [2].
  - Or `"address.invalid"` [1] is incompatible with `"address"` [2].
- - Or `"invalid"` [1] is incompatible with `"city"` [3].
- - Or `"invalid"` [1] is incompatible with `"state"` [3].
- - Or property `address.invalid` is missing in `Obj` [4].
+ - Or property `address.invalid` is missing in `Obj` [3].
 
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
@@ -2732,12 +2782,9 @@ References:
    path_test.js:8:28
     8| type Path<T> = PathImpl<T, keyof T> | keyof T;
                                   ^^^^^^^ [2]
-   path_test.js:4:34
-    4|     ? K | `${K}.${PathImpl<T[K], keyof T[K]>}` // error: Flow does not relate `keyof T[K]` to itself (TypeScript accepts)
-                                        ^^^^^^^^^^ [3]
    path_test.js:36:23
    36| declare const object: Obj;
-                             ^^^ [4]
+                             ^^^ [3]
 
 
 Error ------------------------------------------------------------------------------------------- recursive_path.js:25:5
@@ -2877,4 +2924,4 @@ References:
 
 
 
-Found 184 errors
+Found 187 errors

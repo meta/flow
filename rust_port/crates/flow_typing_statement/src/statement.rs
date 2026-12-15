@@ -1684,7 +1684,14 @@ fn string_literal_value<'a>(
                     DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
                 ))
             };
-            natural_inference::adjust_precision(cx, syntactic_flags, precise, general, &loc)
+            let Ok(t) = natural_inference::adjust_precision::<std::convert::Infallible>(
+                cx,
+                syntactic_flags,
+                |cx| Ok(precise(cx)),
+                general,
+                &loc,
+            );
+            t
         },
     )
 }
@@ -1734,7 +1741,14 @@ fn boolean_literal_inner<'a>(
             let reason = mk_annot_reason(None, loc.dupe());
             Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::BoolGeneralT)))
         };
-        natural_inference::adjust_precision(cx, syntactic_flags, precise, general, &loc)
+        let Ok(t) = natural_inference::adjust_precision::<std::convert::Infallible>(
+            cx,
+            syntactic_flags,
+            |cx| Ok(precise(cx)),
+            general,
+            &loc,
+        );
+        t
     }
 }
 
@@ -1785,7 +1799,14 @@ fn number_literal_inner<'a>(
                 DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
             ))
         };
-        natural_inference::adjust_precision(cx, syntactic_flags, precise, general, &loc)
+        let Ok(t) = natural_inference::adjust_precision::<std::convert::Infallible>(
+            cx,
+            syntactic_flags,
+            |cx| Ok(precise(cx)),
+            general,
+            &loc,
+        );
+        t
     }
 }
 
@@ -1832,7 +1853,14 @@ fn bigint_literal_inner<'a>(
                 DefT::new(DefTInner::BigIntGeneralT(Literal::AnyLiteral)),
             ))
         };
-        natural_inference::adjust_precision(cx, syntactic_flags, precise, general, &loc)
+        let Ok(t) = natural_inference::adjust_precision::<std::convert::Infallible>(
+            cx,
+            syntactic_flags,
+            |cx| Ok(precise(cx)),
+            general,
+            &loc,
+        );
+        t
     }
 }
 
@@ -8645,29 +8673,51 @@ fn expression_<'a>(
                     let t = natural_inference::adjust_precision(
                         cx,
                         &syntactic_flags,
-                        |cx| {
+                        |cx| -> Result<Type, JobError> {
                             let quasis = inner
                                 .quasis
                                 .iter()
                                 .map(|quasi| quasi.value.cooked.dupe())
                                 .collect();
-                            // Resolve tvars (e.g. identifier lookups) so literal
-                            // unions fold eagerly, matching TypeScript.
                             let types = expressions
                                 .iter()
-                                .map(|e| cx.find_resolved(&e.loc().1))
-                                .collect();
-                            template_literal_type::resolve_for_value(
+                                .map(|e| {
+                                    let t = &e.loc().1;
+                                    let needs_concretize = match t.deref() {
+                                        TypeInner::OpenT(_)
+                                        | TypeInner::AnnotT(..)
+                                        | TypeInner::EvalT { .. }
+                                        | TypeInner::TypeAppT(..)
+                                        | TypeInner::ThisTypeAppT(..)
+                                        | TypeInner::KeysT(..)
+                                        | TypeInner::NamespaceT(_) => true,
+                                        TypeInner::UnionT(_, rep) => rep.check_enum().is_none(),
+                                        _ => false,
+                                    };
+                                    if needs_concretize {
+                                        flow_js_utils::flow_js_result_to_job_error(
+                                            FlowJs::singleton_concrete_type_for_inspection(
+                                                cx,
+                                                reason_of_t(t),
+                                                t,
+                                            ),
+                                        )
+                                    } else {
+                                        Ok(t.dupe())
+                                    }
+                                })
+                                .collect::<Result<Vec<_>, _>>()?;
+                            Ok(template_literal_type::resolve_for_value(
                                 quasis,
                                 types,
                                 loc.dupe(),
                                 cx,
                                 from_annot,
-                            )
+                            ))
                         },
                         |_| t_out.dupe(),
                         &loc,
-                    );
+                    )?;
                     (t, expressions)
                 }
             };
