@@ -20,6 +20,11 @@ import {analyze} from './scope-manager';
 type ParseForESLintOptions = Readonly<{
   ...PartialAnalyzeOptions,
   /**
+   * Which files may use Flow syntax; see flow-parser's `flow` option.
+   * Defaults to `'all'`.
+   */
+  flow?: 'all' | 'detect' | 'require-pragma',
+  /**
    * Path of the file being parsed; lets the parser recognise ambient files
    * (`.d.ts`, `.js.flow`) by extension.
    */
@@ -29,7 +34,7 @@ type ParseForESLintOptions = Readonly<{
 function parse(code: string, options?: ParseForESLintOptions): Program {
   const parserOptions = {
     allowReturnOutsideFunction: true,
-    flow: 'all' as 'all',
+    flow: options?.flow ?? ('all' as 'all'),
     sourceType: options?.sourceType ?? ('module' as 'module'),
     tokens: true,
     enableExperimentalComponentSyntax:
@@ -87,7 +92,11 @@ function parseForESLint(
     leave() {},
   });
 
-  const {sourceFilename: _sourceFilename, ...analyzeOptions} = options ?? {};
+  const {
+    flow: _flow,
+    sourceFilename: _sourceFilename,
+    ...analyzeOptions
+  } = options ?? {};
   const scopeManager = analyze(ast, analyzeOptions);
 
   return {
