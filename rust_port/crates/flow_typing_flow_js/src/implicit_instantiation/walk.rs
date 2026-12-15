@@ -2286,7 +2286,7 @@ impl<'e> Walker<'e> {
             (TypeInner::GenericT(deref!(GenericTData { bound, .. })), _) => self.walk(cx, bound, &u),
             (TypeInner::TypeAppT(a), TypeInner::TypeAppT(b)) => {
                 // Applications of the same alias or class are compared argument by argument
-                // when they write as many arguments, as subtyping does (`ConcretizeTypeAppsT`);
+                // when they write as many arguments, as subtyping does (`compare_type_apps`);
                 // otherwise by their expansions, where a default stands in for an argument left
                 // out. TypeScript infers from the arguments of two applications of the same alias
                 // at the variance it measures, even when subtyping relates them by their

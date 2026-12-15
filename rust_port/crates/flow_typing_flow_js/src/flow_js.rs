@@ -149,6 +149,7 @@ use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::TupleElement;
 use flow_typing_type::type_::TupleView;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
@@ -1025,6 +1026,17 @@ impl FlowJs {
         ctor: &Construct<Cx>,
     ) -> Result<(), FlowJsException> {
         dispatch::construct(cx, env, trace, class_, ctor)
+    }
+
+    pub(super) fn compare_type_apps_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        use_op: &UseOp,
+        lower: &TypeAppTData,
+        upper: &TypeAppTData,
+    ) -> Result<(), FlowJsException> {
+        dispatch::compare_type_apps(cx, env, trace, use_op, lower, upper)
     }
 
     pub(super) fn multiflow_subtype_with_env<'cx>(

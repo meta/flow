@@ -2173,7 +2173,6 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleSpecializeT
             }
         }
-        UseTInner::ConcretizeTypeAppsT(..) => UpperKind::IncompatibleSpecializeT,
         _ => UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into()),
     }
 }
@@ -2186,9 +2185,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::MethodT(data) => data.reason.loc().dupe(),
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
         UseTInner::SpecializeT(data) => data.reason2.loc().dupe(),
-        UseTInner::ConcretizeTypeAppsT(_, deref!((_, _, _, reason, _)), _, _) => {
-            reason.loc().dupe()
-        }
         UseTInner::LookupT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),

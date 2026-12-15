@@ -5366,34 +5366,22 @@ pub fn rec_sub_t<'cx>(
         // We cannot compare the non-concretized versions since they may have been
         // reposition, they may be two OpenTs from different locations, or any other
         // way you can access the same PolyT via different means that results in a
-        // different c being passed to TypeAppT.
-        //
-        // We use the ConcretizeTypeAppsT use type to concretize both the c of our
-        // upper and lower TypeAppT bound. We start by concretizing the upper bound
-        // which we signal by setting the final element in ConcretizeTypeAppsT to
-        // true.
-        //
-        // The next step happens back in flow_js.rs, at the cases for a
-        // ConcretizeTypeAppsT use type.
+        // different c being passed to TypeAppT. See `compare_type_apps`.
         (
-            TypeAppT(deref!(TypeAppTData {
-                reason: r1,
-                use_op: op1,
-                type_: c1,
-                targs: ts1,
-                from_value: fv1,
-                use_desc: _,
-                strictness_kind: s1,
-            })),
-            TypeAppT(deref!(TypeAppTData {
-                reason: r2,
-                use_op: op2,
-                type_: c2,
-                targs: ts2,
-                from_value: fv2,
-                use_desc: _,
-                strictness_kind: s2,
-            })),
+            TypeAppT(
+                lower @ deref!(TypeAppTData {
+                    type_: c1,
+                    targs: ts1,
+                    ..
+                }),
+            ),
+            TypeAppT(
+                upper @ deref!(TypeAppTData {
+                    type_: c2,
+                    targs: ts2,
+                    ..
+                }),
+            ),
         ) => {
             if let Some(env) = instantiation_utils::type_app_expansion::push_unless_loop(
                 cx,
@@ -5408,18 +5396,7 @@ pub fn rec_sub_t<'cx>(
                 c2,
                 ts2,
             ) {
-                FlowJs::rec_flow_with_env(
-                    cx,
-                    &env,
-                    trace,
-                    c2,
-                    &UseT::new(ConcretizeTypeAppsT(
-                        use_op.dupe(),
-                        Box::new((ts2.dupe(), *fv2, op2.dupe(), r2.dupe(), *s2)),
-                        Box::new((c1.dupe(), ts1.dupe(), *fv1, op1.dupe(), r1.dupe(), *s1)),
-                        true,
-                    )),
-                )?;
+                FlowJs::compare_type_apps_with_env(cx, &env, trace, &use_op, lower, upper)?;
             }
             Ok(())
         }

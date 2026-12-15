@@ -31,11 +31,11 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         },
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSuperCheck(_),
+                kind: ConcretizationKind::ConcretizeForSuperCheck(_)
+                    | ConcretizationKind::ConcretizeForTypeApps,
                 ..
             }),
-        )
-        | UseTInner::ConcretizeTypeAppsT(..) => true,
+        ) => true,
         UseTInner::GetPropT(..)
         | UseTInner::ConcretizeT(..)
         | UseTInner::LookupT(..)

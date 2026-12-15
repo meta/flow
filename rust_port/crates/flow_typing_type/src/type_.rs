@@ -3214,12 +3214,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Operation on polymorphic types
     SpecializeT(Box<SpecializeTData<CX>>),
-    ConcretizeTypeAppsT(
-        UseOp,
-        Box<(Rc<[Type]>, bool, UseOp, Reason, TypeStrictnessKind)>,
-        Box<(Type, Rc<[Type]>, bool, UseOp, Reason, TypeStrictnessKind)>,
-        bool,
-    ),
 
     // Operation on prototypes
     LookupT(Box<LookupTData>),
@@ -3243,9 +3237,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
-            UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
-                UseTInner::ConcretizeTypeAppsT(a.clone(), b.clone(), c.clone(), *d)
-            }
             UseTInner::LookupT(a) => UseTInner::LookupT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
@@ -3262,10 +3253,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
-            (
-                UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
-                UseTInner::ConcretizeTypeAppsT(a2, b2, c2, d2),
-            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2,
             (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
@@ -3289,12 +3276,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::MethodT(a) => a.hash(state),
             UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::SpecializeT(a) => a.hash(state),
-            UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-                d.hash(state);
-            }
             UseTInner::LookupT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
@@ -3322,7 +3303,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::MethodT(..) => 4,
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::SpecializeT(..) => 25,
-                UseTInner::ConcretizeTypeAppsT(..) => 28,
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
@@ -3339,14 +3319,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
-            (
-                UseTInner::ConcretizeTypeAppsT(a1, b1, c1, d1),
-                UseTInner::ConcretizeTypeAppsT(a2, b2, c2, d2),
-            ) => a1
-                .cmp(a2)
-                .then_with(|| b1.cmp(b2))
-                .then_with(|| c1.cmp(c2))
-                .then_with(|| d1.cmp(d2)),
             (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
@@ -3367,13 +3339,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
-            UseTInner::ConcretizeTypeAppsT(a, b, c, d) => f
-                .debug_tuple("ConcretizeTypeAppsT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .field(d)
-                .finish(),
             UseTInner::LookupT(a) => f.debug_tuple("LookupT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
@@ -6732,6 +6697,10 @@ pub enum ConcretizationKind {
     /// would all fail alike. The use is that of the call. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForCall(UseOp),
+    /// For the polymorphic type that a type application compared with another one applies: keeps
+    /// polymorphic types and intersections whole. The types are recorded with where they were
+    /// reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForTypeApps,
     ConcretizeAll,
 }
 
@@ -13345,6 +13314,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                 "ConcretizeT ConcretizeForReposUse".to_string()
             }
             ConcretizationKind::ConcretizeForCall(_) => "ConcretizeT ConcretizeForCall".to_string(),
+            ConcretizationKind::ConcretizeForTypeApps => {
+                "ConcretizeT ConcretizeForTypeApps".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13438,7 +13410,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
-        UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
     }
 }
 

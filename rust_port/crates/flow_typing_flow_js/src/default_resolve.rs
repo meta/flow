@@ -266,7 +266,6 @@ pub fn default_resolve_touts<C>(
             }
             Some(Cont::Lower(..)) | None => Ok(()),
         },
-        UseTInner::ConcretizeTypeAppsT(..) => Ok(()),
         UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
             resolve_lookup_action(cx, lookup_action)
         }

@@ -3816,6 +3816,230 @@ fn this_specialize_concrete<'cx>(
     Ok(())
 }
 
+/// Checks the application `lower` of a polymorphic type against the application `upper`, as the
+/// subtyping of two type applications does, with the use `use_op`. The polymorphic types that they
+/// apply are concretized, the upper one first, and each pair is compared where the lower one was
+/// reached, under the type application expansions that reached it: see [compare_applied_polys].
+/// They are compared rather than the types written in the applications, which can reach the same
+/// polymorphic type in different ways.
+pub(super) fn compare_type_apps<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    lower: &TypeAppTData,
+    upper: &TypeAppTData,
+) -> Result<(), FlowJsException> {
+    for_each_applied_poly(
+        cx,
+        env,
+        trace,
+        &upper.reason,
+        &upper.use_op,
+        &upper.type_,
+        &|cx, env, trace, upper_op, upper_poly| {
+            for_each_applied_poly(
+                cx,
+                env,
+                trace,
+                &lower.reason,
+                &lower.use_op,
+                &lower.type_,
+                &|cx, env, trace, lower_op, lower_poly| {
+                    compare_applied_polys(
+                        cx,
+                        env,
+                        trace,
+                        use_op,
+                        (lower, lower_op, lower_poly),
+                        (upper, upper_op, upper_poly),
+                    )
+                },
+            )
+        },
+    )
+}
+
+/// Goes on with `k` from each polymorphic type that `c`, the type that the type application with
+/// the reason `reason` and the use `op` applies, concretizes to, where it was reached. The members
+/// of an intersection are tried in turn, as for any other use of an intersection. Applying a type
+/// that is not polymorphic is reported where the type application is written, so it is not
+/// compared.
+fn for_each_applied_poly<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    op: &UseOp,
+    c: &Type,
+    k: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &UseOp,
+        &PolyTData,
+    ) -> Result<(), FlowJsException>,
+) -> Result<(), FlowJsException> {
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForTypeApps,
+        cx,
+        env,
+        trace,
+        reason,
+        c,
+        |cx, Reached { t, env, trace, .. }| match t.deref() {
+            DefT(_, deref!(PolyT(poly))) => k(cx, &env, trace, op, poly),
+            IntersectionT(_, rep) => {
+                let member_op =
+                    VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(op.dupe())));
+                let cases: Vec<
+                    Box<
+                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                            + '_,
+                    >,
+                > = rep
+                    .members_iter()
+                    .map(|member| {
+                        let member_op = member_op.dupe();
+                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            for_each_applied_poly(cx, env, trace, reason, &member_op, member, k)
+                        }) as _
+                    })
+                    .collect();
+                speculation_kit::try_custom(
+                    cx,
+                    &env,
+                    Some(op.dupe()),
+                    None,
+                    None,
+                    reason.loc().dupe(),
+                    cases,
+                )
+            }
+            _ => Ok(()),
+        },
+    )
+}
+
+/// Compares the application `lower` of the polymorphic type `poly1` with the application `upper` of
+/// `poly2`, with the uses `op1` and `op2` of the applications. Applications of the same polymorphic
+/// type compare their type arguments only, by the variances of its type parameters under the
+/// strictness that the applications produce, as long as those are the variances of the polymorphic
+/// type: a TypeScript alias is only covariant in a type parameter that declares no variance if the
+/// parameter occurs covariantly in it. Applications with the same type arguments are the same type
+/// whatever the variances. Other applications are expanded and the expansions compared.
+fn compare_applied_polys<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    (lower, op1, poly1): (&TypeAppTData, &UseOp, &PolyTData),
+    (upper, op2, poly2): (&TypeAppTData, &UseOp, &PolyTData),
+) -> Result<(), FlowJsException> {
+    let TypeAppTData {
+        reason: r1,
+        targs: ts1,
+        from_value: fv1,
+        strictness_kind: s1,
+        ..
+    } = lower;
+    let TypeAppTData {
+        reason: r2,
+        targs: ts2,
+        from_value: fv2,
+        strictness_kind: s2,
+        ..
+    } = upper;
+    let PolyTData {
+        tparams_loc: tparams_loc1,
+        tparams: xs1,
+        t_out: t1,
+        id: id1,
+        strictness_kind: lower_strictness_kind,
+        ..
+    } = poly1;
+    let PolyTData {
+        tparams_loc: tparams_loc2,
+        tparams: xs2,
+        t_out: t2,
+        id: id2,
+        strictness_kind: upper_strictness_kind,
+        ..
+    } = poly2;
+    if id1 == id2
+        && ts1.len() == ts2.len()
+        && !flow_js_utils::wraps_utility_type(cx, t1)
+        && fv1 == fv2
+        && (check_polarity::ts_alias_noncovariant_type_params(cx, Some(trace), poly1)?.is_empty()
+            || ts1
+                .iter()
+                .zip(ts2.iter())
+                .all(|(a, b)| concrete_type_eq::eq_with_env(cx, env, a, b)))
+    {
+        let targs: Vec<_> = ts1
+            .iter()
+            .zip(ts2.iter())
+            .map(|(t1, t2)| (t1.dupe(), t2.dupe()))
+            .collect();
+        let lower_strictness_kind = type_subst::type_app_join(t1, *s1).join(*lower_strictness_kind);
+        let upper_strictness_kind = type_subst::type_app_join(t1, *s2).join(*upper_strictness_kind);
+        type_app_variance_check(
+            cx,
+            env,
+            trace,
+            use_op.dupe(),
+            r1,
+            r2,
+            Some(t1),
+            targs,
+            tparams_loc1.dupe(),
+            &Vec1::try_from_vec(xs1.to_vec()).unwrap(),
+            lower_strictness_kind.join(upper_strictness_kind),
+        )
+    } else {
+        let (op1_eff, op2_eff) = match root_of_use_op(use_op) {
+            RootUseOp::UnknownUse => (op1.dupe(), op2.dupe()),
+            _ => (use_op.dupe(), use_op.dupe()),
+        };
+        let t1_inst = mk_typeapp_instance_of_poly(
+            cx,
+            env,
+            trace,
+            op2_eff,
+            r2,
+            r1,
+            *fv1,
+            id1.dupe(),
+            tparams_loc1.dupe(),
+            Vec1::try_from_vec(xs1.to_vec()).unwrap(),
+            t1,
+            ts1.dupe(),
+            *s1,
+        )?;
+        let t2_inst = mk_typeapp_instance_of_poly(
+            cx,
+            env,
+            trace,
+            op1_eff,
+            r1,
+            r2,
+            *fv2,
+            id2.dupe(),
+            tparams_loc2.dupe(),
+            Vec1::try_from_vec(xs2.to_vec()).unwrap(),
+            t2,
+            ts2.dupe(),
+            *s2,
+        )?;
+        rec_flow(
+            cx,
+            env,
+            trace,
+            (&t1_inst, &UseT::new(UseT(use_op.dupe(), t2_inst))),
+        )
+    }
+}
+
 /// Runs the React tool `tool` on each possible type of the component `component`. `trace` is that
 /// of the flow this runs in, if any.
 pub(super) fn react_kit<'cx>(
@@ -6346,171 +6570,20 @@ fn __flow_impl<'cx>(
                 DepthTrace::rec_trace(trace),
             )));
         }
-        // This is the second step in checking a TypeAppT ~> TypeAppT.
-        // The first step is in subtyping_kit.rs, and concretizes the c (the
-        // `type_` field) for our upper bound TypeAppT.
-        //
-        // When we have done that, then we want to concretize the lower bound. We
-        // flip all our arguments to ConcretizeTypeAppsT and set the final element
-        // to false to signal that we have concretized the upper bound's c.
-        //
-        // If the upper bound's c is not a PolyT then we will fall down to an
-        // incompatible use error.
+        // The polymorphic types that two type applications compared with each other apply are
+        // compared where they were reached, and the members of an intersection one at a time:
+        // see `compare_type_apps`.
         (
-            DefT(_, deref!(PolyT(_))),
-            ConcretizeTypeAppsT(
-                use_op,
-                deref!((ts2, fv2, op2, r2, s2)),
-                deref!((c1, ts1, fv1, op1, r1, s1)),
-                true,
+            DefT(_, deref!(PolyT(_))) | IntersectionT(..),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForTypeApps,
+                    collector,
+                    ..
+                }),
             ),
         ) => {
-            let c2 = l.dupe();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    c1,
-                    &UseT::new(ConcretizeTypeAppsT(
-                        use_op.dupe(),
-                        Box::new((ts1.dupe(), *fv1, op1.dupe(), r1.dupe(), *s1)),
-                        Box::new((c2, ts2.dupe(), *fv2, op2.dupe(), r2.dupe(), *s2)),
-                        false,
-                    )),
-                ),
-            )?;
-        }
-        // When we have concretized the c for our lower bound TypeAppT then we can
-        // finally run our TypeAppT ~> TypeAppT logic. If we have referentially the
-        // same PolyT for each TypeAppT then we want to check the type arguments only,
-        // by the variance of the type parameters under the strictness that the
-        // applications produce, as long as those are the variances of the PolyT: a
-        // TypeScript alias is only covariant in a type parameter that declares no
-        // variance if the parameter occurs covariantly in it. Applications with the
-        // same type arguments are the same type whatever the variances. Otherwise we
-        // want to expand our TypeAppTs and compare the expanded results.
-        //
-        // If the lower bound's c is not a PolyT then we will fall down to an
-        // incompatible use error.
-        //
-        // The upper bound's c should always be a PolyT here since we could not have
-        // made it here if it was not given the logic of our earlier case.
-        (
-            DefT(
-                _,
-                deref!(
-                    PolyT(
-                        poly1 @ deref!(PolyTData {
-                            tparams_loc: tparams_loc1,
-                            tparams: xs1,
-                            t_out: t1,
-                            id: id1,
-                            strictness_kind: lower_strictness_kind,
-                            ..
-                        }),
-                    )
-                ),
-            ),
-            ConcretizeTypeAppsT(
-                use_op,
-                deref!((ts1, fv1, op1, r1, s1)),
-                deref!((
-                    deref!(DefT(
-                        _,
-                        deref!(PolyT(deref!(PolyTData {
-                            tparams_loc: tparams_loc2,
-                            tparams: xs2,
-                            t_out: t2,
-                            id: id2,
-                            strictness_kind: upper_strictness_kind,
-                            ..
-                        })))
-                    )),
-                    ts2,
-                    fv2,
-                    op2,
-                    r2,
-                    s2,
-                )),
-                false,
-            ),
-        ) => {
-            if id1 == id2
-                && ts1.len() == ts2.len()
-                && !flow_js_utils::wraps_utility_type(cx, t1)
-                && fv1 == fv2
-                && (check_polarity::ts_alias_noncovariant_type_params(cx, Some(trace), poly1)?
-                    .is_empty()
-                    || ts1
-                        .iter()
-                        .zip(ts2.iter())
-                        .all(|(a, b)| concrete_type_eq::eq_with_env(cx, env, a, b)))
-            {
-                let targs: Vec<_> = ts1
-                    .iter()
-                    .zip(ts2.iter())
-                    .map(|(t1, t2)| (t1.dupe(), t2.dupe()))
-                    .collect();
-                let lower_strictness_kind =
-                    type_subst::type_app_join(t1, *s1).join(*lower_strictness_kind);
-                let upper_strictness_kind =
-                    type_subst::type_app_join(t1, *s2).join(*upper_strictness_kind);
-                type_app_variance_check(
-                    cx,
-                    env,
-                    trace,
-                    use_op.dupe(),
-                    r1,
-                    r2,
-                    Some(t1),
-                    targs,
-                    tparams_loc1.dupe(),
-                    &Vec1::try_from_vec(xs1.to_vec()).unwrap(),
-                    lower_strictness_kind.join(upper_strictness_kind),
-                )?;
-            } else {
-                let (op1_eff, op2_eff) = match root_of_use_op(use_op) {
-                    RootUseOp::UnknownUse => (op1.dupe(), op2.dupe()),
-                    _ => (use_op.dupe(), use_op.dupe()),
-                };
-                let t1_inst = mk_typeapp_instance_of_poly(
-                    cx,
-                    env,
-                    trace,
-                    op2_eff,
-                    r2,
-                    r1,
-                    *fv1,
-                    id1.dupe(),
-                    tparams_loc1.dupe(),
-                    Vec1::try_from_vec(xs1.to_vec()).unwrap(),
-                    t1,
-                    ts1.dupe(),
-                    *s1,
-                )?;
-                let t2_inst = mk_typeapp_instance_of_poly(
-                    cx,
-                    env,
-                    trace,
-                    op1_eff,
-                    r1,
-                    r2,
-                    *fv2,
-                    id2.dupe(),
-                    tparams_loc2.dupe(),
-                    Vec1::try_from_vec(xs2.to_vec()).unwrap(),
-                    t2,
-                    ts2.dupe(),
-                    *s2,
-                )?;
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (&t1_inst, &UseT::new(UseT(use_op.dupe(), t2_inst))),
-                )?;
-            }
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             TypeAppT(
@@ -11289,7 +11362,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                        | ConcretizationKind::ConcretizeForSetProp(_),
+                        | ConcretizationKind::ConcretizeForSetProp(_)
+                        | ConcretizationKind::ConcretizeForTypeApps,
                     collector,
                     ..
                 }),
@@ -11298,8 +11372,7 @@ fn __flow_impl<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Applying a type that is not polymorphic is reported where the type application is
-        // written, so expanding the application, or comparing it with another one, does not
-        // report it again.
+        // written, so expanding the application does not report it again.
         (
             _,
             SpecializeT(
@@ -11307,8 +11380,7 @@ fn __flow_impl<'cx>(
                     mode: SpecializeMode::Expand { targs: Some(_), .. },
                     ..
                 }),
-            )
-            | ConcretizeTypeAppsT(..),
+            ),
         ) => {
             default_resolve::default_resolve_touts(
                 cx,

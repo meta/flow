@@ -455,23 +455,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::ConcretizeTypeAppsT(u_inner, deref!((ts1, b1, op, r1, s1)), x2, b2) => {
-            let u_inner = u_inner.clone();
-            let ts1 = ts1.clone();
-            let b1 = *b1;
-            let r1 = r1.dupe();
-            let s1 = *s1;
-            let x2 = x2.clone();
-            let b2 = *b2;
-            call_util(op, &move |op| {
-                UseT::new(UseTInner::ConcretizeTypeAppsT(
-                    u_inner.clone(),
-                    Box::new((ts1.clone(), b1, op, r1.dupe(), s1)),
-                    x2.clone(),
-                    b2,
-                ))
-            })
-        }
         UseTInner::ObjKitT(op, r, x, y, t) => {
             let r = r.dupe();
             let x = x.clone();
