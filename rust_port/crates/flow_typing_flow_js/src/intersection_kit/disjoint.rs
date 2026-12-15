@@ -16,6 +16,7 @@ use std::ops::Deref;
 use dupe::Dupe;
 use flow_typing_context::Context;
 use flow_typing_flow_common::flow_js_utils;
+use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
@@ -24,6 +25,10 @@ use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::nominal;
+use flow_utils_concurrency::job_error::JobError;
+
+use crate::flow_js::FlowJs;
 
 // These tags represent sets of values that have no overlap.
 // - ObjTag represents objects that are not callable. Callable objects are associated
@@ -74,16 +79,18 @@ impl std::hash::Hash for TypeByPtr {
     }
 }
 
-struct TagState {
+struct TagState<'a> {
+    env: &'a FlowJsEnv,
     active: Vec<Type>,
     memo: HashMap<TypeByPtr, Option<TypeTagSet>>,
     budget: usize,
     hit_cutoff: bool,
 }
 
-impl TagState {
-    fn new() -> Self {
+impl<'a> TagState<'a> {
+    fn new(env: &'a FlowJsEnv) -> Self {
         Self {
+            env,
             active: Vec::new(),
             memo: HashMap::new(),
             budget: MAX_TAG_VISITS,
@@ -110,11 +117,7 @@ fn non_nullish_tags() -> TypeTagSet {
     ])
 }
 
-fn tag_of_def_t<'cx>(
-    cx: &mut Context<'cx>,
-    d: &DefTInner,
-    state: &mut TagState,
-) -> Option<TypeTagSet> {
+fn tag_of_def_t<'cx>(cx: &mut Context<'cx>, d: &DefTInner) -> Option<TypeTagSet> {
     use type_tag::TypeTag;
     use type_tag::TypeTagInner;
     match d {
@@ -158,11 +161,11 @@ fn tag_of_def_t<'cx>(
         }
         DefTInner::InstanceT(instance_t) => tag_of_inst(&instance_t.inst),
         DefTInner::ArrT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::ArrTag)])),
-        DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => tag_of_t_rec(cx, t_out, state),
         DefTInner::EnumValueT(_) => Some(BTreeSet::from([TypeTag(TypeTagInner::EnumTag)])),
         DefTInner::EmptyT => Some(BTreeSet::new()),
         DefTInner::RendersT(_, _) => Some(BTreeSet::from([TypeTag(TypeTagInner::RendersTag)])),
-        DefTInner::MixedT(_, _)
+        DefTInner::PolyT(_)
+        | DefTInner::MixedT(_, _)
         | DefTInner::ClassT(_)
         | DefTInner::TypeT { .. }
         | DefTInner::ReactAbstractComponentT(_)
@@ -201,36 +204,65 @@ fn tag_of_inst(inst: &InstType) -> Option<TypeTagSet> {
     Some(tags)
 }
 
-fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> Option<TypeTagSet> {
+fn tag_of_t_rec<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    state: &mut TagState<'_>,
+) -> Result<Option<TypeTagSet>, JobError> {
     if state.budget == 0 {
         state.hit_cutoff = true;
-        return None;
+        return Ok(None);
     }
     state.budget -= 1;
     match t.deref() {
-        TypeInner::DefT(_, d) => tag_of_def_t(cx, d.deref(), state),
+        TypeInner::DefT(_, deref!(DefTInner::PolyT(deref!(PolyTData { t_out, .. })))) => {
+            tag_of_t_rec(cx, t_out, state)
+        }
+        TypeInner::DefT(_, d) => Ok(tag_of_def_t(cx, d.deref())),
         TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => {
-            tag_of_inst(&instance.inst)
+            Ok(tag_of_inst(&instance.inst))
         }
         TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
             let resolved = cx.find_resolved(t);
             if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
-                None
+                Ok(None)
             } else {
                 tag_of_t_rec(cx, &resolved, state)
             }
         }
         TypeInner::NominalT { nominal_type, .. } => {
-            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
+            if matches!(
+                nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
+            ) || state.active.iter().any(|s| Type::ptr_eq(s, t))
+            {
                 state.hit_cutoff = true;
-                return None;
+                return Ok(None);
             }
             state.active.push(t.dupe());
             let inner = flow_js_utils::visible_underlying_t(cx, nominal_type)
                 .or(nominal_type.upper_t.as_ref());
             let result = match inner {
                 Some(inner) => tag_of_t_rec(cx, inner, state),
-                None => None,
+                None => Ok(None),
+            };
+            state.active.pop();
+            result
+        }
+        TypeInner::EvalT {
+            type_: root,
+            defer_use_t,
+            id,
+        } => {
+            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
+                state.hit_cutoff = true;
+                return Ok(None);
+            }
+            state.active.push(t.dupe());
+            let result = match FlowJs::try_eval_destructor(cx, state.env, root, defer_use_t, id) {
+                Ok(Some(evaluated)) => tag_of_t_rec(cx, &evaluated, state),
+                Ok(None) => Ok(None),
+                Err(e) => Err(e),
             };
             state.active.pop();
             result
@@ -238,11 +270,11 @@ fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> O
         TypeInner::IntersectionT(_, rep) => {
             let key = TypeByPtr(t.dupe());
             if let Some(cached) = state.memo.get(&key) {
-                return cached.clone();
+                return Ok(cached.clone());
             }
             if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
                 state.hit_cutoff = true;
-                return None;
+                return Ok(None);
             }
             state.active.push(t.dupe());
             let prev_cutoff = state.hit_cutoff;
@@ -250,21 +282,29 @@ fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> O
             let mut acc = TypeTagSet::new();
             let mut all_known = true;
             let mut has_empty = false;
+            let mut err = None;
             for member in rep.members_iter() {
                 match tag_of_t_rec(cx, member, state) {
-                    Some(tags) if tags.is_empty() => {
+                    Ok(Some(tags)) if tags.is_empty() => {
                         has_empty = true;
                         break;
                     }
-                    Some(tags) => acc.extend(tags),
-                    None => {
+                    Ok(Some(tags)) => acc.extend(tags),
+                    Ok(None) => {
                         all_known = false;
+                    }
+                    Err(e) => {
+                        err = Some(e);
+                        break;
                     }
                 }
             }
             state.active.pop();
             let subtree_cutoff = state.hit_cutoff;
             state.hit_cutoff = prev_cutoff || subtree_cutoff;
+            if let Some(e) = err {
+                return Err(e);
+            }
             let result = if has_empty {
                 Some(TypeTagSet::new())
             } else if all_known {
@@ -277,27 +317,32 @@ fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> O
             if !subtree_cutoff {
                 state.memo.insert(key, result.clone());
             }
-            result
+            Ok(result)
         }
         TypeInner::UnionT(_, rep) => {
             let key = TypeByPtr(t.dupe());
             if let Some(cached) = state.memo.get(&key) {
-                return cached.clone();
+                return Ok(cached.clone());
             }
             if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
                 state.hit_cutoff = true;
-                return None;
+                return Ok(None);
             }
             state.active.push(t.dupe());
             let prev_cutoff = state.hit_cutoff;
             state.hit_cutoff = false;
             let mut acc = TypeTagSet::new();
             let mut all_known = true;
+            let mut err = None;
             for member in rep.members_iter() {
                 match tag_of_t_rec(cx, member, state) {
-                    Some(tags) => acc.extend(tags),
-                    None => {
+                    Ok(Some(tags)) => acc.extend(tags),
+                    Ok(None) => {
                         all_known = false;
+                        break;
+                    }
+                    Err(e) => {
+                        err = Some(e);
                         break;
                     }
                 }
@@ -305,19 +350,21 @@ fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> O
             state.active.pop();
             let subtree_cutoff = state.hit_cutoff;
             state.hit_cutoff = prev_cutoff || subtree_cutoff;
+            if let Some(e) = err {
+                return Err(e);
+            }
             let result = all_known.then_some(acc);
             if !subtree_cutoff {
                 state.memo.insert(key, result.clone());
             }
-            result
+            Ok(result)
         }
         // Most of the types below should have boiled away thanks to concretization.
         TypeInner::NamespaceT(ns) => tag_of_t_rec(cx, &ns.values_type, state),
-        TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => Some(
+        TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => Ok(Some(
             BTreeSet::from([type_tag::TypeTag(type_tag::TypeTagInner::StringTag)]),
-        ),
-        TypeInner::EvalT { .. }
-        | TypeInner::GenericT(..)
+        )),
+        TypeInner::GenericT(..)
         | TypeInner::ThisTypeAppT(..)
         | TypeInner::TypeAppT(..)
         | TypeInner::FunProtoT(_)
@@ -325,74 +372,124 @@ fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> O
         | TypeInner::NullProtoT(_)
         | TypeInner::KeysT(_, _)
         | TypeInner::AnyT(_, _)
-        | TypeInner::PlaceholderT(_) => None,
+        | TypeInner::PlaceholderT(_) => Ok(None),
     }
 }
 
-pub fn tag_of_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<TypeTagSet> {
-    let mut state = TagState::new();
+pub fn tag_of_t<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Result<Option<TypeTagSet>, JobError> {
+    let mut state = TagState::new(env);
     tag_of_t_rec(cx, t, &mut state)
 }
 
 fn contains_any_or_placeholder<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     t: &Type,
     active: &mut Vec<Type>,
     budget: &mut usize,
-) -> bool {
+) -> Result<bool, JobError> {
     if *budget == 0 {
-        return true;
+        return Ok(true);
     }
     *budget -= 1;
     match t.deref() {
-        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(true),
         TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
             let resolved = cx.find_resolved(t);
             if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
-                false
+                Ok(false)
             } else {
-                contains_any_or_placeholder(cx, &resolved, active, budget)
+                contains_any_or_placeholder(cx, env, &resolved, active, budget)
             }
         }
-        TypeInner::UnionT(_, rep) => {
+        TypeInner::EvalT {
+            type_: root,
+            defer_use_t,
+            id,
+        } => {
             if active.iter().any(|s| Type::ptr_eq(s, t)) {
-                return false;
+                return Ok(true);
             }
             active.push(t.dupe());
-            let found = rep
-                .members_iter()
-                .any(|m| contains_any_or_placeholder(cx, m, active, budget));
+            let found = match FlowJs::try_eval_destructor(cx, env, root, defer_use_t, id) {
+                Ok(Some(evaluated)) => {
+                    contains_any_or_placeholder(cx, env, &evaluated, active, budget)
+                }
+                Ok(None) => Ok(true),
+                Err(e) => Err(e),
+            };
             active.pop();
             found
         }
-        _ => false,
+        TypeInner::UnionT(_, rep) => {
+            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+                return Ok(false);
+            }
+            active.push(t.dupe());
+            let mut found = Ok(false);
+            for m in rep.members_iter() {
+                match contains_any_or_placeholder(cx, env, m, active, budget) {
+                    Ok(true) => {
+                        found = Ok(true);
+                        break;
+                    }
+                    Ok(false) => {}
+                    Err(e) => {
+                        found = Err(e);
+                        break;
+                    }
+                }
+            }
+            active.pop();
+            found
+        }
+        _ => Ok(false),
     }
 }
 
 fn flatten_intersection_members<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     t: &Type,
     out: &mut Vec<Type>,
     has_intersection: &mut bool,
     active: &mut Vec<Type>,
     budget: &mut usize,
-) -> bool {
+) -> Result<bool, JobError> {
     if *budget == 0 {
-        return false;
+        return Ok(false);
     }
     *budget -= 1;
     match t.deref() {
         TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
             let resolved = cx.find_resolved(t);
             if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
-                true
+                Ok(true)
             } else {
-                flatten_intersection_members(cx, &resolved, out, has_intersection, active, budget)
+                flatten_intersection_members(
+                    cx,
+                    env,
+                    &resolved,
+                    out,
+                    has_intersection,
+                    active,
+                    budget,
+                )
             }
         }
         TypeInner::NominalT { nominal_type, .. } => {
+            if matches!(
+                nominal_type.nominal_id,
+                nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
+            ) {
+                return Ok(false);
+            }
             if active.iter().any(|s| Type::ptr_eq(s, t)) {
-                return false;
+                return Ok(false);
             }
             let inner = flow_js_utils::visible_underlying_t(cx, nominal_type)
                 .or(nominal_type.upper_t.as_ref());
@@ -401,6 +498,7 @@ fn flatten_intersection_members<'cx>(
                     active.push(t.dupe());
                     let ok = flatten_intersection_members(
                         cx,
+                        env,
                         inner,
                         out,
                         has_intersection,
@@ -410,61 +508,108 @@ fn flatten_intersection_members<'cx>(
                     active.pop();
                     ok
                 }
-                None => true,
+                None => Ok(true),
             }
+        }
+        TypeInner::EvalT {
+            type_: root,
+            defer_use_t,
+            id,
+        } => {
+            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+                return Ok(false);
+            }
+            active.push(t.dupe());
+            let ok = match FlowJs::try_eval_destructor(cx, env, root, defer_use_t, id) {
+                Ok(Some(evaluated)) => flatten_intersection_members(
+                    cx,
+                    env,
+                    &evaluated,
+                    out,
+                    has_intersection,
+                    active,
+                    budget,
+                ),
+                Ok(None) => Ok(false),
+                Err(e) => Err(e),
+            };
+            active.pop();
+            ok
         }
         TypeInner::IntersectionT(_, rep) => {
             if active.iter().any(|s| Type::ptr_eq(s, t)) {
-                return false;
+                return Ok(false);
             }
             *has_intersection = true;
             active.push(t.dupe());
+            let mut ok = Ok(true);
             for member in rep.members_iter() {
-                if !flatten_intersection_members(cx, member, out, has_intersection, active, budget)
-                {
-                    active.pop();
-                    return false;
+                match flatten_intersection_members(
+                    cx,
+                    env,
+                    member,
+                    out,
+                    has_intersection,
+                    active,
+                    budget,
+                ) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        ok = Ok(false);
+                        break;
+                    }
+                    Err(e) => {
+                        ok = Err(e);
+                        break;
+                    }
                 }
             }
             active.pop();
-            true
+            ok
         }
-        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => false,
+        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(false),
         TypeInner::UnionT(_, _) => {
-            if contains_any_or_placeholder(cx, t, active, budget) {
-                return false;
+            if contains_any_or_placeholder(cx, env, t, active, budget)? {
+                return Ok(false);
             }
             out.push(t.dupe());
-            true
+            Ok(true)
         }
         _ => {
             out.push(t.dupe());
-            true
+            Ok(true)
         }
     }
 }
 
 fn constraining_member_tags<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     t: &Type,
-) -> Option<(Vec<TypeTagSet>, bool)> {
+) -> Result<Option<(Vec<TypeTagSet>, bool)>, JobError> {
     let mut members = Vec::new();
     let mut has_intersection = false;
     let mut active = Vec::new();
     let mut budget = MAX_TAG_VISITS;
     if !flatten_intersection_members(
         cx,
+        env,
         t,
         &mut members,
         &mut has_intersection,
         &mut active,
         &mut budget,
-    ) {
-        return None;
+    )? {
+        return Ok(None);
     }
-    let mut tag_sets: Vec<TypeTagSet> = members.iter().filter_map(|m| tag_of_t(cx, m)).collect();
+    let mut tag_sets = Vec::new();
+    for m in &members {
+        if let Some(tags) = tag_of_t(cx, env, m)? {
+            tag_sets.push(tags);
+        }
+    }
     if tag_sets.is_empty() {
-        return None;
+        return Ok(None);
     }
     if has_intersection {
         let obj_tag = type_tag::TypeTag(type_tag::TypeTagInner::ObjTag);
@@ -478,7 +623,7 @@ fn constraining_member_tags<'cx>(
             }
         }
     }
-    Some((tag_sets, has_intersection))
+    Ok(Some((tag_sets, has_intersection)))
 }
 
 fn intersection_tags_overlap(t1s: &TypeTagSet, t2s: &TypeTagSet) -> bool {
@@ -498,33 +643,43 @@ fn intersection_tags_overlap(t1s: &TypeTagSet, t2s: &TypeTagSet) -> bool {
 /// least one of which is or is bounded by an intersection, have incompatible
 /// member tags — e.g. `$FbtResultBaseClass & React.MixedElement` against
 /// `renders Badge` or `{[key: string]: T}`.
-pub fn intersection_member_tags_differ<'cx>(cx: &mut Context<'cx>, t1: &Type, t2: &Type) -> bool {
+pub fn intersection_member_tags_differ<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t1: &Type,
+    t2: &Type,
+) -> Result<bool, JobError> {
     let (Some((tags1, has_inter1)), Some((tags2, has_inter2))) = (
-        constraining_member_tags(cx, t1),
-        constraining_member_tags(cx, t2),
+        constraining_member_tags(cx, env, t1)?,
+        constraining_member_tags(cx, env, t2)?,
     ) else {
-        return false;
+        return Ok(false);
     };
     if !has_inter1 && !has_inter2 {
-        return false;
+        return Ok(false);
     }
-    tags1
+    Ok(tags1
         .iter()
         .any(|s1| tags2.iter().all(|s2| !intersection_tags_overlap(s1, s2)))
         || tags2
             .iter()
-            .any(|s2| tags1.iter().all(|s1| !intersection_tags_overlap(s1, s2)))
+            .any(|s2| tags1.iter().all(|s1| !intersection_tags_overlap(s1, s2))))
 }
 
 fn tags_overlap(t1s: &TypeTagSet, t2s: &TypeTagSet) -> bool {
     t1s.intersection(t2s).next().is_some()
 }
 
-pub fn tags_differ<'cx>(cx: &mut Context<'cx>, t1: &Type, t2: &Type) -> bool {
-    match (tag_of_t(cx, t1), tag_of_t(cx, t2)) {
+pub fn tags_differ<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t1: &Type,
+    t2: &Type,
+) -> Result<bool, JobError> {
+    Ok(match (tag_of_t(cx, env, t1)?, tag_of_t(cx, env, t2)?) {
         (Some(ref t1_tags), Some(ref t2_tags)) => !tags_overlap(t1_tags, t2_tags),
         _ => false,
-    }
+    })
 }
 
 // Singleton primitive types are not captured in the tag overlap checks. We are

@@ -8,7 +8,6 @@
 use std::ops::Deref;
 
 use dupe::Dupe;
-use flow_typing_context::Context;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::Type;
@@ -19,20 +18,30 @@ use flow_typing_type::type_util;
 use super::Normalizer;
 use super::disjoint;
 
-fn is_scalar(t: &Type) -> bool {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ScalarDomain {
+    Str,
+    Num,
+    BigInt,
+    Bool,
+}
+
+fn scalar_domain(t: &Type) -> Option<ScalarDomain> {
     match t.deref() {
-        TypeInner::DefT(_, def_t) => matches!(
-            def_t.deref(),
-            DefTInner::StrGeneralT(Literal::AnyLiteral)
-                | DefTInner::SingletonStrT { .. }
-                | DefTInner::NumGeneralT(Literal::AnyLiteral)
-                | DefTInner::SingletonNumT { .. }
-                | DefTInner::BigIntGeneralT(Literal::AnyLiteral)
-                | DefTInner::SingletonBigIntT { .. }
-                | DefTInner::BoolGeneralT
-                | DefTInner::SingletonBoolT { .. }
-        ),
-        _ => false,
+        TypeInner::DefT(_, def_t) => match def_t.deref() {
+            DefTInner::StrGeneralT(Literal::AnyLiteral) | DefTInner::SingletonStrT { .. } => {
+                Some(ScalarDomain::Str)
+            }
+            DefTInner::NumGeneralT(Literal::AnyLiteral) | DefTInner::SingletonNumT { .. } => {
+                Some(ScalarDomain::Num)
+            }
+            DefTInner::BigIntGeneralT(Literal::AnyLiteral) | DefTInner::SingletonBigIntT { .. } => {
+                Some(ScalarDomain::BigInt)
+            }
+            DefTInner::BoolGeneralT | DefTInner::SingletonBoolT { .. } => Some(ScalarDomain::Bool),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -40,16 +49,15 @@ fn is_scalar(t: &Type) -> bool {
 /// singletons, make the result `empty`, even if other members are not scalars.
 /// Otherwise a singleton absorbs the general type of its domain (`string & 'a'`
 /// is `'a'`).
-pub(super) fn normalize<'cx>(
-    cx: &mut Context<'cx>,
-    normalizer: &Normalizer<'_>,
-    members: &[Type],
-) -> Option<Type> {
-    let scalars: Vec<&Type> = members.iter().filter(|t| is_scalar(t)).collect();
-    let has_disjoint_scalars = scalars.iter().enumerate().any(|(i, t1)| {
+pub(super) fn normalize(normalizer: &Normalizer<'_>, members: &[Type]) -> Option<Type> {
+    let scalars: Vec<(&Type, ScalarDomain)> = members
+        .iter()
+        .filter_map(|t| Some((t, scalar_domain(t)?)))
+        .collect();
+    let has_disjoint_scalars = scalars.iter().enumerate().any(|(i, &(t1, d1))| {
         scalars[i + 1..]
             .iter()
-            .any(|t2| disjoint::tags_differ(cx, t1, t2) || disjoint::ground_types_differ(t1, t2))
+            .any(|&(t2, d2)| d1 != d2 || disjoint::ground_types_differ(t1, t2))
     });
     if has_disjoint_scalars {
         return Some(empty_t::make(normalizer.reason.dupe()));
@@ -59,10 +67,10 @@ pub(super) fn normalize<'cx>(
     }
     scalars
         .iter()
-        .find(|t1| {
+        .find(|&&(t1, _)| {
             scalars
                 .iter()
-                .all(|t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2))
+                .all(|&(t2, _)| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2))
         })
-        .map(|t| (*t).dupe())
+        .map(|&(t, _)| t.dupe())
 }

@@ -1190,6 +1190,55 @@ impl FlowJs {
         eval_helpers::mk_type_destructor(cx, env, trace, use_op, reason, t, destructor, eval_id)
     }
 
+    /// Evaluates a type destructor if not already cached, isolating errors and
+    /// cache mutations inside a singleton speculation so heuristic probes
+    /// (such as `type_filter` and `intersection_kit::disjoint`) neither emit
+    /// errors, corrupt an enclosing speculation, nor propagate `LimitExceeded`.
+    pub fn try_eval_destructor<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        root: &Type,
+        defer_use_t: &TypeDestructorT,
+        id: &eval::Id,
+    ) -> Result<Option<Type>, JobError> {
+        if let Some(evaluated) = cx.get_evaluated(id) {
+            return Ok(Some(evaluated));
+        }
+        let TypeDestructorTInner(use_op, orig_reason, d) = defer_use_t.deref();
+        let mut evaluated = None;
+        let eval_slot = &mut evaluated;
+        let spec_result = crate::speculation_kit::try_singleton_custom_with_error(
+            cx,
+            env,
+            Box::new(move |cx, trial_env| {
+                let res = FlowJs::mk_type_destructor_with_env(
+                    cx,
+                    trial_env,
+                    DepthTrace::unit_trace(),
+                    use_op.dupe(),
+                    orig_reason,
+                    root,
+                    d,
+                    id.dupe(),
+                )?;
+                *eval_slot = Some(res);
+                Ok(())
+            }),
+        );
+        match spec_result {
+            Ok(None) => Ok(evaluated),
+            Ok(Some(_))
+            | Err(
+                FlowJsException::LimitExceeded
+                | FlowJsException::SpeculationSingletonError
+                | FlowJsException::Speculative(_),
+            ) => Ok(None),
+            Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
+            Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
+            Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
+        }
+    }
+
     pub fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
         cx: &mut Context<'cx>,
         use_op: UseOp,

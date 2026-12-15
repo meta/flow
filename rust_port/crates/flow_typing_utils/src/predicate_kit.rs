@@ -209,16 +209,27 @@ impl ConcretizedType {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         t: &Type,
-        f: &dyn Fn(&mut Context<'cx>, &ConcretizedType) -> bool,
-    ) -> Result<bool, FlowJsException> {
-        let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
+        f: &dyn Fn(&mut Context<'cx>, &ConcretizedType) -> Result<bool, JobError>,
+    ) -> Result<bool, JobError> {
+        let ts = match FlowJs::possible_concrete_types_for_inspection_with_env(
             cx,
             env,
             None,
             reason_of_t(t),
             t,
-        )?;
-        Ok(ts.iter().all(|t| f(cx, &ConcretizedType(t.dupe()))))
+        ) {
+            Ok(ts) => ts,
+            Err(FlowJsException::WorkerCanceled(c)) => return Err(JobError::Canceled(c)),
+            Err(FlowJsException::TimedOut(t)) => return Err(JobError::TimedOut(t)),
+            Err(FlowJsException::DebugThrow { loc }) => return Err(JobError::DebugThrow { loc }),
+            Err(_) => return Ok(false),
+        };
+        for t in &ts {
+            if !f(cx, &ConcretizedType(t.dupe()))? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     fn wrap_unsafe(t: Type) -> ConcretizedType {
@@ -1719,17 +1730,16 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         ts1: &[Type],
         ts2: &[Type],
-    ) -> bool {
+    ) -> Result<bool, JobError> {
         match (ts1, ts2) {
             ([t1, rest1 @ ..], [t2, rest2 @ ..]) => {
                 let t2_c = t2.dupe();
                 let all_differ = ConcretizedType::for_all_concrete_ts(cx, env, t1, &|cx, ct1| {
                     types_differ(cx, env, depth, ct1, &t2_c)
-                })
-                .unwrap_or(false);
-                all_differ || type_tags_differ(cx, env, depth, rest1, rest2)
+                })?;
+                Ok(all_differ || type_tags_differ(cx, env, depth, rest1, rest2)?)
             }
-            _ => false,
+            _ => Ok(false),
         }
     }
 
@@ -1740,7 +1750,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> bool {
+    ) -> Result<bool, JobError> {
         match (t1.unwrap().deref(), t2.unwrap().deref()) {
             (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2)) => match (d1.deref(), d2.deref()) {
                 (DefTInner::InstanceT(inst_t1), DefTInner::InstanceT(inst_t2)) => {
@@ -1770,12 +1780,12 @@ fn intersect_type_guard<'cx>(
                             .collect();
                         type_tags_differ(cx, env, depth, &ts1, &ts2)
                     } else {
-                        false
+                        Ok(false)
                     }
                 }
-                _ => false,
+                _ => Ok(false),
             },
-            _ => false,
+            _ => Ok(false),
         }
     }
 
@@ -1788,37 +1798,41 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t: &Type,
         u: &Type,
-    ) -> bool {
+    ) -> Result<bool, JobError> {
         // To prevent infinite recursion, we use a simple depth mechanism.
         if depth > 2 || Type::ptr_eq(t, u) {
-            return false;
+            return Ok(false);
         }
-        let uninhabited = |cx: &mut Context<'cx>, ts: &[Type]| {
-            ts.is_empty()
-                || ts
-                    .iter()
-                    .any(|t| disjoint::tag_of_t(cx, t).is_some_and(|tags| tags.is_empty()))
+        let uninhabited = |cx: &mut Context<'cx>, ts: &[Type]| -> Result<bool, JobError> {
+            if ts.is_empty() {
+                return Ok(true);
+            }
+            for t in ts {
+                if disjoint::tag_of_t(cx, env, t)?.is_some_and(|tags| tags.is_empty()) {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
         };
-        let (Ok(ts), Ok(us)) = (
-            concrete_types_for_inspection(cx, env, reason_of_t(t), t),
-            concrete_types_for_inspection(cx, env, reason_of_t(u), u),
-        ) else {
-            return false;
-        };
-        if uninhabited(cx, &ts) || uninhabited(cx, &us) {
-            return false;
+        let ts = concrete_types_for_inspection(cx, env, reason_of_t(t), t)?;
+        let us = concrete_types_for_inspection(cx, env, reason_of_t(u), u)?;
+        if uninhabited(cx, &ts)? || uninhabited(cx, &us)? {
+            return Ok(false);
         }
-        ts.iter().all(|t| {
-            us.iter().all(|u| {
-                concrete_types_differ(
+        for t in &ts {
+            for u in &us {
+                if !concrete_types_differ(
                     cx,
                     env,
                     depth + 1,
                     &ConcretizedType(t.dupe()),
                     &ConcretizedType(u.dupe()),
-                )
-            })
-        })
+                )? {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
     }
 
     // Tuples whose lengths cannot be equal have no overlap, and neither do tuples with elements at
@@ -1830,7 +1844,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> bool {
+    ) -> Result<bool, JobError> {
         fn arr_of(t: &Type) -> Option<&ArrType> {
             match t.deref() {
                 TypeInner::DefT(_, d) => match d.deref() {
@@ -1859,16 +1873,22 @@ fn intersect_type_guard<'cx>(
                 })
         }
         let (Some(a1), Some(a2)) = (arr_of(t1.unwrap()), arr_of(t2.unwrap())) else {
-            return false;
+            return Ok(false);
         };
         match (a1, a2) {
             (ArrType::TupleAT(tup1), ArrType::TupleAT(tup2)) => {
-                max_arity(tup1) < tup2.arity.0
-                    || max_arity(tup2) < tup1.arity.0
-                    || required_elements(tup1)
-                        .zip(required_elements(tup2))
-                        .filter_map(|(t1, t2)| Some((t1?, t2?)))
-                        .any(|(t1, t2)| inhabited_types_differ(cx, env, depth, t1, t2))
+                if max_arity(tup1) < tup2.arity.0 || max_arity(tup2) < tup1.arity.0 {
+                    return Ok(true);
+                }
+                for (t1, t2) in required_elements(tup1)
+                    .zip(required_elements(tup2))
+                    .filter_map(|(t1, t2)| Some((t1?, t2?)))
+                {
+                    if inhabited_types_differ(cx, env, depth, t1, t2)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
             }
             (
                 ArrType::ArrayAT(deref!(ArrayATData { elem_t: e1, .. })),
@@ -1878,7 +1898,7 @@ fn intersect_type_guard<'cx>(
                 ArrType::ROArrayAT(deref!(ROArrayATData { elem_t: e1, .. })),
                 ArrType::ROArrayAT(deref!(ROArrayATData { elem_t: e2, .. })),
             ) => inhabited_types_differ(cx, env, depth, e1, e2),
-            _ => false,
+            _ => Ok(false),
         }
     }
 
@@ -1890,7 +1910,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> bool {
+    ) -> Result<bool, JobError> {
         fn props_of(t: &Type) -> Option<Vec<properties::Id>> {
             match t.deref() {
                 TypeInner::DefT(_, d) => match d.deref() {
@@ -1912,18 +1932,23 @@ fn intersect_type_guard<'cx>(
             (!property::is_optional(p)).then(|| property::read_t(p))?
         }
         let (Some(ids1), Some(ids2)) = (props_of(t1.unwrap()), props_of(t2.unwrap())) else {
-            return false;
+            return Ok(false);
         };
         if ids1 == ids2 {
-            return false;
+            return Ok(false);
         }
         let maps1: Vec<PropertiesMap> = ids1.into_iter().map(|id| cx.find_props(id)).collect();
         let maps2: Vec<PropertiesMap> = ids2.into_iter().map(|id| cx.find_props(id)).collect();
-        maps1
+        for (t1, t2) in maps1
             .iter()
             .flat_map(|map| map.iter().map(|(name, _)| name))
             .filter_map(|name| Some((present_read_t(&maps1, name)?, present_read_t(&maps2, name)?)))
-            .any(|(t1, t2)| inhabited_types_differ(cx, env, depth, &t1, &t2))
+        {
+            if inhabited_types_differ(cx, env, depth, &t1, &t2)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn types_differ<'cx>(
@@ -1932,15 +1957,14 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &Type,
-    ) -> bool {
+    ) -> Result<bool, JobError> {
         // To prevent infinite recursion, we use a simple depth mechanism.
         if depth > 2 {
-            return false;
+            return Ok(false);
         }
         ConcretizedType::for_all_concrete_ts(cx, env, t2, &|cx, ct2| {
             concrete_types_differ(cx, env, depth + 1, t1, ct2)
         })
-        .unwrap_or(false)
     }
 
     fn concrete_types_differ<'cx>(
@@ -1949,12 +1973,12 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> bool {
-        disjoint::tags_differ(cx, t1.unwrap(), t2.unwrap())
+    ) -> Result<bool, JobError> {
+        Ok(disjoint::tags_differ(cx, env, t1.unwrap(), t2.unwrap())?
             || disjoint::ground_types_differ(t1.unwrap(), t2.unwrap())
-            || instance_tags_differ(cx, env, depth, t1, t2)
-            || arr_tags_differ(cx, env, depth, t1, t2)
-            || props_differ(cx, env, depth, t1, t2)
+            || instance_tags_differ(cx, env, depth, t1, t2)?
+            || arr_tags_differ(cx, env, depth, t1, t2)?
+            || props_differ(cx, env, depth, t1, t2)?)
     }
 
     fn try_intersect<'cx>(
@@ -1981,7 +2005,7 @@ fn intersect_type_guard<'cx>(
                 return Ok(Some(t1.dupe()));
             }
         }
-        if types_differ(cx, env, 0, t1_conc, t2) {
+        if types_differ(cx, env, 0, t1_conc, t2)? {
             let r = reason1
                 .dupe()
                 .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
@@ -2115,7 +2139,7 @@ fn intersect_type_guard<'cx>(
         };
         if t2s.len() < 2 {
             if let [t2_member] = t2s
-                && disjoint::intersection_member_tags_differ(cx, t1, t2_member)
+                && disjoint::intersection_member_tags_differ(cx, env, t1, t2_member)?
             {
                 return Ok(GuardIntersection::Refined(Type::new(TypeInner::DefT(
                     r,
@@ -2137,7 +2161,7 @@ fn intersect_type_guard<'cx>(
         for t2_member in t2s {
             // `try_intersect` has already ruled out `any` in `t1` and `t2`.
             let t2_conc = ConcretizedType::wrap_unsafe(t2_member.dupe());
-            if concrete_types_differ(cx, env, 1, &t1_conc, &t2_conc) {
+            if concrete_types_differ(cx, env, 1, &t1_conc, &t2_conc)? {
                 simplified = true;
                 continue;
             }
@@ -2148,7 +2172,7 @@ fn intersect_type_guard<'cx>(
                         parts.push(t);
                     }
                 }
-                None if disjoint::intersection_member_tags_differ(cx, t1, t2_member) => {
+                None if disjoint::intersection_member_tags_differ(cx, env, t1, t2_member)? => {
                     simplified = true;
                 }
                 None if unrelated_classes(cx, env, t1, t2_member)? => {

@@ -356,3 +356,19 @@ function refine_resolved_any_props(obj: {data: AnyAlias}) {
     lit.data as number; // error string ~> number
   }
 }
+
+import {isInterOpaque} from './opaque_exports';
+import type {SubInterOpaque} from './opaque_exports';
+
+function refine_opaque_intersection_bound(
+  x: ?(string | SubInterOpaque | {[key: string]: string}),
+) {
+  if (x == null) {
+    return;
+  }
+  if (typeof x === 'string' || isInterOpaque(x)) {
+    x as string | SubInterOpaque; // okay
+    return;
+  }
+  Object.values(x); // okay
+}

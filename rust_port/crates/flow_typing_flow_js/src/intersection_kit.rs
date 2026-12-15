@@ -118,7 +118,7 @@ impl<'a> Normalizer<'a> {
         }) else {
             return Ok(Normalization::Unchanged);
         };
-        if let Some(t) = scalars::normalize(cx, self, &members) {
+        if let Some(t) = scalars::normalize(self, &members) {
             return Ok(Normalization::Normalized(t));
         }
         objects::normalize(cx, self, &members, &mut concretize)
@@ -257,7 +257,7 @@ impl<'a> Normalizer<'a> {
         // Reduce scalars BEFORE promoting primitives to boxed builtins (matching `tsgo`:
         // `string & number = never`, `1 & 2 = never`).
         if apparent_members.len() > 1 {
-            if let Some(scalar) = scalars::normalize(cx, self, &apparent_members) {
+            if let Some(scalar) = scalars::normalize(self, &apparent_members) {
                 return Ok(Some(scalar));
             }
         }
