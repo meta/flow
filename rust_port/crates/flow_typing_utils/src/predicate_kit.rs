@@ -972,13 +972,13 @@ fn predicate_no_concretization<'cx>(
         }
         // typeof _ ~ "undefined"
         PredicateInner::VoidP => {
-            let filtered = type_filter::undefined(l.dupe());
+            let filtered = type_filter::undefined(cx, l.dupe());
             report_filtering_result_to_predicate_result(filtered, result_collector);
             Ok(())
         }
         // null
         PredicateInner::NullP => {
-            let filtered = type_filter::null_filter(l.dupe());
+            let filtered = type_filter::null_filter(cx, l.dupe());
             report_filtering_result_to_predicate_result(filtered, result_collector);
             Ok(())
         }
@@ -3850,7 +3850,7 @@ fn eq_test<'cx>(
             }
             DefTInner::VoidT(_) => {
                 let filtered = if sense {
-                    type_filter::undefined(left.dupe())
+                    type_filter::undefined(cx, left.dupe())
                 } else {
                     type_filter::not_undefined(cx, left.dupe())
                 };
@@ -3858,7 +3858,7 @@ fn eq_test<'cx>(
             }
             DefTInner::NullT(_) => {
                 let filtered = if sense {
-                    type_filter::null_filter(left.dupe())
+                    type_filter::null_filter(cx, left.dupe())
                 } else {
                     type_filter::not_null(cx, left.dupe())
                 };
@@ -3921,11 +3921,13 @@ fn guard_prop<'cx>(cx: &mut Context<'cx>, source: &Type, pred: &PropGuard) -> bo
         PropGuard::PropGuardNotMaybe => {
             is_empty_and_changed(type_filter::not_maybe(cx, source.dupe()))
         }
-        PropGuard::PropGuardNull => is_empty_and_changed(type_filter::null_filter(source.dupe())),
+        PropGuard::PropGuardNull => {
+            is_empty_and_changed(type_filter::null_filter(cx, source.dupe()))
+        }
         PropGuard::PropGuardNotNull => {
             is_empty_and_changed(type_filter::not_null(cx, source.dupe()))
         }
-        PropGuard::PropGuardVoid => is_empty_and_changed(type_filter::undefined(source.dupe())),
+        PropGuard::PropGuardVoid => is_empty_and_changed(type_filter::undefined(cx, source.dupe())),
         PropGuard::PropGuardNotVoid => {
             is_empty_and_changed(type_filter::not_undefined(cx, source.dupe()))
         }

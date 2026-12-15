@@ -13,12 +13,14 @@ use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
+use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
+use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js::template_literal_type;
 use flow_typing_type::type_::ArrLiteral;
@@ -207,16 +209,18 @@ fn recurse_into_intersection<'cx>(
     }
 }
 
-fn filter_opaque(
-    filter_fn: &mut dyn FnMut(Type) -> FilterResult,
+fn filter_opaque<'cx>(
+    cx: &mut Context<'cx>,
+    filter_fn: &dyn Fn(&mut Context<'cx>, Type) -> FilterResult,
     reason: Reason,
     nominal_type: &NominalType,
 ) -> FilterResult {
-    match &nominal_type.underlying_t {
-        nominal::UnderlyingT::OpaqueWithLocal { t }
-            if reason.loc().source() == reason.def_loc().source() =>
-        {
-            let FilterResult { type_, changed } = filter_fn(t.dupe());
+    match (
+        flow_js_utils::visible_underlying_t(cx, nominal_type).duped(),
+        &nominal_type.underlying_t,
+    ) {
+        (Some(t), nominal::UnderlyingT::OpaqueWithLocal { .. }) => {
+            let FilterResult { type_, changed } = filter_fn(cx, t);
             match type_.deref() {
                 TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
                     Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
@@ -233,13 +237,16 @@ fn filter_opaque(
                 },
             }
         }
-        nominal::UnderlyingT::CustomError(
-            deref!(nominal::CustomErrorData {
-                custom_error_loc,
-                t,
-            }),
+        (
+            Some(t),
+            nominal::UnderlyingT::CustomError(
+                deref!(nominal::CustomErrorData {
+                    custom_error_loc,
+                    ..
+                }),
+            ),
         ) => {
-            let FilterResult { type_, changed } = filter_fn(t.dupe());
+            let FilterResult { type_, changed } = filter_fn(cx, t);
             match type_.deref() {
                 TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
                     Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
@@ -266,7 +273,7 @@ fn filter_opaque(
                 .upper_t
                 .clone()
                 .unwrap_or_else(|| mixed_t::make(reason.dupe()));
-            let FilterResult { type_, changed } = filter_fn(upper_t);
+            let FilterResult { type_, changed } = filter_fn(cx, upper_t);
             match type_.deref() {
                 TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
                     Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
@@ -342,7 +349,7 @@ pub fn truthy<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut |t| truthy(cx, t), reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &truthy, reason.dupe(), nominal_type),
         TypeInner::UnionT(r, rep) => {
             recurse_into_union(cx, &truthy, r.dupe(), rep.members_iter().duped().collect())
         }
@@ -386,7 +393,7 @@ pub fn not_truthy<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut |t| not_truthy(cx, t), reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &not_truthy, reason.dupe(), nominal_type),
         TypeInner::AnyT(r, _)
         | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason: r, .. })) => {
             changed_result(empty_t::why(r.dupe()))
@@ -496,7 +503,7 @@ pub fn maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut |t| maybe(cx, t), reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &maybe, reason.dupe(), nominal_type),
         TypeInner::UnionT(r, rep) => {
             recurse_into_union(cx, &maybe, r.dupe(), rep.members_iter().duped().collect())
         }
@@ -535,7 +542,7 @@ pub fn not_maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut |t| not_maybe(cx, t), reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &not_maybe, reason.dupe(), nominal_type),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
             &not_maybe,
@@ -563,12 +570,12 @@ pub fn not_maybe<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
     }
 }
 
-pub fn null_filter(t: Type) -> FilterResult {
+pub fn null_filter<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut null_filter, reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &null_filter, reason.dupe(), nominal_type),
         TypeInner::DefT(r, d) => match d.deref() {
             DefTInner::NullT(_) => unchanged_result(t),
             DefTInner::MixedT(MixedFlavor::MixedEverything, _)
@@ -587,7 +594,7 @@ pub fn not_null<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut |t| not_null(cx, t), reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &not_null, reason.dupe(), nominal_type),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
             &not_null,
@@ -614,12 +621,12 @@ pub fn not_null<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
     }
 }
 
-pub fn undefined(t: Type) -> FilterResult {
+pub fn undefined<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
     match t.deref() {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut undefined, reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &undefined, reason.dupe(), nominal_type),
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::VoidT(_) | DefTInner::TsVoidT) => {
             unchanged_result(t)
         }
@@ -640,7 +647,7 @@ pub fn not_undefined<'cx>(cx: &mut Context<'cx>, t: Type) -> FilterResult {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(&mut |t| not_undefined(cx, t), reason.dupe(), nominal_type),
+        } => filter_opaque(cx, &not_undefined, reason.dupe(), nominal_type),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
             &not_undefined,

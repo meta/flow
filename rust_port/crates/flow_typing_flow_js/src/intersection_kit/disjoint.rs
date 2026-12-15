@@ -15,6 +15,7 @@ use std::ops::Deref;
 
 use dupe::Dupe;
 use flow_typing_context::Context;
+use flow_typing_flow_common::flow_js_utils;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
@@ -23,7 +24,6 @@ use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::nominal;
 
 // These tags represent sets of values that have no overlap.
 // - ObjTag represents objects that are not callable. Callable objects are associated
@@ -220,28 +220,17 @@ fn tag_of_t_rec<'cx>(cx: &mut Context<'cx>, t: &Type, state: &mut TagState) -> O
                 tag_of_t_rec(cx, &resolved, state)
             }
         }
-        TypeInner::NominalT {
-            reason,
-            nominal_type,
-        } => {
+        TypeInner::NominalT { nominal_type, .. } => {
             if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
                 state.hit_cutoff = true;
                 return None;
             }
             state.active.push(t.dupe());
-            let result = match &nominal_type.underlying_t {
-                nominal::UnderlyingT::OpaqueWithLocal { t: inner }
-                    if reason.loc().source() == reason.def_loc().source() =>
-                {
-                    tag_of_t_rec(cx, inner, state)
-                }
-                nominal::UnderlyingT::CustomError(
-                    deref!(nominal::CustomErrorData { t: inner, .. }),
-                ) => tag_of_t_rec(cx, inner, state),
-                _ => match &nominal_type.upper_t {
-                    Some(upper) => tag_of_t_rec(cx, upper, state),
-                    None => None,
-                },
+            let inner = flow_js_utils::visible_underlying_t(cx, nominal_type)
+                .or(nominal_type.upper_t.as_ref());
+            let result = match inner {
+                Some(inner) => tag_of_t_rec(cx, inner, state),
+                None => None,
             };
             state.active.pop();
             result
@@ -401,24 +390,12 @@ fn flatten_intersection_members<'cx>(
                 flatten_intersection_members(cx, &resolved, out, has_intersection, active, budget)
             }
         }
-        TypeInner::NominalT {
-            reason,
-            nominal_type,
-        } => {
+        TypeInner::NominalT { nominal_type, .. } => {
             if active.iter().any(|s| Type::ptr_eq(s, t)) {
                 return false;
             }
-            let inner = match &nominal_type.underlying_t {
-                nominal::UnderlyingT::OpaqueWithLocal { t: inner }
-                    if reason.loc().source() == reason.def_loc().source() =>
-                {
-                    Some(inner)
-                }
-                nominal::UnderlyingT::CustomError(
-                    deref!(nominal::CustomErrorData { t: inner, .. }),
-                ) => Some(inner),
-                _ => nominal_type.upper_t.as_ref(),
-            };
+            let inner = flow_js_utils::visible_underlying_t(cx, nominal_type)
+                .or(nominal_type.upper_t.as_ref());
             match inner {
                 Some(inner) => {
                     active.push(t.dupe());
