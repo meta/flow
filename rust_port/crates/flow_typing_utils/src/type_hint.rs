@@ -80,7 +80,6 @@ use flow_typing_type::type_::Predicate;
 use flow_typing_type::type_::PredicateInner;
 use flow_typing_type::type_::PrivateMemberAccess;
 use flow_typing_type::type_::PrivateMemberAction;
-use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::ReactEffectType;
 use flow_typing_type::type_::ReadElemData;
@@ -1836,17 +1835,26 @@ fn type_of_hint_decomposition<'cx>(
                 };
                 let class_entries = type_env::get_class_entries(cx);
                 let collector = TypeCollector::create();
-                let use_t = UseT::new(UseTInner::PrivateMethodT(Box::new(PrivateMethodTData {
+                let access = PrivateMemberAccess {
                     use_op: unknown_use(),
                     reason: reason.dupe(),
-                    prop_reason: reason.dupe(),
                     name: name.dupe(),
                     class_bindings: class_entries.into(),
                     static_: false,
-                    method_action: Box::new(MethodAction::NoMethodAction(collector.dupe())),
-                })));
-                let result =
-                    speculation_flow::resolved_lower_flow_unsafe(cx, env, reason, (&t, &use_t));
+                    action: PrivateMemberAction::Method {
+                        prop_reason: reason.dupe(),
+                        method_action: Box::new(MethodAction::NoMethodAction(collector.dupe())),
+                    },
+                };
+                let result = speculation_flow::resolved_lower_unsafe(
+                    cx,
+                    env,
+                    reason,
+                    &t,
+                    &|cx, env, trace, l| {
+                        FlowJs::private_member_access_with_env(cx, env, trace, l, &access)
+                    },
+                );
                 let env = cx.environment_mut();
                 env.class_stack = old_stack;
                 result?;

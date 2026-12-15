@@ -94,3 +94,12 @@ class PrivateMethodOnAnyReceiver {
 
   #baz = 3;
 }
+
+type Id<X> = X;
+class SelfReferentialUnion {
+  #m(): number { return 1; }
+  f(u: SelfReferentialUnionT<string>) {
+    u.#m() as number; // ok
+  }
+}
+type SelfReferentialUnionT<X> = Id<SelfReferentialUnionT<X>> | SelfReferentialUnion;

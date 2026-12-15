@@ -147,6 +147,8 @@ fn run_on_concretized<'cx>(
                         }
                         ChainUpper::PrivateMember(access) => {
                             default_resolve::default_resolve_private_member_action(
+                                env,
+                                None,
                                 lhs_loc_clone,
                                 &access.action,
                             );

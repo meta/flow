@@ -2349,106 +2349,35 @@ pub type RootUseOp = VirtualRootUseOp<ALoc>;
 
 pub type FrameUseOp = VirtualFrameUseOp<ALoc>;
 
-pub struct PrivateMethodTData<CX: ContextFamily = ()> {
+/// An access to the private member `#name` of a class, from inside the class bodies with
+/// `class_bindings`, innermost first. A static member is accessed through its class, with
+/// `static_`.
+pub struct PrivateMemberAccess<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
-    pub prop_reason: Reason,
     pub name: FlowSmolStr,
     pub class_bindings: Rc<[ClassBinding]>,
     pub static_: bool,
-    pub method_action: Box<MethodAction<CX>>,
+    pub action: PrivateMemberAction<CX>,
 }
 
-impl<CX: ContextFamily> Clone for PrivateMethodTData<CX> {
+impl<CX: ContextFamily> Clone for PrivateMemberAccess<CX> {
     fn clone(&self) -> Self {
-        PrivateMethodTData {
+        PrivateMemberAccess {
             use_op: self.use_op.clone(),
             reason: self.reason.clone(),
-            prop_reason: self.prop_reason.clone(),
             name: self.name.clone(),
             class_bindings: self.class_bindings.clone(),
             static_: self.static_,
-            method_action: self.method_action.clone(),
+            action: self.action.clone(),
         }
     }
 }
 
-impl<CX: ContextFamily> PartialEq for PrivateMethodTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.use_op == other.use_op
-            && self.reason == other.reason
-            && self.prop_reason == other.prop_reason
-            && self.name == other.name
-            && self.class_bindings == other.class_bindings
-            && self.static_ == other.static_
-            && self.method_action == other.method_action
-    }
-}
-
-impl<CX: ContextFamily> Eq for PrivateMethodTData<CX> {}
-
-impl<CX: ContextFamily> std::hash::Hash for PrivateMethodTData<CX> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.use_op.hash(state);
-        self.reason.hash(state);
-        self.prop_reason.hash(state);
-        self.name.hash(state);
-        self.class_bindings.hash(state);
-        self.static_.hash(state);
-        self.method_action.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for PrivateMethodTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for PrivateMethodTData<CX> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.use_op
-            .cmp(&other.use_op)
-            .then_with(|| self.reason.cmp(&other.reason))
-            .then_with(|| self.prop_reason.cmp(&other.prop_reason))
-            .then_with(|| self.name.cmp(&other.name))
-            .then_with(|| self.class_bindings.cmp(&other.class_bindings))
-            .then_with(|| self.static_.cmp(&other.static_))
-            .then_with(|| self.method_action.cmp(&other.method_action))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for PrivateMethodTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PrivateMethodTData")
-            .field("use_op", &self.use_op)
-            .field("reason", &self.reason)
-            .field("prop_reason", &self.prop_reason)
-            .field("name", &self.name)
-            .field("class_bindings", &self.class_bindings)
-            .field("static_", &self.static_)
-            .field("method_action", &self.method_action)
-            .finish()
-    }
-}
-
-/// An access to the private member `#name` of a class, from inside the class bodies with
-/// `class_bindings`, innermost first. A static member is accessed through its class, with
-/// `static_`.
-#[derive(Clone)]
-pub struct PrivateMemberAccess {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub name: FlowSmolStr,
-    pub class_bindings: Rc<[ClassBinding]>,
-    pub static_: bool,
-    pub action: PrivateMemberAction,
-}
-
-/// What an access to a private member does with it: a read `o.#x`, into `tout`, or a write
-/// `o.#x = tin`, which adds the type of the member to `tout`.
-#[derive(Clone)]
-pub enum PrivateMemberAction {
+/// What an access to a private member does with it: a read `o.#x`, into `tout`, a write
+/// `o.#x = tin`, which adds the type of the member to `tout`, or a call of a method
+/// `o.#m(...)` looked up at `prop_reason`.
+pub enum PrivateMemberAction<CX: ContextFamily = ()> {
     Get(type_collector::TypeCollector),
     Set {
         set_mode: SetMode,
@@ -2456,6 +2385,36 @@ pub enum PrivateMemberAction {
         tin: Type,
         tout: Option<type_collector::TypeCollector>,
     },
+    Method {
+        prop_reason: Reason,
+        method_action: Box<MethodAction<CX>>,
+    },
+}
+
+impl<CX: ContextFamily> Clone for PrivateMemberAction<CX> {
+    fn clone(&self) -> Self {
+        match self {
+            PrivateMemberAction::Get(tout) => PrivateMemberAction::Get(tout.clone()),
+            PrivateMemberAction::Set {
+                set_mode,
+                write_ctx,
+                tin,
+                tout,
+            } => PrivateMemberAction::Set {
+                set_mode: *set_mode,
+                write_ctx: *write_ctx,
+                tin: tin.clone(),
+                tout: tout.clone(),
+            },
+            PrivateMemberAction::Method {
+                prop_reason,
+                method_action,
+            } => PrivateMemberAction::Method {
+                prop_reason: prop_reason.clone(),
+                method_action: method_action.clone(),
+            },
+        }
+    }
 }
 
 pub struct GetPropTData<CX: ContextFamily = ()> {
@@ -3314,7 +3273,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     CallT(Box<CallTData<CX>>),
     ConditionalT(Box<ConditionalTData>),
     MethodT(Box<MethodTData<CX>>),
-    PrivateMethodT(Box<PrivateMethodTData<CX>>),
     SetPropT(
         UseOp,
         Reason,
@@ -3364,7 +3322,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::CallT(a) => UseTInner::CallT(a.clone()),
             UseTInner::ConditionalT(a) => UseTInner::ConditionalT(a.clone()),
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
-            UseTInner::PrivateMethodT(a) => UseTInner::PrivateMethodT(a.clone()),
             UseTInner::SetPropT(a, b, c, d, e, f, g) => UseTInner::SetPropT(
                 a.clone(),
                 b.clone(),
@@ -3398,7 +3355,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1 == a2,
             (UseTInner::ConditionalT(a1), UseTInner::ConditionalT(a2)) => a1 == a2,
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
-            (UseTInner::PrivateMethodT(a1), UseTInner::PrivateMethodT(a2)) => a1 == a2,
             (
                 UseTInner::SetPropT(a1, b1, c1, d1, e1, f1, g1),
                 UseTInner::SetPropT(a2, b2, c2, d2, e2, f2, g2),
@@ -3435,7 +3391,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             UseTInner::CallT(a) => a.hash(state),
             UseTInner::ConditionalT(a) => a.hash(state),
             UseTInner::MethodT(a) => a.hash(state),
-            UseTInner::PrivateMethodT(a) => a.hash(state),
             UseTInner::SetPropT(a, b, c, d, e, f, g) => {
                 a.hash(state);
                 b.hash(state);
@@ -3483,7 +3438,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::CallT(..) => 2,
                 UseTInner::ConditionalT(..) => 3,
                 UseTInner::MethodT(..) => 4,
-                UseTInner::PrivateMethodT(..) => 5,
                 UseTInner::SetPropT(..) => 6,
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::TestPropT(..) => 11,
@@ -3507,7 +3461,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1.cmp(a2),
             (UseTInner::ConditionalT(a1), UseTInner::ConditionalT(a2)) => a1.cmp(a2),
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
-            (UseTInner::PrivateMethodT(a1), UseTInner::PrivateMethodT(a2)) => a1.cmp(a2),
             (
                 UseTInner::SetPropT(a1, b1, c1, d1, e1, f1, g1),
                 UseTInner::SetPropT(a2, b2, c2, d2, e2, f2, g2),
@@ -3552,7 +3505,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::CallT(a) => f.debug_tuple("CallT").field(a).finish(),
             UseTInner::ConditionalT(a) => f.debug_tuple("ConditionalT").field(a).finish(),
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
-            UseTInner::PrivateMethodT(a) => f.debug_tuple("PrivateMethodT").field(a).finish(),
             UseTInner::SetPropT(a, b, c, d, e, ff, g) => f
                 .debug_tuple("SetPropT")
                 .field(a)
@@ -6825,6 +6777,11 @@ pub enum ConcretizationKind {
     /// unions of literals are kept whole. The types are recorded with where they were reached
     /// (`FlowJsEnv::reaching_types`).
     ConcretizeForSetPrivateProp(UseOp),
+    /// For the object of a private method call, with the use of the call. Intersections and unions
+    /// of literals are kept whole, type applications are taken as method calls take them, and so
+    /// is a type known only through its bound, which the call takes as `this`. The types are
+    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForPrivateMethod(UseOp),
     /// For the key an index signature adds to a key set, with whether the key set includes
     /// symbols. Intersections are kept whole, with their members concretized where they stand,
     /// and so are unions of literals of one kind, opaque types, template literals and, where
@@ -13545,6 +13502,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForSetPrivateProp(_) => {
                 "ConcretizeT ConcretizeForSetPrivateProp".to_string()
             }
+            ConcretizationKind::ConcretizeForPrivateMethod(_) => {
+                "ConcretizeT ConcretizeForPrivateMethod".to_string()
+            }
             ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
                 "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
                 include_symbols
@@ -13581,7 +13541,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         },
         UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
-        UseTInner::PrivateMethodT(..) => "PrivateMethodT".to_string(),
         UseTInner::ReposUseT(..) => "ReposUseT".to_string(),
         UseTInner::SetPropT(..) => "SetPropT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
@@ -14110,7 +14069,7 @@ pub enum ChainUpper<CX: ContextFamily = ()> {
         key: Type,
         action: ElemAction<CX>,
     },
-    PrivateMember(PrivateMemberAccess),
+    PrivateMember(PrivateMemberAccess<CX>),
 }
 
 impl<CX: ContextFamily> Clone for ChainUpper<CX> {
@@ -14149,16 +14108,26 @@ pub fn apply_opt_use<CX: ContextFamily>(
                 method_action: Box::new(apply_opt_action(action, t_out)),
             })))
         }
-        OptUseT::OptPrivateMethodT(op, r1, r2, p, scopes, is_static, action) => {
-            UseT::new(UseTInner::PrivateMethodT(Box::new(PrivateMethodTData {
-                use_op: op,
-                reason: r1,
-                prop_reason: r2,
-                name: p,
-                class_bindings: scopes,
-                static_: is_static,
-                method_action: Box::new(apply_opt_action(action, t_out)),
-            })))
+        OptUseT::OptPrivateMethodT(
+            use_op,
+            reason,
+            prop_reason,
+            name,
+            class_bindings,
+            static_,
+            action,
+        ) => {
+            return ChainUpper::PrivateMember(PrivateMemberAccess {
+                use_op,
+                reason,
+                name,
+                class_bindings,
+                static_,
+                action: PrivateMemberAction::Method {
+                    prop_reason,
+                    method_action: Box::new(apply_opt_action(action, t_out)),
+                },
+            });
         }
         OptUseT::OptCallT {
             use_op,

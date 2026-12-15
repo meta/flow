@@ -12,6 +12,7 @@ use flow_typing_errors::intermediate_error_types::InvalidObjKey;
 use flow_typing_flow_common::flow_js_utils::CgLookupArgs;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::Reached;
+use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::LookupTData;
@@ -427,17 +428,17 @@ pub(super) fn set_private_prop<'cx>(
     }
 }
 
-/// Does what `access` does with the private member of `obj`: a read `o.#x` or a write
-/// `o.#x = v`. `obj` is concretized as these accesses took it, and each of its possible types is
-/// accessed as the rules for the access did, where it was reached. Under `trace` the access is part
-/// of the flow that runs it; without one it is a flow of its own, which reports reaching the
-/// recursion limit at the access.
+/// Does what `access` does with the private member of `obj`: a read `o.#x`, a write `o.#x = v` or
+/// a method call `o.#m(...)`. `obj` is concretized as these accesses took it, and each of its
+/// possible types is accessed as the rules for the access did, where it was reached. Under `trace`
+/// the access is part of the flow that runs it; without one it is a flow of its own, which reports
+/// reaching the recursion limit at the access.
 pub(super) fn private_member_access<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     obj: &Type,
-    access: &PrivateMemberAccess,
+    access: &PrivateMemberAccess<Cx>,
 ) -> Result<(), FlowJsException> {
     let Some(trace) = trace else {
         return match private_member_access(cx, env, Some(DepthTrace::dummy_trace()), obj, access) {
@@ -457,6 +458,9 @@ pub(super) fn private_member_access<'cx>(
         }
         PrivateMemberAction::Set { .. } => {
             ConcretizationKind::ConcretizeForSetPrivateProp(access.use_op.dupe())
+        }
+        PrivateMemberAction::Method { .. } => {
+            ConcretizationKind::ConcretizeForPrivateMethod(access.use_op.dupe())
         }
     };
     for_each_reached_concrete_type(
@@ -479,7 +483,7 @@ fn private_member_access_of_concrete<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    access: &PrivateMemberAccess,
+    access: &PrivateMemberAccess<Cx>,
 ) -> Result<(), FlowJsException> {
     match (l.deref(), &access.action) {
         (
@@ -525,6 +529,47 @@ fn private_member_access_of_concrete<'cx>(
             tin,
             tout.as_ref(),
         ),
+        (
+            TypeInner::DefT(reason_c, deref!(DefTInner::InstanceT(inst_t))),
+            PrivateMemberAction::Method {
+                prop_reason,
+                method_action,
+            },
+        ) => {
+            let collector = TypeCollector::create();
+            let l_for_private = if access.static_ {
+                type_util::class_type(l.dupe(), None)
+            } else {
+                l.dupe()
+            };
+            get_private_prop(
+                cx,
+                env,
+                true,
+                trace,
+                &l_for_private,
+                reason_c,
+                &inst_t.inst,
+                &access.use_op,
+                &access.reason,
+                &access.name,
+                &access.class_bindings,
+                access.static_,
+                &collector,
+            )?;
+            let funt =
+                tvar_resolver::mk_fully_resolved_of_collector(cx, prop_reason.dupe(), &collector);
+            apply_method_action(
+                cx,
+                env,
+                trace,
+                &funt,
+                access.use_op.dupe(),
+                access.reason.dupe(),
+                l_for_private,
+                method_action,
+            )
+        }
         // The instance id is needed to determine whether or not the private static field exists on
         // that class. Since we look through the scopes for the type of the field, there is no need
         // to look at the static member of the instance. Instead, we just flip the boolean flag to
@@ -549,6 +594,101 @@ fn private_member_access_of_concrete<'cx>(
         }
         (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), PrivateMemberAction::Set { .. }) => {
             Ok(())
+        }
+        // Since we don't know the signature of a method on `any`, assume every parameter is an
+        // `any`.
+        (
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_),
+            PrivateMemberAction::Method {
+                prop_reason,
+                method_action,
+            },
+        ) => match method_action.as_ref() {
+            MethodAction::NoMethodAction(prop_t) => {
+                prop_t.add(flow_js_utils::untyped_any_result(l, prop_reason.dupe()));
+                Ok(())
+            }
+            MethodAction::CallM(
+                deref!(CallMData {
+                    methodcalltype,
+                    specialized_callee,
+                    ..
+                }),
+            ) => {
+                let any = flow_js_utils::untyped_any_result(l, access.reason.dupe());
+                call_args_iter(
+                    |t| {
+                        rec_flow(
+                            cx,
+                            env,
+                            trace,
+                            (
+                                t,
+                                &UseT::new(UseTInner::UseT(access.use_op.dupe(), any.dupe())),
+                            ),
+                        )
+                    },
+                    &methodcalltype.meth_args_tlist,
+                )?;
+                callee_recorder::add_callee(
+                    env,
+                    callee_recorder::Kind::Tast,
+                    l.dupe(),
+                    specialized_callee.as_ref(),
+                );
+                methodcalltype.meth_tout.add(any);
+                Ok(())
+            }
+            MethodAction::ChainM(..) => {
+                let any = flow_js_utils::untyped_any_result(l, access.reason.dupe());
+                apply_method_action(
+                    cx,
+                    env,
+                    trace,
+                    &any,
+                    access.use_op.dupe(),
+                    access.reason.dupe(),
+                    l.dupe(),
+                    method_action,
+                )
+            }
+        },
+        // A method of a type known only through its bound is called with that type as `this`, on
+        // the bound distributed over its members, or on the bound itself once it is concrete.
+        (
+            _,
+            PrivateMemberAction::Method {
+                prop_reason,
+                method_action,
+            },
+        ) if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
+            let generic_this = bounded_id.with_bound(reason.dupe(), bound.dupe());
+            let access = PrivateMemberAccess {
+                action: PrivateMemberAction::Method {
+                    prop_reason: prop_reason.dupe(),
+                    method_action: Box::new(with_meth_generic_this(generic_this, method_action)),
+                },
+                ..access.clone()
+            };
+            if !helpers::is_concrete(&bound) {
+                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
+                return seal_generic(
+                    cx,
+                    env,
+                    trace,
+                    reason,
+                    &bounded_id,
+                    &repos_bound,
+                    |cx, env, trace, sealed| {
+                        private_member_access(cx, env, Some(trace), sealed, &access)
+                    },
+                );
+            }
+            let t = match distribute_bound(cx, env, trace, reason, &bound, &bounded_id)? {
+                Some(t) => t,
+                None => reposition_reason(cx, env, Some(trace), reason, false, &bound)?,
+            };
+            private_member_access(cx, env, Some(trace), &t, &access)
         }
         (TypeInner::IntersectionT(_, rep), _) => {
             private_member_access_on_members(cx, env, trace, l, rep, access)
@@ -596,6 +736,9 @@ fn private_member_access_of_concrete<'cx>(
             let kind = match &access.action {
                 PrivateMemberAction::Get(_) => UpperKind::IncompatibleGetPrivatePropT,
                 PrivateMemberAction::Set { .. } => UpperKind::IncompatibleSetPrivatePropT,
+                PrivateMemberAction::Method { .. } => {
+                    UpperKind::IncompatibleUnclassified("PrivateMethodT".into())
+                }
             };
             flow_js_utils::add_output_with_env(
                 cx,
@@ -610,6 +753,8 @@ fn private_member_access_of_concrete<'cx>(
                 ),
             )?;
             default_resolve::default_resolve_private_member_action(
+                env,
+                None,
                 reason_of_t(l).loc().dupe(),
                 &access.action,
             );
@@ -620,15 +765,15 @@ fn private_member_access_of_concrete<'cx>(
 
 /// `private_member_access` on the intersection `obj` with the members `rep`: the access holds for
 /// `obj` if it holds for one of its members, and goes through the first that it holds for. Each
-/// member is concretized from where `obj` was reached, and what it reads is kept only if the
-/// access holds for it.
+/// member is concretized from where `obj` was reached, and what a read or a write gives on it is
+/// kept only if the access holds for it.
 fn private_member_access_on_members<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     obj: &Type,
     rep: &inter_rep::InterRep,
-    access: &PrivateMemberAccess,
+    access: &PrivateMemberAccess<Cx>,
 ) -> Result<(), FlowJsException> {
     let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(access.use_op.dupe())));
     let cases: Vec<
@@ -665,6 +810,7 @@ fn private_member_access_on_members<'cx>(
                             member_tout,
                         )
                     }
+                    PrivateMemberAction::Method { .. } => (access.action.clone(), None, None),
                 };
                 private_member_access(
                     cx,
@@ -684,14 +830,21 @@ fn private_member_access_on_members<'cx>(
             }) as _
         })
         .collect();
-    let resolve_loc = reason_of_t(obj).loc().dupe();
+    let obj_reason = reason_of_t(obj);
+    let resolve_callee = (obj_reason.dupe(), rep.members_iter().duped().collect());
+    let resolve_loc = obj_reason.loc().dupe();
     speculation_kit::try_custom(
         cx,
         env,
         Some(access.use_op.dupe()),
         None,
-        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
-            default_resolve::default_resolve_private_member_action(resolve_loc, &access.action);
+        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
+            default_resolve::default_resolve_private_member_action(
+                env,
+                Some(&resolve_callee),
+                resolve_loc,
+                &access.action,
+            );
             Ok(())
         })),
         access.reason.loc().dupe(),

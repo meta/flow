@@ -53,7 +53,6 @@ use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::PolyTData;
-use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReposUseTData;
@@ -3975,6 +3974,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                     | ConcretizationKind::ConcretizeForSetPrivateProp(_)
+                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForReactKit
@@ -4583,15 +4583,11 @@ fn __flow_impl<'cx>(
                     method_action: _,
                 }),
             )
-            | PrivateMethodT(
-                deref!(PrivateMethodTData {
-                    use_op: _,
+            | ConcretizeT(
+                deref!(ConcretizeTData {
                     reason: reason_op,
-                    prop_reason: _,
-                    name: _,
-                    class_bindings: _,
-                    static_: _,
-                    method_action: _,
+                    kind: ConcretizationKind::ConcretizeForPrivateMethod(_),
+                    ..
                 }),
             ),
         ) => {
@@ -5365,7 +5361,8 @@ fn __flow_impl<'cx>(
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
                     collector,
                     ..
                 }),
@@ -5384,7 +5381,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForSetElem(_)
                         | ConcretizationKind::ConcretizeForCallElem
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
                     ..
                 }),
             ),
@@ -5680,7 +5678,8 @@ fn __flow_impl<'cx>(
                     kind: ConcretizationKind::ConcretizeForSealGeneric
                         | ConcretizationKind::ConcretizeForObjRest(_)
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
                     collector,
                     ..
                 }),
@@ -7709,18 +7708,6 @@ fn __flow_impl<'cx>(
         }
         (
             AnyT(_, _) | PlaceholderT(_),
-            PrivateMethodT(
-                deref!(pm_data @ PrivateMethodTData {
-                    method_action: deref!(MethodAction::NoMethodAction(prop_t)),
-                    ..
-                }),
-            ),
-        ) => {
-            let any = flow_js_utils::untyped_any_result(l, pm_data.prop_reason.dupe());
-            prop_t.add(any);
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
             MethodT(
                 deref!(MethodTData {
                     use_op,
@@ -7758,41 +7745,6 @@ fn __flow_impl<'cx>(
         }
         (
             AnyT(_, _) | PlaceholderT(_),
-            PrivateMethodT(
-                deref!(pm_data @ PrivateMethodTData {
-                    method_action:
-                        deref!(MethodAction::CallM(deref!(CallMData {
-                            methodcalltype,
-                            specialized_callee,
-                            ..
-                        }))),
-                    ..
-                }),
-            ),
-        ) => {
-            let any = flow_js_utils::untyped_any_result(l, pm_data.reason.dupe());
-            call_args_iter(
-                |t| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (t, &UseT::new(UseT(pm_data.use_op.dupe(), any.dupe()))),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-                &methodcalltype.meth_args_tlist,
-            )?;
-            callee_recorder::add_callee(
-                env,
-                callee_recorder::Kind::Tast,
-                l.dupe(),
-                specialized_callee.as_ref(),
-            );
-            methodcalltype.meth_tout.add(any);
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
             MethodT(
                 deref!(MethodTData {
                     use_op,
@@ -7811,27 +7763,6 @@ fn __flow_impl<'cx>(
                 &any,
                 use_op.dupe(),
                 reason_op.dupe(),
-                l.dupe(),
-                chain,
-            )?;
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            PrivateMethodT(
-                deref!(pm_data @ PrivateMethodTData {
-                    method_action: deref!(chain @ MethodAction::ChainM(..)),
-                    ..
-                }),
-            ),
-        ) => {
-            let any = flow_js_utils::untyped_any_result(l, pm_data.reason.dupe());
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &any,
-                pm_data.use_op.dupe(),
-                pm_data.reason.dupe(),
                 l.dupe(),
                 chain,
             )?;
@@ -8182,45 +8113,6 @@ fn __flow_impl<'cx>(
                 reason_call.dupe(),
                 l.dupe(),
                 action,
-            )?;
-        }
-        (DefT(reason_c, deref!(InstanceT(inst_t))), PrivateMethodT(deref!(pm_data))) => {
-            let inst = &inst_t.inst;
-            let collector = type_collector::TypeCollector::create();
-            let l_for_private = if pm_data.static_ {
-                type_util::class_type(l.dupe(), None)
-            } else {
-                l.dupe()
-            };
-            get_private_prop(
-                cx,
-                env,
-                true,
-                trace,
-                &l_for_private,
-                reason_c,
-                inst,
-                &pm_data.use_op,
-                &pm_data.reason,
-                &pm_data.name,
-                &pm_data.class_bindings,
-                pm_data.static_,
-                &collector,
-            )?;
-            let funt = tvar_resolver::mk_fully_resolved_of_collector(
-                cx,
-                pm_data.prop_reason.dupe(),
-                &collector,
-            );
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &funt,
-                pm_data.use_op.dupe(),
-                pm_data.reason.dupe(),
-                l_for_private,
-                &pm_data.method_action,
             )?;
         }
 
@@ -9257,25 +9149,6 @@ fn __flow_impl<'cx>(
         // *****************
         // * class statics *
         // *****************
-
-        // For PrivateMethodT, the instance id is needed to determine whether
-        // or not the private static field exists on that class. Since we look through the scopes for
-        // the type of the field, there is no need to look at the static member of the instance.
-        // Instead, we just flip the boolean flag to true, indicating that when the
-        // InstanceT ~> PrivateMethodT constraint is processed that we should
-        // look at the private static fields instead of the private instance fields.
-        (DefT(reason, deref!(ClassT(instance))), PrivateMethodT(deref!(pm_data))) => {
-            let new_u = UseT::new(PrivateMethodT(Box::new(PrivateMethodTData {
-                use_op: pm_data.use_op.dupe(),
-                reason: pm_data.reason.dupe(),
-                prop_reason: pm_data.prop_reason.dupe(),
-                name: pm_data.name.dupe(),
-                class_bindings: pm_data.class_bindings.dupe(),
-                static_: true,
-                method_action: pm_data.method_action.clone(),
-            })));
-            helpers::flow_repositioned_lower(cx, env, trace, reason, instance, &new_u)?;
-        }
         (
             DefT(reason, deref!(ClassT(instance))),
             MethodT(
@@ -10816,7 +10689,8 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForObjRest(_)
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForSetPrivateProp(_),
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
                     collector,
                     ..
                 }),

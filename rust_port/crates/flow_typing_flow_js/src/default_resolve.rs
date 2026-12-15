@@ -127,9 +127,14 @@ pub fn default_resolve_elem_action(
     }
 }
 
-/// Resolves the outputs of the private member access `action` to `any`, as
-/// `default_resolve_touts` does.
-pub fn default_resolve_private_member_action(loc: ALoc, action: &PrivateMemberAction) {
+/// Resolves the outputs of the private member access `action` to `any`, recording
+/// `resolve_callee` as the callee of a method call, as `default_resolve_touts` does.
+pub fn default_resolve_private_member_action(
+    env: &FlowJsEnv,
+    resolve_callee: Option<&(Reason, Vec<Type>)>,
+    loc: ALoc,
+    action: &PrivateMemberAction<Cx>,
+) {
     let any = any_t::at(AnySource::AnyError(None), loc);
     match action {
         PrivateMemberAction::Get(tout) => tout.add(any),
@@ -137,6 +142,9 @@ pub fn default_resolve_private_member_action(loc: ALoc, action: &PrivateMemberAc
             if let Some(tout) = tout {
                 tout.add(any);
             }
+        }
+        PrivateMemberAction::Method { method_action, .. } => {
+            resolve_method_action(env, resolve_callee, &any, method_action)
         }
     }
 }
@@ -208,10 +216,6 @@ pub fn default_resolve_touts<C>(
             }),
         ) => {
             resolve_method_action(env, resolve_callee, &any, action);
-            Ok(())
-        }
-        UseTInner::PrivateMethodT(data) => {
-            resolve_method_action(env, resolve_callee, &any, &data.method_action);
             Ok(())
         }
         UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(topt),

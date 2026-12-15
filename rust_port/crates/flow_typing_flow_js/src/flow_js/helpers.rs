@@ -535,7 +535,7 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
     }
 }
 
-fn is_concrete(t: &Type) -> bool {
+pub(super) fn is_concrete(t: &Type) -> bool {
     match t.deref() {
         TypeInner::OpenT(_)
         | TypeInner::EvalT { .. }
@@ -630,16 +630,21 @@ pub(super) fn is_narrowed_bounded(cx: &Context<'_>, t: &Type) -> bool {
 }
 
 /// Gives each possible type of `t` the identity `bounded_id`, as the bound of a type with that
-/// identity, and goes on to `cont` with the result where that type was reached: under the type
+/// identity, and goes on with `cont` from the result where that type was reached: under the type
 /// application expansions that produced it, which cut off a type that expands back into `t`.
-fn seal_generic<'cx>(
+pub(super) fn seal_generic<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     reason: &Reason,
     bounded_id: &BoundedId,
     t: &Type,
-    cont: &Cont<Cx>,
+    mut cont: impl FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
         ConcretizationKind::ConcretizeForSealGeneric,
@@ -671,7 +676,7 @@ fn seal_generic<'cx>(
                 _ => t.dupe(),
             };
             let sealed = bounded_id.with_bound(reason_of_t(&t).dupe(), bound);
-            continue_(cx, &env, trace, &sealed, cont)
+            cont(cx, &env, trace, &sealed)
         },
     )
 }
@@ -723,7 +728,118 @@ pub(super) fn narrow_bound<'cx>(
             t
         }
     };
-    seal_generic(cx, env, trace, reason, bounded_id, &t, &cont)
+    seal_generic(
+        cx,
+        env,
+        trace,
+        reason,
+        bounded_id,
+        &t,
+        |cx, env, trace, sealed| continue_(cx, env, trace, sealed, &cont),
+    )
+}
+
+/// `action` calling the method with `l` as `this`, as for a method of a type known only through
+/// its bound.
+pub(super) fn with_meth_generic_this(l: Type, action: &MethodAction<Cx>) -> MethodAction<Cx> {
+    match action {
+        MethodAction::CallM(
+            deref!(CallMData {
+                methodcalltype,
+                return_hint,
+                specialized_callee,
+            }),
+        ) => MethodAction::CallM(Box::new(CallMData {
+            methodcalltype: MethodCallType {
+                meth_generic_this: Some(l),
+                ..methodcalltype.clone()
+            },
+            return_hint: return_hint.clone(),
+            specialized_callee: specialized_callee.clone(),
+        })),
+        MethodAction::ChainM(
+            deref!(ChainMData {
+                exp_reason,
+                lhs_reason,
+                lhs_expression,
+                methodcalltype,
+                voided_out_collector,
+                return_hint,
+                specialized_callee,
+            }),
+        ) => MethodAction::ChainM(Box::new(ChainMData {
+            exp_reason: exp_reason.dupe(),
+            lhs_reason: lhs_reason.dupe(),
+            lhs_expression: lhs_expression.dupe(),
+            methodcalltype: MethodCallType {
+                meth_generic_this: Some(l),
+                ..methodcalltype.clone()
+            },
+            voided_out_collector: voided_out_collector.dupe(),
+            return_hint: return_hint.clone(),
+            specialized_callee: specialized_callee.clone(),
+        })),
+        MethodAction::NoMethodAction(t) => MethodAction::NoMethodAction(t.dupe()),
+    }
+}
+
+/// The type with the identity `bounded_id` and the bound `bound` distributed over a union bound,
+/// or over the union an intersection bound is (`Normalizer::distribute`), as a union of types with
+/// that identity. `None` for any other bound.
+pub(super) fn distribute_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+) -> Result<Option<Type>, FlowJsException> {
+    let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
+    match bound.deref() {
+        TypeInner::UnionT(_, rep) => {
+            let mut members = rep.members_iter();
+            let t1 = members.next().unwrap();
+            let t2 = members.next().unwrap();
+            let ts: Vec<Type> = members.duped().collect();
+            let union_of_generics = union_rep::make(
+                None,
+                rep.union_kind(),
+                make_generic(t1.dupe()),
+                make_generic(t2.dupe()),
+                ts.into_iter().map(make_generic).collect::<Rc<[_]>>(),
+            );
+            Ok(Some(Type::new(TypeInner::UnionT(
+                reason.dupe(),
+                union_of_generics,
+            ))))
+        }
+        // Concretizing the members would add an upper bound to the placeholders of the type
+        // arguments being inferred.
+        TypeInner::IntersectionT(..) if !env.in_implicit_instantiation() => {
+            let Some(members) = Normalizer::new(env, reason).distribute(
+                cx,
+                bound,
+                |cx, member_reason, member| {
+                    possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        member_reason,
+                        member,
+                    )
+                },
+            )?
+            else {
+                return Ok(None);
+            };
+            Ok(Some(type_util::union_of_ts(
+                reason.dupe(),
+                members.into_iter().map(make_generic).collect(),
+                None,
+            )))
+        }
+        _ => Ok(None),
+    }
 }
 
 /// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`, such
@@ -808,101 +924,19 @@ pub(super) fn handle_bounded<'cx>(
                 reason,
                 bounded_id,
                 &repos_bound,
-                &Cont::Upper(Box::new(upper.dupe())),
+                |cx, env, trace, sealed| rec_flow(cx, env, trace, (sealed, upper)),
             )?;
             Ok(true)
         };
     let distribute_union =
         |cx: &mut Context<'cx>, upper: Option<&UseT<Cx>>| -> Result<bool, FlowJsException> {
             let upper = upper.unwrap_or(u);
-            match bound.deref() {
-                TypeInner::UnionT(_, rep) => {
-                    let mut members = rep.members_iter();
-                    let t1 = members.next().unwrap();
-                    let t2 = members.next().unwrap();
-                    let ts: Vec<Type> = members.duped().collect();
-                    let union_of_generics = union_rep::make(
-                        None,
-                        rep.union_kind(),
-                        make_generic(t1.dupe()),
-                        make_generic(t2.dupe()),
-                        ts.into_iter().map(make_generic).collect::<Rc<[_]>>(),
-                    );
-                    let union_t = Type::new(TypeInner::UnionT(reason.dupe(), union_of_generics));
+            match distribute_bound(cx, env, trace, reason, bound, bounded_id)? {
+                Some(union_t) => {
                     rec_flow(cx, env, trace, (&union_t, upper))?;
                     Ok(true)
                 }
-                // Concretizing the members would add an upper bound to the placeholders of the
-                // type arguments being inferred.
-                TypeInner::IntersectionT(..) if !env.in_implicit_instantiation() => {
-                    let Some(members) = Normalizer::new(env, reason).distribute(
-                        cx,
-                        bound,
-                        |cx, member_reason, member| {
-                            possible_concrete_types_for_inspection(
-                                cx,
-                                env,
-                                Some(trace),
-                                member_reason,
-                                member,
-                            )
-                        },
-                    )?
-                    else {
-                        return Ok(false);
-                    };
-                    let union_t = type_util::union_of_ts(
-                        reason.dupe(),
-                        members.into_iter().map(make_generic).collect(),
-                        None,
-                    );
-                    rec_flow(cx, env, trace, (&union_t, upper))?;
-                    Ok(true)
-                }
-                _ => Ok(false),
-            }
-        };
-
-    let update_action_meth_generic_this =
-        |l: Type, action: &MethodAction<Cx>| -> MethodAction<Cx> {
-            match action {
-                MethodAction::CallM(
-                    deref!(CallMData {
-                        methodcalltype,
-                        return_hint,
-                        specialized_callee,
-                    }),
-                ) => MethodAction::CallM(Box::new(CallMData {
-                    methodcalltype: MethodCallType {
-                        meth_generic_this: Some(l),
-                        ..methodcalltype.clone()
-                    },
-                    return_hint: return_hint.clone(),
-                    specialized_callee: specialized_callee.clone(),
-                })),
-                MethodAction::ChainM(
-                    deref!(ChainMData {
-                        exp_reason,
-                        lhs_reason,
-                        lhs_expression,
-                        methodcalltype,
-                        voided_out_collector,
-                        return_hint,
-                        specialized_callee,
-                    }),
-                ) => MethodAction::ChainM(Box::new(ChainMData {
-                    exp_reason: exp_reason.dupe(),
-                    lhs_reason: lhs_reason.dupe(),
-                    lhs_expression: lhs_expression.dupe(),
-                    methodcalltype: MethodCallType {
-                        meth_generic_this: Some(l),
-                        ..methodcalltype.clone()
-                    },
-                    voided_out_collector: voided_out_collector.dupe(),
-                    return_hint: return_hint.clone(),
-                    specialized_callee: specialized_callee.clone(),
-                })),
-                MethodAction::NoMethodAction(t) => MethodAction::NoMethodAction(t.dupe()),
+                None => Ok(false),
             }
         };
 
@@ -958,7 +992,7 @@ pub(super) fn handle_bounded<'cx>(
                 reason,
                 bounded_id,
                 &repos_bound,
-                &Cont::Upper(Box::new(u.dupe())),
+                |cx, env, trace, sealed| rec_flow(cx, env, trace, (sealed, u)),
             )?;
             true
         }
@@ -1337,7 +1371,7 @@ pub(super) fn handle_bounded<'cx>(
             }),
         ) => {
             let l = make_generic(bound.dupe());
-            let action_prime = update_action_meth_generic_this(l, action);
+            let action_prime = with_meth_generic_this(l, action);
             let u_prime = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
                 use_op: op.dupe(),
                 reason: r1.dupe(),
@@ -1358,29 +1392,16 @@ pub(super) fn handle_bounded<'cx>(
             }
             Ok(true)
         }
-        UseTInner::PrivateMethodT(data) => {
-            let l = make_generic(bound.dupe());
-            let action_prime = update_action_meth_generic_this(l, &data.method_action);
-            let u_prime = UseT::new(UseTInner::PrivateMethodT(Box::new(PrivateMethodTData {
-                use_op: data.use_op.dupe(),
-                reason: data.reason.dupe(),
-                prop_reason: data.prop_reason.dupe(),
-                name: data.name.dupe(),
-                class_bindings: data.class_bindings.dupe(),
-                static_: data.static_,
-                method_action: Box::new(action_prime),
-            })));
-            let consumed = {
-                if is_concrete(bound) {
-                    distribute_union(cx, Some(&u_prime))?
-                } else {
-                    wait_for_concrete_bound(cx, Some(&u_prime))?
-                }
-            };
-            if !consumed {
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-                rec_flow(cx, env, trace, (&repos_bound, &u_prime))?;
-            }
+        // A private method call takes the bounded type as `this`, and narrows the bound itself,
+        // where it runs.
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForPrivateMethod(_),
+                collector,
+                ..
+            }),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace);
             Ok(true)
         }
         // A mapped type over a generic bounded by `mixed` maps its keys, `keyof` it, as an indexer.
@@ -1629,7 +1650,6 @@ pub(super) fn handle_placeholder<'cx>(
         UseTInner::SpecializeT(..)
             | UseTInner::CallT(..)
             | UseTInner::MethodT(..)
-            | UseTInner::PrivateMethodT(..)
             | UseTInner::LookupT(..)
             | UseTInner::SetPropT(..)
             | UseTInner::GetPropT(..)
@@ -1658,6 +1678,7 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForSetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
                     | ConcretizationKind::ConcretizeForObjRest(_),
                 ..
             }))

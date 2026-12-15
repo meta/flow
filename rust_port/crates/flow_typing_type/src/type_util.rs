@@ -68,7 +68,6 @@ use crate::type_::PlaceholderTData;
 use crate::type_::PolyTData;
 use crate::type_::PolyTKind;
 use crate::type_::PositiveTypeGuardConsistencyData;
-use crate::type_::PrivateMethodTData;
 use crate::type_::PropertyCompatibilityData;
 use crate::type_::ROArrayATData;
 use crate::type_::ReactCreateElementCallData;
@@ -459,25 +458,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::PrivateMethodT(data) => {
-            let r1 = data.reason.dupe();
-            let r2 = data.prop_reason.dupe();
-            let x = data.name.clone();
-            let c = data.class_bindings.clone();
-            let s = data.static_;
-            let a = data.method_action.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::PrivateMethodT(Box::new(PrivateMethodTData {
-                    use_op: op,
-                    reason: r1.dupe(),
-                    prop_reason: r2.dupe(),
-                    name: x.clone(),
-                    class_bindings: c.clone(),
-                    static_: s,
-                    method_action: a.clone(),
-                })))
-            })
-        }
         UseTInner::SetPropT(op, r, p, m, w, t, tp) => {
             let r = r.dupe();
             let p = p.clone();
@@ -745,6 +725,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForSetPrivateProp(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForPrivateMethod(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForPrivateMethod(use_op),
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

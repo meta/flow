@@ -1414,14 +1414,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             );
             p(cx, use_t, true, &extra)
         }
-        UseTInner::PrivateMethodT(data) => {
-            let extra = format!(
-                "({}), ({})",
-                data.name,
-                method_action(tvars, &data.method_action)
-            );
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::ReposUseT(
             deref!(ReposUseTData {
                 use_desc,

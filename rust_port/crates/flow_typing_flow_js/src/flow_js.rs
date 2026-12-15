@@ -125,7 +125,6 @@ use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PredicateConcretetizerVariant;
 use flow_typing_type::type_::PrivateMemberAccess;
 use flow_typing_type::type_::PrivateMemberAction;
-use flow_typing_type::type_::PrivateMethodTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::Property;
 use flow_typing_type::type_::PropertyInner;
@@ -972,7 +971,7 @@ impl FlowJs {
         env: &FlowJsEnv,
         trace: Option<DepthTrace>,
         obj: &Type,
-        access: &PrivateMemberAccess,
+        access: &PrivateMemberAccess<Cx>,
     ) -> Result<(), FlowJsException> {
         get_prop_helpers::private_member_access(cx, env, trace, obj, access)
     }
