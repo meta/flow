@@ -2080,7 +2080,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
                 // the implicit type param instantiation. Since we can't directly compare
                 // abstract locations, we determine whether to do this using a heuristic
                 // based on the 'locality' of the use_op root.
-                VirtualFrameUseOp::ImplicitTypeParam if !should_replace => match root_of_op2 {
+                VirtualFrameUseOp::ImplicitTypeParam(..) if !should_replace => match root_of_op2 {
                     VirtualRootUseOp::FunCall(deref!(FunCallData { local, .. }))
                     | VirtualRootUseOp::FunCallMethod(deref!(FunCallMethodData { local, .. })) => {
                         *local

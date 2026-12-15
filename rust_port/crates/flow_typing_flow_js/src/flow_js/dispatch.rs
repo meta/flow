@@ -45,6 +45,7 @@ use flow_typing_type::type_::DefTInner::*;
 use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::GenericTData;
+use flow_typing_type::type_::ImplicitTypeParamLoc;
 use flow_typing_type::type_::IndexerFallbackData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupTData;
@@ -3638,8 +3639,18 @@ fn __flow_impl<'cx>(
                 _ => false,
             } {
                 let u = if tvar.implicit_type_param().is_some() {
+                    let targ_loc = if matches!(u.deref(), UseTInner::UseT(..)) {
+                        tvar.implicit_type_param_targ_loc()
+                    } else {
+                        ImplicitTypeParamLoc(None)
+                    };
                     type_util::mod_use_op_of_use_t(
-                        |op| UseOp::frame(VirtualFrameUseOp::ImplicitTypeParam, op.dupe()),
+                        |op| {
+                            UseOp::frame(
+                                VirtualFrameUseOp::ImplicitTypeParam(targ_loc.clone()),
+                                op.dupe(),
+                            )
+                        },
                         u,
                     )
                 } else {

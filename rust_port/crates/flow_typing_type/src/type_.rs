@@ -103,6 +103,15 @@ impl Tvar {
         self.2.as_ref()
     }
 
+    pub fn implicit_type_param_targ_loc(&self) -> ImplicitTypeParamLoc<ALoc> {
+        ImplicitTypeParamLoc(
+            self.implicit_type_param()
+                .filter(|implicit| self.reason().loc() == &implicit.loc_op)
+                .and_then(|implicit| implicit.targ_loc.as_ref())
+                .map(|loc| Box::new(loc.dupe())),
+        )
+    }
+
     pub fn with_reason(&self, reason: Reason) -> Self {
         Self(reason, self.1, self.2.dupe())
     }
@@ -1901,6 +1910,36 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> Ord for TupleElementCompatibil
     }
 }
 
+/// Optional AST anchor location on `VirtualFrameUseOp::ImplicitTypeParam` for subtyping flows out
+/// of an implicitly instantiated type parameter. Error-reporting metadata only; excluded from
+/// `UseOp` equality, ordering, and hashing so `dedupe_by_flip` matches flipped frames.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct ImplicitTypeParamLoc<L>(pub Option<Box<L>>);
+
+impl<L> PartialEq for ImplicitTypeParamLoc<L> {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl<L> Eq for ImplicitTypeParamLoc<L> {}
+
+impl<L> PartialOrd for ImplicitTypeParamLoc<L> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<L> Ord for ImplicitTypeParamLoc<L> {
+    fn cmp(&self, _other: &Self) -> Ordering {
+        Ordering::Equal
+    }
+}
+
+impl<L> Hash for ImplicitTypeParamLoc<L> {
+    fn hash<H: Hasher>(&self, _state: &mut H) {}
+}
+
 #[derive(
     Debug,
     Clone,
@@ -2142,7 +2181,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
         upper: VirtualReason<L>,
     },
     FunReturn(Box<FunReturnData<L>>),
-    ImplicitTypeParam,
+    ImplicitTypeParam(ImplicitTypeParamLoc<L>),
     IndexerKeyCompatibility(Box<IndexerKeyCompatibilityData<L>>),
     OpaqueTypeLowerBoundCompatibility {
         lower: VirtualReason<L>,
@@ -11814,7 +11853,7 @@ enum FailedFrameKey {
     Indexed(u8, i32, Option<ALoc>, ALoc, ALoc),
 }
 
-fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameKey {
+fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> (Option<ALoc>, FailedFrameKey) {
     use FailedFrameKey::*;
     use VirtualFrameUseOp::*;
     let pair =
@@ -11823,7 +11862,8 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameKey {
     let idx = |t, n, e: &Option<ALoc>, a: &Reason, b: &Reason| {
         Indexed(t, n, e.dupe(), a.def_loc().dupe(), b.def_loc().dupe())
     };
-    loop {
+    let mut implicit_targ_loc: Option<ALoc> = None;
+    let base = loop {
         match use_op.deref() {
             VirtualUseOpInner::Frame(frame, inner) => match frame {
                 UnifyFlip
@@ -11831,11 +11871,18 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameKey {
                 | ReactConfigCheck
                 | ReactGetConfig { .. }
                 | RecordConstructor
-                | ImplicitTypeParam
                 | RendersCompatibility(None)
                 | TypeGuardCompatibility => use_op = inner,
+                ImplicitTypeParam(ImplicitTypeParamLoc(loc)) => {
+                    if implicit_targ_loc.is_none()
+                        && let Some(loc) = loc
+                    {
+                        implicit_targ_loc = Some((**loc).dupe());
+                    }
+                    use_op = inner;
+                }
                 PropertyCompatibility(d) => {
-                    return match &d.lower_prop_loc {
+                    break match &d.lower_prop_loc {
                         Some(loc) => Locs(1, Some(loc.dupe()), Some(d.upper.def_loc().dupe())),
                         None => Prop(
                             d.prop.dupe(),
@@ -11845,65 +11892,68 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameKey {
                     };
                 }
                 TypeArgCompatibility(d) => {
-                    return Named(2, d.name.dupe(), Some(d.targ.def_loc().dupe()));
+                    break Named(2, d.name.dupe(), Some(d.targ.def_loc().dupe()));
                 }
-                TypeParamBound(d) => return Named(3, d.name.dupe(), d.targ_loc.dupe()),
-                FunParam(d) => return idx(4, d.n, &None, &d.lower, &d.upper),
-                FunMissingArg(d) => return idx(5, d.n, &None, &d.op, &d.def),
+                TypeParamBound(d) => break Named(3, d.name.dupe(), d.targ_loc.dupe()),
+                FunParam(d) => break idx(4, d.n, &None, &d.lower, &d.upper),
+                FunMissingArg(d) => break idx(5, d.n, &None, &d.op, &d.def),
                 TupleElementCompatibility(d) => {
-                    return idx(6, d.n, &d.elem_loc, &d.lower, &d.upper);
+                    break idx(6, d.n, &d.elem_loc, &d.lower, &d.upper);
                 }
-                ArrayElementCompatibility(d) => return idx(7, 0, &d.elem_loc, &d.lower, &d.upper),
-                FunReturn(d) => return idx(8, 0, &d.return_loc, &d.lower, &d.upper),
-                FunRestParam { lower, upper } => return pair(9, lower, upper),
-                FunCompatibility { lower, upper } => return pair(10, lower, upper),
-                IndexerKeyCompatibility(d) => return pair(11, &d.lower, &d.upper),
+                ArrayElementCompatibility(d) => break idx(7, 0, &d.elem_loc, &d.lower, &d.upper),
+                FunReturn(d) => break idx(8, 0, &d.return_loc, &d.lower, &d.upper),
+                FunRestParam { lower, upper } => break pair(9, lower, upper),
+                FunCompatibility { lower, upper } => break pair(10, lower, upper),
+                IndexerKeyCompatibility(d) => break pair(11, &d.lower, &d.upper),
                 MappedTypeKeyCompatibility(d) => {
-                    return Locs(
+                    break Locs(
                         12,
                         Some(d.source_type_loc.dupe()),
                         Some(d.mapped_type_loc.dupe()),
                     );
                 }
                 EnumRepresentationTypeCompatibility { lower, upper } => {
-                    return pair(13, lower, upper);
+                    break pair(13, lower, upper);
                 }
                 OpaqueTypeLowerBoundCompatibility { lower, upper } => {
-                    return pair(14, lower, upper);
+                    break pair(14, lower, upper);
                 }
                 OpaqueTypeUpperBoundCompatibility { lower, upper } => {
-                    return pair(15, lower, upper);
+                    break pair(15, lower, upper);
                 }
-                StandaloneCallThis(d) => return one(16, &d.receiver_loc),
-                OpaqueTypeCustomErrorCompatibility(d) => return one(17, &d.custom_error_loc),
+                StandaloneCallThis(d) => break one(16, &d.receiver_loc),
+                OpaqueTypeCustomErrorCompatibility(d) => break one(17, &d.custom_error_loc),
                 OpaqueTypeLowerBound { opaque_t_reason } => {
-                    return one(18, opaque_t_reason.def_loc());
+                    break one(18, opaque_t_reason.def_loc());
                 }
                 OpaqueTypeUpperBound { opaque_t_reason } => {
-                    return one(19, opaque_t_reason.def_loc());
+                    break one(19, opaque_t_reason.def_loc());
                 }
-                ConstrainedAssignment(d) => return one(20, &d.declaration),
-                ReactDeepReadOnly(d) => return one(21, &d.0),
-                RendersCompatibility(Some(loc)) => return one(22, loc),
-                UnionRepresentative(d) => return one(23, &d.loc),
-                SpreadArg(loc) => return one(24, loc),
+                ConstrainedAssignment(d) => break one(20, &d.declaration),
+                ReactDeepReadOnly(d) => break one(21, &d.0),
+                RendersCompatibility(Some(loc)) => break one(22, loc),
+                UnionRepresentative(d) => break one(23, &d.loc),
+                SpreadArg(loc) => break one(24, loc),
             },
             VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(inner)) => use_op = inner,
-            VirtualUseOpInner::Op(_) => return Bare,
+            VirtualUseOpInner::Op(_) => break Bare,
         }
-    }
+    };
+    (implicit_targ_loc, base)
 }
 
-fn failed_frame_key_of_use_t<CX: ContextFamily>(full_u: &UseT<CX>) -> FailedFrameKey {
+type FailedFrameSite = (Option<ALoc>, FailedFrameKey);
+
+fn failed_frame_key_of_use_t<CX: ContextFamily>(full_u: &UseT<CX>) -> FailedFrameSite {
     crate::type_util::use_op_of_use_t(full_u)
         .as_ref()
-        .map_or(FailedFrameKey::Bare, failed_frame_key_of_use_op)
+        .map_or((None, FailedFrameKey::Bare), failed_frame_key_of_use_op)
 }
 
 #[derive(Clone)]
 struct FailedSet<CX: ContextFamily> {
-    map: BTreeMap<FlowCacheKey<CX>, BTreeSet<FailedFrameKey>>,
-    level_logs: Vec<Vec<(FlowCacheKey<CX>, FailedFrameKey)>>,
+    map: BTreeMap<FlowCacheKey<CX>, BTreeSet<FailedFrameSite>>,
+    level_logs: Vec<Vec<(FlowCacheKey<CX>, FailedFrameSite)>>,
 }
 
 impl<CX: ContextFamily> FailedSet<CX> {
@@ -11953,7 +12003,7 @@ impl<CX: ContextFamily> FailedSet<CX> {
         }
     }
 
-    fn undo_log(&mut self, log: Vec<(FlowCacheKey<CX>, FailedFrameKey)>) {
+    fn undo_log(&mut self, log: Vec<(FlowCacheKey<CX>, FailedFrameSite)>) {
         for (key, frame) in log.into_iter().rev() {
             if let Some(frames) = self.map.get_mut(&key) {
                 frames.remove(&frame);
@@ -13196,7 +13246,7 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualFrameUseOp::FunParam(..) => "FunParam",
         VirtualFrameUseOp::FunRestParam { .. } => "FunRestParam",
         VirtualFrameUseOp::FunReturn(..) => "FunReturn",
-        VirtualFrameUseOp::ImplicitTypeParam => "ImplicitTypeParam",
+        VirtualFrameUseOp::ImplicitTypeParam(..) => "ImplicitTypeParam",
         VirtualFrameUseOp::IndexerKeyCompatibility(..) => "IndexerKeyCompatibility",
         VirtualFrameUseOp::OpaqueTypeLowerBoundCompatibility { .. } => {
             "OpaqueTypeLowerBoundCompatibility"

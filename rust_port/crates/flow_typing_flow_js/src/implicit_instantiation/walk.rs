@@ -1785,6 +1785,16 @@ impl<'e> Walker<'e> {
             (l.deref(), u.deref()),
             (TypeInner::UnionT(..) | TypeInner::IntersectionT(..), _)
                 | (_, TypeInner::UnionT(..) | TypeInner::IntersectionT(..))
+        ) || matches!(
+            (l.deref(), u.deref()),
+            (TypeInner::DefT(_, ld), TypeInner::DefT(_, ud))
+                if matches!((ld.deref(), ud.deref()), (DefTInner::FunT(..), DefTInner::FunT(..)))
+        ) || matches!(
+            (l.deref(), u.deref()),
+            (
+                TypeInner::DefT(_, ld),
+                TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_)
+            ) if matches!(ld.deref(), DefTInner::FunT(..))
         );
         if keep_loc {
             self.walk_structural_inner(cx, l, u)
@@ -2665,7 +2675,17 @@ impl<'e> Walker<'e> {
                 let app = type_util::reason_of_t(&self.unexpanded(cx, u)).dupe();
                 let ureason = (type_util::reason_of_t(u).dupe())
                     .reposition_and_opt_annotate(app.loc().dupe(), app.annot_loc().map(Dupe::dupe));
-                self.walk_fun(cx, lf, uf, &ureason)
+                let inline_return_loc = (self.current_loc.as_ref()
+                    == Some(type_util::reason_of_t(l).def_loc()))
+                .then(|| {
+                    lf.inferred_return_loc
+                        .0
+                        .dupe()
+                        .unwrap_or_else(|| type_util::reason_of_t(l).def_loc().dupe())
+                });
+                self.with_current_loc(None, |this| {
+                    this.walk_fun(cx, lf, uf, &ureason, inline_return_loc)
+                })
             }
             (DefTInner::ObjT(lo), DefTInner::ObjT(uo)) => {
                 self.walk_obj(cx, type_util::reason_of_t(l), lo, uo)
@@ -4032,6 +4052,7 @@ impl<'e> Walker<'e> {
         lf: &FunType,
         uf: &FunType,
         ureason: &Reason,
+        inline_return_loc: Option<ALoc>,
     ) -> Result<(), FlowJsException> {
         let (lparams, lrest_param) = crate::subtyping_kit::subtyping_params(
             cx,
@@ -4209,7 +4230,13 @@ impl<'e> Walker<'e> {
         if crate::subtyping_kit::ignores_return(cx, uf, |cx, t| self.concretize(cx, t))? {
             return Ok(());
         }
-        self.walk(cx, &lf.return_t, &uf.return_t)
+        if let Some(ret_loc) = inline_return_loc {
+            self.with_current_loc(Some(ret_loc), |this| {
+                this.walk(cx, &lf.return_t, &uf.return_t)
+            })
+        } else {
+            self.walk(cx, &lf.return_t, &uf.return_t)
+        }
     }
 
     fn walk_prop<'cx>(

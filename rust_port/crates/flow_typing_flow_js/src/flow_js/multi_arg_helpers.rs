@@ -17,6 +17,7 @@ use flow_typing_type::type_::ArrayLiteralKind;
 use flow_typing_type::type_::FunMissingArgData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::GenericTData;
+use flow_typing_type::type_::ImplicitTypeParamLoc;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ResolvedArgData;
 use flow_typing_type::type_::ResolvedSpreadArgData;
@@ -691,7 +692,10 @@ fn resolve_concrete_spread<'cx>(
     match l.deref() {
         // The use of an implicitly instantiated type argument is under its frame.
         TypeInner::OpenT(tvar) => {
-            let use_op = UseOp::frame(VirtualFrameUseOp::ImplicitTypeParam, use_op.dupe());
+            let use_op = UseOp::frame(
+                VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
+                use_op.dupe(),
+            );
             let t = cx.resolve_tvar(tvar.id() as i32);
             return resolve_spread(cx, env, trace, &use_op, reason_op, &t, resolve_spread_type);
         }

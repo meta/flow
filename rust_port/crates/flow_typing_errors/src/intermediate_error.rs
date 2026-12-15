@@ -51,6 +51,7 @@ use flow_typing_type::type_::FunMissingArgData;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::FunReturnData;
 use flow_typing_type::type_::ImplicitInstantiationReferenceKind;
+use flow_typing_type::type_::ImplicitTypeParamLoc;
 use flow_typing_type::type_::IndexedTypeAccessData;
 use flow_typing_type::type_::IndexerKeyCompatibilityData;
 use flow_typing_type::type_::InitFieldData;
@@ -275,7 +276,7 @@ fn score_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(use_op: &Virtual
                 // ImplicitTypeParam is an internal marker use_op that doesn't get
                 // rendered in error messages. So it doesn't necessarily signal anything
                 // about the user's intent.
-                VirtualFrameUseOp::ImplicitTypeParam
+                VirtualFrameUseOp::ImplicitTypeParam(..)
                 | VirtualFrameUseOp::RecordConstructor
                 | VirtualFrameUseOp::SpreadArg(..) => 0,
                 VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
@@ -616,7 +617,6 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         | OpaqueTypeLowerBound { .. }
         | OpaqueTypeUpperBound { .. }
         | FunMissingArg(..)
-        | ImplicitTypeParam
         | ReactGetConfig { .. }
         | OpaqueTypeCustomErrorCompatibility(..)
         | UnifyFlip
@@ -626,6 +626,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         | ReactDeepReadOnly(..)
         | UnionRepresentative(..)
         | SpreadArg(..) => frame,
+        ImplicitTypeParam(_) => ImplicitTypeParam(ImplicitTypeParamLoc(None)),
         RendersCompatibility(_) => RendersCompatibility(None),
     }
 }
@@ -1354,7 +1355,7 @@ where
             frame,
             VirtualFrameUseOp::OpaqueTypeLowerBound { .. }
                 | VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
-                | VirtualFrameUseOp::ImplicitTypeParam
+                | VirtualFrameUseOp::ImplicitTypeParam(..)
                 | VirtualFrameUseOp::ReactDeepReadOnly(..)
                 | VirtualFrameUseOp::ConstrainedAssignment(..)
         )
@@ -2902,19 +2903,76 @@ where
                             fallback_loc,
                         ),
 
-                        VirtualFrameUseOp::ImplicitTypeParam => loop_impl(
-                            loc,
-                            frames,
-                            inner.dupe(),
-                            custom_error_message,
-                            loc_of_aloc,
-                            loc_of_prop_compatibility_reason,
-                            loop_to_form_access_chain,
-                            opt_incompatibility_pair,
-                            speculation,
-                            allow_lower_prop_loc,
-                            None,
-                        ),
+                        VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(targ_loc)) => {
+                            if let Some(deref!(tloc)) = targ_loc {
+                                let frame_loc = loc_of_aloc(tloc);
+                                let final_loc =
+                                    if frame_loc.contains(&loc) || loc.contains(&frame_loc) {
+                                        loc
+                                    } else {
+                                        frame_loc
+                                    };
+                                let mut outer_op = inner.dupe();
+                                let mut normal_loc = final_loc.dupe();
+                                let mut saw_tapp = false;
+                                let (mut all_frames, explanations) = frames;
+                                let mut next_allow = allow_lower_prop_loc;
+                                while let VirtualUseOpInner::Frame(
+                                    VirtualFrameUseOp::TypeArgCompatibility(
+                                        deref!(TypeArgCompatibilityData { targ, lower, .. }),
+                                    ),
+                                    outer,
+                                ) = outer_op.deref()
+                                {
+                                    saw_tapp = true;
+                                    let tapp_loc = loc_of_aloc(&lower.loc);
+                                    if !tapp_loc.contains(&normal_loc) {
+                                        normal_loc = tapp_loc;
+                                    }
+                                    all_frames.push(ErrorFrame::FrameTypeArgument(targ.dupe()));
+                                    next_allow = next_allow.with_inner_frame();
+                                    outer_op = outer.dupe();
+                                }
+                                let had_custom_msg = custom_error_message.is_some();
+                                let (root, msg, mut result_loc, all_frames, explanations) =
+                                    loop_impl(
+                                        normal_loc.dupe(),
+                                        (all_frames, explanations),
+                                        outer_op,
+                                        custom_error_message,
+                                        loc_of_aloc,
+                                        loc_of_prop_compatibility_reason,
+                                        loop_to_form_access_chain,
+                                        opt_incompatibility_pair,
+                                        speculation,
+                                        next_allow,
+                                        None,
+                                    );
+                                if saw_tapp
+                                    && (had_custom_msg || msg.is_none())
+                                    && !result_loc.contains(&normal_loc)
+                                    && result_loc.contains(&final_loc)
+                                    && result_loc != final_loc
+                                {
+                                    result_loc = final_loc;
+                                }
+                                (root, msg, result_loc, all_frames, explanations)
+                            } else {
+                                loop_impl(
+                                    loc,
+                                    frames,
+                                    inner.dupe(),
+                                    custom_error_message,
+                                    loc_of_aloc,
+                                    loc_of_prop_compatibility_reason,
+                                    loop_to_form_access_chain,
+                                    opt_incompatibility_pair,
+                                    speculation,
+                                    allow_lower_prop_loc,
+                                    None,
+                                )
+                            }
+                        }
 
                         VirtualFrameUseOp::FunMissingArg(..)
                         | VirtualFrameUseOp::ReactConfigCheck
@@ -4792,7 +4850,7 @@ where
                         }
                         VirtualUseOpInner::Frame(
                             VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
-                            | VirtualFrameUseOp::ImplicitTypeParam,
+                            | VirtualFrameUseOp::ImplicitTypeParam(..),
                             inner,
                         ) => {
                             op = inner;

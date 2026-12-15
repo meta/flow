@@ -820,7 +820,10 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         type_guard: false,
                     },
                 )));
-                let use_op = UseOp::frame(type_::FrameUseOp::ImplicitTypeParam, use_op);
+                let use_op = UseOp::frame(
+                    type_::FrameUseOp::ImplicitTypeParam(type_::ImplicitTypeParamLoc(None)),
+                    use_op,
+                );
                 (use_op, t, None)
             }
             Kind::Generator { .. } => {
@@ -845,7 +848,10 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         type_guard: false,
                     },
                 )));
-                let use_op = UseOp::frame(type_::FrameUseOp::ImplicitTypeParam, use_op);
+                let use_op = UseOp::frame(
+                    type_::FrameUseOp::ImplicitTypeParam(type_::ImplicitTypeParamLoc(None)),
+                    use_op,
+                );
                 (use_op, t, None)
             }
             Kind::AsyncGenerator { .. } => {
@@ -870,7 +876,10 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                         type_guard: false,
                     },
                 )));
-                let use_op = UseOp::frame(type_::FrameUseOp::ImplicitTypeParam, use_op);
+                let use_op = UseOp::frame(
+                    type_::FrameUseOp::ImplicitTypeParam(type_::ImplicitTypeParamLoc(None)),
+                    use_op,
+                );
                 (use_op, t, None)
             }
             Kind::FieldInit {

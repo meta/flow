@@ -55,6 +55,7 @@ use crate::type_::FunReturnData;
 use crate::type_::GenericTData;
 use crate::type_::GetPrivatePropTData;
 use crate::type_::GetPropTData;
+use crate::type_::ImplicitTypeParamLoc;
 use crate::type_::IndexedTypeAccessData;
 use crate::type_::IndexerKeyCompatibilityData;
 use crate::type_::InitFieldData;
@@ -1386,7 +1387,9 @@ where
                 upper_t,
                 return_loc: return_loc.map(f),
             })),
-            ImplicitTypeParam => ImplicitTypeParam,
+            ImplicitTypeParam(ImplicitTypeParamLoc(loc)) => {
+                ImplicitTypeParam(ImplicitTypeParamLoc(loc.map(|l| Box::new(f(*l)))))
+            }
             IndexerKeyCompatibility(
                 deref!(IndexerKeyCompatibilityData {
                     lower,
