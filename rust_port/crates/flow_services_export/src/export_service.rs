@@ -14,6 +14,7 @@ use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::flow_import_specifier::Userland;
 use flow_common_modulename::Modulename;
 use flow_common_utils::utils_js;
+use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::parse::TypedParse;
 use flow_heap::parsing_heaps::Transaction;
@@ -483,27 +484,52 @@ fn index_file(
     }
 }
 
+fn has_export_star(transaction: &Transaction, file_key: &FileKey) -> bool {
+    transaction.get_typed_parse(file_key).is_some_and(|parse| {
+        parse.exports_unsafe().iter().any(|export| {
+            matches!(
+                export,
+                Export::ReExportModule(_) | Export::ReExportModuleTypes(_)
+            )
+        })
+    })
+}
+
 // Indexes all of the files in [parsed] and returns two [ExportIndex]es: the first is
 // all of the exports to add to the final index, and the second are to be removed.
 // The latter is important because exports are indexed by the export name, not the
 // filename; it would be expensive to walk the entire export index to check each exported
 // name to see if a changed file used to export it. Instead, we re-index the previous
-// version of the file to know what to remove.
+// version of the file to know what to remove. The files in [export_star_only] are indexed
+// only if they have an `export *`.
 pub fn index(
     pool: &ThreadPool,
     transaction: &Arc<Transaction>,
     parsed: &BTreeSet<FileKey>,
+    export_star_only: &FlowOrdSet<FileKey>,
 ) -> (ExportIndex, ExportIndex, ExportIndex, ExportIndex) {
+    let parsed: Vec<_> = parsed
+        .iter()
+        .map(|file| (file.dupe(), false))
+        .chain(
+            export_star_only
+                .iter()
+                .filter(|file| !parsed.contains(*file))
+                .map(|file| (file.dupe(), true)),
+        )
+        .collect();
     let total_count = parsed.len() as i32;
-    let parsed: Vec<_> = parsed.iter().map(|file| file.dupe()).collect();
 
     let transaction = transaction.dupe();
-    let job = move |files: Vec<FileKey>| {
+    let job = move |files: Vec<(FileKey, bool)>| {
         let mut new_available_exports = export_index::empty();
         let mut old_available_exports = export_index::empty();
         let mut imports_to_add = export_index::empty();
         let mut imports_to_remove = export_index::empty();
-        for file_key in &files {
+        for (file_key, export_star_only) in &files {
+            if *export_star_only && !has_export_star(&transaction, file_key) {
+                continue;
+            }
             index_file(
                 &transaction,
                 file_key,
@@ -622,7 +648,7 @@ pub fn init(
     parsed: &BTreeSet<FileKey>,
 ) -> ExportSearch {
     let (new_available_exports, _old_available_exports, imports_to_add, _imports_to_remove) =
-        index(pool, transaction, parsed);
+        index(pool, transaction, parsed, &FlowOrdSet::new());
     flow_hh_logger::info!("Indexing files: adding exports of builtins...");
     let mut exports_to_add = new_available_exports;
     add_exports_of_builtins(libs, &mut exports_to_add);
@@ -634,16 +660,17 @@ pub fn init(
     search
 }
 
-// [update] updates the exports for all of the [dirty_files]
-// in the [previous] [ExportSearch].
+// [update] updates the exports for all of the [dirty_files], and for the files in
+// [export_star_only] that have an `export *`, in the [previous] [ExportSearch].
 pub fn update(
     pool: &ThreadPool,
     transaction: &Arc<Transaction>,
     dirty_files: &BTreeSet<FileKey>,
+    export_star_only: &FlowOrdSet<FileKey>,
     previous: &ExportSearch,
 ) -> ExportSearch {
     let (new_available_exports, old_available_exports, imports_to_add, imports_to_remove) =
-        index(pool, transaction, dirty_files);
+        index(pool, transaction, dirty_files, export_star_only);
     let removed = export_index::merge(&old_available_exports, &imports_to_remove);
     let result = export_search::update(&removed, &new_available_exports, &imports_to_add, previous);
     monitor_rpc::status_update(server_status::Event::IndexingEnd);

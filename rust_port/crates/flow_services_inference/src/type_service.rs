@@ -2134,17 +2134,21 @@ pub(crate) mod recheck {
                     check_recheck_canceled()?;
                     flow_hh_logger::info!("Updating index");
                     let updated_exports = with_memory_timer(options, "Indexing", || {
-                        let dirty_files: BTreeSet<FileKey> = sig_new_or_changed
+                        let dirty_files: BTreeSet<FileKey> = freshparsed
+                            .dupe()
+                            .all()
                             .iter()
                             .duped()
-                            .chain(freshparsed.dupe().all().iter().duped())
                             .chain(unparsed_or_deleted.iter().duped())
                             .chain(dirty_direct_dependents.iter().duped())
                             .collect();
+                        // A file whose signature alone changed has the same parse and module
+                        // resolution, so only the names it gets through `export *` can change.
                         flow_services_export::export_service::update(
                             pool,
                             transaction,
                             &dirty_files,
+                            &sig_new_or_changed,
                             exports,
                         )
                     });
