@@ -65,6 +65,12 @@ function checkMixedFunction(u: unknown) {
   }
   declare const strLitOrNumIface: StrLitOrNumIface;
   strLitOrNumIface[1] as number; // ok: `[key: number]` is kept
+  // `null`, `void`, booleans and bigints are not keys, so nothing is kept
+  declare const strLitOrNull: {[key: 'a' | null]: number}; // error
+  strLitOrNull[null]; // error: invalid-computed-prop
+  declare const strLitOrBoolOrNum: {[key: 'a' | boolean | number]: number}; // error
+  strLitOrBoolOrNum[1] as number; // ok: `[key: number]` is kept
+  strLitOrBoolOrNum[true]; // error
 }
 
 // --- Aliases, imports, type operators resolving to literals (all error) ---

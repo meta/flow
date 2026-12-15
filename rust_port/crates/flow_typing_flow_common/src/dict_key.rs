@@ -208,6 +208,19 @@ impl DictKeyAcc {
             || self.sym_dom.has_unsubsumed_literal()
     }
 
+    /// Whether a key can index with this type: TypeScript keeps no index signature for a member of
+    /// a key that is `null`, `void`, a boolean or a bigint (`isValidIndexKeyType`).
+    fn has_index_key(&self) -> bool {
+        self.has_any
+            || self.has_top
+            || self.has_brand
+            || self.saw_unresolved
+            || !self.str_dom.is_empty()
+            || !self.num_dom.is_empty()
+            || !self.num_str_keys.is_empty()
+            || !self.sym_dom.is_empty()
+    }
+
     fn union_with(&mut self, other: Self) {
         self.has_any |= other.has_any;
         self.has_top |= other.has_top;
@@ -533,10 +546,21 @@ pub fn is_syntactic_literal_dict_key(t: &Type) -> bool {
     acc.has_unsubsumed_literal() && !acc.saw_unresolved
 }
 
+/// Whether the member `t` of the key of an index signature keeps an index signature: TypeScript
+/// keeps one for each member that is a valid key (`isValidIndexKeyType`) and not a literal.
+fn keeps_index_signature<E>(
+    t: &Type,
+    concretize: &mut impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
+) -> Result<bool, E> {
+    let mut acc = DictKeyAcc::default();
+    collect_dict_key_acc_with(t, 0, concretize, &mut acc)?;
+    Ok(!acc.has_unsubsumed_literal() && acc.has_index_key())
+}
+
 /// The key of an index signature written with the key `t`, as TypeScript keeps an index
-/// signature for each member of its key that is not a literal: the literal members of a union are
-/// dropped, and `None` is returned when nothing is left. A key whose members need resolving to be
-/// told apart is kept as written.
+/// signature for each member of its key that is a valid key and not a literal (see
+/// `keeps_index_signature`): the other members of a union are dropped, and `None` is returned when
+/// nothing is left. A key whose members need resolving to be told apart is kept as written.
 pub fn syntactic_index_key(t: &Type) -> Option<Type> {
     if !is_syntactic_literal_dict_key(t) {
         return Some(t.dupe());
@@ -544,9 +568,13 @@ pub fn syntactic_index_key(t: &Type) -> Option<Type> {
     let TypeInner::UnionT(r, rep) = t.deref() else {
         return None;
     };
+    let mut direct = |t: &Type| Ok::<_, std::convert::Infallible>(Some(vec![t.dupe()]));
     let kept: Vec<Type> = rep
         .members_iter()
-        .filter(|m| !is_syntactic_literal_dict_key(m))
+        .filter(|m| {
+            let Ok(keeps) = keeps_index_signature(m, &mut direct);
+            keeps
+        })
         .duped()
         .collect();
     match kept.as_slice() {
