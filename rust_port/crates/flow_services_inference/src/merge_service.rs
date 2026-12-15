@@ -834,6 +834,7 @@ impl Checker {
     /// Drops the contexts of the dependencies of the files checked so far.
     pub fn clear_cache(&mut self) {
         self.cache.clear_dependencies();
+        (self.check_file_and_comp_env.clear_tsrs_cache)();
     }
 
     fn check_file<R>(
@@ -849,6 +850,7 @@ impl Checker {
                     make_cx,
                     check_file,
                     compute_env: _,
+                    clear_tsrs_cache: _,
                 },
             cache,
             compute_coverage,
@@ -1052,6 +1054,7 @@ pub fn check_contents_context(
         mut make_cx,
         mut check_file,
         compute_env: _,
+        clear_tsrs_cache: _,
     } = check_service::mk_check_file(
         transaction.dupe(),
         options.dupe(),
@@ -1149,6 +1152,7 @@ pub fn compute_env_of_contents(
         mut make_cx,
         check_file: _,
         mut compute_env,
+        clear_tsrs_cache: _,
     } = check_service::mk_check_file(
         transaction.dupe(),
         options.dupe(),

@@ -1843,6 +1843,7 @@ dependencies = [
  "flow_services_inference_types",
  "flow_services_module",
  "flow_services_references",
+ "flow_tsrs",
  "flow_type_sig",
  "flow_typing",
  "flow_typing_builtins",
@@ -1854,6 +1855,7 @@ dependencies = [
  "flow_typing_utils",
  "flow_utils_concurrency",
  "serde_json",
+ "tsrs_core",
  "vec1",
 ]
 

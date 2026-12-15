@@ -42,6 +42,7 @@ flow_services_get_def = { path = "../flow_services_get_def" }
 flow_services_inference_types = { path = "../flow_services_inference_types" }
 flow_services_module = { path = "../flow_services_module" }
 flow_services_references = { path = "../flow_services_references" }
+flow_tsrs = { path = "../flow_tsrs" }
 flow_type_sig = { path = "../flow_type_sig" }
 flow_typing = { path = "../flow_typing" }
 flow_typing_builtins = { path = "../flow_typing_builtins" }
@@ -53,6 +54,7 @@ flow_typing_type = { path = "../flow_typing_type" }
 flow_typing_utils = { path = "../flow_typing_utils" }
 flow_utils_concurrency = { path = "../flow_utils_concurrency" }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+tsrs_core = { path = "../../third_party/tsrs/crates/tsrs_core" }
 vec1 = { version = "1.12.1", features = ["serde"] }
 
 [lints.rust]

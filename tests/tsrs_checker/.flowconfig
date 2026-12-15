@@ -1,0 +1,10 @@
+[ignore]
+
+[include]
+
+[libs]
+
+[options]
+all=true
+builtin_lib=experimental.tslib
+experimental.tsrs_checker=true

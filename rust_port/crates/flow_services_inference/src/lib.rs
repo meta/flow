@@ -20,6 +20,7 @@ pub mod pure_dep_graph_operations;
 mod pure_dep_graph_operations_test;
 pub mod recheck_stats;
 mod symlink_changes;
+pub mod tsrs_check;
 pub mod type_contents;
 pub mod type_service;
 #[cfg(test)]

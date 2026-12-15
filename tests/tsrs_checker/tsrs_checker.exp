@@ -1,0 +1,68 @@
+Error ----------------------------------------------------------------------------------------------------- app.ts:21:47
+
+TS2345: Argument of type 'string' is not assignable to parameter of type 'number'. [ts-error]
+
+   21| const badFlowArg: FlowRecord = makeFlowRecord('wrong', 'items'); // error: TS2345
+                                                     ^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------------ app.ts:24:7
+
+TS2322: Type 'string' is not assignable to type 'number'. [ts-error]
+
+   24| const badAssign: number = msg; // error: TS2322
+             ^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- app.ts:25:32
+
+TS2339: Property 'missing' does not exist on type '__sig_d_0'. [ts-error]
+
+   25| const badProp: number = okUser.missing; // error: TS2339
+                                      ^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- app.ts:26:25
+
+TS2554: Expected 1 arguments, but got 0. [ts-error]
+
+   26| const badCall: string = greet(); // error: TS2554
+                               ^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------------ app.ts:27:7
+
+TS2322: Type 'Box<number>' is not assignable to type 'Box<string>'.
+Type 'number' is not assignable to type 'string'. [ts-error]
+
+   27| const badBox: Models.Box<string> = boxed; // error: TS2322
+             ^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------------ app.ts:32:1
+
+TS2578: Unused '@ts-expect-error' directive. [ts-error]
+
+   32| // @ts-expect-error with no error produces TS2578:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- flow_consumer.js:7:21
+
+Cannot assign `greet(...)` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   flow_consumer.js:7:21
+    7| const bad: number = greet(u); // Flow error: string incompatible with number
+                           ^^^^^^^^
+
+References:
+   dep.ts:13:36
+   13| export function greet(user: User): string {
+                                          ^^^^^^ [1]
+   flow_consumer.js:7:12
+    7| const bad: number = greet(u); // Flow error: string incompatible with number
+                  ^^^^^^ [2]
+
+
+
+Found 7 errors

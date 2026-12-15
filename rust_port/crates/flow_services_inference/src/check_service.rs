@@ -112,6 +112,7 @@ pub struct CheckFileAndCompEnv {
             &FileSig,
         ) -> Result<(), flow_utils_concurrency::job_error::JobError>,
     >,
+    pub clear_tsrs_cache: Box<dyn FnMut()>,
 }
 
 fn typed_builtin_module_opt(
@@ -814,6 +815,7 @@ pub fn mk_check_file(
 
     let make_cx: MakeCx = {
         let transaction = transaction.dupe();
+        let all_unordered_libs = all_unordered_libs.dupe();
         let base_metadata = base_metadata.clone();
         let mk_builtins_fn = mk_builtins_fn.dupe();
         let options = options.dupe();
@@ -893,8 +895,25 @@ pub fn mk_check_file(
         )
     };
 
+    let tsrs_session: Rc<std::cell::RefCell<Option<flow_tsrs::TsrsWorkerSession>>> =
+        Rc::new(std::cell::RefCell::new(None));
+
+    let clear_tsrs_cache: Box<dyn FnMut()> = {
+        let tsrs_session = tsrs_session.dupe();
+        Box::new(move || {
+            if let Some(session) = tsrs_session.borrow_mut().as_mut() {
+                session.clear();
+            }
+        })
+    };
+
     let check_file = {
         let options = options.dupe();
+        let transaction = transaction.dupe();
+        let all_unordered_libs = all_unordered_libs.dupe();
+        let global_libdefs = master_cx.global_libdefs();
+        let builtins_group = master_cx.builtins_group().cloned();
+        let tsrs_session = tsrs_session.dupe();
         Box::new(
             move |cx: &mut Context<'_>,
                   file_key: &FileKey,
@@ -910,6 +929,31 @@ pub fn mk_check_file(
                 let id = cx.id();
                 cx.set_annot_error_dst(id);
                 let lint_severities = get_lint_severities(metadata, &options);
+                if options.tsrs_checker
+                    && files::has_ts_ext(file_key)
+                    && !file_key.is_lib_file()
+                    && !cx.is_global_libdef(file_key)
+                {
+                    let mut guard = tsrs_session.borrow_mut();
+                    let session = guard.get_or_insert_with(|| {
+                        crate::tsrs_check::mk_tsrs_worker_session(
+                            transaction.dupe(),
+                            &options,
+                            all_unordered_libs.dupe(),
+                            global_libdefs.dupe(),
+                            builtins_group.as_ref(),
+                        )
+                    });
+                    return Ok(crate::tsrs_check::check_ts_file_via_tsrs(
+                        session,
+                        &lint_severities,
+                        cx,
+                        file_key,
+                        comments,
+                        ast,
+                        aloc_ast,
+                    ));
+                }
                 type_inference::infer_file(
                     &lint_severities,
                     cx,
@@ -942,5 +986,6 @@ pub fn mk_check_file(
         make_cx,
         check_file,
         compute_env,
+        clear_tsrs_cache,
     }
 }
