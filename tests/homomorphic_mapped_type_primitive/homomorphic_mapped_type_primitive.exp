@@ -130,8 +130,8 @@ References:
 Error ---------------------------------------------------------------------------------------------------- test.js:67:10
 
 Cannot return `x` because: [incompatible-type]
- - Either `{a?: number}` [1] is incompatible with `null` [2].
- - Or `{a?: number}` [1] is incompatible with `void` [3].
+ - Either `Partial<T>` [1] is incompatible with `null` [2].
+ - Or `Partial<T>` [1] is incompatible with `void` [3].
 
    test.js:67:10
    67|   return x; // ERROR: may be `{a?: number}`

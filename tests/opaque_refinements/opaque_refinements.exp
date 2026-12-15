@@ -148,26 +148,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:55:5
 
-Cannot cast `u` to `empty` because `{readonly a: number, readonly tag: "a"}` [1] is incompatible with `empty` [2].
-[incompatible-type]
-
-   test.js:55:5
-   55|     u as empty; // error
-           ^
-
-References:
-   test.js:52:20
-   52|   declare const u: V | string;
-                          ^ [1]
-   test.js:55:10
-   55|     u as empty; // error
-                ^^^^^ [2]
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:55:5
-
-Cannot cast `u` to `empty` because `{readonly b: string, readonly tag: "b"}` [1] is incompatible with `empty` [2].
-[incompatible-type]
+Cannot cast `u` to `empty` because `V` [1] is incompatible with `empty` [2]. [incompatible-type]
 
    test.js:55:5
    55|     u as empty; // error
@@ -243,4 +224,4 @@ References:
 
 
 
-Found 14 errors
+Found 13 errors

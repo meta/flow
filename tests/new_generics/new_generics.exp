@@ -1430,7 +1430,7 @@ References:
 
 Error --------------------------------------------------------------------------------------------------- misc.js:156:10
 
-Cannot return `p` because `{readonly [string]: unknown}` [1] is incompatible with `T` [2]. [incompatible-type]
+Cannot return `p` because `Partial<T>` [1] is incompatible with `T` [2]. [incompatible-type]
 
    misc.js:156:10
    156|   return p; // error
@@ -1946,7 +1946,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- synthetic.js:14:10
 
-Cannot return `x` because `{readonly [string]: unknown}` [1] is incompatible with `Partial<T>` [2]. [incompatible-type]
+Cannot return `x` because `Partial<S>` [1] is incompatible with `Partial<T>` [2]. [incompatible-type]
 
    synthetic.js:14:10
    14|   return x; // error S incompatible with T
@@ -1963,7 +1963,7 @@ References:
 
 Error ----------------------------------------------------------------------------------------------- synthetic.js:18:10
 
-Cannot return `x` because `{readonly [string]: unknown}` [1] is incompatible with `Required<T>` [2]. [incompatible-type]
+Cannot return `x` because `Required<S>` [1] is incompatible with `Required<T>` [2]. [incompatible-type]
 
    synthetic.js:18:10
    18|   return x; // error S incompatible with T

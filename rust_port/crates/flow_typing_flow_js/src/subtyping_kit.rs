@@ -4237,18 +4237,17 @@ fn innermost_bound_to_flow_as<'cx>(
     }
 }
 
-fn is_empty_inexact_obj<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
+/// An object type without a call property or a custom prototype: it can only flow into
+/// the targets that `plain_obj_may_subtype` lists.
+fn is_plain_obj(t: &Type) -> bool {
     matches!(
         t.deref(),
         DefT(_, deref!(ObjT(obj)))
-            if obj.flags.obj_kind == ObjKind::Inexact
-                && obj.call_t.is_none()
-                && matches!(obj.proto_t.deref(), ObjProtoT(_))
-                && cx.find_props(obj.props_tmap.dupe()).is_empty()
+            if obj.call_t.is_none() && matches!(obj.proto_t.deref(), ObjProtoT(_))
     )
 }
 
-fn empty_inexact_obj_may_subtype(u: &Type) -> bool {
+fn plain_obj_may_subtype(u: &Type) -> bool {
     matches!(
         u.deref(),
         DefT(
@@ -4303,8 +4302,8 @@ fn flow_as_bound<'cx>(
             );
             FlowJs::flow_upper_bound_unless_cycle(cx, env, l, mk_u, |cx| {
                 if matches!(l.deref(), NominalT { .. })
-                    && is_empty_inexact_obj(cx, bound)
-                    && !empty_inexact_obj_may_subtype(u)
+                    && is_plain_obj(bound)
+                    && !plain_obj_may_subtype(u)
                 {
                     flow_js_utils::add_output_with_env(
                         cx,
