@@ -507,7 +507,16 @@ describe.each([{tokens: false}, {tokens: true}])(
           sourceType: 'script',
           errors: [],
         });
-        expect(() => parse('await live();', options)).toThrow(SyntaxError);
+        if (sourceFilename === 'route.ts') {
+          // TypeScript parses top-level `await <expr>` outside `.cts` files.
+          expect(parse('await live();', options)).toMatchObject({
+            sourceType: 'script',
+            errors: [],
+            body: [{expression: {type: 'AwaitExpression'}}],
+          });
+        } else {
+          expect(() => parse('await live();', options)).toThrow(SyntaxError);
+        }
       }
     });
 

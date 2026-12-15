@@ -665,6 +665,32 @@ fn parse_module_program_inner(env: &mut ParserEnv) -> Result<ast::Program<Loc, L
     env.with_strict(true, |env| env.with_allow_await(true, parse_program_inner))
 }
 
+/// Parse an ES script, where top-level `await` is an identifier whatever the filename,
+/// retaining the partial AST, diagnostics, and optional tokens.
+pub fn parse_script_file_with_errors<'a>(
+    token_sink: Option<&'a mut dyn FnMut(TokenSinkResult)>,
+    parse_options: ParseOptions,
+    file_name: FileKey,
+    content: &'a str,
+) -> (ast::Program<Loc, Loc>, Vec<(Loc, ParseError)>) {
+    let env = init_env::<()>(
+        token_sink,
+        Some(parse_options),
+        Some(file_name),
+        Ok(content),
+    );
+    do_parse(env, false, |env| {
+        env.with_allow_await(false, |env| {
+            env.with_allow_top_level_await(false, parse_program_inner)
+        })
+    })
+    .and_then(|(program, errors)| match program {
+        Ok(program) => Ok((program, errors)),
+        Err(_) => Err(errors),
+    })
+    .expect("script parsing cannot roll back")
+}
+
 pub fn parse_annotation<E>(
     parse_options: Option<ParseOptions>,
     file_name: Option<FileKey>,

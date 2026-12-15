@@ -113,13 +113,9 @@ pub fn flow_to_runnable_program(
         tsrs_checker: false,
     };
     let (program, errors) = match options.source_type {
-        SourceType::CommonJs => flow_parser::parse_program_file::<()>(
-            false,
-            None,
-            Some(parse_options),
-            file.dupe(),
-            Ok(source),
-        ),
+        SourceType::CommonJs => {
+            flow_parser::parse_script_file_with_errors(None, parse_options, file.dupe(), source)
+        }
         SourceType::Module => {
             match flow_parser::parse_module_file(parse_options, file.dupe(), source) {
                 Ok(program) => (program, Vec::new()),
@@ -255,6 +251,10 @@ mod tests {
         assert!(flow_to_runnable_js_with_source_map("with (x) {}", "bad.mjs", &options).is_err());
         assert!(
             flow_to_runnable_js_with_source_map("await x;", "bad.cjs", &RunnableOptions::default())
+                .is_err()
+        );
+        assert!(
+            flow_to_runnable_js_with_source_map("await x;", "bad.mts", &RunnableOptions::default())
                 .is_err()
         );
     }

@@ -375,7 +375,13 @@ pub extern "C" fn hermesParse(
             file_key,
             source_str,
         ),
-        SourceType::Unspecified | SourceType::Script => flow_parser::parse_program_file::<()>(
+        SourceType::Script => flow_parser::parse_script_file_with_errors(
+            token_sink,
+            parse_options,
+            file_key,
+            source_str,
+        ),
+        SourceType::Unspecified => flow_parser::parse_program_file::<()>(
             false, // panic_if_failed
             token_sink,
             Some(parse_options),
