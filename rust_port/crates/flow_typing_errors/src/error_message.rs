@@ -2370,6 +2370,7 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Ord for EInvalidObjectKitData<
 pub struct EObjectComputedPropertyAccessData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub object: ErrorTypeReferenceWithLocData<L>,
     pub property: ErrorTypeReferenceWithLocData<L>,
+    pub fallback_loc: Option<L>,
     pub kind: InvalidObjKey,
 }
 
@@ -6289,11 +6290,13 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 deref!(EObjectComputedPropertyAccessData {
                     object,
                     property,
+                    fallback_loc,
                     kind,
                 }),
             ) => EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
                 object: map_error_type_ref_with_reason(object),
                 property: map_error_type_ref_with_reason(property),
+                fallback_loc: fallback_loc.map(&f),
                 kind,
             })),
 
@@ -8190,11 +8193,13 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 deref!(EObjectComputedPropertyAccessData {
                     object,
                     property,
+                    fallback_loc,
                     kind,
                 }),
             ) => EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
                 object: map_error_type_ref_with_reason(f, object),
                 property: map_error_type_ref_with_reason(f, property),
+                fallback_loc,
                 kind,
             })),
 
@@ -9650,8 +9655,12 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             }
 
             Self::EObjectComputedPropertyAccess(
-                deref!(EObjectComputedPropertyAccessData { property, .. }),
-            ) => Some(property.loc.dupe()),
+                deref!(EObjectComputedPropertyAccessData {
+                    property,
+                    fallback_loc,
+                    ..
+                }),
+            ) => fallback_loc.is_none().then(|| property.loc.dupe()),
 
             Self::EUnsupportedExact(deref!(EUnsupportedExactData { loc, .. })) => Some(loc.dupe()),
 
@@ -10520,6 +10529,13 @@ pub struct PropPolarityMismatchData<L: Dupe + PartialOrd + Ord + PartialEq + Eq>
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ComputedPropertyAccessData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
+    pub loc: L,
+    pub fallback_loc: L,
+    pub message: Message<L>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum FriendlyMessageRecipe<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     IncompatibleTypeUse(Box<IncompatibleTypeUseData<L>>),
     Speculation(Box<SpeculationData<L>>),
@@ -10532,6 +10548,7 @@ pub enum FriendlyMessageRecipe<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     PropsExtraAgainstExactObject(Box<PropsExtraAgainstExactObjectData<L>>),
     IndexerCheckFailed(Box<IndexerCheckFailedData<L>>),
     Normal(Message<L>),
+    ComputedPropertyAccess(Box<ComputedPropertyAccessData<L>>),
     UseOp(Box<UseOpData<L>>),
     IncompatibleTypesWithExample(Box<IncompatibleTypesWithExampleData<L>>),
     PropPolarityMismatch(Box<PropPolarityMismatchData<L>>),
@@ -12977,19 +12994,32 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 deref!(EObjectComputedPropertyAccessData {
                     object,
                     property,
+                    fallback_loc,
                     kind,
                 }),
-            ) => Normal(Message::MessageCannotAccessObjectWithComputedProp {
-                object: MessageTypeReferenceData {
-                    loc: object.reference_loc,
-                    desc: expect_type_desc(object.type_desc),
-                },
-                property: MessageTypeReferenceData {
-                    loc: property.reference_loc,
-                    desc: expect_type_desc(property.type_desc),
-                },
-                kind,
-            }),
+            ) => {
+                let message = Message::MessageCannotAccessObjectWithComputedProp {
+                    object: MessageTypeReferenceData {
+                        loc: object.reference_loc,
+                        desc: expect_type_desc(object.type_desc),
+                    },
+                    property: MessageTypeReferenceData {
+                        loc: property.reference_loc,
+                        desc: expect_type_desc(property.type_desc),
+                    },
+                    kind,
+                };
+                match fallback_loc {
+                    None => Normal(message),
+                    Some(fallback_loc) => {
+                        ComputedPropertyAccess(Box::new(ComputedPropertyAccessData {
+                            loc: property.loc,
+                            fallback_loc,
+                            message,
+                        }))
+                    }
+                }
+            }
 
             ErrorMessage::EObjectComputedPropertyAssign(deref!((property, Some(key), kind))) => {
                 Normal(

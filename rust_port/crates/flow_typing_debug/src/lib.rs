@@ -3106,6 +3106,7 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 object,
                 property,
                 kind,
+                ..
             }),
         ) => {
             let dump_type =

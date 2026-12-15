@@ -1485,9 +1485,18 @@ fn elem_access_at<'cx>(
         }
         (
             DefT(_, deref!(EnumObjectT { enum_info, .. })),
-            ElemAction::ReadElem(deref!(ReadElemData { tout, .. })),
+            ElemAction::ReadElem(
+                deref!(ReadElemData {
+                    fallback_loc,
+                    tout,
+                    ..
+                }),
+            ),
         ) => {
-            let member_loc = key_loc.unwrap_or_else(|| loc_of_t(key)).dupe();
+            let member_loc = key_loc
+                .or(fallback_loc.as_ref())
+                .unwrap_or_else(|| loc_of_t(key))
+                .dupe();
             flow_js_utils::add_output_with_env(
                 cx,
                 env,
@@ -1674,6 +1683,7 @@ fn elem_access_on_members<'cx>(
                             from_annot,
                             skip_optional,
                             access_iterables,
+                            fallback_loc,
                             tout,
                         }),
                     ) => {
@@ -1683,6 +1693,7 @@ fn elem_access_on_members<'cx>(
                             from_annot: *from_annot,
                             skip_optional: *skip_optional,
                             access_iterables: *access_iterables,
+                            fallback_loc: fallback_loc.dupe(),
                             tout: member_tout.dupe(),
                         }));
                         elem_access_at(
@@ -1908,6 +1919,7 @@ fn elem_at_key<'cx>(
                     from_annot: true,
                     skip_optional,
                     access_iterables,
+                    fallback_loc,
                     tout,
                 }),
             ),
@@ -1927,6 +1939,7 @@ fn elem_at_key<'cx>(
                         from_annot: true,
                         skip_optional: *skip_optional,
                         access_iterables: *access_iterables,
+                        fallback_loc: fallback_loc.dupe(),
                         tout: member.dupe(),
                     }));
                     elem_at_key(cx, env, trace, use_op, &reason, key_loc, t, obj, &action)?;
@@ -2079,6 +2092,7 @@ fn elem_at_key<'cx>(
                                 from_annot,
                                 skip_optional,
                                 access_iterables,
+                                fallback_loc,
                                 tout,
                             }),
                         ) => {
@@ -2088,6 +2102,7 @@ fn elem_at_key<'cx>(
                                 from_annot: *from_annot,
                                 skip_optional: *skip_optional,
                                 access_iterables: *access_iterables,
+                                fallback_loc: fallback_loc.dupe(),
                                 tout: member_tout.dupe(),
                             }));
                             elem(
@@ -2272,7 +2287,17 @@ fn elem_at_key<'cx>(
         }
         // Objects, instances and classes: the key names one of their properties.
         _ => {
-            let propref = flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.duped(), l);
+            let fallback_loc = match action {
+                ElemAction::ReadElem(data) => data.fallback_loc.dupe(),
+                _ => None,
+            };
+            let propref = flow_js_utils::propref_for_elem_t_with_env(
+                cx,
+                env,
+                key_loc.duped(),
+                fallback_loc,
+                l,
+            );
             elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
         }
     }
@@ -2412,7 +2437,7 @@ fn elem_of_array<'cx>(
         // off the array's object shape, e.g. `arr['map']` or
         // `arr[Symbol.iterator]`, mirroring object and instance access. A general
         // `string`/`number` key resolves to a `Computed` propref and is not a key.
-        _ => match flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.duped(), l) {
+        _ => match flow_js_utils::propref_for_elem_t_with_env(cx, env, key_loc.duped(), None, l) {
             propref @ PropRef::Named { .. } => {
                 elem_action_on_obj(cx, env, trace, use_op, propref, obj, reason, action)?;
             }

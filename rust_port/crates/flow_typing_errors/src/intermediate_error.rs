@@ -4475,6 +4475,34 @@ where
 
         (
             None,
+            FriendlyMessageRecipe::ComputedPropertyAccess(
+                deref!(super::error_message::ComputedPropertyAccessData {
+                    loc,
+                    fallback_loc,
+                    message,
+                }),
+            ),
+        ) => {
+            let prop_loc = loc_of_aloc(&loc);
+            let fallback = loc_of_aloc(&fallback_loc);
+            let primary_loc = if fallback.source.is_none() || fallback.contains(&prop_loc) {
+                prop_loc
+            } else {
+                fallback
+            };
+            mk_error(
+                kind,
+                primary_loc,
+                error.code_of_error(),
+                message,
+                None,
+                None,
+                None,
+            )
+        }
+
+        (
+            None,
             FriendlyMessageRecipe::UseOp(
                 deref!(UseOpData {
                     loc: primary_loc,

@@ -72,6 +72,7 @@ pub struct ImplicitTypeParam {
     pub name: SubstName,
     pub loc_op: ALoc,
     pub tapp_def_loc: ALoc,
+    pub targ_loc: Option<ALoc>,
 }
 
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, Hash)]
@@ -5799,6 +5800,7 @@ pub struct ReadElemData {
     pub from_annot: bool,
     pub skip_optional: bool,
     pub access_iterables: bool,
+    pub fallback_loc: Option<ALoc>,
     pub tout: type_collector::TypeCollector,
 }
 
@@ -5823,6 +5825,7 @@ impl<CX: ContextFamily> Clone for ElemAction<CX> {
                     from_annot,
                     skip_optional,
                     access_iterables,
+                    fallback_loc,
                     tout,
                 }),
             ) => ElemAction::ReadElem(Box::new(ReadElemData {
@@ -5830,6 +5833,7 @@ impl<CX: ContextFamily> Clone for ElemAction<CX> {
                 from_annot: *from_annot,
                 skip_optional: *skip_optional,
                 access_iterables: *access_iterables,
+                fallback_loc: fallback_loc.dupe(),
                 tout: tout.clone(),
             })),
             ElemAction::WriteElem(
@@ -5858,6 +5862,7 @@ impl<CX: ContextFamily> PartialEq for ElemAction<CX> {
                         from_annot: b1,
                         skip_optional: c1,
                         access_iterables: d1,
+                        fallback_loc: f1,
                         tout: e1,
                     }),
                 ),
@@ -5867,10 +5872,11 @@ impl<CX: ContextFamily> PartialEq for ElemAction<CX> {
                         from_annot: b2,
                         skip_optional: c2,
                         access_iterables: d2,
+                        fallback_loc: f2,
                         tout: e2,
                     }),
                 ),
-            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2,
+            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && f1 == f2 && e1 == e2,
             (
                 ElemAction::WriteElem(
                     deref!(WriteElemData {
@@ -5905,6 +5911,7 @@ impl<CX: ContextFamily> std::hash::Hash for ElemAction<CX> {
                     from_annot,
                     skip_optional,
                     access_iterables,
+                    fallback_loc,
                     tout,
                 }),
             ) => {
@@ -5912,6 +5919,7 @@ impl<CX: ContextFamily> std::hash::Hash for ElemAction<CX> {
                 from_annot.hash(state);
                 skip_optional.hash(state);
                 access_iterables.hash(state);
+                fallback_loc.hash(state);
                 tout.hash(state);
             }
             ElemAction::WriteElem(
@@ -5960,6 +5968,7 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                         from_annot: b1,
                         skip_optional: c1,
                         access_iterables: d1,
+                        fallback_loc: f1,
                         tout: e1,
                     }),
                 ),
@@ -5969,6 +5978,7 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                         from_annot: b2,
                         skip_optional: c2,
                         access_iterables: d2,
+                        fallback_loc: f2,
                         tout: e2,
                     }),
                 ),
@@ -5977,6 +5987,7 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                 .then_with(|| b1.cmp(b2))
                 .then_with(|| c1.cmp(c2))
                 .then_with(|| d1.cmp(d2))
+                .then_with(|| f1.cmp(f2))
                 .then_with(|| e1.cmp(e2)),
             (
                 ElemAction::WriteElem(
@@ -6011,6 +6022,7 @@ impl<CX: ContextFamily> std::fmt::Debug for ElemAction<CX> {
                     from_annot,
                     skip_optional,
                     access_iterables,
+                    fallback_loc,
                     tout,
                 }),
             ) => f
@@ -6019,6 +6031,7 @@ impl<CX: ContextFamily> std::fmt::Debug for ElemAction<CX> {
                 .field("from_annot", from_annot)
                 .field("skip_optional", skip_optional)
                 .field("access_iterables", access_iterables)
+                .field("fallback_loc", fallback_loc)
                 .field("tout", tout)
                 .finish(),
             ElemAction::WriteElem(
@@ -6048,6 +6061,7 @@ pub enum PropRef {
     Computed {
         reason: Reason,
         type_: Type,
+        fallback_loc: Option<ALoc>,
     },
     /// The constructor of a class, which `new` and `super()` call. It is the class's
     /// `constructor` method, never a member, like a field, that is named `constructor`.
@@ -14080,6 +14094,7 @@ pub fn apply_opt_use<CX: ContextFamily>(
                     from_annot,
                     skip_optional: false,
                     access_iterables: false,
+                    fallback_loc: None,
                     tout: t_out,
                 })),
             };

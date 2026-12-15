@@ -10238,30 +10238,31 @@ pub mod get_prop_t_kit {
                 PropRef::Computed {
                     reason: reason_prop,
                     type_: elem_t,
+                    fallback_loc,
                 } => match elem_t.deref() {
                     TypeInner::OpenT(_) => {
                         let loc = reason_prop.loc().dupe();
                         add_output_with_env(
-                                    cx,
-                                    env,
-                                    flow_typing_errors::error_message::ErrorMessage::EInternal(Box::new((
-                                        loc,
-                                        flow_typing_errors::error_message::InternalError::PropRefComputedOpen,
-                                    ))),
-                                )?;
+                                cx,
+                                env,
+                                flow_typing_errors::error_message::ErrorMessage::EInternal(Box::new((
+                                    loc,
+                                    flow_typing_errors::error_message::InternalError::PropRefComputedOpen,
+                                ))),
+                            )?;
                         F::error_type(cx, env, *trace, reason_op)
                     }
                     TypeInner::GenericT(deref!(GenericTData { bound, .. })) if matches!(bound.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::SingletonStrT { .. })) =>
                     {
                         let loc = reason_prop.loc().dupe();
                         add_output_with_env(
-                                    cx,
-                                    env,
-                                    flow_typing_errors::error_message::ErrorMessage::EInternal(Box::new((
-                                        loc,
-                                        flow_typing_errors::error_message::InternalError::PropRefComputedLiteral,
-                                    ))),
-                                )?;
+                                cx,
+                                env,
+                                flow_typing_errors::error_message::ErrorMessage::EInternal(Box::new((
+                                    loc,
+                                    flow_typing_errors::error_message::InternalError::PropRefComputedLiteral,
+                                ))),
+                            )?;
                         F::error_type(cx, env, *trace, reason_op)
                     }
                     TypeInner::DefT(_, d)
@@ -10269,27 +10270,28 @@ pub mod get_prop_t_kit {
                     {
                         let loc = reason_prop.loc().dupe();
                         add_output_with_env(
-                                    cx,
-                                    env,
-                                    flow_typing_errors::error_message::ErrorMessage::EInternal(Box::new((
-                                        loc,
-                                        flow_typing_errors::error_message::InternalError::PropRefComputedLiteral,
-                                    ))),
-                                )?;
+                                cx,
+                                env,
+                                flow_typing_errors::error_message::ErrorMessage::EInternal(Box::new((
+                                    loc,
+                                    flow_typing_errors::error_message::InternalError::PropRefComputedLiteral,
+                                ))),
+                            )?;
                         F::error_type(cx, env, *trace, reason_op)
                     }
                     TypeInner::GenericT(deref!(GenericTData { bound, .. })) if matches!(bound.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::SingletonNumT { .. })) =>
                     {
                         let kind = InvalidObjKey::NumberNonFinite;
                         add_output_with_env(
-                                    cx,
-                                    env,
-                                    flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
-                                        object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
-                                        property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
-                                        kind,
-                                    })),
-                                )?;
+                                cx,
+                                env,
+                                flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
+                                    object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
+                                    property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
+                                    fallback_loc: fallback_loc.dupe(),
+                                    kind,
+                                })),
+                            )?;
                         F::error_type(cx, env, *trace, reason_op)
                     }
                     TypeInner::DefT(_, d)
@@ -10297,14 +10299,15 @@ pub mod get_prop_t_kit {
                     {
                         let kind = InvalidObjKey::NumberNonFinite;
                         add_output_with_env(
-                                    cx,
-                                    env,
-                                    flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
-                                        object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
-                                        property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
-                                        kind,
-                                    })),
-                                )?;
+                                cx,
+                                env,
+                                flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
+                                    object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
+                                    property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
+                                    fallback_loc: fallback_loc.dupe(),
+                                    kind,
+                                })),
+                            )?;
                         F::error_type(cx, env, *trace, reason_op)
                     }
                     TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => F::return_(
@@ -10316,14 +10319,15 @@ pub mod get_prop_t_kit {
                     ),
                     _ => {
                         add_output_with_env(
-                                    cx,
-                                    env,
-                                    flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
-                                        object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
-                                        property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
-                                        kind: flow_typing_errors::intermediate_error_types::InvalidObjKey::Other,
-                                    })),
-                                )?;
+                                cx,
+                                env,
+                                flow_typing_errors::error_message::ErrorMessage::EObjectComputedPropertyAccess(Box::new(EObjectComputedPropertyAccessData {
+                                    object: type_reference_with_reason_for_error(&l, reason_obj.dupe()),
+                                    property: type_reference_with_reason_for_error(elem_t, reason_prop.dupe()),
+                                    fallback_loc: fallback_loc.dupe(),
+                                    kind: flow_typing_errors::intermediate_error_types::InvalidObjKey::Other,
+                                })),
+                            )?;
                         F::error_type(cx, env, *trace, reason_op)
                     }
                 },
@@ -10631,13 +10635,14 @@ pub fn propref_for_elem_t<'cx>(
     key_loc: Option<ALoc>,
     l: &Type,
 ) -> flow_typing_type::type_::PropRef {
-    propref_for_elem_t_with_env(cx, &FlowJsEnv::entry(), key_loc, l)
+    propref_for_elem_t_with_env(cx, &FlowJsEnv::entry(), key_loc, None, l)
 }
 
 pub fn propref_for_elem_t_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     key_loc: Option<ALoc>,
+    fallback_loc: Option<ALoc>,
     l: &Type,
 ) -> flow_typing_type::type_::PropRef {
     use flow_common::js_number::numeric_property_name;
@@ -10652,6 +10657,7 @@ pub fn propref_for_elem_t_with_env<'cx>(
     let computed = || PropRef::Computed {
         reason: key_reason(reason_of_t(l)),
         type_: l.dupe(),
+        fallback_loc: fallback_loc.dupe(),
     };
 
     match l.deref() {

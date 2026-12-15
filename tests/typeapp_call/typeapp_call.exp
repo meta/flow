@@ -12,6 +12,27 @@ References:
                           ^^^^^^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- array.js:8:7
+
+Cannot call `Array` with `m.index` bound to the first parameter because `undefined` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   array.js:8:7
+     8|       m.index, // error: undefined ~> number anchored on m.index
+              ^^^^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:951:13
+   951|     index?: number;
+                    ^^^^^^ [1]
+   array.js:7:5
+            v-----------------
+     7|     new Array<number>(
+     8|       m.index, // error: undefined ~> number anchored on m.index
+     9|     );
+            ^ [2]
+
+
 Error ----------------------------------------------------------------------------------------------------- call.js:12:1
 
 Cannot cast `cond(...)` to `void` because `0` [1] is incompatible with `void` [2]. [incompatible-type]
@@ -363,4 +384,4 @@ Cannot call non-polymorphic function with type arguments. [nonpolymorphic-type-a
 
 
 
-Found 24 errors
+Found 25 errors

@@ -6304,6 +6304,7 @@ fn create_computed_prop<'a>(
             PropRef::Computed {
                 reason: key_reason,
                 type_: key,
+                ..
             } => {
                 if valid_computed_key(cx, &key) {
                     SingleKey::NonLiteral(key)
@@ -7945,14 +7946,43 @@ fn expression_<'a>(
             let callee_annot = (callee_loc.dupe(), id_t.dupe());
             match targts_opt {
                 None => {
-                    for argt in &argts {
+                    let reason = mk_reason(None, loc.dupe());
+                    let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
+                        op: reason.dupe(),
+                        fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(
+                            &inner.callee,
+                        ))),
+                        args: inner
+                            .arguments
+                            .as_ref()
+                            .map(initial_argument_references)
+                            .unwrap_or_default(),
+                        implicit_instantiation_reference:
+                            ImplicitInstantiationReferenceKind::Constructor(Some(name.name.dupe())),
+                        local: true,
+                    })));
+                    let str_t = str_module_t::at(loc.dupe());
+                    for (i, argt) in argts.iter().enumerate() {
                         let t = match argt.deref() {
                             CallArgInner::Arg(t) => t,
                             CallArgInner::SpreadArg(spread) => &spread.0,
                         };
-                        flow_js::flow_t_non_speculating(cx, (t, &str_module_t::at(loc.dupe())))?;
+                        let arg_use_op = UseOp::frame(
+                            type_::FrameUseOp::FunParam(Box::new(type_::FunParamData {
+                                n: (i + 1) as i32,
+                                name: None,
+                                lower: reason_of_t(t).dupe(),
+                                upper: reason_of_t(&str_t).dupe(),
+                                lower_t: flow_js_utils::type_or_type_desc_for_error(t),
+                                upper_t: flow_js_utils::type_or_type_desc_for_error(&str_t),
+                            })),
+                            use_op.dupe(),
+                        );
+                        flow_js::flow_non_speculating(
+                            cx,
+                            (t, &UseT::new(UseTInner::UseT(arg_use_op, str_t.dupe()))),
+                        )?;
                     }
-                    let reason = mk_reason(None, loc.dupe());
                     let proto = obj_proto::make(reason.dupe());
                     let t = Type::new(TypeInner::DefT(
                         reason.dupe(),
@@ -8068,28 +8098,6 @@ fn expression_<'a>(
             match result {
                 Ok((targ_t, arg_t)) => {
                     let reason = mk_reason(None, loc.dupe());
-                    let length_reason = reason.dupe().replace_desc(None);
-                    flow_js::flow_t_non_speculating(
-                        cx,
-                        (
-                            &arg_t,
-                            &Type::new(TypeInner::DefT(
-                                length_reason,
-                                DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
-                            )),
-                        ),
-                    )?;
-                    let (targ_ts, targs_ast) = match targ_t {
-                        Some((ast, targ @ Targ::ExplicitArg(..))) => (Some(vec![targ]), Some(ast)),
-                        Some((_, Targ::ImplicitArg(_))) | None => (None, None),
-                    };
-                    let id_t = identifier_inner(
-                        cx,
-                        &natural_inference::empty_syntactic_flags(),
-                        name,
-                        callee_loc.dupe(),
-                    )?;
-                    let reason_call = mk_reason(None, loc.dupe());
                     let use_op = UseOp::op(type_::RootUseOp::FunCall(Box::new(FunCallData {
                         op: reason.dupe(),
                         fn_: type_::ValueReference::Expression(Box::new(mk_expression_reference(
@@ -8104,6 +8112,37 @@ fn expression_<'a>(
                             ImplicitInstantiationReferenceKind::Constructor(Some(n.dupe())),
                         local: true,
                     })));
+                    let length_reason = reason.dupe().replace_desc(None);
+                    let length_t = Type::new(TypeInner::DefT(
+                        length_reason.dupe(),
+                        DefT::new(DefTInner::NumGeneralT(Literal::AnyLiteral)),
+                    ));
+                    let length_use_op = UseOp::frame(
+                        type_::FrameUseOp::FunParam(Box::new(type_::FunParamData {
+                            n: 1,
+                            name: None,
+                            lower: reason_of_t(&arg_t).dupe(),
+                            upper: length_reason,
+                            lower_t: flow_js_utils::type_or_type_desc_for_error(&arg_t),
+                            upper_t: flow_js_utils::type_or_type_desc_for_error(&length_t),
+                        })),
+                        use_op.dupe(),
+                    );
+                    flow_js::flow_non_speculating(
+                        cx,
+                        (&arg_t, &UseT::new(UseTInner::UseT(length_use_op, length_t))),
+                    )?;
+                    let (targ_ts, targs_ast) = match targ_t {
+                        Some((ast, targ @ Targ::ExplicitArg(..))) => (Some(vec![targ]), Some(ast)),
+                        Some((_, Targ::ImplicitArg(_))) | None => (None, None),
+                    };
+                    let id_t = identifier_inner(
+                        cx,
+                        &natural_inference::empty_syntactic_flags(),
+                        name,
+                        callee_loc.dupe(),
+                    )?;
+                    let reason_call = mk_reason(None, loc.dupe());
                     let (t, ctor_t) = new_call(
                         cx,
                         loc.dupe(),

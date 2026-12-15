@@ -2260,6 +2260,7 @@ impl DictsSubtypingContext<'_> {
                     &PropRef::Computed {
                         reason: type_util::reason_of_t(uk).dupe(),
                         type_: uk.dupe(),
+                        fallback_loc: None,
                     },
                     &PropertyType::OrdinaryField {
                         type_: lk.dupe(),
@@ -2325,6 +2326,7 @@ impl DictsSubtypingContext<'_> {
                     &PropRef::Computed {
                         reason: type_util::reason_of_t(&ud.value).dupe(),
                         type_: ud.value.dupe(),
+                        fallback_loc: None,
                     },
                     lp_type,
                     &up_type,

@@ -347,6 +347,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                                 &PropRef::Computed {
                                     reason: reason_of_t(&dict.key).dupe(),
                                     type_: dict.key.dupe(),
+                                    fallback_loc: None,
                                 },
                                 &PropertyType::OrdinaryField {
                                     type_: elemt_of_arrtype(arr),
@@ -1834,6 +1835,7 @@ fn check_concrete_super<'cx>(
                     PropRef::Computed {
                         reason: reason_of_t(&dict.key).dupe(),
                         type_: dict.key.dupe(),
+                        fallback_loc: None,
                     },
                     &p,
                     *strictness_kind,

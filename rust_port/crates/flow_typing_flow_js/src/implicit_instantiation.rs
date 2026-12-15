@@ -1803,6 +1803,7 @@ pub mod kit {
         tparam: &TypeParam,
         reason_op: &Reason,
         reason_tapp: &Reason,
+        targ_loc: Option<ALoc>,
         t: &Type,
     ) -> Type {
         let reason = instantiation_utils::implicit_type_argument::mk_targ_reason(tparam, reason_op);
@@ -1810,6 +1811,7 @@ pub mod kit {
             name: tparam.name.dupe(),
             loc_op: reason_op.loc().dupe(),
             tapp_def_loc: reason_tapp.def_loc().dupe(),
+            targ_loc,
         });
         let id = match t.deref() {
             TypeInner::OpenT(tvar) => tvar.id(),
@@ -1846,8 +1848,14 @@ pub mod kit {
                 //
                 // This OpenT indirection is also needed for performance purposes, since it prevents
                 // unnecessary deep substitution traversals.
-                let generalized_prime =
-                    targ_indirection(cx, &gt.tparam, reason_op, reason_tapp, &gt.generalized);
+                let generalized_prime = targ_indirection(
+                    cx,
+                    &gt.tparam,
+                    reason_op,
+                    reason_tapp,
+                    gt.targ_loc.dupe(),
+                    &gt.generalized,
+                );
                 (
                     name.dupe(),
                     GeneralizedTarg {
@@ -1907,8 +1915,14 @@ pub mod kit {
             let mut combined_subst_map = final_subst_map.dupe();
             for (name, inward_name) in splitter.renames {
                 let gt = &subst_map[&name];
-                let inferred_prime =
-                    targ_indirection(cx, &gt.tparam, reason_op, reason_tapp, &gt.inferred);
+                let inferred_prime = targ_indirection(
+                    cx,
+                    &gt.tparam,
+                    reason_op,
+                    reason_tapp,
+                    gt.targ_loc.dupe(),
+                    &gt.inferred,
+                );
                 combined_subst_map.insert(inward_name, inferred_prime);
             }
             (poly_t, combined_subst_map)

@@ -656,6 +656,7 @@ pub(super) fn write_obj_prop<'cx>(
             PropRef::Computed {
                 reason,
                 type_: elem_t,
+                ..
             } => write_computed_obj_prop(cx, env, trace, use_op, reason, elem_t, &obj_t, tin),
         },
     }

@@ -1497,6 +1497,7 @@ fn type_of_hint_decomposition<'cx>(
                         from_annot: true,
                         skip_optional,
                         access_iterables: true,
+                        fallback_loc: None,
                         tout: tout.dupe(),
                     }));
                     speculation_flow::resolved_lower_unsafe(
@@ -1814,6 +1815,7 @@ fn type_of_hint_decomposition<'cx>(
                             reason.dupe(),
                             DefT::new(DefTInner::StrGeneralT(Literal::AnyLiteral)),
                         )),
+                        fallback_loc: None,
                     },
                 )?)
             }
@@ -1886,6 +1888,7 @@ fn type_of_hint_decomposition<'cx>(
                         from_annot: true,
                         skip_optional,
                         access_iterables: false,
+                        fallback_loc: None,
                         tout: tout.dupe(),
                     }));
                     speculation_flow::resolved_lower_unsafe(

@@ -733,6 +733,83 @@ References:
                           ^ [2]
 
 
+Error ---------------------------------------------------------------------------------------- computed-property.js:37:3
+
+Cannot call `emit` because in type argument `K`: `ImportedE` [1] is incompatible with `keyof {A: [number]}` [2].
+[incompatible-type]
+
+   computed-property.js:37:3
+   37|   ImportedE.A, // ERROR: incompatible-type + invalid-computed-prop anchored here
+         ^^^^^^^^^^^
+
+References:
+   export.js:3:13
+    3| export enum E {
+                   ^ [1]
+   computed-property.js:32:33
+   32| declare function emit<K extends keyof {A: [number]}>(
+                                       ^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- computed-property.js:37:3
+
+Cannot access `{A: [number]}` [1] with computed property using `ImportedE` [2]. [invalid-computed-prop]
+
+   computed-property.js:37:3
+   37|   ImportedE.A, // ERROR: incompatible-type + invalid-computed-prop anchored here
+         ^^^^^^^^^^^
+
+References:
+   computed-property.js:34:17
+   34|   cb: (...args: {A: [number]}[K]) => void,
+                       ^^^^^^^^^^^^^ [1]
+   export.js:3:13
+    3| export enum E {
+                   ^ [2]
+
+
+Error --------------------------------------------------------------------------------------- computed-property.js:41:31
+
+Cannot access `{A: number}` [1] with computed property using `ImportedE` [2]. [invalid-computed-prop]
+
+   computed-property.js:41:31
+   41| type BadIndexed = {A: number}[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
+                                     ^^^^^^^^^ [2]
+
+References:
+   computed-property.js:41:19
+   41| type BadIndexed = {A: number}[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
+                         ^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- computed-property.js:42:36
+
+Cannot access `{A: number}` [1] with computed property using `ImportedE` [2]. [invalid-computed-prop]
+
+   computed-property.js:42:36
+   42| type BadOptIndexed = {A: number}?.[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
+                                          ^^^^^^^^^ [2]
+
+References:
+   computed-property.js:42:22
+   42| type BadOptIndexed = {A: number}?.[ImportedE]; // ERROR: invalid-computed-prop anchored on ImportedE
+                            ^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------- computed-property.js:48:28
+
+Cannot access `{A: number}` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   computed-property.js:48:28
+   48| const dynKeyBox = mkKeyBox(`dyn_${s}`);
+                                  ^^^^^^^^^^ [2]
+
+References:
+   computed-property.js:47:47
+   47| declare function readKeyBox<K>(b: KeyBox<K>): {A: number}[K];
+                                                     ^^^^^^^^^^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------------ const-enum.js:1:1
 
 `const` enums are not supported. Flow Enums are designed to allow for inlining, however the inlining itself needs to be
@@ -5163,4 +5240,4 @@ References:
 
 
 
-Found 302 errors
+Found 307 errors

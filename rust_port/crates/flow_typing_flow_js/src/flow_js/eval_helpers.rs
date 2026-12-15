@@ -140,6 +140,7 @@ pub(super) fn eval_selector<'cx>(
                     from_annot: annot,
                     skip_optional: false,
                     access_iterables: false,
+                    fallback_loc: None,
                     tout: tout.dupe(),
                 })),
             );
@@ -1777,6 +1778,7 @@ fn eval_destructor_inner<'cx>(
                         from_annot: true,
                         skip_optional: false,
                         access_iterables: false,
+                        fallback_loc: element_type_fallback_loc(&use_op, index_type),
                         tout: tout.dupe(),
                     })),
                 ),
@@ -2235,6 +2237,7 @@ fn eval_optional_indexed_access<'cx>(
                             from_annot: true,
                             skip_optional: false,
                             access_iterables: false,
+                            fallback_loc: element_type_fallback_loc(use_op, key_t),
                             tout: tout.dupe(),
                         })),
                     )?;
@@ -2243,6 +2246,29 @@ fn eval_optional_indexed_access<'cx>(
         }
     }
     Ok(())
+}
+
+fn element_type_fallback_loc(use_op: &UseOp, index_type: &Type) -> Option<ALoc> {
+    let mut cur = index_type;
+    while let TypeInner::AnnotT(_, inner, _) = cur.deref() {
+        cur = inner;
+    }
+    if let TypeInner::OpenT(tvar) = cur.deref()
+        && let Some(implicit) = tvar.implicit_type_param()
+    {
+        return implicit.targ_loc.dupe();
+    }
+    if let TypeInner::AnnotT(r, _, _) = index_type.deref() {
+        return Some(r.loc().dupe());
+    }
+    let mut cur_op = use_op;
+    loop {
+        match flow_typing_type::type_::root_of_use_op(cur_op) {
+            VirtualRootUseOp::Speculation(inner) => cur_op = inner,
+            VirtualRootUseOp::IndexedTypeAccess(data) => return Some(data.index_loc.dupe()),
+            _ => return None,
+        }
+    }
 }
 
 pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
