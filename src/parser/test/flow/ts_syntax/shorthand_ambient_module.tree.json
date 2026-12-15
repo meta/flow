@@ -66,17 +66,17 @@
               "range":[76,112],
               "id":{
                 "type":"Identifier",
-                "loc":{"source":null,"start":{"line":5,"column":18},"end":{"line":5,"column":38}},
-                "range":[85,105],
+                "loc":{"source":null,"start":{"line":5,"column":18},"end":{"line":5,"column":44}},
+                "range":[85,111],
                 "name":"getServerSideProps",
                 "typeAnnotation":{
                   "type":"TypeAnnotation",
-                  "loc":{"source":null,"start":{"line":5,"column":36},"end":{"line":5,"column":38}},
-                  "range":[103,105],
+                  "loc":{"source":null,"start":{"line":5,"column":36},"end":{"line":5,"column":44}},
+                  "range":[103,111],
                   "typeAnnotation":{
                     "type":"FunctionTypeAnnotation",
-                    "loc":{"source":null,"start":{"line":5,"column":36},"end":{"line":5,"column":38}},
-                    "range":[103,105],
+                    "loc":{"source":null,"start":{"line":5,"column":36},"end":{"line":5,"column":44}},
+                    "range":[103,111],
                     "params":[],
                     "returnType":{
                       "type":"VoidTypeAnnotation",

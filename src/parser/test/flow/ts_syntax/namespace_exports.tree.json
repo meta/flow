@@ -1298,7 +1298,7 @@
               "id": {
                 "loc": {
                   "end": {
-                    "column": 35,
+                    "column": 43,
                     "line": 11
                   },
                   "source": null,
@@ -1311,13 +1311,13 @@
                 "optional": false,
                 "range": [
                   429,
-                  446
+                  454
                 ],
                 "type": "Identifier",
                 "typeAnnotation": {
                   "loc": {
                     "end": {
-                      "column": 35,
+                      "column": 43,
                       "line": 11
                     },
                     "source": null,
@@ -1328,13 +1328,13 @@
                   },
                   "range": [
                     435,
-                    446
+                    454
                   ],
                   "type": "TypeAnnotation",
                   "typeAnnotation": {
                     "loc": {
                       "end": {
-                        "column": 35,
+                        "column": 43,
                         "line": 11
                       },
                       "source": null,
@@ -1405,7 +1405,7 @@
                     ],
                     "range": [
                       435,
-                      446
+                      454
                     ],
                     "rest": null,
                     "returnType": {

@@ -16,12 +16,12 @@
         "implicitDeclare":true,
         "typeAnnotation":{
           "type":"TypeAnnotation",
-          "loc":{"source":null,"start":{"line":1,"column":24},"end":{"line":1,"column":26}},
-          "range":[24,26],
+          "loc":{"source":null,"start":{"line":1,"column":24},"end":{"line":3,"column":1}},
+          "range":[24,53],
           "typeAnnotation":{
             "type":"FunctionTypeAnnotation",
-            "loc":{"source":null,"start":{"line":1,"column":24},"end":{"line":1,"column":26}},
-            "range":[24,26],
+            "loc":{"source":null,"start":{"line":1,"column":24},"end":{"line":3,"column":1}},
+            "range":[24,53],
             "params":[],
             "returnType":{
               "type":"ObjectTypeAnnotation",
@@ -83,12 +83,12 @@
         "implicitDeclare":true,
         "typeAnnotation":{
           "type":"TypeAnnotation",
-          "loc":{"source":null,"start":{"line":4,"column":24},"end":{"line":4,"column":38}},
-          "range":[79,93],
+          "loc":{"source":null,"start":{"line":4,"column":24},"end":{"line":4,"column":46}},
+          "range":[79,101],
           "typeAnnotation":{
             "type":"FunctionTypeAnnotation",
-            "loc":{"source":null,"start":{"line":4,"column":24},"end":{"line":4,"column":38}},
-            "range":[79,93],
+            "loc":{"source":null,"start":{"line":4,"column":24},"end":{"line":4,"column":46}},
+            "range":[79,101],
             "params":[
               {
                 "type":"FunctionTypeParam",
@@ -138,12 +138,12 @@
         "implicitDeclare":true,
         "typeAnnotation":{
           "type":"TypeAnnotation",
-          "loc":{"source":null,"start":{"line":5,"column":24},"end":{"line":5,"column":26}},
-          "range":[127,129],
+          "loc":{"source":null,"start":{"line":5,"column":24},"end":{"line":5,"column":41}},
+          "range":[127,144],
           "typeAnnotation":{
             "type":"FunctionTypeAnnotation",
-            "loc":{"source":null,"start":{"line":5,"column":24},"end":{"line":5,"column":26}},
-            "range":[127,129],
+            "loc":{"source":null,"start":{"line":5,"column":24},"end":{"line":5,"column":41}},
+            "range":[127,144],
             "params":[],
             "returnType":{
               "type":"GenericTypeAnnotation",
@@ -193,12 +193,12 @@
         "implicitDeclare":true,
         "typeAnnotation":{
           "type":"TypeAnnotation",
-          "loc":{"source":null,"start":{"line":6,"column":24},"end":{"line":6,"column":27}},
-          "range":[170,173],
+          "loc":{"source":null,"start":{"line":6,"column":24},"end":{"line":6,"column":36}},
+          "range":[170,182],
           "typeAnnotation":{
             "type":"FunctionTypeAnnotation",
-            "loc":{"source":null,"start":{"line":6,"column":24},"end":{"line":6,"column":27}},
-            "range":[170,173],
+            "loc":{"source":null,"start":{"line":6,"column":24},"end":{"line":6,"column":36}},
+            "range":[170,182],
             "params":[
               {
                 "type":"FunctionTypeParam",

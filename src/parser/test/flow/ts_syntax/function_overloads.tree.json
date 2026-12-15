@@ -4,7 +4,7 @@
       "id": {
         "loc": {
           "end": {
-            "column": 21,
+            "column": 27,
             "line": 1
           },
           "source": null,
@@ -17,13 +17,13 @@
         "optional": false,
         "range": [
           9,
-          21
+          27
         ],
         "type": "Identifier",
         "typeAnnotation": {
           "loc": {
             "end": {
-              "column": 21,
+              "column": 27,
               "line": 1
             },
             "source": null,
@@ -34,13 +34,13 @@
           },
           "range": [
             10,
-            21
+            27
           ],
           "type": "TypeAnnotation",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 21,
+                "column": 27,
                 "line": 1
               },
               "source": null,
@@ -111,7 +111,7 @@
             ],
             "range": [
               10,
-              21
+              27
             ],
             "rest": null,
             "returnType": {
@@ -161,7 +161,7 @@
       "id": {
         "loc": {
           "end": {
-            "column": 21,
+            "column": 27,
             "line": 2
           },
           "source": null,
@@ -174,13 +174,13 @@
         "optional": false,
         "range": [
           38,
-          50
+          56
         ],
         "type": "Identifier",
         "typeAnnotation": {
           "loc": {
             "end": {
-              "column": 21,
+              "column": 27,
               "line": 2
             },
             "source": null,
@@ -191,13 +191,13 @@
           },
           "range": [
             39,
-            50
+            56
           ],
           "type": "TypeAnnotation",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 21,
+                "column": 27,
                 "line": 2
               },
               "source": null,
@@ -268,7 +268,7 @@
             ],
             "range": [
               39,
-              50
+              56
             ],
             "rest": null,
             "returnType": {
@@ -514,7 +514,7 @@
         "id": {
           "loc": {
             "end": {
-              "column": 20,
+              "column": 29,
               "line": 5
             },
             "source": null,
@@ -527,13 +527,13 @@
           "optional": false,
           "range": [
             115,
-            119
+            128
           ],
           "type": "Identifier",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 20,
+                "column": 29,
                 "line": 5
               },
               "source": null,
@@ -544,13 +544,13 @@
             },
             "range": [
               116,
-              119
+              128
             ],
             "type": "TypeAnnotation",
             "typeAnnotation": {
               "loc": {
                 "end": {
-                  "column": 20,
+                  "column": 29,
                   "line": 5
                 },
                 "source": null,
@@ -643,7 +643,7 @@
               ],
               "range": [
                 116,
-                119
+                128
               ],
               "rest": null,
               "returnType": {
@@ -778,7 +778,7 @@
         "id": {
           "loc": {
             "end": {
-              "column": 28,
+              "column": 36,
               "line": 6
             },
             "source": null,
@@ -791,13 +791,13 @@
           "optional": false,
           "range": [
             146,
-            158
+            166
           ],
           "type": "Identifier",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 28,
+                "column": 36,
                 "line": 6
               },
               "source": null,
@@ -808,13 +808,13 @@
             },
             "range": [
               147,
-              158
+              166
             ],
             "type": "TypeAnnotation",
             "typeAnnotation": {
               "loc": {
                 "end": {
-                  "column": 28,
+                  "column": 36,
                   "line": 6
                 },
                 "source": null,
@@ -885,7 +885,7 @@
               ],
               "range": [
                 147,
-                158
+                166
               ],
               "rest": null,
               "returnType": {
@@ -1174,7 +1174,7 @@
         "id": {
           "loc": {
             "end": {
-              "column": 36,
+              "column": 44,
               "line": 9
             },
             "source": null,
@@ -1187,13 +1187,13 @@
           "optional": false,
           "range": [
             244,
-            256
+            264
           ],
           "type": "Identifier",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 36,
+                "column": 44,
                 "line": 9
               },
               "source": null,
@@ -1204,13 +1204,13 @@
             },
             "range": [
               245,
-              256
+              264
             ],
             "type": "TypeAnnotation",
             "typeAnnotation": {
               "loc": {
                 "end": {
-                  "column": 36,
+                  "column": 44,
                   "line": 9
                 },
                 "source": null,
@@ -1281,7 +1281,7 @@
               ],
               "range": [
                 245,
-                256
+                264
               ],
               "rest": null,
               "returnType": {
@@ -1567,7 +1567,7 @@
       "id": {
         "loc": {
           "end": {
-            "column": 39,
+            "column": 45,
             "line": 12
           },
           "source": null,
@@ -1580,13 +1580,13 @@
         "optional": false,
         "range": [
           335,
-          365
+          371
         ],
         "type": "Identifier",
         "typeAnnotation": {
           "loc": {
             "end": {
-              "column": 39,
+              "column": 45,
               "line": 12
             },
             "source": null,
@@ -1597,13 +1597,13 @@
           },
           "range": [
             347,
-            365
+            371
           ],
           "type": "TypeAnnotation",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 39,
+                "column": 45,
                 "line": 12
               },
               "source": null,
@@ -1809,7 +1809,7 @@
             ],
             "range": [
               347,
-              365
+              371
             ],
             "rest": null,
             "returnType": {
@@ -2056,7 +2056,7 @@
       "id": {
         "loc": {
           "end": {
-            "column": 23,
+            "column": 29,
             "line": 15
           },
           "source": null,
@@ -2069,13 +2069,13 @@
         "optional": false,
         "range": [
           436,
-          450
+          456
         ],
         "type": "Identifier",
         "typeAnnotation": {
           "loc": {
             "end": {
-              "column": 23,
+              "column": 29,
               "line": 15
             },
             "source": null,
@@ -2086,13 +2086,13 @@
           },
           "range": [
             439,
-            450
+            456
           ],
           "type": "TypeAnnotation",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 23,
+                "column": 29,
                 "line": 15
               },
               "source": null,
@@ -2163,7 +2163,7 @@
             ],
             "range": [
               439,
-              450
+              456
             ],
             "rest": null,
             "returnType": {
@@ -2213,7 +2213,7 @@
       "id": {
         "loc": {
           "end": {
-            "column": 23,
+            "column": 31,
             "line": 16
           },
           "source": null,
@@ -2226,13 +2226,13 @@
         "optional": false,
         "range": [
           466,
-          480
+          488
         ],
         "type": "Identifier",
         "typeAnnotation": {
           "loc": {
             "end": {
-              "column": 23,
+              "column": 31,
               "line": 16
             },
             "source": null,
@@ -2243,13 +2243,13 @@
           },
           "range": [
             469,
-            480
+            488
           ],
           "type": "TypeAnnotation",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 23,
+                "column": 31,
                 "line": 16
               },
               "source": null,
@@ -2320,7 +2320,7 @@
             ],
             "range": [
               469,
-              480
+              488
             ],
             "rest": null,
             "returnType": {

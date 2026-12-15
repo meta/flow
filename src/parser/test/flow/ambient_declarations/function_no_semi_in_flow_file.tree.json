@@ -14,17 +14,17 @@
         "range":[7,51],
         "id":{
           "type":"Identifier",
-          "loc":{"source":null,"start":{"line":1,"column":16},"end":{"line":1,"column":45}},
-          "range":[16,45],
+          "loc":{"source":null,"start":{"line":1,"column":16},"end":{"line":1,"column":51}},
+          "range":[16,51],
           "name":"cacheLife",
           "typeAnnotation":{
             "type":"TypeAnnotation",
-            "loc":{"source":null,"start":{"line":1,"column":25},"end":{"line":1,"column":45}},
-            "range":[25,45],
+            "loc":{"source":null,"start":{"line":1,"column":25},"end":{"line":1,"column":51}},
+            "range":[25,51],
             "typeAnnotation":{
               "type":"FunctionTypeAnnotation",
-              "loc":{"source":null,"start":{"line":1,"column":25},"end":{"line":1,"column":45}},
-              "range":[25,45],
+              "loc":{"source":null,"start":{"line":1,"column":25},"end":{"line":1,"column":51}},
+              "range":[25,51],
               "params":[
                 {
                   "type":"FunctionTypeParam",
@@ -77,17 +77,17 @@
         "range":[59,103],
         "id":{
           "type":"Identifier",
-          "loc":{"source":null,"start":{"line":2,"column":16},"end":{"line":2,"column":45}},
-          "range":[68,97],
+          "loc":{"source":null,"start":{"line":2,"column":16},"end":{"line":2,"column":51}},
+          "range":[68,103],
           "name":"cacheLife",
           "typeAnnotation":{
             "type":"TypeAnnotation",
-            "loc":{"source":null,"start":{"line":2,"column":25},"end":{"line":2,"column":45}},
-            "range":[77,97],
+            "loc":{"source":null,"start":{"line":2,"column":25},"end":{"line":2,"column":51}},
+            "range":[77,103],
             "typeAnnotation":{
               "type":"FunctionTypeAnnotation",
-              "loc":{"source":null,"start":{"line":2,"column":25},"end":{"line":2,"column":45}},
-              "range":[77,97],
+              "loc":{"source":null,"start":{"line":2,"column":25},"end":{"line":2,"column":51}},
+              "range":[77,103],
               "params":[
                 {
                   "type":"FunctionTypeParam",
@@ -140,17 +140,17 @@
         "range":[111,155],
         "id":{
           "type":"Identifier",
-          "loc":{"source":null,"start":{"line":3,"column":16},"end":{"line":3,"column":45}},
-          "range":[120,149],
+          "loc":{"source":null,"start":{"line":3,"column":16},"end":{"line":3,"column":51}},
+          "range":[120,155],
           "name":"cacheLife",
           "typeAnnotation":{
             "type":"TypeAnnotation",
-            "loc":{"source":null,"start":{"line":3,"column":25},"end":{"line":3,"column":45}},
-            "range":[129,149],
+            "loc":{"source":null,"start":{"line":3,"column":25},"end":{"line":3,"column":51}},
+            "range":[129,155],
             "typeAnnotation":{
               "type":"FunctionTypeAnnotation",
-              "loc":{"source":null,"start":{"line":3,"column":25},"end":{"line":3,"column":45}},
-              "range":[129,149],
+              "loc":{"source":null,"start":{"line":3,"column":25},"end":{"line":3,"column":51}},
+              "range":[129,155],
               "params":[
                 {
                   "type":"FunctionTypeParam",

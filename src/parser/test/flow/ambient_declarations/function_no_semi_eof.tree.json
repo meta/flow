@@ -14,17 +14,17 @@
         "range":[7,38],
         "id":{
           "type":"Identifier",
-          "loc":{"source":null,"start":{"line":1,"column":16},"end":{"line":1,"column":30}},
-          "range":[16,30],
+          "loc":{"source":null,"start":{"line":1,"column":16},"end":{"line":1,"column":38}},
+          "range":[16,38],
           "name":"foo",
           "typeAnnotation":{
             "type":"TypeAnnotation",
-            "loc":{"source":null,"start":{"line":1,"column":19},"end":{"line":1,"column":30}},
-            "range":[19,30],
+            "loc":{"source":null,"start":{"line":1,"column":19},"end":{"line":1,"column":38}},
+            "range":[19,38],
             "typeAnnotation":{
               "type":"FunctionTypeAnnotation",
-              "loc":{"source":null,"start":{"line":1,"column":19},"end":{"line":1,"column":30}},
-              "range":[19,30],
+              "loc":{"source":null,"start":{"line":1,"column":19},"end":{"line":1,"column":38}},
+              "range":[19,38],
               "params":[
                 {
                   "type":"FunctionTypeParam",

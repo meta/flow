@@ -26,17 +26,17 @@
             "range":[27,63],
             "id":{
               "type":"Identifier",
-              "loc":{"source":null,"start":{"line":2,"column":11},"end":{"line":2,"column":30}},
-              "range":[36,55],
+              "loc":{"source":null,"start":{"line":2,"column":11},"end":{"line":2,"column":38}},
+              "range":[36,63],
               "name":"greet",
               "typeAnnotation":{
                 "type":"TypeAnnotation",
-                "loc":{"source":null,"start":{"line":2,"column":16},"end":{"line":2,"column":30}},
-                "range":[41,55],
+                "loc":{"source":null,"start":{"line":2,"column":16},"end":{"line":2,"column":38}},
+                "range":[41,63],
                 "typeAnnotation":{
                   "type":"FunctionTypeAnnotation",
-                  "loc":{"source":null,"start":{"line":2,"column":16},"end":{"line":2,"column":30}},
-                  "range":[41,55],
+                  "loc":{"source":null,"start":{"line":2,"column":16},"end":{"line":2,"column":38}},
+                  "range":[41,63],
                   "params":[
                     {
                       "type":"FunctionTypeParam",
@@ -79,17 +79,17 @@
             "range":[66,108],
             "id":{
               "type":"Identifier",
-              "loc":{"source":null,"start":{"line":3,"column":11},"end":{"line":3,"column":36}},
-              "range":[75,100],
+              "loc":{"source":null,"start":{"line":3,"column":11},"end":{"line":3,"column":44}},
+              "range":[75,108],
               "name":"add",
               "typeAnnotation":{
                 "type":"TypeAnnotation",
-                "loc":{"source":null,"start":{"line":3,"column":14},"end":{"line":3,"column":36}},
-                "range":[78,100],
+                "loc":{"source":null,"start":{"line":3,"column":14},"end":{"line":3,"column":44}},
+                "range":[78,108],
                 "typeAnnotation":{
                   "type":"FunctionTypeAnnotation",
-                  "loc":{"source":null,"start":{"line":3,"column":14},"end":{"line":3,"column":36}},
-                  "range":[78,100],
+                  "loc":{"source":null,"start":{"line":3,"column":14},"end":{"line":3,"column":44}},
+                  "range":[78,108],
                   "params":[
                     {
                       "type":"FunctionTypeParam",

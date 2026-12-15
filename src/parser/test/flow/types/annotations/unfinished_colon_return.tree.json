@@ -4,7 +4,7 @@
       "id": {
         "loc": {
           "end": {
-            "column": 14,
+            "column": 25,
             "line": 1
           },
           "source": null,
@@ -17,13 +17,13 @@
         "optional": false,
         "range": [
           9,
-          14
+          25
         ],
         "type": "Identifier",
         "typeAnnotation": {
           "loc": {
             "end": {
-              "column": 14,
+              "column": 25,
               "line": 1
             },
             "source": null,
@@ -34,13 +34,13 @@
           },
           "range": [
             12,
-            14
+            25
           ],
           "type": "TypeAnnotation",
           "typeAnnotation": {
             "loc": {
               "end": {
-                "column": 14,
+                "column": 25,
                 "line": 1
               },
               "source": null,
@@ -52,7 +52,7 @@
             "params": [],
             "range": [
               12,
-              14
+              25
             ],
             "rest": null,
             "returnType": {

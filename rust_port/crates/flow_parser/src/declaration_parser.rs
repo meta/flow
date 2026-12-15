@@ -976,11 +976,18 @@ pub(super) fn parse_function(
                     eat::comments_until_next_line(env)
                 };
 
-                // Use tparams location for annot if present, otherwise params location
-                let annot_loc = match &tparams {
-                    Some(tp) => tp.loc.dupe(),
-                    None => params.loc.dupe(),
+                // Span the type params (or params) through the return type, as `declare function`
+                // does, so the annotation covers the whole signature.
+                let annot_start = match &tparams {
+                    Some(tp) => &tp.loc,
+                    None => &params.loc,
                 };
+                let annot_end = match &return_ {
+                    function::ReturnAnnot::Available(annot) => &annot.loc,
+                    function::ReturnAnnot::TypeGuard(tg) => &tg.guard.loc,
+                    function::ReturnAnnot::Missing(_) => &params.loc,
+                };
+                let annot_loc = Loc::between(annot_start, annot_end);
                 let return_annot = match &return_ {
                     function::ReturnAnnot::Available(annot) => {
                         types::function::ReturnAnnotation::Available(annot.clone())
