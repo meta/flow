@@ -130,17 +130,8 @@ fn run_on_concretized<'cx>(
             > = {
                 let lhs_loc_clone = lhs_loc.dupe();
                 let upper_clone = upper_for_default.clone();
-                Box::new(move |cx, env: &FlowJsEnv| {
-                    let flow_fn = |cx: &mut Context<'cx>, t: &Type, u: &UseT<Cx>| {
-                        FlowJs::flow_with_env(cx, env, t, u)
-                    };
-                    default_resolve::default_resolve_chain_upper(
-                        cx,
-                        &flow_fn,
-                        env,
-                        lhs_loc_clone,
-                        &upper_clone,
-                    )
+                Box::new(move |_, env: &FlowJsEnv| {
+                    default_resolve::default_resolve_chain_upper(env, lhs_loc_clone, &upper_clone)
                 })
             };
             let cases: Vec<

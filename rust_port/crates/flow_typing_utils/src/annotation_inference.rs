@@ -3505,7 +3505,7 @@ fn this_specialize<'cx>(cx: &mut Context<'cx>, reason: Reason, this: Type, t: Ty
     )
 }
 
-// Mirrors [SpecializeT] on a value with a construct signature or a `prototype`:
+// Mirrors `specialize` on a value with a construct signature or a `prototype`:
 // it is class-like, so extending it is allowed and there is nothing to
 // specialize. Without this a signature-verified file falls through to
 // [general_error] and every consumer of the class sees [any].

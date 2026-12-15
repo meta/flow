@@ -24,7 +24,6 @@ use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::AnySource;
-use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::GetPropTData;
@@ -33,8 +32,8 @@ use flow_typing_type::type_::InstanceTInner;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::QualifiedMeaning;
+use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::SpecializeMode;
-use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
@@ -68,18 +67,21 @@ pub fn specialize<'a>(
     let strictness_kind = cx.type_strictness_kind();
     let f = move |cx: &mut Context<'_>, c: Type| -> Result<Type, JobError> {
         let collector = TypeCollector::create();
-        let use_t = UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-            use_op,
-            reason: reason_op,
-            reason2: reason_tapp,
-            mode: SpecializeMode::Expand {
-                targs: targs.map(Rc::from),
-                upper: Box::new(Cont::Collect(collector.dupe())),
+        flow_js::specialize_non_speculating(
+            cx,
+            &Specialization {
+                use_op,
+                reason: reason_op,
+                reason2: reason_tapp,
+                mode: SpecializeMode::Expand {
+                    targs: targs.map(Rc::from),
+                    tout: collector.dupe(),
+                },
+                from_value: true,
+                strictness_kind,
             },
-            from_value: true,
-            strictness_kind,
-        })));
-        flow_js::flow_non_speculating(cx, (&c, &use_t))?;
+            &c,
+        )?;
         Ok(collector
             .union_opt(reason_inner.dupe())
             .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason_inner)))
@@ -116,17 +118,22 @@ pub fn validate_type_args<'a>(
         return;
     }
     let reason_op = reason_of_t(&c).dupe();
-    cx.add_post_inference_validation_flow(
-        c,
-        UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-            use_op,
-            reason: reason_op,
-            reason2: reason_tapp,
-            mode: SpecializeMode::Validate { targs },
-            from_value,
-            strictness_kind,
-        }))),
-    );
+    cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
+        flow_js::specialize_non_speculating(
+            cx,
+            &Specialization {
+                use_op: use_op.dupe(),
+                reason: reason_op.dupe(),
+                reason2: reason_tapp.dupe(),
+                mode: SpecializeMode::Validate {
+                    targs: targs.dupe(),
+                },
+                from_value,
+                strictness_kind,
+            },
+            &c,
+        )
+    }));
 }
 
 pub fn mixin<'a>(cx: &mut Context<'a>, reason: Reason, i: Type) -> Type {

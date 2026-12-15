@@ -705,12 +705,7 @@ where
                         return Ok(());
                     }
                 };
-                let flow_fn = |cx: &mut Context<'cx>, t: &Type, u: &UseT<Cx>| {
-                    FlowJs::flow_with_env(cx, env, t, u)
-                };
                 default_resolve::default_resolve_touts(
-                    cx,
-                    &flow_fn,
                     Some(&resolve_callee_pair),
                     env,
                     reason_lower.loc().dupe(),

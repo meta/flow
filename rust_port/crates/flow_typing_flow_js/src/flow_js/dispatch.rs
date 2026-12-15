@@ -55,8 +55,8 @@ use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::ReadElemData;
+use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::SpecializeMode;
-use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::StandaloneCallThisData;
 use flow_typing_type::type_::TestPropData;
@@ -527,16 +527,9 @@ fn flow_concrete_dict_key_to_keys<'cx>(
         }
         KeysT(_, _) => flow_in_trace(cx, env, inner_trace, (key, keys)),
         UnionT(_, rep) => flow_union_members(cx, env, key, rep, keys, &member_keys),
-        IntersectionT(_, rep) => flow_intersection_members(
-            cx,
-            env,
-            inner_trace,
-            key,
-            rep,
-            reason_op,
-            keys,
-            &member_keys,
-        ),
+        IntersectionT(_, rep) => {
+            flow_intersection_members(cx, env, key, rep, reason_op, keys, &member_keys)
+        }
         // A generic or opaque key comes back with the keys its bound adds.
         _ if helpers::is_narrowed_bounded(cx, key) => {
             flow_in_trace(cx, env, inner_trace, (key, keys))
@@ -588,7 +581,7 @@ fn concrete_to_string<'cx>(
         KeysT(_, _) => flow_in_trace(cx, env, inner_trace, (l, out)),
         UnionT(_, rep) => flow_union_members(cx, env, l, rep, out, &member_to_string),
         IntersectionT(_, rep) => {
-            flow_intersection_members(cx, env, inner_trace, l, rep, reason, out, &member_to_string)
+            flow_intersection_members(cx, env, l, rep, reason, out, &member_to_string)
         }
         _ if helpers::is_narrowed_bounded(cx, l) => flow_in_trace(cx, env, inner_trace, (l, out)),
         NominalT { nominal_type, .. }
@@ -671,7 +664,6 @@ fn flow_union_members<'cx>(
 fn flow_intersection_members<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
     l: &Type,
     rep: &InterRep,
     reason_op: &Reason,
@@ -703,17 +695,8 @@ fn flow_intersection_members<'cx>(
         env,
         type_util::use_op_of_use_t(out),
         None,
-        Some(Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-            default_resolve::default_resolve_touts(
-                cx,
-                &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                    flow_in_trace(cx, env, trace, (l_inner, u_inner))
-                },
-                None,
-                env,
-                reason_of_t(l).loc().dupe(),
-                out,
-            )
+        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
+            default_resolve::default_resolve_touts(None, env, reason_of_t(l).loc().dupe(), out)
         })),
         reason_op.loc().dupe(),
         cases,
@@ -944,10 +927,6 @@ pub(super) fn get_keys<'cx>(
                     ),
                 )?;
                 default_resolve::default_resolve_touts(
-                    cx,
-                    &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                        flow_in_trace(cx, env, trace, (l_inner, u_inner))
-                    },
                     None,
                     env,
                     reason_of_t(l).loc().dupe(),
@@ -3547,6 +3526,457 @@ fn maps_as_array<'cx>(
     }
 }
 
+/// Specializes the polymorphic definition, or the class-like value, `c` as `spec` says, as a type
+/// application or an `extends` clause does: each possible type of `c` is specialized by
+/// [specialize_concrete] where it was reached, under the type application expansions that reached
+/// it. `trace` is that of the flow this runs in, if any.
+pub(super) fn specialize<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    spec: &Specialization,
+    c: &Type,
+) -> Result<(), FlowJsException> {
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForSpecialize(spec.use_op.dupe()),
+        cx,
+        env,
+        trace.unwrap_or_else(DepthTrace::dummy_trace),
+        &spec.reason2,
+        c,
+        |cx,
+         Reached {
+             t,
+             env,
+             trace,
+             use_op,
+         }| match use_op {
+            // The rules the concretization went through add to its use op as to that of any use.
+            Some(use_op) if !use_op.ptr_eq(&spec.use_op) => {
+                let spec = Specialization {
+                    use_op,
+                    ..spec.clone()
+                };
+                specialize_concrete(cx, &env, trace, &spec, &t)
+            }
+            _ => specialize_concrete(cx, &env, trace, spec, &t),
+        },
+    )
+}
+
+/// Specializes `l`, a possible type of what [specialize] specializes, as `spec` says. A
+/// polymorphic definition is instantiated with the type arguments, which the instantiation cache
+/// keeps; without a result to expand into, only the type arguments of a type application are
+/// checked where it is written.
+fn specialize_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    spec: &Specialization,
+    l: &Type,
+) -> Result<(), FlowJsException> {
+    let Specialization {
+        use_op,
+        reason: reason_op,
+        reason2: reason_tapp,
+        mode,
+        from_value,
+        strictness_kind,
+    } = spec;
+    match (l.deref(), mode) {
+        // As in TypeScript, type arguments apply to the overloads that take that many.
+        (IntersectionT(_, rep), _) if let Some(num_targs) = mode.targs_len() => {
+            let members = rep
+                .members_iter()
+                .map(|t| {
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()?
+                .concat();
+            let accepting = flow_js_utils::construct_ts_for_targs(&members, num_targs);
+            let all_accept = accepting.len() == members.len();
+            match flow_js_utils::combine_construct_ts(accepting) {
+                Some(t) if !all_accept => specialize(cx, env, Some(trace), spec, &t),
+                _ => specialize_intersection_members(cx, env, trace, spec, l, rep),
+            }
+        }
+        // As in TypeScript, an intersection with construct signatures is extended as a whole,
+        // like any other value with construct signatures: its members contribute theirs, and its
+        // statics are the whole intersection. Its generic classes are specialized the way a
+        // generic class the extends clause names directly is. See [intersection_construct_base].
+        // An intersection without any is extended like any other intersection is used.
+        (IntersectionT(_, rep), SpecializeMode::Expand { targs: None, tout }) => {
+            let concretize =
+                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
+                };
+            let specialize_member =
+                |cx: &mut Context<'_>, t: &Type| -> Result<Type, FlowJsException> {
+                    let collector = type_collector::TypeCollector::create();
+                    specialize(
+                        cx,
+                        env,
+                        Some(trace),
+                        &Specialization {
+                            mode: SpecializeMode::Expand {
+                                targs: None,
+                                tout: collector.dupe(),
+                            },
+                            ..spec.clone()
+                        },
+                        t,
+                    )?;
+                    Ok(collector
+                        .union_opt(reason_of_t(t).dupe())
+                        .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_of_t(t))))
+                };
+            let specialized = flow_js_utils::specialize_generic_class_members(
+                &concretize,
+                &specialize_member,
+                cx,
+                l,
+            )?
+            .unwrap_or_else(|| l.dupe());
+            if flow_js_utils::is_inheritable(&concretize, cx, &specialized)? {
+                tout.add(specialized);
+                Ok(())
+            } else {
+                specialize_intersection_members(cx, env, trace, spec, l, rep)
+            }
+        }
+        (IntersectionT(_, rep), SpecializeMode::Validate { targs: None }) => {
+            specialize_intersection_members(cx, env, trace, spec, l, rep)
+        }
+        (
+            DefT(
+                _,
+                deref!(PolyT(deref!(PolyTData {
+                    tparams_loc,
+                    tparams: xs,
+                    t_out: t,
+                    id,
+                    ..
+                }))),
+            ),
+            _,
+        ) => {
+            let xs = Vec1::try_from_vec(xs.to_vec()).unwrap();
+            match mode {
+                SpecializeMode::Expand { targs, tout } => {
+                    let ts_val = targs
+                        .as_ref()
+                        .map(|rc| rc.dupe())
+                        .unwrap_or_else(|| Rc::from([]));
+                    let t_ = FlowJs::mk_typeapp_of_poly_with_env(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason_op,
+                        reason_tapp,
+                        id.dupe(),
+                        tparams_loc.dupe(),
+                        xs,
+                        t,
+                        ts_val,
+                        *strictness_kind,
+                    )?;
+                    tout.add(t_);
+                }
+                SpecializeMode::Validate { targs } => {
+                    let ts_val = targs.as_ref().map(|rc| rc.to_vec()).unwrap_or_default();
+                    flow_js_utils::instantiation_kit::validate_type_args::<FlowJs>(
+                        cx,
+                        env,
+                        trace,
+                        use_op.dupe(),
+                        reason_op,
+                        reason_tapp,
+                        Some(t),
+                        tparams_loc.dupe(),
+                        &xs,
+                        ts_val,
+                    )?;
+                    // Whether the definition can be used as a type does not depend on the type
+                    // arguments, so it is checked without instantiating it.
+                    if !from_value {
+                        mk_instance_source(
+                            cx,
+                            env,
+                            TypeTKind::InstanceKind,
+                            Some(trace),
+                            reason_tapp,
+                            reason_op,
+                            false,
+                            t,
+                            *strictness_kind,
+                        )?;
+                    }
+                }
+            }
+            Ok(())
+        }
+        // A reference without type arguments to a definition that is not polymorphic has
+        // nothing to check where it is written.
+        (DefT(..), SpecializeMode::Validate { targs: None }) => Ok(()),
+        // empty targs specialization of non-polymorphic classes is a no-op
+        (DefT(_, deref!(ClassT(_))), SpecializeMode::Expand { targs: None, tout }) => {
+            tout.add(l.dupe());
+            Ok(())
+        }
+        // A value with a construct signature (or failing that, a `prototype`)
+        // is class-like, so it can be extended; see [specialize_constructor].
+        // Explicit type arguments on a construct-signature value specialize the
+        // signature rather than the interface that contains it.
+        (DefT(reason_l, deref!(InstanceT(instance))), _) => {
+            enum InstanceSpecialize<'a> {
+                Expand(&'a Rc<[Type]>, &'a type_collector::TypeCollector),
+                Validate(&'a Rc<[(Type, ALoc)]>),
+            }
+            let target = match mode {
+                SpecializeMode::Expand { targs: None, tout } => {
+                    specialize_constructor(cx, env, trace, l, spec, tout)?;
+                    None
+                }
+                SpecializeMode::Validate { targs: None } => None,
+                SpecializeMode::Expand {
+                    targs: Some(ts),
+                    tout,
+                } => Some(InstanceSpecialize::Expand(ts, tout)),
+                SpecializeMode::Validate { targs: Some(ts) } => {
+                    Some(InstanceSpecialize::Validate(ts))
+                }
+            };
+            let Some(target) = target else {
+                return Ok(());
+            };
+            let num_targs = match target {
+                InstanceSpecialize::Expand(ts, _) => ts.len(),
+                InstanceSpecialize::Validate(ts) => ts.len(),
+            };
+            let concretize =
+                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
+                    helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        Some(trace),
+                        reason_of_t(t),
+                        t,
+                    )
+                };
+            let construct_ts = flow_js_utils::collect_construct_ts(&concretize, cx, l)?;
+            // Each overload that accepts the type arguments is specialized on its own,
+            // and checking the arguments without a result only needs the first. Without
+            // one, the combined signature is, so that specializing it reports the
+            // mismatch.
+            let accepting_ts = flow_js_utils::construct_ts_for_targs(&construct_ts, num_targs);
+            let construct_ts: Vec<Type> = if accepting_ts.is_empty() {
+                flow_js_utils::combine_construct_ts(construct_ts)
+                    .into_iter()
+                    .collect()
+            } else {
+                accepting_ts
+            };
+            match (construct_ts.as_slice(), target) {
+                ([_, ..], InstanceSpecialize::Expand(ts, tout)) => {
+                    let specialized_ts = construct_ts
+                        .iter()
+                        .map(|construct_t| {
+                            let collector = type_collector::TypeCollector::create();
+                            specialize(
+                                cx,
+                                env,
+                                Some(trace),
+                                &Specialization {
+                                    use_op: use_op.dupe(),
+                                    reason: reason_op.dupe(),
+                                    reason2: reason_tapp.dupe(),
+                                    mode: SpecializeMode::Expand {
+                                        targs: Some(ts.dupe()),
+                                        tout: collector.dupe(),
+                                    },
+                                    from_value: true,
+                                    strictness_kind: *strictness_kind,
+                                },
+                                construct_t,
+                            )?;
+                            Ok(collector.union_opt(reason_tapp.dupe()).unwrap_or_else(|| {
+                                crate::tvar_resolver::default_no_lowers(reason_tapp)
+                            }))
+                        })
+                        .collect::<Result<Vec<_>, FlowJsException>>()?;
+                    let inst = InstType::new(InstTypeInner {
+                        inst_construct_t: flow_js_utils::combine_construct_ts(specialized_ts)
+                            .map(|t| cx.make_call_prop(t)),
+                        ..(*instance.inst).clone()
+                    });
+                    let specialized_interface = Type::new(DefT(
+                        reason_l.dupe(),
+                        DefT::new(InstanceT(Rc::new(InstanceT::new(InstanceTInner {
+                            inst,
+                            static_: instance.static_.dupe(),
+                            super_: instance.super_.dupe(),
+                            implements: instance.implements.dupe(),
+                        })))),
+                    ));
+                    tout.add(specialized_interface);
+                }
+                ([construct_t, ..], InstanceSpecialize::Validate(ts)) => {
+                    specialize(
+                        cx,
+                        env,
+                        Some(trace),
+                        &Specialization {
+                            use_op: use_op.dupe(),
+                            reason: reason_op.dupe(),
+                            reason2: reason_tapp.dupe(),
+                            mode: SpecializeMode::Validate {
+                                targs: Some(ts.dupe()),
+                            },
+                            from_value: true,
+                            strictness_kind: *strictness_kind,
+                        },
+                        construct_t,
+                    )?;
+                    if !from_value {
+                        mk_instance_source(
+                            cx,
+                            env,
+                            TypeTKind::InstanceKind,
+                            Some(trace),
+                            reason_tapp,
+                            reason_op,
+                            false,
+                            l,
+                            *strictness_kind,
+                        )?;
+                    }
+                }
+                ([], InstanceSpecialize::Expand(_, tout)) => {
+                    tout.add(any_t::make(AnySource::AnyError(None), reason_l.dupe()));
+                }
+                ([], InstanceSpecialize::Validate(_)) => {
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        flow_js_utils::incompatible_type_error(
+                            l,
+                            flow_js_utils::incompatible_specialization(spec),
+                            Some(use_op.dupe()),
+                        ),
+                    )?;
+                }
+            }
+            Ok(())
+        }
+        (AnyT(_, _) | PlaceholderT(_), SpecializeMode::Expand { tout, .. }) => {
+            tout.add(l.dupe());
+            Ok(())
+        }
+        (AnyT(_, _) | PlaceholderT(_), SpecializeMode::Validate { .. }) if !from_value => {
+            mk_instance_source(
+                cx,
+                env,
+                TypeTKind::InstanceKind,
+                Some(trace),
+                reason_tapp,
+                reason_op,
+                false,
+                l,
+                *strictness_kind,
+            )?;
+            Ok(())
+        }
+        (AnyT(_, _) | PlaceholderT(_), SpecializeMode::Validate { .. }) => Ok(()),
+        // Applying a type that is not polymorphic is reported where the type application is
+        // written, so expanding the application does not report it again.
+        (
+            _,
+            SpecializeMode::Expand {
+                targs: Some(_),
+                tout,
+            },
+        ) => {
+            tout.add(any_t::at(
+                AnySource::AnyError(None),
+                reason_of_t(l).loc().dupe(),
+            ));
+            Ok(())
+        }
+        (_, _) => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    flow_js_utils::incompatible_specialization(spec),
+                    Some(use_op.dupe()),
+                ),
+            )?;
+            if let SpecializeMode::Expand { tout, .. } = mode {
+                tout.add(any_t::at(
+                    AnySource::AnyError(None),
+                    reason_of_t(l).loc().dupe(),
+                ));
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Specializes the members of the intersection `l` as `spec` says, one at a time, as for any other
+/// use of an intersection: the members are tried in turn.
+fn specialize_intersection_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    spec: &Specialization,
+    l: &Type,
+    rep: &InterRep,
+) -> Result<(), FlowJsException> {
+    let member_spec = &Specialization {
+        use_op: VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(spec.use_op.dupe()))),
+        ..spec.clone()
+    };
+    let cases: Vec<
+        Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
+    > = rep
+        .members_iter()
+        .map(|member| {
+            Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                specialize(cx, env, Some(trace), member_spec, member)
+            }) as _
+        })
+        .collect();
+    let loc = reason_of_t(l).loc().dupe();
+    speculation_kit::try_custom(
+        cx,
+        env,
+        Some(spec.use_op.dupe()),
+        None,
+        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+            if let SpecializeMode::Expand { tout, .. } = &spec.mode {
+                tout.add(any_t::at(AnySource::AnyError(None), loc));
+            }
+            Ok(())
+        })),
+        spec.reason2.loc().dupe(),
+        cases,
+    )
+}
+
 /// Specializes, without type arguments, a value with a construct signature (or failing that, a
 /// `prototype`): it is class-like, so it can be extended, and there is nothing to specialize.
 /// `class_sig` specializes the extends clause eagerly, which is where a value that cannot be
@@ -3557,9 +3987,8 @@ fn specialize_constructor<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    use_op: &UseOp,
-    u: &UseT<Cx>,
-    upper: &Cont<Cx>,
+    spec: &Specialization,
+    tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
     let concretize = |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
         helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(t), t)
@@ -3570,17 +3999,16 @@ fn specialize_constructor<'cx>(
             env,
             flow_js_utils::incompatible_type_error(
                 l,
-                IncompatibleUpperData {
-                    loc: flow_js_utils::error_message_loc_of_upper(u),
-                    kind: flow_js_utils::error_message_kind_of_upper(u),
-                },
-                Some(use_op.dupe()),
+                flow_js_utils::incompatible_specialization(spec),
+                Some(spec.use_op.dupe()),
             ),
         )?;
-        let any = any_t::make(AnySource::AnyError(None), reason_of_t(l).dupe());
-        continue_(cx, env, trace, &any, upper)?;
+        tout.add(any_t::make(
+            AnySource::AnyError(None),
+            reason_of_t(l).dupe(),
+        ));
     } else {
-        continue_(cx, env, trace, l, upper)?;
+        tout.add(l.dupe());
     }
     Ok(())
 }
@@ -3770,12 +4198,8 @@ fn this_specialize_concrete<'cx>(
                         env,
                         None,
                         None,
-                        Some(Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
                             default_resolve::default_resolve_cont(
-                                cx,
-                                &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                                    FlowJs::flow_with_env(cx, env, l_inner, u_inner)
-                                },
                                 Some(&resolve_callee),
                                 env,
                                 loc,
@@ -3800,16 +4224,7 @@ fn this_specialize_concrete<'cx>(
                         None,
                     ),
                 )?;
-                default_resolve::default_resolve_cont(
-                    cx,
-                    &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                        rec_flow(cx, env, trace, (l_inner, u_inner))
-                    },
-                    None,
-                    env,
-                    reason_of_t(&l).loc().dupe(),
-                    k,
-                )?;
+                default_resolve::default_resolve_cont(None, env, reason_of_t(&l).loc().dupe(), k)?;
             }
         }
     }
@@ -7688,93 +8103,18 @@ fn __flow_impl<'cx>(
                 rec_flow(cx, env, trace, (l, &fallback_u))?;
             }
         }
-        (IntersectionT(_, rep), SpecializeT(deref!(SpecializeTData { mode, .. })))
-            if let Some(num_targs) = mode.targs_len() =>
-        {
-            // As in TypeScript, type arguments apply to the overloads that take that many.
-            let members = rep
-                .members_iter()
-                .map(|t| {
-                    helpers::possible_concrete_types_for_inspection(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason_of_t(t),
-                        t,
-                    )
-                })
-                .collect::<Result<Vec<_>, _>>()?
-                .concat();
-            let accepting = flow_js_utils::construct_ts_for_targs(&members, num_targs);
-            let all_accept = accepting.len() == members.len();
-            match flow_js_utils::combine_construct_ts(accepting) {
-                Some(t) if !all_accept => rec_flow(cx, env, trace, (&t, u))?,
-                _ => {
-                    speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
-                }
-            }
-        }
-        // As in TypeScript, an intersection with construct signatures is extended as a whole,
-        // like any other value with construct signatures: its members contribute theirs, and its
-        // statics are the whole intersection. Its generic classes are specialized the way a
-        // generic class the extends clause names directly is. See [intersection_construct_base].
-        // An intersection without any is extended like any other intersection is used.
+        // An intersection is specialized as a whole: see `specialize_concrete`.
         (
-            IntersectionT(_, rep),
-            SpecializeT(
-                deref!(SpecializeTData {
-                    use_op,
-                    reason: reason_op,
-                    reason2: reason_tapp,
-                    mode: SpecializeMode::Expand { targs: None, upper },
-                    from_value,
-                    strictness_kind,
+            IntersectionT(..),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSpecialize(_),
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let concretize =
-                |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                    helpers::possible_concrete_types_for_inspection(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason_of_t(t),
-                        t,
-                    )
-                };
-            let specialize = |cx: &mut Context<'_>, t: &Type| -> Result<Type, FlowJsException> {
-                let collector = type_collector::TypeCollector::create();
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        t,
-                        &UseT::new(SpecializeT(Box::new(SpecializeTData {
-                            use_op: use_op.dupe(),
-                            reason: reason_op.dupe(),
-                            reason2: reason_tapp.dupe(),
-                            mode: SpecializeMode::Expand {
-                                targs: None,
-                                upper: Box::new(Cont::Collect(collector.dupe())),
-                            },
-                            from_value: *from_value,
-                            strictness_kind: *strictness_kind,
-                        }))),
-                    ),
-                )?;
-                Ok(collector
-                    .union_opt(reason_of_t(t).dupe())
-                    .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_of_t(t))))
-            };
-            let specialized =
-                flow_js_utils::specialize_generic_class_members(&concretize, &specialize, cx, l)?
-                    .unwrap_or_else(|| l.dupe());
-            if flow_js_utils::is_inheritable(&concretize, cx, &specialized)? {
-                continue_(cx, env, trace, &specialized, upper)?;
-            } else {
-                speculation_kit::try_intersection(cx, env, trace, u.dupe(), l.dupe(), rep)?;
-            }
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Give each intersection branch its own `ConcretizeSeen` and staging collectors so a
         // failed speculative branch cannot poison `seen` or leak types into the outer collector.
@@ -7938,299 +8278,20 @@ fn __flow_impl<'cx>(
         // * generic function may be specialized *
         // ***************************************
 
-        // Instantiate a polymorphic definition using the supplied type
-        // arguments. Use the instantiation cache if directed to do so by the
-        // operation. (SpecializeT operations are created when processing TypeAppT
-        // types, so the decision to cache or not originates there.) A
-        // specialization without an upper bound only checks the type arguments
-        // of a type application where it is written.
-        #[rustfmt::skip]
+        // A definition, `any` or a placeholder is specialized as a whole: see
+        // `specialize_concrete`.
         (
-            DefT(_, deref!(PolyT(deref!(PolyTData {
-                tparams_loc, tparams: xs, t_out: t, id, ..
-            })))),
-            SpecializeT(deref!(SpecializeTData {
-                use_op,
-                reason: reason_op,
-                reason2: reason_tapp,
-                mode,
-                from_value,
-                strictness_kind,
-            })),
-        ) => {
-            let xs = Vec1::try_from_vec(xs.to_vec()).unwrap();
-            match mode {
-                SpecializeMode::Expand { targs, upper } => {
-                    let ts_val = targs
-                        .as_ref()
-                        .map(|rc| rc.dupe())
-                        .unwrap_or_else(|| Rc::from([]));
-                    let t_ = FlowJs::mk_typeapp_of_poly_with_env(
-                        cx,
-                        env,
-                        trace,
-                        use_op.dupe(),
-                        reason_op,
-                        reason_tapp,
-                        id.dupe(),
-                        tparams_loc.dupe(),
-                        xs,
-                        t,
-                        ts_val,
-                        *strictness_kind,
-                    )?;
-                    continue_(cx, env, trace, &t_, upper)?;
-                }
-                SpecializeMode::Validate { targs } => {
-                    let ts_val = targs
-                        .as_ref()
-                        .map(|rc| rc.to_vec())
-                        .unwrap_or_default();
-                    flow_js_utils::instantiation_kit::validate_type_args::<FlowJs>(
-                        cx,
-                        env,
-                        trace,
-                        use_op.dupe(),
-                        reason_op,
-                        reason_tapp,
-                        Some(t),
-                        tparams_loc.dupe(),
-                        &xs,
-                        ts_val,
-                    )?;
-                    // Whether the definition can be used as a type does not depend on the type
-                    // arguments, so it is checked without instantiating it.
-                    if !from_value {
-                        mk_instance_source(
-                            cx,
-                            env,
-                            TypeTKind::InstanceKind,
-                            Some(trace),
-                            reason_tapp,
-                            reason_op,
-                            false,
-                            t,
-                            *strictness_kind,
-                        )?;
-                    }
-                }
-            }
-        }
-        // A reference without type arguments to a definition that is not polymorphic has
-        // nothing to check where it is written.
-        (
-            DefT(..),
-            SpecializeT(
-                deref!(SpecializeTData {
-                    mode: SpecializeMode::Validate { targs: None },
-                    ..
-                }),
-            ),
-        ) => {}
-        // empty targs specialization of non-polymorphic classes is a no-op
-        (
-            DefT(_, deref!(ClassT(_))),
-            SpecializeT(
-                deref!(SpecializeTData {
-                    mode: SpecializeMode::Expand { targs: None, upper },
+            DefT(..) | AnyT(_, _) | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForSpecialize(_),
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            continue_(cx, env, trace, l, upper)?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
-        // A value with a construct signature (or failing that, a `prototype`)
-        // is class-like, so it can be extended; see [specialize_constructor].
-        // Explicit type arguments on a construct-signature value specialize the
-        // signature rather than the interface that contains it.
-        (
-            DefT(reason_l, deref!(InstanceT(instance))),
-            SpecializeT(
-                deref!(SpecializeTData {
-                    use_op,
-                    reason: reason_op,
-                    reason2: reason_tapp,
-                    mode,
-                    from_value,
-                    strictness_kind,
-                }),
-            ),
-        ) => {
-            enum InstanceSpecialize<'a> {
-                Expand(&'a Rc<[Type]>, &'a Cont<Cx>),
-                Validate(&'a Rc<[(Type, ALoc)]>),
-            }
-            let target = match mode {
-                SpecializeMode::Expand { targs: None, upper } => {
-                    specialize_constructor(cx, env, trace, l, use_op, u, upper)?;
-                    None
-                }
-                SpecializeMode::Validate { targs: None } => None,
-                SpecializeMode::Expand {
-                    targs: Some(ts),
-                    upper,
-                } => Some(InstanceSpecialize::Expand(ts, upper)),
-                SpecializeMode::Validate { targs: Some(ts) } => {
-                    Some(InstanceSpecialize::Validate(ts))
-                }
-            };
-            if let Some(target) = target {
-                let num_targs = match target {
-                    InstanceSpecialize::Expand(ts, _) => ts.len(),
-                    InstanceSpecialize::Validate(ts) => ts.len(),
-                };
-                let concretize =
-                    |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                        helpers::possible_concrete_types_for_inspection(
-                            cx,
-                            env,
-                            Some(trace),
-                            reason_of_t(t),
-                            t,
-                        )
-                    };
-                let construct_ts = flow_js_utils::collect_construct_ts(&concretize, cx, l)?;
-                // Each overload that accepts the type arguments is specialized on its own,
-                // and checking the arguments without a result only needs the first. Without
-                // one, the combined signature is, so that specializing it reports the
-                // mismatch.
-                let accepting_ts = flow_js_utils::construct_ts_for_targs(&construct_ts, num_targs);
-                let construct_ts: Vec<Type> = if accepting_ts.is_empty() {
-                    flow_js_utils::combine_construct_ts(construct_ts)
-                        .into_iter()
-                        .collect()
-                } else {
-                    accepting_ts
-                };
-                match (construct_ts.as_slice(), target) {
-                    ([_, ..], InstanceSpecialize::Expand(ts, upper)) => {
-                        let specialized_ts = construct_ts
-                            .iter()
-                            .map(|construct_t| {
-                                let collector = type_collector::TypeCollector::create();
-                                rec_flow(
-                                    cx,
-                                    env,
-                                    trace,
-                                    (
-                                        construct_t,
-                                        &UseT::new(SpecializeT(Box::new(SpecializeTData {
-                                            use_op: use_op.dupe(),
-                                            reason: reason_op.dupe(),
-                                            reason2: reason_tapp.dupe(),
-                                            mode: SpecializeMode::Expand {
-                                                targs: Some(ts.dupe()),
-                                                upper: Box::new(Cont::Collect(collector.dupe())),
-                                            },
-                                            from_value: true,
-                                            strictness_kind: *strictness_kind,
-                                        }))),
-                                    ),
-                                )?;
-                                Ok(collector.union_opt(reason_tapp.dupe()).unwrap_or_else(|| {
-                                    crate::tvar_resolver::default_no_lowers(reason_tapp)
-                                }))
-                            })
-                            .collect::<Result<Vec<_>, FlowJsException>>()?;
-                        let inst = InstType::new(InstTypeInner {
-                            inst_construct_t: flow_js_utils::combine_construct_ts(specialized_ts)
-                                .map(|t| cx.make_call_prop(t)),
-                            ..(*instance.inst).clone()
-                        });
-                        let specialized_interface = Type::new(DefT(
-                            reason_l.dupe(),
-                            DefT::new(InstanceT(Rc::new(InstanceT::new(InstanceTInner {
-                                inst,
-                                static_: instance.static_.dupe(),
-                                super_: instance.super_.dupe(),
-                                implements: instance.implements.dupe(),
-                            })))),
-                        ));
-                        continue_(cx, env, trace, &specialized_interface, upper)?;
-                    }
-                    ([construct_t, ..], InstanceSpecialize::Validate(ts)) => {
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (
-                                construct_t,
-                                &UseT::new(SpecializeT(Box::new(SpecializeTData {
-                                    use_op: use_op.dupe(),
-                                    reason: reason_op.dupe(),
-                                    reason2: reason_tapp.dupe(),
-                                    mode: SpecializeMode::Validate {
-                                        targs: Some(ts.dupe()),
-                                    },
-                                    from_value: true,
-                                    strictness_kind: *strictness_kind,
-                                }))),
-                            ),
-                        )?;
-                        if !from_value {
-                            mk_instance_source(
-                                cx,
-                                env,
-                                TypeTKind::InstanceKind,
-                                Some(trace),
-                                reason_tapp,
-                                reason_op,
-                                false,
-                                l,
-                                *strictness_kind,
-                            )?;
-                        }
-                    }
-                    ([], InstanceSpecialize::Expand(_, upper)) => {
-                        let any = any_t::make(AnySource::AnyError(None), reason_l.dupe());
-                        continue_(cx, env, trace, &any, upper)?;
-                    }
-                    ([], InstanceSpecialize::Validate(_)) => {
-                        flow_js_utils::add_output_with_env(
-                            cx,
-                            env,
-                            flow_js_utils::incompatible_type_error(
-                                l,
-                                IncompatibleUpperData {
-                                    loc: flow_js_utils::error_message_loc_of_upper(u),
-                                    kind: flow_js_utils::error_message_kind_of_upper(u),
-                                },
-                                Some(use_op.dupe()),
-                            ),
-                        )?;
-                    }
-                }
-            }
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            SpecializeT(
-                deref!(SpecializeTData {
-                    use_op: _,
-                    reason: reason_op,
-                    reason2: reason_tapp,
-                    mode,
-                    from_value,
-                    strictness_kind,
-                }),
-            ),
-        ) => match mode {
-            SpecializeMode::Expand { upper, .. } => continue_(cx, env, trace, l, upper)?,
-            SpecializeMode::Validate { .. } if !from_value => {
-                mk_instance_source(
-                    cx,
-                    env,
-                    TypeTKind::InstanceKind,
-                    Some(trace),
-                    reason_tapp,
-                    reason_op,
-                    false,
-                    l,
-                    *strictness_kind,
-                )?;
-            }
-            SpecializeMode::Validate { .. } => {}
-        },
         // A class, a this-abstracted interface, or a value with a construct signature, which
         // `this_specialize` specializes.
         #[rustfmt::skip]
@@ -11283,16 +11344,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            default_resolve::default_resolve_touts(
-                cx,
-                &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                    rec_flow(cx, env, trace, (l_inner, u_inner))
-                },
-                None,
-                env,
-                reason_of_t(l).loc().dupe(),
-                u,
-            )?;
+            default_resolve::default_resolve_touts(None, env, reason_of_t(l).loc().dupe(), u)?;
             let use_op = Some(use_op_of_lookup_action(lookup_action));
             flow_js_utils::add_output_with_env(
                 cx,
@@ -11363,35 +11415,14 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForSetProp(_)
-                        | ConcretizationKind::ConcretizeForTypeApps,
+                        | ConcretizationKind::ConcretizeForTypeApps
+                        | ConcretizationKind::ConcretizeForSpecialize(_),
                     collector,
                     ..
                 }),
             ),
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
-        // Applying a type that is not polymorphic is reported where the type application is
-        // written, so expanding the application does not report it again.
-        (
-            _,
-            SpecializeT(
-                deref!(SpecializeTData {
-                    mode: SpecializeMode::Expand { targs: Some(_), .. },
-                    ..
-                }),
-            ),
-        ) => {
-            default_resolve::default_resolve_touts(
-                cx,
-                &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                    rec_flow(cx, env, trace, (l_inner, u_inner))
-                },
-                None,
-                env,
-                reason_of_t(l).loc().dupe(),
-                u,
-            )?;
         }
         _ => {
             let use_op = use_op_of_use_t(u);
@@ -11407,16 +11438,7 @@ fn __flow_impl<'cx>(
                     use_op,
                 ),
             )?;
-            default_resolve::default_resolve_touts(
-                cx,
-                &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                    rec_flow(cx, env, trace, (l_inner, u_inner))
-                },
-                None,
-                env,
-                reason_of_t(l).loc().dupe(),
-                u,
-            )?;
+            default_resolve::default_resolve_touts(None, env, reason_of_t(l).loc().dupe(), u)?;
         }
     }
     Ok(None)

@@ -98,7 +98,6 @@ pub mod flow_constraint {
                 UseTInner::MethodT(..)
                 | UseTInner::LookupT(..)
                 | UseTInner::GetPropT(..)
-                | UseTInner::SpecializeT(..)
                 | UseTInner::ObjKitT { .. },
             ) => CacheLookup::Uncached,
             _ => {

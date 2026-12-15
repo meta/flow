@@ -33,7 +33,6 @@ use flow_typing_type::type_::PrivateMemberAction;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::SetPropData;
-use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
@@ -150,16 +149,14 @@ pub fn default_resolve_private_member_action(
 }
 
 /// Resolves the outputs of `upper`, what the object of an operation that can be part of an
-/// optional chain flows into, to `any`, flowing with `flow`, as `default_resolve_touts` does.
-pub fn default_resolve_chain_upper<C>(
-    cx: &mut C,
-    flow: &dyn Fn(&mut C, &Type, &UseT<Cx>) -> Result<(), FlowJsException>,
+/// optional chain flows into, to `any`, as `default_resolve_touts` does.
+pub fn default_resolve_chain_upper(
     env: &FlowJsEnv,
     loc: ALoc,
     upper: &ChainUpper<Cx>,
 ) -> Result<(), FlowJsException> {
     match upper {
-        ChainUpper::Use(u) => default_resolve_touts(cx, flow, None, env, loc, u),
+        ChainUpper::Use(u) => default_resolve_touts(None, env, loc, u),
         ChainUpper::Call(call) => {
             default_resolve_call(env, None, loc, call);
             Ok(())
@@ -213,10 +210,8 @@ pub fn default_resolve_call(
     }
 }
 
-/// Resolves the outputs of `u` to `any`, flowing with `flow`, which runs with `cx`.
-pub fn default_resolve_touts<C>(
-    cx: &mut C,
-    flow: &dyn Fn(&mut C, &Type, &UseT<Cx>) -> Result<(), FlowJsException>,
+/// Resolves the outputs of `u` to `any`.
+pub fn default_resolve_touts(
     resolve_callee: Option<&(Reason, Vec<Type>)>,
     env: &FlowJsEnv,
     loc: ALoc,
@@ -229,9 +224,7 @@ pub fn default_resolve_touts<C>(
         }
         Ok(())
     };
-    let resolve_lookup_action = |_cx: &mut C,
-                                 action: &LookupAction|
-     -> Result<(), FlowJsException> {
+    let resolve_lookup_action = |action: &LookupAction| -> Result<(), FlowJsException> {
         match action {
             LookupAction::ReadProp(deref!(ReadPropData { tout, .. })) => {
                 tout.add(any.dupe());
@@ -258,16 +251,8 @@ pub fn default_resolve_touts<C>(
             data.tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => match mode.upper() {
-            Some(Cont::Upper(upper)) => flow(cx, &any, upper),
-            Some(Cont::Collect(collector)) => {
-                collector.add(any.dupe());
-                Ok(())
-            }
-            Some(Cont::Lower(..)) | None => Ok(()),
-        },
         UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
-            resolve_lookup_action(cx, lookup_action)
+            resolve_lookup_action(lookup_action)
         }
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());
@@ -302,16 +287,14 @@ pub fn default_resolve_react_tool<C>(
 
 /// Resolves the outputs of the continuation `cont` to `any`, as `default_resolve_touts` does for
 /// a use.
-pub fn default_resolve_cont<C>(
-    cx: &mut C,
-    flow: &dyn Fn(&mut C, &Type, &UseT<Cx>) -> Result<(), FlowJsException>,
+pub fn default_resolve_cont(
     resolve_callee: Option<&(Reason, Vec<Type>)>,
     env: &FlowJsEnv,
     loc: ALoc,
     cont: &Cont<Cx>,
 ) -> Result<(), FlowJsException> {
     match cont {
-        Cont::Upper(use_) => default_resolve_touts(cx, flow, resolve_callee, env, loc, use_),
+        Cont::Upper(use_) => default_resolve_touts(resolve_callee, env, loc, use_),
         Cont::Lower(..) => Ok(()),
         Cont::Collect(collector) => {
             collector.add(any_t::at(AnySource::AnyError(None), loc));

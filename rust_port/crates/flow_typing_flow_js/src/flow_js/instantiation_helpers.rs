@@ -11,8 +11,8 @@ use flow_typing_flow_common::instantiation_utils::type_app_expansion;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion::Bound;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
+use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::SpecializeMode;
-use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisTypeAppKind;
 
 use super::helpers::*;
@@ -261,19 +261,24 @@ pub(super) fn instantiate_this_class<'cx>(
                 None => c.dupe(),
                 Some(ts) => {
                     let collector = type_collector::TypeCollector::create();
-                    let spec_use = UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-                        use_op: unknown_use(),
-                        reason: reason_op.dupe(),
-                        reason2: reason_tapp.dupe(),
-                        mode: SpecializeMode::Expand {
-                            targs: Some(ts),
-                            upper: Box::new(Cont::Collect(collector.dupe())),
+                    dispatch::specialize(
+                        cx,
+                        &env,
+                        Some(trace),
+                        &Specialization {
+                            use_op: unknown_use(),
+                            reason: reason_op.dupe(),
+                            reason2: reason_tapp.dupe(),
+                            mode: SpecializeMode::Expand {
+                                targs: Some(ts),
+                                tout: collector.dupe(),
+                            },
+                            from_value: true,
+                            // The code being checked instantiates the class.
+                            strictness_kind: cx.type_strictness_kind(),
                         },
-                        from_value: true,
-                        // The code being checked instantiates the class.
-                        strictness_kind: cx.type_strictness_kind(),
-                    })));
-                    rec_flow(cx, &env, trace, (c, &spec_use))?;
+                        c,
+                    )?;
                     collector
                         .union_opt(reason_tapp.dupe())
                         .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_tapp))
@@ -286,18 +291,23 @@ pub(super) fn instantiate_this_class<'cx>(
                 None => c.dupe(),
                 Some(ts) => {
                     let collector = type_collector::TypeCollector::create();
-                    let spec_use = UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-                        use_op: unknown_use(),
-                        reason: reason_op.dupe(),
-                        reason2: reason_tapp.dupe(),
-                        mode: SpecializeMode::Expand {
-                            targs: Some(ts),
-                            upper: Box::new(Cont::Collect(collector.dupe())),
+                    dispatch::specialize(
+                        cx,
+                        &env,
+                        Some(trace),
+                        &Specialization {
+                            use_op: unknown_use(),
+                            reason: reason_op.dupe(),
+                            reason2: reason_tapp.dupe(),
+                            mode: SpecializeMode::Expand {
+                                targs: Some(ts),
+                                tout: collector.dupe(),
+                            },
+                            from_value: false,
+                            strictness_kind,
                         },
-                        from_value: false,
-                        strictness_kind,
-                    })));
-                    rec_flow(cx, &env, trace, (c, &spec_use))?;
+                        c,
+                    )?;
                     collector
                         .union_opt(reason_tapp.dupe())
                         .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason_tapp))

@@ -142,6 +142,7 @@ use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SetMode;
 use flow_typing_type::type_::SetPropData;
+use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::SpreadResolve;
 use flow_typing_type::type_::Targ;
 use flow_typing_type::type_::ThisTypeAppKind;
@@ -2557,6 +2558,27 @@ pub fn value_to_type_reference_non_speculating<'cx>(
             let ru = flow_js_utils::primary_reason_of_use_op(&use_op).unwrap_or_else(|| rl.dupe());
             let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
             helpers::add_recursion_limit_error(cx, &env, loc, Some(use_op))
+        }
+        result => result,
+    };
+    flow_js_utils::flow_js_result_to_job_error(result)
+}
+
+/// Specializes `c` as `spec` says outside any flow (see `specialize`), reporting the recursion
+/// limit as a flow from `c` does.
+pub fn specialize_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    spec: &Specialization,
+    c: &Type,
+) -> Result<(), JobError> {
+    let env = FlowJsEnv::entry();
+    let result = match dispatch::specialize(cx, &env, None, spec, c) {
+        Err(FlowJsException::LimitExceeded) => {
+            let rl = type_util::reason_of_t(c).dupe();
+            let ru =
+                flow_js_utils::primary_reason_of_use_op(&spec.use_op).unwrap_or_else(|| rl.dupe());
+            let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+            helpers::add_recursion_limit_error(cx, &env, loc, Some(spec.use_op.dupe()))
         }
         result => result,
     };

@@ -217,7 +217,6 @@ use flow_typing_type::type_::PropertyType;
 use flow_typing_type::type_::ROArrayATData;
 use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::Selector;
-use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TupleElement;
@@ -1345,29 +1344,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 propref(tvars, prop),
                 method_action(tvars, action)
             );
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::SpecializeT(deref!(SpecializeTData { mode, .. })) => {
-            let ret = match mode.upper() {
-                Some(type_::Cont::Upper(ret)) => dump_use_t_(depth - 1, tvars, cx, ret),
-                Some(type_::Cont::Lower(_, ret)) => kid(tvars, ret),
-                Some(type_::Cont::Collect(_)) => "TypeCollector".to_owned(),
-                None => "None".to_owned(),
-            };
-            let extra = match mode {
-                type_::SpecializeMode::Expand {
-                    targs: Some(args), ..
-                } => {
-                    let args_str: Vec<String> = args.iter().map(|t| kid(tvars, t)).collect();
-                    format!("[{}], {}", args_str.join("; "), ret)
-                }
-                type_::SpecializeMode::Validate { targs: Some(args) } => {
-                    let args_str: Vec<String> = args.iter().map(|(t, _)| kid(tvars, t)).collect();
-                    format!("[{}], {}", args_str.join("; "), ret)
-                }
-                type_::SpecializeMode::Expand { targs: None, .. }
-                | type_::SpecializeMode::Validate { targs: None } => ret,
-            };
             p(cx, use_t, true, &extra)
         }
         UseTInner::ObjKitT(use_op, _, resolve, tool, _) => {

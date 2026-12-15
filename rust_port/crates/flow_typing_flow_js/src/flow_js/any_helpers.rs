@@ -40,8 +40,7 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::ConcretizeT(..)
         | UseTInner::LookupT(..)
         | UseTInner::MethodT(..)
-        | UseTInner::ObjKitT(..)
-        | UseTInner::SpecializeT(..) => false,
+        | UseTInner::ObjKitT(..) => false,
     }
 }
 

@@ -81,7 +81,7 @@ use flow_typing_type::type_::ObjectRestData;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::QualifiedMeaning;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::SpecializeTData;
+use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
@@ -2161,19 +2161,28 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleMethodT(reason.loc().dupe(), None)
             }
         },
-        UseTInner::SpecializeT(deref!(SpecializeTData { use_op, .. })) => {
-            if matches!(
-                use_op.deref(),
-                flow_typing_type::type_::VirtualUseOpInner::Op(
-                    flow_typing_type::type_::VirtualRootUseOp::ClassExtendsCheck(..)
-                )
-            ) {
-                UpperKind::IncompatibleSuperT
-            } else {
-                UpperKind::IncompatibleSpecializeT
-            }
-        }
         _ => UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into()),
+    }
+}
+
+/// What a specialization ([Specialization]) that does not apply to a type is reported as: a
+/// specialization for an `extends` clause as one of a super class.
+pub fn incompatible_specialization(spec: &Specialization) -> IncompatibleUpperData<ALoc> {
+    use flow_typing_errors::error_message::UpperKind;
+    use flow_typing_type::type_::VirtualRootUseOp;
+    use flow_typing_type::type_::VirtualUseOpInner;
+
+    let kind = if matches!(
+        spec.use_op.deref(),
+        VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(..))
+    ) {
+        UpperKind::IncompatibleSuperT
+    } else {
+        UpperKind::IncompatibleSpecializeT
+    };
+    IncompatibleUpperData {
+        loc: spec.reason2.loc().dupe(),
+        kind,
     }
 }
 
@@ -2184,7 +2193,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::UseT(_, t) => loc_of_t(t).dupe(),
         UseTInner::MethodT(data) => data.reason.loc().dupe(),
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
-        UseTInner::SpecializeT(data) => data.reason2.loc().dupe(),
         UseTInner::LookupT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),

@@ -2593,198 +2593,40 @@ impl<CX: ContextFamily> std::fmt::Debug for Construct<CX> {
 }
 
 // Data structs for boxed UseTInner variants
-pub enum SpecializeMode<CX: ContextFamily> {
+#[derive(Debug, Clone)]
+pub enum SpecializeMode {
+    /// Expands the application, or the reference without type arguments, into `tout`.
     Expand {
         targs: Option<Rc<[Type]>>,
-        upper: Box<Cont<CX>>,
+        tout: type_collector::TypeCollector,
     },
     Validate {
         targs: Option<Rc<[(Type, ALoc)]>>,
     },
 }
 
-impl<CX: ContextFamily> SpecializeMode<CX> {
+impl SpecializeMode {
     pub fn targs_len(&self) -> Option<usize> {
         match self {
             Self::Expand { targs, .. } => targs.as_ref().map(|ts| ts.len()),
             Self::Validate { targs } => targs.as_ref().map(|ts| ts.len()),
         }
     }
-
-    pub fn upper(&self) -> Option<&Cont<CX>> {
-        match self {
-            Self::Expand { upper, .. } => Some(upper.as_ref()),
-            Self::Validate { .. } => None,
-        }
-    }
 }
 
-impl<CX: ContextFamily> Clone for SpecializeMode<CX> {
-    fn clone(&self) -> Self {
-        match self {
-            Self::Expand { targs, upper } => Self::Expand {
-                targs: targs.dupe(),
-                upper: upper.clone(),
-            },
-            Self::Validate { targs } => Self::Validate {
-                targs: targs.dupe(),
-            },
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for SpecializeMode<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (
-                Self::Expand {
-                    targs: t1,
-                    upper: u1,
-                },
-                Self::Expand {
-                    targs: t2,
-                    upper: u2,
-                },
-            ) => t1 == t2 && u1 == u2,
-            (Self::Validate { targs: t1 }, Self::Validate { targs: t2 }) => t1 == t2,
-            _ => false,
-        }
-    }
-}
-
-impl<CX: ContextFamily> Eq for SpecializeMode<CX> {}
-
-impl<CX: ContextFamily> Hash for SpecializeMode<CX> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        std::mem::discriminant(self).hash(state);
-        match self {
-            Self::Expand { targs, upper } => {
-                targs.hash(state);
-                upper.hash(state);
-            }
-            Self::Validate { targs } => {
-                targs.hash(state);
-            }
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for SpecializeMode<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for SpecializeMode<CX> {
-    fn cmp(&self, other: &Self) -> Ordering {
-        match (self, other) {
-            (
-                Self::Expand {
-                    targs: t1,
-                    upper: u1,
-                },
-                Self::Expand {
-                    targs: t2,
-                    upper: u2,
-                },
-            ) => t1.cmp(t2).then_with(|| u1.cmp(u2)),
-            (Self::Expand { .. }, Self::Validate { .. }) => Ordering::Less,
-            (Self::Validate { .. }, Self::Expand { .. }) => Ordering::Greater,
-            (Self::Validate { targs: t1 }, Self::Validate { targs: t2 }) => t1.cmp(t2),
-        }
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for SpecializeMode<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Expand { targs, upper } => f
-                .debug_struct("Expand")
-                .field("targs", targs)
-                .field("upper", upper)
-                .finish(),
-            Self::Validate { targs } => f.debug_struct("Validate").field("targs", targs).finish(),
-        }
-    }
-}
-
-pub struct SpecializeTData<CX: ContextFamily> {
+/// A specialization of a polymorphic definition with type arguments, or of a class-like value
+/// without them, as a type application or an `extends` clause writes it: see `specialize` in
+/// `flow_js`.
+#[derive(Debug, Clone)]
+pub struct Specialization {
     pub use_op: UseOp,
     pub reason: Reason,
     pub reason2: Reason,
-    pub mode: SpecializeMode<CX>,
+    pub mode: SpecializeMode,
     /// As in `TypeAppT`: the application stays a value instead of being turned into a type.
     pub from_value: bool,
     /// As in `TypeAppT`: the strictness of the code that writes the application.
     pub strictness_kind: TypeStrictnessKind,
-}
-
-impl<CX: ContextFamily> Clone for SpecializeTData<CX> {
-    fn clone(&self) -> Self {
-        Self {
-            use_op: self.use_op.dupe(),
-            reason: self.reason.dupe(),
-            reason2: self.reason2.dupe(),
-            mode: self.mode.clone(),
-            from_value: self.from_value,
-            strictness_kind: self.strictness_kind,
-        }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for SpecializeTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.use_op == other.use_op
-            && self.reason == other.reason
-            && self.reason2 == other.reason2
-            && self.mode == other.mode
-            && self.from_value == other.from_value
-            && self.strictness_kind == other.strictness_kind
-    }
-}
-
-impl<CX: ContextFamily> Eq for SpecializeTData<CX> {}
-
-impl<CX: ContextFamily> Hash for SpecializeTData<CX> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.use_op.hash(state);
-        self.reason.hash(state);
-        self.reason2.hash(state);
-        self.mode.hash(state);
-        self.from_value.hash(state);
-        self.strictness_kind.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for SpecializeTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for SpecializeTData<CX> {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.use_op
-            .cmp(&other.use_op)
-            .then_with(|| self.reason.cmp(&other.reason))
-            .then_with(|| self.reason2.cmp(&other.reason2))
-            .then_with(|| self.mode.cmp(&other.mode))
-            .then_with(|| self.from_value.cmp(&other.from_value))
-            .then_with(|| self.strictness_kind.cmp(&other.strictness_kind))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for SpecializeTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SpecializeTData")
-            .field("use_op", &self.use_op)
-            .field("reason", &self.reason)
-            .field("reason2", &self.reason2)
-            .field("mode", &self.mode)
-            .field("from_value", &self.from_value)
-            .field("strictness_kind", &self.strictness_kind)
-            .finish()
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -3212,9 +3054,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     MethodT(Box<MethodTData<CX>>),
     GetPropT(Box<GetPropTData<CX>>),
 
-    // Operation on polymorphic types
-    SpecializeT(Box<SpecializeTData<CX>>),
-
     // Operation on prototypes
     LookupT(Box<LookupTData>),
 
@@ -3236,7 +3075,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
-            UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
             UseTInner::LookupT(a) => UseTInner::LookupT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
@@ -3252,7 +3090,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
-            (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
             (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
@@ -3275,7 +3112,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::MethodT(a) => a.hash(state),
             UseTInner::GetPropT(a) => a.hash(state),
-            UseTInner::SpecializeT(a) => a.hash(state),
             UseTInner::LookupT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
@@ -3302,7 +3138,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::UseT(..) => 0,
                 UseTInner::MethodT(..) => 4,
                 UseTInner::GetPropT(..) => 9,
-                UseTInner::SpecializeT(..) => 25,
                 UseTInner::LookupT(..) => 29,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
@@ -3318,7 +3153,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             }
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
-            (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
             (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
@@ -3338,7 +3172,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
-            UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
             UseTInner::LookupT(a) => f.debug_tuple("LookupT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
@@ -6701,6 +6534,10 @@ pub enum ConcretizationKind {
     /// polymorphic types and intersections whole. The types are recorded with where they were
     /// reached (`FlowJsEnv::reaching_types`).
     ConcretizeForTypeApps,
+    /// For specializing a polymorphic definition or a class-like value, with the use of the
+    /// specialization: keeps definitions, `any`, placeholders and intersections whole. The types
+    /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForSpecialize(UseOp),
     ConcretizeAll,
 }
 
@@ -13317,6 +13154,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForTypeApps => {
                 "ConcretizeT ConcretizeForTypeApps".to_string()
             }
+            ConcretizationKind::ConcretizeForSpecialize(_) => {
+                "ConcretizeT ConcretizeForSpecialize".to_string()
+            }
             ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
             ConcretizationKind::ConcretizeForOperatorsChecking => {
                 "ConcretizeT ConcretizeForOperatorsChecking".to_string()
@@ -13408,7 +13248,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         },
         UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
-        UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
     }
 }

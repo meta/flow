@@ -71,7 +71,6 @@ use crate::type_::ReactCreateElementCallData;
 use crate::type_::RecordCreateData;
 use crate::type_::RootUseOp;
 use crate::type_::SetPropertyData;
-use crate::type_::SpecializeTData;
 use crate::type_::StandaloneCallThisData;
 use crate::type_::SwitchRefinementCheckData;
 use crate::type_::ThisInstanceTData;
@@ -438,20 +437,15 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::SpecializeT(data) => {
-            let r1 = data.reason.dupe();
-            let r2 = data.reason2.dupe();
-            let mode = data.mode.clone();
-            let from_value = data.from_value;
-            let strictness_kind = data.strictness_kind;
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-                    use_op: op,
-                    reason: r1.dupe(),
-                    reason2: r2.dupe(),
-                    mode: mode.clone(),
-                    from_value,
-                    strictness_kind,
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForSpecialize(use_op) = &data.kind =>
+        {
+            call_util(use_op, &|use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: data.reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForSpecialize(use_op),
+                    seen: data.seen.clone(),
+                    collector: data.collector.dupe(),
                 })))
             })
         }

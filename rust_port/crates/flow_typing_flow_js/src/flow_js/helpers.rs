@@ -77,8 +77,8 @@ use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::RecordCreateData;
 use flow_typing_type::type_::SetPropertyData;
+use flow_typing_type::type_::Specialization;
 use flow_typing_type::type_::SpecializeMode;
-use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SwitchRefinementCheckData;
 use flow_typing_type::type_::TypeApplicationTarget;
 use flow_typing_type::type_::TypeArgCompatibilityData;
@@ -525,12 +525,12 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                     | ConcretizationKind::ConcretizeForValueToTypeReference
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForReposLower
-                    | ConcretizationKind::ConcretizeForReposUse,
+                    | ConcretizationKind::ConcretizeForReposUse
+                    | ConcretizationKind::ConcretizeForSpecialize(_),
                 ..
             }),
         ) => false,
         UseTInner::ObjKitT(..) => false,
-        UseTInner::SpecializeT(..) => false,
         _ => true,
     }
 }
@@ -1638,8 +1638,7 @@ pub(super) fn handle_placeholder<'cx>(
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
-        UseTInner::SpecializeT(..)
-            | UseTInner::MethodT(..)
+        UseTInner::MethodT(..)
             | UseTInner::LookupT(..)
             | UseTInner::GetPropT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
@@ -1647,7 +1646,8 @@ pub(super) fn handle_placeholder<'cx>(
         // the react kit itself.
             | UseTInner::ConcretizeT(deref!(ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForOperatorsChecking
+                    ConcretizationKind::ConcretizeForSpecialize(_)
+                    | ConcretizationKind::ConcretizeForOperatorsChecking
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForConstructor(_)
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
@@ -2514,24 +2514,22 @@ pub(super) fn mk_typeapp_instance_annot<'cx>(
 ) -> Result<Type, FlowJsException> {
     let use_desc = use_desc.unwrap_or(false);
     let collector = type_collector::TypeCollector::create();
-    flow_opt(
+    dispatch::specialize(
         cx,
         env,
         trace.clone(),
-        (
-            c,
-            &UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-                use_op,
-                reason: reason_op.dupe(),
-                reason2: reason_tapp.dupe(),
-                mode: SpecializeMode::Expand {
-                    targs: Some(ts),
-                    upper: Box::new(Cont::Collect(collector.dupe())),
-                },
-                from_value,
-                strictness_kind,
-            }))),
-        ),
+        &Specialization {
+            use_op,
+            reason: reason_op.dupe(),
+            reason2: reason_tapp.dupe(),
+            mode: SpecializeMode::Expand {
+                targs: Some(ts),
+                tout: collector.dupe(),
+            },
+            from_value,
+            strictness_kind,
+        },
+        c,
     )?;
     let t = collector
         .union_opt(reason_tapp.dupe())
@@ -2568,24 +2566,22 @@ pub(super) fn mk_typeapp_instance<'cx>(
     strictness_kind: TypeStrictnessKind,
 ) -> Result<Type, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    flow_opt(
+    dispatch::specialize(
         cx,
         env,
         trace.clone(),
-        (
-            c,
-            &UseT::new(UseTInner::SpecializeT(Box::new(SpecializeTData {
-                use_op,
-                reason: reason_op.dupe(),
-                reason2: reason_tapp.dupe(),
-                mode: SpecializeMode::Expand {
-                    targs: Some(ts),
-                    upper: Box::new(Cont::Collect(collector.dupe())),
-                },
-                from_value,
-                strictness_kind,
-            }))),
-        ),
+        &Specialization {
+            use_op,
+            reason: reason_op.dupe(),
+            reason2: reason_tapp.dupe(),
+            mode: SpecializeMode::Expand {
+                targs: Some(ts),
+                tout: collector.dupe(),
+            },
+            from_value,
+            strictness_kind,
+        },
+        c,
     )?;
     let t = collector
         .union_opt(reason_tapp.dupe())
@@ -3396,10 +3392,8 @@ pub(super) fn exit_renders<'cx>(
                     env,
                     None,
                     None,
-                    Some(Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                    Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
                         default_resolve::default_resolve_touts(
-                            cx,
-                            &|cx: &mut Context<'cx>, t: &Type, u: &UseT<Cx>| flow(cx, env, (t, u)),
                             Some(&callee),
                             env,
                             r.loc().dupe(),
