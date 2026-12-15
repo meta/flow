@@ -16300,11 +16300,16 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
             let name = id.name.dupe();
             let scope = scope::push_declare_namespace(scopes, scope, name.dupe());
             for s in decl.body.1.body.iter().filter(|stmt| {
-                ast_utils::acceptable_statement_in_declaration_context(
-                    ast_utils::DeclarationContext::DeclareNamespace,
-                    stmt,
-                )
-                .is_ok()
+                (opts.is_ts_file
+                    && matches!(
+                        (**stmt).deref(),
+                        ast::statement::StatementInner::ExportNamedDeclaration { .. }
+                    ))
+                    || ast_utils::acceptable_statement_in_declaration_context(
+                        ast_utils::DeclarationContext::DeclareNamespace,
+                        stmt,
+                    )
+                    .is_ok()
             }) {
                 visit_statement(opts, scope, scopes, tbls, s);
             }
@@ -16766,11 +16771,16 @@ fn declare_export_decl<'arena: 'ast, 'ast>(
                         .iter()
                         .all(ast_utils::is_type_only_declaration_statement);
                     let stmts = ns.body.1.body.iter().filter(|stmt| {
-                        ast_utils::acceptable_statement_in_declaration_context(
-                            ast_utils::DeclarationContext::DeclareNamespace,
-                            stmt,
-                        )
-                        .is_ok()
+                        (opts.is_ts_file
+                            && matches!(
+                                (**stmt).deref(),
+                                ast::statement::StatementInner::ExportNamedDeclaration { .. }
+                            ))
+                            || ast_utils::acceptable_statement_in_declaration_context(
+                                ast_utils::DeclarationContext::DeclareNamespace,
+                                stmt,
+                            )
+                            .is_ok()
                     });
                     let ns_scope = scope::push_declare_namespace(scopes, scope, name.dupe());
                     for s in stmts {

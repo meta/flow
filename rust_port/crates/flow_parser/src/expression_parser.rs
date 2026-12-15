@@ -310,10 +310,13 @@ fn assignment_cover_in_context(env: &mut ParserEnv) -> Result<PatternCover, Roll
             assignment_but_not_arrow_function_cover(env)
         }
     } else if matches!(peek::token(env), TokenKind::TLparen | TokenKind::TLessThan) {
-        // Ok, we don't know if this is going to be an arrow function or a
-        // regular assignment expression. Let's first try to parse it as an
-        // assignment expression. If that fails we'll try an arrow function.
-        try_assignment_or_arrow_function(env, false)
+        // In non-JSX TypeScript files, `<` can begin either a generic arrow function
+        // (`<T>(x: T) => ...`) or an angle-bracket type assertion (`<T>expr`). Try the
+        // arrow function first so `<T>(x) => ...` does not get parsed as `<T>(x)` followed
+        // by an unexpected `=>`.
+        let try_arrow_first =
+            peek::token(env) == &TokenKind::TLessThan && env.is_tsrs_ts() && !env.is_tsx();
+        try_assignment_or_arrow_function(env, try_arrow_first)
     } else if is_identifier {
         let is_async = peek::token(env) == &TokenKind::TAsync;
         let arrow_function_possible = if is_async {
@@ -942,6 +945,69 @@ fn unary_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
             };
 
             match update_op {
+                None if peek::token(env) == &TokenKind::TLessThan
+                    && env.is_tsrs_ts()
+                    && !env.is_tsx() =>
+                {
+                    // TypeScript angle-bracket type assertion `<T>expr` / `<const>expr` in non-JSX `.ts` files.
+                    // Fall back to `postfix_cover` (e.g. JSX `<C<number> />` when JSX is enabled in `.ts` tests).
+                    let assertion_result = try_parse::to_parse(env, |env| {
+                        env.with_error_callback(
+                            |_| Err(Rollback),
+                            |env| {
+                                let (loc, mut expr) =
+                                    with_loc(Some(start_loc.dupe()), env, |env| {
+                                        expect::token(env, TokenKind::TLessThan)?;
+                                        let is_const =
+                                            matches!(peek::token(env), TokenKind::TConst)
+                                                && peek::token_after_current_is_greater_than(env);
+                                        if is_const {
+                                            eat::token(env)?;
+                                            expect::token(env, TokenKind::TGreaterThan)?;
+                                            let argument = unary(env)?;
+                                            Ok(ExpressionInner::AsConstExpression {
+                                                loc: LOC_NONE,
+                                                inner: Arc::new(expression::AsConstExpression {
+                                                    expression: argument,
+                                                    comments: mk_comments_opt(
+                                                        Some(leading.clone().into()),
+                                                        None,
+                                                    ),
+                                                }),
+                                            })
+                                        } else {
+                                            let annot_loc_start = peek::loc(env).dupe();
+                                            let annotation = type_parser::parse_type(env)?;
+                                            let annot_loc =
+                                                Loc::between(&annot_loc_start, annotation.loc());
+                                            expect::token(env, TokenKind::TGreaterThan)?;
+                                            let argument = unary(env)?;
+                                            Ok(ExpressionInner::AsExpression {
+                                                loc: LOC_NONE,
+                                                inner: Arc::new(expression::AsExpression {
+                                                    expression: argument,
+                                                    annot: types::Annotation {
+                                                        loc: annot_loc,
+                                                        annotation,
+                                                    },
+                                                    comments: mk_comments_opt(
+                                                        Some(leading.clone().into()),
+                                                        None,
+                                                    ),
+                                                }),
+                                            })
+                                        }
+                                    })?;
+                                *expr.loc_mut() = loc;
+                                Ok(PatternCover::CoverExpr(expression::Expression::new(expr)))
+                            },
+                        )
+                    });
+                    match assertion_result {
+                        try_parse::ParseResult::ParsedSuccessfully(cover) => Ok(cover),
+                        try_parse::ParseResult::FailedToParse => postfix_cover(env),
+                    }
+                }
                 None => postfix_cover(env),
                 Some(operator) => {
                     eat::token(env)?;

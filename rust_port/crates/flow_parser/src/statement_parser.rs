@@ -487,6 +487,47 @@ fn for_loop(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>, Rollb
                     errs,
                 ))
             }
+            TokenKind::TIdentifier { raw, .. }
+                if raw == "using"
+                    && env.is_tsrs_ts()
+                    && peek::token_after_current_is_identifier_on_same_line(env) =>
+            {
+                let (loc, (declarations, leading, errs)) = with_loc(None, env, |env| {
+                    let leading = peek::comments(env);
+                    eat::token(env)?;
+                    declaration_parser::parse_const_after_const(env, leading, false)
+                })?;
+                Ok((
+                    Some(ForLhs::ForDeclaration((
+                        loc,
+                        statement::VariableDeclaration {
+                            kind: VariableKind::Const,
+                            declarations: declarations.into(),
+                            comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
+                        },
+                    ))),
+                    errs,
+                ))
+            }
+            TokenKind::TAwait if env.is_tsrs_ts() && peek::is_await_using_declaration(env) => {
+                let (loc, (declarations, leading, errs)) = with_loc(None, env, |env| {
+                    let leading = peek::comments(env);
+                    eat::token(env)?;
+                    expect::identifier(env, "using")?;
+                    declaration_parser::parse_const_after_const(env, leading, false)
+                })?;
+                Ok((
+                    Some(ForLhs::ForDeclaration((
+                        loc,
+                        statement::VariableDeclaration {
+                            kind: VariableKind::Const,
+                            declarations: declarations.into(),
+                            comments: ast_utils::mk_comments_opt(Some(leading.into()), None),
+                        },
+                    ))),
+                    errs,
+                ))
+            }
             TokenKind::TVar => {
                 let (loc, (declarations, leading, errs)) =
                     with_loc(None, env, |env| declaration_parser::parse_var(env, false))?;
@@ -2155,10 +2196,17 @@ fn declare_var_statement(
 fn declare_module_or_namespace_body(
     env: &mut ParserEnv,
 ) -> Result<(Loc, statement::Block<Loc, Loc>), Rollback> {
+    declare_module_or_namespace_body_with_ambient(env, true)
+}
+
+fn declare_module_or_namespace_body_with_ambient(
+    env: &mut ParserEnv,
+    ambient: bool,
+) -> Result<(Loc, statement::Block<Loc, Loc>), Rollback> {
     with_loc(None, env, |env| {
         let leading = peek::comments(env);
         expect::token(env, TokenKind::TLcurly)?;
-        env.with_ambient_context(true, |env| {
+        env.with_ambient_context(ambient, |env| {
             let body = parse_module_body(env, |token: &TokenKind| token == &TokenKind::TRcurly)?;
             let internal = if body.is_empty() {
                 peek::comments(env)
@@ -2251,6 +2299,7 @@ fn declare_module(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>,
             env.error_unexpected(Some("a module name".to_owned()))?;
         }
         let is_d_ts = env.is_d_ts();
+        let is_tsrs_ts = env.is_tsrs_ts();
         match peek::token(env) {
             TokenKind::TString { .. } => {
                 let (loc, module) = with_loc(Some(start_loc), env, |env| {
@@ -2261,21 +2310,17 @@ fn declare_module(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>,
                     inner: Arc::new(module),
                 }))
             }
-            _ if is_d_ts => {
-                // identifier-named: `declare module Foo {}` → treat as namespace synonym in .d.ts
+            _ if is_d_ts || is_tsrs_ts => {
+                // identifier-named: `declare module Foo {}` / `declare module A.B {}` -> namespace synonym in TS
                 let (loc, namespace) = with_loc(Some(start_loc), env, |env| {
-                    let mut id = main_parser::parse_identifier(env, None)?;
-                    comment_attachment::id_remove_trailing(env, &mut id);
-                    let id = statement::declare_namespace::Id::Local(id);
-                    let body = declare_module_or_namespace_body(env)?;
-                    let comments = ast_utils::mk_comments_opt(Some(leading.into()), None);
-                    Ok(statement::DeclareNamespace {
-                        id,
-                        body,
-                        comments,
-                        implicit_declare: false,
-                        keyword: statement::declare_namespace::Keyword::Module,
-                    })
+                    parse_dotted_namespace_helper(
+                        env,
+                        leading,
+                        false,
+                        false,
+                        statement::declare_namespace::Keyword::Module,
+                        true,
+                    )
                 })?;
                 Ok(statement::Statement::new(
                     StatementInner::DeclareNamespace {
@@ -2297,6 +2342,66 @@ fn declare_module(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>,
     }
 }
 
+fn parse_dotted_namespace_helper(
+    env: &mut ParserEnv,
+    leading: Vec<Comment<Loc>>,
+    global: bool,
+    implicit_declare: bool,
+    keyword: statement::declare_namespace::Keyword,
+    ambient_body: bool,
+) -> Result<statement::DeclareNamespace<Loc, Loc>, Rollback> {
+    let mut first_id = main_parser::parse_identifier(env, None)?;
+    comment_attachment::id_remove_trailing(env, &mut first_id);
+    if global {
+        let id = statement::declare_namespace::Id::Global(first_id);
+        let body = declare_module_or_namespace_body_with_ambient(env, ambient_body)?;
+        let comments = ast_utils::mk_comments_opt(Some(leading.into()), None);
+        return Ok(statement::DeclareNamespace {
+            id,
+            body,
+            implicit_declare,
+            comments,
+            keyword,
+        });
+    }
+    let mut extra_ids = Vec::new();
+    while env.is_tsrs_ts() && eat::maybe(env, TokenKind::TPeriod)? {
+        let mut next_id = main_parser::parse_identifier(env, None)?;
+        comment_attachment::id_remove_trailing(env, &mut next_id);
+        extra_ids.push(next_id);
+    }
+    let mut body = declare_module_or_namespace_body_with_ambient(env, ambient_body)?;
+    for inner_id in extra_ids.into_iter().rev() {
+        let inner_loc = Loc::between(&inner_id.loc, &body.0);
+        let inner_ns = statement::DeclareNamespace {
+            id: statement::declare_namespace::Id::Local(inner_id),
+            body,
+            implicit_declare: true,
+            comments: None,
+            keyword,
+        };
+        let inner_stmt = statement::Statement::new(StatementInner::DeclareNamespace {
+            loc: inner_loc.dupe(),
+            inner: Arc::new(inner_ns),
+        });
+        body = (
+            inner_loc,
+            statement::Block {
+                body: vec![inner_stmt].into(),
+                comments: None,
+            },
+        );
+    }
+    let comments = ast_utils::mk_comments_opt(Some(leading.into()), None);
+    Ok(statement::DeclareNamespace {
+        id: statement::declare_namespace::Id::Local(first_id),
+        body,
+        implicit_declare,
+        comments,
+        keyword,
+    })
+}
+
 fn declare_namespace(
     env: &mut ParserEnv,
     global: bool,
@@ -2305,34 +2410,11 @@ fn declare_namespace(
     if implicit_declare && !env.should_parse_types() {
         env.error(ParseError::UnexpectedTypeDeclaration)?;
     }
-    fn declare_namespace_helper(
-        env: &mut ParserEnv,
-        leading: Vec<Comment<Loc>>,
-        global: bool,
-        implicit_declare: bool,
-        keyword: statement::declare_namespace::Keyword,
-    ) -> Result<statement::DeclareNamespace<Loc, Loc>, Rollback> {
-        let mut id = main_parser::parse_identifier(env, None)?;
-        comment_attachment::id_remove_trailing(env, &mut id);
-        let id = if global {
-            statement::declare_namespace::Id::Global(id)
-        } else {
-            statement::declare_namespace::Id::Local(id)
-        };
-        let body = declare_module_or_namespace_body(env)?;
-        let comments = ast_utils::mk_comments_opt(Some(leading.into()), None);
-        Ok(statement::DeclareNamespace {
-            id,
-            body,
-            implicit_declare,
-            comments,
-            keyword,
-        })
-    }
-
+    let ambient_body = !implicit_declare || env.in_ambient_context();
     let start_loc = peek::loc(env).dupe();
     let leading = peek::comments(env);
     let is_d_ts = env.is_d_ts();
+    let is_tsrs_ts = env.is_tsrs_ts();
     if !implicit_declare {
         expect::token(env, TokenKind::TDeclare)?;
         let leading = {
@@ -2345,7 +2427,9 @@ fn declare_namespace(
                 env.error_unexpected(Some("an identifier".to_owned()))?;
             }
             let keyword = match peek::token(env) {
-                TokenKind::TIdentifier { raw, .. } if raw == "module" && is_d_ts => {
+                TokenKind::TIdentifier { raw, .. }
+                    if raw == "module" && (is_d_ts || is_tsrs_ts) =>
+                {
                     expect::identifier(env, "module")?;
                     statement::declare_namespace::Keyword::Module
                 }
@@ -2355,7 +2439,14 @@ fn declare_namespace(
                 }
             };
             let (loc, namespace) = with_loc(Some(start_loc), env, |env| {
-                declare_namespace_helper(env, leading, global, implicit_declare, keyword)
+                parse_dotted_namespace_helper(
+                    env,
+                    leading,
+                    global,
+                    implicit_declare,
+                    keyword,
+                    ambient_body,
+                )
             })?;
             Ok(statement::Statement::new(
                 StatementInner::DeclareNamespace {
@@ -2365,12 +2456,13 @@ fn declare_namespace(
             ))
         } else {
             let (loc, namespace) = with_loc(Some(start_loc), env, |env| {
-                declare_namespace_helper(
+                parse_dotted_namespace_helper(
                     env,
                     leading,
                     global,
                     implicit_declare,
                     statement::declare_namespace::Keyword::Namespace,
+                    ambient_body,
                 )
             })?;
             Ok(statement::Statement::new(
@@ -2384,7 +2476,9 @@ fn declare_namespace(
         // implicit declare: namespace/module keyword already peeked, just consume it
         if !global {
             let keyword = match peek::token(env) {
-                TokenKind::TIdentifier { raw, .. } if raw == "module" && is_d_ts => {
+                TokenKind::TIdentifier { raw, .. }
+                    if raw == "module" && (is_d_ts || is_tsrs_ts) =>
+                {
                     expect::identifier(env, "module")?;
                     statement::declare_namespace::Keyword::Module
                 }
@@ -2399,7 +2493,14 @@ fn declare_namespace(
                 l
             };
             let (loc, namespace) = with_loc(Some(start_loc), env, |env| {
-                declare_namespace_helper(env, leading, false, implicit_declare, keyword)
+                parse_dotted_namespace_helper(
+                    env,
+                    leading,
+                    false,
+                    implicit_declare,
+                    keyword,
+                    ambient_body,
+                )
             })?;
             Ok(statement::Statement::new(
                 StatementInner::DeclareNamespace {
@@ -2414,12 +2515,13 @@ fn declare_namespace(
                 l
             };
             let (loc, namespace) = with_loc(Some(start_loc), env, |env| {
-                declare_namespace_helper(
+                parse_dotted_namespace_helper(
                     env,
                     leading,
                     global,
                     implicit_declare,
                     statement::declare_namespace::Keyword::Namespace,
+                    ambient_body,
                 )
             })?;
             Ok(statement::Statement::new(
@@ -2918,10 +3020,16 @@ fn export_declaration(
         let parse_enum = env.parse_options().enums;
         let in_ambient_context = env.in_ambient_context();
         let is_d_ts = env.is_d_ts();
+        let is_tsrs_ts = env.is_tsrs_ts();
         let is_import_equals = peek::token(env) == &TokenKind::TImport
             && peek::current_token_is_followed_by_identifier(env);
         let is_export_as_namespace = matches!(peek::token(env), TokenKind::TIdentifier { raw, .. } if raw == "as")
             && peek::identifier_token_is_followed_by_namespace(env);
+        let is_export_namespace_or_module = matches!(
+            peek::token(env),
+            TokenKind::TIdentifier { raw, .. } if raw == "namespace" || raw == "module"
+        ) && (in_ambient_context
+            || (is_tsrs_ts && peek::token_after_current_is_identifier_on_same_line(env)));
         match peek::token(env) {
             // export = expr;
             TokenKind::TAssign => with_loc(Some(start_loc), env, |env| {
@@ -3372,9 +3480,10 @@ fn export_declaration(
                 Ok(statement::Statement::new(inner))
             }
             TokenKind::TIdentifier { raw, .. }
-                if (raw == "namespace" || (raw == "module" && is_d_ts)) && in_ambient_context =>
+                if is_export_namespace_or_module
+                    && (raw == "namespace" || is_d_ts || is_tsrs_ts) =>
             {
-                // export namespace/module X { ... } in ambient context - implicit declare
+                // export namespace/module X { ... } (in ambient context or TS files)
                 let (loc, mut s) = with_loc(Some(start_loc), env, |env| {
                     if !env.should_parse_types() {
                         env.error(ParseError::UnexpectedTypeExport)?;
@@ -3390,18 +3499,14 @@ fn export_declaration(
                                 statement::declare_namespace::Keyword::Namespace
                             }
                         };
-                        let mut id = main_parser::parse_identifier(env, None)?;
-                        comment_attachment::id_remove_trailing(env, &mut id);
-                        let id = statement::declare_namespace::Id::Local(id);
-                        let body = declare_module_or_namespace_body(env)?;
-                        let comments = ast_utils::mk_comments_opt::<Loc>(None, None);
-                        Ok(statement::DeclareNamespace {
-                            id,
-                            body,
-                            comments,
-                            implicit_declare: true,
+                        parse_dotted_namespace_helper(
+                            env,
+                            Vec::new(),
+                            false,
+                            true,
                             keyword,
-                        })
+                            in_ambient_context,
+                        )
                     })?;
                     let comments = ast_utils::mk_comments_opt(Some(leading.into()), None);
                     Ok(StatementInner::DeclareExportDeclaration {
@@ -5265,18 +5370,40 @@ fn parse_statement_list_item(
             declaration_parser::parse_enum_declaration(env, None, None, false)
         }
         TokenKind::TIdentifier { raw, .. }
+            if raw == "using"
+                && env.is_tsrs_ts()
+                && peek::token_after_current_is_identifier_on_same_line(env) =>
+        {
+            let start_loc = peek::loc(env).dupe();
+            let leading = peek::comments(env);
+            eat::token(env)?;
+            let stmt = const_statement_after_const(env, start_loc, leading)?;
+            Ok(ambient_variable_statement(env, stmt))
+        }
+        TokenKind::TAwait if env.is_tsrs_ts() && peek::is_await_using_declaration(env) => {
+            let start_loc = peek::loc(env).dupe();
+            let leading = peek::comments(env);
+            eat::token(env)?;
+            expect::identifier(env, "using")?;
+            let stmt = const_statement_after_const(env, start_loc, leading)?;
+            Ok(ambient_variable_statement(env, stmt))
+        }
+        TokenKind::TIdentifier { raw, .. }
             if raw == "namespace"
-                && in_ambient_context
-                && !peek::has_line_terminator_after_current(env) =>
+                && ((in_ambient_context && !peek::has_line_terminator_after_current(env))
+                    || (env.is_tsrs_ts()
+                        && peek::token_after_current_is_identifier_on_same_line(env))) =>
         {
             declare_namespace(env, false, true)
         }
         TokenKind::TIdentifier { raw, .. }
             if raw == "module"
-                && in_ambient_context
-                && is_d_ts
-                && !peek::has_line_terminator_after_current(env)
-                && peek::token_after_current_is_identifier_token(env) =>
+                && ((in_ambient_context
+                    && is_d_ts
+                    && !peek::has_line_terminator_after_current(env)
+                    && peek::token_after_current_is_identifier_token(env))
+                    || (env.is_tsrs_ts()
+                        && peek::token_after_current_is_identifier_on_same_line(env))) =>
         {
             declare_namespace(env, false, true)
         }

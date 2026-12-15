@@ -803,6 +803,16 @@ impl<'a> ParserEnv<'a> {
         self.parse_options.tsrs_checker && self.is_ts()
     }
 
+    pub(crate) fn is_tsx(&self) -> bool {
+        self.source().is_some_and(|file_key| {
+            file_key
+                .as_str()
+                .rsplit('.')
+                .next()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("tsx"))
+        })
+    }
+
     pub(crate) fn source(&self) -> Option<FileKey> {
         self.lookahead.source()
     }
@@ -1985,6 +1995,72 @@ pub(crate) mod peek {
         lexer_lookahead1_matches(env, |token| matches!(token, TokenKind::TIdentifier { .. }))
     }
 
+    pub(crate) fn token_after_current_is_identifier_on_same_line(env: &mut ParserEnv) -> bool {
+        let Ok((Some(offset), false)) = offset_after_current_trivia(env) else {
+            return false;
+        };
+        if !token_after_current_is_identifier_token(env) {
+            return false;
+        }
+        let rest = &env.lookahead.source_text()[offset..];
+        let word_len = rest
+            .find(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
+            .unwrap_or(rest.len());
+        let word = &rest[..word_len];
+        !matches!(word, "as" | "satisfies" | "of" | "in" | "instanceof")
+    }
+
+    /// True when current token is `await` followed on the same line by `using` followed on the
+    /// same line by a binding identifier (for TS/ES `await using x = ...` declarations).
+    pub(crate) fn is_await_using_declaration(env: &mut ParserEnv) -> bool {
+        if peek::token(env) != &TokenKind::TAwait {
+            return false;
+        }
+        let Ok((Some(offset), false)) = offset_after_current_trivia(env) else {
+            return false;
+        };
+        let rest = &env.lookahead.source_text()[offset..];
+        let Some(after_using) = rest.strip_prefix("using") else {
+            return false;
+        };
+        if after_using.is_empty()
+            || after_using
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '$')
+        {
+            return false;
+        }
+        // Skip horizontal whitespace and single-line block comments (no line terminator allowed).
+        let mut s = after_using;
+        loop {
+            s = s.trim_start_matches([' ', '\t']);
+            if let Some(after_open) = s.strip_prefix("/*") {
+                if let Some(end_idx) = after_open.find("*/") {
+                    let body = &after_open[..end_idx];
+                    if body.contains('\n') || body.contains('\r') {
+                        return false;
+                    }
+                    s = &after_open[end_idx + 2..];
+                    continue;
+                }
+                return false;
+            }
+            break;
+        }
+        let Some(first_ch) = s.chars().next() else {
+            return false;
+        };
+        if !(first_ch.is_alphabetic() || first_ch == '_' || first_ch == '$') {
+            return false;
+        }
+        let word_len = s
+            .find(|c: char| !c.is_alphanumeric() && c != '_' && c != '$')
+            .unwrap_or(s.len());
+        let word = &s[..word_len];
+        !matches!(word, "as" | "satisfies" | "of" | "in" | "instanceof")
+    }
+
     pub(crate) fn token_after_current_is_string(env: &mut ParserEnv) -> bool {
         lexer_lookahead1_matches(env, |token| matches!(token, TokenKind::TString(..)))
     }
@@ -2002,6 +2078,10 @@ pub(crate) mod peek {
 
     pub(crate) fn token_after_current_is_less_than(env: &mut ParserEnv) -> bool {
         lexer_lookahead1_matches(env, |token| token == &TokenKind::TLessThan)
+    }
+
+    pub(crate) fn token_after_current_is_greater_than(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, |token| token == &TokenKind::TGreaterThan)
     }
 
     pub(crate) fn token_after_current_is_jsdoc_wildcard_delimiter(env: &mut ParserEnv) -> bool {
