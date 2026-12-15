@@ -8702,14 +8702,18 @@ pub mod union_rep {
     #[derive(Debug, Clone)]
     pub enum FinallyOptimizedRep {
         /// [None] in the position of tag means that the values used to create this
-        /// enum union were not of the same tag.
-        EnumUnion(UnionEnumSet, Option<UnionEnumTag>),
-        PartiallyOptimizedUnionEnum(UnionEnumSet),
+        /// enum union were not of the same tag. The `bool` records whether every
+        /// raw member of the `UnionRep` is already a direct base enum member.
+        EnumUnion(UnionEnumSet, Option<UnionEnumTag>, bool),
+        /// The `bool` records whether any flattened member is a bounded type
+        /// (`GenericT` / `ThisTypeAppT`) that predicate refinement must unwrap.
+        PartiallyOptimizedUnionEnum(UnionEnumSet, bool),
         AlmostDisjointUnionWithPossiblyNonUniqueKeys(
             Box<BTreeMap<Name, BTreeMap<UnionEnum, Vec1<Type>>>>,
         ),
         PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(
             Box<BTreeMap<Name, BTreeMap<UnionEnum, Vec1<Type>>>>,
+            bool,
         ),
         Empty,
         Singleton(Type),
@@ -8908,6 +8912,7 @@ pub mod union_rep {
                     FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(prop_map)
                     | FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(
                         prop_map,
+                        _,
                     ),
                 ) => Some(prop_map.keys().cloned().collect()),
                 _ => None,
@@ -8918,6 +8923,32 @@ pub mod union_rep {
             self.0.specialization.borrow().is_some()
         }
 
+        pub fn can_keep_in_predicate(&self) -> bool {
+            match self.0.specialization.borrow().as_ref() {
+                Some(
+                    FinallyOptimizedRep::EnumUnion(..)
+                    | FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(_)
+                    | FinallyOptimizedRep::Empty,
+                ) => true,
+                Some(
+                    FinallyOptimizedRep::PartiallyOptimizedUnionEnum(_, has_bounded)
+                    | FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(
+                        _,
+                        has_bounded,
+                    ),
+                ) => !has_bounded,
+                Some(FinallyOptimizedRep::Singleton(t)) => !is_bounded_for_predicate(t),
+                None => false,
+            }
+        }
+
+        pub fn is_direct_enum_with_tag(&self) -> bool {
+            matches!(
+                self.0.specialization.borrow().as_ref(),
+                Some(FinallyOptimizedRep::EnumUnion(enums, Some(_), true)) if enums.len() > 1
+            )
+        }
+
         pub fn optimize_enum_only<C, F>(&self, cx: &mut C, flatten: F)
         where
             F: FnOnce(&mut C, &mut dyn Iterator<Item = &Type>) -> Vec<Type>,
@@ -8925,8 +8956,10 @@ pub mod union_rep {
             let mut members = self.members_iter();
             let ts = flatten(cx, &mut members);
             if has_unflattened_types(&ts).is_none() {
-                if let Ok(opt @ FinallyOptimizedRep::EnumUnion(_, _)) = enum_optimize(&ts) {
-                    *self.0.specialization.borrow_mut() = Some(opt);
+                if let Ok(FinallyOptimizedRep::EnumUnion(enums, tag, _)) = enum_optimize(&ts) {
+                    let direct = self.members_iter().all(is_base);
+                    *self.0.specialization.borrow_mut() =
+                        Some(FinallyOptimizedRep::EnumUnion(enums, tag, direct));
                 }
             }
         }
@@ -8959,6 +8992,10 @@ pub mod union_rep {
                             &find_props,
                             &ts,
                         ),
+                        Ok(FinallyOptimizedRep::EnumUnion(enums, tag, _)) => {
+                            let direct = self.members_iter().all(is_base);
+                            Ok(FinallyOptimizedRep::EnumUnion(enums, tag, direct))
+                        }
                         _ => opt,
                     }
                 }
@@ -8994,14 +9031,14 @@ pub mod union_rep {
 
         pub fn check_enum(&self) -> Option<UnionEnumSet> {
             match self.0.specialization.borrow().as_ref() {
-                Some(FinallyOptimizedRep::EnumUnion(enums, _)) => Some(enums.clone()),
+                Some(FinallyOptimizedRep::EnumUnion(enums, _, _)) => Some(enums.clone()),
                 _ => None,
             }
         }
 
         pub fn check_enum_with_tag(&self) -> Option<(UnionEnumSet, Option<UnionEnumTag>)> {
             match self.0.specialization.borrow().as_ref() {
-                Some(FinallyOptimizedRep::EnumUnion(enums, tag)) => Some((enums.clone(), *tag)),
+                Some(FinallyOptimizedRep::EnumUnion(enums, tag, _)) => Some((enums.clone(), *tag)),
                 _ => None,
             }
         }
@@ -9055,10 +9092,8 @@ pub mod union_rep {
                 || !Rc::ptr_eq(&self.0.ts, &ts_prime);
             Ok(if changed {
                 let specialization = match self.0.specialization.borrow().as_ref() {
-                    Some(FinallyOptimizedRep::EnumUnion(enums, tag))
-                        if self.members_iter().all(is_base) =>
-                    {
-                        Some(FinallyOptimizedRep::EnumUnion(enums.clone(), *tag))
+                    Some(FinallyOptimizedRep::EnumUnion(enums, tag, true)) => {
+                        Some(FinallyOptimizedRep::EnumUnion(enums.clone(), *tag, true))
                     }
                     _ => None,
                 };
@@ -9180,7 +9215,7 @@ pub mod union_rep {
                 .chain(std::iter::once(&t1))
                 .chain(ts.iter()),
         )
-        .map(|(tset, tag)| FinallyOptimizedRep::EnumUnion(tset, tag));
+        .map(|(tset, tag)| FinallyOptimizedRep::EnumUnion(tset, tag, true));
 
         UnionRep(Rc::new(UnionRepInner {
             t0,
@@ -9225,15 +9260,23 @@ pub mod union_rep {
         None
     }
 
+    fn is_bounded_for_predicate(t: &Type) -> bool {
+        matches!(
+            t.deref(),
+            TypeInner::GenericT(..) | TypeInner::ThisTypeAppT(..)
+        )
+    }
+
     fn enum_optimize(ts: &[Type]) -> Result<FinallyOptimizedRep, OptimizedError<ALoc>> {
-        fn split_enum(ts: &[Type]) -> (UnionEnumSet, Option<UnionEnumTag>, bool) {
+        fn split_enum(ts: &[Type]) -> (UnionEnumSet, Option<UnionEnumTag>, bool, bool) {
             if ts.is_empty() {
-                return (UnionEnumSet::new(), None, false);
+                return (UnionEnumSet::new(), None, false, false);
             }
 
             let mut tset = Vec::new();
             let mut acc_tag = tag_of_member(&ts[0]);
             let mut partial = false;
+            let mut has_bounded = false;
 
             for t in ts {
                 match canon(t) {
@@ -9245,25 +9288,29 @@ pub mod union_rep {
                     _ => {
                         acc_tag = None;
                         partial = true;
+                        has_bounded = has_bounded || is_bounded_for_predicate(t);
                     }
                 }
             }
 
-            (UnionEnumSet::from_vec(tset), acc_tag, partial)
+            (UnionEnumSet::from_vec(tset), acc_tag, partial, has_bounded)
         }
         match ts.len() {
             0 => Ok(FinallyOptimizedRep::Empty),
             1 => Ok(FinallyOptimizedRep::Singleton(ts[0].dupe())),
             _ => {
-                let (tset, tag, partial) = split_enum(ts);
+                let (tset, tag, partial, has_bounded) = split_enum(ts);
                 if partial {
                     if tset.is_empty() {
                         Err(OptimizedError::NoCandidateMembers)
                     } else {
-                        Ok(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(tset))
+                        Ok(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(
+                            tset,
+                            has_bounded,
+                        ))
                     }
                 } else {
-                    Ok(FinallyOptimizedRep::EnumUnion(tset, tag))
+                    Ok(FinallyOptimizedRep::EnumUnion(tset, tag, false))
                 }
             }
         }
@@ -9451,7 +9498,8 @@ pub mod union_rep {
                         } else {
                             let hybrid_map = almost_unique(cx, reasonless_eq, idx);
                             if partial {
-                                Ok(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(Box::new(hybrid_map)))
+                                let has_bounded = ts.iter().any(is_bounded_for_predicate);
+                                Ok(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(Box::new(hybrid_map), has_bounded))
                             } else {
                                 Ok(FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(Box::new(hybrid_map)))
                             }
@@ -9500,17 +9548,17 @@ pub mod union_rep {
                     Some(FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(_)) => {
                         QuickMemResult::No
                     }
-                    Some(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(_)) => {
+                    Some(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(_, _)) => {
                         QuickMemResult::Unknown
                     }
-                    Some(FinallyOptimizedRep::EnumUnion(tset, _)) => {
+                    Some(FinallyOptimizedRep::EnumUnion(tset, _, _)) => {
                         if tset.contains(&tcanon) {
                             QuickMemResult::Yes
                         } else {
                             QuickMemResult::No
                         }
                     }
-                    Some(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(tset)) => {
+                    Some(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(tset, _)) => {
                         if tset.contains(&tcanon) {
                             QuickMemResult::Yes
                         } else {
@@ -9597,11 +9645,11 @@ pub mod union_rep {
                     Some(FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(map)) => {
                         lookup_almost_disjoint_union(cx, &find_resolved, &prop_map, false, map)
                     }
-                    Some(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(map)) => {
+                    Some(FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(map, _)) => {
                         lookup_almost_disjoint_union(cx, &find_resolved, &prop_map, true, map)
                     }
-                    Some(FinallyOptimizedRep::EnumUnion(_, _)) => QuickMemResult::No,
-                    Some(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(_)) => QuickMemResult::Unknown,
+                    Some(FinallyOptimizedRep::EnumUnion(..)) => QuickMemResult::No,
+                    Some(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(..)) => QuickMemResult::Unknown,
                 }
             }
             None => panic!("quick_mem_disjoint_union is defined only on object / exact object types"),
@@ -9610,18 +9658,20 @@ pub mod union_rep {
 
     pub fn string_of_specialization_(opt: Option<&FinallyOptimizedRep>) -> &'static str {
         match opt {
-            Some(FinallyOptimizedRep::EnumUnion(_, _)) => "Enum",
+            Some(FinallyOptimizedRep::EnumUnion(..)) => "Enum",
             Some(FinallyOptimizedRep::Empty) => "Empty",
             Some(FinallyOptimizedRep::Singleton(_)) => "Singleton",
             Some(
                 FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(
-                    _,
+                    ..,
                 ),
             ) => "Partially Optimized Almost Disjoint Union with possibly non-unique keys",
             Some(FinallyOptimizedRep::AlmostDisjointUnionWithPossiblyNonUniqueKeys(_)) => {
                 "Almost Disjoint Union with possibly non-unique keys"
             }
-            Some(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(_)) => "Partially Optimized Enum",
+            Some(FinallyOptimizedRep::PartiallyOptimizedUnionEnum(..)) => {
+                "Partially Optimized Enum"
+            }
             None => "No Specialization",
         }
     }

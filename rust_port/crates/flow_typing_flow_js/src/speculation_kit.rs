@@ -1024,6 +1024,7 @@ fn optimize_spec_try_shortcut<'cx>(
                     )
                     | union_rep::FinallyOptimizedRep::PartiallyOptimizedAlmostDisjointUnionWithPossiblyNonUniqueKeys(
                         ref map,
+                        _,
                     ),
                 ) => {
                     let non_unique_keys: BTreeMap<Name, BTreeMap<UnionEnum, Vec1<_>>> = map

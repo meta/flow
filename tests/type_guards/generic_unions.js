@@ -36,3 +36,20 @@ function any_in_enum_bound<T extends 'a' | 'b' | any>(x: T) {
     x.length as empty; // error number ~> empty
   }
 }
+
+// A partially optimized union enum containing a generic must still refine the generic's bound.
+function partially_optimized_enum_generic<T extends ?string>(
+  props: Readonly<{[key: T]: number, bottom?: number, top?: number}>,
+) {
+  declare function entries<K, V>(obj: {readonly [key: K]: V}): Array<[K, V]>;
+  const map = new Map<keyof typeof props, number>();
+  for (const [prop, val] of entries(props)) {
+    if (prop != null) {
+      map.get(prop); // okay
+      map.set(prop, val); // okay
+    }
+    if (isString(prop)) {
+      map.get(prop); // okay
+    }
+  }
+}

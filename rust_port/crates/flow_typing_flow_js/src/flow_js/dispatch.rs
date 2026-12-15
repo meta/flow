@@ -3809,7 +3809,7 @@ fn __flow_impl<'cx>(
                     ..
                 }),
             ),
-        ) if rep.is_optimized_finally() => {
+        ) if rep.can_keep_in_predicate() => {
             collector.add(l.dupe());
         }
         // No member of a union of literals is an object: `Object.values` reports the union once.
@@ -3822,7 +3822,7 @@ fn __flow_impl<'cx>(
                     ..
                 }),
             ),
-        ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
+        ) if rep.is_direct_enum_with_tag() => {
             collector.add(l.dupe());
         }
         // A spread resolves a union of literals through one of its members first. The values of
@@ -3836,9 +3836,7 @@ fn __flow_impl<'cx>(
                     ..
                 }),
             ),
-        ) if type_util::optional_slot_type(l).is_none()
-            && matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) =>
-        {
+        ) if type_util::optional_slot_type(l).is_none() && rep.is_direct_enum_with_tag() => {
             collector.add(l.dupe());
         }
         (
@@ -5332,7 +5330,7 @@ fn __flow_impl<'cx>(
                     ..
                 }),
             ),
-        ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
+        ) if rep.is_direct_enum_with_tag() => {
             collector.add(l.dupe());
         }
         (
