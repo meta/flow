@@ -41,6 +41,7 @@ use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::SpecState;
 use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::type_collector::TypeCollector;
 
@@ -177,12 +178,13 @@ impl PrimitiveLiteralChecks {
 }
 
 /// A type that a concretization reached, with the env and the depth trace of the flow that
-/// reached it.
+/// reached it, and the use_op of the concretization there, with the frames the flow added to it.
 #[derive(Debug, Clone)]
 pub struct Reached {
     pub t: Type,
     pub env: FlowJsEnv,
     pub trace: DepthTrace,
+    pub use_op: Option<UseOp>,
 }
 
 /// The types reached so far by the concretization whose results go to `collector`, holding the
@@ -682,11 +684,17 @@ impl FlowJsEnv {
     }
 
     /// Record that the concretization whose results go to `collector` reached `t` under this env,
-    /// at the depth `trace`. Its caller goes on with `t` inside the concretizations that one is
-    /// nested in, which a type reached in a nested one can be handed back to, and in the
-    /// speculation branch that one runs in: a branch entered within the concretization has ended
-    /// by the time the caller goes on.
-    pub fn add_reached_type(&self, collector: &TypeCollector, t: Type, trace: DepthTrace) {
+    /// at the depth `trace`, with its use_op `use_op` there. Its caller goes on with `t` inside the
+    /// concretizations that one is nested in, which a type reached in a nested one can be handed
+    /// back to, and in the speculation branch that one runs in: a branch entered within the
+    /// concretization has ended by the time the caller goes on.
+    pub fn add_reached_type(
+        &self,
+        collector: &TypeCollector,
+        t: Type,
+        trace: DepthTrace,
+        use_op: Option<UseOp>,
+    ) {
         let mut reached_types = &self.reached_types;
         while let Some(frame) = reached_types {
             if frame.collector == *collector {
@@ -698,6 +706,7 @@ impl FlowJsEnv {
                         ..self.dupe()
                     },
                     trace,
+                    use_op,
                 });
                 return;
             }
@@ -767,6 +776,7 @@ mod tests {
             &inner,
             locationless::mixed_t::t(),
             DepthTrace::dummy_trace(),
+            None,
         );
         let [reached] = inner_env
             .take_reached_types()
@@ -775,7 +785,7 @@ mod tests {
         // The caller of the inner concretization goes on inside the outer one.
         reached
             .env
-            .add_reached_type(&outer, reached.t, reached.trace);
+            .add_reached_type(&outer, reached.t, reached.trace, reached.use_op);
         assert_eq!(
             outer_env.take_reached_types().len(),
             1,
@@ -800,6 +810,7 @@ mod tests {
             &collector,
             locationless::mixed_t::t(),
             DepthTrace::dummy_trace(),
+            None,
         );
         let [reached] = env
             .take_reached_types()

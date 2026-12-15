@@ -665,7 +665,7 @@ pub(super) fn seal_generic<'cx>(
         trace,
         reason,
         t,
-        |cx, Reached { t, env, trace }| {
+        |cx, Reached { t, env, trace, .. }| {
             // A narrowed union holds the type variables the narrowing fills for its members. What
             // flows into a narrowed bounded type through its lower bound is checked against its
             // bound, so it is sealed with their concrete types.
@@ -1270,7 +1270,7 @@ pub(super) fn handle_bounded<'cx>(
                 ..
             }),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
         // Support `new this.constructor ()`
@@ -1331,7 +1331,7 @@ pub(super) fn handle_bounded<'cx>(
             if is_concrete(bound) {
                 // `construct` narrows the bound itself, where it runs.
                 if construction_narrows_bound(bound, bounded_id) {
-                    env.add_reached_type(collector, l.dupe(), trace);
+                    env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
                     Ok(true)
                 } else {
                     Ok(false)
@@ -1392,7 +1392,7 @@ pub(super) fn handle_bounded<'cx>(
                 ..
             }),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
         // A mapped type over a generic bounded by `mixed` maps its keys, `keyof` it, as an indexer.
@@ -4231,7 +4231,7 @@ pub(super) fn flow_repositioned_lower<'cx>(
         trace,
         reason,
         t,
-        |cx, Reached { t, env, trace }| match t.deref() {
+        |cx, Reached { t, env, trace, .. }| match t.deref() {
             // The use of an implicitly instantiated type argument is under its frame.
             TypeInner::OpenT(tvar) => {
                 let u = type_util::mod_use_op_of_use_t(
@@ -4804,9 +4804,10 @@ pub(super) fn obj_rest<'cx>(
         trace,
         reason_op,
         t,
-        |cx, Reached { t: l, env, trace }| {
-            obj_rest_of_concrete(cx, &env, trace, reason_op, &l, rest, tout)
-        },
+        |cx,
+         Reached {
+             t: l, env, trace, ..
+         }| { obj_rest_of_concrete(cx, &env, trace, reason_op, &l, rest, tout) },
     )
 }
 

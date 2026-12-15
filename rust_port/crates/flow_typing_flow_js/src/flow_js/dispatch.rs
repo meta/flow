@@ -1367,11 +1367,15 @@ pub(super) fn test_prop<'cx>(
         trace,
         &data.reason,
         obj,
-        |cx, reached| test_prop_at(cx, &reached.env, reached.trace, &reached.t, data),
+        |cx, reached| {
+            let use_op = reached.use_op.as_ref().unwrap_or(&data.use_op);
+            test_prop_at(cx, &reached.env, reached.trace, use_op, &reached.t, data)
+        },
     )
 }
 
-/// `test_prop` on `l`, a possible type of the object, under the env where it was reached.
+/// `test_prop` on `l`, a possible type of the object, under the env where it was reached and the
+/// use_op `use_op` the concretization reached it with.
 ///
 /// Such tests are always non-strict, in that we don't immediately report an error if the property
 /// is not found not in the object type. Instead, if the property is not found, we control the
@@ -1385,11 +1389,12 @@ fn test_prop_at<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    use_op: &UseOp,
     l: &Type,
     data: &TestPropData<Cx>,
 ) -> Result<(), FlowJsException> {
     let TestPropData {
-        use_op,
+        use_op: _,
         reason: reason_op,
         id,
         propref,
@@ -2683,7 +2688,14 @@ pub(super) fn conditional_type<'cx>(
         trace,
         reason,
         t,
-        |cx, Reached { t: l, env, trace }| {
+        |cx,
+         Reached {
+             t: l,
+             env,
+             trace,
+             use_op: reached_use_op,
+         }| {
+            let use_op = reached_use_op.as_ref().unwrap_or(use_op);
             conditional_type_of_concrete(cx, &env, trace, use_op, reason, &l, conditional, tout)
         },
     )
@@ -3649,7 +3661,25 @@ pub(super) fn construct<'cx>(
         trace,
         &ctor.reason,
         class_,
-        |cx, Reached { t: l, env, trace }| construct_concrete(cx, &env, trace, &l, ctor),
+        |cx,
+         Reached {
+             t: l,
+             env,
+             trace,
+             use_op,
+         }| match use_op {
+            Some(use_op) => construct_concrete(
+                cx,
+                &env,
+                trace,
+                &l,
+                &Construct {
+                    use_op,
+                    ..ctor.clone()
+                },
+            ),
+            None => construct_concrete(cx, &env, trace, &l, ctor),
+        },
     )
 }
 
@@ -4450,7 +4480,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if tvar.implicit_type_param().is_some() => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (OpenT(tvar), _) => {
             let tvar_id = tvar.id() as i32;
@@ -5005,7 +5035,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             DefT(r, deref!(InstanceT(instance))),
@@ -5384,7 +5414,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             TypeAppT(
@@ -5741,7 +5771,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
         // An opaque indexer key is converted to a string, like every key that is not a
@@ -6097,7 +6127,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             UnionT(..),
@@ -6109,7 +6139,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (UnionT(_, _), ObjKitT(use_op, reason, resolve_tool, tool, tout)) => {
             object_kit::run_with_env(
@@ -6193,7 +6223,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             UnionT(_, urep),
@@ -6230,7 +6260,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // A property read in a conditional test goes through the members of a union.
         (
@@ -6462,7 +6492,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // A homomorphic mapped type maps each member of an intersection with an array or tuple
         // member on its own and intersects the results, as TypeScript maps an intersection of
@@ -6545,7 +6575,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             IntersectionT(_, _),
@@ -6903,7 +6933,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // singleton lower bounds are equivalent to the corresponding
         // primitive with a literal constraint. These conversions are
@@ -6927,7 +6957,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // NullProtoT is necessary as an upper bound, to distinguish between
         // ObjT ~> NullProtoT constraints and ObjT ~> NullT ones, but as a lower
@@ -7281,7 +7311,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
@@ -7293,7 +7323,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Special case for `_ instanceof C` where C is polymorphic
         #[rustfmt::skip]
@@ -7563,7 +7593,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // A callable object whose call is polymorphic is a polymorphic component, which the react
         // kit instantiates.
@@ -8147,7 +8177,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Since we don't know the signature of a method on AnyT, assume every
         // parameter is an AnyT.
@@ -8618,7 +8648,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // *******************************************
         // * objects may have their fields looked up *
@@ -9515,7 +9545,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Opaque types may be treated as their supertype when they are a lower bound for a use
         (
@@ -9897,7 +9927,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             _,
@@ -9929,7 +9959,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
         // ***********************************************************
@@ -9945,7 +9975,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (GenericT(deref!(GenericTData { reason, bound, .. })), _) => {
             let repos = helpers::reposition_reason(cx, env, None, reason, false, bound)?;
@@ -10970,7 +11000,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Applying a type that is not polymorphic is reported where the type application is
         // written, so expanding the application, or comparing it with another one, does not

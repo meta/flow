@@ -470,14 +470,30 @@ pub(super) fn private_member_access<'cx>(
         trace,
         &access.reason,
         obj,
-        |cx, Reached { t: l, env, trace }| {
-            private_member_access_of_concrete(cx, &env, trace, &l, access)
+        |cx,
+         Reached {
+             t: l,
+             env,
+             trace,
+             use_op,
+         }| match use_op {
+            Some(use_op) => private_member_access_of_concrete(
+                cx,
+                &env,
+                trace,
+                &l,
+                &PrivateMemberAccess {
+                    use_op,
+                    ..access.clone()
+                },
+            ),
+            None => private_member_access_of_concrete(cx, &env, trace, &l, access),
         },
     )
 }
 
 /// `private_member_access` on `l`, a possible type of the object, under the env where it was
-/// reached.
+/// reached, with the use_op the concretization reached it with.
 fn private_member_access_of_concrete<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
