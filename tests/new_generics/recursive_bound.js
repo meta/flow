@@ -19,6 +19,10 @@ declare opaque type C<U>: U;
 function opaqueKeys<T extends C<keyof Obj>>(x: T) {
   x as keyof {a: 1}; // error
 }
+// A bound known through the keys of an index signature keyed by an intersection
+function brandedKeys<K extends keyof {[k: string & {brand: 1}]: number}>(x: K) {
+  x as number; // error
+}
 
 // Nested opaque bounds
 declare opaque type C3<out U extends {...}>: U;

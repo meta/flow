@@ -1579,20 +1579,37 @@ References:
                     ^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------ recursive_bound.js:32:3
+Error ------------------------------------------------------------------------------------------ recursive_bound.js:24:3
+
+Cannot cast `x` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   recursive_bound.js:24:3
+   24|   x as number; // error
+         ^
+
+References:
+   recursive_bound.js:23:43
+   23| function brandedKeys<K extends keyof {[k: string & {brand: 1}]: number}>(x: K) {
+                                                 ^^^^^^ [1]
+   recursive_bound.js:24:8
+   24|   x as number; // error
+              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ recursive_bound.js:36:3
 
 Cannot cast `rest.dotslash` to `empty` because `string` [1] is incompatible with `empty` [2]. [incompatible-type]
 
-   recursive_bound.js:32:3
-   32|   rest.dotslash as empty; // error
+   recursive_bound.js:36:3
+   36|   rest.dotslash as empty; // error
          ^^^^^^^^^^^^^
 
 References:
-   recursive_bound.js:27:56
-   27| function nestedOpaque<T extends A3<Readonly<{dotslash: string, a: number}>>>(
+   recursive_bound.js:31:56
+   31| function nestedOpaque<T extends A3<Readonly<{dotslash: string, a: number}>>>(
                                                               ^^^^^^ [1]
-   recursive_bound.js:32:20
-   32|   rest.dotslash as empty; // error
+   recursive_bound.js:36:20
+   36|   rest.dotslash as empty; // error
                           ^^^^^ [2]
 
 
@@ -2035,4 +2052,4 @@ References:
 
 
 
-Found 117 errors
+Found 118 errors

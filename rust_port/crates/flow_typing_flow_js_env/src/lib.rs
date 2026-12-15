@@ -186,12 +186,13 @@ pub struct Reached {
 }
 
 /// The types reached so far by the concretization whose results go to `collector`, holding the
-/// concretizations it is nested in.
+/// concretizations it is nested in, and the speculation branch it runs in.
 #[derive(Debug)]
 struct ReachedTypes {
     collector: TypeCollector,
     reached: RefCell<Vec<Reached>>,
     enclosing: Option<Rc<ReachedTypes>>,
+    speculation: Option<Rc<SpeculationFrame>>,
 }
 
 /// The environment for `flow_js` related functions. Callers outside the
@@ -674,6 +675,7 @@ impl FlowJsEnv {
                 collector: collector.dupe(),
                 reached: RefCell::new(Vec::new()),
                 enclosing: self.reached_types.dupe(),
+                speculation: self.speculation.dupe(),
             })),
             ..self.dupe()
         }
@@ -681,7 +683,9 @@ impl FlowJsEnv {
 
     /// Record that the concretization whose results go to `collector` reached `t` under this env,
     /// at the depth `trace`. Its caller goes on with `t` inside the concretizations that one is
-    /// nested in, which a type reached in a nested one can be handed back to.
+    /// nested in, which a type reached in a nested one can be handed back to, and in the
+    /// speculation branch that one runs in: a branch entered within the concretization has ended
+    /// by the time the caller goes on.
     pub fn add_reached_type(&self, collector: &TypeCollector, t: Type, trace: DepthTrace) {
         let mut reached_types = &self.reached_types;
         while let Some(frame) = reached_types {
@@ -690,6 +694,7 @@ impl FlowJsEnv {
                     t,
                     env: Self {
                         reached_types: frame.enclosing.dupe(),
+                        speculation: frame.speculation.dupe(),
                         ..self.dupe()
                     },
                     trace,
@@ -740,11 +745,17 @@ fn possibly_expanding_targs(prev_tss: &[RootSet], tss: &[RootSet]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
     use flow_typing_type::type_::DepthTrace;
     use flow_typing_type::type_::locationless;
     use flow_typing_type::type_::type_collector::TypeCollector;
 
+    use super::Branch;
+    use super::Case;
     use super::FlowJsEnv;
+    use super::InformationForSynthesisLogging;
 
     #[test]
     fn reached_type_handed_back_to_enclosing_concretization() {
@@ -769,6 +780,34 @@ mod tests {
             outer_env.take_reached_types().len(),
             1,
             "the type handed back should be recorded by the outer concretization"
+        );
+    }
+
+    #[test]
+    fn reached_type_goes_on_outside_branch_entered_in_concretization() {
+        let collector = TypeCollector::create();
+        let env = FlowJsEnv::entry().reaching_types(&collector);
+        env.with_branch(Branch {
+            speculation_id: 1,
+            case: Case {
+                case_id: 0,
+                errors: Rc::new(RefCell::new(Vec::new())),
+                information_for_synthesis_logging:
+                    InformationForSynthesisLogging::NoInformationForSynthesisLogging,
+            },
+        })
+        .add_reached_type(
+            &collector,
+            locationless::mixed_t::t(),
+            DepthTrace::dummy_trace(),
+        );
+        let [reached] = env
+            .take_reached_types()
+            .try_into()
+            .expect("the concretization should have reached one type");
+        assert!(
+            !reached.env.speculating(),
+            "the branch has ended by the time the caller goes on with the type"
         );
     }
 }
