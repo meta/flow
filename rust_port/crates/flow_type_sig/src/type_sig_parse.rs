@@ -412,6 +412,7 @@ pub(super) enum LocalBinding<'arena, 'ast> {
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
+        strictness_kind: TypeStrictnessKind,
         namespace_types: BTreeMap<FlowSmolStr, (LocNode<'arena>, Parsed<'arena, 'ast>)>,
         /// Whether a type-only `declare namespace` of the same name merges into the variable.
         namespace_merged: bool,
@@ -2485,12 +2486,14 @@ pub(crate) mod scope {
         id_loc: LocNode<'arena>,
         name: FlowSmolStr,
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
+        strictness_kind: TypeStrictnessKind,
     ) -> LocalBinding<'arena, 'ast> {
         match kind {
             ast::VariableKind::Var => LocalBinding::VarBinding {
                 id_loc,
                 name,
                 def,
+                strictness_kind,
                 namespace_types: BTreeMap::new(),
                 namespace_merged: false,
             },
@@ -3353,7 +3356,11 @@ pub(crate) mod scope {
         }
     }
 
-    fn find_host(scopes: &Scopes, mut id: ScopeId, b: &LocalBinding) -> ScopeId {
+    fn find_host_for_block_scoped(
+        scopes: &Scopes,
+        mut id: ScopeId,
+        is_block_scoped: bool,
+    ) -> ScopeId {
         loop {
             match scopes.get(id) {
                 Scope::Global { .. }
@@ -3367,7 +3374,7 @@ pub(crate) mod scope {
                     id = *parent;
                 }
                 Scope::Lexical { parent, .. } => {
-                    if block_scoped(b) {
+                    if is_block_scoped {
                         return id;
                     } else {
                         id = *parent;
@@ -3375,6 +3382,10 @@ pub(crate) mod scope {
                 }
             }
         }
+    }
+
+    fn find_host(scopes: &Scopes, id: ScopeId, b: &LocalBinding) -> ScopeId {
+        find_host_for_block_scoped(scopes, id, block_scoped(b))
     }
 
     pub(super) fn scope_of_infer_name<'a, 'arena, 'ast>(
@@ -5603,15 +5614,85 @@ pub(crate) mod scope {
         def: Lazy<'arena, 'ast, Parsed<'arena, 'ast>>,
         k: impl Fn(&mut Scopes<'arena, 'ast>, &FlowSmolStr, LocalDefNode<'arena, 'ast>),
     ) {
-        bind_local(
+        let incoming_strictness = tbls.strictness_kind;
+        if kind != ast::VariableKind::Var {
+            let binding = value_binding(kind, id_loc.dupe(), name.dupe(), def, incoming_strictness);
+            bind_local(false, id, scopes, tbls, name, id_loc, binding, k);
+            return;
+        }
+        let host = find_host_for_block_scoped(scopes, id, false);
+        let target_scope = binding_scope(scopes, host);
+        if !matches!(
+            scopes.get(target_scope),
+            Scope::Global { .. } | Scope::GlobalAugmentation { .. }
+        ) {
+            let binding = value_binding(kind, id_loc.dupe(), name.dupe(), def, incoming_strictness);
+            bind_local(false, id, scopes, tbls, name, id_loc, binding, k);
+            return;
+        }
+        bind(
             false,
-            id,
+            host,
             scopes,
             tbls,
-            name.clone(),
+            &name,
             id_loc.dupe(),
-            value_binding(kind, id_loc, name.clone(), def),
-            k,
+            |scopes, tbls, existing_binding| match existing_binding {
+                Some(BindingNode::LocalBinding(existing_node)) => {
+                    let existing_var = match existing_node.0.data().deref() {
+                        LocalBinding::VarBinding {
+                            id_loc: existing_id_loc,
+                            strictness_kind: existing_strictness,
+                            ..
+                        } => Some((existing_id_loc.dupe(), *existing_strictness)),
+                        _ => None,
+                    };
+                    if let Some((existing_id_loc, existing_strictness)) = existing_var {
+                        let incoming_is_earlier = match (
+                            tbls.lib_merge_position(&id_loc),
+                            tbls.lib_merge_position(&existing_id_loc),
+                        ) {
+                            (Some(in_pos), Some(ex_pos)) => in_pos < ex_pos,
+                            _ => false,
+                        };
+                        let late_strictness = if incoming_is_earlier {
+                            existing_strictness
+                        } else {
+                            incoming_strictness
+                        };
+                        if late_strictness.is_typescript_loose() {
+                            if incoming_is_earlier
+                                && let LocalBinding::VarBinding {
+                                    id_loc: cur_id_loc,
+                                    def: cur_def,
+                                    strictness_kind: cur_strictness,
+                                    ..
+                                } = existing_node.0.data_mut().deref_mut()
+                            {
+                                *cur_id_loc = id_loc;
+                                *cur_def = def;
+                                *cur_strictness = incoming_strictness;
+                            }
+                            return (BindingNode::LocalBinding(existing_node), true);
+                        }
+                    }
+                    (BindingNode::LocalBinding(existing_node), false)
+                }
+                Some(b) => (b, false),
+                None => {
+                    let binding = LocalBinding::VarBinding {
+                        id_loc,
+                        name: name.dupe(),
+                        def,
+                        strictness_kind: incoming_strictness,
+                        namespace_types: BTreeMap::new(),
+                        namespace_merged: false,
+                    };
+                    let node = push_value_def_with_namespace(scopes, tbls, host, binding);
+                    k(scopes, &name, node.dupe());
+                    (BindingNode::LocalBinding(node), true)
+                }
+            },
         );
     }
 

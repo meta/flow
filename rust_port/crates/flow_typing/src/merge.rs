@@ -97,6 +97,7 @@ use flow_typing_type::type_::EnumInfo;
 use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::Literal;
+use flow_typing_type::type_::MergedDeclarationConflict;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::ModuleType;
 use flow_typing_type::type_::NominalType;
@@ -1545,6 +1546,7 @@ fn check_interface_merge_conflicts<'cx>(cx: &mut Context<'cx>) -> Result<(), Job
                 for (prev_loc, prev_decl, prev_k, prev_v) in &seen {
                     if keys_equiv(cx, &k, prev_k)? {
                         let use_op = Context::merged_declaration_use_op(
+                            MergedDeclarationConflict::Property,
                             prev_loc.dupe(),
                             prev_decl.clone(),
                             decl_loc.dupe(),

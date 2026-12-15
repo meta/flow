@@ -976,6 +976,7 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
             id_loc,
             name,
             def,
+            strictness_kind: _,
             namespace_types,
             namespace_merged: _,
         }

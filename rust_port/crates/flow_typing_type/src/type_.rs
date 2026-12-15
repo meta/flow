@@ -1991,6 +1991,7 @@ pub struct TypeParamBoundData<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
 pub enum MergedDeclarationConflict {
     Property,
     TypeParamDefault,
+    Variable,
 }
 
 #[derive(

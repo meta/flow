@@ -6457,18 +6457,29 @@ where
                     first_decl,
                 } => (
                     RootKind::OperationRoot,
-                    friendly::Message(vec![
-                        text("Cannot merge this interface declaration with previous declaration "),
-                        ref_of_type(first_decl),
-                        text(match conflict {
-                            MergedDeclarationConflict::Property => {
-                                " because of conflicting property types"
-                            }
-                            MergedDeclarationConflict::TypeParamDefault => {
-                                " because of conflicting type parameter defaults"
-                            }
-                        }),
-                    ]),
+                    friendly::Message(match conflict {
+                        MergedDeclarationConflict::Property => vec![
+                            text(
+                                "Cannot merge this interface declaration with previous declaration ",
+                            ),
+                            ref_of_type(first_decl),
+                            text(" because of conflicting property types"),
+                        ],
+                        MergedDeclarationConflict::TypeParamDefault => vec![
+                            text(
+                                "Cannot merge this interface declaration with previous declaration ",
+                            ),
+                            ref_of_type(first_decl),
+                            text(" because of conflicting type parameter defaults"),
+                        ],
+                        MergedDeclarationConflict::Variable => vec![
+                            text(
+                                "Cannot merge this variable declaration with previous declaration ",
+                            ),
+                            ref_of_type(first_decl),
+                            text(" because of conflicting types"),
+                        ],
+                    }),
                 ),
                 RootMessage::RootCannotCreateElement(component) => (
                     RootKind::OperationRoot,

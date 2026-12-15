@@ -2295,13 +2295,14 @@ impl<'a> Context<'a> {
     }
 
     pub fn merged_declaration_use_op(
+        conflict: MergedDeclarationConflict,
         first_decl_loc: ALoc,
         first_decl: TypeOrTypeDescT,
         current_decl_loc: ALoc,
     ) -> UseOp {
         UseOp::op(RootUseOp::MergedDeclaration(Box::new(
             MergedDeclarationData {
-                conflict: MergedDeclarationConflict::Property,
+                conflict,
                 first_decl_loc,
                 first_decl,
                 current_decl: VirtualReason::new(None, current_decl_loc),
@@ -2399,6 +2400,7 @@ impl<'a> Context<'a> {
                             continue;
                         };
                         let use_op = Self::merged_declaration_use_op(
+                            MergedDeclarationConflict::Property,
                             good_loc.dupe(),
                             first_decl.clone(),
                             bad_loc.dupe(),

@@ -1,0 +1,247 @@
+Error ----------------------------------------------------------------------------------------------- lib/c_flow.js:8:13
+
+This name declaration overrides an existing binding `flowThenFlow` [1]. Overriding in library definitions can lead to
+surprising behaviors. [libdef-override]
+
+   lib/c_flow.js:8:13
+   8| declare var flowThenFlow: number; // ERROR: libdef-override
+                  ^^^^^^^^^^^^
+
+References:
+   lib/a_flow.js:8:13
+   8| declare var flowThenFlow: number;
+                  ^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- lib/c_flow.js:9:13
+
+This name declaration overrides an existing binding `tsThenFlow` [1]. Overriding in library definitions can lead to
+surprising behaviors. [libdef-override]
+
+   lib/c_flow.js:9:13
+   9| declare var tsThenFlow: number; // ERROR: libdef-override
+                  ^^^^^^^^^^
+
+References:
+   lib/b_ts.d.ts:8:13
+   8| declare var tsThenFlow: number;
+                  ^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- aug.d.ts:25:7
+
+Cannot merge this variable declaration with previous declaration `number` [1] because of conflicting types because
+`number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   aug.d.ts:25:7
+   25|   var augBad: string; // ERROR
+             ^^^^^^
+
+References:
+   aug.d.ts:24:7
+   24|   var augBad: number;
+             ^^^^^^ [1]
+   aug.d.ts:24:15
+   24|   var augBad: number;
+                     ^^^^^^ [2]
+   aug.d.ts:25:15
+   25|   var augBad: string; // ERROR
+                     ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- aug.d.ts:28:7
+
+Cannot merge this variable declaration with previous declaration `string` [1] because of conflicting types because
+`string` [2] is incompatible with `ImportedNum` [3]. [incompatible-type]
+
+   aug.d.ts:28:7
+   28|   var importedDiff: ImportedNum; // ERROR
+             ^^^^^^^^^^^^
+
+References:
+   b_globals.d.ts:22:13
+   22| declare var importedDiff: string;
+                   ^^^^^^^^^^^^ [1]
+   b_globals.d.ts:22:27
+   22| declare var importedDiff: string;
+                                 ^^^^^^ [2]
+   aug.d.ts:28:21
+   28|   var importedDiff: ImportedNum; // ERROR
+                           ^^^^^^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- aug.d.ts:33:7
+
+Cannot merge this variable declaration with previous declaration `number` [1] because of conflicting types because
+`number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   aug.d.ts:33:7
+   33|   var multiBlockBad: string; // ERROR
+             ^^^^^^^^^^^^^
+
+References:
+   aug.d.ts:29:7
+   29|   var multiBlockBad: number;
+             ^^^^^^^^^^^^^ [1]
+   aug.d.ts:29:22
+   29|   var multiBlockBad: number;
+                            ^^^^^^ [2]
+   aug.d.ts:33:22
+   33|   var multiBlockBad: string; // ERROR
+                            ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- c_process.d.ts:9:13
+
+Cannot merge this variable declaration with previous declaration `number` [1] because of conflicting types because
+`number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   c_process.d.ts:9:13
+    9| declare var flowThenTsDiff: string; // ERROR
+                   ^^^^^^^^^^^^^^
+
+References:
+   lib/a_flow.js:10:13
+   10| declare var flowThenTsDiff: number;
+                   ^^^^^^^^^^^^^^ [1]
+   lib/a_flow.js:10:29
+   10| declare var flowThenTsDiff: number;
+                                   ^^^^^^ [2]
+   c_process.d.ts:9:29
+    9| declare var flowThenTsDiff: string; // ERROR
+                                   ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- c_process.d.ts:10:13
+
+This name declaration overrides an existing binding `flowLet` [1]. Overriding in library definitions can lead to
+surprising behaviors. [libdef-override]
+
+   c_process.d.ts:10:13
+   10| declare var flowLet: number; // ERROR: libdef-override
+                   ^^^^^^^
+
+References:
+   lib/a_flow.js:11:13
+   11| declare let flowLet: number;
+                   ^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- c_process.d.ts:28:13
+
+Cannot merge this variable declaration with previous declaration `number` [1] because of conflicting types because
+`number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   c_process.d.ts:28:13
+   28| declare var badNumStr: string; // ERROR
+                   ^^^^^^^^^
+
+References:
+   b_globals.d.ts:17:13
+   17| declare var badNumStr: number;
+                   ^^^^^^^^^ [1]
+   b_globals.d.ts:17:24
+   17| declare var badNumStr: number;
+                              ^^^^^^ [2]
+   c_process.d.ts:28:24
+   28| declare var badNumStr: string; // ERROR
+                              ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- c_process.d.ts:29:13
+
+Cannot merge this variable declaration with previous declaration `number` [1] because of conflicting types because
+`string` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   c_process.d.ts:29:13
+   29| declare var badWidened: number | string; // ERROR
+                   ^^^^^^^^^^
+
+References:
+   b_globals.d.ts:18:13
+   18| declare var badWidened: number;
+                   ^^^^^^^^^^ [1]
+   c_process.d.ts:29:34
+   29| declare var badWidened: number | string; // ERROR
+                                        ^^^^^^ [2]
+   b_globals.d.ts:18:25
+   18| declare var badWidened: number;
+                               ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- c_process.d.ts:30:13
+
+Cannot merge this variable declaration with previous declaration `{a: number}` [1] because of conflicting types because
+in property `a`: `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   c_process.d.ts:30:13
+   30| declare var badObj: {a: string}; // ERROR
+                   ^^^^^^
+
+References:
+   b_globals.d.ts:19:13
+   19| declare var badObj: {a: number};
+                   ^^^^^^ [1]
+   b_globals.d.ts:19:25
+   19| declare var badObj: {a: number};
+                               ^^^^^^ [2]
+   c_process.d.ts:30:25
+   30| declare var badObj: {a: string}; // ERROR
+                               ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------- c_process.d.ts:31:5
+
+Cannot merge this variable declaration with previous declaration `number` [1] because of conflicting types because
+`number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   c_process.d.ts:31:5
+   31| var ambientBad: string; // ERROR
+           ^^^^^^^^^^
+
+References:
+   b_globals.d.ts:20:13
+   20| declare var ambientBad: number;
+                   ^^^^^^^^^^ [1]
+   b_globals.d.ts:20:25
+   20| declare var ambientBad: number;
+                               ^^^^^^ [2]
+   c_process.d.ts:31:17
+   31| var ambientBad: string; // ERROR
+                       ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- c_process.d.ts:32:13
+
+This name declaration overrides an existing binding `tsLet` [1]. Overriding in library definitions can lead to
+surprising behaviors. [libdef-override]
+
+   c_process.d.ts:32:13
+   32| declare var tsLet: number; // ERROR: libdef-override
+                   ^^^^^
+
+References:
+   b_globals.d.ts:23:13
+   23| declare let tsLet: number;
+                   ^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:19:1
+
+Cannot cast `process.pid` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:19:1
+   19| process.pid as string; // ERROR
+       ^^^^^^^^^^^
+
+References:
+   b_globals.d.ts:10:10
+   10|     pid: number;
+                ^^^^^^ [1]
+   test.js:19:16
+   19| process.pid as string; // ERROR
+                      ^^^^^^ [2]
+
+
+
+Found 13 errors

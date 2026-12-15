@@ -2611,6 +2611,17 @@ fn statement_<'a>(
                     decl.init.as_ref(),
                     jsdoc_annot,
                 )?;
+                if kind == ast::VariableKind::Var
+                    && decl.init.is_none()
+                    && cx.is_ts_file()
+                    && cx.is_global_lib_context()
+                    && type_env::in_global_scope(cx)
+                    && let ast::pattern::Pattern::Identifier { inner: pat_id, .. } = &id
+                    && matches!(pat_id.annot, ast::types::AnnotationOrHint::Available(_))
+                {
+                    let (id_loc, t) = &pat_id.name.loc;
+                    check_global_var_redeclaration(cx, id_loc, &pat_id.name.name, t)?;
+                }
                 Ok(statement::variable::Declarator {
                     loc: decl.loc.dupe(),
                     id,
@@ -5271,6 +5282,26 @@ pub fn interface<'a>(
     Ok((t, decl_ast))
 }
 
+fn check_global_var_redeclaration<'a>(
+    cx: &mut Context<'a>,
+    id_loc: &ALoc,
+    name: &FlowSmolStr,
+    t: &Type,
+) -> Result<(), JobError> {
+    if let Some((primary_loc, primary_t)) = cx.builtin_value_opt(name)
+        && !primary_loc.concretize_equal(id_loc, cx.aloc_tables())
+    {
+        let use_op = Context::merged_declaration_use_op(
+            MergedDeclarationConflict::Variable,
+            primary_loc,
+            TypeOrTypeDescT::Type(primary_t.dupe()),
+            id_loc.dupe(),
+        );
+        flow_js::unify_non_speculating(cx, Some(use_op), &primary_t, t)?;
+    }
+    Ok(())
+}
+
 fn declare_variable<'a>(
     cx: &mut Context<'a>,
     loc: ALoc,
@@ -5333,6 +5364,13 @@ fn declare_variable<'a>(
                                 // and the two must render the symbol alike.
                                 BindsSingleValue::Yes(None),
                             )?;
+                        if *kind == ast::VariableKind::Var
+                            && cx.is_ts_file()
+                            && cx.is_global_lib_context()
+                            && type_env::in_global_scope(cx)
+                        {
+                            check_global_var_redeclaration(cx, id_loc, &id_name.name, &t)?;
+                        }
                         let typed_id = ast::pattern::Pattern::Identifier {
                             loc: (pat_loc.dupe(), t.dupe()),
                             inner: ast::pattern::Identifier {
@@ -5358,6 +5396,13 @@ fn declare_variable<'a>(
                     {
                         let init_ast = expression(None, None, Some(true), cx, init_expr)?;
                         let t = init_ast.loc().1.dupe();
+                        if *kind == ast::VariableKind::Var
+                            && cx.is_ts_file()
+                            && cx.is_global_lib_context()
+                            && type_env::in_global_scope(cx)
+                        {
+                            check_global_var_redeclaration(cx, id_loc, &id_name.name, &t)?;
+                        }
                         let typed_id = ast::pattern::Pattern::Identifier {
                             loc: (pat_loc.dupe(), t.dupe()),
                             inner: ast::pattern::Identifier {
@@ -5793,6 +5838,22 @@ pub fn declare_namespace<'a>(
     );
     let (t, id) = match id {
         statement::declare_namespace::Id::Global(ident) => {
+            if cx.is_ts_file() && (is_supported_global || cx.is_global_lib_context()) {
+                for stmt in &body_statements {
+                    if let statement::StatementInner::DeclareVariable { inner, .. } = &**stmt
+                        && inner.kind == ast::VariableKind::Var
+                    {
+                        for declarator in inner.declarations.iter() {
+                            if let ast::pattern::Pattern::Identifier { inner: pat_id, .. } =
+                                &declarator.id
+                            {
+                                let (id_loc, t) = &pat_id.name.loc;
+                                check_global_var_redeclaration(cx, id_loc, &pat_id.name.name, t)?;
+                            }
+                        }
+                    }
+                }
+            }
             let ast::IdentifierInner {
                 loc: name_loc,
                 name,
