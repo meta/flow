@@ -821,6 +821,7 @@ fn initialize_env_with_mode<'cx>(
         let (name_def_graph, ast_hint_map) = match name_def::find_defs(
             &autocomplete_hooks,
             react_jsx,
+            cx.is_ts_module_augmentation(),
             &jsdoc_types,
             assertion_calls,
             &info,

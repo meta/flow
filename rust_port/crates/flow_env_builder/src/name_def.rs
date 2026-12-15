@@ -1776,6 +1776,8 @@ fn definition_reference_kind(def: &Def) -> DefinitionReferenceKind {
 struct DefFinder<'a> {
     autocomplete_hooks: &'a AutocompleteHooks<'a, ALoc>,
     react_jsx: bool,
+    /// Whether the file's top-level `declare module` blocks are TypeScript module augmentations.
+    ts_module_augmentation: bool,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &'a EnvInfo<ALoc>,
 
@@ -1804,6 +1806,7 @@ impl<'a> DefFinder<'a> {
     fn new(
         autocomplete_hooks: &'a AutocompleteHooks<'a, ALoc>,
         react_jsx: bool,
+        ts_module_augmentation: bool,
         jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
         assertion_calls: BTreeMap<ALoc, AssertionInfo>,
         env_info: &'a EnvInfo<ALoc>,
@@ -1812,6 +1815,7 @@ impl<'a> DefFinder<'a> {
         Self {
             autocomplete_hooks,
             react_jsx,
+            ts_module_augmentation,
             assertion_calls,
             env_info,
             env_map: EnvMap::empty(),
@@ -7348,7 +7352,16 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
         loc: &ALoc,
         m: &ast::statement::DeclareModule<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        self.in_scope(ScopeKind::DeclareModule, |this| {
+        // Like a `declare global` block, a module augmentation resolves imports in its module.
+        let scope_kind = if self.ts_module_augmentation
+            && self.scope_kind == ScopeKind::Module
+            && matches!(m.id, ast::statement::declare_module::Id::Literal(_))
+        {
+            ScopeKind::DeclareNamespace
+        } else {
+            ScopeKind::DeclareModule
+        };
+        self.in_scope(scope_kind, |this| {
             ast_visitor::declare_module_default(this, loc, m)?;
             Ok(())
         })?;
@@ -8101,6 +8114,7 @@ impl<'a, 'ast> AstVisitor<'ast, ALoc, ALoc, &'ast ALoc, EnvInvariant<ALoc>> for 
 pub fn find_defs(
     autocomplete_hooks: &AutocompleteHooks<'_, ALoc>,
     react_jsx: bool,
+    ts_module_augmentation: bool,
     jsdoc_types: &flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &EnvInfo<ALoc>,
@@ -8110,6 +8124,7 @@ pub fn find_defs(
     let mut finder = DefFinder::new(
         autocomplete_hooks,
         react_jsx,
+        ts_module_augmentation,
         jsdoc_types,
         assertion_calls,
         env_info,

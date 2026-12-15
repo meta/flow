@@ -17,6 +17,7 @@ declare module './target' {
     self: Widget;
     options: Options;
     nameCopy: Widget['name'];
+    colorCopy: import('./dep').Color;
   }
   interface Options {
     color?: Color;

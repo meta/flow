@@ -25,6 +25,7 @@ export const widgetFlag: boolean = widget.local.flag;
 export const selfName: string = widget.self.name;
 export const optionsSize: number = widget.options.size;
 export const nameCopy: string = widget.nameCopy;
+export const colorCopy: 'red' | 'blue' = widget.colorCopy;
 export const extraName: string = extraWidget().name;
 export const pkgColor: 'red' | 'blue' = getThing().widget.color;
 export const selfB: string = getSelf().b;
