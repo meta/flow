@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { greet, overload, Models, Color, type User } from './dep';
+import { greet, overload, Models, Color, extraVersion, type User, type ExtraBadge } from './dep';
 import { makeFlowRecord, type FlowRecord } from './flow_dep';
 
 const okUser: User = { id: 1, name: 'Alice' };
@@ -32,4 +32,10 @@ const suppressed: number = 'still ok';
 // @ts-expect-error with no error produces TS2578:
 const unusedExpect: number = 123;
 
-export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect };
+// Module augmentation (`declare module './dep'` in `aug.d.ts` importing `Badge` from `aug_types.ts`):
+const augOk: User = { id: 2, name: 'Bob', badge: { label: 'pro' } };
+const augExtra: ExtraBadge = { label: 'extra' };
+const augVer: number = extraVersion;
+const augBad: User = { id: 3, name: 'Eve', badge: 42 }; // error: TS2322
+
+export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad };

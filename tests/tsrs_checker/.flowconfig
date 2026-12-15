@@ -7,4 +7,5 @@
 [options]
 all=true
 builtin_lib=experimental.tslib
+experimental.ts_augmentation_support=all
 experimental.tsrs_checker=true

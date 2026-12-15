@@ -100,27 +100,34 @@ pub struct DepModuleSig<'a> {
     pub is_global_script: bool,
 }
 
-/// Cached bound `SourceFile` translated from Flow's `PackedTypeSig::Builtins`.
-/// Holds the `Region` that owns the arena allocations for the cached builtins AST.
+/// Cached bound `SourceFile`s translated from Flow's `PackedTypeSig::Builtins`, including
+/// pre-merged ambient module `SourceFile`s for every target in `builtins.augmented_modules`.
+/// Holds the `Region` that owns the arena allocations for the cached builtins ASTs.
 pub struct BuiltinsCache {
     _region: Region,
     pub source_file: P<SourceFile>,
     pub path: Path,
+    pub augmented_files: FxHashMap<String, P<SourceFile>>,
+    pub augmented_file_keys: FxHashMap<String, FileKey>,
+    pub builtin_module_refs: FxHashMap<String, (Option<FileKey>, String)>,
 }
 
 impl BuiltinsCache {
     pub fn new(builtins: &packed_type_sig::Builtins<Loc>, lib_file_name: &str) -> Self {
         let region = Region::new(1 << 20);
-        let (sf, path) = {
+        let (converted, path) = {
             let _scope = region.enter();
-            let sf = sig_convert::convert_builtins_to_source_file(builtins, lib_file_name);
-            let path = sf.path().clone();
-            (sf, path)
+            let converted = sig_convert::convert_builtins_to_source_files(builtins, lib_file_name);
+            let path = converted.source_file.path().clone();
+            (converted, path)
         };
         Self {
             _region: region,
-            source_file: sf,
+            source_file: converted.source_file,
             path,
+            augmented_files: converted.augmented_files,
+            augmented_file_keys: converted.augmented_file_keys,
+            builtin_module_refs: converted.builtin_module_refs,
         }
     }
 }
@@ -174,21 +181,8 @@ impl SharedBuiltinsCache {
                 cell
             }
         };
-        cell.get_or_init(|| {
-            let region = Region::new(1 << 20);
-            let (sf, path) = {
-                let _scope = region.enter();
-                let sf = sig_convert::convert_builtins_to_source_file(builtins, lib_file_name);
-                let path = sf.path().clone();
-                (sf, path)
-            };
-            Arc::new(BuiltinsCache {
-                _region: region,
-                source_file: sf,
-                path,
-            })
-        })
-        .dupe()
+        cell.get_or_init(|| Arc::new(BuiltinsCache::new(builtins, lib_file_name)))
+            .dupe()
     }
 }
 
@@ -316,6 +310,7 @@ impl TsrsWorkerSession {
                     default_lib_paths,
                     self.current_directory.clone(),
                     self.provider.dupe(),
+                    self.builtins.dupe(),
                 ));
                 let checker = tsrs_checker::new_checker(program.get());
                 (program, checker)
@@ -452,6 +447,7 @@ impl TsrsWorkerSession {
                     default_lib_paths,
                     self.current_directory.clone(),
                     self.provider.dupe(),
+                    self.builtins.dupe(),
                 ));
                 for (dep_fk, dep_norm) in preloaded_keys {
                     program.register_file_key(&dep_norm, dep_fk);
@@ -583,35 +579,112 @@ fn check_ts_file_in_region(input: &TsrsCheckInput<'_>) -> Vec<TsrsDiagnostic> {
         FxHashMap::default();
 
     // 1. Global builtins from Flow's PackedTypeSig::Builtins.
+    let mut eager_augmented_files: FxHashMap<String, P<SourceFile>> = FxHashMap::default();
+    let mut eager_builtin_module_refs: FxHashMap<String, (Option<FileKey>, String)> =
+        FxHashMap::default();
+    let mut builtins_lib_path: Option<Path> = None;
     if let Some(cached) = &input.builtins {
         source_files.push(cached.source_file);
         default_lib_paths.insert(cached.path.clone());
+        builtins_lib_path = Some(cached.path.clone());
+        eager_augmented_files.extend(cached.augmented_files.iter().map(|(k, &v)| (k.clone(), v)));
+        eager_builtin_module_refs.extend(
+            cached
+                .builtin_module_refs
+                .iter()
+                .map(|(k, (fk, s))| (k.clone(), (fk.dupe(), s.clone()))),
+        );
     } else if let Some(builtins) = input.uncached_builtins {
-        let sf = sig_convert::convert_builtins_to_source_file(builtins, "/.lib/lib.d.ts");
-        default_lib_paths.insert(sf.path().clone());
-        source_files.push(sf);
+        let converted = sig_convert::convert_builtins_to_source_files(builtins, "/.lib/lib.d.ts");
+        let path = converted.source_file.path().clone();
+        default_lib_paths.insert(path.clone());
+        builtins_lib_path = Some(path);
+        source_files.push(converted.source_file);
+        eager_augmented_files = converted.augmented_files;
+        eager_builtin_module_refs = converted.builtin_module_refs;
     }
 
-    // 2. Dependencies strictly from Flow's PackedTypeSig::Module.
+    // 2. Dependencies strictly from Flow's PackedTypeSig::Module (preferring pre-merged
+    // `Builtins::augmented_modules` when present, unless the target itself is an augmenting file).
+    let target_is_augmenting = needs_isolated_ast(input.ast);
     let typed_dep_paths: std::collections::HashSet<String> = input
         .deps
         .iter()
         .map(|d| normalize_tsrs_file_name(&d.file_name))
         .collect();
+    let mut dep_requires_by_norm: FxHashMap<String, &BTreeMap<String, String>> =
+        FxHashMap::default();
     for dep in input.deps {
-        let dep_sf = sig_convert::convert_module_sig_to_source_file(
-            dep.module,
-            &dep.file_name,
-            dep.is_global_script,
+        dep_requires_by_norm.insert(
+            normalize_tsrs_file_name(&dep.file_name),
+            &dep.resolved_requires,
         );
+    }
+    let resolve_eager_bref =
+        |src_fk: &Option<FileKey>, raw_spec: &str, fallback_norm: Option<&str>| -> Option<String> {
+            if let Some(fk) = src_fk {
+                let src_norm = normalize_tsrs_file_name(&fk.to_absolute());
+                if let Some(reqs) = dep_requires_by_norm.get(&src_norm)
+                    && let Some(target) = reqs.get(raw_spec)
+                {
+                    return Some(target.clone());
+                }
+            }
+            if let Some(fb) = fallback_norm
+                && let Some(reqs) = dep_requires_by_norm.get(fb)
+                && let Some(target) = reqs.get(raw_spec)
+            {
+                return Some(target.clone());
+            }
+            None
+        };
+    if let Some(lib_path) = &builtins_lib_path
+        && !eager_builtin_module_refs.is_empty()
+    {
+        let mut cache: ModeAwareCache<P<ResolvedModule>> = ModeAwareCache::default();
+        for (bref_spec, (src_fk, raw_spec)) in &eager_builtin_module_refs {
+            if let Some(target) = resolve_eager_bref(src_fk, raw_spec, None) {
+                let norm = normalize_tsrs_file_name(&target);
+                let has_typed_sig = typed_dep_paths.contains(&norm);
+                let rm = FlowTsrsProgram::make_resolved_module(raw_spec, &target, has_typed_sig);
+                insert_resolved_module(&mut cache, bref_spec, rm);
+            }
+        }
+        resolved_modules.insert(lib_path.clone(), cache);
+    }
+    for dep in input.deps {
+        let dep_norm = normalize_tsrs_file_name(&dep.file_name);
+        let used_augmented = !target_is_augmenting && eager_augmented_files.contains_key(&dep_norm);
+        let dep_sf = if used_augmented {
+            eager_augmented_files[&dep_norm]
+        } else {
+            sig_convert::convert_module_sig_to_source_file(
+                dep.module,
+                &dep.file_name,
+                dep.is_global_script,
+            )
+        };
         let dep_path = dep_sf.path().clone();
-        if !dep.resolved_requires.is_empty() {
+        if !dep.resolved_requires.is_empty()
+            || (used_augmented && !eager_builtin_module_refs.is_empty())
+        {
             let mut cache: ModeAwareCache<P<ResolvedModule>> = ModeAwareCache::default();
             for (spec, target) in &dep.resolved_requires {
                 let norm = normalize_tsrs_file_name(target);
                 let has_typed_sig = typed_dep_paths.contains(&norm);
                 let rm = FlowTsrsProgram::make_resolved_module(spec, target, has_typed_sig);
                 insert_resolved_module(&mut cache, spec, rm);
+            }
+            if used_augmented {
+                for (bref_spec, (src_fk, raw_spec)) in &eager_builtin_module_refs {
+                    if let Some(target) = resolve_eager_bref(src_fk, raw_spec, Some(&dep_norm)) {
+                        let norm = normalize_tsrs_file_name(&target);
+                        let has_typed_sig = typed_dep_paths.contains(&norm);
+                        let rm =
+                            FlowTsrsProgram::make_resolved_module(raw_spec, &target, has_typed_sig);
+                        insert_resolved_module(&mut cache, bref_spec, rm);
+                    }
+                }
             }
             resolved_modules.insert(dep_path, cache);
         }

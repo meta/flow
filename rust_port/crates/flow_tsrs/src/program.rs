@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 
+use dupe::Dupe;
 use dupe::OptionDupedExt;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
@@ -646,9 +647,15 @@ struct LazyDepCache {
     file_keys_by_path: FxHashMap<String, FileKey>,
     resolved_modules: FxHashMap<(Path, String), Option<P<ResolvedModule>>>,
     dep_files: FxHashMap<String, Option<P<SourceFile>>>,
+    accessed_augmented_files: FxHashSet<String>,
     loaded_dep_count: usize,
     active_target: Option<(String, P<SourceFile>)>,
     active_target_referenced: bool,
+    /// When the active target file itself contains `declare module` augmentations, bypass
+    /// `BuiltinsCache::augmented_files` so `tsrs_checker` merges the target's own augmentation
+    /// blocks onto the unaugmented dependency signature once instead of double-merging them
+    /// (which would emit false-positive TS2300/TS2451 on non-interface augmentations).
+    skip_augmented_files: bool,
     augmenting_deps: Vec<(FileKey, String)>,
 }
 
@@ -677,6 +684,7 @@ pub struct FlowTsrsProgram {
     symlinks: P<KnownSymlinks>,
     use_case_sensitive_file_names: bool,
     lazy: Option<LazyDepState>,
+    builtins: Option<Arc<crate::BuiltinsCache>>,
 }
 
 impl FlowTsrsProgram {
@@ -694,6 +702,7 @@ impl FlowTsrsProgram {
             default_lib_paths,
             current_directory,
             None,
+            None,
         )
     }
 
@@ -703,6 +712,7 @@ impl FlowTsrsProgram {
         default_lib_paths: FxHashSet<Path>,
         current_directory: String,
         provider: Arc<dyn TsrsDepProvider>,
+        builtins: Option<Arc<crate::BuiltinsCache>>,
     ) -> Self {
         let lazy = LazyDepState {
             provider,
@@ -710,9 +720,11 @@ impl FlowTsrsProgram {
                 file_keys_by_path: FxHashMap::default(),
                 resolved_modules: FxHashMap::default(),
                 dep_files: FxHashMap::default(),
+                accessed_augmented_files: FxHashSet::default(),
                 loaded_dep_count: 0,
                 active_target: None,
                 active_target_referenced: false,
+                skip_augmented_files: false,
                 augmenting_deps: Vec::new(),
             }),
         };
@@ -723,6 +735,7 @@ impl FlowTsrsProgram {
             default_lib_paths,
             current_directory,
             Some(lazy),
+            builtins,
         )
     }
 
@@ -733,6 +746,7 @@ impl FlowTsrsProgram {
         default_lib_paths: FxHashSet<Path>,
         current_directory: String,
         lazy: Option<LazyDepState>,
+        builtins: Option<Arc<crate::BuiltinsCache>>,
     ) -> Self {
         let mut files_by_path = FxHashMap::default();
         for &sf in &source_files {
@@ -755,6 +769,7 @@ impl FlowTsrsProgram {
             symlinks,
             use_case_sensitive_file_names: true,
             lazy,
+            builtins,
         }
     }
 
@@ -771,6 +786,7 @@ impl FlowTsrsProgram {
                 .insert(normalized_path.to_string(), file_key);
             guard.active_target = Some((normalized_path.to_string(), target_sf));
             guard.active_target_referenced = false;
+            guard.skip_augmented_files = !target_sf.module_augmentations().is_empty();
             guard.augmenting_deps.clear();
         }
     }
@@ -793,9 +809,11 @@ impl FlowTsrsProgram {
     }
 
     pub(crate) fn has_cached_dep(&self, normalized_path: &str) -> bool {
-        self.lazy
-            .as_ref()
-            .is_some_and(|lazy| lazy.lock_cache().dep_files.contains_key(normalized_path))
+        self.lazy.as_ref().is_some_and(|lazy| {
+            let guard = lazy.lock_cache();
+            guard.dep_files.contains_key(normalized_path)
+                || guard.accessed_augmented_files.contains(normalized_path)
+        })
     }
 
     pub(crate) fn take_active_target_referenced(&self) -> bool {
@@ -873,6 +891,16 @@ impl FlowTsrsProgram {
                 guard.active_target_referenced = true;
                 return Some(sf);
             }
+            // Prefer the pre-merged augmented module signature from `Builtins::augmented_modules`
+            // (matching Flow's `check_service::typed_augmented_module_opt`), except when checking an
+            // augmenting file itself (where `tsrs_checker` merges the target's own blocks directly).
+            if !guard.skip_augmented_files
+                && let Some(builtins) = &self.builtins
+                && let Some(&aug_sf) = builtins.augmented_files.get(&norm)
+            {
+                guard.accessed_augmented_files.insert(norm);
+                return Some(aug_sf);
+            }
             if let Some(&cached) = guard.dep_files.get(&norm) {
                 return cached;
             }
@@ -883,8 +911,15 @@ impl FlowTsrsProgram {
             .provider
             .load_module_sig(&dep_fk)
             .map(|sig| crate::sig_convert::convert_module_sig_to_source_file(&sig, &norm, false));
+        // When `Builtins::augmented_modules` already holds merged module augmentations, don't
+        // trigger the isolated 2-pass fallback purely for `module_augmentations` on a dependency
+        // (doing so would double-merge that dep's `declare module` block onto `augmented_files`).
+        let builtins_has_augmented_modules = self
+            .builtins
+            .as_ref()
+            .is_some_and(|b| !b.augmented_files.is_empty());
         let has_augmentations = converted.is_some_and(|sf| {
-            !sf.module_augmentations().is_empty()
+            (!builtins_has_augmented_modules && !sf.module_augmentations().is_empty())
                 || !sf.pattern_ambient_modules().is_empty()
                 || sf.global_exports().is_some()
         });
@@ -922,22 +957,54 @@ impl FlowTsrsProgram {
         }
         let lazy = self.lazy.as_ref()?;
         let key = (source_file.path().clone(), module_reference.to_string());
-        let from_fk = {
+        let (from_fk, effective_spec) = {
             let guard = lazy.lock_cache();
             if let Some(&cached) = guard.resolved_modules.get(&key) {
                 return cached;
             }
-            guard
-                .file_keys_by_path
-                .get(source_file.path().as_str())
-                .duped()?
+            if let Some(builtins) = &self.builtins
+                && let Some((opt_src_fk, raw_spec)) =
+                    builtins.builtin_module_refs.get(module_reference)
+            {
+                let from_fk = opt_src_fk
+                    .dupe()
+                    .or_else(|| {
+                        builtins
+                            .augmented_file_keys
+                            .get(source_file.path().as_str())
+                            .duped()
+                    })
+                    .or_else(|| {
+                        guard
+                            .file_keys_by_path
+                            .get(source_file.path().as_str())
+                            .duped()
+                    })?;
+                (from_fk, raw_spec.as_str())
+            } else {
+                let from_fk = self
+                    .builtins
+                    .as_ref()
+                    .and_then(|b| {
+                        b.augmented_file_keys
+                            .get(source_file.path().as_str())
+                            .duped()
+                    })
+                    .or_else(|| {
+                        guard
+                            .file_keys_by_path
+                            .get(source_file.path().as_str())
+                            .duped()
+                    })?;
+                (from_fk, module_reference)
+            }
         };
-        let resolved = lazy.provider.resolve_module(&from_fk, module_reference);
+        let resolved = lazy.provider.resolve_module(&from_fk, effective_spec);
         let (target_key_pair, rm) = match resolved {
             Some(target) => {
                 let norm = normalize_tsrs_file_name(&target.file_name);
                 let rm = Self::make_resolved_module(
-                    module_reference,
+                    effective_spec,
                     &target.file_name,
                     target.has_typed_sig,
                 );

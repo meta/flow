@@ -11,9 +11,13 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::collections::VecDeque;
 
+use dupe::Dupe;
+use dupe::OptionDupedExt;
 use flow_common::flow_import_specifier::Userland;
 use flow_common::polarity::Polarity;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
@@ -22,12 +26,14 @@ use flow_parser::ast::expression::UnaryOperator;
 use flow_parser::ast::types::TypeGuardKind;
 use flow_parser::ast::types::object::MappedTypeOptionalFlag;
 use flow_parser::ast::types::object::MappedTypeVarianceOp;
+use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
 use flow_type_sig::compact_table::Index;
 use flow_type_sig::compact_table::Table;
 use flow_type_sig::packed_type_sig;
 use flow_type_sig::type_sig::*;
 use flow_type_sig::type_sig_pack as pack;
+use rustc_hash::FxHashMap;
 use tsrs_ast::Kind;
 use tsrs_ast::ModifierList;
 use tsrs_ast::Node;
@@ -59,6 +65,8 @@ pub fn convert_module_sig_to_source_file(
         &module.pattern_defs,
         &module.patterns,
         is_global_script,
+        false,
+        None,
     );
     let stmts = conv.convert_module(module);
     let synth_text = conv.synth_text.into_inner();
@@ -71,12 +79,68 @@ pub fn convert_module_sig_to_source_file(
     )
 }
 
+/// Converted outputs of Flow's `PackedTypeSig::Builtins`: the global ambient `lib.d.ts` file,
+/// pre-merged ambient module `SourceFile`s for every target in `builtins.augmented_modules`,
+/// and synthetic module-ref resolution entries preserving each augmenting file's `FileKey`.
+pub struct ConvertedBuiltins {
+    pub source_file: P<SourceFile>,
+    pub augmented_files: FxHashMap<String, P<SourceFile>>,
+    pub augmented_file_keys: FxHashMap<String, FileKey>,
+    pub builtin_module_refs: FxHashMap<String, (Option<FileKey>, String)>,
+}
+
 /// Translates Flow's merged `PackedTypeSig::Builtins` (tslib + `[libs]` + global `.d.ts` +
-/// `declare global`) into a bound global ambient `tsrs_ast::SourceFile`.
-pub fn convert_builtins_to_source_file(
+/// `declare global` + `declare module` augmentations) into bound ambient `tsrs_ast::SourceFile`s.
+pub fn convert_builtins_to_source_files(
     builtins: &packed_type_sig::Builtins<Loc>,
     file_name: &str,
-) -> P<SourceFile> {
+) -> ConvertedBuiltins {
+    let mut bref_names = Vec::with_capacity(builtins.module_refs.len());
+    let mut builtin_module_refs = FxHashMap::default();
+    for i in 0..builtins.module_refs.len() {
+        let raw_spec = builtins
+            .module_refs
+            .get(Index::<Userland>::new(i))
+            .as_str()
+            .to_string();
+        let source_fk = builtins.module_ref_sources.get(&i).duped();
+        let is_ambient_lib_module = builtins.global_modules.contains_key(raw_spec.as_str())
+            || builtins.global_modules.keys().any(|pat| {
+                if let Some((prefix, suffix)) = pat.as_str().split_once('*') {
+                    raw_spec.len() >= prefix.len() + suffix.len()
+                        && raw_spec.starts_with(prefix)
+                        && raw_spec.ends_with(suffix)
+                } else {
+                    false
+                }
+            });
+        // Preserve raw specifiers for `[libs]` cross-module imports (`source_fk.is_none()`) and
+        // ambient `declare module` targets so `tsrs_checker::try_find_ambient_module` matches them;
+        // rewrite source-originating imports to unique `__flow_bref_<i>__` keys so relative imports
+        // from distinct augmenting files resolve against each file's own `FileKey`.
+        if source_fk.is_some() && !is_ambient_lib_module {
+            let synthetic_spec = format!("__flow_bref_{i}__");
+            builtin_module_refs.insert(synthetic_spec.clone(), (source_fk, raw_spec));
+            bref_names.push(synthetic_spec);
+        } else {
+            bref_names.push(raw_spec);
+        }
+    }
+
+    let mut idx_to_global_names: HashMap<usize, Vec<String>> = HashMap::new();
+    for (name, idx) in &builtins.global_values {
+        let entry = idx_to_global_names.entry(idx.as_usize()).or_default();
+        if !entry.iter().any(|n| n == name.as_str()) {
+            entry.push(name.to_string());
+        }
+    }
+    for (name, idx) in &builtins.global_types {
+        let entry = idx_to_global_names.entry(idx.as_usize()).or_default();
+        if !entry.iter().any(|n| n == name.as_str()) {
+            entry.push(name.to_string());
+        }
+    }
+
     let mut conv = SigConverter::new(
         &builtins.module_refs,
         &builtins.local_defs,
@@ -84,16 +148,52 @@ pub fn convert_builtins_to_source_file(
         &builtins.pattern_defs,
         &builtins.patterns,
         true,
+        true,
+        Some(&bref_names),
     );
-    let stmts = conv.convert_builtins(builtins);
+    let stmts = conv.convert_builtins(builtins, &idx_to_global_names);
     let synth_text = conv.synth_text.into_inner();
-    build_ambient_source_file(
+    let source_file = build_ambient_source_file(
         file_name,
         &synth_text,
         stmts,
         conv.has_dynamic_import,
         false,
-    )
+    );
+
+    let mut augmented_files = FxHashMap::default();
+    let mut augmented_file_keys = FxHashMap::default();
+    for (file_key, mod_def) in &builtins.augmented_modules {
+        let norm_name = normalize_tsrs_file_name(&file_key.to_absolute());
+        let mut aug_conv = SigConverter::new(
+            &builtins.module_refs,
+            &builtins.local_defs,
+            &builtins.remote_refs,
+            &builtins.pattern_defs,
+            &builtins.patterns,
+            false,
+            true,
+            Some(&bref_names),
+        );
+        let aug_stmts = aug_conv.convert_augmented_module(mod_def, &idx_to_global_names);
+        let aug_text = aug_conv.synth_text.into_inner();
+        let aug_sf = build_ambient_source_file(
+            &norm_name,
+            &aug_text,
+            aug_stmts,
+            aug_conv.has_dynamic_import,
+            true,
+        );
+        augmented_files.insert(norm_name.clone(), aug_sf);
+        augmented_file_keys.insert(norm_name, file_key.dupe());
+    }
+
+    ConvertedBuiltins {
+        source_file,
+        augmented_files,
+        augmented_file_keys,
+        builtin_module_refs,
+    }
 }
 
 fn build_ambient_source_file(
@@ -149,11 +249,19 @@ fn has_top_level_module_indicator(stmts: &[P<Node>]) -> bool {
 struct SigConverter<'a> {
     f: NodeFactory,
     module_refs: &'a Table<Userland>,
+    module_ref_overrides: Option<&'a [String]>,
     local_defs: &'a Table<pack::PackedDef<Index<Loc>>>,
     remote_refs: &'a Table<pack::RemoteRef<Index<Loc>>>,
     pattern_defs: &'a Table<pack::Packed<Index<Loc>>>,
     patterns: &'a Table<pack::Pattern<Index<Loc>>>,
     is_global_scope: bool,
+    demand_track: bool,
+    pending_local_defs: RefCell<VecDeque<usize>>,
+    seen_local_defs: RefCell<HashSet<usize>>,
+    /// `local_defs` indices borrowed from global `lib.d.ts` (never emitted or merged locally in
+    /// an augmented module `SourceFile`).
+    borrowed_global_defs: HashSet<usize>,
+    used_remote_refs: RefCell<BTreeSet<usize>>,
     /// Canonical declaration identifier for each `local_defs[i]`.
     local_def_names: Vec<String>,
     /// Canonical identifier for each `remote_refs[i]`.
@@ -181,6 +289,8 @@ impl<'a> SigConverter<'a> {
         pattern_defs: &'a Table<pack::Packed<Index<Loc>>>,
         patterns: &'a Table<pack::Pattern<Index<Loc>>>,
         is_global_scope: bool,
+        demand_track: bool,
+        module_ref_overrides: Option<&'a [String]>,
     ) -> Self {
         let local_def_names: Vec<String> = (0..local_defs.len())
             .map(|i| {
@@ -193,16 +303,28 @@ impl<'a> SigConverter<'a> {
             })
             .collect();
         let remote_ref_names: Vec<String> = (0..remote_refs.len())
-            .map(|i| format!("__sig_r_{i}"))
+            .map(|i| {
+                if is_global_scope {
+                    format!("__b_r_{i}")
+                } else {
+                    format!("__sig_r_{i}")
+                }
+            })
             .collect();
         Self {
             f: NodeFactory::default(),
             module_refs,
+            module_ref_overrides,
             local_defs,
             remote_refs,
             pattern_defs,
             patterns,
             is_global_scope,
+            demand_track,
+            pending_local_defs: RefCell::new(VecDeque::new()),
+            seen_local_defs: RefCell::new(HashSet::new()),
+            borrowed_global_defs: HashSet::new(),
+            used_remote_refs: RefCell::new(BTreeSet::new()),
             local_def_names,
             remote_ref_names,
             temp_counter: 0,
@@ -213,6 +335,24 @@ impl<'a> SigConverter<'a> {
             packed_depth: 0,
             synth_text: RefCell::new(String::from(";")),
         }
+    }
+
+    fn local_def_name(&self, idx: usize) -> String {
+        if self.demand_track && self.seen_local_defs.borrow_mut().insert(idx) {
+            self.pending_local_defs.borrow_mut().push_back(idx);
+        }
+        self.local_def_names[idx].clone()
+    }
+
+    fn remote_ref_name(&self, idx: usize) -> String {
+        if self.demand_track {
+            self.used_remote_refs.borrow_mut().insert(idx);
+        }
+        self.remote_ref_names[idx].clone()
+    }
+
+    fn pop_pending_local_def(&self) -> Option<usize> {
+        self.pending_local_defs.borrow_mut().pop_front()
     }
 
     fn fresh_name(&mut self, prefix: &str) -> String {
@@ -275,43 +415,58 @@ impl<'a> SigConverter<'a> {
         &self,
         idx: Index<flow_common::flow_import_specifier::FlowImportSpecifier>,
     ) -> &str {
+        if let Some(overrides) = self.module_ref_overrides
+            && let Some(spec) = overrides.get(idx.as_usize())
+        {
+            return spec.as_str();
+        }
         self.module_refs
             .get(Index::<Userland>::new(idx.as_usize()))
             .as_str()
     }
 
     fn userland_ref_str(&self, idx: Index<Userland>) -> &str {
+        if let Some(overrides) = self.module_ref_overrides
+            && let Some(spec) = overrides.get(idx.as_usize())
+        {
+            return spec.as_str();
+        }
         self.module_refs.get(idx).as_str()
+    }
+
+    fn unify_esmodule_value_and_type_names(&mut self, mk: &pack::ModuleKind<Index<Loc>>) {
+        if let pack::ModuleKind::ESModule {
+            type_exports,
+            exports,
+            info,
+            ..
+        } = mk
+        {
+            let mut val_bindings: HashMap<&str, usize> = HashMap::new();
+            for (k, exp) in info.export_keys.iter().zip(exports.iter()) {
+                if let pack::Export::ExportBinding(idx) = exp {
+                    val_bindings.insert(k.as_str(), idx.as_usize());
+                }
+            }
+            for (k, texp) in info.type_export_keys.iter().zip(type_exports.iter()) {
+                if let pack::TypeExport::ExportTypeBinding(t_idx) = texp
+                    && let Some(&v_idx) = val_bindings.get(k.as_str())
+                    && v_idx != t_idx.as_usize()
+                    && !self.borrowed_global_defs.contains(&v_idx)
+                    && !self.borrowed_global_defs.contains(&t_idx.as_usize())
+                {
+                    let shared = self.local_def_names[v_idx].clone();
+                    self.local_def_names[t_idx.as_usize()] = shared;
+                }
+            }
+        }
     }
 
     fn convert_module(&mut self, module: &packed_type_sig::Module<Loc>) -> Vec<P<Node>> {
         // Pre-pass: unify local_def names when an ESModule exports both a value binding and a
         // type binding under the exact same export name (TS declaration merging across value+type).
         if !self.is_global_scope {
-            if let pack::ModuleKind::ESModule {
-                type_exports,
-                exports,
-                info,
-                ..
-            } = &module.module_kind
-            {
-                let mut val_bindings: HashMap<&str, usize> = HashMap::new();
-                for (k, exp) in info.export_keys.iter().zip(exports.iter()) {
-                    if let pack::Export::ExportBinding(idx) = exp {
-                        val_bindings.insert(k.as_str(), idx.as_usize());
-                    }
-                }
-                for (k, texp) in info.type_export_keys.iter().zip(type_exports.iter()) {
-                    if let pack::TypeExport::ExportTypeBinding(t_idx) = texp {
-                        if let Some(&v_idx) = val_bindings.get(k.as_str()) {
-                            if v_idx != t_idx.as_usize() {
-                                let shared = self.local_def_names[v_idx].clone();
-                                self.local_def_names[t_idx.as_usize()] = shared;
-                            }
-                        }
-                    }
-                }
-            }
+            self.unify_esmodule_value_and_type_names(&module.module_kind);
         }
 
         let mut stmts = Vec::new();
@@ -414,22 +569,133 @@ impl<'a> SigConverter<'a> {
         }
     }
 
-    fn convert_builtins(&mut self, builtins: &packed_type_sig::Builtins<Loc>) -> Vec<P<Node>> {
-        // Map each local_def index to its exposed global name(s), or internal helper name.
-        let mut idx_to_global_names: HashMap<usize, Vec<String>> = HashMap::new();
-        for (name, idx) in &builtins.global_values {
-            let entry = idx_to_global_names.entry(idx.as_usize()).or_default();
-            if !entry.iter().any(|n| n == name.as_str()) {
-                entry.push(name.to_string());
+    fn convert_augmented_module(
+        &mut self,
+        mod_def: &packed_type_sig::ModuleDef<Index<Loc>>,
+        idx_to_global_names: &HashMap<usize, Vec<String>>,
+    ) -> Vec<P<Node>> {
+        // Reuse the real global declaration names from `lib.d.ts` (including `globalThis`, which
+        // binds to `tsrs_checker`'s native `globalThis` symbol) for any `local_defs` entry already
+        // exposed as a global instead of emitting duplicate module-local shadow copies.
+        for (&i, names) in idx_to_global_names {
+            if let Some(first) = names.first() {
+                self.local_def_names[i] = first.clone();
+                self.seen_local_defs.borrow_mut().insert(i);
+                self.borrowed_global_defs.insert(i);
             }
         }
-        for (name, idx) in &builtins.global_types {
-            let entry = idx_to_global_names.entry(idx.as_usize()).or_default();
-            if !entry.iter().any(|n| n == name.as_str()) {
-                entry.push(name.to_string());
-            }
+        self.unify_esmodule_value_and_type_names(&mod_def.module_kind);
+
+        let mut export_stmts = self.convert_module_kind(&mod_def.module_kind);
+
+        let mut def_stmts = Vec::new();
+        while let Some(i) = self.pop_pending_local_def() {
+            let def = self
+                .local_defs
+                .get(Index::<pack::PackedDef<Index<Loc>>>::new(i));
+            let decl_name = self.local_def_names[i].clone();
+            def_stmts.extend(self.convert_def(def, &decl_name, true, false));
         }
 
+        let used_remotes: Vec<usize> = self.used_remote_refs.borrow().iter().copied().collect();
+        let mut stmts = Vec::new();
+        for i in used_remotes {
+            let rref = self
+                .remote_refs
+                .get(Index::<pack::RemoteRef<Index<Loc>>>::new(i));
+            if let Some(stmt) = self.convert_remote_ref(i, rref) {
+                stmts.push(stmt);
+            }
+        }
+        if !self.extra_stmts.is_empty() {
+            stmts.extend(std::mem::take(&mut self.extra_stmts));
+        }
+        stmts.append(&mut def_stmts);
+        stmts.append(&mut export_stmts);
+        stmts
+    }
+
+    fn convert_global_remote_ref(&mut self, idx: usize) -> Vec<P<Node>> {
+        let local_name = self.remote_ref_names[idx].clone();
+        let rref = self
+            .remote_refs
+            .get(Index::<pack::RemoteRef<Index<Loc>>>::new(idx));
+        let mut out = Vec::new();
+        match rref {
+            pack::RemoteRef::ImportType { index, remote, .. } => {
+                self.has_dynamic_import = true;
+                let spec = self.module_ref_str(*index).to_string();
+                let arg = self.f.new_literal_type_node(self.string_lit(&spec));
+                let qual = self.ident(remote.as_str());
+                let imp = self
+                    .f
+                    .new_import_type_node(false, arg, None, Some(qual), None);
+                out.push(self.f.new_type_alias_declaration(
+                    None,
+                    self.ident(&local_name),
+                    None,
+                    Some(imp),
+                ));
+            }
+            pack::RemoteRef::ImportTypeNs { index, .. } => {
+                self.has_dynamic_import = true;
+                let spec = self.module_ref_str(*index).to_string();
+                let arg = self.f.new_literal_type_node(self.string_lit(&spec));
+                let imp = self.f.new_import_type_node(false, arg, None, None, None);
+                out.push(self.f.new_type_alias_declaration(
+                    None,
+                    self.ident(&local_name),
+                    None,
+                    Some(imp),
+                ));
+            }
+            pack::RemoteRef::Import { index, remote, .. }
+            | pack::RemoteRef::ImportTypeof { index, remote, .. } => {
+                self.has_dynamic_import = true;
+                let spec = self.module_ref_str(*index).to_string();
+                let arg_val = self.f.new_literal_type_node(self.string_lit(&spec));
+                let qual_val = self.ident(remote.as_str());
+                let val_ty = self
+                    .f
+                    .new_import_type_node(true, arg_val, None, Some(qual_val), None);
+                out.push(self.make_var_decl(&local_name, val_ty, true, false));
+                let arg_ty = self.f.new_literal_type_node(self.string_lit(&spec));
+                let qual_ty = self.ident(remote.as_str());
+                let ty = self
+                    .f
+                    .new_import_type_node(false, arg_ty, None, Some(qual_ty), None);
+                out.push(self.f.new_type_alias_declaration(
+                    None,
+                    self.ident(&local_name),
+                    None,
+                    Some(ty),
+                ));
+            }
+            pack::RemoteRef::ImportNs { index, .. }
+            | pack::RemoteRef::ImportTypeofNs { index, .. } => {
+                self.has_dynamic_import = true;
+                let spec = self.module_ref_str(*index).to_string();
+                let arg_val = self.f.new_literal_type_node(self.string_lit(&spec));
+                let val_ty = self.f.new_import_type_node(true, arg_val, None, None, None);
+                out.push(self.make_var_decl(&local_name, val_ty, true, false));
+                let arg_ty = self.f.new_literal_type_node(self.string_lit(&spec));
+                let ty = self.f.new_import_type_node(false, arg_ty, None, None, None);
+                out.push(self.f.new_type_alias_declaration(
+                    None,
+                    self.ident(&local_name),
+                    None,
+                    Some(ty),
+                ));
+            }
+        }
+        out
+    }
+
+    fn convert_builtins(
+        &mut self,
+        builtins: &packed_type_sig::Builtins<Loc>,
+        idx_to_global_names: &HashMap<usize, Vec<String>>,
+    ) -> Vec<P<Node>> {
         // Set canonical name for LocalRef resolution.
         for i in 0..self.local_defs.len() {
             if let Some(names) = idx_to_global_names.get(&i) {
@@ -441,11 +707,23 @@ impl<'a> SigConverter<'a> {
 
         let mut stmts = Vec::new();
 
-        // Emit every local_def (using its global name when exposed in global_values/global_types).
+        // Emit exposed global_values/global_types first and mark them seen so the demand queue
+        // only pulls in helper defs reachable from globals, global_modules, and UMD globals
+        // (leaving augmented-module-private defs inside their own augmented SourceFiles).
         // Skip `globalThis`: Flow synthesizes a self-referential `globalThis` namespace containing all globals,
         // whereas `tsrs_checker` builds the `globalThis` builtin symbol natively (merging a duplicate
         // `declare namespace globalThis` creates a parent cycle in `get_fully_qualified_name`).
-        for i in 0..self.local_defs.len() {
+        let mut global_indices: Vec<usize> = idx_to_global_names.keys().copied().collect();
+        global_indices.sort_unstable();
+        // Pre-mark every exposed global index as seen BEFORE converting any def so a lower-indexed
+        // global referencing a higher-indexed global never queues a duplicate emission in the drain.
+        {
+            let mut seen = self.seen_local_defs.borrow_mut();
+            for &i in &global_indices {
+                seen.insert(i);
+            }
+        }
+        for i in global_indices {
             let def = self
                 .local_defs
                 .get(Index::<pack::PackedDef<Index<Loc>>>::new(i));
@@ -456,12 +734,6 @@ impl<'a> SigConverter<'a> {
                     }
                     stmts.extend(self.convert_def(def, name, true, false));
                 }
-            } else {
-                let name = self.local_def_names[i].clone();
-                if name == "globalThis" {
-                    continue;
-                }
-                stmts.extend(self.convert_def(def, &name, true, false));
             }
         }
 
@@ -493,10 +765,31 @@ impl<'a> SigConverter<'a> {
             stmts.push(decl);
         }
 
+        // Drain transitively referenced internal helper defs.
+        while let Some(i) = self.pop_pending_local_def() {
+            let def = self
+                .local_defs
+                .get(Index::<pack::PackedDef<Index<Loc>>>::new(i));
+            let name = self.local_def_names[i].clone();
+            if name == "globalThis" {
+                continue;
+            }
+            stmts.extend(self.convert_def(def, &name, true, false));
+        }
+
+        // Emit global `import(...)` aliases for any remote refs used in globals/global_modules
+        // (without top-level `import` statements, keeping `lib.d.ts` a global script).
+        let used_remotes: Vec<usize> = self.used_remote_refs.borrow().iter().copied().collect();
+        let mut prefix = Vec::new();
+        for i in used_remotes {
+            prefix.extend(self.convert_global_remote_ref(i));
+        }
         if !self.extra_stmts.is_empty() {
-            let mut out = std::mem::take(&mut self.extra_stmts);
-            out.append(&mut stmts);
-            out
+            prefix.extend(std::mem::take(&mut self.extra_stmts));
+        }
+        if !prefix.is_empty() {
+            prefix.append(&mut stmts);
+            prefix
         } else {
             stmts
         }
@@ -596,7 +889,7 @@ impl<'a> SigConverter<'a> {
                     if name.as_str() == "default" {
                         match exp {
                             pack::Export::ExportDefaultBinding(inner) => {
-                                let local = self.local_def_names[inner.index.as_usize()].clone();
+                                let local = self.local_def_name(inner.index.as_usize());
                                 stmts.push(self.f.new_export_assignment(
                                     None,
                                     false,
@@ -616,7 +909,7 @@ impl<'a> SigConverter<'a> {
                                 ));
                             }
                             pack::Export::ExportBinding(idx) => {
-                                let local = self.local_def_names[idx.as_usize()].clone();
+                                let local = self.local_def_name(idx.as_usize());
                                 stmts.push(self.f.new_export_assignment(
                                     None,
                                     false,
@@ -634,7 +927,7 @@ impl<'a> SigConverter<'a> {
                                 ));
                             }
                             pack::Export::ExportFrom(r_idx) => {
-                                let local = self.remote_ref_names[r_idx.as_usize()].clone();
+                                let local = self.remote_ref_name(r_idx.as_usize());
                                 stmts.push(self.f.new_export_assignment(
                                     None,
                                     false,
@@ -643,20 +936,21 @@ impl<'a> SigConverter<'a> {
                                 ));
                             }
                         }
+                        // Ensure any paired default type export (e.g. `const Foo = 1; interface Foo {}; export { Foo as default }`)
+                        // is also queued under demand-tracking.
+                        if let Some(te) = type_export_map.get("default") {
+                            let _ = self.resolve_type_export_name(te);
+                        }
                         emitted_export_names.insert("default".to_string());
                         continue;
                     }
 
                     let val_local = match exp {
-                        pack::Export::ExportBinding(idx) => {
-                            self.local_def_names[idx.as_usize()].clone()
-                        }
+                        pack::Export::ExportBinding(idx) => self.local_def_name(idx.as_usize()),
                         pack::Export::ExportRef(r) => self.resolve_packed_ref_name(r),
-                        pack::Export::ExportFrom(r_idx) => {
-                            self.remote_ref_names[r_idx.as_usize()].clone()
-                        }
+                        pack::Export::ExportFrom(r_idx) => self.remote_ref_name(r_idx.as_usize()),
                         pack::Export::ExportDefaultBinding(inner) => {
-                            self.local_def_names[inner.index.as_usize()].clone()
+                            self.local_def_name(inner.index.as_usize())
                         }
                         pack::Export::ExportDefault(inner) => {
                             let tmp = self.fresh_name("exp");
@@ -793,13 +1087,59 @@ impl<'a> SigConverter<'a> {
                 let mut cjs_target: Option<String> = None;
                 let mut cjs_val_name: Option<String> = None;
                 if let Some(exp_packed) = exports {
-                    // When exporting a LocalRef directly with no separate type_exports, reference it directly.
-                    // When type_exports are also present, emit a fresh local name so we never shadow the
-                    // top-level LocalRef binding inside an ambient `declare module "..."` block!
-                    if type_exports.is_empty()
-                        && let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = exp_packed
+                    // When exporting a LocalRef directly in an external module (or with no
+                    // separate type_exports), merge any type_exports directly onto that LocalRef
+                    // namespace so internal self-references (e.g. `React.HTMLAttributes` inside
+                    // `React.JSX.IntrinsicElements`) see the merged/augmented declarations too.
+                    // Avoid merging directly onto a borrowed global def (would shadow the global)
+                    // or onto a variable def when type_exports contain instantiated declarations
+                    // (`declare var` + instantiated `declare namespace` conflicts in tsrs_binder).
+                    let can_merge_directly = |lr_idx: usize| -> bool {
+                        if type_exports.is_empty() {
+                            return true;
+                        }
+                        if self.is_global_scope || self.borrowed_global_defs.contains(&lr_idx) {
+                            return false;
+                        }
+                        let def = self
+                            .local_defs
+                            .get(Index::<pack::PackedDef<Index<Loc>>>::new(lr_idx));
+                        let is_var_like = matches!(
+                            def,
+                            Def::Variable(_)
+                                | Def::ComponentBinding(_)
+                                | Def::Parameter(_)
+                                | Def::DeclareClassBinding(_)
+                        );
+                        if !is_var_like {
+                            return true;
+                        }
+                        // Uninstantiated type-only namespaces merge cleanly with `declare var`.
+                        !type_exports.iter().any(|te| {
+                            let idx = match te {
+                                pack::TypeExport::ExportTypeBinding(idx) => Some(*idx),
+                                pack::TypeExport::ExportTypeRef(pack::PackedRef::LocalRef(lr)) => {
+                                    Some(lr.index)
+                                }
+                                _ => None,
+                            };
+                            idx.is_some_and(|i| {
+                                matches!(
+                                    self.local_defs.get(i),
+                                    Def::ClassBinding(_)
+                                        | Def::DeclareClassBinding(_)
+                                        | Def::EnumBinding(_)
+                                        | Def::NamespaceBinding(_)
+                                )
+                            })
+                        })
+                    };
+                    if let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = exp_packed
+                        && can_merge_directly(lr.index.as_usize())
                     {
-                        cjs_target = Some(self.local_def_names[lr.index.as_usize()].clone());
+                        let target_name = self.local_def_name(lr.index.as_usize());
+                        cjs_val_name = Some(target_name.clone());
+                        cjs_target = Some(target_name);
                     } else if let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = exp_packed {
                         let cjs_name = self.fresh_name("cjs");
                         let def = self.local_defs.get(lr.index);
@@ -861,20 +1201,16 @@ impl<'a> SigConverter<'a> {
 
     fn resolve_type_export_name(&self, te: &pack::TypeExport<Index<Loc>>) -> String {
         match te {
-            pack::TypeExport::ExportTypeBinding(idx) => {
-                self.local_def_names[idx.as_usize()].clone()
-            }
+            pack::TypeExport::ExportTypeBinding(idx) => self.local_def_name(idx.as_usize()),
             pack::TypeExport::ExportTypeRef(r) => self.resolve_packed_ref_name(r),
-            pack::TypeExport::ExportTypeFrom(r_idx) => {
-                self.remote_ref_names[r_idx.as_usize()].clone()
-            }
+            pack::TypeExport::ExportTypeFrom(r_idx) => self.remote_ref_name(r_idx.as_usize()),
         }
     }
 
     fn resolve_packed_ref_name(&self, r: &pack::PackedRef<Index<Loc>>) -> String {
         match r {
-            pack::PackedRef::LocalRef(lr) => self.local_def_names[lr.index.as_usize()].clone(),
-            pack::PackedRef::RemoteRef(rr) => self.remote_ref_names[rr.index.as_usize()].clone(),
+            pack::PackedRef::LocalRef(lr) => self.local_def_name(lr.index.as_usize()),
+            pack::PackedRef::RemoteRef(rr) => self.remote_ref_name(rr.index.as_usize()),
             pack::PackedRef::BuiltinRef(br) => br.name.to_string(),
         }
     }
@@ -2491,11 +2827,63 @@ impl<'a> SigConverter<'a> {
         }
     }
 
+    fn extract_global_remote_ref_chain(
+        &self,
+        tr: &pack::TyRef<Index<Loc>>,
+    ) -> Option<(bool, String, Option<P<Node>>)> {
+        if !self.is_global_scope {
+            return None;
+        }
+        match tr {
+            pack::TyRef::Unqualified(pack::PackedRef::RemoteRef(rr), _) => {
+                let rref = self.remote_refs.get(rr.index);
+                match rref {
+                    pack::RemoteRef::ImportType { index, remote, .. }
+                    | pack::RemoteRef::Import { index, remote, .. } => Some((
+                        false,
+                        self.module_ref_str(*index).to_string(),
+                        Some(self.ident(remote.as_str())),
+                    )),
+                    pack::RemoteRef::ImportTypeof { index, remote, .. } => Some((
+                        true,
+                        self.module_ref_str(*index).to_string(),
+                        Some(self.ident(remote.as_str())),
+                    )),
+                    pack::RemoteRef::ImportTypeNs { index, .. }
+                    | pack::RemoteRef::ImportNs { index, .. } => {
+                        Some((false, self.module_ref_str(*index).to_string(), None))
+                    }
+                    pack::RemoteRef::ImportTypeofNs { index, .. } => {
+                        Some((true, self.module_ref_str(*index).to_string(), None))
+                    }
+                }
+            }
+            pack::TyRef::Qualified(q) => {
+                let (is_typeof, spec, base_qual) =
+                    self.extract_global_remote_ref_chain(&q.qualification)?;
+                let member = self.ident(q.name.as_str());
+                let qual = match base_qual {
+                    Some(left) => self.f.new_qualified_name(left, member),
+                    None => member,
+                };
+                Some((is_typeof, spec, Some(qual)))
+            }
+            _ => None,
+        }
+    }
+
     fn convert_ty_ref(
         &mut self,
         tr: &pack::TyRef<Index<Loc>>,
         targs: Option<P<NodeList>>,
     ) -> P<Node> {
+        if let Some((is_typeof, spec, qual)) = self.extract_global_remote_ref_chain(tr) {
+            self.has_dynamic_import = true;
+            let arg = self.f.new_literal_type_node(self.string_lit(&spec));
+            return self
+                .f
+                .new_import_type_node(is_typeof, arg, None, qual, targs);
+        }
         match tr {
             pack::TyRef::Unqualified(r, _) => {
                 let name = self.resolve_packed_ref_name(r);

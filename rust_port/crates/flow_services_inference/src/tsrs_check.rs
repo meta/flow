@@ -21,6 +21,7 @@ use flow_aloc::ALoc;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::options::Options;
+use flow_common::options::ReactRuntime;
 use flow_common::reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::parsing_heaps::Transaction;
@@ -73,8 +74,10 @@ impl polymorphic_ast_mapper::LocMapper<ALoc, ALoc, ALoc, (ALoc, Type), std::conv
 /// specifiers and loads `PackedTypeSig::Module`s lazily without any eager transitive BFS.
 struct FlowTransactionDepProvider {
     transaction: Arc<Transaction>,
+    options: Arc<Options>,
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     global_libdefs: Arc<BTreeSet<FileKey>>,
+    jsx_runtime_target: Option<(FileKey, String)>,
 }
 
 impl FlowTransactionDepProvider {
@@ -87,25 +90,50 @@ impl FlowTransactionDepProvider {
 
 impl TsrsDepProvider for FlowTransactionDepProvider {
     fn resolve_module(&self, from_file: &FileKey, specifier: &str) -> Option<ResolvedDepTarget> {
-        let parse = self.transaction.get_typed_parse(from_file)?;
-        let requires = parse.requires();
-        let resolved_data = parse.resolved_requires_unsafe();
-        let resolved_modules = resolved_data.get_resolved_modules();
-        let target_spec = FlowImportSpecifier::userland(FlowSmolStr::new(specifier));
-        for (spec, rm) in requires.iter().zip(resolved_modules.iter()) {
-            if spec == &target_spec {
-                let Ok(dep) = rm.to_result() else {
-                    return None;
-                };
-                let provider = self.transaction.get_provider(&dep)?;
-                if self.is_global_lib(&provider) {
-                    return None;
+        if let Some(parse) = self.transaction.get_typed_parse(from_file) {
+            let requires = parse.requires();
+            let resolved_data = parse.resolved_requires_unsafe();
+            let resolved_modules = resolved_data.get_resolved_modules();
+            let target_spec = FlowImportSpecifier::userland(FlowSmolStr::new(specifier));
+            for (spec, rm) in requires.iter().zip(resolved_modules.iter()) {
+                if spec == &target_spec {
+                    let Ok(dep) = rm.to_result() else {
+                        return None;
+                    };
+                    let provider = self.transaction.get_provider(&dep)?;
+                    if self.is_global_lib(&provider) {
+                        return None;
+                    }
+                    let has_typed_sig = self.transaction.get_typed_parse(&provider).is_some();
+                    return Some(ResolvedDepTarget {
+                        file_name: provider.to_absolute(),
+                        file_key: provider,
+                        has_typed_sig,
+                    });
                 }
-                let has_typed_sig = self.transaction.get_typed_parse(&provider).is_some();
+            }
+        }
+        if specifier == "react/jsx-runtime" {
+            // Resolve from `from_file` first so nested monorepo packages / multi-React workspaces
+            // pick up their nearest `@types/react/jsx-runtime.d.ts`, falling back to the root probe.
+            if let Some((file_key, file_name)) = resolve_jsx_runtime_from(
+                &self.transaction,
+                &self.options,
+                &self.all_unordered_libs,
+                &self.global_libdefs,
+                from_file,
+            ) {
                 return Some(ResolvedDepTarget {
-                    file_name: provider.to_absolute(),
-                    file_key: provider,
-                    has_typed_sig,
+                    file_key,
+                    file_name,
+                    has_typed_sig: true,
+                });
+            }
+            if let Some((file_key, file_name)) = &self.jsx_runtime_target {
+                return Some(ResolvedDepTarget {
+                    file_key: file_key.dupe(),
+                    file_name: file_name.clone(),
+                    has_typed_sig: true,
                 });
             }
         }
@@ -121,12 +149,80 @@ impl TsrsDepProvider for FlowTransactionDepProvider {
     }
 }
 
-fn build_compiler_options(options: &Options) -> CompilerOptions {
+fn resolve_jsx_runtime_from(
+    transaction: &Transaction,
+    options: &Options,
+    all_unordered_libs: &BTreeSet<FlowSmolStr>,
+    global_libdefs: &BTreeSet<FileKey>,
+    importing_file: &FileKey,
+) -> Option<(FileKey, String)> {
+    if options.react_runtime != ReactRuntime::Automatic {
+        return None;
+    }
+    let mref = FlowImportSpecifier::userland(FlowSmolStr::new_inline("react/jsx-runtime"));
+    let node_modules_containers = files::node_modules_containers
+        .read()
+        .unwrap_or_else(|e| e.into_inner());
+    let Ok(dep) = flow_services_module::imported_module(
+        options,
+        transaction,
+        &node_modules_containers,
+        importing_file,
+        None,
+        &mref,
+    ) else {
+        return None;
+    };
+    let provider = transaction.get_provider(&dep)?;
+    if provider.is_lib_file()
+        || files::is_lib_file(all_unordered_libs, &provider)
+        || global_libdefs.contains(&provider)
+    {
+        return None;
+    }
+    // Require a TypeScript declaration/source provider (e.g. `@types/react/jsx-runtime.d.ts`),
+    // never an untyped/runtime JS file like `node_modules/react/jsx-runtime.js` under `all=true`.
+    if !files::has_ts_ext(&provider) {
+        return None;
+    }
+    transaction.get_typed_parse(&provider)?;
+    let file_name = provider.to_absolute();
+    Some((provider, file_name))
+}
+
+fn resolve_jsx_runtime_target(
+    transaction: &Transaction,
+    options: &Options,
+    all_unordered_libs: &BTreeSet<FlowSmolStr>,
+    global_libdefs: &BTreeSet<FileKey>,
+) -> Option<(FileKey, String)> {
+    let root_ts = FileKey::source_file_of_absolute(
+        &options
+            .root
+            .join("__flow_tsrs_jsx_runtime__.tsx")
+            .to_string_lossy(),
+    );
+    resolve_jsx_runtime_from(
+        transaction,
+        options,
+        all_unordered_libs,
+        global_libdefs,
+        &root_ts,
+    )
+}
+
+fn build_compiler_options(options: &Options, has_jsx_runtime: bool) -> CompilerOptions {
+    let (jsx, jsx_import_source) = if has_jsx_runtime {
+        (JsxEmit::REACT_JSX, "react".to_string())
+    } else {
+        (JsxEmit::PRESERVE, String::new())
+    };
     CompilerOptions {
         strict: Tristate::True,
         target: ScriptTarget::ES2022,
         module: ModuleKind::ES_NEXT,
-        jsx: JsxEmit::PRESERVE,
+        jsx,
+        jsx_import_source,
         es_module_interop: Tristate::True,
         allow_synthetic_default_imports: Tristate::True,
         skip_lib_check: Tristate::True,
@@ -137,25 +233,25 @@ fn build_compiler_options(options: &Options) -> CompilerOptions {
 
 pub fn mk_tsrs_worker_session(
     transaction: Arc<Transaction>,
-    options: &Options,
+    options: Arc<Options>,
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     global_libdefs: Arc<BTreeSet<FileKey>>,
     builtins_group: Option<&BuiltinsGroup>,
 ) -> TsrsWorkerSession {
     let cached_builtins: Option<Arc<BuiltinsCache>> =
         builtins_group.map(|bg| GLOBAL_BUILTINS_CACHE.get_or_build(&bg.builtins, "/.lib/lib.d.ts"));
+    let jsx_runtime_target =
+        resolve_jsx_runtime_target(&transaction, &options, &all_unordered_libs, &global_libdefs);
+    let compiler_options = build_compiler_options(&options, jsx_runtime_target.is_some());
+    let root_dir = options.root.to_string_lossy().to_string();
     let provider = Arc::new(FlowTransactionDepProvider {
         transaction,
+        options,
         all_unordered_libs,
         global_libdefs,
+        jsx_runtime_target,
     });
-    let compiler_options = build_compiler_options(options);
-    TsrsWorkerSession::new(
-        cached_builtins,
-        provider,
-        compiler_options,
-        options.root.to_string_lossy().to_string(),
-    )
+    TsrsWorkerSession::new(cached_builtins, provider, compiler_options, root_dir)
 }
 
 pub fn check_ts_file_via_tsrs(

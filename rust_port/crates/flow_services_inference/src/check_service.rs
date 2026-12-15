@@ -959,7 +959,7 @@ pub fn mk_check_file(
                     let session = guard.get_or_insert_with(|| {
                         crate::tsrs_check::mk_tsrs_worker_session(
                             transaction.dupe(),
-                            &options,
+                            options.dupe(),
                             all_unordered_libs.dupe(),
                             global_libdefs.dupe(),
                             builtins_group.as_ref(),
