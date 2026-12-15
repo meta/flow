@@ -744,19 +744,19 @@ fn predicate_no_concretization<'cx>(
                 }
                 // typeof _ ~ "undefined"
                 PredicateInner::VoidP => {
-                    let filtered = type_filter::not_undefined(cx, l.dupe());
+                    let filtered = type_filter::not_undefined(cx, env, l.dupe())?;
                     report_filtering_result_to_predicate_result(filtered, result_collector);
                     Ok(())
                 }
                 // null
                 PredicateInner::NullP => {
-                    let filtered = type_filter::not_null(cx, l.dupe());
+                    let filtered = type_filter::not_null(cx, env, l.dupe())?;
                     report_filtering_result_to_predicate_result(filtered, result_collector);
                     Ok(())
                 }
                 // maybe
                 PredicateInner::MaybeP => {
-                    let filtered = type_filter::not_maybe(cx, l.dupe());
+                    let filtered = type_filter::not_maybe(cx, env, l.dupe())?;
                     report_filtering_result_to_predicate_result(filtered, result_collector);
                     Ok(())
                 }
@@ -774,7 +774,7 @@ fn predicate_no_concretization<'cx>(
                 }
                 // truthyness
                 PredicateInner::TruthyP => {
-                    let filtered = type_filter::not_truthy(cx, l.dupe());
+                    let filtered = type_filter::not_truthy(cx, env, l.dupe())?;
                     report_filtering_result_to_predicate_result(filtered, result_collector);
                     Ok(())
                 }
@@ -983,19 +983,19 @@ fn predicate_no_concretization<'cx>(
         }
         // typeof _ ~ "undefined"
         PredicateInner::VoidP => {
-            let filtered = type_filter::undefined(cx, l.dupe());
+            let filtered = type_filter::undefined(cx, env, l.dupe())?;
             report_filtering_result_to_predicate_result(filtered, result_collector);
             Ok(())
         }
         // null
         PredicateInner::NullP => {
-            let filtered = type_filter::null_filter(cx, l.dupe());
+            let filtered = type_filter::null_filter(cx, env, l.dupe())?;
             report_filtering_result_to_predicate_result(filtered, result_collector);
             Ok(())
         }
         // maybe
         PredicateInner::MaybeP => {
-            let filtered = type_filter::maybe(cx, l.dupe());
+            let filtered = type_filter::maybe(cx, env, l.dupe())?;
             report_filtering_result_to_predicate_result(filtered, result_collector);
             Ok(())
         }
@@ -1013,7 +1013,7 @@ fn predicate_no_concretization<'cx>(
         }
         // truthyness
         PredicateInner::TruthyP => {
-            let filtered = type_filter::truthy(cx, l.dupe());
+            let filtered = type_filter::truthy(cx, env, l.dupe())?;
             report_filtering_result_to_predicate_result(filtered, result_collector);
             Ok(())
         }
@@ -1208,7 +1208,7 @@ fn call_latent_pred<'cx>(
                         if is_target(param_name.as_str(), &fun_type.params) {
                             let filter_result = if sense {
                                 match type_guard {
-                                    None => type_filter::truthy(cx, tin.dupe()),
+                                    None => type_filter::truthy(cx, env, tin.dupe())?,
                                     Some(type_guard) => {
                                         let repositioned = FlowJs::reposition_reason(
                                             cx,
@@ -2663,10 +2663,21 @@ fn prop_exists_test_generic<'cx>(
                                     reason_of_t(&t),
                                     &t,
                                 )?;
-                            if result_collector.from_union.get()
+                            let all_guarded = if result_collector.from_union.get()
                                 && ts.iter().all(is_literal_value)
-                                && ts.iter().all(|t| guard_prop(cx, t, pred))
                             {
+                                let mut all = true;
+                                for t in &ts {
+                                    if !guard_prop(cx, env, t, pred)? {
+                                        all = false;
+                                        break;
+                                    }
+                                }
+                                all
+                            } else {
+                                false
+                            };
+                            if all_guarded {
                                 report_changes_to_input(result_collector);
                             } else {
                                 report_unchanged_filtering_result_to_predicate_result(
@@ -2832,7 +2843,7 @@ fn binary_predicate<'cx>(
         BinaryTest::SentinelProp(deref!((key, loc))) => {
             sentinel_prop_test(key, loc, cx, env, result_collector, sense, left, right)
         }
-        BinaryTest::EqTest => Ok(eq_test(cx, result_collector, sense, left, right)),
+        BinaryTest::EqTest => eq_test(cx, env, result_collector, sense, left, right),
     }
 }
 
@@ -3824,11 +3835,12 @@ fn concretize_and_run_sentinel_prop_test<'cx>(
 
 fn eq_test<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
     result_collector: &PredicateResultCollector,
     sense: bool,
     left: &Type,
     right: &Type,
-) {
+) -> Result<(), FlowJsException> {
     let expected_loc = loc_of_t(right);
     match right.deref() {
         TypeInner::DefT(_, def_t) => match def_t.deref() {
@@ -3874,17 +3886,17 @@ fn eq_test<'cx>(
             }
             DefTInner::VoidT(_) => {
                 let filtered = if sense {
-                    type_filter::undefined(cx, left.dupe())
+                    type_filter::undefined(cx, env, left.dupe())?
                 } else {
-                    type_filter::not_undefined(cx, left.dupe())
+                    type_filter::not_undefined(cx, env, left.dupe())?
                 };
                 report_filtering_result_to_predicate_result(filtered, result_collector);
             }
             DefTInner::NullT(_) => {
                 let filtered = if sense {
-                    type_filter::null_filter(cx, left.dupe())
+                    type_filter::null_filter(cx, env, left.dupe())?
                 } else {
-                    type_filter::not_null(cx, left.dupe())
+                    type_filter::not_null(cx, env, left.dupe())?
                 };
                 report_filtering_result_to_predicate_result(filtered, result_collector);
             }
@@ -3899,6 +3911,7 @@ fn eq_test<'cx>(
             report_unchanged_filtering_result_to_predicate_result(left.dupe(), result_collector);
         }
     }
+    Ok(())
 }
 
 // guards
@@ -3916,7 +3929,13 @@ fn concretize_and_guard_prop<'cx>(
         reason_of_t(source),
         source,
     )?;
-    let all_changed = ts.iter().all(|t| guard_prop(cx, t, pred));
+    let mut all_changed = true;
+    for t in &ts {
+        if !guard_prop(cx, env, t, pred)? {
+            all_changed = false;
+            break;
+        }
+    }
     if all_changed {
         report_changes_to_input(result_collector);
     } else {
@@ -3925,7 +3944,12 @@ fn concretize_and_guard_prop<'cx>(
     Ok(())
 }
 
-fn guard_prop<'cx>(cx: &mut Context<'cx>, source: &Type, pred: &PropGuard) -> bool {
+fn guard_prop<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    source: &Type,
+    pred: &PropGuard,
+) -> Result<bool, FlowJsException> {
     fn is_empty_and_changed(result: FilterResult) -> bool {
         match result.type_.deref() {
             TypeInner::DefT(_, def_t) => match def_t.deref() {
@@ -3936,26 +3960,32 @@ fn guard_prop<'cx>(cx: &mut Context<'cx>, source: &Type, pred: &PropGuard) -> bo
         }
     }
 
-    match pred {
-        PropGuard::PropGuardTruthy => is_empty_and_changed(type_filter::truthy(cx, source.dupe())),
-        PropGuard::PropGuardNotTruthy => {
-            is_empty_and_changed(type_filter::not_truthy(cx, source.dupe()))
+    Ok(match pred {
+        PropGuard::PropGuardTruthy => {
+            is_empty_and_changed(type_filter::truthy(cx, env, source.dupe())?)
         }
-        PropGuard::PropGuardMaybe => is_empty_and_changed(type_filter::maybe(cx, source.dupe())),
+        PropGuard::PropGuardNotTruthy => {
+            is_empty_and_changed(type_filter::not_truthy(cx, env, source.dupe())?)
+        }
+        PropGuard::PropGuardMaybe => {
+            is_empty_and_changed(type_filter::maybe(cx, env, source.dupe())?)
+        }
         PropGuard::PropGuardNotMaybe => {
-            is_empty_and_changed(type_filter::not_maybe(cx, source.dupe()))
+            is_empty_and_changed(type_filter::not_maybe(cx, env, source.dupe())?)
         }
         PropGuard::PropGuardNull => {
-            is_empty_and_changed(type_filter::null_filter(cx, source.dupe()))
+            is_empty_and_changed(type_filter::null_filter(cx, env, source.dupe())?)
         }
         PropGuard::PropGuardNotNull => {
-            is_empty_and_changed(type_filter::not_null(cx, source.dupe()))
+            is_empty_and_changed(type_filter::not_null(cx, env, source.dupe())?)
         }
-        PropGuard::PropGuardVoid => is_empty_and_changed(type_filter::undefined(cx, source.dupe())),
+        PropGuard::PropGuardVoid => {
+            is_empty_and_changed(type_filter::undefined(cx, env, source.dupe())?)
+        }
         PropGuard::PropGuardNotVoid => {
-            is_empty_and_changed(type_filter::not_undefined(cx, source.dupe()))
+            is_empty_and_changed(type_filter::not_undefined(cx, env, source.dupe())?)
         }
-    }
+    })
 }
 
 fn is_literal_value(t: &Type) -> bool {

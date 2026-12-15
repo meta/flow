@@ -9174,8 +9174,11 @@ fn check_unnecessary_assertion(
         // any will fail the test below, but it's not always truthy.
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {}
         _ => {
-            let filter_result =
-                flow_typing_utils::type_filter::not_truthy(cx, concretized_cond_t.dupe());
+            let filter_result = flow_typing_utils::type_filter::not_truthy(
+                cx,
+                &FlowJsEnv::entry(),
+                concretized_cond_t.dupe(),
+            )?;
             if let TypeInner::DefT(_, def_t) = filter_result.type_.deref()
                 && matches!(def_t.deref(), DefTInner::EmptyT)
             {

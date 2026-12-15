@@ -804,12 +804,16 @@ pub mod operators {
                 t,
             ),
         )?;
-        Ok(ts.iter().all(|ti| {
-            matches!(
-                type_filter::truthy(cx, ti.dupe()).type_.deref(),
+        for ti in &ts {
+            let filtered = type_filter::truthy(cx, env, ti.dupe())?;
+            if !matches!(
+                filtered.type_.deref(),
                 TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)
-            )
-        }))
+            ) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     pub fn logical_and<'cx>(
@@ -869,7 +873,7 @@ pub mod operators {
                 // a falsy && b ~> a
                 // a truthy && b ~> b
                 // a && b ~> a falsy | b
-                match type_filter::truthy(cx, left.dupe()) {
+                match type_filter::truthy(cx, env, left.dupe())? {
                     type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
                     {
                         // falsy
@@ -884,7 +888,7 @@ pub mod operators {
                         )?;
                     }
                     _ => {
-                        match type_filter::not_truthy(cx, left.dupe()) {
+                        match type_filter::not_truthy(cx, env, left.dupe())? {
                             type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
                             {
                                 // truthy
@@ -929,7 +933,7 @@ pub mod operators {
                 // a truthy || b ~> a
                 // a falsy || b ~> b
                 // a || b ~> a truthy | b
-                match type_filter::not_truthy(cx, left.dupe()) {
+                match type_filter::not_truthy(cx, env, left.dupe())? {
                     type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
                     {
                         // truthy
@@ -942,7 +946,7 @@ pub mod operators {
                         )?;
                     }
                     _ => {
-                        match type_filter::truthy(cx, left.dupe()) {
+                        match type_filter::truthy(cx, env, left.dupe())? {
                             type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
                             {
                                 // falsy
@@ -982,7 +986,7 @@ pub mod operators {
                 left,
             )?;
             for left in &ts {
-                let maybe_result = type_filter::maybe(cx, left.dupe());
+                let maybe_result = type_filter::maybe(cx, env, left.dupe())?;
                 match &maybe_result {
                     type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
                     {
@@ -1015,7 +1019,7 @@ pub mod operators {
                         )?;
                     }
                     _ => {
-                        match type_filter::not_maybe(cx, left.dupe()) {
+                        match type_filter::not_maybe(cx, env, left.dupe())? {
                             type_filter::FilterResult { type_: t, .. } if matches!(t.deref(), TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)) =>
                             {
                                 // nullish

@@ -84,6 +84,7 @@ use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js::check_polarity;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_statement::exists_marker;
 use flow_typing_statement::module_info_analyzer;
 use flow_typing_statement::react_rules;
@@ -130,7 +131,10 @@ fn force_lazy_tvars<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
     cx.force_post_component_tvars()
 }
 
-fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<ALoc, (ALoc, Type)>) {
+fn detect_sketchy_null_checks<'cx>(
+    cx: &mut Context<'cx>,
+    tast: &ast::Program<ALoc, (ALoc, Type)>,
+) -> Result<(), JobError> {
     exists_marker::mark(cx, tast);
 
     let add_error = |cx: &mut Context<'cx>,
@@ -219,10 +223,10 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                 cur_checks: ALocMap<ExistsCheck>,
                 loc: &ALoc,
                 t: &Type,
-            ) -> ALocMap<ExistsCheck> {
+            ) -> Result<ALocMap<ExistsCheck>, JobError> {
                 match t.deref() {
                     TypeInner::AnnotT(_, t, _) => make_checks(cx, seen, cur_checks, loc, t),
-                    TypeInner::OpenT(tvar) if seen.contains(&(tvar.id() as i32)) => cur_checks,
+                    TypeInner::OpenT(tvar) if seen.contains(&(tvar.id() as i32)) => Ok(cur_checks),
                     TypeInner::OpenT(tvar) => {
                         let id = tvar.id() as i32;
                         let resolved = cx.find_resolved(t);
@@ -231,7 +235,7 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                         })
                     }
                     // Ignore AnyTs for sketchy null checks; otherwise they'd always trigger the lint.
-                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => cur_checks,
+                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(cur_checks),
                     TypeInner::GenericT(deref!(GenericTData { bound, .. })) => {
                         make_checks(cx, seen, cur_checks, loc, bound)
                     }
@@ -257,11 +261,12 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                     TypeInner::UnionT(_, rep) => {
                         let mut acc = cur_checks;
                         for t in rep.members_iter() {
-                            acc = make_checks(cx, seen, acc, loc, t);
+                            acc = make_checks(cx, seen, acc, loc, t)?;
                         }
-                        acc
+                        Ok(acc)
                     }
                     _ => {
+                        let env = &FlowJsEnv::entry();
                         let t_loc = {
                             let reason = reason_of_t(t);
                             match reason.annot_loc() {
@@ -273,7 +278,7 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                             .get(loc)
                             .cloned()
                             .unwrap_or_else(ExistsCheck::empty);
-                        let filter_result = type_filter::maybe(cx, t.dupe());
+                        let filter_result = type_filter::maybe(cx, env, t.dupe())?;
                         match filter_result.type_.deref() {
                             TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT) => {}
                             _ => {
@@ -282,8 +287,8 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                         }
 
                         let filtered = {
-                            let r1 = type_filter::not_truthy(cx, t.dupe());
-                            let r2 = type_filter::not_maybe(cx, r1.type_);
+                            let r1 = type_filter::not_truthy(cx, env, t.dupe())?;
+                            let r2 = type_filter::not_maybe(cx, env, r1.type_)?;
                             r2.type_
                         };
 
@@ -406,11 +411,11 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
                             _ => {}
                         }
                         if exists_check == ExistsCheck::empty() {
-                            cur_checks
+                            Ok(cur_checks)
                         } else {
                             let mut result = cur_checks;
                             result.insert(loc.dupe(), exists_check);
-                            result
+                            Ok(result)
                         }
                     }
                 }
@@ -419,7 +424,7 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
             let mut result: ALocMap<ExistsCheck> = ALocMap::new();
             for (loc, tset) in checks.iter() {
                 for t in tset.iter() {
-                    result = make_checks(cx, &mut TvarSeenSet::new(), result, loc, t);
+                    result = make_checks(cx, &mut TvarSeenSet::new(), result, loc, t)?;
                 }
             }
             result
@@ -432,6 +437,7 @@ fn detect_sketchy_null_checks<'cx>(cx: &mut Context<'cx>, tast: &ast::Program<AL
     for (loc, exists_check) in exists_checks.iter() {
         detect_function(cx, &exists_excuses, loc, exists_check);
     }
+    Ok(())
 }
 
 fn detect_test_prop_misses<'cx>(cx: &mut Context<'cx>) {
@@ -1047,10 +1053,10 @@ fn check_strict_comparison<'cx>(
             let l_singleton_reason = reason_of_t(&left_conc_t);
             let r_singleton_reason = reason_of_t(&right_conc_t);
 
-            fn has_null_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-                match type_filter::not_null(cx, t.dupe()) {
-                    type_filter::FilterResult { changed: true, .. } => true,
-                    _ => false,
+            fn has_null_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
+                match type_filter::not_null(cx, &FlowJsEnv::entry(), t.dupe())? {
+                    type_filter::FilterResult { changed: true, .. } => Ok(true),
+                    _ => Ok(false),
                 }
             }
             // not_maybe will return emptyT if null or undefined is passed in.
@@ -1061,8 +1067,9 @@ fn check_strict_comparison<'cx>(
                 left: &Type,
                 right: &Type,
             ) -> Result<bool, JobError> {
-                let left_filtered = type_filter::not_maybe(cx, left.dupe()).type_;
-                let right_filtered = type_filter::not_maybe(cx, right.dupe()).type_;
+                let env = &FlowJsEnv::entry();
+                let left_filtered = type_filter::not_maybe(cx, env, left.dupe())?.type_;
+                let right_filtered = type_filter::not_maybe(cx, env, right.dupe())?.type_;
                 let left_expanded = drop_generic(left.dupe());
                 let right_expanded = drop_generic(right.dupe());
                 let succeeds_1 =
@@ -1118,7 +1125,7 @@ fn check_strict_comparison<'cx>(
                 }
                 (_, TypeInner::DefT(_, d))
                     if matches!(d.deref(), DefTInner::NullT(_))
-                        && !has_null_type(cx, &left_conc_t) =>
+                        && !has_null_type(cx, &left_conc_t)? =>
                 {
                     Some(banned(StrictComparisonInfo::Null {
                         null_loc: r_singleton_reason.loc().dupe(),
@@ -1130,7 +1137,7 @@ fn check_strict_comparison<'cx>(
                 }
                 (TypeInner::DefT(_, d), _)
                     if matches!(d.deref(), DefTInner::NullT(_))
-                        && !has_null_type(cx, &right_conc_t) =>
+                        && !has_null_type(cx, &right_conc_t)? =>
                 {
                     Some(banned(StrictComparisonInfo::Null {
                         null_loc: l_singleton_reason.loc().dupe(),
@@ -2187,7 +2194,7 @@ pub fn post_merge_checks<'cx>(
     check_polarity_fn(cx)?;
     check_general_post_inference_validations(cx)?;
     check_interface_merge_conflicts(cx)?;
-    detect_sketchy_null_checks(cx, tast);
+    detect_sketchy_null_checks(cx, tast)?;
     detect_non_voidable_properties(cx);
     detect_test_prop_misses(cx);
     detect_unnecessary_optional_chains(cx);

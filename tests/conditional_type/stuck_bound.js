@@ -17,3 +17,24 @@ function s1<Y, Z>(x: In<Y, Z>): In<Y, Z> {
 function s2<Y, Z, W>(x: In<Y, Z>): In<Y, W> {
   return x; // error
 }
+
+// Nullish refinement filters nested conditional branches inside a stuck conditional's upper bound.
+type SelectBranch<S> = S extends 'a'
+  ? ['a', number]
+  : S extends 'b'
+    ? ['b', string]
+    : void;
+
+function refine_nested_stuck_conditional<S>(x: SelectBranch<S>) {
+  if (x == null) {
+    return;
+  }
+  const [tag, _val] = x; // ok
+  tag as 'a' | 'b'; // ok
+}
+
+function coalesce_nested_stuck_conditional<S>(
+  x: SelectBranch<S>,
+): ['a', number] | ['b', string] {
+  return x ?? ['a', 0]; // ok
+}
