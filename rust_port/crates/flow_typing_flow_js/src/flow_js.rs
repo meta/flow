@@ -942,7 +942,8 @@ impl FlowJs {
         dispatch::elem_access(cx, env, trace, use_op, reason, key_loc, key, obj, action)
     }
 
-    /// Flows `l` into the use of `upper`, or accesses its element or one of its private members.
+    /// Flows `l` into the use of `upper`, accesses its element or one of its private members, or
+    /// reads its property in a conditional test.
     pub(crate) fn flow_chain_upper_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -963,6 +964,7 @@ impl FlowJs {
             ChainUpper::PrivateMember(access) => {
                 get_prop_helpers::private_member_access(cx, env, None, l, access)
             }
+            ChainUpper::TestProp(data) => dispatch::test_prop(cx, env, None, l, data),
         }
     }
 

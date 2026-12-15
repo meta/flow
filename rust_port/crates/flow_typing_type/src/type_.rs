@@ -2995,7 +2995,9 @@ impl<CX: ContextFamily> std::fmt::Debug for CallTData<CX> {
     }
 }
 
-pub struct TestPropTData<CX: ContextFamily = ()> {
+/// A read of the property `propref` in a conditional test (`if (o.p)`), into `tout`. The test
+/// records under `id` whether the property was found.
+pub struct TestPropData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
     pub id: i32,
@@ -3004,9 +3006,9 @@ pub struct TestPropTData<CX: ContextFamily = ()> {
     pub hint: LazyHintT<CX>,
 }
 
-impl<CX: ContextFamily> Clone for TestPropTData<CX> {
+impl<CX: ContextFamily> Clone for TestPropData<CX> {
     fn clone(&self) -> Self {
-        TestPropTData {
+        TestPropData {
             use_op: self.use_op.clone(),
             reason: self.reason.clone(),
             id: self.id,
@@ -3014,61 +3016,6 @@ impl<CX: ContextFamily> Clone for TestPropTData<CX> {
             tout: self.tout.clone(),
             hint: self.hint.clone(),
         }
-    }
-}
-
-impl<CX: ContextFamily> PartialEq for TestPropTData<CX> {
-    fn eq(&self, other: &Self) -> bool {
-        self.use_op == other.use_op
-            && self.reason == other.reason
-            && self.id == other.id
-            && self.propref == other.propref
-            && self.tout == other.tout
-            && self.hint == other.hint
-    }
-}
-
-impl<CX: ContextFamily> Eq for TestPropTData<CX> {}
-
-impl<CX: ContextFamily> std::hash::Hash for TestPropTData<CX> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.use_op.hash(state);
-        self.reason.hash(state);
-        self.id.hash(state);
-        self.propref.hash(state);
-        self.tout.hash(state);
-        self.hint.hash(state);
-    }
-}
-
-impl<CX: ContextFamily> PartialOrd for TestPropTData<CX> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<CX: ContextFamily> Ord for TestPropTData<CX> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.use_op
-            .cmp(&other.use_op)
-            .then_with(|| self.reason.cmp(&other.reason))
-            .then_with(|| self.id.cmp(&other.id))
-            .then_with(|| self.propref.cmp(&other.propref))
-            .then_with(|| self.tout.cmp(&other.tout))
-            .then_with(|| self.hint.cmp(&other.hint))
-    }
-}
-
-impl<CX: ContextFamily> std::fmt::Debug for TestPropTData<CX> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TestPropTData")
-            .field("use_op", &self.use_op)
-            .field("reason", &self.reason)
-            .field("id", &self.id)
-            .field("propref", &self.propref)
-            .field("tout", &self.tout)
-            .field("hint", &self.hint)
-            .finish()
     }
 }
 
@@ -3269,7 +3216,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
         Option<type_collector::TypeCollector>,
     ),
     GetPropT(Box<GetPropTData<CX>>),
-    TestPropT(Box<TestPropTData<CX>>),
 
     // Repositioning
     ReposUseT(Box<ReposUseTData>),
@@ -3314,7 +3260,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
                 g.clone(),
             ),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
-            UseTInner::TestPropT(a) => UseTInner::TestPropT(a.clone()),
             UseTInner::ReposUseT(a) => UseTInner::ReposUseT(a.clone()),
             UseTInner::SpecializeT(a) => UseTInner::SpecializeT(a.clone()),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
@@ -3340,7 +3285,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
                 UseTInner::SetPropT(a2, b2, c2, d2, e2, f2, g2),
             ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2 && f1 == f2 && g1 == g2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
-            (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1 == a2,
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1 == a2,
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1 == a2,
             (
@@ -3379,7 +3323,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 g.hash(state);
             }
             UseTInner::GetPropT(a) => a.hash(state),
-            UseTInner::TestPropT(a) => a.hash(state),
             UseTInner::ReposUseT(a) => a.hash(state),
             UseTInner::SpecializeT(a) => a.hash(state),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => {
@@ -3416,7 +3359,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::MethodT(..) => 4,
                 UseTInner::SetPropT(..) => 6,
                 UseTInner::GetPropT(..) => 9,
-                UseTInner::TestPropT(..) => 11,
                 UseTInner::ReposUseT(..) => 19,
                 UseTInner::SpecializeT(..) => 25,
                 UseTInner::ConcretizeTypeAppsT(..) => 28,
@@ -3447,7 +3389,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 .then_with(|| f1.cmp(f2))
                 .then_with(|| g1.cmp(g2)),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
-            (UseTInner::TestPropT(a1), UseTInner::TestPropT(a2)) => a1.cmp(a2),
             (UseTInner::ReposUseT(a1), UseTInner::ReposUseT(a2)) => a1.cmp(a2),
             (UseTInner::SpecializeT(a1), UseTInner::SpecializeT(a2)) => a1.cmp(a2),
             (
@@ -3488,7 +3429,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
                 .field(g)
                 .finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
-            UseTInner::TestPropT(a) => f.debug_tuple("TestPropT").field(a).finish(),
             UseTInner::ReposUseT(a) => f.debug_tuple("ReposUseT").field(a).finish(),
             UseTInner::SpecializeT(a) => f.debug_tuple("SpecializeT").field(a).finish(),
             UseTInner::ConcretizeTypeAppsT(a, b, c, d) => f
@@ -6779,6 +6719,10 @@ pub enum ConcretizationKind {
     /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForObjRest(ObjRest),
+    /// For the object of a property read in a conditional test, with the use of the read: keeps an
+    /// intersection whole, for the read to look the property up in its members in turn. The types
+    /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForTestProp(UseOp),
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
         /// Unions encountered during concretization, recorded before flattening their members in
@@ -13029,12 +12973,12 @@ pub fn primitive_promoting_use_t<CX: ContextFamily>(use_t: &UseT<CX>) -> bool {
                 kind: ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp(_),
+                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                    | ConcretizationKind::ConcretizeForTestProp(_),
                 ..
             }),
         )
-        | UseTInner::MethodT(..)
-        | UseTInner::TestPropT(..) => true,
+        | UseTInner::MethodT(..) => true,
         // "internal" use types, which should not be called directly on primitives,
         // but it's OK if they are in practice. TODO: consider making this an internal
         // error
@@ -13513,6 +13457,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForObjRest(_) => {
                 "ConcretizeT ConcretizeForObjRest".to_string()
             }
+            ConcretizationKind::ConcretizeForTestProp(_) => {
+                "ConcretizeT ConcretizeForTestProp".to_string()
+            }
             ConcretizationKind::ConcretizeForMatchArg {
                 unions,
                 keep_bounded,
@@ -13537,7 +13484,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::SetPropT(..) => "SetPropT".to_string(),
         UseTInner::SpecializeT(..) => "SpecializeT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
-        UseTInner::TestPropT(..) => "TestPropT".to_string(),
         UseTInner::ConcretizeTypeAppsT(..) => "ConcretizeTypeAppsT".to_string(),
     }
 }
@@ -14050,8 +13996,9 @@ pub fn apply_opt_action<CX: ContextFamily>(
     }
 }
 
-/// What the object of an operation that can be part of an optional chain flows into: a use, or an
-/// access to its element at `key` or to one of its private members, which is not a use.
+/// What the object of an operation that can be part of an optional chain flows into: a use, an
+/// access to its element at `key` or to one of its private members, or a read of a property in a
+/// conditional test, which are not uses.
 pub enum ChainUpper<CX: ContextFamily = ()> {
     Use(UseT<CX>),
     Elem {
@@ -14062,6 +14009,7 @@ pub enum ChainUpper<CX: ContextFamily = ()> {
         action: ElemAction<CX>,
     },
     PrivateMember(PrivateMemberAccess<CX>),
+    TestProp(Box<TestPropData<CX>>),
 }
 
 impl<CX: ContextFamily> Clone for ChainUpper<CX> {
@@ -14082,6 +14030,7 @@ impl<CX: ContextFamily> Clone for ChainUpper<CX> {
                 action: action.clone(),
             },
             ChainUpper::PrivateMember(access) => ChainUpper::PrivateMember(access.clone()),
+            ChainUpper::TestProp(data) => ChainUpper::TestProp(data.clone()),
         }
     }
 }
@@ -14168,14 +14117,14 @@ pub fn apply_opt_use<CX: ContextFamily>(
             });
         }
         OptUseT::OptTestPropT(use_op, reason, id, propref, hint) => {
-            UseT::new(UseTInner::TestPropT(Box::new(TestPropTData {
+            return ChainUpper::TestProp(Box::new(TestPropData {
                 use_op,
                 reason,
                 id,
                 propref: Box::new(propref),
                 tout: t_out,
                 hint,
-            })))
+            }));
         }
         OptUseT::OptGetElemT(use_op, reason, id, from_annot, key_loc, key) => {
             return ChainUpper::Elem {

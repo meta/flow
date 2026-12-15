@@ -76,7 +76,6 @@ use crate::type_::SetPropertyData;
 use crate::type_::SpecializeTData;
 use crate::type_::StandaloneCallThisData;
 use crate::type_::SwitchRefinementCheckData;
-use crate::type_::TestPropTData;
 use crate::type_::ThisInstanceTData;
 use crate::type_::ThisTypeAppTData;
 use crate::type_::TupleElementCompatibilityData;
@@ -473,23 +472,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::TestPropT(data) => {
-            let reason = data.reason.dupe();
-            let id = data.id;
-            let propref = data.propref.clone();
-            let tout = data.tout.clone();
-            let hint = data.hint.clone();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::TestPropT(Box::new(TestPropTData {
-                    use_op,
-                    reason: reason.dupe(),
-                    id,
-                    propref: propref.clone(),
-                    tout: tout.clone(),
-                    hint: hint.clone(),
-                })))
-            })
-        }
         UseTInner::ReposUseT(data) => {
             let r = data.reason.dupe();
             let d = data.use_desc;
@@ -733,6 +715,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForConstructor(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForTestProp(use_op) = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForTestProp(use_op),
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

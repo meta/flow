@@ -220,7 +220,6 @@ use flow_typing_type::type_::RendersVariant;
 use flow_typing_type::type_::ReposUseTData;
 use flow_typing_type::type_::Selector;
 use flow_typing_type::type_::SpecializeTData;
-use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TupleElement;
@@ -1436,16 +1435,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 string_of_use_op(use_op),
                 object_kit(tvars, resolve, tool)
             );
-            p(cx, use_t, true, &extra)
-        }
-        UseTInner::TestPropT(
-            deref!(TestPropTData {
-                use_op,
-                propref: prop,
-                ..
-            }),
-        ) => {
-            let extra = format!("{}, ({})", string_of_use_op(use_op), propref(tvars, prop));
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeTypeAppsT(_, _, _, _) => p(cx, use_t, true, ""),

@@ -16,3 +16,5 @@ declare const selfKey: SelfKey<string>;
 self[selfKey];
 self['a'] = 1;
 growing['toString']();
+if (self.a) {}
+if (growing.b) {}

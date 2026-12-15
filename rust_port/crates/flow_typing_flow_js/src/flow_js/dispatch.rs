@@ -60,7 +60,7 @@ use flow_typing_type::type_::SpecializeMode;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::StandaloneCallThisData;
-use flow_typing_type::type_::TestPropTData;
+use flow_typing_type::type_::TestPropData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::ThisTypeAppTData;
@@ -1333,6 +1333,164 @@ pub(super) fn is_not_object<'cx>(
         | StringMappingT { .. } => true,
         _ => false,
     })
+}
+
+/// Reads the property of `obj` that the conditional test `data` reads (`if (o.p)`). Such a read
+/// is non-strict: a property missing from the object is not an error, and the test records under
+/// `data.id` whether the property was found. `obj` is concretized as these reads took it, and each
+/// of its possible types is read where it was reached, as a use flowing in its place would be.
+/// Under `trace` the read is part of the flow that runs it; without one it is a flow of its own,
+/// which reports reaching the recursion limit at the read.
+pub(super) fn test_prop<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    obj: &Type,
+    data: &TestPropData<Cx>,
+) -> Result<(), FlowJsException> {
+    let Some(trace) = trace else {
+        return match test_prop(cx, env, Some(DepthTrace::dummy_trace()), obj, data) {
+            Err(FlowJsException::LimitExceeded) => {
+                let rl = reason_of_t(obj).dupe();
+                let ru = flow_js_utils::primary_reason_of_use_op(&data.use_op)
+                    .unwrap_or_else(|| rl.dupe());
+                let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+                helpers::add_recursion_limit_error(cx, env, loc, Some(data.use_op.dupe()))
+            }
+            result => result,
+        };
+    };
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForTestProp(data.use_op.dupe()),
+        cx,
+        env,
+        trace,
+        &data.reason,
+        obj,
+        |cx, reached| test_prop_at(cx, &reached.env, reached.trace, &reached.t, data),
+    )
+}
+
+/// `test_prop` on `l`, a possible type of the object, under the env where it was reached.
+///
+/// Such tests are always non-strict, in that we don't immediately report an error if the property
+/// is not found not in the object type. Instead, if the property is not found, we control the
+/// result type of the read based on the flags on the object type. For exact object types, the
+/// result type is `void`; otherwise, it is "unknown". Indeed, if the property is not found in an
+/// exact object type, we can be sure it won't exist at run time, so the read will return
+/// undefined; but for other object types, the property *might* exist at run time, and since we
+/// don't know what the type of the property would be, we set things up so that the result of the
+/// read cannot be used in any interesting way.
+fn test_prop_at<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    data: &TestPropData<Cx>,
+) -> Result<(), FlowJsException> {
+    let TestPropData {
+        use_op,
+        reason: reason_op,
+        id,
+        propref,
+        tout,
+        hint,
+    } = data;
+    let get_prop = |id: Option<i32>| {
+        UseT::new(GetPropT(Box::new(GetPropTData {
+            use_op: use_op.dupe(),
+            reason: reason_op.dupe(),
+            id,
+            from_annot: false,
+            skip_optional: false,
+            propref: propref.clone(),
+            tout: tout.clone(),
+            hint: hint.clone(),
+        })))
+    };
+    match l.deref() {
+        DefT(_, deref!(EnumObjectT { .. })) => rec_flow(cx, env, trace, (l, &get_prop(None))),
+        // The wildcard case below forwards the lower bound to LookupT. This is unfortunate,
+        // because LookupT is designed to terminate (successfully) on NullT, but property accesses
+        // on null should be type errors. Ideally, we should prevent LookupT constraints from being
+        // syntax-driven, in order to preserve the delicate invariants that surround it.
+        DefT(_, deref!(NullT(_) | VoidT(_) | TsVoidT)) => {
+            rec_flow(cx, env, trace, (l, &get_prop(Some(*id))))
+        }
+        // Special-case property tests of definitely non-null/non-void values to return mixed and
+        // treat them as a hit.
+        DefT(
+            r,
+            deref!(MixedT(
+                MixedFlavor::MixedTruthy | MixedFlavor::MixedNonMaybe,
+                _
+            )),
+        ) => {
+            cx.test_prop_hit(*id);
+            tout.add(mixed_t::make(r.dupe()));
+            Ok(())
+        }
+        _ if matches!(&**propref, PropRef::Named { name, .. } if name == &Name::new("constructor")) => {
+            rec_flow(cx, env, trace, (l, &get_prop(Some(*id))))
+        }
+        _ => {
+            let lookup_default = LookupDefaultResult::Collect(tout.dupe());
+            let reason_prop = match &**propref {
+                PropRef::Named { reason, .. } | PropRef::Constructor(reason) => reason,
+                PropRef::Computed { .. } => reason_op,
+            };
+            let test_info = Some((*id, (reason_prop.dupe(), l.dupe())));
+            let lookup_default = match l.deref() {
+                DefT(_, deref!(ObjT(obj))) if obj_type::is_exact(&obj.flags.obj_kind) => {
+                    let r = reason_op.dupe().replace_desc(None);
+                    Some((void::make(r), lookup_default))
+                }
+                _ => {
+                    // Note: a lot of other types could in principle be considered
+                    // "exact". For example, new instances of classes could have exact
+                    // types; so could `super` references (since they are statically
+                    // rather than dynamically bound). However, currently we don't support
+                    // any other exact types. Considering exact types inexact is sound, so
+                    // there is no problem falling back to the same conservative
+                    // approximation we use for inexact types in those cases.
+                    let r = reason_op.dupe().replace_desc(None);
+                    Some((mixed_t::make(r), lookup_default))
+                }
+            };
+            let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
+                lookup_default,
+                test_info,
+            )));
+            let method_accessible = match l.deref() {
+                DefT(_, deref!(InstanceT(inst_t))) => inst_t.inst.inst_construct_t.is_some(),
+                _ => true,
+            };
+            rec_flow(
+                cx,
+                env,
+                trace,
+                (
+                    l,
+                    &UseT::new(LookupT(Box::new(LookupTData {
+                        reason: reason_op.dupe(),
+                        lookup_kind: Box::new(lookup_kind),
+                        indexer_fallback: None,
+                        try_ts_on_failure: vec![].into(),
+                        propref: propref.clone(),
+                        lookup_action: Box::new(LookupAction::ReadProp(Box::new(ReadPropData {
+                            use_op: use_op.dupe(),
+                            obj_t: l.dupe(),
+                            tout: tout.dupe(),
+                        }))),
+                        method_accessible,
+                        ids: Some(Default::default()),
+                        chain: Chain::new(),
+                        ignore_dicts: false,
+                    }))),
+                ),
+            )
+        }
+    }
 }
 
 /// Does `action` on the element of `obj` at `key`: a read `o[k]`, a write `o[k] = v` or a call
@@ -4621,11 +4779,12 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
-        // private member access, an index signature key, a conversion to a string, a React tool, a
-        // seal of a generic, a repositioning, the check type of a conditional type or the class of
-        // a construction leaves a union to the rules for unions below: an optional slot is split
-        // unless its values are repositioned, the key sets and evaluations in a union are resolved
-        // first, and the rest of the union is taken as each of these does.
+        // private member access or of a property read in a conditional test, an index signature
+        // key, a conversion to a string, a React tool, a seal of a generic, a repositioning, the
+        // check type of a conditional type or the class of a construction leaves a union to the
+        // rules for unions below: an optional slot is split unless its values are repositioned,
+        // the key sets and evaluations in a union are resolved first, and the rest of the union is
+        // taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -4644,6 +4803,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForReposLower
                     | ConcretizationKind::ConcretizeForConditional { .. }
                     | ConcretizationKind::ConcretizeForConstructor(_)
+                    | ConcretizationKind::ConcretizeForTestProp(_)
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -6072,6 +6232,18 @@ fn __flow_impl<'cx>(
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
             env.add_reached_type(collector, l.dupe(), trace);
         }
+        // A property read in a conditional test goes through the members of a union.
+        (
+            UnionT(_, urep),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForTestProp(_),
+                    ..
+                }),
+            ),
+        ) => {
+            flow_all_in_union(cx, env, trace, urep, u)?;
+        }
         (UnionT(_, rep), _)
             if match u.deref() {
                 ConcretizeT(
@@ -6366,7 +6538,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForConditional { .. }
-                        | ConcretizationKind::ConcretizeForConstructor(_),
+                        | ConcretizationKind::ConcretizeForConstructor(_)
+                        | ConcretizationKind::ConcretizeForTestProp(_),
                     collector,
                     ..
                 }),
@@ -6678,9 +6851,7 @@ fn __flow_impl<'cx>(
                 cases,
             )?;
         }
-        // A property test looks the property up in the whole intersection, as on any other type:
-        // in each member in turn (see `LookupT` above).
-        (IntersectionT(_, rep), _) if !matches!(u.deref(), TestPropT(..)) => {
+        (IntersectionT(_, rep), _) => {
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
             // the specific branch that was selected. Therefore, we do not record
@@ -7633,13 +7804,13 @@ fn __flow_impl<'cx>(
         // *****************************
         (
             DefT(r, deref!(ReactAbstractComponentT(deref!(_)))),
-            TestPropT(..)
-            | GetPropT(..)
+            GetPropT(..)
             | SetPropT(..)
             | ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForGetElem(_)
-                        | ConcretizationKind::ConcretizeForSetElem(_),
+                        | ConcretizationKind::ConcretizeForSetElem(_)
+                        | ConcretizationKind::ConcretizeForTestProp(_),
                     ..
                 }),
             ),
@@ -9569,38 +9740,6 @@ fn __flow_impl<'cx>(
             )?(cx, data.tout.dupe())?;
         }
         (
-            DefT(_, deref!(EnumObjectT { .. })),
-            TestPropT(
-                deref!(TestPropTData {
-                    use_op,
-                    reason,
-                    propref,
-                    tout,
-                    hint,
-                    ..
-                }),
-            ),
-        ) => {
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: None,
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: propref.clone(),
-                        tout: tout.clone(),
-                        hint: hint.clone(),
-                    }))),
-                ),
-            )?;
-        }
-        (
             DefT(
                 _,
                 deref!(EnumObjectT {
@@ -9747,173 +9886,18 @@ fn __flow_impl<'cx>(
                 action,
             )?;
         }
-        // **************************************************************************
-        // TestPropT is emitted for property reads in the context of branch tests.
-        // Such tests are always non-strict, in that we don't immediately report an
-        // error if the property is not found not in the object type. Instead, if
-        // the property is not found, we control the result type of the read based
-        // on the flags on the object type. For exact object types, the
-        // result type is `void`; otherwise, it is "unknown". Indeed, if the
-        // property is not found in an exact object type, we can be sure it
-        // won't exist at run time, so the read will return undefined; but for other
-        // object types, the property *might* exist at run time, and since we don't
-        // know what the type of the property would be, we set things up so that the
-        // result of the read cannot be used in any interesting way.
-        // **************************************************************************
-        (
-            DefT(_, deref!(NullT(_) | VoidT(_) | TsVoidT)),
-            TestPropT(
-                deref!(TestPropTData {
-                    use_op,
-                    reason,
-                    id,
-                    propref,
-                    tout,
-                    hint,
-                }),
-            ),
-        ) => {
-            // The wildcard TestPropT implementation forwards the lower bound to
-            // LookupT. This is unfortunate, because LookupT is designed to terminate
-            // (successfully) on NullT, but property accesses on null should be type
-            // errors. Ideally, we should prevent LookupT constraints from being
-            // syntax-driven, in order to preserve the delicate invariants that
-            // surround it.
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: Some(*id),
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: propref.clone(),
-                        tout: tout.clone(),
-                        hint: hint.clone(),
-                    }))),
-                ),
-            )?;
-        }
-        (
-            DefT(
-                r,
-                deref!(MixedT(
-                    MixedFlavor::MixedTruthy | MixedFlavor::MixedNonMaybe,
-                    _
-                )),
-            ),
-            TestPropT(deref!(TestPropTData { id, tout, .. })),
-        ) => {
-            // Special-case property tests of definitely non-null/non-void values to
-            // return mixed and treat them as a hit.
-            cx.test_prop_hit(*id);
-            let mixed = mixed_t::make(r.dupe());
-            tout.add(mixed);
-        }
+        // A property read in a conditional test (`test_prop`) takes the object from here on.
         (
             _,
-            TestPropT(
-                deref!(TestPropTData {
-                    use_op,
-                    reason,
-                    id,
-                    propref: propref @ deref!(PropRef::Named { name, .. }),
-                    tout,
-                    hint,
-                }),
-            ),
-        ) if name == &Name::new("constructor") => {
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: Some(*id),
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: propref.clone(),
-                        tout: tout.clone(),
-                        hint: hint.clone(),
-                    }))),
-                ),
-            )?;
-        }
-        (
-            _,
-            TestPropT(
-                deref!(TestPropTData {
-                    use_op,
-                    reason: reason_op,
-                    id,
-                    propref,
-                    tout,
-                    hint: _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForTestProp(_),
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let lookup_default = LookupDefaultResult::Collect(tout.dupe());
-            let reason_prop = match &**propref {
-                PropRef::Named { reason, .. } | PropRef::Constructor(reason) => reason,
-                PropRef::Computed { .. } => reason_op,
-            };
-            let test_info = Some((*id, (reason_prop.dupe(), l.dupe())));
-            let lookup_default = match l.deref() {
-                DefT(_, deref!(ObjT(obj))) if obj_type::is_exact(&obj.flags.obj_kind) => {
-                    let r = reason_op.dupe().replace_desc(None);
-                    Some((void::make(r), lookup_default))
-                }
-                _ => {
-                    // Note: a lot of other types could in principle be considered
-                    // "exact". For example, new instances of classes could have exact
-                    // types; so could `super` references (since they are statically
-                    // rather than dynamically bound). However, currently we don't support
-                    // any other exact types. Considering exact types inexact is sound, so
-                    // there is no problem falling back to the same conservative
-                    // approximation we use for inexact types in those cases.
-                    let r = reason_op.dupe().replace_desc(None);
-                    Some((mixed_t::make(r), lookup_default))
-                }
-            };
-            let lookup_kind = LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
-                lookup_default,
-                test_info,
-            )));
-            let method_accessible = match l.deref() {
-                DefT(_, deref!(InstanceT(inst_t))) => inst_t.inst.inst_construct_t.is_some(),
-                _ => true,
-            };
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(LookupT(Box::new(LookupTData {
-                        reason: reason_op.dupe(),
-                        lookup_kind: Box::new(lookup_kind),
-                        indexer_fallback: None,
-                        try_ts_on_failure: vec![].into(),
-                        propref: propref.clone(),
-                        lookup_action: Box::new(LookupAction::ReadProp(Box::new(ReadPropData {
-                            use_op: use_op.dupe(),
-                            obj_t: l.dupe(),
-                            tout: tout.dupe(),
-                        }))),
-                        method_accessible,
-                        ids: Some(Default::default()),
-                        chain: Chain::new(),
-                        ignore_dicts: false,
-                    }))),
-                ),
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         (
             _,

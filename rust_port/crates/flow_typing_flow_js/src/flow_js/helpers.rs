@@ -1025,11 +1025,11 @@ pub(super) fn handle_bounded<'cx>(
         )
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForOptionalChain,
+                kind: ConcretizationKind::ConcretizeForOptionalChain
+                    | ConcretizationKind::ConcretizeForTestProp(_),
                 ..
             }),
-        )
-        | UseTInner::TestPropT(..) => {
+        ) => {
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;
             Ok(true)
@@ -1670,10 +1670,10 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                     | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                    | ConcretizationKind::ConcretizeForObjRest(_),
+                    | ConcretizationKind::ConcretizeForObjRest(_)
+                    | ConcretizationKind::ConcretizeForTestProp(_),
                 ..
-            }))
-            | UseTInner::TestPropT(..) => {
+            })) => {
             let bound = env.placeholder_bound(tvar);
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;

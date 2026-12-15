@@ -34,6 +34,10 @@ if (unionOfObjects.thisPropDoesNotExist) {} // Error
 // But we allow testing properties which appear on at least one branch
 if (unionOfObjects.y) {} // No error
 
+// The keys in a union are resolved first, so the error names one of them
+declare const unionWithKeys: 'x' | keyof { a: 1, b: 2 };
+if (unionWithKeys.thisPropDoesNotExist) {} // Error
+
 // We disallow testing unknown properties on intersections
 if (intersectionOfObjects.thisPropDoesNotExist) {} // Error
 // But we allow testing properties which appear on at least one branch

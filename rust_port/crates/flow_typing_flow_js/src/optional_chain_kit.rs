@@ -84,8 +84,7 @@ fn run_on_concretized<'cx>(
             }
             return Ok(());
         }
-        TypeInner::IntersectionT(_, rep) if !matches!(upper, ChainUpper::Use(u) if matches!(u.deref(), UseTInner::TestPropT(..))) =>
-        {
+        TypeInner::IntersectionT(_, rep) if !matches!(upper, ChainUpper::TestProp(_)) => {
             let upper = match upper {
                 ChainUpper::Use(u) => ChainUpper::Use(match u.deref() {
                     UseTInner::GetPropT(data) if data.id.is_some() => {
@@ -102,7 +101,9 @@ fn run_on_concretized<'cx>(
                     }
                     _ => u.dupe(),
                 }),
-                ChainUpper::Elem { .. } | ChainUpper::PrivateMember(_) => upper.clone(),
+                ChainUpper::Elem { .. }
+                | ChainUpper::PrivateMember(_)
+                | ChainUpper::TestProp(_) => upper.clone(),
             };
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
@@ -123,38 +124,16 @@ fn run_on_concretized<'cx>(
                 let lhs_loc_clone = lhs_loc.dupe();
                 let upper_clone = upper_for_default.clone();
                 Box::new(move |cx, env: &FlowJsEnv| {
-                    match &upper_clone {
-                        ChainUpper::Use(u) => {
-                            let flow_fn = |cx: &mut Context<'cx>, t: &Type, u: &UseT<Cx>| {
-                                FlowJs::flow_with_env(cx, env, t, u)
-                            };
-                            default_resolve::default_resolve_touts(
-                                cx,
-                                &flow_fn,
-                                None,
-                                env,
-                                lhs_loc_clone,
-                                u,
-                            )?;
-                        }
-                        ChainUpper::Elem { action, .. } => {
-                            default_resolve::default_resolve_elem_action(
-                                env,
-                                None,
-                                lhs_loc_clone,
-                                action,
-                            );
-                        }
-                        ChainUpper::PrivateMember(access) => {
-                            default_resolve::default_resolve_private_member_action(
-                                env,
-                                None,
-                                lhs_loc_clone,
-                                &access.action,
-                            );
-                        }
-                    }
-                    Ok(())
+                    let flow_fn = |cx: &mut Context<'cx>, t: &Type, u: &UseT<Cx>| {
+                        FlowJs::flow_with_env(cx, env, t, u)
+                    };
+                    default_resolve::default_resolve_chain_upper(
+                        cx,
+                        &flow_fn,
+                        env,
+                        lhs_loc_clone,
+                        &upper_clone,
+                    )
                 })
             };
             let cases: Vec<
@@ -188,7 +167,9 @@ fn run_on_concretized<'cx>(
                 .collect();
             let specialized_callee = match &upper {
                 ChainUpper::Use(u) => speculation_kit::specialized_callee_of_use(u),
-                ChainUpper::Elem { .. } | ChainUpper::PrivateMember(_) => None,
+                ChainUpper::Elem { .. }
+                | ChainUpper::PrivateMember(_)
+                | ChainUpper::TestProp(_) => None,
             };
             speculation_kit::try_custom(
                 cx,

@@ -100,13 +100,28 @@ References:
                                      ^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:38:27
+Error ---------------------------------------------------------------------------------------------------- test.js:39:19
+
+Cannot get `unionWithKeys.thisPropDoesNotExist` because property `thisPropDoesNotExist` is missing in `"a"` [1].
+[prop-missing]
+
+   test.js:39:19
+   39| if (unionWithKeys.thisPropDoesNotExist) {} // Error
+                         ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:39:5
+   39| if (unionWithKeys.thisPropDoesNotExist) {} // Error
+           ^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:42:27
 
 Cannot get `intersectionOfObjects.thisPropDoesNotExist` because property `thisPropDoesNotExist` is missing in
 `{x: string, y: string, ...}` [1]. [prop-missing]
 
-   test.js:38:27
-   38| if (intersectionOfObjects.thisPropDoesNotExist) {} // Error
+   test.js:42:27
+   42| if (intersectionOfObjects.thisPropDoesNotExist) {} // Error
                                  ^^^^^^^^^^^^^^^^^^^^
 
 References:
@@ -115,13 +130,13 @@ References:
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:43:13
+Error ---------------------------------------------------------------------------------------------------- test.js:47:13
 
 Cannot get `myClass.thisPropDoesNotExist` because property `thisPropDoesNotExist` is missing in
 `{name: string, ...}` [1]. [prop-missing]
 
-   test.js:43:13
-   43| if (myClass.thisPropDoesNotExist) {} // Error
+   test.js:47:13
+   47| if (myClass.thisPropDoesNotExist) {} // Error
                    ^^^^^^^^^^^^^^^^^^^^
 
 References:
@@ -130,13 +145,13 @@ References:
              ^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:45:14
+Error ---------------------------------------------------------------------------------------------------- test.js:49:14
 
 Cannot get `instance.thisPropDoesNotExist` because property `thisPropDoesNotExist` is missing in `myClass` [1].
 [prop-missing]
 
-   test.js:45:14
-   45| if (instance.thisPropDoesNotExist) {} // Error
+   test.js:49:14
+   49| if (instance.thisPropDoesNotExist) {} // Error
                     ^^^^^^^^^^^^^^^^^^^^
 
 References:
@@ -146,4 +161,4 @@ References:
 
 
 
-Found 10 errors
+Found 11 errors

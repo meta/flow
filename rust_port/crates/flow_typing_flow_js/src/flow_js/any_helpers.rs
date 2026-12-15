@@ -44,8 +44,7 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
         | UseTInner::ObjKitT(..)
         | UseTInner::ReposUseT(..)
         | UseTInner::SetPropT(..)
-        | UseTInner::SpecializeT(..)
-        | UseTInner::TestPropT(..) => false,
+        | UseTInner::SpecializeT(..) => false,
     }
 }
 

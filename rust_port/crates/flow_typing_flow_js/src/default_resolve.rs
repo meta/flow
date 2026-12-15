@@ -21,6 +21,7 @@ use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::ChainMData;
+use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
 use flow_typing_type::type_::LookupAction;
@@ -33,7 +34,6 @@ use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::ReadPropData;
 use flow_typing_type::type_::SpecializeTData;
 use flow_typing_type::type_::SpecializedCallee;
-use flow_typing_type::type_::TestPropTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseT;
@@ -148,6 +148,32 @@ pub fn default_resolve_private_member_action(
     }
 }
 
+/// Resolves the outputs of `upper`, what the object of an operation that can be part of an
+/// optional chain flows into, to `any`, flowing with `flow`, as `default_resolve_touts` does.
+pub fn default_resolve_chain_upper<C>(
+    cx: &mut C,
+    flow: &dyn Fn(&mut C, &Type, &UseT<Cx>) -> Result<(), FlowJsException>,
+    env: &FlowJsEnv,
+    loc: ALoc,
+    upper: &ChainUpper<Cx>,
+) -> Result<(), FlowJsException> {
+    match upper {
+        ChainUpper::Use(u) => default_resolve_touts(cx, flow, None, env, loc, u),
+        ChainUpper::Elem { action, .. } => {
+            default_resolve_elem_action(env, None, loc, action);
+            Ok(())
+        }
+        ChainUpper::PrivateMember(access) => {
+            default_resolve_private_member_action(env, None, loc, &access.action);
+            Ok(())
+        }
+        ChainUpper::TestProp(data) => {
+            data.tout.add(any_t::at(AnySource::AnyError(None), loc));
+            Ok(())
+        }
+    }
+}
+
 /// Resolves the outputs of `u` to `any`, flowing with `flow`, which runs with `cx`.
 pub fn default_resolve_touts<C>(
     cx: &mut C,
@@ -214,10 +240,6 @@ pub fn default_resolve_touts<C>(
             Ok(())
         }
         UseTInner::SetPropT(_, _, _, _, _, _, topt) => map_opt(topt),
-        UseTInner::TestPropT(deref!(TestPropTData { tout, .. })) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::GetPropT(data) => {
             data.tout.add(any.dupe());
             Ok(())
