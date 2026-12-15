@@ -15,8 +15,6 @@ use flow_parser::file_key::FileKey;
 use crate::bitset::Bitset;
 use crate::files;
 use crate::files::FileOptions;
-use crate::flow_projects::FlowProjects;
-use crate::flow_projects::ProjectsOptions;
 
 /// Platform set is represented as a bitset where each bit corresponds to a platform
 #[derive(
@@ -74,7 +72,6 @@ fn available_platforms_to_bitset(
 
 pub fn available_platforms(
     file_options: &FileOptions,
-    projects_options: &ProjectsOptions,
     filename: &str,
     explicit_available_platforms: Option<&[FlowSmolStr]>,
 ) -> Option<PlatformSet> {
@@ -97,22 +94,9 @@ pub fn available_platforms(
             multi_platform_extensions,
             explicit_platforms,
         )),
-        None => {
-            if let Some(supported_platforms_from_project_overrides) =
-                FlowProjects::from_path(projects_options, filename).and_then(|projects| {
-                    projects_options.multi_platform_ambient_supports_platform_for_project(projects)
-                })
-            {
-                Some(available_platforms_to_bitset(
-                    multi_platform_extensions,
-                    &supported_platforms_from_project_overrides,
-                ))
-            } else {
-                Some(PlatformSet(Bitset::all_one(
-                    multi_platform_extensions.len(),
-                )))
-            }
-        }
+        None => Some(PlatformSet(Bitset::all_one(
+            multi_platform_extensions.len(),
+        ))),
     }
 }
 

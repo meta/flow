@@ -1174,7 +1174,6 @@ pub fn docblock_overrides(
     let explicit_available_platforms = docblock_info.supports_platform();
     let available_platforms = flow_common::platform_set::available_platforms(
         &metadata.frozen.file_options,
-        &metadata.frozen.projects_options,
         file_key.as_str(),
         explicit_available_platforms,
     );

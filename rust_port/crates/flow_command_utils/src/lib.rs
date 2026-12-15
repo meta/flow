@@ -1139,7 +1139,6 @@ pub fn make_options(
                 multi_platform: _,
                 multi_platform_extensions: _,
                 multi_platform_extension_group_mapping: _,
-                multi_platform_ambient_supports_platform_project_overrides,
                 munge_underscores,
                 builtin_lib,
                 no_implicit_override,
@@ -1407,7 +1406,6 @@ pub fn make_options(
             map_path,
             projects_path_mapping,
             projects_strict_boundary,
-            multi_platform_ambient_supports_platform_project_overrides,
         ))
     };
 

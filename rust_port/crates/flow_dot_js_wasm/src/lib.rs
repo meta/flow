@@ -261,7 +261,6 @@ fn file_sig_options(
         explicit_available_platforms: None,
         file_options: options.file_options.dupe(),
         haste_module_ref_prefix: options.haste_module_ref_prefix.dupe(),
-        project_options: options.projects_options.dupe(),
         relay_integration_module_prefix: options.relay_integration_module_prefix.dupe(),
         is_lib_file: false,
         check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),

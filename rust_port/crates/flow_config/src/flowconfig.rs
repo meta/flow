@@ -212,8 +212,6 @@ pub mod opts {
         pub multi_platform: Option<bool>,
         pub multi_platform_extensions: Vec<FlowSmolStr>,
         pub multi_platform_extension_group_mapping: Vec<(FlowSmolStr, Vec<FlowSmolStr>)>,
-        pub multi_platform_ambient_supports_platform_project_overrides:
-            Vec<(FlowSmolStr, Vec<FlowSmolStr>)>,
         pub munge_underscores: bool,
         pub builtin_lib: BuiltinLib,
         pub no_implicit_override: bool,
@@ -358,7 +356,6 @@ pub mod opts {
             multi_platform: None,
             multi_platform_extensions: Vec::new(),
             multi_platform_extension_group_mapping: Vec::new(),
-            multi_platform_ambient_supports_platform_project_overrides: Vec::new(),
             munge_underscores: false,
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
             no_implicit_override: false,
@@ -1524,34 +1521,6 @@ pub mod opts {
         )
     }
 
-    fn multi_platform_ambient_supports_platform_project_overrides_parser(
-        values: RawValues,
-        config: &mut Opts,
-    ) -> Result<(), OptError> {
-        parse_mapping(
-            |(project, platforms)| Ok((FlowSmolStr::from(project), platforms)),
-            |opts, (project, platforms)| {
-                let platforms: Vec<FlowSmolStr> = platforms
-                    .split(',')
-                    .map(|s| FlowSmolStr::from(s.trim()))
-                    .collect();
-                for p in &platforms {
-                    let ext = FlowSmolStr::from(format!(".{}", p));
-                    if !opts.multi_platform_extensions.contains(&ext) {
-                        return Err(format!("Unknown platform '{}'.", p));
-                    }
-                }
-                opts.multi_platform_ambient_supports_platform_project_overrides
-                    .push((project, platforms));
-                Ok(())
-            },
-            None,
-            true,
-            values,
-            config,
-        )
-    }
-
     fn name_mapper_parser(values: RawValues, config: &mut Opts) -> Result<(), OptError> {
         parse_mapping(
             |(pattern, template)| {
@@ -2146,14 +2115,6 @@ pub mod opts {
             (
                 "experimental.multi_platform.extensions",
                 |values, config| multi_platform_extensions_parser(values, config),
-            ),
-            (
-                "experimental.multi_platform.ambient_supports_platform.project_overrides",
-                |values, config| {
-                    multi_platform_ambient_supports_platform_project_overrides_parser(
-                        values, config,
-                    )
-                },
             ),
             (
                 "experimental.multi_platform.extension_group_mapping",

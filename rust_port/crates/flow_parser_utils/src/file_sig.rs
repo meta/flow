@@ -15,7 +15,6 @@ use flow_analysis::scope_api::ScopeInfo;
 use flow_analysis::scope_builder;
 use flow_common::files::FileOptions;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
-use flow_common::flow_projects::ProjectsOptions;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast;
 use flow_parser::ast::expression::ExpressionInner;
@@ -60,7 +59,6 @@ pub struct FileSigOptions {
     pub explicit_available_platforms: Option<Vec<FlowSmolStr>>,
     pub file_options: Arc<FileOptions>,
     pub haste_module_ref_prefix: Option<FlowSmolStr>,
-    pub project_options: Arc<ProjectsOptions>,
     pub relay_integration_module_prefix: Option<FlowSmolStr>,
     pub is_lib_file: bool,
     pub check_jsdoc: bool,
@@ -428,7 +426,6 @@ impl<'a> RequiresCalculator<'a> {
 
         let platform_set = platform_set::available_platforms(
             &self.opts.file_options,
-            &self.opts.project_options,
             self.file_key.as_str(),
             self.opts.explicit_available_platforms.as_deref(),
         );

@@ -270,7 +270,6 @@ mod node {
     use flow_common::files;
     use flow_common::files::FileOptions;
     use flow_common::flow_import_specifier::FlowImportSpecifier;
-    use flow_common::flow_projects::ProjectsOptions;
     use flow_common::options::Options;
     use flow_common_modulename::Modulename;
     use flow_data_structure_wrapper::smol_str::FlowSmolStr;
@@ -659,7 +658,6 @@ mod node {
 
     pub(super) fn ordered_allowed_implicit_platform_specific_import(
         file_options: &FileOptions,
-        projects_options: &ProjectsOptions,
         importing_file: &str,
         explicit_available_platforms: Option<Vec<FlowSmolStr>>,
     ) -> Option<Vec<FlowSmolStr>> {
@@ -669,7 +667,6 @@ mod node {
 
         let available_platform_set = platform_set::available_platforms(
             file_options,
-            projects_options,
             importing_file,
             explicit_available_platforms.as_deref(),
         )
@@ -712,7 +709,6 @@ mod node {
         rel_path: &str,
     ) -> Option<Dependency> {
         let file_options = &options.file_options;
-        let projects_options = &options.projects_options;
         let package_path = files::normalize_path(relative_to_directory, rel_path);
         let full_path = subpath
             .map(|s| files::normalize_path(&package_path, s))
@@ -723,7 +719,6 @@ mod node {
 
         match ordered_allowed_implicit_platform_specific_import(
             file_options,
-            projects_options,
             importing_file.as_str(),
             None,
         ) {
@@ -1510,7 +1505,6 @@ mod haste {
         }
 
         let file_options = &options.file_options;
-        let projects_options = &options.projects_options;
 
         if !file_options.multi_platform {
             resolve_haste_module(
@@ -1553,7 +1547,6 @@ mod haste {
         } else {
             let ordered_platforms = super::node::ordered_allowed_implicit_platform_specific_import(
                 file_options,
-                projects_options,
                 importing_file.as_str(),
                 None,
             );

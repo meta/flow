@@ -1246,7 +1246,6 @@ fn execute_flow_pipeline(
         explicit_available_platforms: None,
         file_options: Arc::new(FileOptions::default()),
         haste_module_ref_prefix: None,
-        project_options: Arc::default(),
         relay_integration_module_prefix: None,
         is_lib_file: false,
         check_jsdoc: false,

@@ -99,7 +99,6 @@ pub mod signature_verification {
         let strict = docblock.is_strict();
         let platform_availability_set = flow_common::platform_set::available_platforms(
             &options.file_options,
-            &options.projects_options,
             file.suffix(),
             docblock.supports_platform(),
         );

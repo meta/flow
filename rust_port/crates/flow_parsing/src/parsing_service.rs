@@ -247,7 +247,6 @@ pub fn parse_file_sig(
         explicit_available_platforms: docblock.supports_platform.clone(),
         file_options: options.file_options.dupe(),
         haste_module_ref_prefix: options.haste_module_ref_prefix.dupe(),
-        project_options: options.projects_options.dupe(),
         relay_integration_module_prefix,
         is_lib_file: semantic_role.is_global_libdef(),
         check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),
@@ -287,7 +286,6 @@ pub fn parse_type_sig<'arena, 'ast>(
             && has_dts_ext(file.as_str()));
     let platform_availability_set = platform_set::available_platforms(
         &options.file_options,
-        &options.projects_options,
         file.as_str(),
         docblock.supports_platform.as_deref(),
     );
