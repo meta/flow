@@ -7023,6 +7023,7 @@ pub fn merge_builtins(
     BTreeMap<FlowSmolStr, flow_typing_builtins::LazyVal<Cx>>,
     BTreeMap<FlowSmolStr, flow_typing_builtins::LazyModule<Cx>>,
     BTreeMap<FlowSmolStr, flow_typing_builtins::LazyVal<Cx>>,
+    BTreeMap<FileKey, flow_typing_builtins::LazyModule<Cx>>,
 ) {
     let source = Some(file_key.dupe());
     let aloc_table: flow_aloc::LazyALocTable = Rc::new(LazyCell::new(Box::new({
@@ -7315,6 +7316,8 @@ pub fn merge_builtins(
     let mut builtin_modules: BTreeMap<FlowSmolStr, flow_typing_builtins::LazyModule<Cx>> =
         BTreeMap::new();
     let mut builtin_umd_modules = Vec::new();
+    let mut augmented_modules: BTreeMap<FileKey, flow_typing_builtins::LazyModule<Cx>> =
+        BTreeMap::new();
     let file_id = arena.add_sig_file(|file_id| {
         builtin_modules = builtins
             .global_modules
@@ -7329,6 +7332,21 @@ pub fn merge_builtins(
                     &module_def.module_kind,
                 );
                 (module_name.dupe(), lazy_module)
+            })
+            .collect();
+        augmented_modules = builtins
+            .augmented_modules
+            .iter()
+            .map(|(file, module_def)| {
+                let module_loc = (*aloc)(&module_def.loc);
+                let lazy_module = map_module(
+                    file_id,
+                    &FlowSmolStr::new(file.as_str()),
+                    module_loc,
+                    false,
+                    &module_def.module_kind,
+                );
+                (file.dupe(), lazy_module)
             })
             .collect();
         let wildcard_modules = collect_wildcard_patterns(
@@ -7503,5 +7521,6 @@ pub fn merge_builtins(
         builtin_types,
         builtin_modules,
         builtin_umd_values,
+        augmented_modules,
     )
 }

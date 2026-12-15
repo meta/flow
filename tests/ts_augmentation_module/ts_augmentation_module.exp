@@ -1,0 +1,272 @@
+=== 1. Initial check ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   20|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:17:33
+   17| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:14:12
+   14|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:17:24
+   17| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 2. Edit a dependency of the augmenting file ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   20|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
+
+Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:11:38
+   11| export const color: 'red' | 'blue' = thing.color;
+                                            ^^^^^^^^^^^
+
+References:
+   aug.ts:14:12
+   14|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:11:21
+   11| export const color: 'red' | 'blue' = thing.color;
+                           ^^^^^^^^^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 3. Revert dep.ts ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   20|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:17:33
+   17| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:14:12
+   14|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:17:24
+   17| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 4. Edit the augmenting file ===
+Error ------------------------------------------------------------------------------------------------- consumer.ts:8:22
+
+Cannot import `extra` because there is no `extra` export in `libmod`. [missing-export]
+
+   8| import {getLibThing, extra} from 'libmod';
+                           ^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
+
+Cannot assign `thing.color` to `color` because `string` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:11:38
+   11| export const color: 'red' | 'blue' = thing.color;
+                                            ^^^^^^^^^^^
+
+References:
+   aug.ts:3:12
+    3|     color: string;
+                  ^^^^^^ [1]
+   consumer.ts:11:21
+   11| export const color: 'red' | 'blue' = thing.color;
+                           ^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:12:36
+
+Cannot get `thing.local` because property `local` is missing in `LibThing` [1]. [prop-missing]
+
+   consumer.ts:12:36
+   12| export const flag: boolean = thing.local.flag;
+                                          ^^^^^
+
+References:
+   lib/libmod.js:13:42
+   13|   declare export function getLibThing(): LibThing;
+                                                ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:13:37
+
+Cannot get `thing.self` because property `self` is missing in `LibThing` [1]. [prop-missing]
+
+   consumer.ts:13:37
+   13| export const selfId: number = thing.self.id;
+                                           ^^^^
+
+References:
+   lib/libmod.js:13:42
+   13|   declare export function getLibThing(): LibThing;
+                                                ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:14:37
+
+Cannot get `thing.idCopy` because property `idCopy` is missing in `LibThing` [1]. [prop-missing]
+
+   consumer.ts:14:37
+   14| export const idCopy: number = thing.idCopy;
+                                           ^^^^^^
+
+References:
+   lib/libmod.js:13:42
+   13|   declare export function getLibThing(): LibThing;
+                                                ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:15:32
+
+Cannot use type `extra` [1] as a value. Types are erased and don't exist at runtime. [type-as-value]
+
+   consumer.ts:15:32
+   15| export const extraId: number = extra().id;
+                                      ^^^^^
+
+References:
+   consumer.ts:8:22
+    8| import {getLibThing, extra} from 'libmod';
+                            ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+
+Cannot assign `thing.color` to `badColor` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:17:33
+   17| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:3:12
+    3|     color: string;
+                  ^^^^^^ [1]
+   consumer.ts:17:24
+   17| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 7 errors
+
+=== 5. Lazy saved state: focus consumer.ts, then edit a dependency of the augmenting file ===
+Error ------------------------------------------------------------------------------------------------ consumer.ts:17:33
+
+Cannot assign `thing.color` to `badColor` because in at least one member of `Color` [1]: `"red"` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   consumer.ts:17:33
+   17| export const badColor: number = thing.color; // error
+                                       ^^^^^^^^^^^
+
+References:
+   aug.ts:14:12
+   14|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:17:24
+   17| export const badColor: number = thing.color; // error
+                              ^^^^^^ [2]
+
+
+
+Found 1 error
+Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   20|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
+
+Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:11:38
+   11| export const color: 'red' | 'blue' = thing.color;
+                                            ^^^^^^^^^^^
+
+References:
+   aug.ts:14:12
+   14|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:11:21
+   11| export const color: 'red' | 'blue' = thing.color;
+                           ^^^^^^^^^^^^^^ [2]
+
+
+
+Found 2 errors
+
+=== 6. Saved state with a dependency of the augmenting file changed before load ===
+Error ------------------------------------------------------------------------------------------------------ aug.ts:20:3
+
+Cannot use variable declaration statements with in `declare module`. The statement will be ignored. [unsupported-syntax]
+
+   20|   const notAmbient = 1; // error: unsupported in an augmentation
+         ^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.ts:11:38
+
+Cannot assign `thing.color` to `color` because `Color` [1] is incompatible with `"red" | "blue"` [2].
+[incompatible-type]
+
+   consumer.ts:11:38
+   11| export const color: 'red' | 'blue' = thing.color;
+                                            ^^^^^^^^^^^
+
+References:
+   aug.ts:14:12
+   14|     color: Color;
+                  ^^^^^ [1]
+   consumer.ts:11:21
+   11| export const color: 'red' | 'blue' = thing.color;
+                           ^^^^^^^^^^^^^^ [2]
+
+
+
+Found 2 errors

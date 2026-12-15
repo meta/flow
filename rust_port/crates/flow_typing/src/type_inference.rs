@@ -691,6 +691,14 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.ts_augmentation_support()
     }
 
+    fn augments_module(&mut self, name: &str) -> bool {
+        if !self.0.is_ts_module_augmentation() {
+            return false;
+        }
+        let file = self.0.file().dupe();
+        self.0.builtins().augments_module(&file, name)
+    }
+
     fn jsdoc_types(&self) -> flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc> {
         self.0.jsdoc_types()
     }

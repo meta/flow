@@ -840,6 +840,12 @@ pub fn mk_check_file(
                         &file_key,
                         &ast,
                     );
+                // The files whose `declare module` blocks `FileSig::module_augmentations` lists.
+                metadata.overridable.is_ts_module_augmentation =
+                    options.ts_augmentation_support.module_enabled()
+                        && !file_key.is_lib_file()
+                        && files::has_ts_ext(&file_key)
+                        && flow_parser::dts_file_kind::is_external_module(&ast);
                 // The requires are resolved in the context, so it resolves none until it exists.
                 let unresolved_require: ResolveRequire =
                     Rc::new(|_cx: &mut Context<'_>, mref: &FlowImportSpecifier| {

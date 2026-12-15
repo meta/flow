@@ -7,11 +7,14 @@
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocFuzzyMap;
+use flow_common::augmentation_index::AugmentationIndex;
+use flow_common::augmentation_index::ModuleAugmentationTarget;
 use flow_common::flow_import_specifier::Userland;
 use flow_common::flow_import_specifier::WildcardModulePattern;
 use flow_common::flow_import_specifier::collect_wildcard_patterns;
@@ -20,6 +23,7 @@ use flow_common::reason::Reason;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
+use flow_parser::file_key::FileKey;
 use flow_typing_type::type_::ModuleType;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::any_t;
@@ -42,6 +46,10 @@ pub struct Builtins<CX: ContextFamily> {
     wildcard_global_modules: WildcardModules<CX>,
     /// UMD globals declared with `export as namespace`. They never shadow the globals above.
     original_global_umd_values: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
+    /// Source modules that TypeScript `declare module` blocks augment, with the blocks merged in.
+    augmented_modules: FlowOrdMap<FileKey, LazyModule<CX>>,
+    /// What the names of the `declare module` blocks of each source file resolve to.
+    augmentation_index: Arc<AugmentationIndex>,
     read_value: ReadBuiltin<CX, LazyVal<CX>, (ALoc, Type)>,
     read_module: ReadBuiltin<CX, LazyModule<CX>, (Reason, Result<ModuleType, Type>)>,
     /// The qualified names of the members of library namespaces, keyed by their definitions.
@@ -134,6 +142,54 @@ impl<CX: ContextFamily> Builtins<CX> {
         Some((self.read_module)(cx, lazy_module))
     }
 
+    /// Reads the source module `file`, with the `declare module` blocks that augment it merged in,
+    /// into `cx`.
+    pub fn read_augmented_module_opt(
+        &self,
+        cx: &mut CX::Context<'_>,
+        file: &FileKey,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
+        let lazy_module = self.augmented_modules.get(file)?;
+        Some((self.read_module)(cx, lazy_module))
+    }
+
+    /// Reads the module that the top-level `declare module` block `name` of `file` augments into
+    /// `cx`, with the augmentations merged in.
+    pub fn read_module_augmentation_opt(
+        &self,
+        cx: &mut CX::Context<'_>,
+        file: &FileKey,
+        name: &str,
+    ) -> Option<(Reason, Result<ModuleType, Type>)> {
+        match self
+            .augmentation_index
+            .module_augmentations
+            .get(file)?
+            .get(name)?
+        {
+            ModuleAugmentationTarget::File(target) => self.read_augmented_module_opt(cx, target),
+            ModuleAugmentationTarget::Library(module) => self.read_exact_module_opt(cx, module),
+        }
+    }
+
+    /// Whether the top-level `declare module` block `name` of `file` augments a module.
+    pub fn augments_module(&self, file: &FileKey, name: &str) -> bool {
+        match self
+            .augmentation_index
+            .module_augmentations
+            .get(file)
+            .and_then(|targets| targets.get(name))
+        {
+            Some(ModuleAugmentationTarget::File(target)) => {
+                self.augmented_modules.contains_key(target)
+            }
+            Some(ModuleAugmentationTarget::Library(module)) => {
+                self.original_global_modules.contains_key(module.as_str())
+            }
+            None => false,
+        }
+    }
+
     /// Builtins read in the context that forces them.
     pub fn of_name_map(
         values: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
@@ -159,6 +215,8 @@ impl<CX: ContextFamily> Builtins<CX> {
             wildcard_modules,
             FlowOrdMap::new(),
             Rc::default(),
+            FlowOrdMap::new(),
+            Arc::default(),
         )
     }
 
@@ -173,6 +231,8 @@ impl<CX: ContextFamily> Builtins<CX> {
         wildcard_modules: WildcardModules<CX>,
         umd_values: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
         namespace_members: Rc<ALocFuzzyMap<FlowSmolStr>>,
+        augmented_modules: FlowOrdMap<FileKey, LazyModule<CX>>,
+        augmentation_index: Arc<AugmentationIndex>,
     ) -> Self {
         Builtins {
             original_global_values: values,
@@ -180,6 +240,8 @@ impl<CX: ContextFamily> Builtins<CX> {
             original_global_modules: modules,
             wildcard_global_modules: wildcard_modules,
             original_global_umd_values: umd_values,
+            augmented_modules,
+            augmentation_index,
             read_value,
             read_module,
             namespace_members,

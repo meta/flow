@@ -141,6 +141,9 @@ pub struct OverridableMetadata {
     pub check_jsdoc: bool,
     pub has_explicit_supports_platform: bool,
     pub is_ts_global_augmentation: bool,
+    /// Whether the current source module is a TypeScript module whose top-level `declare module`
+    /// blocks with a string name augment the modules that the names resolve to.
+    pub is_ts_module_augmentation: bool,
     pub jsx: JsxMode,
     pub munge_underscores: bool,
     pub react_runtime: ReactRuntime,
@@ -156,6 +159,7 @@ impl Default for OverridableMetadata {
             check_jsdoc: false,
             has_explicit_supports_platform: false,
             is_ts_global_augmentation: false,
+            is_ts_module_augmentation: false,
             jsx: JsxMode::JsxReact,
             munge_underscores: false,
             react_runtime: ReactRuntime::Classic,
@@ -1037,6 +1041,7 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             available_platforms: None,
             has_explicit_supports_platform: false,
             is_ts_global_augmentation: false,
+            is_ts_module_augmentation: false,
             react_runtime: options.react_runtime,
         },
         frozen: Rc::new(FrozenMetadata {
@@ -2084,6 +2089,10 @@ impl<'a> Context<'a> {
     /// `.d.ts` `export as namespace` UMD global.
     pub fn is_ts_global_augmentation(&self) -> bool {
         self.inner().metadata.overridable.is_ts_global_augmentation
+    }
+
+    pub fn is_ts_module_augmentation(&self) -> bool {
+        self.inner().metadata.overridable.is_ts_module_augmentation
     }
 
     pub fn is_ts_file(&self) -> bool {

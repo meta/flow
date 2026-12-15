@@ -11,4 +11,5 @@ flow_aloc = { path = "../flow_aloc" }
 flow_common = { path = "../flow_common" }
 flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 flow_lazy = { path = "../flow_lazy" }
+flow_parser = { path = "../flow_parser" }
 flow_typing_type = { path = "../flow_typing_type" }

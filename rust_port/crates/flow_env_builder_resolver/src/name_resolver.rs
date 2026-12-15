@@ -13513,8 +13513,14 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             flow_parser::ast::statement::declare_module::Id::Literal((_, lit)) => lit.value.dupe(),
         };
         let saved_exclude_syms = std::mem::take(&mut self.env_state.exclude_syms);
-        let saved_declare_module = self.env_state.current_declare_module.replace(module);
-        self.statements_with_bindings(block_loc.dupe(), bindings, statements);
+        let saved_declare_module = self.env_state.current_declare_module.replace(module.dupe());
+        // Like TypeScript, a name that a module augmentation declares refers to the declaration
+        // merged into the module, like a name that a `declare global` block declares.
+        if self.cx.ts_augmentation_support().module_enabled() && self.cx.augments_module(&module) {
+            self.statements_with_global_bindings(block_loc.dupe(), bindings, statements);
+        } else {
+            self.statements_with_bindings(block_loc.dupe(), bindings, statements);
+        }
         self.env_state.current_declare_module = saved_declare_module;
         self.env_state.exclude_syms = saved_exclude_syms;
         Ok(())

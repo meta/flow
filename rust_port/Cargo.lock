@@ -2081,6 +2081,7 @@ dependencies = [
  "flow_common",
  "flow_data_structure_wrapper",
  "flow_lazy",
+ "flow_parser",
  "flow_typing_type",
 ]
 

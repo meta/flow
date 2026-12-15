@@ -5593,7 +5593,13 @@ fn declare_module<'a>(
         statement::declare_module::Id::Identifier(id) => id.loc.dupe(),
         statement::declare_module::Id::Literal((loc, _)) => loc.dupe(),
     };
-    if !(cx.is_global_lib_context() && type_env::in_global_scope(cx)) {
+    // Like TypeScript, a top-level `declare module` with a string name in a module augments the
+    // module that the name resolves to.
+    let is_supported_augmentation = matches!(decl.id, statement::declare_module::Id::Literal(_))
+        && cx.is_ts_module_augmentation()
+        && type_env::in_toplevel_scope(cx);
+    if !is_supported_augmentation && !(cx.is_global_lib_context() && type_env::in_global_scope(cx))
+    {
         flow_js::add_output_non_speculating(
             cx,
             ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -5617,31 +5623,64 @@ fn declare_module<'a>(
     let (body_loc, body_block) = &decl.body;
     let elements = &body_block.body;
     let elements_comments = &body_block.comments;
-    let prev_scope_kind = type_env::set_scope_kind(
-        cx,
-        flow_env_builder::name_def_types::ScopeKind::DeclareModule,
-    );
-    let elements_ast = statement_list(cx, elements)?;
-    let results = flow_parser::ast_utils::acceptable_statements_in_declare_module(elements);
-    for (stmt, result) in elements_ast.iter().zip(results) {
-        let loc = stmt.loc();
-        match result {
-            Ok(()) => {}
-            Err(kind) => {
-                flow_js::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        loc.dupe(),
-                        UnsupportedSyntax::ContextDependentUnsupportedStatement(
-                            ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareModule(
-                                FlowSmolStr::new(kind),
+    // Like a `declare global` block, an augmentation resolves imports in its module.
+    let scope_kind = if is_supported_augmentation {
+        flow_env_builder::name_def_types::ScopeKind::DeclareNamespace
+    } else {
+        flow_env_builder::name_def_types::ScopeKind::DeclareModule
+    };
+    let prev_scope_kind = type_env::set_scope_kind(cx, scope_kind);
+    let elements_ast = if is_supported_augmentation {
+        let supported_statements: Vec<_> = elements
+            .iter()
+            .filter(|stmt| {
+                match flow_parser::ast_utils::acceptable_statement_in_declaration_context(
+                    flow_parser::ast_utils::DeclarationContext::ModuleAugmentation,
+                    stmt,
+                ) {
+                    Ok(()) => true,
+                    Err(kind) => {
+                        flow_js::add_output_non_speculating(
+                            cx,
+                            ErrorMessage::EUnsupportedSyntax(Box::new((
+                                stmt.loc().dupe(),
+                                UnsupportedSyntax::ContextDependentUnsupportedStatement(
+                                    ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareModule(
+                                        FlowSmolStr::new(kind),
+                                    ),
+                                ),
+                            ))),
+                        );
+                        false
+                    }
+                }
+            })
+            .collect();
+        statement_list_from_iter(cx, supported_statements.into_iter())?
+    } else {
+        let elements_ast = statement_list(cx, elements)?;
+        let results = flow_parser::ast_utils::acceptable_statements_in_declare_module(elements);
+        for (stmt, result) in elements_ast.iter().zip(results) {
+            let loc = stmt.loc();
+            match result {
+                Ok(()) => {}
+                Err(kind) => {
+                    flow_js::add_output_non_speculating(
+                        cx,
+                        ErrorMessage::EUnsupportedSyntax(Box::new((
+                            loc.dupe(),
+                            UnsupportedSyntax::ContextDependentUnsupportedStatement(
+                                ContextDependentUnsupportedStatement::UnsupportedStatementInDeclareModule(
+                                    FlowSmolStr::new(kind),
+                                ),
                             ),
-                        ),
-                    ))),
-                );
+                        ))),
+                    );
+                }
             }
         }
-    }
+        elements_ast
+    };
     let id = match &decl.id {
         statement::declare_module::Id::Identifier(ident) => {
             let id_loc = ident.loc.dupe();

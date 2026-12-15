@@ -138,7 +138,8 @@ fn declare_module_of_read<'cx>(cx: &mut Context<'cx>, loc: &ALoc) -> Option<Flow
 }
 
 /// Like TypeScript, a `declare module` block sees the exports of the other blocks of the module.
-/// The installed module already merges them.
+/// The installed module already merges them, and so do the builtins for the module that a
+/// TypeScript module augmentation augments.
 fn declare_module_export_opt<'cx>(
     lookup_mode: LookupMode,
     cx: &mut Context<'cx>,
@@ -149,7 +150,14 @@ fn declare_module_export_opt<'cx>(
     use flow_common::reason::Name;
     use flow_typing_type::type_util;
 
-    let (_, Ok(module_t)) = cx.exact_builtin_module_opt(module.as_str())? else {
+    let module = if cx.is_ts_module_augmentation() {
+        let file = cx.file().dupe();
+        let builtins = cx.builtins();
+        builtins.read_module_augmentation_opt(cx, &file, module.as_str())
+    } else {
+        cx.exact_builtin_module_opt(module.as_str())
+    };
+    let (_, Ok(module_t)) = module? else {
         return None;
     };
     let exports = &module_t.module_export_types;

@@ -932,6 +932,8 @@ fn deserialize_saved_state_base_data(
                 .into_iter()
                 .map(|file| file_from_index(files, file))
                 .collect::<Result<BTreeSet<_>, InvalidReason>>()?,
+            // Loading reparses the files with `declare module` blocks and resolves them again.
+            module_augmentations: BTreeMap::new(),
         },
         local_errors: local_errors
             .into_iter()

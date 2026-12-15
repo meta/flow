@@ -2320,15 +2320,16 @@ pub fn mk_builtins(
             all_unordered_libs,
             global_libdefs: _,
             builtins,
-            augmentation_index: _,
+            augmentation_index,
         } => {
             let has_source_resolver = source_resolver.is_some();
-            let (file_id, values, types, modules, umd_values) = type_sig_merge::merge_builtins(
-                arena,
-                builtin_leader_file_key.dupe(),
-                builtins.builtin_locs.dupe(),
-                builtins.builtins.dupe(),
-            );
+            let (file_id, values, types, modules, umd_values, augmented_modules) =
+                type_sig_merge::merge_builtins(
+                    arena,
+                    builtin_leader_file_key.dupe(),
+                    builtins.builtin_locs.dupe(),
+                    builtins.builtins.dupe(),
+                );
             let values: FlowOrdMap<_, _> = values.into_iter().collect();
             let types: FlowOrdMap<_, _> = types.into_iter().collect();
             let modules: FlowOrdMap<_, _> = modules.into_iter().collect();
@@ -2336,6 +2337,8 @@ pub fn mk_builtins(
                 modules.iter().map(|(k, v)| (k.dupe(), v.clone())),
             ));
             let umd_values: FlowOrdMap<_, _> = umd_values.into_iter().collect();
+            let augmented_modules: FlowOrdMap<_, _> = augmented_modules.into_iter().collect();
+            let augmentation_index = augmentation_index.dupe();
             let namespace_members = Rc::new(type_sig_merge::builtin_namespace_members(
                 &builtins.builtin_locs,
                 &builtins.builtins,
@@ -2345,6 +2348,8 @@ pub fn mk_builtins(
                 let types = types.dupe();
                 let modules = modules.dupe();
                 let wildcard_modules = wildcard_modules.dupe();
+                let augmented_modules = augmented_modules.dupe();
+                let augmentation_index = augmentation_index.dupe();
                 let ccx = if has_source_resolver {
                     arena.dependency_component()
                 } else {
@@ -2383,6 +2388,8 @@ pub fn mk_builtins(
                             wildcard_modules.dupe(),
                             FlowOrdMap::new(),
                             Rc::default(),
+                            augmented_modules.dupe(),
+                            augmentation_index.dupe(),
                         )
                     }),
                     flow_utils_concurrency::check_budget::CheckBudget::new(None),
@@ -2407,6 +2414,8 @@ pub fn mk_builtins(
                     wildcard_modules.dupe(),
                     umd_values.dupe(),
                     namespace_members.dupe(),
+                    augmented_modules.dupe(),
+                    augmentation_index.dupe(),
                 )
             });
             if let Some(source_resolver) = source_resolver {
