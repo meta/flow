@@ -797,6 +797,7 @@ fn template_part(
     lexer: &mut logos::Lexer<MainToken>,
     env: &mut LexEnv,
     errors: &mut LexErrors,
+    escape_errors: &mut LexErrors,
     cooked: &mut String,
     raw: &mut String,
 ) -> bool {
@@ -820,7 +821,8 @@ fn template_part(
         if remainder.starts_with('\\') {
             raw.push('\\');
             lexer.bump(1);
-            let (bump_len, codes, _) = string_escape(lexer.remainder(), offset + 1, env, errors);
+            let (bump_len, codes, _) =
+                string_escape(lexer.remainder(), offset + 1, env, escape_errors);
             raw.push_str(&lexer.remainder()[..bump_len]);
             lexer.bump(bump_len);
             for code in codes {
@@ -1166,7 +1168,9 @@ fn token_base_inner<'a>(
             let mut value = String::new();
             let mut raw = String::new();
             let start = env.pos_at_offset(lexer.span().start);
-            let is_tail = template_part(lexer, env, errors, &mut value, &mut raw);
+            let mut escape_errors = LexErrors::empty();
+            let is_tail =
+                template_part(lexer, env, errors, &mut escape_errors, &mut value, &mut raw);
             let end = env.pos_at_offset(lexer.span().end);
             let loc = Loc {
                 source: env.source(),
@@ -1181,6 +1185,11 @@ fn token_base_inner<'a>(
                     raw: FlowSmolStr::new(&raw),
                     head: true,
                     tail: is_tail,
+                    escape_errors: if escape_errors.as_errors().is_empty() {
+                        None
+                    } else {
+                        Some(Box::new(escape_errors.as_errors().to_vec()))
+                    },
                 }),
             )
         }
@@ -2714,7 +2723,9 @@ fn template_tail_inner<'a>(
             let start = env.pos_at_offset(lexer.span().start);
             let mut value = String::new();
             let mut raw = String::new();
-            let is_tail = template_part(lexer, env, errors, &mut value, &mut raw);
+            let mut escape_errors = LexErrors::empty();
+            let is_tail =
+                template_part(lexer, env, errors, &mut escape_errors, &mut value, &mut raw);
             let end = env.pos_at_offset(lexer.span().end);
             let loc = Loc {
                 source: env.source(),
@@ -2729,6 +2740,11 @@ fn template_tail_inner<'a>(
                     raw: FlowSmolStr::new(&raw),
                     head: false,
                     tail: is_tail,
+                    escape_errors: if escape_errors.as_errors().is_empty() {
+                        None
+                    } else {
+                        Some(Box::new(escape_errors.as_errors().to_vec()))
+                    },
                 }),
             )
         }
@@ -2743,6 +2759,7 @@ fn template_tail_inner<'a>(
                     raw: FlowSmolStr::new_inline(""),
                     head: false,
                     tail: true,
+                    escape_errors: None,
                 }),
             )
         }

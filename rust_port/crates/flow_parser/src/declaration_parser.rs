@@ -952,7 +952,7 @@ pub(super) fn parse_function(
         // We also accept implicit semicolons (ASI).
         let implicit_declare_conversion = if peek::token(env) != &TokenKind::TLcurly
             && (peek::token(env) == &TokenKind::TSemicolon || peek::is_implicit_semicolon(env))
-            && !async_
+            && (!async_ || (!env.in_ambient_context() && env.is_ts()))
             && !generator
             && (!matches!(return_, function::ReturnAnnot::Missing(_)) || env.is_tsrs_ts())
         {

@@ -173,7 +173,7 @@ fn array_from_expr(
         env: &mut ParserEnv,
         expr: expression::Expression<Loc, Loc>,
     ) -> Result<Option<pattern::Pattern<Loc, Loc>>, Rollback> {
-        if expression_parser::is_assignable_lhs(&expr) {
+        if expression_parser::is_assignable_lhs(env, &expr) {
             Ok(Some(from_expr(env, expr)?))
         } else {
             env.error_at(expr.loc().dupe(), ParseError::InvalidLHSInAssignment)?;

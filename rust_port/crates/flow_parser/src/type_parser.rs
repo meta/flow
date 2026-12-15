@@ -1116,6 +1116,11 @@ fn template_literal_type(
                             let template_part = template_part.clone();
                             let loc = template_part.loc.dupe();
                             eat::token(env)?;
+                            if let Some(escape_errors) = template_part.escape_errors {
+                                for (err_loc, err) in *escape_errors {
+                                    env.error_at(err_loc, err)?;
+                                }
+                            }
                             let element = types::type_template_literal::Element {
                                 loc: loc.dupe(),
                                 value: types::type_template_literal::Value {
@@ -1155,8 +1160,14 @@ fn template_literal_type(
     let cooked = part.value.dupe();
     let raw = part.raw.dupe();
     let is_tail = part.tail;
+    let escape_errors = part.escape_errors.clone();
     let leading = peek::comments(env);
     expect::token(env, TokenKind::TTemplatePart(part))?;
+    if let Some(escape_errors) = escape_errors {
+        for (err_loc, err) in *escape_errors {
+            env.error_at(err_loc, err)?;
+        }
+    }
     let (end_loc, quasis, types) = {
         let head = types::type_template_literal::Element {
             loc: start_loc.dupe(),

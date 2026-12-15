@@ -441,7 +441,8 @@ fn for_loop(env: &mut ParserEnv) -> Result<statement::Statement<Loc, Loc>, Rollb
     let (loc, mut inner) = with_loc(None, env, |env| {
         let leading = peek::comments(env);
         expect::token(env, TokenKind::TFor)?;
-        let async_ = env.allow_await() && eat::maybe(env, TokenKind::TAwait)?;
+        let async_ = (env.allow_await() || env.allow_top_level_await())
+            && eat::maybe(env, TokenKind::TAwait)?;
         let leading = {
             let mut l = leading;
             l.extend(peek::comments(env));

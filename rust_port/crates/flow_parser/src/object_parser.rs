@@ -1520,8 +1520,14 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
             let value = match (declare.as_ref(), peek::token(env)) {
                 (None, TokenKind::TAssign) => {
                     eat::token(env)?;
-                    let expr = env
-                        .with_allow_super(AllowedSuper::SuperProp, main_parser::parse_expression)?;
+                    let expr = env.with_allow_await(false, |env| {
+                        env.with_allow_top_level_await(false, |env| {
+                            env.with_allow_super(
+                                AllowedSuper::SuperProp,
+                                main_parser::parse_expression,
+                            )
+                        })
+                    })?;
                     class::property::Value::Initialized(expr)
                 }
                 (Some(_), TokenKind::TAssign) => {
@@ -1899,7 +1905,7 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
                 || ((env.in_ambient_context() || abstract_ || env.is_tsrs_ts())
                     && peek::token(env) != &TokenKind::TLcurly
                     && peek::is_implicit_semicolon(env)))
-                && !async_
+                && (!async_ || (!abstract_ && !env.in_ambient_context() && env.is_ts()))
                 && !generator
                 && (kind != class::MethodKind::Constructor || env.is_d_ts() || env.is_tsrs_ts());
 
@@ -2185,11 +2191,14 @@ fn class_element(env: &mut ParserEnv) -> Result<class::BodyElement<Loc, Loc>, Ro
         eat::token(env)?;
         let (loc, mut static_block) = with_loc(Some(start_loc), env, |env| {
             let internal = peek::comments(env);
-            let body =
-                statement_parser::parse_statement_list(env, |token: &TokenKind| match token {
-                    TokenKind::TRcurly => true,
-                    _ => false,
-                })?;
+            let body = env.with_allow_await(false, |env| {
+                env.with_allow_top_level_await(false, |env| {
+                    statement_parser::parse_statement_list(env, |token: &TokenKind| match token {
+                        TokenKind::TRcurly => true,
+                        _ => false,
+                    })
+                })
+            })?;
             expect::token(env, TokenKind::TRcurly)?;
             let trailing = eat::trailing_comments(env);
             let comments = ast_utils::mk_comments_with_internal_opt(

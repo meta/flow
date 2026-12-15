@@ -64,7 +64,7 @@ fn is_tighter(a: OpPrecedence, b: OpPrecedence) -> bool {
     a_prec >= b_prec
 }
 
-pub(super) fn is_assignable_lhs(expr: &expression::Expression<Loc, Loc>) -> bool {
+pub(super) fn is_assignable_lhs(env: &ParserEnv, expr: &expression::Expression<Loc, Loc>) -> bool {
     match expr.deref() {
         // new.target
         ExpressionInner::MetaProperty { inner, .. }
@@ -87,7 +87,10 @@ pub(super) fn is_assignable_lhs(expr: &expression::Expression<Loc, Loc>) -> bool
         ExpressionInner::Unary { inner, .. }
             if matches!(inner.operator, expression::UnaryOperator::Nonnull) =>
         {
-            is_assignable_lhs(&inner.argument)
+            is_assignable_lhs(env, &inner.argument)
+        }
+        ExpressionInner::AsExpression { inner, .. } if env.is_tsrs_ts() => {
+            is_lhs(env, &inner.expression)
         }
         ExpressionInner::ArrowFunction { .. }
         | ExpressionInner::AsConstExpression { .. }
@@ -293,7 +296,7 @@ fn assignment_cover_in_context(env: &mut ParserEnv) -> Result<PatternCover, Roll
 
     let is_identifier = peek::is_identifier(env)
         && match peek::token(env) {
-            TokenKind::TAwait => !env.allow_await(),
+            TokenKind::TAwait => !is_await_unary(env),
             TokenKind::TYield => !env.allow_yield(),
             _ => true,
         };
@@ -408,7 +411,7 @@ fn yield_expr(env: &mut ParserEnv) -> Result<expression::Expression<Loc, Loc>, R
     }))
 }
 
-fn is_lhs(expr: &expression::Expression<Loc, Loc>) -> bool {
+fn is_lhs(env: &ParserEnv, expr: &expression::Expression<Loc, Loc>) -> bool {
     match expr.deref() {
         // new.target
         ExpressionInner::MetaProperty { inner, .. }
@@ -429,7 +432,10 @@ fn is_lhs(expr: &expression::Expression<Loc, Loc>) -> bool {
         ExpressionInner::Unary { inner, .. }
             if matches!(inner.operator, expression::UnaryOperator::Nonnull) =>
         {
-            is_lhs(&inner.argument)
+            is_lhs(env, &inner.argument)
+        }
+        ExpressionInner::AsExpression { inner, .. } if env.is_tsrs_ts() => {
+            is_lhs(env, &inner.expression)
         }
         ExpressionInner::Array { .. }
         | ExpressionInner::ArrowFunction { .. }
@@ -904,6 +910,11 @@ fn binary_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
     }
 }
 
+fn is_await_unary(env: &mut ParserEnv) -> bool {
+    env.allow_await()
+        || (env.allow_top_level_await() && peek::token_after_current_starts_await_operand(env))
+}
+
 fn peek_unary_op(env: &mut ParserEnv) -> Result<Option<expression::UnaryOperator>, Rollback> {
     Ok(match peek::token(env) {
         TokenKind::TNot => Some(expression::UnaryOperator::Not),
@@ -914,7 +925,7 @@ fn peek_unary_op(env: &mut ParserEnv) -> Result<Option<expression::UnaryOperator
         TokenKind::TVoid => Some(expression::UnaryOperator::Void),
         TokenKind::TDelete => Some(expression::UnaryOperator::Delete),
         TokenKind::TAwait => {
-            if env.allow_await() {
+            if is_await_unary(env) {
                 if env.in_formal_parameters() {
                     env.error(ParseError::AwaitInAsyncFormalParameters)?;
                 }
@@ -1012,7 +1023,7 @@ fn unary_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
                 Some(operator) => {
                     eat::token(env)?;
                     let (loc, argument) = with_loc(Some(start_loc), env, unary)?;
-                    if !is_lhs(&argument) {
+                    if !is_lhs(env, &argument) {
                         env.error_at(argument.loc().dupe(), ParseError::InvalidLHSInAssignment)?;
                     }
                     match &*argument {
@@ -1089,7 +1100,7 @@ fn postfix_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
         None => Ok(argument),
         Some(operator) => {
             let argument = as_expression(env, argument)?;
-            if !is_lhs(&argument) {
+            if !is_lhs(env, &argument) {
                 env.error_at(argument.loc().dupe(), ParseError::InvalidLHSInAssignment)?;
             }
             match &*argument {
@@ -2502,7 +2513,7 @@ fn primary_cover(env: &mut ParserEnv) -> Result<PatternCover, Rollback> {
         }
         TokenKind::TTemplatePart(part) => {
             let part = part.clone();
-            let (loc, template) = template_literal(env, part)?;
+            let (loc, template) = template_literal(env, part, false)?;
             Ok(PatternCover::CoverExpr(expression::Expression::new(
                 ExpressionInner::TemplateLiteral {
                     loc,
@@ -2709,9 +2720,11 @@ fn match_expression(
 fn template_literal(
     env: &mut ParserEnv,
     part: TemplatePart,
+    is_tagged: bool,
 ) -> Result<(Loc, expression::TemplateLiteral<Loc, Loc>), Rollback> {
     fn template_parts(
         env: &mut ParserEnv,
+        is_tagged: bool,
         mut quasis: Vec<expression::template_literal::Element<Loc>>,
         mut expressions: Vec<expression::Expression<Loc, Loc>>,
     ) -> Result<
@@ -2735,6 +2748,11 @@ fn template_literal(
                             let template_part = template_part.clone();
                             let loc = template_part.loc.dupe();
                             eat::token(env)?;
+                            if !is_tagged && let Some(escape_errors) = template_part.escape_errors {
+                                for (err_loc, err) in *escape_errors {
+                                    env.error_at(err_loc, err)?;
+                                }
+                            }
                             let element = expression::template_literal::Element {
                                 loc: loc.dupe(),
                                 value: expression::template_literal::Value {
@@ -2774,8 +2792,18 @@ fn template_literal(
     let cooked = part.value.dupe();
     let raw = part.raw.dupe();
     let is_tail = part.tail;
+    let escape_errors = if is_tagged {
+        None
+    } else {
+        part.escape_errors.clone()
+    };
     let leading = peek::comments(env);
     expect::token(env, TokenKind::TTemplatePart(part))?;
+    if let Some(escape_errors) = escape_errors {
+        for (err_loc, err) in *escape_errors {
+            env.error_at(err_loc, err)?;
+        }
+    }
 
     let (end_loc, quasis, expressions) = {
         let head = expression::template_literal::Element {
@@ -2787,7 +2815,7 @@ fn template_literal(
         if is_tail {
             (start_loc.dupe(), vec![head], vec![])
         } else {
-            template_parts(env, vec![head], vec![])?
+            template_parts(env, is_tagged, vec![head], vec![])?
         }
     };
 
@@ -2811,7 +2839,7 @@ fn tagged_template(
     part: TemplatePart,
 ) -> Result<expression::Expression<Loc, Loc>, Rollback> {
     comment_attachment::expression_remove_trailing(env, &mut tag);
-    let (quasi_loc, quasi) = template_literal(env, part)?;
+    let (quasi_loc, quasi) = template_literal(env, part, true)?;
     let loc = Loc::between(&start_loc, &quasi_loc);
     Ok(expression::Expression::new(
         ExpressionInner::TaggedTemplate {

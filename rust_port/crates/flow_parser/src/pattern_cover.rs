@@ -79,7 +79,7 @@ pub(super) fn as_pattern(
             expression
         }
     };
-    if !expression_parser::is_assignable_lhs(&expr) {
+    if !expression_parser::is_assignable_lhs(env, &expr) {
         env.error_at(
             expr.loc().dupe(),
             error.unwrap_or(ParseError::InvalidLHSInAssignment),

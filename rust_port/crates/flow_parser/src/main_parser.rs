@@ -1467,4 +1467,116 @@ mod tests {
             assert!(errors.is_empty(), "{source}: {errors:?}");
         }
     }
+
+    #[test]
+    fn ts_top_level_await_async_overloads_tagged_template_and_as_lhs() {
+        use crate::PERMISSIVE_PARSE_OPTIONS;
+        let ts_file = FileKey::source_file_of_absolute("/test.ts");
+        let mts_file = FileKey::source_file_of_absolute("/test.mts");
+        let mjs_file = FileKey::source_file_of_absolute("/test.mjs");
+        let dts_file = FileKey::source_file_of_absolute("/test.d.ts");
+        let tsrs_opts = ParseOptions {
+            tsrs_checker: true,
+            ..PERMISSIVE_PARSE_OPTIONS
+        };
+
+        // Top-level await & for-await in .ts, .mts, .mjs (including contextual keywords and script identifiers)
+        for (file, opts, source) in [
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "await import('./a');\nconst x = await foo();",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "const type = Promise.resolve(1);\nawait type;",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "for await (const c of xs) {}",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "let await = 1; await++; await / 2; await < 2; await + 1; export { await };",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "const await = 1; function f(x = await + 1) {}",
+            ),
+            (
+                &mts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "await import('./a');\nfor await (const c of xs) {}",
+            ),
+            (
+                &mjs_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "await import('./a');\nfor await (const c of xs) {}",
+            ),
+            // Non-ambient async function and method overloads in .ts
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "async function f(x: number): Promise<number>;\nasync function f(x: string): Promise<string>;\nasync function f(x: number | string): Promise<number | string> { return x; }",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "class C { async m(x: number): Promise<number>; async m(x: number): Promise<number> { return x; } }",
+            ),
+            // Tagged template with invalid escape sequences (ES2018)
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                r"const p = String.raw`C:\x\u`;",
+            ),
+            // Parenthesized `as` expression as simple assignment LHS under tsrs_checker
+            (&ts_file, tsrs_opts.clone(), "(a.b as number) += 1;"),
+        ] {
+            let (_, errors) =
+                parse_program_file::<()>(false, None, Some(opts), file.dupe(), Ok(source));
+            assert!(errors.is_empty(), "{file:?} {source}: {errors:?}");
+        }
+
+        // Negative cases: untagged template invalid escape, ambient/abstract async overload,
+        // await in class field/static block, and invalid destructuring target wrapped in `as`.
+        for (file, opts, source) in [
+            (&ts_file, PERMISSIVE_PARSE_OPTIONS, r"const bad = `C:\x`;"),
+            (
+                &dts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "async function f(): Promise<void>;",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "abstract class C { abstract async m(): Promise<void>; }",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "class C { x = await foo(); }",
+            ),
+            (
+                &mts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "class C { static { await foo(); } }",
+            ),
+            (
+                &ts_file,
+                PERMISSIVE_PARSE_OPTIONS,
+                "class C { static { for await (const c of xs) {} } }",
+            ),
+            (&ts_file, tsrs_opts.clone(), "([1 + 2] as any) = [3];"),
+            (&ts_file, tsrs_opts, "({ m() {} } as any) = {};"),
+        ] {
+            let (_, errors) =
+                parse_program_file::<()>(false, None, Some(opts), file.dupe(), Ok(source));
+            assert!(!errors.is_empty(), "expected error for {file:?}: {source}");
+        }
+    }
 }

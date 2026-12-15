@@ -427,6 +427,7 @@ pub(crate) struct ParserEnvFlags {
     no_record: bool,
     allow_yield: bool,
     allow_await: bool,
+    allow_top_level_await: bool,
     allow_directive: bool,
     has_simple_parameters: bool,
     allow_super: AllowedSuper,
@@ -531,6 +532,14 @@ pub(crate) fn init_jsdoc_type_env<'a>(
     init_env_with_lex_env(None, parse_options, lex_env, Vec::new(), true)
 }
 
+fn has_dot_ext(path: &str, ext: &str) -> bool {
+    path.len() > ext.len()
+        && path
+            .as_bytes()
+            .get(path.len() - ext.len()..)
+            .is_some_and(|suffix| suffix.eq_ignore_ascii_case(ext.as_bytes()))
+}
+
 fn init_env_with_lex_env<'a>(
     token_sink: Option<&'a mut dyn FnMut(TokenSinkResult)>,
     parse_options: ParseOptions,
@@ -568,7 +577,14 @@ fn init_env_with_lex_env<'a>(
             no_new: false,
             no_record: false,
             allow_yield: false,
-            allow_await: false,
+            allow_await: lookahead.source().is_some_and(|file_key| {
+                let s = file_key.as_str();
+                !has_dts_ext(s) && (has_dot_ext(s, ".mts") || has_dot_ext(s, ".mjs"))
+            }),
+            allow_top_level_await: lookahead.source().is_some_and(|file_key| {
+                let s = file_key.as_str();
+                !has_dts_ext(s) && has_ts_ext(s) && !has_dot_ext(s, ".cts")
+            }),
             allow_directive: false,
             allow_super: AllowedSuper::NoSuper,
             in_ambient_context: false,
@@ -666,6 +682,13 @@ impl<'a> ParserEnv<'a> {
 
     pub(crate) fn allow_await(&self) -> bool {
         self.flags.allow_await
+    }
+
+    pub(crate) fn allow_top_level_await(&self) -> bool {
+        self.flags.allow_top_level_await
+            && !self.flags.in_function
+            && !self.flags.in_formal_parameters
+            && !self.flags.in_ambient_context
     }
 
     pub(crate) fn allow_directive(&self) -> bool {
@@ -804,13 +827,20 @@ impl<'a> ParserEnv<'a> {
     }
 
     pub(crate) fn is_tsx(&self) -> bool {
-        self.source().is_some_and(|file_key| {
-            file_key
-                .as_str()
-                .rsplit('.')
-                .next()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("tsx"))
-        })
+        self.source()
+            .is_some_and(|file_key| has_dot_ext(file_key.as_str(), ".tsx"))
+    }
+
+    pub(crate) fn with_allow_top_level_await<T, F: FnOnce(&mut ParserEnv<'a>) -> T>(
+        &mut self,
+        allow_top_level_await: bool,
+        f: F,
+    ) -> T {
+        let saved_flags = self.flags;
+        self.flags.allow_top_level_await = allow_top_level_await;
+        let result = f(self);
+        self.flags = saved_flags;
+        result
     }
 
     pub(crate) fn source(&self) -> Option<FileKey> {
@@ -2082,6 +2112,46 @@ pub(crate) mod peek {
 
     pub(crate) fn token_after_current_is_greater_than(env: &mut ParserEnv) -> bool {
         lexer_lookahead1_matches(env, |token| token == &TokenKind::TGreaterThan)
+    }
+
+    /// True when the token immediately after `await` can unambiguously begin an
+    /// `AwaitExpression` operand in a `.ts`/`.tsx` top-level context without breaking
+    /// non-module scripts that use `await` as a variable with postfix/binary operators
+    /// (`await++`, `await + 1`, `await / 2`, `await < 2`).
+    pub(crate) fn token_after_current_starts_await_operand(env: &mut ParserEnv) -> bool {
+        lexer_lookahead1_matches(env, |token| {
+            token_kind_is_identifier(token)
+                || matches!(
+                    token,
+                    TokenKind::TImport
+                        | TokenKind::TAwait
+                        | TokenKind::TYield
+                        | TokenKind::TNew
+                        | TokenKind::TLparen
+                        | TokenKind::TLbracket
+                        | TokenKind::TLcurly
+                        | TokenKind::TThis
+                        | TokenKind::TSuper
+                        | TokenKind::TString(..)
+                        | TokenKind::TNumber { .. }
+                        | TokenKind::TBigint { .. }
+                        | TokenKind::TTrue
+                        | TokenKind::TFalse
+                        | TokenKind::TNull
+                        | TokenKind::TTemplatePart(_)
+                        | TokenKind::TNot
+                        | TokenKind::TBitNot
+                        | TokenKind::TTypeof
+                        | TokenKind::TVoid
+                        | TokenKind::TDelete
+                        | TokenKind::TFunction
+                        | TokenKind::TAsync
+                        | TokenKind::TClass
+                        | TokenKind::TAt
+                        | TokenKind::TMatch
+                        | TokenKind::TRecord
+                )
+        })
     }
 
     pub(crate) fn token_after_current_is_jsdoc_wildcard_delimiter(env: &mut ParserEnv) -> bool {

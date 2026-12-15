@@ -112,6 +112,7 @@ pub struct TemplatePart {
     pub raw: FlowSmolStr,
     pub head: bool,
     pub tail: bool,
+    pub escape_errors: Option<Box<Vec<(Loc, crate::parse_error::ParseError)>>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -465,6 +466,7 @@ impl TokenKind {
                 raw,
                 head,
                 tail,
+                escape_errors: _,
             }) => {
                 if *head && *tail {
                     format!("`{}`", raw)
