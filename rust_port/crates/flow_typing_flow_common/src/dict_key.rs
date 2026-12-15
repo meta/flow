@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::ops::Deref;
 
 use dupe::Dupe;
+use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_type::type_;
@@ -530,6 +531,38 @@ pub fn is_syntactic_literal_dict_key(t: &Type) -> bool {
     let mut direct = |t: &Type| Ok::<_, std::convert::Infallible>(Some(vec![t.dupe()]));
     let Ok(()) = collect_dict_key_acc_with(t, 0, &mut direct, &mut acc);
     acc.has_unsubsumed_literal() && !acc.saw_unresolved
+}
+
+/// The key of an index signature written with the key `t`, as TypeScript keeps an index
+/// signature for each member of its key that is not a literal: the literal members of a union are
+/// dropped, and `None` is returned when nothing is left. A key whose members need resolving to be
+/// told apart is kept as written.
+pub fn syntactic_index_key(t: &Type) -> Option<Type> {
+    if !is_syntactic_literal_dict_key(t) {
+        return Some(t.dupe());
+    }
+    let TypeInner::UnionT(r, rep) = t.deref() else {
+        return None;
+    };
+    let kept: Vec<Type> = rep
+        .members_iter()
+        .filter(|m| !is_syntactic_literal_dict_key(m))
+        .duped()
+        .collect();
+    match kept.as_slice() {
+        [] => None,
+        [t] => Some(t.dupe()),
+        [t0, t1, rest @ ..] => Some(Type::new(TypeInner::UnionT(
+            r.dupe(),
+            type_::union_rep::make(
+                None,
+                type_::union_rep::UnionKind::UnknownKind,
+                t0.dupe(),
+                t1.dupe(),
+                rest.iter().duped().collect(),
+            ),
+        ))),
+    }
 }
 
 pub fn has_literal_dictionary_key_with<E>(

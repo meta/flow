@@ -12,6 +12,7 @@ import type {
   ExportedMultiIface,
   ExportedSelfField,
   ExportedSelfKeyof,
+  ExportedStrLitOrNum,
   ImportedLit,
   ImportedObj,
   ImportedOpaque,
@@ -51,6 +52,19 @@ function checkMixedFunction(u: unknown) {
   if (typeof u === 'function') {
     type StrLitOrMixedFn = {[key: 'a' | typeof u]: number}; // error
   }
+}
+// As in TypeScript, the members of the key that are not literals keep their index signatures
+{
+  declare const strLitOrNum: StrLitOrNum;
+  strLitOrNum[1] as number; // ok: `[key: number]` is kept
+  strLitOrNum['a']; // error: prop-missing
+  declare const numLitOrStr: NumLitOrStr;
+  numLitOrStr['x'] as number; // ok: `[key: string]` is kept
+  interface StrLitOrNumIface {
+    [key: 'a' | number]: number; // error
+  }
+  declare const strLitOrNumIface: StrLitOrNumIface;
+  strLitOrNumIface[1] as number; // ok: `[key: number]` is kept
 }
 
 // --- Aliases, imports, type operators resolving to literals (all error) ---
@@ -336,6 +350,10 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
 
   declare const expInter: ExportedBadInter;
   expInter['a']; // error: prop-missing
+
+  declare const expStrLitOrNum: ExportedStrLitOrNum;
+  expStrLitOrNum[1] as string; // ok: `[key: number]` is kept across export
+  expStrLitOrNum['a']; // error: prop-missing
 
   declare const expIface: ExportedBadIface;
   expIface['a']; // error: prop-missing

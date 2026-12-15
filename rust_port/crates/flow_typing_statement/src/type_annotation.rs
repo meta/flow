@@ -711,21 +711,17 @@ fn error_on_unlabeled_dictionary_key<'a>(
     );
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DictKeyValidity {
-    Valid,
-    InvalidLiteral,
-}
-
+/// Reports a literal key `key_t` of an index signature, and returns the key the index signature
+/// keeps, as `dict_key::syntactic_index_key` reads it: `None` when it keeps none.
 fn check_literal_dictionary_key<'a>(
     cx: &mut Context<'a>,
     key_loc: ALoc,
     key_t: &Type,
-) -> DictKeyValidity {
+) -> Option<Type> {
     use flow_typing_flow_common::dict_key;
 
     if dict_key::is_trivial_non_literal(key_t) {
-        return DictKeyValidity::Valid;
+        return Some(key_t.dupe());
     }
     if dict_key::is_syntactic_literal_dict_key(key_t) {
         cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
@@ -735,11 +731,11 @@ fn check_literal_dictionary_key<'a>(
             );
             Ok(())
         }));
-        return DictKeyValidity::InvalidLiteral;
+        return dict_key::syntactic_index_key(key_t);
     }
-    let key_t = key_t.dupe();
+    let checked_key = key_t.dupe();
     cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
-        let has_lit = dict_key::has_literal_dictionary_key_with(&key_t, |t| {
+        let has_lit = dict_key::has_literal_dictionary_key_with(&checked_key, |t| {
             match cx.with_suppressed_errors(|cx| {
                 FlowJs::possible_concrete_types_for_inspection(cx, type_util::reason_of_t(t), t)
             }) {
@@ -758,7 +754,7 @@ fn check_literal_dictionary_key<'a>(
         }
         Ok(())
     }));
-    DictKeyValidity::Valid
+    Some(key_t.dupe())
 }
 
 /// Whether an annotation is the type of a position that binds exactly one
@@ -5676,12 +5672,12 @@ fn convert_object<'a>(
                     }
                     None => {
                         let key_t = key_ast.loc().1.dupe();
-                        if check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &key_t)
-                            == DictKeyValidity::Valid
+                        if let Some(key) =
+                            check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &key_t)
                         {
                             let d = DictType {
                                 dict_name: indexer.id.as_ref().map(ident_name),
-                                key: key_t,
+                                key,
                                 value: type_util::slot_value_t(&value_t, indexer.optional),
                                 dict_polarity,
                                 entry_loc: None,
@@ -7414,11 +7410,10 @@ fn convert_indexer_internal(
         flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
         indexer.variance.as_ref(),
     );
-    let dict = (check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &k)
-        == DictKeyValidity::Valid)
-        .then(|| type_::DictType {
+    let dict =
+        check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &k).map(|key| type_::DictType {
             dict_name: indexer.id.as_ref().map(|id| id.name.dupe()),
-            key: k,
+            key,
             value: type_util::slot_value_t(&v, indexer.optional),
             dict_polarity: p,
             entry_loc: None,
@@ -7777,12 +7772,12 @@ fn add_interface_properties<'a>(
                         );
                     }
                     None => {
-                        if check_literal_dictionary_key(cx, idx.key.loc().dupe(), &key_t)
-                            == DictKeyValidity::Valid
+                        if let Some(key) =
+                            check_literal_dictionary_key(cx, idx.key.loc().dupe(), &key_t)
                         {
                             let dict = type_::DictType {
                                 dict_name: idx.id.as_ref().map(|id| id.name.dupe()),
-                                key: key_t,
+                                key,
                                 value: type_util::slot_value_t(&value_t, idx.optional),
                                 dict_polarity: prop_polarity,
                                 entry_loc: None,

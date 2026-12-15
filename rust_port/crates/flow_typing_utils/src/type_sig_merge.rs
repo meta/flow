@@ -4549,9 +4549,7 @@ fn merge_dict_opt<'cx>(
     as_const: bool,
 ) -> Option<type_::DictType> {
     let key = merge_impl(env, cx, file, &dict.key, false, false);
-    if flow_typing_flow_common::dict_key::is_syntactic_literal_dict_key(&key) {
-        return None;
-    }
+    let key = flow_typing_flow_common::dict_key::syntactic_index_key(&key)?;
     let value = merge_impl(env, cx, file, &dict.value, false, false);
     let polarity = Polarity::apply_const(as_const, dict.polarity);
     Some(type_::DictType {

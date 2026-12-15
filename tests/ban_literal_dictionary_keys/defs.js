@@ -12,6 +12,7 @@ export type ExportedBadSpread = {...{foo: boolean}, [key: 'a']: number}; // erro
 export type ExportedBadTpl = {[key: `foo_${'a' | 'b'}`]: number}; // error
 export type ExportedBadUpper = {[key: Uppercase<'a'>]: number}; // error
 export type ExportedBadInter = {[key: 'a' & string]: number}; // error
+export type ExportedStrLitOrNum = {[key: 'a' | number]: string}; // error
 
 export interface ExportedBadIface {
   [key: 'a' | 'b']: number; // error
