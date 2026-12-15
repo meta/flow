@@ -651,11 +651,11 @@ struct LazyDepCache {
     loaded_dep_count: usize,
     active_target: Option<(String, P<SourceFile>)>,
     active_target_referenced: bool,
-    /// When the active target file itself contains `declare module` augmentations, bypass
-    /// `BuiltinsCache::augmented_files` so `tsrs_checker` merges the target's own augmentation
-    /// blocks onto the unaugmented dependency signature once instead of double-merging them
-    /// (which would emit false-positive TS2300/TS2451 on non-interface augmentations).
-    skip_augmented_files: bool,
+    /// Normalized paths of modules directly augmented by `active_target`'s own `declare module`
+    /// blocks. Only those specific targets bypass `BuiltinsCache::augmented_files` so
+    /// `tsrs_checker` merges the target's blocks once without stripping unrelated augmentations
+    /// (such as `"react"` when a `.tsx` file contains `declare global` or augments another module).
+    target_augmented_paths: FxHashSet<String>,
     augmenting_deps: Vec<(FileKey, String)>,
 }
 
@@ -724,7 +724,7 @@ impl FlowTsrsProgram {
                 loaded_dep_count: 0,
                 active_target: None,
                 active_target_referenced: false,
-                skip_augmented_files: false,
+                target_augmented_paths: FxHashSet::default(),
                 augmenting_deps: Vec::new(),
             }),
         };
@@ -780,13 +780,23 @@ impl FlowTsrsProgram {
         target_sf: P<SourceFile>,
     ) {
         if let Some(lazy) = &self.lazy {
+            let mut target_augmented_paths = FxHashSet::default();
+            for &aug_name in target_sf.module_augmentations() {
+                if aug_name.kind() == tsrs_ast::Kind::StringLiteral {
+                    let spec = aug_name.as_string_literal().text();
+                    if let Some(resolved) = lazy.provider.resolve_module(&file_key, spec) {
+                        target_augmented_paths
+                            .insert(normalize_tsrs_file_name(&resolved.file_name));
+                    }
+                }
+            }
             let mut guard = lazy.lock_cache();
             guard
                 .file_keys_by_path
                 .insert(normalized_path.to_string(), file_key);
             guard.active_target = Some((normalized_path.to_string(), target_sf));
             guard.active_target_referenced = false;
-            guard.skip_augmented_files = !target_sf.module_augmentations().is_empty();
+            guard.target_augmented_paths = target_augmented_paths;
             guard.augmenting_deps.clear();
         }
     }
@@ -894,7 +904,7 @@ impl FlowTsrsProgram {
             // Prefer the pre-merged augmented module signature from `Builtins::augmented_modules`
             // (matching Flow's `check_service::typed_augmented_module_opt`), except when checking an
             // augmenting file itself (where `tsrs_checker` merges the target's own blocks directly).
-            if !guard.skip_augmented_files
+            if !guard.target_augmented_paths.contains(&norm)
                 && let Some(builtins) = &self.builtins
                 && let Some(&aug_sf) = builtins.augmented_files.get(&norm)
             {

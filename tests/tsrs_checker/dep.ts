@@ -24,6 +24,9 @@ export namespace Models {
   export interface Box<T> {
     value: T;
   }
+  export interface LabeledBox<T> extends Box<T> {
+    label: string;
+  }
   export function wrap<T>(value: T): Box<T> {
     return { value };
   }

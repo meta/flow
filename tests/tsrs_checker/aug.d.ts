@@ -11,6 +11,11 @@ declare module './dep' {
   interface User {
     badge?: Badge;
   }
+  namespace Models {
+    interface Box<T> {
+      tag?: Badge;
+    }
+  }
   export type ExtraBadge = Badge;
   export const extraVersion: number;
 }

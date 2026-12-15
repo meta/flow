@@ -55,6 +55,14 @@ TS2322: Type 'number' is not assignable to type 'Badge'. [ts-error]
                                                   ^^^^^
 
 
+Error ----------------------------------------------------------------------------------------------------- app.ts:43:73
+
+TS2322: Type 'number' is not assignable to type 'Badge'. [ts-error]
+
+   43| const labeledBad: Models.LabeledBox<number> = { value: 1, label: 'bad', tag: 99 }; // error: TS2322
+                                                                               ^^^
+
+
 Error -------------------------------------------------------------------------------------------- flow_consumer.js:7:21
 
 Cannot assign `greet(...)` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -73,4 +81,4 @@ References:
 
 
 
-Found 8 errors
+Found 9 errors

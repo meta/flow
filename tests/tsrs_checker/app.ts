@@ -38,4 +38,8 @@ const augExtra: ExtraBadge = { label: 'extra' };
 const augVer: number = extraVersion;
 const augBad: User = { id: 3, name: 'Eve', badge: 42 }; // error: TS2322
 
-export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad };
+// Sub-interface inside an augmented namespace inherits augmented parent members without duplication:
+const labeledOk: Models.LabeledBox<number> = { value: 1, label: 'ok', tag: { label: 't' } };
+const labeledBad: Models.LabeledBox<number> = { value: 1, label: 'bad', tag: 99 }; // error: TS2322
+
+export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad };

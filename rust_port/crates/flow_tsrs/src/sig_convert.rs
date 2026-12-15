@@ -274,6 +274,13 @@ struct SigConverter<'a> {
     active_infer_params: Vec<(String, Option<P<Node>>, bool)>,
     has_dynamic_import: bool,
     /// Recursion guard for inlining `local_defs` into namespaces/CJS modules.
+    /// Top-level `local_def` indices that are canonically hosted inside a `declare namespace`
+    /// block (`member_idx -> (root_ns_idx, "ns.member")`), preventing duplicate top-level copies.
+    namespace_member_owner: HashMap<usize, (usize, String)>,
+    /// Stack of enclosing namespace names while emitting namespace bodies.
+    current_ns_path: Vec<String>,
+    /// Owned namespace-member `local_def` indices already emitted in their canonical namespace.
+    emitted_owned_defs: HashSet<usize>,
     inlining_defs: HashSet<usize>,
     /// Recursion depth guard for `convert_packed` on cyclic type signatures.
     packed_depth: usize,
@@ -331,6 +338,9 @@ impl<'a> SigConverter<'a> {
             extra_stmts: Vec::new(),
             active_infer_params: Vec::new(),
             has_dynamic_import: false,
+            namespace_member_owner: HashMap::new(),
+            current_ns_path: Vec::new(),
+            emitted_owned_defs: HashSet::new(),
             inlining_defs: HashSet::new(),
             packed_depth: 0,
             synth_text: RefCell::new(String::from(";")),
@@ -338,10 +348,304 @@ impl<'a> SigConverter<'a> {
     }
 
     fn local_def_name(&self, idx: usize) -> String {
-        if self.demand_track && self.seen_local_defs.borrow_mut().insert(idx) {
-            self.pending_local_defs.borrow_mut().push_back(idx);
+        if self.demand_track {
+            let target = self
+                .namespace_member_owner
+                .get(&idx)
+                .map_or(idx, |(root, _)| *root);
+            if self.seen_local_defs.borrow_mut().insert(target) {
+                self.pending_local_defs.borrow_mut().push_back(target);
+            }
         }
         self.local_def_names[idx].clone()
+    }
+
+    fn entity_name(&self, name: &str) -> P<Node> {
+        let mut parts = name.split('.');
+        let first = parts.next().unwrap_or(name);
+        let mut acc = self.ident(first);
+        for part in parts {
+            acc = self.f.new_qualified_name(acc, self.ident(part));
+        }
+        acc
+    }
+
+    fn value_expr(&self, name: &str) -> P<Node> {
+        let mut parts = name.split('.');
+        let first = parts.next().unwrap_or(name);
+        let mut acc = self.ident(first);
+        for part in parts {
+            acc =
+                self.f
+                    .new_property_access_expression(acc, None, self.ident(part), NodeFlags::None);
+        }
+        acc
+    }
+
+    fn is_valid_ts_ident(s: &str) -> bool {
+        let mut chars = s.chars();
+        let Some(first) = chars.next() else {
+            return false;
+        };
+        if !(first.is_ascii_alphabetic() || first == '_' || first == '$') {
+            return false;
+        }
+        if !chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') {
+            return false;
+        }
+        !matches!(
+            s,
+            "break"
+                | "case"
+                | "catch"
+                | "class"
+                | "const"
+                | "continue"
+                | "debugger"
+                | "default"
+                | "delete"
+                | "do"
+                | "else"
+                | "enum"
+                | "export"
+                | "extends"
+                | "false"
+                | "finally"
+                | "for"
+                | "function"
+                | "if"
+                | "import"
+                | "in"
+                | "instanceof"
+                | "new"
+                | "null"
+                | "return"
+                | "super"
+                | "switch"
+                | "this"
+                | "throw"
+                | "true"
+                | "try"
+                | "typeof"
+                | "var"
+                | "void"
+                | "while"
+                | "with"
+                | "implements"
+                | "interface"
+                | "let"
+                | "package"
+                | "private"
+                | "protected"
+                | "public"
+                | "static"
+                | "yield"
+                | "await"
+        )
+    }
+
+    fn index_namespace_members(&mut self, module_kind: Option<&pack::ModuleKind<Index<Loc>>>) {
+        let mut pinned: HashSet<usize> = HashSet::new();
+        pinned.extend(self.borrowed_global_defs.iter().copied());
+        pinned.extend(self.seen_local_defs.borrow().iter().copied());
+        if let Some(mk) = module_kind {
+            match mk {
+                pack::ModuleKind::ESModule {
+                    type_exports,
+                    exports,
+                    ts_pending,
+                    info: _,
+                } => {
+                    for exp in exports {
+                        match exp {
+                            pack::Export::ExportBinding(idx) => {
+                                pinned.insert(idx.as_usize());
+                            }
+                            pack::Export::ExportDefault(inner) => {
+                                if let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = &inner.def
+                                {
+                                    pinned.insert(lr.index.as_usize());
+                                }
+                            }
+                            pack::Export::ExportDefaultBinding(inner) => {
+                                pinned.insert(inner.index.as_usize());
+                            }
+                            pack::Export::ExportRef(pack::PackedRef::LocalRef(lr)) => {
+                                pinned.insert(lr.index.as_usize());
+                            }
+                            _ => {}
+                        }
+                    }
+                    for te in type_exports {
+                        match te {
+                            pack::TypeExport::ExportTypeBinding(idx) => {
+                                pinned.insert(idx.as_usize());
+                            }
+                            pack::TypeExport::ExportTypeRef(pack::PackedRef::LocalRef(lr)) => {
+                                pinned.insert(lr.index.as_usize());
+                            }
+                            _ => {}
+                        }
+                    }
+                    for ts_exp in ts_pending {
+                        if let pack::TsPendingExport::TsExportRef {
+                            ref_: pack::PackedRef::LocalRef(lr),
+                            ..
+                        } = ts_exp
+                        {
+                            pinned.insert(lr.index.as_usize());
+                        }
+                    }
+                }
+                pack::ModuleKind::CJSModule { exports, .. } => {
+                    if let Some(pack::Packed::Ref(pack::PackedRef::LocalRef(lr))) = exports {
+                        pinned.insert(lr.index.as_usize());
+                    }
+                }
+            }
+        }
+
+        // First collect all nested `NamespaceBinding` indices so we start from outermost roots.
+        let mut nested_ns: HashSet<usize> = HashSet::new();
+        for i in 0..self.local_defs.len() {
+            let def = self
+                .local_defs
+                .get(Index::<pack::PackedDef<Index<Loc>>>::new(i));
+            if let Def::NamespaceBinding(ns) = def {
+                for (_, packed) in ns.values.values() {
+                    if let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = packed
+                        && matches!(self.local_defs.get(lr.index), Def::NamespaceBinding(_))
+                    {
+                        nested_ns.insert(lr.index.as_usize());
+                    }
+                }
+                for (_, packed) in ns.types.values() {
+                    let lr_idx = match packed {
+                        pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) => Some(lr.index),
+                        pack::Packed::TyRef(tr) => match tr.as_ref() {
+                            pack::TyRef::Unqualified(pack::PackedRef::LocalRef(lr), _) => {
+                                Some(lr.index)
+                            }
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let Some(idx) = lr_idx
+                        && matches!(self.local_defs.get(idx), Def::NamespaceBinding(_))
+                    {
+                        nested_ns.insert(idx.as_usize());
+                    }
+                }
+            }
+        }
+
+        let mut visited_ns: HashSet<usize> = HashSet::new();
+        for i in 0..self.local_defs.len() {
+            if nested_ns.contains(&i) || self.borrowed_global_defs.contains(&i) {
+                continue;
+            }
+            let root_name = self.local_def_names[i].clone();
+            if root_name == "globalThis" || root_name.contains('.') {
+                continue;
+            }
+            let def = self
+                .local_defs
+                .get(Index::<pack::PackedDef<Index<Loc>>>::new(i));
+            if matches!(def, Def::NamespaceBinding(_)) {
+                self.collect_namespace_owned_members(i, i, &root_name, &pinned, &mut visited_ns);
+            }
+        }
+    }
+
+    fn collect_namespace_owned_members(
+        &mut self,
+        root_ns_idx: usize,
+        ns_idx: usize,
+        ns_qname: &str,
+        pinned: &HashSet<usize>,
+        visited_ns: &mut HashSet<usize>,
+    ) {
+        if !visited_ns.insert(ns_idx) {
+            return;
+        }
+        let def = self
+            .local_defs
+            .get(Index::<pack::PackedDef<Index<Loc>>>::new(ns_idx));
+        let Def::NamespaceBinding(ns) = def else {
+            return;
+        };
+        let mut child_namespaces: Vec<(usize, String)> = Vec::new();
+        for (k, (_, packed)) in &ns.values {
+            let member_name = k.as_str();
+            if !Self::is_valid_ts_ident(member_name) {
+                continue;
+            }
+            if let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = packed {
+                let m_idx = lr.index.as_usize();
+                let m_def = self.local_defs.get(lr.index);
+                let inlined = matches!(
+                    m_def,
+                    Def::FunBinding(_)
+                        | Def::DeclareFun(_)
+                        | Def::ClassBinding(_)
+                        | Def::DeclareClassBinding(_)
+                        | Def::EnumBinding(_)
+                        | Def::NamespaceBinding(_)
+                );
+                if inlined
+                    && m_idx != root_ns_idx
+                    && !pinned.contains(&m_idx)
+                    && !self.namespace_member_owner.contains_key(&m_idx)
+                {
+                    let qname = format!("{ns_qname}.{member_name}");
+                    self.local_def_names[m_idx] = qname.clone();
+                    self.namespace_member_owner
+                        .insert(m_idx, (root_ns_idx, qname.clone()));
+                    if matches!(m_def, Def::NamespaceBinding(_)) {
+                        child_namespaces.push((m_idx, qname));
+                    }
+                }
+            }
+        }
+        for (k, (_, packed)) in &ns.types {
+            let member_name = k.as_str();
+            if !Self::is_valid_ts_ident(member_name) {
+                continue;
+            }
+            let lr_idx = match packed {
+                pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) => Some(lr.index),
+                pack::Packed::TyRef(tr) => match tr.as_ref() {
+                    pack::TyRef::Unqualified(pack::PackedRef::LocalRef(lr), _) => Some(lr.index),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(idx) = lr_idx {
+                let m_idx = idx.as_usize();
+                let m_def = self.local_defs.get(idx);
+                if m_idx != root_ns_idx
+                    && !pinned.contains(&m_idx)
+                    && !self.namespace_member_owner.contains_key(&m_idx)
+                {
+                    let qname = format!("{ns_qname}.{member_name}");
+                    self.local_def_names[m_idx] = qname.clone();
+                    self.namespace_member_owner
+                        .insert(m_idx, (root_ns_idx, qname.clone()));
+                    if matches!(m_def, Def::NamespaceBinding(_)) {
+                        child_namespaces.push((m_idx, qname));
+                    }
+                }
+            }
+        }
+        for (child_idx, child_qname) in child_namespaces {
+            self.collect_namespace_owned_members(
+                root_ns_idx,
+                child_idx,
+                &child_qname,
+                pinned,
+                visited_ns,
+            );
+        }
     }
 
     fn remote_ref_name(&self, idx: usize) -> String {
@@ -467,6 +771,9 @@ impl<'a> SigConverter<'a> {
         // type binding under the exact same export name (TS declaration merging across value+type).
         if !self.is_global_scope {
             self.unify_esmodule_value_and_type_names(&module.module_kind);
+            self.index_namespace_members(Some(&module.module_kind));
+        } else {
+            self.index_namespace_members(None);
         }
 
         let mut stmts = Vec::new();
@@ -483,8 +790,12 @@ impl<'a> SigConverter<'a> {
             }
         }
 
-        // 2. Local defs -> ambient declarations.
+        // 2. Local defs -> ambient declarations (skipping defs canonically hosted inside a
+        // `declare namespace` block so interfaces/enums aren't duplicated).
         for i in 0..self.local_defs.len() {
+            if self.namespace_member_owner.contains_key(&i) {
+                continue;
+            }
             let def = self
                 .local_defs
                 .get(Index::<pack::PackedDef<Index<Loc>>>::new(i));
@@ -585,6 +896,7 @@ impl<'a> SigConverter<'a> {
             }
         }
         self.unify_esmodule_value_and_type_names(&mod_def.module_kind);
+        self.index_namespace_members(Some(&mod_def.module_kind));
 
         let mut export_stmts = self.convert_module_kind(&mod_def.module_kind);
 
@@ -723,6 +1035,7 @@ impl<'a> SigConverter<'a> {
                 seen.insert(i);
             }
         }
+        self.index_namespace_members(None);
         for i in global_indices {
             let def = self
                 .local_defs
@@ -1165,9 +1478,11 @@ impl<'a> SigConverter<'a> {
                         .or(cjs_target.clone())
                         .unwrap_or_else(|| self.fresh_name("cjs"));
                     let mut ns_body = Vec::new();
+                    self.current_ns_path.push(ns_name.clone());
                     for (name, te) in info.type_export_keys.iter().zip(type_exports.iter()) {
                         self.push_type_export_into_namespace(name.as_str(), te, &mut ns_body);
                     }
+                    self.current_ns_path.pop();
                     let block = self.f.new_module_block(self.node_list(ns_body));
                     stmts.push(self.f.new_module_declaration(
                         self.modifiers(&[Kind::DeclareKeyword]),
@@ -1232,6 +1547,28 @@ impl<'a> SigConverter<'a> {
         self.f.new_variable_statement(self.modifiers(&mods), list)
     }
 
+    fn can_inline_in_current_ns(&self, idx_u: usize, export_name: &str) -> Option<bool> {
+        let Some((_, owner_qname)) = self.namespace_member_owner.get(&idx_u) else {
+            return Some(true);
+        };
+        let mut candidate = self.current_ns_path.join(".");
+        if !candidate.is_empty() {
+            candidate.push('.');
+        }
+        candidate.push_str(export_name);
+        if owner_qname == &candidate {
+            // Canonical location: inline once, skip if already emitted under this same path.
+            if self.emitted_owned_defs.contains(&idx_u) {
+                None
+            } else {
+                Some(true)
+            }
+        } else {
+            // Alias in another namespace: reference the canonical qualified name instead of duplicating.
+            Some(false)
+        }
+    }
+
     fn push_type_export_into_namespace(
         &mut self,
         export_name: &str,
@@ -1245,20 +1582,32 @@ impl<'a> SigConverter<'a> {
         };
         if let Some(idx) = local_idx {
             let idx_u = idx.as_usize();
-            if self.inlining_defs.insert(idx_u) {
-                let def = self.local_defs.get(idx);
-                out.extend(self.convert_def(def, export_name, false, true));
-                self.inlining_defs.remove(&idx_u);
-                return;
+            match self.can_inline_in_current_ns(idx_u, export_name) {
+                None => return,
+                Some(true) if self.inlining_defs.insert(idx_u) => {
+                    if self.namespace_member_owner.contains_key(&idx_u) {
+                        self.emitted_owned_defs.insert(idx_u);
+                    }
+                    let def = self.local_defs.get(idx);
+                    out.extend(self.convert_def(def, export_name, false, true));
+                    self.inlining_defs.remove(&idx_u);
+                    return;
+                }
+                _ => {}
             }
         }
         let local = self.resolve_type_export_name(te);
-        out.push(self.f.new_type_alias_declaration(
-            self.modifiers(&[Kind::ExportKeyword]),
-            self.ident(export_name),
-            None,
-            Some(self.f.new_type_reference_node(self.ident(&local), None)),
-        ));
+        out.push(
+            self.f.new_type_alias_declaration(
+                self.modifiers(&[Kind::ExportKeyword]),
+                self.ident(export_name),
+                None,
+                Some(
+                    self.f
+                        .new_type_reference_node(self.entity_name(&local), None),
+                ),
+            ),
+        );
     }
 
     fn push_packed_type_into_namespace(
@@ -1277,11 +1626,18 @@ impl<'a> SigConverter<'a> {
         };
         if let Some(idx) = local_idx {
             let idx_u = idx.as_usize();
-            if self.inlining_defs.insert(idx_u) {
-                let def = self.local_defs.get(idx);
-                out.extend(self.convert_def(def, export_name, false, true));
-                self.inlining_defs.remove(&idx_u);
-                return;
+            match self.can_inline_in_current_ns(idx_u, export_name) {
+                None => return,
+                Some(true) if self.inlining_defs.insert(idx_u) => {
+                    if self.namespace_member_owner.contains_key(&idx_u) {
+                        self.emitted_owned_defs.insert(idx_u);
+                    }
+                    let def = self.local_defs.get(idx);
+                    out.extend(self.convert_def(def, export_name, false, true));
+                    self.inlining_defs.remove(&idx_u);
+                    return;
+                }
+                _ => {}
             }
         }
         let ty = self.convert_packed(packed);
@@ -1311,10 +1667,19 @@ impl<'a> SigConverter<'a> {
                     | Def::EnumBinding(_)
                     | Def::NamespaceBinding(_)
             );
-            if should_inline && self.inlining_defs.insert(idx_u) {
-                out.extend(self.convert_def(def, export_name, false, true));
-                self.inlining_defs.remove(&idx_u);
-                return;
+            if should_inline {
+                match self.can_inline_in_current_ns(idx_u, export_name) {
+                    None => return,
+                    Some(true) if self.inlining_defs.insert(idx_u) => {
+                        if self.namespace_member_owner.contains_key(&idx_u) {
+                            self.emitted_owned_defs.insert(idx_u);
+                        }
+                        out.extend(self.convert_def(def, export_name, false, true));
+                        self.inlining_defs.remove(&idx_u);
+                        return;
+                    }
+                    _ => {}
+                }
             }
         }
         let ty = self.convert_packed(packed);
@@ -1712,12 +2077,44 @@ impl<'a> SigConverter<'a> {
             }
             Def::NamespaceBinding(ns) => {
                 let mut body = Vec::new();
+                self.current_ns_path.push(name.to_string());
+                let mut emitted_value_defs: HashSet<(&str, usize)> = HashSet::new();
                 for (k, (_, packed)) in &ns.values {
+                    if let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = packed {
+                        let def = self.local_defs.get(lr.index);
+                        if matches!(
+                            def,
+                            Def::ClassBinding(_)
+                                | Def::DeclareClassBinding(_)
+                                | Def::EnumBinding(_)
+                                | Def::NamespaceBinding(_)
+                        ) {
+                            emitted_value_defs.insert((k.as_str(), lr.index.as_usize()));
+                        }
+                    }
                     self.push_packed_value_into_namespace(k.as_str(), packed, &mut body);
                 }
                 for (k, (_, packed)) in &ns.types {
+                    let same_idx = match packed {
+                        pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) => {
+                            Some(lr.index.as_usize())
+                        }
+                        pack::Packed::TyRef(tr) => match tr.as_ref() {
+                            pack::TyRef::Unqualified(pack::PackedRef::LocalRef(lr), _) => {
+                                Some(lr.index.as_usize())
+                            }
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let Some(idx) = same_idx
+                        && emitted_value_defs.contains(&(k.as_str(), idx))
+                    {
+                        continue;
+                    }
                     self.push_packed_type_into_namespace(k.as_str(), packed, &mut body);
                 }
+                self.current_ns_path.pop();
                 let block = self.f.new_module_block(self.node_list(body));
                 stmts.push(self.f.new_module_declaration(
                     self.modifiers(&base_mods),
@@ -2319,7 +2716,7 @@ impl<'a> SigConverter<'a> {
                 let name = self.resolve_packed_ref_name(r);
                 Some(
                     self.f
-                        .new_expression_with_type_arguments(self.ident(&name), None),
+                        .new_expression_with_type_arguments(self.value_expr(&name), None),
                 )
             }
             _ => {
@@ -2341,7 +2738,7 @@ impl<'a> SigConverter<'a> {
 
     fn packed_to_value_expr(&mut self, packed: &pack::Packed<Index<Loc>>) -> P<Node> {
         match packed {
-            pack::Packed::Ref(r) => self.ident(&self.resolve_packed_ref_name(r)),
+            pack::Packed::Ref(r) => self.value_expr(&self.resolve_packed_ref_name(r)),
             pack::Packed::TyRef(tr) => self
                 .ty_ref_to_expr(tr)
                 .unwrap_or_else(|| self.ident("Object")),
@@ -2369,7 +2766,9 @@ impl<'a> SigConverter<'a> {
 
     fn ty_ref_to_expr(&self, tr: &pack::TyRef<Index<Loc>>) -> Option<P<Node>> {
         match tr {
-            pack::TyRef::Unqualified(r, _) => Some(self.ident(&self.resolve_packed_ref_name(r))),
+            pack::TyRef::Unqualified(r, _) => {
+                Some(self.value_expr(&self.resolve_packed_ref_name(r)))
+            }
             pack::TyRef::Qualified(q) => {
                 let left = self.ty_ref_to_expr(&q.qualification)?;
                 Some(self.f.new_property_access_expression(
@@ -2790,7 +3189,7 @@ impl<'a> SigConverter<'a> {
             pack::Packed::Value(val) => self.convert_value(val, false),
             pack::Packed::Ref(r) => {
                 let name = self.resolve_packed_ref_name(r);
-                self.f.new_type_query_node(self.ident(&name), None)
+                self.f.new_type_query_node(self.entity_name(&name), None)
             }
             pack::Packed::TyRef(tr) => self.convert_ty_ref(tr, None),
             pack::Packed::TyRefApp(app) => {
@@ -2887,7 +3286,8 @@ impl<'a> SigConverter<'a> {
         match tr {
             pack::TyRef::Unqualified(r, _) => {
                 let name = self.resolve_packed_ref_name(r);
-                self.f.new_type_reference_node(self.ident(&name), targs)
+                self.f
+                    .new_type_reference_node(self.entity_name(&name), targs)
             }
             pack::TyRef::Qualified(q) => {
                 if let Some((spec, qualifier)) =
@@ -2932,7 +3332,7 @@ impl<'a> SigConverter<'a> {
 
     fn ty_ref_to_entity_name(&self, tr: &pack::TyRef<Index<Loc>>) -> P<Node> {
         match tr {
-            pack::TyRef::Unqualified(r, _) => self.ident(&self.resolve_packed_ref_name(r)),
+            pack::TyRef::Unqualified(r, _) => self.entity_name(&self.resolve_packed_ref_name(r)),
             pack::TyRef::Qualified(q) => {
                 let left = self.ty_ref_to_entity_name(&q.qualification);
                 self.f.new_qualified_name(left, self.ident(q.name.as_str()))
@@ -3099,7 +3499,7 @@ impl<'a> SigConverter<'a> {
 
     fn packed_to_entity_name(&self, packed: &pack::Packed<Index<Loc>>) -> Option<P<Node>> {
         match packed {
-            pack::Packed::Ref(r) => Some(self.ident(&self.resolve_packed_ref_name(r))),
+            pack::Packed::Ref(r) => Some(self.entity_name(&self.resolve_packed_ref_name(r))),
             pack::Packed::TyRef(tr) => match tr.as_ref() {
                 pack::TyRef::ImportType(_) => None,
                 _ => Some(self.ty_ref_to_entity_name(tr)),
@@ -3120,7 +3520,7 @@ impl<'a> SigConverter<'a> {
         packed: &pack::Packed<Index<Loc>>,
     ) -> Option<P<Node>> {
         match packed {
-            pack::Packed::Ref(r) => Some(self.ident(&self.resolve_packed_ref_name(r))),
+            pack::Packed::Ref(r) => Some(self.value_expr(&self.resolve_packed_ref_name(r))),
             pack::Packed::Eval(ev) => match &ev.op {
                 Op::GetProp(p) | Op::TypeofMember(p) | Op::AliasMember(p) => {
                     let left = self.packed_to_computed_key_expr(&ev.packed)?;
