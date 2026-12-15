@@ -2295,8 +2295,24 @@ impl<'a> AstConverter<'a> {
                 )
             }
             ExpressionInner::Logical { loc, inner } => {
-                let left = self.convert_expr(&inner.left);
-                let right = self.convert_expr(&inner.right);
+                let is_nullish =
+                    matches!(inner.operator, expression::LogicalOperator::NullishCoalesce);
+                let needs_paren = |child: &ast::expression::Expression<Loc, Loc>| match &**child {
+                    ExpressionInner::Logical { inner: c, .. } => {
+                        let child_nullish =
+                            matches!(c.operator, expression::LogicalOperator::NullishCoalesce);
+                        is_nullish != child_nullish
+                    }
+                    _ => false,
+                };
+                let mut left = self.convert_expr(&inner.left);
+                if needs_paren(&inner.left) {
+                    left = self.f.new_parenthesized_expression(left);
+                }
+                let mut right = self.convert_expr(&inner.right);
+                if needs_paren(&inner.right) {
+                    right = self.f.new_parenthesized_expression(right);
+                }
                 let op = match inner.operator {
                     expression::LogicalOperator::Or => Kind::BarBarToken,
                     expression::LogicalOperator::And => Kind::AmpersandAmpersandToken,

@@ -1575,6 +1575,67 @@ impl<'a> SigConverter<'a> {
                         }
                         cjs_val_name = Some(cjs_name.clone());
                         cjs_target = Some(cjs_name);
+                    } else if let pack::Packed::Ref(pack::PackedRef::RemoteRef(rr)) = exp_packed {
+                        let rref = self.remote_refs.get(rr.index);
+                        match rref {
+                            pack::RemoteRef::ImportNs { index, .. } => {
+                                let spec = self.module_ref_str(*index).to_string();
+                                let cjs_name = self.fresh_name("cjs");
+                                let ext_ref =
+                                    self.f.new_external_module_reference(self.string_lit(&spec));
+                                stmts.push(self.f.new_import_equals_declaration(
+                                    None,
+                                    false,
+                                    self.ident(&cjs_name),
+                                    ext_ref,
+                                ));
+                                cjs_val_name = Some(cjs_name.clone());
+                                cjs_target = Some(cjs_name);
+                            }
+                            pack::RemoteRef::Import { index, remote, .. }
+                            | pack::RemoteRef::ImportTypeof { index, remote, .. } => {
+                                if !self.is_global_scope && type_exports.is_empty() {
+                                    let target = self.remote_ref_name(rr.index.as_usize());
+                                    cjs_val_name = Some(target.clone());
+                                    cjs_target = Some(target);
+                                } else {
+                                    let spec = self.module_ref_str(*index).to_string();
+                                    let remote_str = remote.to_string();
+                                    let cjs_name = self.fresh_name("cjs");
+                                    let clause = if remote_str == "default" {
+                                        self.f.new_import_clause(
+                                            Kind::Unknown,
+                                            Some(self.ident(&cjs_name)),
+                                            None,
+                                        )
+                                    } else {
+                                        let ispec = self.f.new_import_specifier(
+                                            false,
+                                            Some(self.ident(&remote_str)),
+                                            self.ident(&cjs_name),
+                                        );
+                                        let named =
+                                            self.f.new_named_imports(self.node_list(vec![ispec]));
+                                        self.f.new_import_clause(Kind::Unknown, None, Some(named))
+                                    };
+                                    stmts.push(self.f.new_import_declaration(
+                                        None,
+                                        Some(clause),
+                                        self.string_lit(&spec),
+                                        None,
+                                    ));
+                                    cjs_val_name = Some(cjs_name.clone());
+                                    cjs_target = Some(cjs_name);
+                                }
+                            }
+                            _ => {
+                                let cjs_name = self.fresh_name("cjs");
+                                let ty = self.convert_packed(exp_packed);
+                                stmts.push(self.make_var_decl(&cjs_name, ty, true, false));
+                                cjs_val_name = Some(cjs_name.clone());
+                                cjs_target = Some(cjs_name);
+                            }
+                        }
                     } else {
                         let cjs_name = self.fresh_name("cjs");
                         let ty = self.convert_packed(exp_packed);
@@ -1807,9 +1868,147 @@ impl<'a> SigConverter<'a> {
             return None;
         }
         let mut body = Vec::new();
+        self.current_ns_path.push(name.to_string());
         for (k, (_, packed)) in ns_types {
             self.push_packed_type_into_namespace(k.as_str(), packed, &mut body);
         }
+        self.current_ns_path.pop();
+        let mut mods = Vec::new();
+        if export {
+            mods.push(Kind::ExportKeyword);
+        }
+        if declare {
+            mods.push(Kind::DeclareKeyword);
+        }
+        let block = self.f.new_module_block(self.node_list(body));
+        Some(self.f.new_module_declaration(
+            self.modifiers(&mods),
+            Kind::NamespaceKeyword,
+            self.ident(name),
+            None,
+            Some(block),
+        ))
+    }
+
+    fn static_prop_is_type_bearing_def(
+        &self,
+        prop: &InterfaceProp<Index<Loc>, pack::Packed<Index<Loc>>>,
+    ) -> Option<Index<pack::PackedDef<Index<Loc>>>> {
+        let InterfaceProp::InterfaceField(inner) = prop else {
+            return None;
+        };
+        let pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) = &inner.1 else {
+            return None;
+        };
+        if matches!(
+            self.local_defs.get(lr.index),
+            Def::ClassBinding(_)
+                | Def::DeclareClassBinding(_)
+                | Def::EnumBinding(_)
+                | Def::NamespaceBinding(_)
+        ) {
+            Some(lr.index)
+        } else {
+            None
+        }
+    }
+
+    fn emit_class_namespace_members(
+        &mut self,
+        name: &str,
+        class_tparams: &TParams<Index<Loc>, pack::Packed<Index<Loc>>>,
+        static_props: &BTreeMap<FlowSmolStr, InterfaceProp<Index<Loc>, pack::Packed<Index<Loc>>>>,
+        ns_types: &BTreeMap<FlowSmolStr, (Index<Loc>, pack::Packed<Index<Loc>>)>,
+        hoist_overlapping_statics: bool,
+        declare: bool,
+        export: bool,
+    ) -> Option<P<Node>> {
+        let hoisted_type_bearing: Vec<(
+            &FlowSmolStr,
+            Index<pack::PackedDef<Index<Loc>>>,
+            &pack::Packed<Index<Loc>>,
+        )> = if hoist_overlapping_statics {
+            static_props
+                .iter()
+                .filter_map(|(k, prop)| {
+                    let idx = self.static_prop_is_type_bearing_def(prop)?;
+                    let InterfaceProp::InterfaceField(inner) = prop else {
+                        return None;
+                    };
+                    Some((k, idx, &inner.1))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if ns_types.is_empty() && hoisted_type_bearing.is_empty() {
+            return None;
+        }
+        let mut body = Vec::new();
+        let mut emitted_keys: HashSet<&str> = HashSet::new();
+        self.current_ns_path.push(name.to_string());
+        // First emit type-bearing declarations from merged `namespace C { class Sub / enum E / export { C } }`
+        // that `flow_type_sig` merged into `static_props` (without duplicating them into `ns_types`).
+        for (k, v_idx, value_packed) in hoisted_type_bearing {
+            emitted_keys.insert(k.as_str());
+            if !self.inlining_defs.contains(&v_idx.as_usize()) {
+                self.push_packed_value_into_namespace(k.as_str(), value_packed, &mut body);
+                // If `ns_types` also has a DIFFERENT type def under the same name, emit it too.
+                if let Some((_, t_packed)) = ns_types.get(k) {
+                    let same = match t_packed {
+                        pack::Packed::Ref(pack::PackedRef::LocalRef(lr)) => lr.index == v_idx,
+                        pack::Packed::TyRef(tr) => matches!(
+                            tr.as_ref(),
+                            pack::TyRef::Unqualified(pack::PackedRef::LocalRef(lr), _) if lr.index == v_idx
+                        ),
+                        _ => false,
+                    };
+                    if !same {
+                        self.push_packed_type_into_namespace(k.as_str(), t_packed, &mut body);
+                    }
+                }
+            } else {
+                // Self-export (`namespace EventEmitter { export { EventEmitter }; }`): emit merged
+                // value + generic type alias referencing the outer class so both value & type work.
+                let ty = self.convert_packed(value_packed);
+                body.push(self.make_var_decl(k.as_str(), ty, false, true));
+                let alias_tparams = self.convert_tparams(class_tparams);
+                let ref_targs = match class_tparams {
+                    TParams::Mono => None,
+                    TParams::Poly(poly) => Some(
+                        self.node_list(
+                            poly.tparams
+                                .iter()
+                                .map(|tp| {
+                                    self.f
+                                        .new_type_reference_node(self.ident(tp.name.as_str()), None)
+                                })
+                                .collect(),
+                        ),
+                    ),
+                };
+                let target_ref = self.f.new_type_reference_node(self.ident(name), ref_targs);
+                body.push(self.f.new_type_alias_declaration(
+                    self.modifiers(&[Kind::ExportKeyword]),
+                    self.ident(k.as_str()),
+                    alias_tparams,
+                    Some(target_ref),
+                ));
+            }
+        }
+        for (k, (_, packed)) in ns_types {
+            if emitted_keys.contains(k.as_str()) {
+                continue;
+            }
+            if hoist_overlapping_statics
+                && let Some(InterfaceProp::InterfaceField(inner)) = static_props.get(k)
+            {
+                let ty = self.convert_packed(&inner.1);
+                body.push(self.make_var_decl(k.as_str(), ty, false, true));
+            }
+            self.push_packed_type_into_namespace(k.as_str(), packed, &mut body);
+        }
+        self.current_ns_path.pop();
         let mut mods = Vec::new();
         if export {
             mods.push(Kind::ExportKeyword);
@@ -2046,11 +2245,15 @@ impl<'a> SigConverter<'a> {
                         cls_mods.push(Kind::AbstractKeyword);
                     }
                     let tparams = self.convert_tparams(&d.tparams);
-                    let mut all_implements = d.implements.clone();
-                    all_implements.extend(d.interface_extends.iter().cloned());
                     let heritage =
-                        self.convert_class_heritage(&d.extends, &d.mixins, &all_implements);
-                    let members = self.convert_declare_class_sig_members(d);
+                        self.convert_class_heritage(&d.extends, &d.mixins, &d.implements);
+                    // Static properties that share a name with `cls.namespace_types` must be
+                    // emitted as `export var` / `export class` inside the merged `declare namespace`
+                    // rather than `static` class properties (`SymbolFlags::Property` on a class
+                    // blocks merging with `TypeAlias`/`Interface` in `tsrs_binder`, causing TS2749
+                    // on `import { EventEmitter } from "node:events"` and `import { Writable } from "node:stream"`).
+                    let members =
+                        self.convert_declare_class_sig_members_filtering(d, &cls.namespace_types);
                     stmts.push(self.f.new_class_declaration(
                         self.modifiers(&cls_mods),
                         Some(self.ident(name)),
@@ -2058,10 +2261,47 @@ impl<'a> SigConverter<'a> {
                         heritage,
                         members,
                     ));
+                    // Emit `d.interface_extends` (from merged `interface C extends Base {}`
+                    // declarations such as `interface Duplex extends Writable` or
+                    // `interface EventEmitter extends NodeJS.EventEmitter`) as a merged `interface`
+                    // declaration — `class ... implements` does not inherit members in TypeScript.
+                    if !d.interface_extends.is_empty() {
+                        let ext_exprs: Vec<P<Node>> = d
+                            .interface_extends
+                            .iter()
+                            .filter_map(|ext| self.packed_to_heritage_expr(ext))
+                            .collect();
+                        if !ext_exprs.is_empty() {
+                            let iface_tparams = self.convert_tparams(&d.tparams);
+                            let iface_heritage =
+                                Some(self.node_list(vec![self.f.new_heritage_clause(
+                                    Kind::ExtendsKeyword,
+                                    self.node_list(ext_exprs),
+                                )]));
+                            let iface_mods = if export {
+                                self.modifiers(&[Kind::ExportKeyword])
+                            } else {
+                                None
+                            };
+                            stmts.push(self.f.new_interface_declaration(
+                                iface_mods,
+                                self.ident(name),
+                                iface_tparams,
+                                iface_heritage,
+                                self.node_list(Vec::new()),
+                            ));
+                        }
+                    }
                 }
-                if let Some(ns) =
-                    self.emit_namespace_types(name, &cls.namespace_types, declare, export)
-                {
+                if let Some(ns) = self.emit_class_namespace_members(
+                    name,
+                    &d.tparams,
+                    &d.static_props,
+                    &cls.namespace_types,
+                    !has_callable_or_constructs,
+                    declare,
+                    export,
+                ) {
                     stmts.push(ns);
                 }
             }
@@ -2810,10 +3050,58 @@ impl<'a> SigConverter<'a> {
     fn packed_to_heritage_expr(&mut self, packed: &pack::Packed<Index<Loc>>) -> Option<P<Node>> {
         match packed {
             pack::Packed::TyRef(tr) => {
+                // In global scope (`lib.d.ts`), `interface WriteStream extends tty.WriteStream`
+                // cannot use `extends __b_r_tty.WriteStream` because `__b_r_tty` is an
+                // `import(...)` alias rather than a real `import * as` namespace; route through a
+                // `type __b_base = import("node:tty").WriteStream;` alias instead.
+                if let Some((is_typeof, spec, qual)) = self.extract_global_remote_ref_chain(tr) {
+                    self.has_dynamic_import = true;
+                    let tmp = self.fresh_name("base");
+                    let arg = self.f.new_literal_type_node(self.string_lit(&spec));
+                    let ty = self
+                        .f
+                        .new_import_type_node(is_typeof, arg, None, qual, None);
+                    self.extra_stmts.push(self.f.new_type_alias_declaration(
+                        None,
+                        self.ident(&tmp),
+                        None,
+                        Some(ty),
+                    ));
+                    return Some(
+                        self.f
+                            .new_expression_with_type_arguments(self.ident(&tmp), None),
+                    );
+                }
                 let expr = self.ty_ref_to_expr(tr)?;
                 Some(self.f.new_expression_with_type_arguments(expr, None))
             }
             pack::Packed::TyRefApp(app) => {
+                if let Some((is_typeof, spec, qual)) =
+                    self.extract_global_remote_ref_chain(&app.name)
+                {
+                    self.has_dynamic_import = true;
+                    let tmp = self.fresh_name("base");
+                    let targs: Vec<P<Node>> =
+                        app.targs.iter().map(|t| self.convert_packed(t)).collect();
+                    let arg = self.f.new_literal_type_node(self.string_lit(&spec));
+                    let ty = self.f.new_import_type_node(
+                        is_typeof,
+                        arg,
+                        None,
+                        qual,
+                        self.opt_node_list(targs),
+                    );
+                    self.extra_stmts.push(self.f.new_type_alias_declaration(
+                        None,
+                        self.ident(&tmp),
+                        None,
+                        Some(ty),
+                    ));
+                    return Some(
+                        self.f
+                            .new_expression_with_type_arguments(self.ident(&tmp), None),
+                    );
+                }
                 let expr = self.ty_ref_to_expr(&app.name)?;
                 let targs: Vec<P<Node>> =
                     app.targs.iter().map(|t| self.convert_packed(t)).collect();
@@ -2828,6 +3116,15 @@ impl<'a> SigConverter<'a> {
                     self.f
                         .new_expression_with_type_arguments(self.value_expr(&name), None),
                 )
+            }
+            pack::Packed::Eval(ev)
+                if matches!(
+                    ev.op,
+                    Op::GetProp(_) | Op::TypeofMember(_) | Op::AliasMember(_)
+                ) =>
+            {
+                let expr = self.packed_to_value_expr(packed);
+                Some(self.f.new_expression_with_type_arguments(expr, None))
             }
             _ => {
                 let tmp = self.fresh_name("base");
@@ -2977,12 +3274,18 @@ impl<'a> SigConverter<'a> {
         self.node_list(members)
     }
 
-    fn convert_declare_class_sig_members(
+    fn convert_declare_class_sig_members_filtering(
         &mut self,
         cls: &DeclareClassSig<Index<Loc>, pack::Packed<Index<Loc>>>,
+        ns_types: &BTreeMap<FlowSmolStr, (Index<Loc>, pack::Packed<Index<Loc>>)>,
     ) -> P<NodeList> {
         let mut members = Vec::new();
         for (k, prop) in &cls.static_props {
+            if (ns_types.contains_key(k) && matches!(prop, InterfaceProp::InterfaceField(_)))
+                || self.static_prop_is_type_bearing_def(prop).is_some()
+            {
+                continue;
+            }
             let pname = self.prop_name(k.as_str());
             self.push_interface_prop_as_class_member(
                 pname,

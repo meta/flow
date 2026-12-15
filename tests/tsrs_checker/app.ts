@@ -48,4 +48,8 @@ const itemId: number = item.id;
 const itemLabel: string = item.label;
 const badItem = new TaggedItem(); // error: TS2554
 
-export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad, itemId, itemLabel, badItem };
+// Parenthesized ?? mixed with || / && must not emit false-positive TS5076:
+const mixedNullish: boolean = (msg ?? '') === '' || n > 0;
+const mixedNullish2: string = (msg || '') ?? 'fallback';
+
+export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad, itemId, itemLabel, badItem, mixedNullish, mixedNullish2 };
