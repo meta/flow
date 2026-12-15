@@ -13,7 +13,6 @@ use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::Chain;
-use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::DestructorConditionalTypeData;
 use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
@@ -1957,28 +1956,16 @@ fn eval_destructor_inner<'cx>(
                     )
                 }
                 Destructor::ValuesType => values_of_type(cx, env, trace, reason, t, tout),
-                Destructor::ConditionalType(
-                    deref!(DestructorConditionalTypeData {
-                        distributive_tparam_name,
-                        infer_tparams,
-                        extends_t,
-                        true_t,
-                        false_t,
-                    }),
-                ) => {
-                    let u = UseT::new(UseTInner::ConditionalT(Box::new(ConditionalTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        distributive_tparam_name: distributive_tparam_name.clone(),
-                        infer_tparams: infer_tparams.dupe(),
-                        extends_t: extends_t.dupe(),
-                        true_t: true_t.dupe(),
-                        narrowed_true_t: None,
-                        false_t: false_t.dupe(),
-                        tout: tout.dupe(),
-                    })));
-                    rec_flow(cx, env, trace, (t, &u))
-                }
+                Destructor::ConditionalType(conditional) => dispatch::conditional_type(
+                    cx,
+                    env,
+                    trace,
+                    &use_op,
+                    reason,
+                    t,
+                    conditional,
+                    tout,
+                ),
                 Destructor::TypeMap(TypeMap::ObjectKeyMirror) => {
                     eval_object_key_mirror(cx, env, trace, &use_op, reason, t, tout)
                 }

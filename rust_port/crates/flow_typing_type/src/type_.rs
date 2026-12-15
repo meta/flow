@@ -2591,22 +2591,6 @@ impl<CX: ContextFamily> std::fmt::Debug for ConstructorTData<CX> {
 
 // Data structs for boxed UseTInner variants
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ConditionalTData {
-    pub use_op: UseOp,
-    pub reason: Reason,
-    pub distributive_tparam_name: Option<SubstName>,
-    pub infer_tparams: Rc<[TypeParam]>,
-    pub extends_t: Type,
-    pub true_t: Type,
-    /// The true branch where the member of the check type that it distributes over, a type
-    /// parameter, is narrowed by the extends type: the true branch of the conditional type kept
-    /// abstract.
-    pub narrowed_true_t: Option<Type>,
-    pub false_t: Type,
-    pub tout: type_collector::TypeCollector,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ReposUseTData {
     pub reason: Reason,
     pub use_desc: bool,
@@ -3271,7 +3255,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
 
     // Operations on runtime values
     CallT(Box<CallTData<CX>>),
-    ConditionalT(Box<ConditionalTData>),
     MethodT(Box<MethodTData<CX>>),
     SetPropT(
         UseOp,
@@ -3320,7 +3303,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
         match self {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
             UseTInner::CallT(a) => UseTInner::CallT(a.clone()),
-            UseTInner::ConditionalT(a) => UseTInner::ConditionalT(a.clone()),
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
             UseTInner::SetPropT(a, b, c, d, e, f, g) => UseTInner::SetPropT(
                 a.clone(),
@@ -3353,7 +3335,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
         match (self, other) {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1 == a2,
-            (UseTInner::ConditionalT(a1), UseTInner::ConditionalT(a2)) => a1 == a2,
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
             (
                 UseTInner::SetPropT(a1, b1, c1, d1, e1, f1, g1),
@@ -3389,7 +3370,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 b.hash(state);
             }
             UseTInner::CallT(a) => a.hash(state),
-            UseTInner::ConditionalT(a) => a.hash(state),
             UseTInner::MethodT(a) => a.hash(state),
             UseTInner::SetPropT(a, b, c, d, e, f, g) => {
                 a.hash(state);
@@ -3436,7 +3416,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             match v {
                 UseTInner::UseT(..) => 0,
                 UseTInner::CallT(..) => 2,
-                UseTInner::ConditionalT(..) => 3,
                 UseTInner::MethodT(..) => 4,
                 UseTInner::SetPropT(..) => 6,
                 UseTInner::GetPropT(..) => 9,
@@ -3459,7 +3438,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
             (UseTInner::CallT(a1), UseTInner::CallT(a2)) => a1.cmp(a2),
-            (UseTInner::ConditionalT(a1), UseTInner::ConditionalT(a2)) => a1.cmp(a2),
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
             (
                 UseTInner::SetPropT(a1, b1, c1, d1, e1, f1, g1),
@@ -3503,7 +3481,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
         match self {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
             UseTInner::CallT(a) => f.debug_tuple("CallT").field(a).finish(),
-            UseTInner::ConditionalT(a) => f.debug_tuple("ConditionalT").field(a).finish(),
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
             UseTInner::SetPropT(a, b, c, d, e, ff, g) => f
                 .debug_tuple("SetPropT")
@@ -6824,6 +6801,14 @@ pub enum ConcretizationKind {
     /// they resolve to, a type known only through its bound comes back with its bound concrete, and
     /// every other type is kept as it is, unions, intersections and `empty` included.
     ConcretizeForTypeDestructor,
+    /// For the check type of a conditional type, with the use of the conditional type: a union is
+    /// distributed over where `distributive`, and kept whole otherwise, as an intersection is. A
+    /// this-abstracted instance and `empty` are kept as they are. The types are recorded with where
+    /// they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForConditional {
+        use_op: UseOp,
+        distributive: bool,
+    },
     /// For a prop that React's default props replace where it is empty: keeps `empty`. An opaque
     /// type is kept as it is where `keep_opaque`, and gives what its upper bound gives otherwise.
     ConcretizeForDefaultProps {
@@ -13352,7 +13337,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
         UseTInner::UseT(op, t) => format!("UseT({}, {})", string_of_use_op(op), string_of_ctor(t)),
         UseTInner::CallT(..) => "CallT".to_string(),
         UseTInner::ConstructorT(..) => "ConstructorT".to_string(),
-        UseTInner::ConditionalT(..) => "ConditionalT".to_string(),
         UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
@@ -13424,6 +13408,12 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForTypeDestructor => {
                 "ConcretizeT ConcretizeForTypeDestructor".to_string()
+            }
+            ConcretizationKind::ConcretizeForConditional { distributive, .. } => {
+                format!(
+                    "ConcretizeT ConcretizeForConditional {{distributive={}}}",
+                    distributive
+                )
             }
             ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
                 format!(

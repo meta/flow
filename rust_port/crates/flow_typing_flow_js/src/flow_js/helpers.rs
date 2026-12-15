@@ -502,7 +502,8 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                 kind: ConcretizationKind::ConcretizeForLowerBounds
                     | ConcretizationKind::ConcretizeForDefaultProps { .. }
                     | ConcretizationKind::ConcretizeForUnionResolution
-                    | ConcretizationKind::ConcretizeForTypeDestructor,
+                    | ConcretizationKind::ConcretizeForTypeDestructor
+                    | ConcretizationKind::ConcretizeForConditional { .. },
                 ..
             }),
         ) => false,
@@ -515,7 +516,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
         {
             false
         }
-        UseTInner::ConditionalT(..) => false,
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {

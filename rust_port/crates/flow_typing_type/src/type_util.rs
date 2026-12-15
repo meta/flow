@@ -39,7 +39,6 @@ use crate::type_::ClassOwnProtoCheckData;
 use crate::type_::ComponentRestParamCompatibilityData;
 use crate::type_::ConcretizationKind;
 use crate::type_::ConcretizeTData;
-use crate::type_::ConditionalTData;
 use crate::type_::ConformToCommonInterfaceData;
 use crate::type_::ConstrainedAssignmentData;
 use crate::type_::ConstructorTData;
@@ -407,29 +406,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let t = t.dupe();
             call_util(op, &move |op| UseT::new(UseTInner::UseT(op, t.dupe())))
         }
-        UseTInner::ConditionalT(data) => {
-            let reason = data.reason.dupe();
-            let distributive_tparam_name = data.distributive_tparam_name.clone();
-            let infer_tparams = data.infer_tparams.dupe();
-            let extends_t = data.extends_t.clone();
-            let true_t = data.true_t.clone();
-            let narrowed_true_t = data.narrowed_true_t.clone();
-            let false_t = data.false_t.clone();
-            let tout = data.tout.dupe();
-            call_util(&data.use_op, &move |use_op| {
-                UseT::new(UseTInner::ConditionalT(Box::new(ConditionalTData {
-                    use_op,
-                    reason: reason.dupe(),
-                    distributive_tparam_name: distributive_tparam_name.clone(),
-                    infer_tparams: infer_tparams.dupe(),
-                    extends_t: extends_t.clone(),
-                    true_t: true_t.clone(),
-                    narrowed_true_t: narrowed_true_t.clone(),
-                    false_t: false_t.clone(),
-                    tout: tout.clone(),
-                })))
-            })
-        }
         UseTInner::CallT(data) => {
             let reason = data.reason.dupe();
             let call_action = data.call_action.clone();
@@ -740,6 +716,28 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForPrivateMethod(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForConditional {
+                use_op,
+                distributive,
+            } = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let distributive = *distributive;
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForConditional {
+                        use_op,
+                        distributive,
+                    },
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

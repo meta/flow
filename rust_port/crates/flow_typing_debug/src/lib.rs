@@ -197,7 +197,6 @@ use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::CanonicalRendersForm;
-use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
@@ -1343,32 +1342,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             }
         },
         UseTInner::ConstructorT(..) => p(cx, use_t, true, ""),
-        UseTInner::ConditionalT(
-            deref!(ConditionalTData {
-                distributive_tparam_name,
-                infer_tparams,
-                extends_t,
-                true_t,
-                false_t,
-                ..
-            }),
-        ) => {
-            let dist = distributive_tparam_name
-                .as_ref()
-                .map(|n| format!("distributive over {}: ", n))
-                .unwrap_or_default();
-            let infer_str: Vec<String> =
-                infer_tparams.iter().map(|tp| tp.name.to_string()).collect();
-            let extra = format!(
-                "{}[{}] extends {} ? {} : {}",
-                dist,
-                infer_str.join("; "),
-                kid(tvars, extends_t),
-                kid(tvars, true_t),
-                kid(tvars, false_t),
-            );
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::GetPropT(data) => {
             let extra = format!(
                 "{}, ({})",

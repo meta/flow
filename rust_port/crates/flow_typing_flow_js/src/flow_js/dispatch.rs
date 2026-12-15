@@ -27,6 +27,7 @@ use flow_typing_flow_common::flow_cache::flow_constraint::CacheLookup;
 use flow_typing_flow_common::flow_js_utils::get_prop_t_kit::IndexerFallbackMode;
 use flow_typing_flow_common::flow_js_utils::instantiation_kit::TypeArgCheck;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_implicit_instantiation_check::MethodOptionalChain;
 use flow_typing_implicit_instantiation_check::Operation;
@@ -38,7 +39,6 @@ use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ChainAlternative;
 use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::ConcretizeTData;
-use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner::*;
 use flow_typing_type::type_::DestructorConditionalTypeData;
@@ -2446,8 +2446,8 @@ fn elem_of_array<'cx>(
     Ok(true)
 }
 
-/// The intersection `l` with its polymorphic members monomorphized, as the `PolyT ~> ConditionalT`
-/// rule does to a polymorphic check type; none when `l` has no polymorphic member.
+/// The intersection `l` with its polymorphic members monomorphized, as a conditional type does to
+/// a polymorphic check type; none when `l` has no polymorphic member.
 fn monomorphize_intersection_members<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2500,6 +2500,205 @@ fn monomorphize_intersection_members<'cx>(
     let mut members = members.into_iter();
     let rep = rep.ident_map(|t| members.next().unwrap_or_else(|| t.dupe()));
     Ok(Some(Type::new(IntersectionT(reason.dupe(), rep))))
+}
+
+/// Adds to `tout` what the conditional type `conditional` gives for the check type `t`, with the
+/// use `use_op`. A distributive conditional type goes through each member of a union `t` is, with
+/// the member in place of the type parameter it distributes over.
+pub(super) fn conditional_type<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    t: &Type,
+    conditional: &DestructorConditionalTypeData,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForConditional {
+            use_op: use_op.dupe(),
+            distributive: conditional.distributive_tparam_name.is_some(),
+        },
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        |cx, Reached { t: l, env, trace }| {
+            conditional_type_of_concrete(cx, &env, trace, use_op, reason, &l, conditional, tout)
+        },
+    )
+}
+
+/// Adds to `tout` what the conditional type `conditional` gives for `l`, which the concretization
+/// of its check type reached, under the env where it was reached. A polymorphic check type is
+/// monomorphized and concretized again, and a distributive conditional type takes the members of a
+/// union of literals of one kind alike. Kept apart from the concretization, so that its frame is
+/// not on the stack while nested evaluations recurse.
+#[inline(never)]
+fn conditional_type_of_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    l: &Type,
+    conditional: &DestructorConditionalTypeData,
+    tout: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    match l.deref() {
+        DefT(_, deref!(EmptyT)) => {
+            tout.add_including_empty(l.dupe());
+            return Ok(());
+        }
+        DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))) => {
+            let t = implicit_instantiation::kit::run_monomorphize(
+                cx,
+                env,
+                trace,
+                use_op.dupe(),
+                reason,
+                reason_tapp,
+                Vec1::try_from_vec(tparams.to_vec())
+                    .expect("should have type parameters: a PolyT has at least one"),
+                t_out,
+            )?;
+            return conditional_type(cx, env, trace, use_op, reason, &t, conditional, tout);
+        }
+        // Of a union of literals that would all fail alike, a single member is tried first, and if
+        // it fails only its error is reported.
+        UnionT(_, rep) if conditional.distributive_tparam_name.is_some() => {
+            let representative = rep
+                .members_iter()
+                .next()
+                .expect("should have members: a union has at least two");
+            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
+            return match speculation_kit::try_singleton_custom_throw_on_failure(
+                cx,
+                env,
+                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                    conditional_type(
+                        cx,
+                        env,
+                        trace,
+                        &spec_use_op,
+                        reason,
+                        representative,
+                        conditional,
+                        tout,
+                    )
+                }),
+            ) {
+                Err(FlowJsException::SpeculationSingletonError) => {
+                    let use_op = flow_js_utils::union_representative_use_op(
+                        cx,
+                        l,
+                        representative,
+                        use_op.dupe(),
+                    );
+                    conditional_type(
+                        cx,
+                        env,
+                        trace,
+                        &use_op,
+                        reason,
+                        representative,
+                        conditional,
+                        tout,
+                    )
+                }
+                Ok(()) => rep.members_iter().try_for_each(|member| {
+                    conditional_type(cx, env, trace, use_op, reason, member, conditional, tout)
+                }),
+                Err(e) => Err(e),
+            };
+        }
+        _ => {}
+    }
+    let (trace, infer_tparams, extends_t, true_t, narrowed_true_t, false_t) = match &conditional
+        .distributive_tparam_name
+    {
+        None => (
+            trace,
+            conditional.infer_tparams.dupe(),
+            conditional.extends_t.dupe(),
+            conditional.true_t.dupe(),
+            None,
+            conditional.false_t.dupe(),
+        ),
+        // A member is checked one level deeper than where it was reached, as a flow of its own.
+        Some(name) => {
+            let trace = DepthTrace::rec_trace(trace);
+            recursion_check::check(cx, trace)?;
+            let DestructorConditionalTypeData {
+                infer_tparams,
+                extends_t,
+                true_t,
+                ..
+            } = &type_subst::rename_infer_tparams_apart(cx, l, conditional);
+            let subst = flow_js_utils::mk_distributive_tparam_subst_fn(
+                cx,
+                Some(use_op.dupe()),
+                name.dupe(),
+                l.dupe(),
+            );
+            let infer_tparams: Rc<[TypeParam]> = infer_tparams
+                .iter()
+                .map(|tparam| {
+                    TypeParam::new(TypeParamInner {
+                        bound: subst(cx, tparam.bound.dupe()),
+                        reason: tparam.reason.dupe(),
+                        name: tparam.name.dupe(),
+                        polarity: tparam.polarity,
+                        default: tparam.default.dupe(),
+                        is_this: tparam.is_this,
+                        is_const: tparam.is_const,
+                        recursive: tparam.recursive,
+                    })
+                })
+                .collect();
+            let extends_t = subst(cx, extends_t.dupe());
+            // A member that is still a type parameter, or an intersection, is known to satisfy
+            // the extends type in the true branch, which matters when the conditional type is
+            // kept abstract.
+            let narrowed_true_t = type_util::narrow_tparam(l, extends_t.dupe()).map(|narrowed| {
+                flow_js_utils::mk_distributive_tparam_subst_fn(
+                    cx,
+                    Some(use_op.dupe()),
+                    name.dupe(),
+                    narrowed,
+                )(cx, true_t.dupe())
+            });
+            let true_t = subst(cx, true_t.dupe());
+            let false_t = subst(cx, conditional.false_t.dupe());
+            (
+                trace,
+                infer_tparams,
+                extends_t,
+                true_t,
+                narrowed_true_t,
+                false_t,
+            )
+        }
+    };
+    let check_t = monomorphize_intersection_members(cx, env, trace, use_op, reason, l)?
+        .unwrap_or_else(|| l.dupe());
+    let result = implicit_instantiation::kit::run_conditional(
+        cx,
+        env,
+        trace,
+        use_op.dupe(),
+        reason,
+        &infer_tparams,
+        &check_t,
+        &extends_t,
+        &true_t,
+        narrowed_true_t.as_ref(),
+        &false_t,
+    )?;
+    tout.add(result);
+    Ok(())
 }
 
 /// The intersection `l` that the concretization `data` keeps whole, with its members concretized
@@ -3569,6 +3768,7 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForValueToTypeReference
                 | ConcretizationKind::ConcretizeForTypeDestructor
                 | ConcretizationKind::ConcretizeForReposLower
+                | ConcretizationKind::ConcretizeForConditional { .. }
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -3961,9 +4161,10 @@ fn __flow_impl<'cx>(
         }
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
         // private member access, an index signature key, a conversion to a string, a React tool, a
-        // seal of a generic or a repositioning leaves a union to the rules for unions below: an
-        // optional slot is split unless its values are repositioned, the key sets and evaluations
-        // in a union are resolved first, and the rest of the union is taken as each of these does.
+        // seal of a generic, a repositioning or the check type of a conditional type leaves a union
+        // to the rules for unions below: an optional slot is split unless its values are
+        // repositioned, the key sets and evaluations in a union are resolved first, and the rest of
+        // the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -3980,6 +4181,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForReposLower
+                    | ConcretizationKind::ConcretizeForConditional { .. }
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -4443,12 +4645,12 @@ fn __flow_impl<'cx>(
                         }))
                 )
                 && match u.deref() {
-                    ConditionalT(
-                        deref!(ConditionalTData {
-                            distributive_tparam_name,
+                    ConcretizeT(
+                        deref!(ConcretizeTData {
+                            kind: ConcretizationKind::ConcretizeForConditional { distributive, .. },
                             ..
                         }),
-                    ) => distributive_tparam_name.is_some(),
+                    ) => *distributive,
                     _ => true,
                 } =>
         {
@@ -5389,14 +5591,31 @@ fn __flow_impl<'cx>(
         ) => {
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
+        // A distributive conditional type takes the members of a union of literals of one kind
+        // alike too (see `conditional_type_of_concrete`).
+        (
+            UnionT(_, rep),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForConditional {
+                        distributive: true,
+                        ..
+                    },
+                    collector,
+                    ..
+                }),
+            ),
+        ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
+            env.add_reached_type(collector, l.dupe(), trace);
+        }
         (UnionT(_, rep), _)
             if match u.deref() {
-                ConditionalT(
-                    deref!(ConditionalTData {
-                        distributive_tparam_name,
+                ConcretizeT(
+                    deref!(ConcretizeTData {
+                        kind: ConcretizationKind::ConcretizeForConditional { distributive, .. },
                         ..
                     }),
-                ) => distributive_tparam_name.is_some(),
+                ) => *distributive,
                 _ => true,
             } =>
         {
@@ -5671,6 +5890,8 @@ fn __flow_impl<'cx>(
                 tout,
             )?;
         }
+        // A conditional type checks the whole intersection against its extends type: it
+        // distributes over unions only.
         (
             IntersectionT(_, _),
             ConcretizeT(
@@ -5679,7 +5900,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForObjRest(_)
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForPrivateMethod(_),
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                        | ConcretizationKind::ConcretizeForConditional { .. },
                     collector,
                     ..
                 }),
@@ -5991,10 +6213,9 @@ fn __flow_impl<'cx>(
                 cases,
             )?;
         }
-        // A conditional type checks the whole intersection against its extends type: it
-        // distributes over unions only. A property test looks the property up in the whole
-        // intersection, as on any other type: in each member in turn (see `LookupT` above).
-        (IntersectionT(_, rep), _) if !matches!(u.deref(), ConditionalT(..) | TestPropT(..)) => {
+        // A property test looks the property up in the whole intersection, as on any other type:
+        // in each member in turn (see `LookupT` above).
+        (IntersectionT(_, rep), _) if !matches!(u.deref(), TestPropT(..)) => {
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
             // the specific branch that was selected. Therefore, we do not record
@@ -6036,150 +6257,17 @@ fn __flow_impl<'cx>(
         // ********************
         // * conditional type *
         // ********************
-        (DefT(_, deref!(EmptyT)), ConditionalT(deref!(ConditionalTData { tout, .. }))) => {
-            tout.add_including_empty(l.dupe());
-        }
         (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData { tparams, t_out, .. })))),
-            ConditionalT(
-                deref!(ConditionalTData {
-                    use_op,
-                    reason: reason_op,
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForConditional { .. },
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            let t_ = implicit_instantiation::kit::run_monomorphize(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason_op,
-                reason_tapp,
-                Vec1::try_from_vec(tparams.to_vec()).unwrap(),
-                t_out,
-            )?;
-            rec_flow(cx, env, trace, (&t_, u))?;
-        }
-        (
-            _,
-            ConditionalT(
-                deref!(ConditionalTData {
-                    use_op,
-                    reason,
-                    distributive_tparam_name: Some(name),
-                    infer_tparams,
-                    extends_t,
-                    true_t,
-                    false_t,
-                    tout,
-                    ..
-                }),
-            ),
-        ) => {
-            let DestructorConditionalTypeData {
-                infer_tparams,
-                extends_t,
-                true_t,
-                ..
-            } = &type_subst::rename_infer_tparams_apart(
-                cx,
-                l,
-                &DestructorConditionalTypeData {
-                    distributive_tparam_name: Some(name.dupe()),
-                    infer_tparams: infer_tparams.dupe(),
-                    extends_t: extends_t.dupe(),
-                    true_t: true_t.dupe(),
-                    false_t: false_t.dupe(),
-                },
-            );
-            let subst = flow_js_utils::mk_distributive_tparam_subst_fn(
-                cx,
-                Some(use_op.dupe()),
-                name.dupe(),
-                l.dupe(),
-            );
-            let new_infer_tparams: Vec<_> = infer_tparams
-                .iter()
-                .map(|tparam| {
-                    TypeParam::new(TypeParamInner {
-                        bound: subst(cx, tparam.bound.dupe()),
-                        reason: tparam.reason.dupe(),
-                        name: tparam.name.dupe(),
-                        polarity: tparam.polarity,
-                        default: tparam.default.dupe(),
-                        is_this: tparam.is_this,
-                        is_const: tparam.is_const,
-                        recursive: tparam.recursive,
-                    })
-                })
-                .collect();
-            let extends_t = subst(cx, extends_t.dupe());
-            // A member that is still a type parameter, or an intersection, is known to satisfy the
-            // extends type in the true branch, which matters when the conditional type is kept
-            // abstract.
-            let narrowed_true_t = type_util::narrow_tparam(l, extends_t.dupe()).map(|narrowed| {
-                flow_js_utils::mk_distributive_tparam_subst_fn(
-                    cx,
-                    Some(use_op.dupe()),
-                    name.dupe(),
-                    narrowed,
-                )(cx, true_t.dupe())
-            });
-            let true_t = subst(cx, true_t.dupe());
-            let false_t = subst(cx, false_t.dupe());
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(ConditionalT(Box::new(ConditionalTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        distributive_tparam_name: None,
-                        infer_tparams: new_infer_tparams.into(),
-                        extends_t,
-                        true_t,
-                        narrowed_true_t,
-                        false_t,
-                        tout: tout.dupe(),
-                    }))),
-                ),
-            )?;
-        }
-        (
-            _,
-            ConditionalT(
-                deref!(ConditionalTData {
-                    use_op,
-                    reason,
-                    distributive_tparam_name: None,
-                    infer_tparams,
-                    extends_t,
-                    true_t,
-                    narrowed_true_t,
-                    false_t,
-                    tout,
-                }),
-            ),
-        ) => {
-            let check_t = monomorphize_intersection_members(cx, env, trace, use_op, reason, l)?
-                .unwrap_or_else(|| l.dupe());
-            let result = implicit_instantiation::kit::run_conditional(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason,
-                infer_tparams,
-                &check_t,
-                extends_t,
-                true_t,
-                narrowed_true_t.as_ref(),
-                false_t,
-            )?;
-            tout.add(result);
+            env.add_reached_type(collector, l.dupe(), trace);
         }
         // singleton lower bounds are equivalent to the corresponding
         // primitive with a literal constraint. These conversions are

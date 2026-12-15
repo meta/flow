@@ -21,7 +21,6 @@ use flow_typing_type::type_::CallAction;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::ChainMData;
-use flow_typing_type::type_::ConditionalTData;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
 use flow_typing_type::type_::LookupAction;
@@ -202,10 +201,6 @@ pub fn default_resolve_touts<C>(
                 ..
             }),
         ) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
-        UseTInner::ConditionalT(deref!(ConditionalTData { tout, .. })) => {
             tout.add(any.dupe());
             Ok(())
         }
