@@ -96,7 +96,14 @@ pub fn mk_fully_resolved_of_collector<'cx>(
     reason: Reason,
     collector: &TypeCollector,
 ) -> Type {
-    mk_fully_resolved_of_types(cx, reason, collector.collect_to_vec())
+    let t = mk_fully_resolved_of_types(cx, reason, collector.collect_to_vec());
+    if collector.is_call_result()
+        && let TypeInner::OpenT(tvar) = t.deref()
+    {
+        Type::new(TypeInner::OpenT(tvar.with_call_result(true)))
+    } else {
+        t
+    }
 }
 
 /// A tvar resolved as `mk_fully_resolved_of_collector` resolves it once it is first read, to what

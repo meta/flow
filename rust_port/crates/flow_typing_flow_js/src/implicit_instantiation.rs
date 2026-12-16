@@ -1821,7 +1821,7 @@ pub mod kit {
             targ_loc,
         });
         let id = match t.deref() {
-            TypeInner::OpenT(tvar) => tvar.id(),
+            TypeInner::OpenT(tvar) if !tvar.is_call_result() => tvar.id(),
             _ => {
                 let tvar =
                     crate::tvar_resolver::mk_fully_resolved_of_type(cx, reason.dupe(), t.dupe());

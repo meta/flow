@@ -75,12 +75,42 @@ pub struct ImplicitTypeParam {
     pub targ_loc: Option<ALoc>,
 }
 
+/// Whether an `OpenT` tvar holds a function call's return value (whose `reason.loc` is the
+/// call-site AST location). Error-reporting metadata only; excluded from `Tvar` equality,
+/// ordering, and hashing.
+#[derive(Debug, Clone, Copy, Default, Dupe)]
+struct CallResultFlag(bool);
+
+impl PartialEq for CallResultFlag {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for CallResultFlag {}
+
+impl PartialOrd for CallResultFlag {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for CallResultFlag {
+    fn cmp(&self, _other: &Self) -> Ordering {
+        Ordering::Equal
+    }
+}
+
+impl Hash for CallResultFlag {
+    fn hash<H: Hasher>(&self, _state: &mut H) {}
+}
+
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, Hash)]
-pub struct Tvar(Reason, u32, Option<Rc<ImplicitTypeParam>>);
+pub struct Tvar(Reason, u32, CallResultFlag, Option<Rc<ImplicitTypeParam>>);
 
 impl Tvar {
     pub fn new(reason: Reason, id: u32) -> Self {
-        Self(reason, id, None)
+        Self(reason, id, CallResultFlag(false), None)
     }
 
     pub fn new_implicit_type_param(
@@ -88,7 +118,7 @@ impl Tvar {
         id: u32,
         implicit: Rc<ImplicitTypeParam>,
     ) -> Self {
-        Self(reason, id, Some(implicit))
+        Self(reason, id, CallResultFlag(false), Some(implicit))
     }
 
     pub fn reason(&self) -> &Reason {
@@ -99,8 +129,12 @@ impl Tvar {
         self.1
     }
 
+    pub fn is_call_result(&self) -> bool {
+        self.2.0
+    }
+
     pub fn implicit_type_param(&self) -> Option<&Rc<ImplicitTypeParam>> {
-        self.2.as_ref()
+        self.3.as_ref()
     }
 
     pub fn implicit_type_param_targ_loc(&self) -> ImplicitTypeParamLoc<ALoc> {
@@ -113,15 +147,24 @@ impl Tvar {
     }
 
     pub fn with_reason(&self, reason: Reason) -> Self {
-        Self(reason, self.1, self.2.dupe())
+        Self(reason, self.1, self.2, self.3.dupe())
     }
 
     pub fn with_id(&self, id: u32) -> Self {
-        Self(self.0.dupe(), id, self.2.dupe())
+        Self(self.0.dupe(), id, self.2, self.3.dupe())
+    }
+
+    pub fn with_call_result(&self, is_call_result: bool) -> Self {
+        Self(
+            self.0.dupe(),
+            self.1,
+            CallResultFlag(is_call_result),
+            self.3.dupe(),
+        )
     }
 
     pub fn with_implicit_type_param(&self, implicit: Option<Rc<ImplicitTypeParam>>) -> Self {
-        Self(self.0.dupe(), self.1, implicit)
+        Self(self.0.dupe(), self.1, self.2, implicit)
     }
 }
 
@@ -138,7 +181,7 @@ impl Ord for Tvar {
         self.1
             .cmp(&other.1)
             .then_with(|| self.0.cmp(&other.0))
-            .then_with(|| self.2.cmp(&other.2))
+            .then_with(|| self.3.cmp(&other.3))
     }
 }
 
@@ -1940,6 +1983,36 @@ impl<L> Hash for ImplicitTypeParamLoc<L> {
     fn hash<H: Hasher>(&self, _state: &mut H) {}
 }
 
+/// Optional call-site AST location on `VirtualFrameUseOp::CallResult` for subtyping flows out of
+/// a function call's return value. Error-reporting metadata only; excluded from `UseOp` equality,
+/// ordering, and hashing so `dedupe_by_flip` matches flipped frames.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct CallResultLoc<L>(pub Option<Box<L>>);
+
+impl<L> PartialEq for CallResultLoc<L> {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl<L> Eq for CallResultLoc<L> {}
+
+impl<L> PartialOrd for CallResultLoc<L> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<L> Ord for CallResultLoc<L> {
+    fn cmp(&self, _other: &Self) -> Ordering {
+        Ordering::Equal
+    }
+}
+
+impl<L> Hash for CallResultLoc<L> {
+    fn hash<H: Hasher>(&self, _state: &mut H) {}
+}
+
 /// Whether a `FunCompatibility` frame replaced a `$call` `PropertyCompatibility`.
 /// Excluded from equality/ordering/hashing so `dedupe_by_flip` matches
 /// `ObjT($call) ~> FunT` against `FunT ~> ObjT($call)`.
@@ -2251,6 +2324,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     UnionRepresentative(Box<UnionRepresentativeData<L>>),
     SpreadArg(Box<L>),
     BranchLoc(Option<Box<L>>),
+    CallResult(CallResultLoc<L>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -10074,14 +10148,21 @@ pub mod type_collector {
 
     use super::*;
 
+    #[derive(Debug)]
+    struct TypeCollectorInner {
+        types: BTreeSet<Type>,
+        has_call_result: bool,
+        has_non_call_result: bool,
+    }
+
     #[derive(Debug, Clone, Dupe)]
     pub struct TypeCollector {
-        types: Rc<RefCell<BTreeSet<Type>>>,
+        inner: Rc<RefCell<TypeCollectorInner>>,
     }
 
     impl PartialEq for TypeCollector {
         fn eq(&self, other: &Self) -> bool {
-            std::ptr::eq(self.types.as_ptr(), other.types.as_ptr())
+            std::ptr::eq(self.inner.as_ptr(), other.inner.as_ptr())
         }
     }
 
@@ -10095,20 +10176,24 @@ pub mod type_collector {
 
     impl Ord for TypeCollector {
         fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-            (self.types.as_ptr() as usize).cmp(&(other.types.as_ptr() as usize))
+            (self.inner.as_ptr() as usize).cmp(&(other.inner.as_ptr() as usize))
         }
     }
 
     impl std::hash::Hash for TypeCollector {
         fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-            std::ptr::hash(self.types.as_ptr(), state)
+            std::ptr::hash(self.inner.as_ptr(), state)
         }
     }
 
     impl TypeCollector {
         pub fn create() -> Self {
             TypeCollector {
-                types: Rc::new(RefCell::new(BTreeSet::new())),
+                inner: Rc::new(RefCell::new(TypeCollectorInner {
+                    types: BTreeSet::new(),
+                    has_call_result: false,
+                    has_non_call_result: false,
+                })),
             }
         }
 
@@ -10120,17 +10205,34 @@ pub mod type_collector {
             }
         }
 
+        pub fn add_call_result(&self, t: Type) {
+            let mut inner = self.inner.borrow_mut();
+            inner.has_call_result = true;
+            let is_empty =
+                matches!(&*t, TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT));
+            if !is_empty {
+                inner.types.insert(t);
+            }
+        }
+
+        pub fn is_call_result(&self) -> bool {
+            let inner = self.inner.borrow();
+            inner.has_call_result && !inner.has_non_call_result
+        }
+
         /// Capture an immediate lower bound, including an explicit empty type.
         pub fn add_including_empty(&self, t: Type) {
-            self.types.borrow_mut().insert(t);
+            let mut inner = self.inner.borrow_mut();
+            inner.has_non_call_result = true;
+            inner.types.insert(t);
         }
 
         pub fn collect(&self) -> BTreeSet<Type> {
-            self.types.borrow().clone()
+            self.inner.borrow().types.clone()
         }
 
         pub fn collect_to_vec(&self) -> Vec<Type> {
-            self.types.borrow().iter().map(|t| t.dupe()).collect()
+            self.inner.borrow().types.iter().map(|t| t.dupe()).collect()
         }
 
         pub fn union_opt(&self, reason: Reason) -> Option<Type> {
@@ -10145,7 +10247,7 @@ pub mod type_collector {
         where
             F: FnMut(&Type) -> Result<(), flow_utils_concurrency::job_error::JobError>,
         {
-            for t in self.types.borrow().iter() {
+            for t in self.inner.borrow().types.iter() {
                 f(t)?;
             }
             Ok(())
@@ -11702,6 +11804,10 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
                     branch_locs.extend(loc.as_deref().map(Dupe::dupe));
                     use_op = inner;
                 }
+                CallResult(CallResultLoc(loc)) => {
+                    branch_locs.extend(loc.as_deref().map(Dupe::dupe));
+                    use_op = inner;
+                }
                 PropertyCompatibility(d) => {
                     break match &d.lower_prop_loc {
                         Some(loc) => Locs(1, Some(loc.dupe()), Some(d.upper.def_loc().dupe())),
@@ -13103,6 +13209,7 @@ pub fn string_of_frame_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         VirtualFrameUseOp::UnionRepresentative(..) => "UnionRepresentative",
         VirtualFrameUseOp::SpreadArg(..) => "SpreadArg",
         VirtualFrameUseOp::BranchLoc(..) => "BranchLoc",
+        VirtualFrameUseOp::CallResult(..) => "CallResult",
     }
 }
 
@@ -13525,7 +13632,7 @@ pub fn ro_of_arrtype(arrtype: &ArrType) -> flow_typing_generics::array_spread::R
 pub fn annot(in_implicit_instantiation: bool, use_desc: bool, t: &Type) -> Type {
     match &**t {
         TypeInner::PlaceholderT(_) if in_implicit_instantiation => t.dupe(),
-        TypeInner::OpenT(Tvar(reason, _, _)) => Type(Rc::new(TypeInner::AnnotT(
+        TypeInner::OpenT(Tvar(reason, _, _, _)) => Type(Rc::new(TypeInner::AnnotT(
             reason.dupe(),
             t.dupe(),
             use_desc,
@@ -14290,6 +14397,7 @@ mod tests {
         assert_eq!(size_of::<super::Property>(), 56);
         assert_eq!(size_of::<Option<std::rc::Rc<super::FieldExtraLocs>>>(), 8);
         assert_eq!(size_of::<super::FlowSet>(), 72);
+        assert_eq!(size_of::<super::Tvar>(), 24);
     }
 
     #[test]

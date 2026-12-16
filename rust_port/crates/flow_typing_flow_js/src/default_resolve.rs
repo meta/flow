@@ -221,7 +221,7 @@ pub fn default_resolve_call(
     let any = any_t::at(AnySource::AnyError(None), loc);
     match call.call_action.as_ref() {
         CallAction::Funcalltype(funcalltype) => {
-            funcalltype.call_tout.add(any.dupe());
+            funcalltype.call_tout.add_call_result(any.dupe());
             resolve_specialized_callee(
                 env,
                 resolve_callee,

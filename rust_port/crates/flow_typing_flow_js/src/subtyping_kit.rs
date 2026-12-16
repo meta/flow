@@ -2719,12 +2719,13 @@ fn flow_obj_to_obj<'cx>(
             let prop_name = Some(Name::new("$call"));
             match lcall {
                 Some(lcall_id) => {
+                    let call_use_op = type_util::strip_top_call_results(use_op.dupe());
                     FlowJs::rec_flow_with_env(
                         cx,
                         env,
                         trace,
                         &cx.find_call(*lcall_id),
-                        &UseT::new(UseT(use_op.dupe(), cx.find_call(*ucall_id))),
+                        &UseT::new(UseT(call_use_op, cx.find_call(*ucall_id))),
                     )?;
                 }
                 None => {
@@ -3408,6 +3409,7 @@ fn flow_obj_to_obj<'cx>(
         [] => {}
         [(name, l_prop_t, u_prop_t)] => {
             let lower_loc = match l_prop_t.deref() {
+                OpenT(tvar) if tvar.is_call_result() => tvar.reason().loc().dupe(),
                 OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
                     Some(t) => type_util::loc_of_t(&t).dupe(),
                     None => tvar.reason().loc().dupe(),

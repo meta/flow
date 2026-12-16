@@ -13,6 +13,7 @@ use flow_typing_errors::error_message::ETupleArityMismatchData;
 use flow_typing_errors::error_message::ETupleElementPolarityMismatchData;
 use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_type::type_::CallResultLoc;
 use flow_typing_type::type_::IndexerKeyCompatibilityData;
 use flow_typing_type::type_::PropertyCompatibilityData;
 use flow_typing_type::type_::TypeAppTData;
@@ -137,6 +138,7 @@ fn add_invariant_subtyping_error<'cx>(
     let upper_desc = TypeOrTypeDescT::Type(t2.dupe());
     let lower_loc = {
         match t1.deref() {
+            TypeInner::OpenT(tvar) if tvar.is_call_result() => tvar.reason().loc().dupe(),
             TypeInner::OpenT(tvar) => match flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
                 Some(t) => loc_of_t(&t).dupe(),
                 None => tvar.reason().loc().dupe(),
@@ -265,9 +267,33 @@ fn __unify_inner<'cx>(
 ) -> Result<(), FlowJsException> {
     match (t1.deref(), t2.deref()) {
         (TypeInner::OpenT(tvar1), TypeInner::OpenT(tvar2)) => {
+            let use_op = if tvar1.is_call_result()
+                && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
+            {
+                UseOp::frame(
+                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
+                        tvar1.reason().loc().dupe(),
+                    )))),
+                    use_op,
+                )
+            } else {
+                use_op
+            };
             merge_constraint_nodes(cx, env, trace, use_op, tvar1.id() as i32, tvar2.id() as i32)?;
         }
         (TypeInner::OpenT(tvar), _) if ok_unify(unify_any, t2) => {
+            let use_op = if tvar.is_call_result()
+                && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
+            {
+                UseOp::frame(
+                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
+                        tvar.reason().loc().dupe(),
+                    )))),
+                    use_op,
+                )
+            } else {
+                use_op
+            };
             resolve_constraint_node(cx, env, trace, use_op, tvar.id() as i32, t2)?;
         }
         (_, TypeInner::OpenT(tvar)) if ok_unify(unify_any, t1) => {

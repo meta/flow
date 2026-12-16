@@ -34,6 +34,7 @@ use flow_typing_implicit_instantiation_check::MethodOptionalChain;
 use flow_typing_implicit_instantiation_check::Operation;
 use flow_typing_type::type_::ArrType::*;
 use flow_typing_type::type_::CallMData;
+use flow_typing_type::type_::CallResultLoc;
 use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::CalleeInstantiation;
 use flow_typing_type::type_::Chain;
@@ -6869,7 +6870,7 @@ fn call_concrete<'cx>(
                 },
             )?;
             let any_err = any_t::error(call.reason.dupe());
-            calltype.call_tout.add(any_err);
+            calltype.call_tout.add_call_result(any_err);
         }
         // ***********************************************
         // * function types deconstruct into their parts *
@@ -7014,7 +7015,7 @@ fn call_concrete<'cx>(
                 None,
                 eval_t1,
             )?;
-            t2.add(repos_t1);
+            t2.add_call_result(repos_t1);
         }
         (AnyT(_, _) | PlaceholderT(_), CallAction::ConcretizeCallee(tout)) => {
             tout.add(l.dupe());
@@ -7047,7 +7048,7 @@ fn call_concrete<'cx>(
                 call_args_tlist,
             )?;
             let any_op = flow_js_utils::untyped_any_result(l, call.reason.dupe());
-            call_tout.add(any_op);
+            call_tout.add_call_result(any_op);
         }
         // ****************************************
         // * You can cast an object to a function *
@@ -7967,14 +7968,24 @@ fn __flow_impl<'cx>(
         // * process X ~> Y *
         // ******************
         (OpenT(tvar1), UseT(use_op, t_upper)) if let OpenT(tvar2) = t_upper.deref() => {
-            flow_constraint_nodes(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                tvar1.id() as i32,
-                tvar2.id() as i32,
-            )?;
+            let mut use_op = use_op.dupe();
+            if (tvar1.is_call_result() || tvar2.is_call_result())
+                && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
+            {
+                if tvar1.is_call_result() {
+                    use_op = UseOp::frame(
+                        VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
+                            tvar1.reason().loc().dupe(),
+                        )))),
+                        use_op,
+                    );
+                }
+                if tvar2.is_call_result() {
+                    use_op =
+                        UseOp::frame(VirtualFrameUseOp::CallResult(CallResultLoc(None)), use_op);
+                }
+            }
+            flow_constraint_nodes(cx, env, trace, use_op, tvar1.id() as i32, tvar2.id() as i32)?;
         }
         // ******************
         // * process Y ~> U *
@@ -8040,6 +8051,17 @@ fn __flow_impl<'cx>(
                         },
                         u,
                     )
+                } else if tvar.is_call_result()
+                    && let UseTInner::UseT(op, upper) = u.deref()
+                    && !matches!(root_of_use_op(op), VirtualRootUseOp::UnknownUse)
+                {
+                    let wrapped = UseOp::frame(
+                        VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
+                            tvar.reason().loc().dupe(),
+                        )))),
+                        op.dupe(),
+                    );
+                    UseT::new(UseTInner::UseT(wrapped, upper.dupe()))
                 } else {
                     u.dupe()
                 };
@@ -8051,7 +8073,17 @@ fn __flow_impl<'cx>(
         // * process L ~> X *
         // ******************
         (_, UseT(use_op, deref!(OpenT(tvar)))) => {
-            let (l, u) = flow_type_to_constraint_node(cx, use_op.dupe(), l, tvar.id() as i32);
+            let use_op = if tvar.is_call_result()
+                && !matches!(root_of_use_op(use_op), VirtualRootUseOp::UnknownUse)
+            {
+                UseOp::frame(
+                    VirtualFrameUseOp::CallResult(CallResultLoc(None)),
+                    use_op.dupe(),
+                )
+            } else {
+                use_op.dupe()
+            };
+            let (l, u) = flow_type_to_constraint_node(cx, use_op, l, tvar.id() as i32);
             return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
         }
         // A restrictive check sees a placeholder as rigid: only the placeholder itself flows

@@ -56,6 +56,7 @@ use flow_typing_type::type_;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::CallArg;
+use flow_typing_type::type_::CallResultLoc;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::EnumInfo;
@@ -1907,6 +1908,24 @@ fn perform_type_cast_with_env<'cx>(
     l: &Type,
     cast_to_t: &Type,
 ) -> Result<(), FlowJsException> {
+    let (use_op, l) = match l.deref() {
+        TypeInner::OpenT(tvar)
+            if tvar.is_call_result()
+                && !matches!(type_::root_of_use_op(&use_op), RootUseOp::UnknownUse) =>
+        {
+            (
+                UseOp::frame(
+                    type_::VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
+                        tvar.reason().loc().dupe(),
+                    )))),
+                    use_op,
+                ),
+                cx.resolve_tvar(tvar.id() as i32),
+            )
+        }
+        _ => (use_op, l.dupe()),
+    };
+    let l = &l;
     let flow = |cx: &mut Context<'cx>, source_t: &Type| -> Result<(), FlowJsException> {
         FlowJs::flow_with_env(
             cx,

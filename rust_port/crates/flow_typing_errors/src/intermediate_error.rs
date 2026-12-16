@@ -33,6 +33,7 @@ use flow_typing_type::type_::ArrayElementCompatibilityData;
 use flow_typing_type::type_::AssertionFunctionConsistencyData;
 use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::AssignVarTarget;
+use flow_typing_type::type_::CallResultLoc;
 use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ClassMethodDefinitionData;
@@ -232,7 +233,11 @@ const TUPLE_ELEMENT_FRAME_SCORE: i32 = TYPE_ARG_FRAME_SCORE * 2;
 fn peel_branch_locs<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
     mut op: &VirtualUseOp<L>,
 ) -> &VirtualUseOp<L> {
-    while let VirtualUseOpInner::Frame(VirtualFrameUseOp::BranchLoc(..), outer) = op.deref() {
+    while let VirtualUseOpInner::Frame(
+        VirtualFrameUseOp::BranchLoc(..) | VirtualFrameUseOp::CallResult(..),
+        outer,
+    ) = op.deref()
+    {
         op = outer;
     }
     op
@@ -242,11 +247,46 @@ fn map_under_branch_locs_with<L: Dupe + PartialEq + Eq + PartialOrd + Ord + Clon
     op: VirtualUseOp<L>,
     f: &impl Fn(&VirtualUseOp<L>) -> Option<(T, VirtualUseOp<L>)>,
 ) -> Option<(T, VirtualUseOp<L>)> {
-    if let VirtualUseOpInner::Frame(frame @ VirtualFrameUseOp::BranchLoc(..), inner) = op.deref() {
+    if let VirtualUseOpInner::Frame(
+        frame @ (VirtualFrameUseOp::BranchLoc(..) | VirtualFrameUseOp::CallResult(..)),
+        inner,
+    ) = op.deref()
+    {
         map_under_branch_locs_with(inner.dupe(), f)
             .map(|(v, inner)| (v, VirtualUseOp::frame(frame.clone(), inner)))
     } else {
         f(&op)
+    }
+}
+
+fn immediate_call_result_loc<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
+    mut op: &VirtualUseOp<L>,
+) -> Option<&L> {
+    let mut found = None;
+    loop {
+        match op.deref() {
+            VirtualUseOpInner::Op(VirtualRootUseOp::Speculation(outer)) => {
+                op = outer;
+            }
+            VirtualUseOpInner::Frame(VirtualFrameUseOp::CallResult(CallResultLoc(loc)), outer) => {
+                if let Some(l) = loc.as_deref() {
+                    found = Some(l);
+                }
+                op = outer;
+            }
+            VirtualUseOpInner::Frame(
+                VirtualFrameUseOp::OpaqueTypeLowerBound { .. }
+                | VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
+                | VirtualFrameUseOp::ReactDeepReadOnly(..)
+                | VirtualFrameUseOp::ConstrainedAssignment(..)
+                | VirtualFrameUseOp::BranchLoc(..)
+                | VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
+                outer,
+            ) => {
+                op = outer;
+            }
+            _ => return found,
+        }
     }
 }
 
@@ -301,7 +341,8 @@ fn score_of_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(use_op: &Virtual
                 VirtualFrameUseOp::ImplicitTypeParam(..)
                 | VirtualFrameUseOp::RecordConstructor
                 | VirtualFrameUseOp::SpreadArg(..)
-                | VirtualFrameUseOp::BranchLoc(..) => 0,
+                | VirtualFrameUseOp::BranchLoc(..)
+                | VirtualFrameUseOp::CallResult(..) => 0,
                 VirtualFrameUseOp::OpaqueTypeCustomErrorCompatibility(..)
                 | VirtualFrameUseOp::UnionRepresentative(..) => 0,
                 _ => FRAME_SCORE,
@@ -657,6 +698,7 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
         ImplicitTypeParam(_) => ImplicitTypeParam(ImplicitTypeParamLoc(None)),
         RendersCompatibility(_) => RendersCompatibility(None),
         BranchLoc(_) => BranchLoc(None),
+        CallResult(_) => CallResult(CallResultLoc(None)),
     }
 }
 
@@ -1422,6 +1464,7 @@ where
                 | VirtualFrameUseOp::ReactDeepReadOnly(..)
                 | VirtualFrameUseOp::ConstrainedAssignment(..)
                 | VirtualFrameUseOp::BranchLoc(..)
+                | VirtualFrameUseOp::CallResult(..)
         )
     }
 
@@ -1556,12 +1599,14 @@ where
 
             let loc_of_prop_compatibility_reason =
                 |loc: Loc, reason: &VirtualReason<L>, use_op: &VirtualUseOp<L>| -> Loc {
-                    match use_op.deref() {
+                    match peel_branch_locs(use_op).deref() {
                         VirtualUseOpInner::Op(
                             VirtualRootUseOp::ClassExtendsCheck(..)
                             | VirtualRootUseOp::ClassImplementsCheck(..),
                         ) => loc,
-                        _ => loc_of_aloc(&reason.loc),
+                        _ => immediate_call_result_loc(use_op)
+                            .map(&loc_of_aloc)
+                            .unwrap_or_else(|| loc_of_aloc(&reason.loc)),
                     }
                 };
 
@@ -1675,7 +1720,9 @@ where
                             ) if opt_incompatibility_pair(inner, &(lower.dupe(), upper.dupe()))
                                 .is_none() =>
                             {
-                                let lower_loc_prime = loc_of_aloc(&lower.loc);
+                                let lower_loc_prime = immediate_call_result_loc(inner)
+                                    .map(loc_of_aloc)
+                                    .unwrap_or_else(|| loc_of_aloc(&lower.loc));
 
                                 let lower_loc = if lower_loc_prime.contains(&lower_loc) {
                                     lower_loc
@@ -1704,13 +1751,33 @@ where
                             }
 
                             VirtualFrameUseOp::BranchLoc(branch_loc) => {
-                                let next_loc = anchor_optional_loc(
-                                    &lower_loc,
-                                    branch_loc.as_deref(),
-                                    loc_of_aloc,
-                                );
+                                let next_loc = if immediate_call_result_loc(inner).is_some() {
+                                    lower_loc.dupe()
+                                } else {
+                                    anchor_optional_loc(
+                                        &lower_loc,
+                                        branch_loc.as_deref(),
+                                        loc_of_aloc,
+                                    )
+                                };
                                 let res = loop_to_form_access_chain_impl(
                                     next_loc,
+                                    inner.dupe(),
+                                    loc_of_aloc,
+                                    loc_of_prop_compatibility_reason,
+                                    opt_incompatibility_pair,
+                                    allow_lower_prop_loc,
+                                );
+                                if res.1.is_empty() {
+                                    (lower_loc, vec![], use_op, allow_lower_prop_loc)
+                                } else {
+                                    res
+                                }
+                            }
+
+                            VirtualFrameUseOp::CallResult(..) => {
+                                let res = loop_to_form_access_chain_impl(
+                                    lower_loc.dupe(),
                                     inner.dupe(),
                                     loc_of_aloc,
                                     loc_of_prop_compatibility_reason,
@@ -1867,6 +1934,7 @@ where
                 speculation: bool,
                 allow_lower_prop_loc: LowerPropLoc,
                 fallback_loc: Option<&Loc>,
+                at_top_level: bool,
             ) -> (
                 Option<(Loc, RootMessage<L>)>,
                 Option<Message<L>>,
@@ -1874,6 +1942,11 @@ where
                 Vec<ErrorFrame<L>>,
                 Vec<Explanation<L>>,
             ) {
+                let frame_loc_or_call_result = |lower_loc: &L, outer: &VirtualUseOp<L>| -> Loc {
+                    immediate_call_result_loc(outer)
+                        .map(loc_of_aloc)
+                        .unwrap_or_else(|| loc_of_aloc(lower_loc))
+                };
                 let root_at_loc = |loc: Loc,
                                    frames: (Vec<ErrorFrame<L>>, Vec<Explanation<L>>),
                                    root_loc: Loc,
@@ -2002,6 +2075,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc,
                                 fallback_loc,
+                                at_top_level,
                             ),
 
                             // Object operations
@@ -2796,6 +2870,7 @@ where
                             speculation,
                             LowerPropLoc::Disallowed,
                             None,
+                            false,
                         )
                     }
 
@@ -2983,12 +3058,13 @@ where
                             speculation,
                             allow_lower_prop_loc.with_inner_frame(),
                             None,
+                            false,
                         ),
 
                         VirtualFrameUseOp::UnifyFlip => {
                             let (all_frames, mut explanations) = frames;
                             let allow = allow_lower_prop_loc.after_unify_flip(inner);
-                            match inner.deref() {
+                            match peel_branch_locs(inner).deref() {
                                 VirtualUseOpInner::Frame(
                                     VirtualFrameUseOp::ArrayElementCompatibility(..),
                                     _,
@@ -3016,6 +3092,7 @@ where
                                 speculation,
                                 allow,
                                 fallback_loc,
+                                false,
                             )
                         }
 
@@ -3032,6 +3109,7 @@ where
                             speculation,
                             allow_lower_prop_loc,
                             fallback_loc,
+                            at_top_level,
                         ),
 
                         VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(targ_loc)) => {
@@ -3056,7 +3134,7 @@ where
                                 ) = peel_branch_locs(&outer_op).deref()
                                 {
                                     saw_tapp = true;
-                                    let tapp_loc = loc_of_aloc(&lower.loc);
+                                    let tapp_loc = frame_loc_or_call_result(&lower.loc, outer);
                                     if !tapp_loc.contains(&normal_loc) {
                                         normal_loc = tapp_loc;
                                     }
@@ -3078,6 +3156,7 @@ where
                                         speculation,
                                         next_allow,
                                         None,
+                                        !saw_tapp && at_top_level,
                                     );
                                 if saw_tapp
                                     && (had_custom_msg || msg.is_none())
@@ -3101,6 +3180,7 @@ where
                                     speculation,
                                     allow_lower_prop_loc,
                                     None,
+                                    at_top_level,
                                 )
                             }
                         }
@@ -3117,6 +3197,7 @@ where
                             speculation,
                             allow_lower_prop_loc.with_inner_frame(),
                             None,
+                            false,
                         ),
 
                         VirtualFrameUseOp::ReactConfigCheck => loop_impl(
@@ -3131,6 +3212,7 @@ where
                             speculation,
                             allow_lower_prop_loc.disallow_immediate_prop(),
                             None,
+                            false,
                         ),
 
                         VirtualFrameUseOp::ReactGetConfig { .. }
@@ -3155,12 +3237,16 @@ where
                                 speculation,
                                 LowerPropLoc::Disallowed,
                                 None,
+                                false,
                             )
                         }
 
                         VirtualFrameUseOp::RendersCompatibility(anchor) => {
                             let final_loc =
-                                anchor_optional_loc(&loc, anchor.as_deref(), loc_of_aloc);
+                                match (anchor.as_deref(), immediate_call_result_loc(inner)) {
+                                    (Some(_), Some(cloc)) => loc_of_aloc(cloc),
+                                    _ => anchor_optional_loc(&loc, anchor.as_deref(), loc_of_aloc),
+                                };
                             let next_inner = if final_loc != loc {
                                 strip_branch_locs(inner.dupe(), &|b| loc_of_aloc(b).contains(&loc))
                             } else {
@@ -3178,6 +3264,7 @@ where
                                 speculation,
                                 LowerPropLoc::Disallowed,
                                 None,
+                                false,
                             )
                         }
 
@@ -3194,6 +3281,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc,
                                 fallback_loc,
+                                at_top_level,
                             )
                         }
 
@@ -3242,6 +3330,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
@@ -3275,6 +3364,7 @@ where
                                 speculation,
                                 LowerPropLoc::Disallowed,
                                 None,
+                                false,
                             )
                         }
 
@@ -3293,6 +3383,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
@@ -3303,7 +3394,7 @@ where
                                 union,
                             }),
                         ) => {
-                            let frame_loc = loc_of_aloc(union_loc);
+                            let frame_loc = frame_loc_or_call_result(union_loc, inner);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
@@ -3328,6 +3419,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 fallback_loc,
+                                false,
                             )
                         }
 
@@ -3352,6 +3444,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc,
                                 fallback_loc,
+                                at_top_level,
                             )
                         }
 
@@ -3374,6 +3467,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc,
                                 fallback_loc,
+                                at_top_level,
                             )
                         }
 
@@ -3396,6 +3490,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc,
                                 fallback_loc,
+                                at_top_level,
                             )
                         }
 
@@ -3426,6 +3521,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc,
                                 fallback_loc,
+                                at_top_level,
                             )
                         }
 
@@ -3434,7 +3530,11 @@ where
                             from_call_prop,
                             ..
                         } => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = if from_call_prop.0 {
+                                loc_of_aloc(&lower.loc)
+                            } else {
+                                frame_loc_or_call_result(&lower.loc, inner)
+                            };
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
@@ -3465,6 +3565,7 @@ where
                                 speculation,
                                 next_allow,
                                 None,
+                                false,
                             )
                         }
 
@@ -3487,22 +3588,53 @@ where
                                 speculation,
                                 LowerPropLoc::Disallowed,
                                 None,
+                                false,
                             )
                         }
 
-                        VirtualFrameUseOp::BranchLoc(branch_loc) => loop_impl(
-                            anchor_optional_loc(&loc, branch_loc.as_deref(), loc_of_aloc),
-                            frames,
-                            inner.dupe(),
-                            custom_error_message,
-                            loc_of_aloc,
-                            loc_of_prop_compatibility_reason,
-                            loop_to_form_access_chain,
-                            opt_incompatibility_pair,
-                            speculation,
-                            allow_lower_prop_loc,
-                            fallback_loc,
-                        ),
+                        VirtualFrameUseOp::BranchLoc(branch_loc) => {
+                            let final_loc = if immediate_call_result_loc(inner).is_some() {
+                                loc
+                            } else {
+                                anchor_optional_loc(&loc, branch_loc.as_deref(), loc_of_aloc)
+                            };
+                            loop_impl(
+                                final_loc,
+                                frames,
+                                inner.dupe(),
+                                custom_error_message,
+                                loc_of_aloc,
+                                loc_of_prop_compatibility_reason,
+                                loop_to_form_access_chain,
+                                opt_incompatibility_pair,
+                                speculation,
+                                allow_lower_prop_loc,
+                                fallback_loc,
+                                at_top_level,
+                            )
+                        }
+
+                        VirtualFrameUseOp::CallResult(CallResultLoc(call_loc)) => {
+                            let final_loc = if at_top_level && let Some(deref!(cloc)) = call_loc {
+                                loc_of_aloc(cloc)
+                            } else {
+                                loc
+                            };
+                            loop_impl(
+                                final_loc,
+                                frames,
+                                inner.dupe(),
+                                custom_error_message,
+                                loc_of_aloc,
+                                loc_of_prop_compatibility_reason,
+                                loop_to_form_access_chain,
+                                opt_incompatibility_pair,
+                                speculation,
+                                allow_lower_prop_loc,
+                                fallback_loc,
+                                at_top_level,
+                            )
+                        }
 
                         VirtualFrameUseOp::ArrayElementCompatibility(
                             deref!(ArrayElementCompatibilityData {
@@ -3513,7 +3645,7 @@ where
                                 elem_loc,
                             }),
                         ) => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
                             let normal_loc = if frame_loc.contains(&loc) {
                                 loc.dupe()
                             } else if let Some(eloc) = elem_loc.as_ref().map(loc_of_aloc)
@@ -3555,6 +3687,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             );
                             if elem_loc.is_none()
                                 && !after_unify_flip
@@ -3578,7 +3711,7 @@ where
                                 ..
                             }),
                         ) => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
@@ -3606,13 +3739,14 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
                         VirtualFrameUseOp::TypeArgCompatibility(
                             deref!(TypeArgCompatibilityData { targ, lower, .. }),
                         ) => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
@@ -3633,13 +3767,14 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
                         VirtualFrameUseOp::EnumRepresentationTypeCompatibility {
                             lower, ..
                         } => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
@@ -3660,6 +3795,7 @@ where
                                 speculation,
                                 LowerPropLoc::Disallowed,
                                 None,
+                                false,
                             )
                         }
 
@@ -3719,6 +3855,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
@@ -3774,6 +3911,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
@@ -3787,7 +3925,7 @@ where
                                 ..
                             }),
                         ) => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else if allow_lower_prop_loc.is_allowed()
@@ -3822,6 +3960,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
@@ -3834,7 +3973,7 @@ where
                                 ..
                             }),
                         ) if name.matches_str("$call") => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
@@ -3863,12 +4002,13 @@ where
                                 speculation,
                                 LowerPropLoc::Disallowed,
                                 None,
+                                false,
                             )
                         }
 
                         VirtualFrameUseOp::OpaqueTypeLowerBoundCompatibility { lower, .. }
                         | VirtualFrameUseOp::OpaqueTypeUpperBoundCompatibility { lower, .. } => {
-                            let frame_loc = loc_of_aloc(&lower.loc);
+                            let frame_loc = frame_loc_or_call_result(&lower.loc, inner);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
@@ -3889,6 +4029,7 @@ where
                                 speculation,
                                 LowerPropLoc::Disallowed,
                                 None,
+                                false,
                             )
                         }
 
@@ -3933,13 +4074,7 @@ where
                                 ))],
                             );
 
-                            let loc = loc_of_aloc(&lower.loc);
-                            let frame_loc = loc_of_aloc(&lower.loc);
-                            let final_loc = if frame_loc.contains(&loc) {
-                                loc
-                            } else {
-                                frame_loc
-                            };
+                            let final_loc = frame_loc_or_call_result(&lower.loc, inner);
 
                             loop_impl(
                                 final_loc,
@@ -3953,6 +4088,7 @@ where
                                 speculation,
                                 allow_lower_prop_loc.with_inner_frame(),
                                 None,
+                                false,
                             )
                         }
 
@@ -4018,6 +4154,7 @@ where
                                 speculation,
                                 chain_allow_lower_prop_loc,
                                 None,
+                                false,
                             )
                         }
 
@@ -4031,7 +4168,7 @@ where
                                 ..
                             }),
                         ) => {
-                            let lower_loc = loc_of_aloc(&lower.loc);
+                            let lower_loc = frame_loc_or_call_result(&lower.loc, inner);
 
                             let (lower_loc, props, use_op, chain_allow_lower_prop_loc) =
                                 loop_to_form_access_chain(
@@ -4081,6 +4218,7 @@ where
                                 speculation,
                                 chain_allow_lower_prop_loc,
                                 None,
+                                false,
                             )
                         }
                     },
@@ -4099,6 +4237,7 @@ where
                 speculation,
                 initial_allow_lower_prop_loc,
                 initial_fallback_loc.as_ref(),
+                true,
             );
             frames.reverse();
             explanations.reverse();
@@ -5074,7 +5213,8 @@ where
                         VirtualUseOpInner::Frame(
                             VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
                             | VirtualFrameUseOp::ImplicitTypeParam(..)
-                            | VirtualFrameUseOp::BranchLoc(..),
+                            | VirtualFrameUseOp::BranchLoc(..)
+                            | VirtualFrameUseOp::CallResult(..),
                             inner,
                         ) => {
                             op = inner;

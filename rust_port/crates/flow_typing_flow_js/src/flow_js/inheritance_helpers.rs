@@ -1160,6 +1160,7 @@ struct ExtendsStep {
     chain: Chain,
     env: FlowJsEnv,
     gone_on: bool,
+    preserve_call_result: bool,
     trace: DepthTrace,
 }
 
@@ -1190,6 +1191,7 @@ pub(super) fn check_extends<'cx>(
         chain: Chain::new(),
         env: env.dupe(),
         gone_on: false,
+        preserve_call_result: true,
         trace,
     }];
     while let Some(step) = steps.pop() {
@@ -1221,16 +1223,21 @@ impl ExtendsSearch<'_> {
         steps: &mut Vec<ExtendsStep>,
     ) -> Result<(), FlowJsException> {
         let use_op = self.use_op;
-        let next_step =
-            |t: Type, repos: Option<Reason>, alternatives, chain, env: &FlowJsEnv| ExtendsStep {
-                t,
-                repos,
-                alternatives,
-                chain,
-                env: env.dupe(),
-                gone_on: true,
-                trace,
-            };
+        let next_step = |t: Type,
+                         repos: Option<Reason>,
+                         alternatives,
+                         chain,
+                         env: &FlowJsEnv,
+                         preserve_call_result: bool| ExtendsStep {
+            t,
+            repos,
+            alternatives,
+            chain,
+            env: env.dupe(),
+            gone_on: true,
+            preserve_call_result,
+            trace,
+        };
         match l.deref() {
             // The first member of an intersection is searched first, and the others are
             // alternatives.
@@ -1250,6 +1257,7 @@ impl ExtendsSearch<'_> {
                         alternatives,
                         step.chain.dupe(),
                         env,
+                        false,
                     ));
                 }
             }
@@ -1289,11 +1297,16 @@ impl ExtendsSearch<'_> {
                     let tmap1 = inst.type_args.dupe();
                     let tmap2 = inst_super.type_args.dupe();
                     let ureason = self.reason.dupe().update_desc_new(|desc| desc);
+                    let flow_use_op = if step.preserve_call_result {
+                        use_op.dupe()
+                    } else {
+                        type_util::strip_top_call_results(use_op.dupe())
+                    };
                     flow_type_args(
                         cx,
                         env,
                         trace,
-                        use_op.dupe(),
+                        flow_use_op,
                         reason,
                         &ureason,
                         tmap1,
@@ -1390,11 +1403,16 @@ impl ExtendsSearch<'_> {
                         rec_flow_t(cx, env, trace, use_op.dupe(), (super_, super_super))?;
                     }
                     // We need to ensure that the classes have the matching targs
+                    let flow_use_op = if step.preserve_call_result {
+                        use_op.dupe()
+                    } else {
+                        type_util::strip_top_call_results(use_op.dupe())
+                    };
                     flow_type_args(
                         cx,
                         env,
                         trace,
-                        use_op.dupe(),
+                        flow_use_op,
                         reason,
                         reason_u,
                         inst.type_args.dupe(),
@@ -1429,6 +1447,7 @@ impl ExtendsSearch<'_> {
                             combined.into(),
                             chain,
                             env,
+                            step.preserve_call_result,
                         ));
                     }
                 }
@@ -1452,6 +1471,7 @@ impl ExtendsSearch<'_> {
                         step.alternatives.dupe(),
                         step.chain.dupe(),
                         env,
+                        step.preserve_call_result,
                     ));
                 }
             }
@@ -1481,6 +1501,7 @@ impl ExtendsSearch<'_> {
                             step.alternatives.dupe(),
                             step.chain.dupe(),
                             env,
+                            step.preserve_call_result,
                         ));
                     }
                 }
@@ -1511,6 +1532,7 @@ impl ExtendsSearch<'_> {
                         step.alternatives.dupe(),
                         chain,
                         env,
+                        step.preserve_call_result,
                     ));
                 }
             }
@@ -1522,6 +1544,7 @@ impl ExtendsSearch<'_> {
                         step.alternatives.dupe(),
                         step.chain.dupe(),
                         env,
+                        false,
                     ));
                 }
             }
@@ -1535,6 +1558,7 @@ impl ExtendsSearch<'_> {
                     rest.into(),
                     step.chain.resume(&next.chain),
                     env,
+                    false,
                 ));
             }
             TypeInner::DefT(_, deref!(DefTInner::NullT(_)))

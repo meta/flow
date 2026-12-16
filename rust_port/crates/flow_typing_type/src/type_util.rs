@@ -30,6 +30,7 @@ use crate::type_::ArrayElementCompatibilityData;
 use crate::type_::AssertionFunctionConsistencyData;
 use crate::type_::AssignVarInit;
 use crate::type_::AssignVarTarget;
+use crate::type_::CallResultLoc;
 use crate::type_::ClassExtendsCheckData;
 use crate::type_::ClassImplementsCheckData;
 use crate::type_::ClassMethodDefinitionData;
@@ -1383,6 +1384,9 @@ where
             })),
             SpreadArg(deref!(loc)) => SpreadArg(Box::new(f(loc))),
             BranchLoc(loc) => BranchLoc(loc.map(|l| Box::new(f(*l)))),
+            CallResult(CallResultLoc(loc)) => {
+                CallResult(CallResultLoc(loc.map(|l| Box::new(f(*l)))))
+            }
         }
     }
 
@@ -2566,12 +2570,27 @@ pub fn with_branch_loc(use_op: UseOp, loc: Option<&ALoc>) -> UseOp {
 
 pub fn strip_top_branch_locs(use_op: UseOp) -> UseOp {
     match use_op.deref() {
-        VirtualUseOpInner::Frame(VirtualFrameUseOp::BranchLoc(..), inner) => {
-            strip_top_branch_locs(inner.dupe())
-        }
+        VirtualUseOpInner::Frame(
+            VirtualFrameUseOp::BranchLoc(..) | VirtualFrameUseOp::CallResult(..),
+            inner,
+        ) => strip_top_branch_locs(inner.dupe()),
         VirtualUseOpInner::Frame(frame @ VirtualFrameUseOp::OpaqueTypeUpperBound { .. }, inner) => {
             UseOp::frame(frame.clone(), strip_top_branch_locs(inner.dupe()))
         }
+        _ => use_op,
+    }
+}
+
+pub fn strip_top_call_results(use_op: UseOp) -> UseOp {
+    match use_op.deref() {
+        VirtualUseOpInner::Frame(VirtualFrameUseOp::CallResult(..), inner) => {
+            strip_top_call_results(inner.dupe())
+        }
+        VirtualUseOpInner::Frame(
+            frame @ (VirtualFrameUseOp::OpaqueTypeUpperBound { .. }
+            | VirtualFrameUseOp::BranchLoc(..)),
+            inner,
+        ) => UseOp::frame(frame.clone(), strip_top_call_results(inner.dupe())),
         _ => use_op,
     }
 }
