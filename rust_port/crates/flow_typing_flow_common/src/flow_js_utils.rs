@@ -98,6 +98,7 @@ use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::arith_kind::ArithKind;
 use flow_typing_type::type_::constraint::Constraints;
+use flow_typing_type::type_::empty_t;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
@@ -11025,6 +11026,244 @@ pub fn keylist_of_prop_ids(
         .iter()
         .flat_map(|id| keylist_of_props(env, &cx.find_props(id.dupe()), reason_op, include_symbols))
         .collect()
+}
+
+pub enum ConcreteKeys {
+    Sources {
+        keylist: Vec<Type>,
+        dict_keys: Vec<Type>,
+    },
+    Type(Type),
+    /// A union collapsed to a single member whose keys are handled by the caller's fallback.
+    Single(Type),
+    Other,
+}
+
+fn is_empty_type_level_keys(t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        TypeInner::DefT(
+            _,
+            deref!(
+                DefTInner::VoidT(_)
+                    | DefTInner::TsVoidT
+                    | DefTInner::NullT(_)
+                    | DefTInner::MixedT(_, _)
+            )
+        )
+    )
+}
+
+fn needs_union_member_resolution(t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        TypeInner::UnionT(..)
+            | TypeInner::OpenT(_)
+            | TypeInner::EvalT { .. }
+            | TypeInner::AnnotT(..)
+            | TypeInner::TypeAppT(..)
+            | TypeInner::ThisTypeAppT(..)
+            | TypeInner::KeysT(..)
+            | TypeInner::NamespaceT(_)
+            | TypeInner::NominalT { .. }
+            | TypeInner::DefT(_, deref!(DefTInner::EmptyT))
+    )
+}
+
+/// Shared key extraction for concrete types used by both `flow_js::dispatch::get_keys`
+/// and `annotation_inference` (`AnnotGetKeysT`).
+pub fn concrete_keys_of_t<'cx, E>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    mut concretize: impl FnMut(&mut Context<'cx>, &Reason, &Type) -> Result<Vec<Type>, E>,
+    reason_op: &Reason,
+    t: &Type,
+    include_symbols: bool,
+) -> Result<ConcreteKeys, E> {
+    match t.deref() {
+        TypeInner::DefT(_, deref!(DefTInner::ObjT(obj))) => {
+            let (prop_ids, dict_keys) =
+                key_sources_of_obj_t(|reason, t| concretize(cx, reason, t), obj)?;
+            let keylist = keylist_of_prop_ids(cx, env, &prop_ids, reason_op, include_symbols);
+            Ok(ConcreteKeys::Sources { keylist, dict_keys })
+        }
+        TypeInner::DefT(_, deref!(DefTInner::InstanceT(instance_t))) => {
+            let (prop_ids, dict_keys) = key_sources_of_instance_t(
+                cx,
+                |cx, reason, t| concretize(cx, reason, t),
+                instance_t,
+            )?;
+            let keylist = keylist_of_prop_ids(cx, env, &prop_ids, reason_op, include_symbols);
+            Ok(ConcreteKeys::Sources { keylist, dict_keys })
+        }
+        // keyof any -> any: any in any out.
+        TypeInner::AnyT(_, _) => Ok(ConcreteKeys::Type(any_result(t, reason_op.dupe()))),
+        TypeInner::PlaceholderT(_) => {
+            if env.restrictive_placeholders() {
+                if include_symbols {
+                    Ok(ConcreteKeys::Type(empty_t::why(reason_op.dupe())))
+                } else {
+                    Ok(ConcreteKeys::Other)
+                }
+            } else {
+                Ok(ConcreteKeys::Type(any_result(t, reason_op.dupe())))
+            }
+        }
+        // Type-level `keyof` of `undefined`, `null`, and `unknown` is `empty`, matching TypeScript.
+        _ if include_symbols && is_empty_type_level_keys(t) => {
+            Ok(ConcreteKeys::Type(empty_t::why(reason_op.dupe())))
+        }
+        TypeInner::UnionT(_, rep) if include_symbols => {
+            // Fast path when every member is already concrete (the common case in `dispatch::get_keys`,
+            // where `concretize_kept_union` already flattened and concretized the union): zero allocations.
+            let mut first_placeholder: Option<&Type> = None;
+            let mut has_empty_keys = false;
+            let mut needs_slow_path = false;
+            let first = rep.members_iter().next();
+            let mut all_same = true;
+            for m in rep.members_iter() {
+                if let Some(f) = first
+                    && !Type::ptr_eq(m, f)
+                {
+                    all_same = false;
+                }
+                match m.deref() {
+                    TypeInner::AnyT(_, _) => {
+                        return Ok(ConcreteKeys::Type(any_result(m, reason_op.dupe())));
+                    }
+                    TypeInner::PlaceholderT(_) => {
+                        if env.restrictive_placeholders() {
+                            has_empty_keys = true;
+                        } else {
+                            first_placeholder.get_or_insert(m);
+                        }
+                    }
+                    _ if is_empty_type_level_keys(m) => {
+                        has_empty_keys = true;
+                    }
+                    _ if needs_union_member_resolution(m) => {
+                        needs_slow_path = true;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            if !needs_slow_path {
+                if let Some(placeholder) = first_placeholder {
+                    return Ok(ConcreteKeys::Type(any_result(
+                        placeholder,
+                        reason_op.dupe(),
+                    )));
+                }
+                if has_empty_keys {
+                    return Ok(ConcreteKeys::Type(empty_t::why(reason_op.dupe())));
+                }
+                if all_same && let Some(single) = first {
+                    return match concrete_keys_of_t(
+                        cx,
+                        env,
+                        concretize,
+                        reason_op,
+                        single,
+                        include_symbols,
+                    )? {
+                        ConcreteKeys::Other => Ok(ConcreteKeys::Single(single.dupe())),
+                        other => Ok(other),
+                    };
+                }
+                return Ok(ConcreteKeys::Other);
+            }
+
+            // Slow path (e.g. `annotation_inference` with unconcretized aliases, `KeysT`,
+            // `NamespaceT`, `NominalT`, or nested unions).
+            let mut worklist: VecDeque<(Type, bool)> =
+                rep.members_iter().map(|m| (m.dupe(), false)).collect();
+            let mut seen_nominals: Vec<Type> = Vec::new();
+            let mut members: Vec<Type> = Vec::new();
+            let mut placeholder: Option<Type> = None;
+            let mut has_empty = false;
+            while let Some((m, already_concretized)) = worklist.pop_front() {
+                match m.deref() {
+                    TypeInner::AnyT(_, _) => {
+                        return Ok(ConcreteKeys::Type(any_result(&m, reason_op.dupe())));
+                    }
+                    TypeInner::PlaceholderT(_) => {
+                        if env.restrictive_placeholders() {
+                            has_empty = true;
+                        } else if placeholder.is_none() {
+                            placeholder = Some(m);
+                        }
+                    }
+                    TypeInner::DefT(_, deref!(DefTInner::EmptyT)) => {}
+                    _ if is_empty_type_level_keys(&m) => {
+                        has_empty = true;
+                    }
+                    TypeInner::UnionT(_, nested) => {
+                        for nm in nested.members_iter() {
+                            worklist.push_back((nm.dupe(), already_concretized));
+                        }
+                    }
+                    TypeInner::NamespaceT(ns) => {
+                        worklist.push_back((ns.values_type.dupe(), false));
+                    }
+                    TypeInner::NominalT { nominal_type, .. }
+                        if !matches!(
+                            nominal_type.nominal_id,
+                            flow_typing_type::type_::nominal::Id::StuckEval(
+                                flow_typing_type::type_::nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_)
+                            )
+                        ) && !seen_nominals.iter().any(|s| Type::ptr_eq(s, &m))
+                            && let Some(inner) =
+                                visible_underlying_t(cx, nominal_type.as_ref()).or(nominal_type.upper_t.as_ref()) =>
+                    {
+                        seen_nominals.push(m.dupe());
+                        worklist.push_back((inner.dupe(), false));
+                    }
+                    TypeInner::OpenT(_)
+                    | TypeInner::EvalT { .. }
+                    | TypeInner::AnnotT(..)
+                    | TypeInner::TypeAppT(..)
+                    | TypeInner::ThisTypeAppT(..)
+                    | TypeInner::KeysT(..)
+                        if !already_concretized =>
+                    {
+                        for cm in concretize(cx, reason_of_t(&m), &m)? {
+                            worklist.push_back((cm, true));
+                        }
+                    }
+                    _ => {
+                        if !members.iter().any(|existing| Type::ptr_eq(existing, &m)) {
+                            members.push(m);
+                        }
+                    }
+                }
+            }
+            if let Some(placeholder) = placeholder {
+                return Ok(ConcreteKeys::Type(any_result(
+                    &placeholder,
+                    reason_op.dupe(),
+                )));
+            }
+            if has_empty || members.is_empty() {
+                return Ok(ConcreteKeys::Type(empty_t::why(reason_op.dupe())));
+            }
+            if let [single] = members.as_slice() {
+                return match concrete_keys_of_t(
+                    cx,
+                    env,
+                    concretize,
+                    reason_op,
+                    single,
+                    include_symbols,
+                )? {
+                    ConcreteKeys::Other => Ok(ConcreteKeys::Single(single.dupe())),
+                    other => Ok(other),
+                };
+            }
+            Ok(ConcreteKeys::Other)
+        }
+        _ => Ok(ConcreteKeys::Other),
+    }
 }
 
 pub fn objt_to_obj_rest<'cx>(

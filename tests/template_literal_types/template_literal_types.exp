@@ -2704,39 +2704,6 @@ References:
                           ^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ path_test.js:4:34
-
-Cannot instantiate `PathImpl` because in type argument `K`: `unknown` [1] is not an object. [not-an-object]
-
-   path_test.js:4:34
-   4|     ? K | `${K}.${PathImpl<T[K], keyof T[K]>}` // error: Flow does not relate `keyof T[K]` to itself (TypeScript accepts)
-                                       ^^^^^^^^^^
-
-References:
-   path_test.js:4:40
-   4|     ? K | `${K}.${PathImpl<T[K], keyof T[K]>}` // error: Flow does not relate `keyof T[K]` to itself (TypeScript accepts)
-                                             ^^^^ [1]
-
-
-Error ----------------------------------------------------------------------------------------------- path_test.js:14:25
-
-Cannot instantiate `PathValue` because in type argument `P`: [incompatible-type]
- - Either an index signature declaring the expected key / value type is missing in `unknown` [1].
- - Or cannot instantiate `PathValue` because `unknown` [1] is not an object.
-
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
-
-   path_test.js:14:25
-   14|       ? PathValue<T[K], Rest> // error: same (TypeScript accepts)
-                               ^^^^
-
-References:
-   path_test.js:14:19
-   14|       ? PathValue<T[K], Rest> // error: same (TypeScript accepts)
-                         ^^^^ [1]
-
-
 Error ----------------------------------------------------------------------------------------------- path_test.js:44:13
 
 Cannot call `get` because in type argument `P`: [incompatible-type]
@@ -2924,4 +2891,4 @@ References:
 
 
 
-Found 187 errors
+Found 185 errors

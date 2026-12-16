@@ -1728,25 +1728,17 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
             );
             elab_t(cx, Some(seen), keys_t, op)
         }
-        (TypeInner::DefT(_, def_t), OpInner::AnnotGetKeysT(reason_op))
-            if let DefTInner::ObjT(obj) = def_t.deref() =>
-        {
-            let dicts = flow_typing_flow_common::obj_type::get_dicts(&obj.flags.obj_kind);
-            let props = cx.find_props(obj.props_tmap.dupe());
-            // Type-level `keyof` includes `unique symbol` keys.
-            let mut keylist =
-                flow_js_utils::keylist_of_props(&FlowJsEnv::entry(), &props, reason_op, true);
-            for dict in dicts {
-                keylist.push(elab_dict_key(cx, &seen, reason_op, dict.key.dupe()));
-            }
-            type_util::union_of_ts(reason_op.dupe(), keylist, None)
-        }
-        (TypeInner::DefT(_, def_t), OpInner::AnnotGetKeysT(reason_op))
-            if let DefTInner::InstanceT(inst_t) = def_t.deref() =>
-        {
-            let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
+        (
+            TypeInner::DefT(..)
+            | TypeInner::AnyT(..)
+            | TypeInner::PlaceholderT(_)
+            | TypeInner::UnionT(..),
+            OpInner::AnnotGetKeysT(reason_op),
+        ) => {
+            match flow_js_utils::concrete_keys_of_t(
                 cx,
-                |cx, reason, t| -> Result<Vec<Type>, flow_utils_concurrency::job_error::JobError> {
+                &FlowJsEnv::entry(),
+                |cx, reason, t| -> Result<Vec<Type>, Infallible> {
                     let collector = TypeCollector::create();
                     elab_t(
                         cx,
@@ -1759,25 +1751,29 @@ fn elab_t_concrete<'cx>(cx: &mut Context<'cx>, seen: FlowOrdSet<i32>, t: Type, o
                     );
                     Ok(collector.collect_to_vec())
                 },
-                inst_t,
-            )
-            .expect("annotation_inference::AnnotGetKeysT concretize closure is infallible");
-            let keylist = flow_js_utils::keylist_of_prop_ids(
-                cx,
-                &FlowJsEnv::entry(),
-                &prop_ids,
                 reason_op,
+                &t,
                 true,
-            );
-            let keylist = dict_keys.into_iter().fold(keylist, |mut keylist, key| {
-                keylist.push(elab_dict_key(cx, &seen, reason_op, key));
-                keylist
-            });
-            type_util::union_of_ts(reason_op.dupe(), keylist, None)
-        }
-        // keyof any -> any: any in any out.
-        (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), OpInner::AnnotGetKeysT(reason_op)) => {
-            flow_js_utils::any_result(&t, reason_op.dupe())
+            ) {
+                Ok(flow_js_utils::ConcreteKeys::Sources {
+                    mut keylist,
+                    dict_keys,
+                }) => {
+                    for dict_key in dict_keys {
+                        keylist.push(elab_dict_key(cx, &seen, reason_op, dict_key));
+                    }
+                    type_util::union_of_ts(reason_op.dupe(), keylist, None)
+                }
+                Ok(flow_js_utils::ConcreteKeys::Type(keys_t)) => keys_t,
+                Ok(flow_js_utils::ConcreteKeys::Single(single)) => {
+                    elab_t(cx, Some(seen), single, op)
+                }
+                Ok(flow_js_utils::ConcreteKeys::Other) => match t.deref() {
+                    TypeInner::UnionT(..) => error_unsupported(cx, &t, &op),
+                    _ => general_error(cx, &t, &op),
+                },
+                Err(never) => match never {},
+            }
         }
         // **********
         //  $Values

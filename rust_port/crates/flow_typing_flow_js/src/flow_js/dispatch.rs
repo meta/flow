@@ -723,21 +723,17 @@ pub(super) fn get_keys<'cx>(
         t,
     )?;
     for l in &ts {
-        match l.deref() {
-            DefT(_, deref!(ObjT(obj))) => {
-                let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
-                    |reason, t| {
-                        helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
-                    },
-                    obj,
-                )?;
-                let keylist = flow_js_utils::keylist_of_prop_ids(
-                    cx,
-                    env,
-                    &prop_ids,
-                    reason_op,
-                    include_symbols,
-                );
+        match flow_js_utils::concrete_keys_of_t(
+            cx,
+            env,
+            |cx, reason, t| {
+                helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
+            },
+            reason_op,
+            l,
+            include_symbols,
+        )? {
+            flow_js_utils::ConcreteKeys::Sources { keylist, dict_keys } => {
                 let union_t = type_util::union_of_ts(reason_op.dupe(), keylist, None);
                 flow_in_trace(cx, env, trace, (&union_t, keys))?;
                 for dict_key in dict_keys {
@@ -752,180 +748,166 @@ pub(super) fn get_keys<'cx>(
                     )?;
                 }
             }
-            DefT(_, deref!(InstanceT(instance_t))) => {
-                let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_instance_t(
-                    cx,
-                    |cx, reason, t| {
-                        helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
-                    },
-                    instance_t,
-                )?;
-                let keylist = flow_js_utils::keylist_of_prop_ids(
-                    cx,
-                    env,
-                    &prop_ids,
-                    reason_op,
-                    include_symbols,
-                );
-                let union_t = type_util::union_of_ts(reason_op.dupe(), keylist, None);
-                flow_in_trace(cx, env, trace, (&union_t, keys))?;
-                for dict_key in dict_keys {
-                    flow_dict_key_to_keys(
-                        cx,
-                        env,
-                        trace,
-                        &dict_key,
-                        reason_op,
-                        keys,
-                        include_symbols,
-                    )?;
-                }
+            flow_js_utils::ConcreteKeys::Type(keys_t) => {
+                flow_in_trace(cx, env, trace, (&keys_t, keys))?;
             }
-            // keyof any -> any: any in any out.
-            AnyT(_, _) | PlaceholderT(_) => {
-                let any = flow_js_utils::any_result(l, reason_op.dupe());
-                flow_in_trace(cx, env, trace, (&any, keys))?;
-            }
-            // The type-level keys of a union are the keys of every member: the keys of one member
-            // that a `keyof` upper bound of the whole union accepts.
-            UnionT(_, rep) if include_symbols => {
-                let first = rep.members_iter().next().unwrap();
-                let first_keys = Type::new(KeysT(reason_op.dupe(), first.dupe()));
-                let union_keys = Type::new(KeysT(reason_op.dupe(), l.dupe()));
-                let mut shared_keys = vec![];
-                for key in helpers::possible_concrete_types_for_inspection(
+            flow_js_utils::ConcreteKeys::Single(single) => {
+                get_keys(
                     cx,
                     env,
                     trace,
                     reason_op,
-                    &first_keys,
-                )? {
-                    if speculative_subtyping_succeeds(cx, env, &key, &union_keys)? {
-                        shared_keys.push(key);
-                    }
-                }
-                let union_t = type_util::union_of_ts(reason_op.dupe(), shared_keys, None);
-                flow_in_trace(cx, env, trace, (&union_t, keys))?;
+                    use_op,
+                    &single,
+                    keys,
+                    include_symbols,
+                )?;
             }
-            // The runtime keys of a union are the keys of each of its members. Of a union of
-            // literals that would all fail alike, a single member is tried first, and if it fails
-            // only its error is reported.
-            UnionT(_, rep) => {
-                let representative = match rep.check_enum_with_tag() {
-                    Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                    _ => None,
-                };
-                let flowed_single = match representative {
-                    None => false,
-                    Some(representative) => {
-                        match speculation_kit::try_singleton_custom_throw_on_failure(
-                            cx,
-                            env,
-                            Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                get_keys(
-                                    cx,
-                                    env,
-                                    trace,
-                                    reason_op,
-                                    use_op,
-                                    representative,
-                                    keys,
-                                    include_symbols,
-                                )
-                            }),
-                        ) {
-                            Err(FlowJsException::SpeculationSingletonError) => {
-                                let use_op = flow_js_utils::union_representative_use_op(
-                                    cx,
-                                    l,
-                                    representative,
-                                    use_op.dupe(),
-                                );
-                                get_keys(
-                                    cx,
-                                    env,
-                                    trace,
-                                    reason_op,
-                                    &use_op,
-                                    representative,
-                                    keys,
-                                    include_symbols,
-                                )?;
-                                true
-                            }
-                            Ok(()) => false,
-                            Err(e) => return Err(e),
+            flow_js_utils::ConcreteKeys::Other => match l.deref() {
+                // The type-level keys of a union are the keys of every member: the keys of one
+                // member that a `keyof` upper bound of the whole union accepts.
+                UnionT(_, rep) if include_symbols => {
+                    let first = rep.members_iter().next().unwrap();
+                    let first_keys = Type::new(KeysT(reason_op.dupe(), first.dupe()));
+                    let union_keys = Type::new(KeysT(reason_op.dupe(), l.dupe()));
+                    let mut shared_keys = vec![];
+                    for key in helpers::possible_concrete_types_for_inspection(
+                        cx,
+                        env,
+                        trace,
+                        reason_op,
+                        &first_keys,
+                    )? {
+                        if speculative_subtyping_succeeds(cx, env, &key, &union_keys)? {
+                            shared_keys.push(key);
                         }
                     }
-                };
-                if !flowed_single {
-                    for member in rep.members_iter() {
-                        get_keys(
-                            cx,
-                            env,
-                            trace,
-                            reason_op,
-                            use_op,
-                            member,
-                            keys,
-                            include_symbols,
-                        )?;
-                    }
+                    let union_t = type_util::union_of_ts(reason_op.dupe(), shared_keys, None);
+                    flow_in_trace(cx, env, trace, (&union_t, keys))?;
                 }
-            }
-            // the keys of an intersection are the keys of all its members; a member, or a possible
-            // type of a member, that is not an object has none
-            IntersectionT(_, rep) => {
-                let reason = reason_op
-                    .dupe()
-                    .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
-                let mut member_keys = vec![];
-                for t in rep.members_iter() {
-                    let Some(t) = object_part_of_member(cx, env, trace, &reason, t)? else {
-                        continue;
+                // The runtime keys of a union are the keys of each of its members. Of a union of
+                // literals that would all fail alike, a single member is tried first, and if it
+                // fails only its error is reported.
+                UnionT(_, rep) => {
+                    let representative = match rep.check_enum_with_tag() {
+                        Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                        _ => None,
                     };
-                    member_keys.push(tvar_resolver::collect_and_fully_resolve_where(
-                        cx,
-                        reason.dupe(),
-                        |cx, tout| {
+                    let flowed_single = match representative {
+                        None => false,
+                        Some(representative) => {
+                            match speculation_kit::try_singleton_custom_throw_on_failure(
+                                cx,
+                                env,
+                                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                                    get_keys(
+                                        cx,
+                                        env,
+                                        trace,
+                                        reason_op,
+                                        use_op,
+                                        representative,
+                                        keys,
+                                        include_symbols,
+                                    )
+                                }),
+                            ) {
+                                Err(FlowJsException::SpeculationSingletonError) => {
+                                    let use_op = flow_js_utils::union_representative_use_op(
+                                        cx,
+                                        l,
+                                        representative,
+                                        use_op.dupe(),
+                                    );
+                                    get_keys(
+                                        cx,
+                                        env,
+                                        trace,
+                                        reason_op,
+                                        &use_op,
+                                        representative,
+                                        keys,
+                                        include_symbols,
+                                    )?;
+                                    true
+                                }
+                                Ok(()) => false,
+                                Err(e) => return Err(e),
+                            }
+                        }
+                    };
+                    if !flowed_single {
+                        for member in rep.members_iter() {
                             get_keys(
                                 cx,
                                 env,
                                 trace,
-                                &reason,
+                                reason_op,
                                 use_op,
-                                &t,
-                                &type_util::collect_lower_bounds_use_t(reason.dupe(), tout.dupe()),
+                                member,
+                                keys,
                                 include_symbols,
-                            )
-                        },
-                    )?);
+                            )?;
+                        }
+                    }
                 }
-                let union_t = type_util::union_of_ts(reason_op.dupe(), member_keys, None);
-                flow_in_trace(cx, env, trace, (&union_t, keys))?;
-            }
-            GenericT(_) | NominalT { .. }
-                if include_symbols
-                    && let Some(generic_keys) =
-                        helpers::keys_of_type_param(cx, env, trace, reason_op, l)? =>
-            {
-                flow_in_trace(cx, env, trace, (&generic_keys, keys))?;
-            }
-            _ => {
-                flow_js_utils::add_output_with_env(
-                    cx,
-                    env,
-                    flow_js_utils::incompatible_type_error(
-                        l,
-                        IncompatibleUpperData {
-                            loc: reason_op.loc().dupe(),
-                            kind: UpperKind::IncompatibleGetKeysT,
-                        },
-                        Some(use_op.dupe()),
-                    ),
-                )?;
-                default_resolve::default_resolve_touts(reason_of_t(l).loc().dupe(), keys)?;
-            }
+                // the keys of an intersection are the keys of all its members; a member, or a
+                // possible type of a member, that is not an object has none
+                IntersectionT(_, rep) => {
+                    let reason = reason_op
+                        .dupe()
+                        .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
+                    let mut member_keys = vec![];
+                    for t in rep.members_iter() {
+                        let Some(t) = object_part_of_member(cx, env, trace, &reason, t)? else {
+                            continue;
+                        };
+                        member_keys.push(tvar_resolver::collect_and_fully_resolve_where(
+                            cx,
+                            reason.dupe(),
+                            |cx, tout| {
+                                get_keys(
+                                    cx,
+                                    env,
+                                    trace,
+                                    &reason,
+                                    use_op,
+                                    &t,
+                                    &type_util::collect_lower_bounds_use_t(
+                                        reason.dupe(),
+                                        tout.dupe(),
+                                    ),
+                                    include_symbols,
+                                )
+                            },
+                        )?);
+                    }
+                    let union_t = type_util::union_of_ts(reason_op.dupe(), member_keys, None);
+                    flow_in_trace(cx, env, trace, (&union_t, keys))?;
+                }
+                GenericT(_) | NominalT { .. }
+                    if include_symbols
+                        && let Some(generic_keys) =
+                            helpers::keys_of_type_param(cx, env, trace, reason_op, l)? =>
+                {
+                    flow_in_trace(cx, env, trace, (&generic_keys, keys))?;
+                }
+                _ => {
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        flow_js_utils::incompatible_type_error(
+                            l,
+                            IncompatibleUpperData {
+                                loc: reason_op.loc().dupe(),
+                                kind: UpperKind::IncompatibleGetKeysT,
+                            },
+                            Some(use_op.dupe()),
+                        ),
+                    )?;
+                    default_resolve::default_resolve_touts(reason_of_t(l).loc().dupe(), keys)?;
+                }
+            },
         }
     }
     Ok(())
@@ -1287,6 +1269,7 @@ pub(super) fn is_not_object<'cx>(
                     | MixedT(_, _)
                     | NullT(_)
                     | VoidT(_)
+                    | TsVoidT
                     | SymbolT
                     | UniqueSymbolT(_)
                     | SingletonStrT { .. }
@@ -3443,9 +3426,19 @@ fn concretize_kept_union<'cx>(
                 changed = true;
                 for t in ts {
                     match t.deref() {
-                        UnionT(_, inner) if type_util::optional_slot_type(&t).is_none() => inner
-                            .members_iter()
-                            .for_each(|t| add_member(&mut members, t.dupe())),
+                        UnionT(_, inner)
+                            if matches!(
+                                data.kind,
+                                ConcretizationKind::ConcretizeForKeys {
+                                    include_symbols: true,
+                                    ..
+                                }
+                            ) || type_util::optional_slot_type(&t).is_none() =>
+                        {
+                            inner
+                                .members_iter()
+                                .for_each(|t| add_member(&mut members, t.dupe()))
+                        }
                         _ => add_member(&mut members, t),
                     }
                 }
@@ -8745,15 +8738,19 @@ fn __flow_impl<'cx>(
         // ******************
 
         // The values of an optional slot: `undefined` and the slot's type flow on their own,
-        // except where the values are repositioned or resolved whole, or meet a conditional type
-        // that does not distribute over them.
+        // except where the values are repositioned or resolved whole, meet a type-level `keyof`,
+        // or meet a conditional type that does not distribute over them.
         (UnionT(_, rep), _)
             if type_util::optional_slot_type(l).is_some()
                 && !matches!(
                     u.deref(),
                     ConcretizeT(deref!(ConcretizeTData {
                         kind: ConcretizationKind::ConcretizeForReposLower
-                            | ConcretizationKind::ConcretizeForObjectKit,
+                            | ConcretizationKind::ConcretizeForObjectKit
+                            | ConcretizationKind::ConcretizeForKeys {
+                                include_symbols: true,
+                                ..
+                            },
                         ..
                     }))
                 )

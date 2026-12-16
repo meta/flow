@@ -1,7 +1,7 @@
 type PathImpl<T, K extends keyof T> =
   K extends string
   ? T[K] extends Record<string, any>
-    ? K | `${K}.${PathImpl<T[K], keyof T[K]>}` // error: Flow does not relate `keyof T[K]` to itself (TypeScript accepts)
+    ? K | `${K}.${PathImpl<T[K], keyof T[K]>}` // ok
     : K
   : never;
 
@@ -11,7 +11,7 @@ type PathValue<T, P extends Path<T>> =
   P extends `${infer K}.${infer Rest}`
   ? K extends keyof T
     ? Rest extends Path<T[K]>
-      ? PathValue<T[K], Rest> // error: same (TypeScript accepts)
+      ? PathValue<T[K], Rest> // ok
       : never
     : never
   : P extends keyof T

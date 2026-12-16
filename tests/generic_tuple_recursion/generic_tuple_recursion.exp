@@ -360,21 +360,6 @@ References:
 
 Error -------------------------------------------------------------------------------------------- infer_capture.ts:18:5
 
-``Array<(((keyof D & `${number}`) extends empty ? Readonly<[]> : Writable<ReadonlyArrayTail<D>>) exten...`` [1] is not
-an object. [not-an-object]
-
-   infer_capture.ts:18:5
-   18|   ? keyof TArray & `${number}` extends never // ERROR (TypeScript accepts)
-           ^^^^^^^^^^^^
-
-References:
-   infer_capture.ts:18:11
-   18|   ? keyof TArray & `${number}` extends never // ERROR (TypeScript accepts)
-                 ^^^^^^ [1]
-
-
-Error -------------------------------------------------------------------------------------------- infer_capture.ts:18:5
-
 `Readonly<[]>` [1] is not an object. [not-an-object]
 
    infer_capture.ts:18:5
@@ -618,4 +603,4 @@ References:
 
 
 
-Found 38 errors
+Found 37 errors
