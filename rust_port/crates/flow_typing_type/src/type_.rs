@@ -10282,9 +10282,11 @@ pub mod concretize_seen {
         Done(Type),
     }
 
+    /// Two `ConcretizeSeen`s are equal when they are copies made during one concretization, such as
+    /// the copy a use rebuilt with another use_op gets, which share `kept_intersections`.
     impl PartialEq for ConcretizeSeen {
         fn eq(&self, other: &Self) -> bool {
-            std::ptr::eq(self.seen.as_ptr(), other.seen.as_ptr())
+            Rc::ptr_eq(&self.kept_intersections, &other.kept_intersections)
         }
     }
 
@@ -10298,13 +10300,13 @@ pub mod concretize_seen {
 
     impl Ord for ConcretizeSeen {
         fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-            (self.seen.as_ptr() as usize).cmp(&(other.seen.as_ptr() as usize))
+            Rc::as_ptr(&self.kept_intersections).cmp(&Rc::as_ptr(&other.kept_intersections))
         }
     }
 
     impl std::hash::Hash for ConcretizeSeen {
         fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-            std::ptr::hash(self.seen.as_ptr(), state)
+            std::ptr::hash(Rc::as_ptr(&self.kept_intersections), state)
         }
     }
 
