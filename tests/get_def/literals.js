@@ -13,7 +13,7 @@ declare const bar: string;
 `foo ${bar}`;
 //      ^
 
-declare function foobar(parts: TaggedTemplateLiteralArray): void;
+declare function foobar(parts: TemplateStringsArray): void;
 foobar`foo`;
 //      ^
 

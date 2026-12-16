@@ -7,9 +7,9 @@ Cannot call `tag` with `string` bound to `x` because `string` [1] is incompatibl
                  ^^^^^ [1]
 
 References:
-   tagged_template.js:3:62
-   3|   declare const tag: (quasis: TaggedTemplateLiteralArray, x: number, y: number) => string;
-                                                                   ^^^^^^ [2]
+   tagged_template.js:3:56
+   3|   declare const tag: (quasis: TemplateStringsArray, x: number, y: number) => string;
+                                                             ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- tagged_template.js:11:19
@@ -22,8 +22,8 @@ Cannot call `tag` because no more than 2 arguments are expected by function type
 
 References:
    tagged_template.js:10:22
-   10|   declare const tag: (quasis: TaggedTemplateLiteralArray, number: number) => string;
-                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   10|   declare const tag: (quasis: TemplateStringsArray, number: number) => string;
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- tagged_template.js:18:12
@@ -35,9 +35,9 @@ Cannot call `tag` because in array element: `string` [1] is incompatible with `n
                   ^^^^^ [1]
 
 References:
-   tagged_template.js:16:75
-   16|   declare const tag: (quasis: TaggedTemplateLiteralArray, ...exprs: Array<number>) => string;
-                                                                                 ^^^^^^ [2]
+   tagged_template.js:16:69
+   16|   declare const tag: (quasis: TemplateStringsArray, ...exprs: Array<number>) => string;
+                                                                           ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ tagged_template.js:34:5
@@ -50,9 +50,9 @@ Cannot cast `quasis.raw` to `empty` because `ReadonlyArray<string>` [1] is incom
             ^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:318:17
-   318|   readonly raw: ReadonlyArray<string>;
-                        ^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:606:19
+   606|     readonly raw: readonly string[];
+                          ^^^^^^^^^^^^^^^^^ [1]
    tagged_template.js:34:19
     34|     quasis.raw as empty; // ERROR
                           ^^^^^ [2]

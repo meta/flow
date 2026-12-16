@@ -97,7 +97,7 @@
             "global",
             {
               "ac_type": "Actype",
-              "completion": "TaggedTemplateLiteralArray",
+              "completion": "TemplateStringsArray",
               "index": 2,
               "session_requests": 1,
               "token": "TAUTO332",
@@ -110,10 +110,10 @@
         "detail": "(global)",
         "insertTextFormat": 1,
         "kind": 6,
-        "label": "TaggedTemplateLiteralArray",
+        "label": "TemplateStringsArray",
         "sortText": "00000000000000000002",
         "textEdit": {
-          "newText": "TaggedTemplateLiteralArray",
+          "newText": "TemplateStringsArray",
           "range": {
             "end": {
               "character": 13,

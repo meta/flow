@@ -8697,7 +8697,7 @@ fn expression_<'a>(
                 cx,
                 &reason_array,
                 None,
-                "TaggedTemplateLiteralArray",
+                "TemplateStringsArray",
             )?;
             let mut args: Vec<CallArg> = vec![CallArg::arg(quasi_t)];
             for e in &expressions {

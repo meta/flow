@@ -35,8 +35,8 @@ interface ArrayLike<out T> {
 }
 type $ArrayLike<T> = ArrayLike<T>;
 
-interface TaggedTemplateLiteralArray extends ReadonlyArray<string> {
-  readonly raw: ReadonlyArray<string>;
+interface TemplateStringsArray extends ReadonlyArray<string> {
+  readonly raw: readonly string[];
 }
 
 // Promise
