@@ -1507,6 +1507,66 @@ impl<'a> SigConverter<'a> {
                 exports,
                 info,
             } => {
+                // Flow packs a type-only ES module (e.g. a `.d.ts` with only `export interface`
+                // / `export type` and no value exports) as `CJSModule { exports: None, .. }`.
+                // Emitting `export = __sig_cjs_0` for it breaks `export * from "..."` consumers
+                // with TS2498 (`Module uses 'export =' and cannot be used with 'export *'`); emit
+                // standard ES named type exports instead (in both external and ambient modules).
+                if exports.is_none() {
+                    let mut export_specs = Vec::new();
+                    for (name, te) in info.type_export_keys.iter().zip(type_exports.iter()) {
+                        let is_external_or_global = match te {
+                            pack::TypeExport::ExportTypeRef(pack::PackedRef::BuiltinRef(_)) => true,
+                            pack::TypeExport::ExportTypeRef(pack::PackedRef::LocalRef(lr)) => {
+                                self.borrowed_global_defs.contains(&lr.index.as_usize())
+                            }
+                            pack::TypeExport::ExportTypeBinding(idx) => {
+                                self.borrowed_global_defs.contains(&idx.as_usize())
+                            }
+                            _ => false,
+                        };
+                        if self.is_global_scope || is_external_or_global {
+                            self.push_type_export_into_namespace(name.as_str(), te, &mut stmts);
+                        } else {
+                            let local = self.resolve_type_export_name(te);
+                            export_specs.push(self.f.new_export_specifier(
+                                true,
+                                Some(self.ident(&local)),
+                                self.ident(name.as_str()),
+                            ));
+                        }
+                    }
+                    if !export_specs.is_empty() {
+                        let named = self.f.new_named_exports(self.node_list(export_specs));
+                        stmts.push(self.f.new_export_declaration(
+                            None,
+                            false,
+                            Some(named),
+                            None,
+                            None,
+                        ));
+                    } else if stmts.is_empty() && info.type_stars.is_empty() {
+                        let named = self.f.new_named_exports(self.node_list(Vec::new()));
+                        stmts.push(self.f.new_export_declaration(
+                            None,
+                            false,
+                            Some(named),
+                            None,
+                            None,
+                        ));
+                    }
+                    for (_, mref_idx) in &info.type_stars {
+                        let spec = self.module_ref_str(*mref_idx);
+                        stmts.push(self.f.new_export_declaration(
+                            None,
+                            true,
+                            None,
+                            Some(self.string_lit(spec)),
+                            None,
+                        ));
+                    }
+                    return stmts;
+                }
                 let mut cjs_target: Option<String> = None;
                 let mut cjs_val_name: Option<String> = None;
                 if let Some(exp_packed) = exports {

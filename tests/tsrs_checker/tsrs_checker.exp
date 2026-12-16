@@ -49,7 +49,7 @@ TS2578: Unused '@ts-expect-error' directive. [ts-error]
 
 Error ----------------------------------------------------------------------------------------------------- app.ts:39:44
 
-TS2322: Type 'number' is not assignable to type 'Badge'. [ts-error]
+TS2322: Type 'number' is not assignable to type '__sig_d_0'. [ts-error]
 
    39| const augBad: User = { id: 3, name: 'Eve', badge: 42 }; // error: TS2322
                                                   ^^^^^
@@ -57,7 +57,7 @@ TS2322: Type 'number' is not assignable to type 'Badge'. [ts-error]
 
 Error ----------------------------------------------------------------------------------------------------- app.ts:43:73
 
-TS2322: Type 'number' is not assignable to type 'Badge'. [ts-error]
+TS2322: Type 'number' is not assignable to type '__sig_d_0'. [ts-error]
 
    43| const labeledBad: Models.LabeledBox<number> = { value: 1, label: 'bad', tag: 99 }; // error: TS2322
                                                                                ^^^
