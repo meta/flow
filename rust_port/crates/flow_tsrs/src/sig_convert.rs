@@ -2198,6 +2198,48 @@ impl<'a> SigConverter<'a> {
                     for dict in &d.dicts {
                         inst_members.push(self.convert_dict(dict));
                     }
+                    for prop in d.private_props.values() {
+                        if let InterfaceProp::InterfaceField(inner) = prop {
+                            let (_, t, _) = inner.as_ref();
+                            let brand_sym = self.fresh_name("priv");
+                            let unique_sym_ty = self.f.new_type_operator_node(
+                                Kind::UniqueKeyword,
+                                self.keyword_type(Kind::SymbolKeyword),
+                            );
+                            let brand_decl = self.f.new_variable_declaration(
+                                self.ident(&brand_sym),
+                                None,
+                                Some(unique_sym_ty),
+                                None,
+                            );
+                            let brand_list = self.f.new_variable_declaration_list(
+                                self.node_list(vec![brand_decl]),
+                                NodeFlags::Const,
+                            );
+                            self.extra_stmts.push(self.f.new_variable_statement(
+                                self.modifiers(&[Kind::DeclareKeyword]),
+                                brand_list,
+                            ));
+                            let (opt, ty) = match t {
+                                pack::Packed::Annot(a)
+                                    if let Annot::Optional(inner_t) = a.as_ref() =>
+                                {
+                                    (true, self.convert_packed(inner_t))
+                                }
+                                other => (false, self.convert_packed(other)),
+                            };
+                            let q = opt.then(|| self.f.new_token(Kind::QuestionToken));
+                            let comp_name =
+                                self.f.new_computed_property_name(self.ident(&brand_sym));
+                            inst_members.push(self.f.new_property_signature_declaration(
+                                self.modifiers(&[Kind::ReadonlyKeyword]),
+                                comp_name,
+                                q,
+                                Some(ty),
+                                None,
+                            ));
+                        }
+                    }
                     let iface_mods = if export {
                         self.modifiers(&[Kind::ExportKeyword])
                     } else {
@@ -3268,6 +3310,30 @@ impl<'a> SigConverter<'a> {
                 );
             }
         }
+        for (k, prop) in &cls.private_props {
+            let pname = self.prop_name(k.as_str());
+            if let ObjValueProp::ObjValueField(inner) = prop {
+                let (_, t, pol) = inner.as_ref();
+                let mut mods = vec![Kind::PrivateKeyword];
+                if *pol == Polarity::Positive {
+                    mods.push(Kind::ReadonlyKeyword);
+                }
+                let (opt, ty) = match t {
+                    pack::Packed::Annot(a) if let Annot::Optional(inner_t) = a.as_ref() => {
+                        (true, self.convert_packed(inner_t))
+                    }
+                    other => (false, self.convert_packed(other)),
+                };
+                let q = opt.then(|| self.f.new_token(Kind::QuestionToken));
+                members.push(self.f.new_property_declaration(
+                    self.modifiers(&mods),
+                    pname,
+                    q,
+                    Some(ty),
+                    None,
+                ));
+            }
+        }
         for dict in &cls.dicts {
             members.push(self.convert_dict(dict));
         }
@@ -3357,6 +3423,30 @@ impl<'a> SigConverter<'a> {
                     false,
                     &mut members,
                 );
+            }
+        }
+        for (k, prop) in &cls.private_props {
+            let pname = self.prop_name(k.as_str());
+            if let InterfaceProp::InterfaceField(inner) = prop {
+                let (_, t, pol) = inner.as_ref();
+                let mut mods = vec![Kind::PrivateKeyword];
+                if *pol == Polarity::Positive {
+                    mods.push(Kind::ReadonlyKeyword);
+                }
+                let (opt, ty) = match t {
+                    pack::Packed::Annot(a) if let Annot::Optional(inner_t) = a.as_ref() => {
+                        (true, self.convert_packed(inner_t))
+                    }
+                    other => (false, self.convert_packed(other)),
+                };
+                let q = opt.then(|| self.f.new_token(Kind::QuestionToken));
+                members.push(self.f.new_property_declaration(
+                    self.modifiers(&mods),
+                    pname,
+                    q,
+                    Some(ty),
+                    None,
+                ));
             }
         }
         for dict in &cls.dicts {

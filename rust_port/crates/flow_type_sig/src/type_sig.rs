@@ -948,6 +948,9 @@ pub struct ClassSig<Loc, T> {
     pub dicts: Vec<ObjAnnotDict<T>>,
     pub abstract_: bool,
     pub abstract_props: std::collections::BTreeSet<FlowSmolStr>,
+    /// TypeScript `private` instance fields (not exposed by Flow's merge, preserved for `flow_tsrs`
+    /// nominal class identity and generic variance / `infer` sites).
+    pub private_props: BTreeMap<FlowSmolStr, ObjValueProp<Loc, T>>,
     pub strictness_kind: TypeStrictnessKind,
 }
 
@@ -987,6 +990,9 @@ impl<Loc, T> ClassSig<Loc, T> {
         for d in &self.dicts {
             f_t(cx, &d.key);
             f_t(cx, &d.value);
+        }
+        for v in self.private_props.values() {
+            v.iter(cx, f_loc, f_t);
         }
     }
 
@@ -1033,6 +1039,11 @@ impl<Loc, T> ClassSig<Loc, T> {
             dicts: self.dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             abstract_: self.abstract_,
             abstract_props: self.abstract_props.clone(),
+            private_props: self
+                .private_props
+                .iter()
+                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .collect(),
             strictness_kind: self.strictness_kind,
         }
     }
@@ -1060,6 +1071,9 @@ pub struct DeclareClassSig<Loc, T> {
     pub static_dicts: Vec<ObjAnnotDict<T>>,
     pub abstract_: bool,
     pub abstract_props: std::collections::BTreeSet<FlowSmolStr>,
+    /// TypeScript `private` fields (not exposed by Flow's merge, preserved for `flow_tsrs`
+    /// nominal class branding and generic variance / `infer` sites such as StyleX `_StyleXVar`).
+    pub private_props: BTreeMap<FlowSmolStr, InterfaceProp<Loc, T>>,
     pub strictness_kind: TypeStrictnessKind,
 }
 
@@ -1119,6 +1133,9 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
             f_t(cx, &d.key);
             f_t(cx, &d.value);
         }
+        for v in self.private_props.values() {
+            v.iter(cx, f_loc, f_t);
+        }
     }
 
     pub fn map<CX, Loc2, T2>(
@@ -1174,6 +1191,11 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
             static_dicts: self.static_dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             abstract_: self.abstract_,
             abstract_props: self.abstract_props.clone(),
+            private_props: self
+                .private_props
+                .iter()
+                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .collect(),
             strictness_kind: self.strictness_kind,
         }
     }

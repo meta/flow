@@ -4575,6 +4575,16 @@ pub(crate) mod scope {
                     .collect(),
                 abstract_: sig.abstract_,
                 abstract_props: sig.abstract_props.clone(),
+                private_props: sig
+                    .private_props
+                    .iter()
+                    .map(|(k, prop)| {
+                        (
+                            k.dupe(),
+                            rename_tparams_in_obj_value_prop(&body_rename_map, prop),
+                        )
+                    })
+                    .collect(),
                 strictness_kind: sig.strictness_kind,
             }
         }
@@ -4862,6 +4872,7 @@ pub(crate) mod scope {
             static_dicts: dc_sig.static_dicts.clone(),
             abstract_: dc_sig.abstract_,
             abstract_props: dc_sig.abstract_props.clone(),
+            private_props: dc_sig.private_props.clone(),
             strictness_kind: merge_lib_strictness_kind(
                 tbls,
                 dc_id_loc,
@@ -8151,6 +8162,8 @@ mod class_acc {
         )>,
         pub(super) dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
         pub(super) abstract_props: BTreeSet<FlowSmolStr>,
+        pub(super) private_props:
+            BTreeMap<FlowSmolStr, ObjValueProp<LocNode<'arena>, Parsed<'arena, 'ast>>>,
     }
 
     impl<'arena, 'ast> ClassAcc<'arena, 'ast> {
@@ -8164,11 +8177,23 @@ mod class_acc {
                 computed_static: Vec::new(),
                 dicts: Vec::new(),
                 abstract_props: BTreeSet::new(),
+                private_props: BTreeMap::new(),
             }
         }
 
         pub(super) fn add_abstract_name(&mut self, name: FlowSmolStr) {
             self.abstract_props.insert(name);
+        }
+
+        pub(super) fn add_private_field(
+            &mut self,
+            name: FlowSmolStr,
+            id_loc: LocNode<'arena>,
+            polarity: Polarity,
+            t: Parsed<'arena, 'ast>,
+        ) {
+            let prop = ObjValueProp::ObjValueField(Box::new((id_loc, t, polarity)));
+            self.private_props.insert(name, prop);
         }
 
         pub(super) fn add_field(
@@ -8348,6 +8373,7 @@ mod class_acc {
                 dicts: self.dicts,
                 abstract_,
                 abstract_props: self.abstract_props,
+                private_props: self.private_props,
                 strictness_kind,
             }
         }
@@ -8388,6 +8414,8 @@ mod declare_class_acc {
         pub(super) dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
         pub(super) static_dicts: Vec<ObjAnnotDict<Parsed<'arena, 'ast>>>,
         pub(super) abstract_props: BTreeSet<FlowSmolStr>,
+        pub(super) private_props:
+            BTreeMap<FlowSmolStr, InterfaceProp<LocNode<'arena>, Parsed<'arena, 'ast>>>,
     }
 
     impl<'arena, 'ast> DeclareClassAcc<'arena, 'ast> {
@@ -8405,11 +8433,23 @@ mod declare_class_acc {
                 dicts: Vec::new(),
                 static_dicts: Vec::new(),
                 abstract_props: BTreeSet::new(),
+                private_props: BTreeMap::new(),
             }
         }
 
         pub(super) fn add_abstract_name(&mut self, name: FlowSmolStr) {
             self.abstract_props.insert(name);
+        }
+
+        pub(super) fn add_private_field(
+            &mut self,
+            name: FlowSmolStr,
+            id_loc: LocNode<'arena>,
+            polarity: Polarity,
+            t: Parsed<'arena, 'ast>,
+        ) {
+            let prop = InterfaceProp::InterfaceField(Box::new((Some(id_loc), t, polarity)));
+            self.private_props.insert(name, prop);
         }
 
         pub(super) fn add_field(
@@ -8604,6 +8644,7 @@ mod declare_class_acc {
                 static_dicts: self.static_dicts,
                 abstract_,
                 abstract_props: self.abstract_props,
+                private_props: self.private_props,
                 strictness_kind,
             }
         }
@@ -11000,7 +11041,9 @@ fn declare_class_props<'arena, 'ast>(
         // a `declare abstract class { static abstract foo }` does not falsely
         // require subclasses to provide an INSTANCE foo.
         let is_abstract = p.abstract_ && opts.tslib_syntax && !p.static_;
-        // Skip private properties entirely
+        // Record TypeScript `private` instance fields in `private_props` (kept out of Flow's
+        // public `own_props`, preserved for `flow_tsrs` nominal class identity and `infer` sites
+        // such as `declare class _StyleXVar<out Val> { private _value: Val; }`).
         if matches!(
             &p.ts_accessibility,
             Some(ast::class::ts_accessibility::TSAccessibility {
@@ -11008,6 +11051,24 @@ fn declare_class_props<'arena, 'ast>(
                 ..
             })
         ) {
+            if !p.static_
+                && !p.method
+                && let ast::expression::object::Key::Identifier(id) = &p.key
+            {
+                let id_loc = tbls.push_loc(id.loc.dupe());
+                let mut parsed_t = match &p.value {
+                    O::PropertyValue::Init(Some(t)) => annot(opts, scope, scopes, tbls, xs, t),
+                    O::PropertyValue::Init(None) => {
+                        Parsed::Annot(Box::new(ParsedAnnot::Any(Box::new(id_loc.dupe()))))
+                    }
+                    _ => return,
+                };
+                if p.optional {
+                    parsed_t = Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(parsed_t))));
+                }
+                let polarity_val = polarity(p.variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
+                acc.add_private_field(id.name.dupe(), id_loc, polarity_val, parsed_t);
+            }
             return;
         }
 
@@ -14309,25 +14370,33 @@ fn class_def<'arena: 'ast, 'ast>(
                                 def,
                             );
                             for (property, prop_id_loc, prop_t) in param_props {
-                                if !is_ts_private(&property.ts_accessibility)
-                                    && let Some((prop_name, _)) = resolve_named_class_key(
-                                        &property.key,
-                                        property.variance.as_ref(),
-                                    )
-                                {
+                                if let Some((prop_name, _)) = resolve_named_class_key(
+                                    &property.key,
+                                    property.variance.as_ref(),
+                                ) {
                                     let polarity_val = polarity(
                                         property
                                             .variance
                                             .as_ref()
                                             .map(|v| (v.loc.dupe(), v.clone())),
                                     );
-                                    acc.add_field(
-                                        false,
-                                        prop_name,
-                                        prop_id_loc,
-                                        polarity_val,
-                                        optional_class_field(property.optional, prop_t),
-                                    );
+                                    let field_t = optional_class_field(property.optional, prop_t);
+                                    if is_ts_private(&property.ts_accessibility) {
+                                        acc.add_private_field(
+                                            prop_name,
+                                            prop_id_loc,
+                                            polarity_val,
+                                            field_t,
+                                        );
+                                    } else {
+                                        acc.add_field(
+                                            false,
+                                            prop_name,
+                                            prop_id_loc,
+                                            polarity_val,
+                                            field_t,
+                                        );
+                                    }
                                 }
                             }
                         }
@@ -14499,7 +14568,27 @@ fn class_def<'arena: 'ast, 'ast>(
                 },
             ) => {
                 if is_ts_private(ts_accessibility) {
-                    // TS-private members have no public interface.
+                    // Record TS-private instance fields in `private_props` for `flow_tsrs`
+                    // nominal class branding (never requiring annotations on private fields).
+                    if !*is_static && let ObjKey::Identifier(id) = key {
+                        let id_loc_node = tbls.push_loc(id.loc.dupe());
+                        let parsed = match t {
+                            ast::types::AnnotationOrHint::Available(annot_t) => {
+                                annot(opts, scope, scopes, tbls, &mut xs, &annot_t.annotation)
+                            }
+                            ast::types::AnnotationOrHint::Missing(_) => Parsed::Annot(Box::new(
+                                ParsedAnnot::Any(Box::new(id_loc_node.dupe())),
+                            )),
+                        };
+                        let polarity_val =
+                            polarity(variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
+                        acc.add_private_field(
+                            id.name.dupe(),
+                            id_loc_node,
+                            polarity_val,
+                            optional_class_field(*optional, parsed),
+                        );
+                    }
                     continue;
                 }
                 let jsdoc_annot = tbls.jsdoc_types.class_member(&prop.loc).cloned();

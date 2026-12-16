@@ -5288,6 +5288,7 @@ fn merge_this_class_t<'cx>(
         tparams: _,
         abstract_,
         abstract_props,
+        private_props: _,
         strictness_kind,
     } = def;
     let class_name_owned = class_name;
@@ -6033,6 +6034,7 @@ fn merge_declare_class<'cx>(
         static_dicts: _,
         abstract_,
         abstract_props,
+        private_props: _,
         strictness_kind,
     } = def;
     let this_reason = reason.dupe().replace_desc(None);
