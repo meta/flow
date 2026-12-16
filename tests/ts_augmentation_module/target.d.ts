@@ -40,6 +40,7 @@ export declare namespace fnWithNs {
   export type Old = string;
 }
 export declare function fnWithIface(): void;
+export declare const libNs: typeof LibNs;
 export interface AbstractIface {
   a: number;
 }

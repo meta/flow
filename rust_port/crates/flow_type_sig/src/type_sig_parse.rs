@@ -779,6 +779,9 @@ pub(super) struct Tables<'arena, 'ast> {
     pub(super) additional_errors: Vec<signature_error::BindingValidation<LocNode<'arena>>>,
     pub(super) strictness_kind: TypeStrictnessKind,
     pub(super) current_source: Option<FileKey>,
+    /// The options of the source module whose own signature packs the definitions parsed now.
+    /// Its definitions are forced with them, whichever marking reaches them.
+    pub(super) source_opts: Option<Rc<TypeSigOptions>>,
     /// The position of each library file in the order the libraries are merged in.
     pub(super) lib_merge_order: BTreeMap<FileKey, usize>,
     pub(super) jsdoc_types: flow_parser_utils::jsdoc_type::JsdocTypeMap<Loc>,
@@ -800,6 +803,7 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
             additional_errors: Vec::new(),
             strictness_kind,
             current_source: None,
+            source_opts: None,
             lib_merge_order: BTreeMap::new(),
             jsdoc_types,
         }
@@ -811,6 +815,10 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
 
     pub(super) fn set_current_source(&mut self, source: Option<FileKey>) {
         self.current_source = source;
+    }
+
+    pub(super) fn set_source_opts(&mut self, source_opts: Option<Rc<TypeSigOptions>>) {
+        self.source_opts = source_opts;
     }
 
     pub(super) fn set_lib_merge_order(&mut self, lib_merge_order: BTreeMap<FileKey, usize>) {
@@ -842,11 +850,15 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
     {
         let strictness_kind = self.strictness_kind;
         let current_source = self.current_source.dupe();
+        let source_opts = self.source_opts.dupe();
         Lazy::new(Box::new(move |opts, scopes, tbls| {
             let previous = tbls.strictness_kind;
             let previous_source = tbls.current_source.dupe();
+            let previous_source_opts = tbls.source_opts.dupe();
             let aug_opts;
-            let effective_opts = if opts.ts_augmentation_support.global_enabled()
+            let effective_opts = if let Some(source_opts) = &source_opts {
+                source_opts.as_ref()
+            } else if opts.ts_augmentation_support.global_enabled()
                 && strictness_kind.is_typescript_loose()
                 && let Some(ref src) = current_source
             {
@@ -862,9 +874,11 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
             };
             tbls.strictness_kind = strictness_kind;
             tbls.current_source = current_source;
+            tbls.source_opts = source_opts.dupe();
             let value = value(effective_opts, scopes, tbls);
             tbls.strictness_kind = previous;
             tbls.current_source = previous_source;
+            tbls.source_opts = previous_source_opts;
             value
         }))
     }

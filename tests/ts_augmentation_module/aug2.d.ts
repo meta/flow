@@ -7,6 +7,10 @@
 
 export {};
 
+// The blocks below see this, not the builtin `Partial`.
+type Partial<T> = {wrapped: T};
+type Shadowed = Partial<number>;
+
 declare module './target' {
   interface BrandNew {
     second: string;
@@ -15,6 +19,7 @@ declare module './target' {
   interface MutualB {
     a: MutualA;
     bVal: boolean;
+    shadowed: Shadowed;
   }
 
   interface NewClass {

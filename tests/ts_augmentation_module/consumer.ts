@@ -72,6 +72,7 @@ declare const linked: LinkedNode;
 const linkedVal: number = linked.next.val;
 declare const mutA: MutualA;
 const mutStr: string = mutA.b.a.aVal;
+const shadowedWrapped: number = mutA.b.shadowed.wrapped;
 
 const cls = new TargetClass();
 const clsX: number = cls.x;
@@ -119,6 +120,7 @@ const pkgName: string = getThing().widget.name;
 const selfB: string = getSelf().b;
 declare const mungedThing: MungedThing;
 const mungedName: string = mungedThing.widget.name;
+const libCtorId: number = new LibNs.Ctor().libId;
 
 // Negative checks — these MUST error:
 const bad1: string = widget.payload.id; // error: number ~> string

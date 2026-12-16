@@ -50,14 +50,12 @@ type BuiltinModules<'arena, 'ast> = BTreeMap<
     ),
 >;
 
-/// The source modules that blocks augment, with the options that their own signatures, and so
-/// the builtins, pack them with.
+/// The source modules that blocks augment.
 type AugmentedModules<'arena, 'ast> = BTreeMap<
     FileKey,
     (
         parse::LocNode<'arena>,
         Rc<RefCell<parse::Exports<'arena, 'ast>>>,
-        TypeSigOptions,
     ),
 >;
 
@@ -266,6 +264,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
             Some(own) if module_enabled => own.opts,
             _ => aug_opts,
         };
+        let source_opts = module_enabled.then(|| Rc::new(module_opts.clone()));
         let augmented = module_enabled && *augmented;
         let is_reexport_target = module_enabled
             && ast
@@ -324,26 +323,25 @@ fn parse_libs<'arena: 'ast, 'ast>(
             {
                 parse::scope::bind_umd_global(&mut scopes, &mut tbls, module_scope, &inner.id);
                 has_umd_global = true;
-            } else if module_enabled
+            } else if let Some(source_opts) = &source_opts
                 && let StatementInner::DeclareModule { inner, .. } = &**stmt
                 && let declare_module::Id::Literal((_, lit)) = &inner.id
                 && let Some(target) = module_augmentations.get(&lit.value)
             {
                 augmentation_blocks.push((
-                    module_opts.clone(),
+                    source_opts.dupe(),
                     *strictness_kind,
                     ast.loc.source.dupe(),
                     module_scope,
                     inner,
                     target,
                 ));
+            } else if own_signature.is_some() {
+                tbls.set_source_opts(source_opts.dupe());
+                parse::statement(module_opts, module_scope, &mut scopes, &mut tbls, stmt);
+                tbls.set_source_opts(None);
             } else {
-                let opts = if track_module_exports {
-                    module_opts
-                } else {
-                    aug_opts
-                };
-                parse::statement(opts, module_scope, &mut scopes, &mut tbls, stmt);
+                parse::statement(aug_opts, module_scope, &mut scopes, &mut tbls, stmt);
             }
         }
         if track_module_exports && let Some(file) = ast.loc.source.dupe() {
@@ -356,7 +354,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
             if augmented {
                 active_augmented.insert(file.dupe());
             }
-            parsed_modules.insert(file, (file_loc, exports, module_opts.clone()));
+            parsed_modules.insert(file, (file_loc, exports));
         } else if has_umd_global {
             parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
         }
@@ -368,7 +366,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
         let reexport_targets = reexport_edges
             .iter()
             .filter_map(|((from_file, spec), to_file)| {
-                let (_, exports, _) = parsed_modules.get(to_file)?;
+                let (_, exports) = parsed_modules.get(to_file)?;
                 Some((
                     (from_file.dupe(), spec.dupe()),
                     (to_file.dupe(), exports.dupe()),
@@ -383,7 +381,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
                 Some(file.dupe()),
                 parsed_modules
                     .get(file)
-                    .map(|(loc, exports, _)| (loc.dupe(), exports.dupe())),
+                    .map(|(loc, exports)| (loc.dupe(), exports.dupe())),
             ),
             ModuleAugmentationTarget::Library(name) => (
                 None,
@@ -395,6 +393,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
         };
         tbls.set_strictness_kind(strictness_kind);
         tbls.set_current_source(source);
+        tbls.set_source_opts(Some(aug_opts.dupe()));
         parse::module_augmentation(
             &aug_opts,
             module_scope,
@@ -407,6 +406,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
             &mut active_augmented,
         );
         tbls.set_current_source(None);
+        tbls.set_source_opts(None);
     }
     parsed_modules.retain(|file, _| active_augmented.contains(file));
     let augmented_modules = parsed_modules;
@@ -475,9 +475,8 @@ fn pack_builtins<'arena: 'ast, 'ast>(
 ) -> (Vec<Errno<Index<Loc>>>, Table<Loc>, Builtins<Loc>) {
     // mark - forces lazys, which may append to tbls.additional_errors
     let mut marker = mark::Marker::new(&[]);
-    // The augmented modules come first, so that their own options force their declarations.
-    for (loc, exports, module_opts) in augmented_modules.values() {
-        mark::mark_builtin_module(module_opts, &mut scopes, &mut tbls, loc, &exports.borrow());
+    for (loc, exports) in augmented_modules.values() {
+        mark::mark_builtin_module(opts, &mut scopes, &mut tbls, loc, &exports.borrow());
     }
     for b in global_values.values() {
         mark::mark_binding(opts, &mut scopes, &mut tbls, &mut marker, b);
@@ -502,6 +501,7 @@ fn pack_builtins<'arena: 'ast, 'ast>(
         additional_errors,
         strictness_kind: _,
         current_source: _,
+        source_opts: _,
         lib_merge_order: _,
         jsdoc_types: _,
     } = tbls;
@@ -553,7 +553,7 @@ fn pack_builtins<'arena: 'ast, 'ast>(
     };
     let augmented_modules = augmented_modules
         .into_iter()
-        .map(|(file, (loc, exports, _))| {
+        .map(|(file, (loc, exports))| {
             let (loc, module_kind) = pack::pack_builtin_module(
                 &mut cx,
                 &FlowSmolStr::new(file.as_str()),
@@ -747,6 +747,7 @@ fn pack<'arena, 'ast>(
         additional_errors,
         strictness_kind: _,
         current_source: _,
+        source_opts: _,
         lib_merge_order: _,
         jsdoc_types: _,
     } = tbls;
@@ -954,6 +955,7 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
         additional_errors,
         strictness_kind: _,
         current_source: _,
+        source_opts: _,
         lib_merge_order: _,
         jsdoc_types: _,
     } = tbls;
