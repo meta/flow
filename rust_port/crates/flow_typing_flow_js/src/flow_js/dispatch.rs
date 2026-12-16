@@ -7982,13 +7982,18 @@ fn __flow_impl<'cx>(
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
-        (AnnotT(r, t, use_desc), ConcretizeT(..)) => {
+        (AnnotT(r, t, use_desc), ConcretizeT(data)) => {
             // TODO: directly derive loc and desc from the reason of tvar
             let loc = r.loc().dupe();
             let desc = if *use_desc { Some(r.desc(true)) } else { None };
             let annot_loc = r.annot_loc().map(|l| l.dupe());
             let repos_t =
                 helpers::reposition_for_flow(cx, env, Some(trace), loc, desc, annot_loc, t.dupe())?;
+            let repos_t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
+                repos_t
+            } else {
+                helpers::eval_top_level_eval_t(cx, env, trace, Some(&data.seen), repos_t)?
+            };
             return Ok(Some(TailCall::RecFlow(
                 repos_t,
                 u.dupe(),
@@ -8003,7 +8008,7 @@ fn __flow_impl<'cx>(
         // site to downstream uses.
         (AnnotT(r, t, use_desc), _) => {
             let t = helpers::reposition_reason(cx, env, Some(trace), r, *use_desc, t)?;
-            let t = helpers::eval_top_level_eval_t(cx, env, trace, t)?;
+            let t = helpers::eval_top_level_eval_t(cx, env, trace, None, t)?;
             return Ok(Some(TailCall::RecFlow(
                 t,
                 u.dupe(),

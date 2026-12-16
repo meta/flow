@@ -89,6 +89,7 @@ use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::WritePropData;
+use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
 use flow_typing_type::type_::symbol_t;
 
 use super::any_helpers::any_short_circuits;
@@ -2170,22 +2171,25 @@ pub(super) fn apply_method_action<'cx>(
 
 /// Evaluates top-level `EvalT`s (including through non-implicit resolved
 /// `OpenT`s) and unwraps non-implicit resolved `OpenT`s produced by those
-/// evaluations. Used by `GetPropHelper::return_`, `perform_elem_action`, and
-/// `(AnnotT, _)` so property/element reads and annotated aliases do not rely
-/// on `reposition_inner` to force destructors. When no `EvalT` is reached,
-/// returns `t` unchanged so callers preserve `OpenT` wrappers such as cyclic
-/// tvars or `OpenT(EmptyT)`.
+/// evaluations. Used by `GetPropHelper::return_`, `perform_elem_action`,
+/// `(AnnotT, ConcretizeT)`, and `(AnnotT, _)` so property/element reads and
+/// annotated aliases do not rely on `reposition_inner` to force destructors.
+/// When `concretize_seen` is given, stops at any tvar already in it and
+/// records unwrapped tvars into it once an `EvalT` is evaluated. When no
+/// `EvalT` is reached, returns `t` unchanged so callers preserve `OpenT`
+/// wrappers such as cyclic tvars or `OpenT(EmptyT)`.
 #[inline]
 pub(super) fn eval_top_level_eval_t<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    concretize_seen: Option<&ConcretizeSeen>,
     t: Type,
 ) -> Result<Type, FlowJsException> {
     match t.deref() {
-        TypeInner::EvalT { .. } => eval_top_level_eval_t_slow(cx, env, trace, t),
+        TypeInner::EvalT { .. } => eval_top_level_eval_t_slow(cx, env, trace, concretize_seen, t),
         TypeInner::OpenT(tvar) if tvar.implicit_type_param().is_none() => {
-            eval_top_level_eval_t_slow(cx, env, trace, t)
+            eval_top_level_eval_t_slow(cx, env, trace, concretize_seen, t)
         }
         _ => Ok(t),
     }
@@ -2196,6 +2200,7 @@ fn eval_top_level_eval_t_slow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
+    concretize_seen: Option<&ConcretizeSeen>,
     t: Type,
 ) -> Result<Type, FlowJsException> {
     let orig = t.dupe();
@@ -2229,6 +2234,9 @@ fn eval_top_level_eval_t_slow<'cx>(
             }
             TypeInner::OpenT(tvar) if tvar.implicit_type_param().is_none() => {
                 let id = tvar.id() as i32;
+                if concretize_seen.is_some_and(|s| s.contains(&id)) {
+                    break;
+                }
                 if let Some(set) = &mut overflow_seen {
                     if !set.insert(id) {
                         break;
@@ -2248,7 +2256,22 @@ fn eval_top_level_eval_t_slow<'cx>(
             _ => break,
         }
     }
-    Ok(if evaluated { t } else { orig })
+    if evaluated {
+        if let Some(seen) = concretize_seen {
+            if let Some(set) = overflow_seen {
+                for id in set {
+                    seen.insert(id);
+                }
+            } else {
+                for &id in &inline_seen[..inline_len] {
+                    seen.insert(id);
+                }
+            }
+        }
+        Ok(t)
+    } else {
+        Ok(orig)
+    }
 }
 
 pub(super) fn perform_elem_action<'cx>(
@@ -2266,7 +2289,7 @@ pub(super) fn perform_elem_action<'cx>(
         (ElemAction::ReadElem(deref!(ReadElemData { tout, .. })), _) => {
             let loc = reason_op.loc().dupe();
             let value = reposition(cx, env, Some(trace), loc, None, None, value.dupe())?;
-            let value = eval_top_level_eval_t(cx, env, trace, value)?;
+            let value = eval_top_level_eval_t(cx, env, trace, None, value)?;
             tout.add(value);
         }
         (

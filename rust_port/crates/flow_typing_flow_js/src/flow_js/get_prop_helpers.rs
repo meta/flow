@@ -50,7 +50,7 @@ impl flow_js_utils::GetPropHelper for FlowJs {
         trace: DepthTrace,
         t: Type,
     ) -> Result<Self::R, FlowJsException> {
-        let t = helpers::eval_top_level_eval_t(cx, env, trace, t)?;
+        let t = helpers::eval_top_level_eval_t(cx, env, trace, None, t)?;
         Ok(Box::new(move |_cx, tout| {
             tout.add(t);
             Ok(())
