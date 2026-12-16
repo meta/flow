@@ -37,7 +37,6 @@ use flow_common::subst_name;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
-use flow_lazy::ContextFamily;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
 use flow_typing_context::Narrowing;
@@ -254,7 +253,7 @@ impl FlowJs {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         t: &Type,
-        use_t: &UseT<Cx>,
+        use_t: &UseT,
     ) -> Result<(), FlowJsException> {
         helpers::flow(cx, env, (t, use_t))
     }
@@ -264,7 +263,7 @@ impl FlowJs {
         env: &FlowJsEnv,
         trace: Option<DepthTrace>,
         t: &Type,
-        use_t: &UseT<Cx>,
+        use_t: &UseT,
     ) -> Result<(), FlowJsException> {
         helpers::flow_opt(cx, env, trace, (t, use_t))
     }
@@ -321,7 +320,7 @@ impl FlowJs {
         env: &FlowJsEnv,
         trace: DepthTrace,
         t: &Type,
-        use_t: &UseT<Cx>,
+        use_t: &UseT,
     ) -> Result<(), FlowJsException> {
         helpers::rec_flow(cx, env, trace, (t, use_t))
     }
@@ -332,7 +331,7 @@ impl FlowJs {
         trace: DepthTrace,
         reason: &Reason,
         t: &Type,
-        use_t: &UseT<Cx>,
+        use_t: &UseT,
     ) -> Result<(), FlowJsException> {
         helpers::flow_repositioned_lower(cx, env, trace, reason, t, use_t)
     }
@@ -380,7 +379,7 @@ impl FlowJs {
         env: &FlowJsEnv,
         trace: DepthTrace,
         t: &Type,
-        cont: &Cont<Cx>,
+        cont: &Cont,
     ) -> Result<(), FlowJsException> {
         helpers::continue_(cx, env, trace, t, cont)
     }
@@ -542,7 +541,7 @@ impl FlowJs {
         trace: DepthTrace,
         renders_reason: &Reason,
         t: &Type,
-        u: &UseT<Cx>,
+        u: &UseT,
     ) -> Result<(), FlowJsException> {
         helpers::exit_renders(cx, env, trace, renders_reason, t, u)
     }
@@ -928,7 +927,7 @@ impl FlowJs {
         reason_op: &Reason,
         use_op: &UseOp,
         t: &Type,
-        keys: &UseT<Cx>,
+        keys: &UseT,
         include_symbols: bool,
     ) -> Result<(), FlowJsException> {
         dispatch::get_keys(cx, env, trace, reason_op, use_op, t, keys, include_symbols)
@@ -1025,8 +1024,18 @@ impl FlowJs {
         dispatch::method(cx, env, trace, obj, data)
     }
 
-    /// Flows `l` into the use of `upper`, calls it, accesses its element or one of its private
-    /// members, reads its property in a conditional test, or writes its property.
+    pub fn get_prop_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        obj: &Type,
+        data: &GetPropTData<Cx>,
+    ) -> Result<(), FlowJsException> {
+        dispatch::get_prop(cx, env, trace, obj, data)
+    }
+
+    /// Calls `l`, accesses its element or one of its private members, reads its property, in a
+    /// conditional test or not, writes its property, or calls its method.
     pub(crate) fn flow_chain_upper_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -1034,7 +1043,6 @@ impl FlowJs {
         upper: &ChainUpper<Cx>,
     ) -> Result<(), FlowJsException> {
         match upper {
-            ChainUpper::Use(u) => Self::flow_with_env(cx, env, l, u),
             ChainUpper::Call(call) => dispatch::call(cx, env, None, call, l),
             ChainUpper::Elem {
                 use_op,
@@ -1051,6 +1059,7 @@ impl FlowJs {
             ChainUpper::TestProp(data) => dispatch::test_prop(cx, env, None, l, data),
             ChainUpper::SetProp(data) => dispatch::set_prop(cx, env, None, l, data),
             ChainUpper::Method(data) => dispatch::method(cx, env, None, l, data),
+            ChainUpper::GetProp(data) => dispatch::get_prop(cx, env, None, l, data),
         }
     }
 
@@ -1197,7 +1206,7 @@ impl FlowJs {
         targs: Option<Rc<[Type]>>,
         t: &Type,
         kind: ThisTypeAppKind,
-        cont: &Cont<Cx>,
+        cont: &Cont,
     ) -> Result<(), FlowJsException> {
         instantiation_helpers::instantiate_this_class(
             cx,
@@ -1403,7 +1412,7 @@ impl FlowJs {
         t: &Type,
         use_op: VirtualUseOp<ALoc>,
         reason_op: &Reason,
-        cont: &Cont<Cx>,
+        cont: &Cont,
     ) -> Result<(), FlowJsException> {
         react_kit::get_config(cx, env, trace, t, use_op, reason_op, cont)
     }
@@ -2137,7 +2146,7 @@ impl FlowJs {
 pub fn flow_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &UseT<Cx>),
+    (l, u): (&Type, &UseT),
 ) -> Result<(), FlowJsException> {
     FlowJs::flow_with_env(cx, env, l, u)
 }
@@ -2345,7 +2354,7 @@ pub fn add_output_with_env<'cx>(
     flow_js_utils::add_output_with_env(cx, env, msg)
 }
 
-pub fn flow<'cx>(cx: &mut Context<'cx>, pair: (&Type, &UseT<Cx>)) -> Result<(), FlowJsException> {
+pub fn flow<'cx>(cx: &mut Context<'cx>, pair: (&Type, &UseT)) -> Result<(), FlowJsException> {
     flow_with_env(cx, &FlowJsEnv::entry(), pair)
 }
 
@@ -2389,7 +2398,7 @@ pub fn mk_type_destructor<'cx>(
 
 pub fn flow_non_speculating<'cx>(
     cx: &mut Context<'cx>,
-    (l, u): (&Type, &UseT<Cx>),
+    (l, u): (&Type, &UseT),
 ) -> Result<(), JobError> {
     match flow_with_env(cx, &FlowJsEnv::entry(), (l, u)) {
         Ok(()) => Ok(()),
@@ -2421,6 +2430,20 @@ pub fn method_non_speculating<'cx>(
     (obj, data): (&Type, &MethodTData<Cx>),
 ) -> Result<(), JobError> {
     match FlowJs::method_with_env(cx, &FlowJsEnv::entry(), None, obj, data) {
+        Ok(()) => Ok(()),
+        Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
+        Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
+        Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
+        Err(err) => panic!("Non speculating: {:?}", err),
+    }
+}
+
+/// As `flow_non_speculating`, for a read of the property of `data` from `obj`.
+pub fn get_prop_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    (obj, data): (&Type, &GetPropTData<Cx>),
+) -> Result<(), JobError> {
+    match FlowJs::get_prop_with_env(cx, &FlowJsEnv::entry(), None, obj, data) {
         Ok(()) => Ok(()),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
         Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),

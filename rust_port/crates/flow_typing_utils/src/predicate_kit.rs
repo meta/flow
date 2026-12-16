@@ -22,7 +22,6 @@ use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
-use flow_typing_context::Cx;
 use flow_typing_errors::error_message::EPropNotReadableData;
 use flow_typing_errors::error_message::ETupleElementNotReadableData;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -4069,7 +4068,7 @@ pub(super) fn run_predicate_for_filtering_with_env<'cx>(
     env: &FlowJsEnv,
     t: &Type,
     p: &Predicate,
-    tout: &UseT<Cx>,
+    tout: &UseT,
 ) -> Result<(), JobError> {
     let collector = collect_predicate_for_filtering_with_env(cx, env, t, p)?;
     for t in collector.collect_to_vec().iter() {

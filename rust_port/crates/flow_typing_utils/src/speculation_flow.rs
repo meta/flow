@@ -9,7 +9,6 @@
 use dupe::Dupe;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
-use flow_typing_context::Cx;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::tvar_resolver;
@@ -52,7 +51,7 @@ pub fn flow_t_unsafe<'cx>(
     env: &FlowJsEnv,
     (l, u): (Type, Type),
 ) -> Result<(), FlowJsException> {
-    let use_t: UseT<Cx> = UseT::new(UseTInner::UseT(unknown_use(), u));
+    let use_t: UseT = UseT::new(UseTInner::UseT(unknown_use(), u));
     flow_typing_flow_js::speculation_kit::try_singleton_throw_on_failure(
         cx,
         env,
@@ -65,7 +64,7 @@ pub fn flow_t_unsafe<'cx>(
 pub fn is_flow_successful<'cx>(
     cx: &mut Context<'cx>,
     t: Type,
-    u: UseT<Cx>,
+    u: UseT,
 ) -> Result<bool, FlowJsException> {
     is_flow_successful_with_env(cx, &FlowJsEnv::entry(), t, u)
 }
@@ -74,7 +73,7 @@ fn is_flow_successful_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     t: Type,
-    u: UseT<Cx>,
+    u: UseT,
 ) -> Result<bool, FlowJsException> {
     match flow_typing_flow_js::speculation_kit::try_singleton_throw_on_failure(
         cx,
@@ -103,7 +102,7 @@ fn is_subtyping_successful_with_env<'cx>(
     l: Type,
     u: Type,
 ) -> Result<bool, FlowJsException> {
-    let use_t: UseT<Cx> = UseT::new(UseTInner::UseT(unknown_use(), u));
+    let use_t: UseT = UseT::new(UseTInner::UseT(unknown_use(), u));
     is_flow_successful_with_env(cx, env, l, use_t)
 }
 
@@ -111,7 +110,7 @@ pub fn resolved_lower_flow_unsafe<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     r: &Reason,
-    (l, u): (&Type, &UseT<Cx>),
+    (l, u): (&Type, &UseT),
 ) -> Result<(), FlowJsException> {
     let concrete_types =
         FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, l)?;

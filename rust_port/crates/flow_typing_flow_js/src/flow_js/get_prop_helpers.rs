@@ -140,27 +140,25 @@ impl flow_js_utils::GetPropHelper for FlowJs {
         let (use_op, access_reason, id, (prop_reason, name)) = args;
         let env = env.dupe();
         Ok(Box::new(move |cx, tout| {
-            rec_flow(
+            dispatch::get_prop(
                 cx,
                 &env,
-                trace,
-                (
-                    &t,
-                    &UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                        use_op,
-                        reason: access_reason,
-                        id,
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: Box::new(flow_typing_type::type_util::mk_named_prop(
-                            prop_reason,
-                            false,
-                            name,
-                        )),
-                        tout,
-                        hint: hint_unavailable(),
-                    }))),
-                ),
+                Some(trace),
+                &t,
+                &GetPropTData {
+                    use_op,
+                    reason: access_reason,
+                    id,
+                    from_annot: false,
+                    skip_optional: false,
+                    propref: Box::new(flow_typing_type::type_util::mk_named_prop(
+                        prop_reason,
+                        false,
+                        name,
+                    )),
+                    tout,
+                    hint: hint_unavailable(),
+                },
             )
         }))
     }
@@ -886,23 +884,21 @@ pub(super) fn elem_action_on_obj<'cx>(
                 tout,
                 ..
             }),
-        ) => rec_flow(
+        ) => dispatch::get_prop(
             cx,
             env,
-            trace,
-            (
-                obj,
-                &UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                    use_op: use_op.dupe(),
-                    reason: reason_op.dupe(),
-                    from_annot: *from_annot,
-                    skip_optional: *skip_optional,
-                    id: id.dupe(),
-                    propref: Box::new(propref),
-                    tout: tout.dupe(),
-                    hint: hint_unavailable(),
-                }))),
-            ),
+            Some(trace),
+            obj,
+            &GetPropTData {
+                use_op: use_op.dupe(),
+                reason: reason_op.dupe(),
+                from_annot: *from_annot,
+                skip_optional: *skip_optional,
+                id: id.dupe(),
+                propref: Box::new(propref),
+                tout: tout.dupe(),
+                hint: hint_unavailable(),
+            },
         ),
         ElemAction::WriteElem(
             deref!(WriteElemData {

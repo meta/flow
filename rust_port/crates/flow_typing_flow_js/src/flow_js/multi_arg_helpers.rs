@@ -172,7 +172,7 @@ fn multiflow_args<'cx>(
         mut arglist: VecDeque<(Type, Option<GenericId>)>,
         mut parlist: VecDeque<FunParam>,
     ) -> (
-        Vec<(Type, UseT<Cx>)>,
+        Vec<(Type, UseT)>,
         VecDeque<(Type, Option<GenericId>)>,
         VecDeque<FunParam>,
     ) {

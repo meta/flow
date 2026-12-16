@@ -487,7 +487,7 @@ pub struct ComponentT {
     )>,
     maybe_unused_promises: FlowVector<(ALoc, Type, bool)>,
 
-    constraint_cache: type_::FlowSet<Cx>,
+    constraint_cache: type_::FlowSet,
     subst_cache: type_::SubstCacheMap<Type>,
     eval_id_cache: EvalIdCacheMap,
     id_cache: IdCacheMap,
@@ -506,7 +506,7 @@ pub struct ComponentT {
     running_bound_flows: HashMap<type_::eval::Id, usize>,
     // The key sets, and unions with key sets, whose keys are flowing into uses, each with those
     // uses.
-    key_set_flows: HashMap<Type, Vec<type_::UseT<Cx>>>,
+    key_set_flows: HashMap<Type, Vec<type_::UseT>>,
     spread_cache: SpreadCache,
     const_fold_cache: ConstFoldMap,
 
@@ -518,7 +518,7 @@ pub struct ComponentT {
     /// The this-specializations under way: a class, the `this` it is specialized with, and what
     /// goes on with the instance. Ordered, as the constraint cache is, so that a lookup compares
     /// keys only until they differ.
-    active_this_specializations: BTreeSet<(Type, Type, type_::Cont<Cx>)>,
+    active_this_specializations: BTreeSet<(Type, Type, type_::Cont)>,
     /// Root ids of tvars whose every reachable tvar is resolved or already forced, so forcing
     /// them again is a no-op.
     fully_forced_tvars: IntHashSet<i32>,
@@ -527,7 +527,7 @@ pub struct ComponentT {
         flow_common::polarity::Polarity,
         Type,
     )>,
-    post_inference_validation_flows: VecDeque<(Type, type_::UseT<Cx>)>,
+    post_inference_validation_flows: VecDeque<(Type, type_::UseT)>,
     /// Arbitrary deferred validation thunks. Run after main inference (when
     /// Flow_js is fully available), so a thunk can concretize types and emit
     /// context-specific errors that don't fit a simple subtyping flow. The
@@ -734,15 +734,17 @@ pub type PostInferenceValidationCallback =
 #[derive(Debug, Clone, Copy, Dupe)]
 pub enum Cx {}
 
-/// What narrows the bound of a bounded type, for the narrowing cache: a use or a construction,
-/// with its output replaced by a placeholder, a filter of nullish values at a reason, making it
-/// deep read-only or hook-like at a reason, the keys an index signature key adds to a key set at a
-/// reason, the rest of an object at a reason, or the conversion to a string at a reason. Also what
-/// the upper bound of a stuck evaluation flows into (`flow_upper_bound_unless_cycle`).
+/// What narrows the bound of a bounded type, for the narrowing cache: a use, a construction or a
+/// property read, with its output replaced by a placeholder, a filter of nullish values at a
+/// reason, making it deep read-only or hook-like at a reason, the keys an index signature key adds
+/// to a key set at a reason, the rest of an object at a reason, or the conversion to a string at a
+/// reason. Also what the upper bound of a stuck evaluation flows into
+/// (`flow_upper_bound_unless_cycle`).
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Narrowing {
-    Use(type_::UseT<Cx>),
+    Use(type_::UseT),
     Construct(Rc<type_::Construct<Cx>>),
+    GetProp(Rc<type_::GetPropTData<Cx>>),
     NullishFilter(Reason, type_::NullishFilter),
     DeepReadOnly(Reason, type_::ReactDro),
     Hooklike(Reason),
@@ -1701,8 +1703,8 @@ impl<'a> Context<'a> {
         speculating: bool,
         open_scope: bool,
         l: type_::Type,
-        u: type_::UseT<Cx>,
-        full_u: &type_::UseT<Cx>,
+        u: type_::UseT,
+        full_u: &type_::UseT,
     ) -> (type_::FlowCacheInsert, u64) {
         let ccx = self.ccx_mut();
         let res = ccx.constraint_cache.add_with_scope(
@@ -1728,7 +1730,7 @@ impl<'a> Context<'a> {
         scope_gen: u64,
         error_version: u64,
         is_err: bool,
-        full_u: &type_::UseT<Cx>,
+        full_u: &type_::UseT,
     ) {
         let ccx = self.ccx_mut();
         if is_err || ccx.errors.version() != error_version {
@@ -2169,7 +2171,7 @@ impl<'a> Context<'a> {
     }
 
     /// The flows queued for the post-inference validation, which runs them once.
-    pub fn take_post_inference_validation_flows(&mut self) -> VecDeque<(Type, type_::UseT<Cx>)> {
+    pub fn take_post_inference_validation_flows(&mut self) -> VecDeque<(Type, type_::UseT)> {
         std::mem::take(&mut self.ccx_mut().post_inference_validation_flows)
     }
 
@@ -2813,7 +2815,7 @@ impl<'a> Context<'a> {
             .push((tparams, polarity, t));
     }
 
-    pub fn add_post_inference_validation_flow(&mut self, t: Type, use_t: type_::UseT<Cx>) {
+    pub fn add_post_inference_validation_flow(&mut self, t: Type, use_t: type_::UseT) {
         self.ccx_mut()
             .post_inference_validation_flows
             .push_front((t, use_t));
@@ -3745,11 +3747,11 @@ impl<'a> Context<'a> {
 
     /// Records that `c` is being this-specialized with `this` for the continuation `k`. Returns
     /// whether it was not already under way.
-    pub fn enter_this_specialization(&mut self, key: (Type, Type, type_::Cont<Cx>)) -> bool {
+    pub fn enter_this_specialization(&mut self, key: (Type, Type, type_::Cont)) -> bool {
         self.ccx_mut().active_this_specializations.insert(key)
     }
 
-    pub fn leave_this_specialization(&mut self, key: &(Type, Type, type_::Cont<Cx>)) {
+    pub fn leave_this_specialization(&mut self, key: &(Type, Type, type_::Cont)) {
         self.ccx_mut().active_this_specializations.remove(key);
     }
 
@@ -3805,11 +3807,11 @@ impl<'a> Context<'a> {
         find_resolved_inner(self, &mut seen, t_in)
     }
 
-    pub fn constraint_cache(&self) -> &type_::FlowSet<Cx> {
+    pub fn constraint_cache(&self) -> &type_::FlowSet {
         &self.ccx().constraint_cache
     }
 
-    pub fn constraint_cache_mut(&mut self) -> &mut type_::FlowSet<Cx> {
+    pub fn constraint_cache_mut(&mut self) -> &mut type_::FlowSet {
         &mut self.ccx_mut().constraint_cache
     }
 
@@ -3877,7 +3879,7 @@ impl<'a> Context<'a> {
         &mut self.ccx_mut().running_bound_flows
     }
 
-    pub fn key_set_flows_mut(&mut self) -> &mut HashMap<Type, Vec<type_::UseT<Cx>>> {
+    pub fn key_set_flows_mut(&mut self) -> &mut HashMap<Type, Vec<type_::UseT>> {
         &mut self.ccx_mut().key_set_flows
     }
 

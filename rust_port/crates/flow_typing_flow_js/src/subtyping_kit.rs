@@ -19,7 +19,6 @@ use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
-use flow_typing_context::Cx;
 use flow_typing_context::Narrowing;
 use flow_typing_errors::error_message::EClassToObjectData;
 use flow_typing_errors::error_message::EConstructSignatureMissingInSubtypingData;
@@ -318,7 +317,7 @@ fn flow_all_in_union<'cx>(
     env: &FlowJsEnv,
     trace: &DepthTrace,
     rep: &union_rep::UnionRep,
-    u: &UseT<Cx>,
+    u: &UseT,
 ) -> Result<(), FlowJsException> {
     for (t, loc) in rep.members_with_branch_locs() {
         match (loc, u.deref()) {

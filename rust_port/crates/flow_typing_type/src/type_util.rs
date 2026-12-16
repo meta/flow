@@ -24,7 +24,6 @@ use flow_common::reason::Reason;
 use flow_common::reason::ReasonDesc;
 use flow_common::reason::VirtualReason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
-use flow_lazy::ContextFamily;
 
 use crate::type_::ArrLiteral;
 use crate::type_::ArrayElementCompatibilityData;
@@ -50,7 +49,6 @@ use crate::type_::FunMissingArgData;
 use crate::type_::FunParamData;
 use crate::type_::FunReturnData;
 use crate::type_::GenericTData;
-use crate::type_::GetPropTData;
 use crate::type_::ImplicitTypeParamLoc;
 use crate::type_::IndexedTypeAccessData;
 use crate::type_::IndexerKeyCompatibilityData;
@@ -388,27 +386,15 @@ pub fn mod_reason_of_defer_use_t(
     ))
 }
 
-pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
-    nope: &dyn Fn(&UseT<CX>) -> T,
-    util: &dyn Fn(&UseT<CX>, &UseOp, &dyn Fn(UseOp) -> UseT<CX>) -> T,
-    u: &UseT<CX>,
+pub fn util_use_op_of_use_t<T>(
+    nope: &dyn Fn(&UseT) -> T,
+    util: &dyn Fn(&UseT, &UseOp, &dyn Fn(UseOp) -> UseT) -> T,
+    u: &UseT,
 ) -> T {
-    let call_util = |op: &UseOp, make: &dyn Fn(UseOp) -> UseT<CX>| util(u, op, make);
+    let call_util = |op: &UseOp, make: &dyn Fn(UseOp) -> UseT| util(u, op, make);
 
     match u.deref() {
         UseTInner::UseT(op, t) => call_util(op, &|op| UseT::new(UseTInner::UseT(op, t.dupe()))),
-        UseTInner::GetPropT(data) => call_util(&data.use_op, &|use_op| {
-            UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                use_op,
-                reason: data.reason.dupe(),
-                id: data.id,
-                from_annot: data.from_annot,
-                skip_optional: data.skip_optional,
-                propref: data.propref.clone(),
-                tout: data.tout.clone(),
-                hint: data.hint.clone(),
-            })))
-        }),
         UseTInner::ConcretizeT(data)
             if let ConcretizationKind::ConcretizeForSpecialize(use_op) = &data.kind =>
         {
@@ -627,6 +613,21 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForGetProp { use_op, propref } = &data.kind =>
+        {
+            call_util(use_op, &|use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: data.reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForGetProp {
+                        use_op,
+                        propref: propref.clone(),
+                    },
+                    seen: data.seen.clone(),
+                    collector: data.collector.dupe(),
+                })))
+            })
+        }
         UseTInner::ConcretizeT(..) => nope(u),
     }
 }
@@ -640,11 +641,11 @@ pub fn is_in_common_interface_conformance_check(use_op: &UseOp) -> bool {
     )
 }
 
-pub fn use_op_of_use_t<CX: ContextFamily>(u: &UseT<CX>) -> Option<UseOp> {
+pub fn use_op_of_use_t(u: &UseT) -> Option<UseOp> {
     util_use_op_of_use_t(&|_| None, &|_, op, _| Some(op.dupe()), u)
 }
 
-pub fn mod_use_op_of_use_t<F, CX: ContextFamily>(f: F, u: &UseT<CX>) -> UseT<CX>
+pub fn mod_use_op_of_use_t<F>(f: F, u: &UseT) -> UseT
 where
     F: Fn(&UseOp) -> UseOp,
 {
@@ -1967,11 +1968,7 @@ where
     }
 }
 
-pub fn ground_subtype_use_t<F, CX: ContextFamily>(
-    on_singleton_eq: &mut F,
-    l: &Type,
-    u: &UseT<CX>,
-) -> bool
+pub fn ground_subtype_use_t<F>(on_singleton_eq: &mut F, l: &Type, u: &UseT) -> bool
 where
     F: FnMut(&Type),
 {
@@ -2068,7 +2065,7 @@ pub fn slot_value_t(t: &Type, optional: bool) -> Type {
 
 /// The use that checks a value flowing into a slot declared with type `t`: an optional slot also
 /// accepts `undefined`.
-pub fn slot_use_t<CX: ContextFamily>(use_op: UseOp, t: Type, optional: bool) -> UseT<CX> {
+pub fn slot_use_t(use_op: UseOp, t: Type, optional: bool) -> UseT {
     UseT::new(UseTInner::UseT(use_op, slot_value_t(&t, optional)))
 }
 
@@ -2259,10 +2256,7 @@ pub fn class_type(t: Type, annot_loc: Option<ALoc>) -> Type {
 }
 
 /// The use that adds the concrete types of what flows into it to `collector`.
-pub fn collect_lower_bounds_use_t<CX: ContextFamily>(
-    reason: Reason,
-    collector: TypeCollector,
-) -> UseT<CX> {
+pub fn collect_lower_bounds_use_t(reason: Reason, collector: TypeCollector) -> UseT {
     UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
         reason,
         kind: ConcretizationKind::ConcretizeForLowerBounds,

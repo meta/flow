@@ -41,6 +41,7 @@ use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::FuncallType;
+use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::HintEvalResult;
 use flow_typing_type::type_::LazyHintT;
 use flow_typing_type::type_::MethodAction;
@@ -83,7 +84,7 @@ enum CasesSpec<'cx, 'a> {
         ls: Vec<Type>,
         upper: IntersectionUpper,
     },
-    SingletonCase(Type, UseT<Cx>),
+    SingletonCase(Type, UseT),
     SingletonUnifyCase(Type, UseOp, Type),
     SingletonCustomCase(
         Option<Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>>,
@@ -108,9 +109,10 @@ fn mk_intersection_reason(r: &Reason, _ls: &[Type]) -> Reason {
 
 /// What the members of an intersection are tried against: a use, or a call of them.
 enum IntersectionUpper {
-    Use(UseT<Cx>),
+    Use(UseT),
     Call(CallTData<Cx>),
     Method(MethodTData<Cx>),
+    GetProp(GetPropTData<Cx>),
 }
 
 fn log_synthesis_result(
@@ -213,7 +215,7 @@ fn log_specialized_callee(spec: &CasesSpec<'_, '_>, case: &SpeculationCase, spec
     match spec {
         CasesSpec::IntersectionCases { upper, .. } => {
             let specialized_callee = match upper {
-                IntersectionUpper::Use(_) => None,
+                IntersectionUpper::Use(_) | IntersectionUpper::GetProp(_) => None,
                 IntersectionUpper::Call(call) => specialized_callee_of_call(call),
                 IntersectionUpper::Method(data) => specialized_callee_of_method(data),
             };
@@ -235,9 +237,10 @@ fn log_specialized_callee(spec: &CasesSpec<'_, '_>, case: &SpeculationCase, spec
 
 enum CaseSpec<'cx, 'a> {
     CustomCase(Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>),
-    FlowCase(Type, UseT<Cx>),
+    FlowCase(Type, UseT),
     CallCase(Type, CallTData<Cx>),
     MethodCase(Type, MethodTData<Cx>),
+    GetPropCase(Type, GetPropTData<Cx>),
     UnifyCase(Type, UseOp, Type),
 }
 
@@ -394,7 +397,7 @@ pub fn try_intersection<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    use_t: UseT<Cx>,
+    use_t: UseT,
     intersection: Type,
     rep: &inter_rep::InterRep,
 ) -> Result<(), FlowJsException> {
@@ -460,6 +463,30 @@ pub fn try_method_intersection<'cx>(
     .map_err(SpecMatchError::expect_speculative)
 }
 
+/// Reads the property of `data` from the intersection `intersection` with the members `rep`: the
+/// read holds if it holds for one of the members, and goes through the first that it holds for.
+pub fn try_get_prop_intersection<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    data: &GetPropTData<Cx>,
+    intersection: Type,
+    rep: &inter_rep::InterRep,
+) -> Result<(), FlowJsException> {
+    let ls: Vec<Type> = rep.members_iter().duped().collect();
+    speculative_matches(
+        cx,
+        env,
+        trace,
+        CasesSpec::IntersectionCases {
+            intersection,
+            ls,
+            upper: IntersectionUpper::GetProp(data.clone()),
+        },
+    )
+    .map_err(SpecMatchError::expect_speculative)
+}
+
 pub fn try_custom<'cx, 'a>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -495,7 +522,7 @@ pub fn try_singleton_throw_on_failure<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     t: Type,
-    u: UseT<Cx>,
+    u: UseT,
 ) -> Result<(), FlowJsException> {
     speculative_matches(cx, env, trace, CasesSpec::SingletonCase(t, u))
         .map_err(SpecMatchError::into_flow_js_exception)
@@ -748,6 +775,21 @@ where
                         )?;
                         return Ok(());
                     }
+                    IntersectionUpper::GetProp(data) => {
+                        default_resolve::default_resolve_get_prop(reason_lower.loc().dupe(), data);
+                        flow_js_utils::add_output_with_env(
+                            cx,
+                            env,
+                            ErrorMessage::EIncompatibleSpeculation(Box::new(
+                                EIncompatibleSpeculationData {
+                                    use_op: Some(data.use_op.dupe()),
+                                    loc: data.reason.loc().dupe(),
+                                    branches: msgs,
+                                },
+                            )),
+                        )?;
+                        return Ok(());
+                    }
                 };
                 default_resolve::default_resolve_touts(reason_lower.loc().dupe(), upper)?;
                 let err = match &**upper {
@@ -815,6 +857,7 @@ where
             CaseSpec::FlowCase(..)
             | CaseSpec::CallCase(..)
             | CaseSpec::MethodCase(..)
+            | CaseSpec::GetPropCase(..)
             | CaseSpec::UnifyCase(..)
             | CaseSpec::CustomCase(..) => {
                 InformationForSynthesisLogging::NoInformationForSynthesisLogging
@@ -850,6 +893,9 @@ where
                 }
                 CaseSpec::MethodCase(l, data) => {
                     FlowJs::method_with_env(cx, env, Some(trace), &l, &data)
+                }
+                CaseSpec::GetPropCase(l, data) => {
+                    FlowJs::get_prop_with_env(cx, env, Some(trace), &l, &data)
                 }
                 CaseSpec::UnifyCase(t1, use_op, t2) => {
                     FlowJs::rec_unify_with_env(
@@ -1060,6 +1106,24 @@ where
                 ls.into_iter()
                     .enumerate()
                     .map(move |(i, l)| (i as i32, CaseSpec::MethodCase(l, data.clone()))),
+            )
+        }
+        CasesSpec::IntersectionCases {
+            ls,
+            upper: IntersectionUpper::GetProp(data),
+            ..
+        } => {
+            let data = GetPropTData {
+                use_op: VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(
+                    data.use_op.dupe(),
+                ))),
+                ..data.clone()
+            };
+            let ls = ls.clone();
+            Box::new(
+                ls.into_iter()
+                    .enumerate()
+                    .map(move |(i, l)| (i as i32, CaseSpec::GetPropCase(l, data.clone()))),
             )
         }
         CasesSpec::SingletonCase(l, u) => {

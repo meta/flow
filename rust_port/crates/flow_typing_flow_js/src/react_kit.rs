@@ -396,7 +396,7 @@ fn add_optional_ref_prop_to_props<'cx>(
     props: &Type,
     reason_op: &Reason,
     instance: &Type,
-    tout: &UseT<Cx>,
+    tout: &UseT,
 ) -> Result<(), FlowJsException> {
     let ref_setter_type = FlowJs::get_builtin_react_typeapp_with_env(
         cx,
@@ -478,7 +478,7 @@ fn props_to_tout<'cx>(
     component: &Type,
     use_op: &UseOp,
     reason_op: &Reason,
-    tout: &UseT<Cx>,
+    tout: &UseT,
 ) -> Result<(), FlowJsException> {
     let dropped = drop_generic(component.dupe());
     match dropped.deref() {
@@ -631,7 +631,7 @@ pub fn get_config<'cx>(
     component: &Type,
     use_op: UseOp,
     reason_op: &Reason,
-    cont: &Cont<Cx>,
+    cont: &Cont,
 ) -> Result<(), FlowJsException> {
     let dropped = drop_generic(component.dupe());
     if let TypeInner::DefT(_, def_t) = dropped.deref()

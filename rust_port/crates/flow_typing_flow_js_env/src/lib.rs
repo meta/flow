@@ -34,7 +34,6 @@ use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_aloc::ALocSet;
-use flow_typing_context::Cx;
 use flow_typing_context::Narrowing;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
@@ -202,7 +201,7 @@ pub struct Reached {
 #[derive(Debug, Clone)]
 pub struct DeferredUnion {
     pub rep: UnionRep,
-    pub u: UseT<Cx>,
+    pub u: UseT,
     pub env: FlowJsEnv,
     pub trace: DepthTrace,
     pub stuck_bound_flows: Vec<(Rc<NominalType>, Narrowing)>,

@@ -24,6 +24,7 @@ use flow_typing_type::type_::ChainMData;
 use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
+use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupActionMatchPropData;
 use flow_typing_type::type_::MethodAction;
@@ -154,7 +155,6 @@ pub fn default_resolve_chain_upper(
     upper: &ChainUpper<Cx>,
 ) -> Result<(), FlowJsException> {
     match upper {
-        ChainUpper::Use(u) => default_resolve_touts(loc, u),
         ChainUpper::Call(call) => {
             default_resolve_call(env, None, loc, call);
             Ok(())
@@ -179,7 +179,16 @@ pub fn default_resolve_chain_upper(
             default_resolve_method(env, None, loc, data);
             Ok(())
         }
+        ChainUpper::GetProp(data) => {
+            default_resolve_get_prop(loc, data);
+            Ok(())
+        }
     }
+}
+
+/// Resolves the output of the property read `data` to `any`, as `default_resolve_touts` does.
+pub fn default_resolve_get_prop(loc: ALoc, data: &GetPropTData<Cx>) {
+    data.tout.add(any_t::at(AnySource::AnyError(None), loc));
 }
 
 /// Resolves the outputs of the method call `data` to `any`, recording `resolve_callee` as its
@@ -225,14 +234,9 @@ pub fn default_resolve_call(
 }
 
 /// Resolves the outputs of `u` to `any`.
-pub fn default_resolve_touts(loc: ALoc, u: &UseT<Cx>) -> Result<(), FlowJsException> {
-    let any = any_t::at(AnySource::AnyError(None), loc.dupe());
+pub fn default_resolve_touts(_loc: ALoc, u: &UseT) -> Result<(), FlowJsException> {
     match u.deref() {
         UseTInner::UseT(..) => Ok(()),
-        UseTInner::GetPropT(data) => {
-            data.tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ConcretizeT(..) => Ok(()),
     }
 }
@@ -258,7 +262,7 @@ pub fn default_resolve_lookup_action(loc: ALoc, action: &LookupAction) {
 /// `default_resolve_touts` does for a use.
 pub fn default_resolve_react_tool<C>(
     cx: &mut C,
-    flow: &dyn Fn(&mut C, &Type, &UseT<Cx>) -> Result<(), FlowJsException>,
+    flow: &dyn Fn(&mut C, &Type, &UseT) -> Result<(), FlowJsException>,
     loc: ALoc,
     tool: &react::Tool<Cx>,
 ) -> Result<(), FlowJsException> {
@@ -279,7 +283,7 @@ pub fn default_resolve_react_tool<C>(
 
 /// Resolves the outputs of the continuation `cont` to `any`, as `default_resolve_touts` does for
 /// a use.
-pub fn default_resolve_cont(loc: ALoc, cont: &Cont<Cx>) -> Result<(), FlowJsException> {
+pub fn default_resolve_cont(loc: ALoc, cont: &Cont) -> Result<(), FlowJsException> {
     match cont {
         Cont::Upper(use_) => default_resolve_touts(loc, use_),
         Cont::Lower(..) => Ok(()),

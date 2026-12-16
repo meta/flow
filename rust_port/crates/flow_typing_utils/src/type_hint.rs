@@ -97,8 +97,6 @@ use flow_typing_type::type_::TypeGuardInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeParam;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::hint_unavailable;
@@ -1874,7 +1872,7 @@ fn type_of_hint_decomposition<'cx>(
                 let name = name.dupe();
                 let skip_optional = opts.skip_optional;
                 flow_decomposition(cx, reason.dupe(), |cx, tout| {
-                    let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+                    let data = GetPropTData {
                         use_op: unknown_use(),
                         reason: reason2.dupe(),
                         id: Some(flow_common::reason::mk_id() as i32),
@@ -1887,8 +1885,14 @@ fn type_of_hint_decomposition<'cx>(
                         )),
                         tout: tout.dupe(),
                         hint: hint_unavailable(),
-                    })));
-                    speculation_flow::resolved_lower_flow_unsafe(cx, env, &reason2, (&t, &use_t))?;
+                    };
+                    speculation_flow::resolved_lower_unsafe(
+                        cx,
+                        env,
+                        &reason2,
+                        &t,
+                        &|cx, env, trace, l| FlowJs::get_prop_with_env(cx, env, trace, l, &data),
+                    )?;
                     Ok::<(), FlowJsException>(())
                 })
             }

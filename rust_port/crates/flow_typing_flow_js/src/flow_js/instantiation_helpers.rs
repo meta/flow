@@ -244,7 +244,7 @@ pub(super) fn instantiate_this_class<'cx>(
     ts: Option<Rc<[Type]>>,
     this: &Type,
     kind: ThisTypeAppKind,
-    k: &Cont<Cx>,
+    k: &Cont,
 ) -> Result<(), FlowJsException> {
     let side = match k {
         Cont::Upper(_) | Cont::Collect(_) => Bound::Lower,

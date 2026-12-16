@@ -69,6 +69,7 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::EvalMappedTypeData;
 use flow_typing_type::type_::ExportKind;
 use flow_typing_type::type_::GenericTData;
+use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
@@ -1754,9 +1755,14 @@ pub fn object_like(t: &Type) -> bool {
     }
 }
 
-pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
+pub fn object_like_op(u: &UseT) -> bool {
     match u.deref() {
-        UseTInner::GetPropT(..)
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForGetProp { .. },
+                ..
+            }),
+        )
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProto,
@@ -2136,24 +2142,25 @@ pub fn error_message_kind_of_lower(
     }
 }
 
-pub fn error_message_kind_of_upper<CX: ContextFamily>(
-    u: &UseT<CX>,
-) -> flow_typing_errors::error_message::UpperKind<ALoc> {
+/// What a property read ([GetPropTData]) that does not apply to a type is reported as.
+pub fn incompatible_get_prop<CX: ContextFamily>(
+    data: &GetPropTData<CX>,
+) -> IncompatibleUpperData<ALoc> {
     use flow_typing_errors::error_message::UpperKind;
     use flow_typing_type::type_::PropRef;
     use flow_typing_type::type_::name_of_propref;
-    use flow_typing_type::type_::string_of_use_ctor;
 
-    match u.deref() {
-        UseTInner::GetPropT(data) => match data.propref.as_ref() {
-            PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
-                UpperKind::IncompatibleGetPropT(reason.loc().dupe(), name_of_propref(&data.propref))
-            }
-            PropRef::Computed { reason, .. } => {
-                UpperKind::IncompatibleGetPropT(reason.loc().dupe(), None)
-            }
-        },
-        _ => UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into()),
+    let kind = match data.propref.as_ref() {
+        PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
+            UpperKind::IncompatibleGetPropT(reason.loc().dupe(), name_of_propref(&data.propref))
+        }
+        PropRef::Computed { reason, .. } => {
+            UpperKind::IncompatibleGetPropT(reason.loc().dupe(), None)
+        }
+    };
+    IncompatibleUpperData {
+        loc: data.reason.loc().dupe(),
+        kind,
     }
 }
 
@@ -2200,12 +2207,11 @@ pub fn incompatible_specialization(spec: &Specialization) -> IncompatibleUpperDa
     }
 }
 
-pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
+pub fn error_message_loc_of_upper(u: &UseT) -> ALoc {
     use flow_typing_type::type_util::loc_of_t;
 
     match u.deref() {
         UseTInner::UseT(_, t) => loc_of_t(t).dupe(),
-        UseTInner::GetPropT(data) => data.reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
     }
 }
@@ -3146,17 +3152,17 @@ where
     (union_of_ts(reason, filtered, None), None)
 }
 
-pub fn iter_union<'cx, T, E, F, J, CX: ContextFamily>(
+pub fn iter_union<'cx, T, E, F, J>(
     f: F,
     init: T,
     join: J,
     cx: &mut Context<'cx>,
     trace: &DepthTrace,
     rep: &flow_typing_type::type_::union_rep::UnionRep,
-    u: &UseT<CX>,
+    u: &UseT,
 ) -> Result<T, E>
 where
-    F: Fn(&mut Context<'cx>, &DepthTrace, (&Type, &UseT<CX>)) -> Result<T, E>,
+    F: Fn(&mut Context<'cx>, &DepthTrace, (&Type, &UseT)) -> Result<T, E>,
     J: Fn(T, T) -> T,
 {
     let mut acc = init;

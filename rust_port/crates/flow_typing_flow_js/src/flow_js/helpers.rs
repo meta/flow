@@ -494,7 +494,7 @@ pub(super) fn lookup_prop_type_direct<'cx>(
 }
 
 /// Returns true when __flow should succeed immediately if EmptyT flows into u.
-pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
+pub(super) fn empty_success(u: &UseT) -> bool {
     match u.deref() {
         // Work has to happen when Empty flows to these types
         UseTInner::ConcretizeT(
@@ -710,7 +710,7 @@ pub(super) fn narrow_bound<'cx>(
         &FlowJsEnv,
         &type_collector::TypeCollector,
     ) -> Result<(), FlowJsException>,
-    cont: Cont<Cx>,
+    cont: Cont,
 ) -> Result<(), FlowJsException> {
     // An opaque type that is a member of its own upper bound, reached again inside its own
     // narrowing, goes on unnarrowed.
@@ -868,39 +868,16 @@ pub(super) fn handle_bounded<'cx>(
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
-    u: &UseT<Cx>,
+    u: &UseT,
 ) -> Result<bool, FlowJsException> {
     if leaves_bounded(bound, bounded_id) {
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
-    let narrow_generic = |cx: &mut Context<'cx>,
-                          mk_use_t: &dyn Fn(type_collector::TypeCollector, bool) -> UseT<Cx>,
-                          cont: Cont<Cx>|
-     -> Result<(), FlowJsException> {
-        narrow_bound(
-            cx,
-            env,
-            trace,
-            reason,
-            bound,
-            bounded_id,
-            &|| {
-                NARROWING_KEY_COLLECTOR
-                    .with(|collector| Narrowing::Use(mk_use_t(collector.dupe(), true)))
-            },
-            &|cx, bound_env, narrowed| {
-                let use_t = mk_use_t(narrowed.dupe(), false);
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-                rec_flow(cx, bound_env, trace, (&repos_bound, &use_t))
-            },
-            cont,
-        )
-    };
     let filter_generic = |cx: &mut Context<'cx>,
                           filter_reason: &Reason,
                           filter: NullishFilter,
-                          cont: Cont<Cx>|
+                          cont: Cont|
      -> Result<(), FlowJsException> {
         narrow_bound(
             cx,
@@ -926,7 +903,7 @@ pub(super) fn handle_bounded<'cx>(
         )
     };
     let wait_for_concrete_bound =
-        |cx: &mut Context<'cx>, upper: Option<&UseT<Cx>>| -> Result<bool, FlowJsException> {
+        |cx: &mut Context<'cx>, upper: Option<&UseT>| -> Result<bool, FlowJsException> {
             let upper = upper.unwrap_or(u);
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
             seal_generic(
@@ -941,7 +918,7 @@ pub(super) fn handle_bounded<'cx>(
             Ok(true)
         };
     let distribute_union =
-        |cx: &mut Context<'cx>, upper: Option<&UseT<Cx>>| -> Result<bool, FlowJsException> {
+        |cx: &mut Context<'cx>, upper: Option<&UseT>| -> Result<bool, FlowJsException> {
             let upper = upper.unwrap_or(u);
             match distribute_bound(cx, env, trace, reason, bound, bounded_id)? {
                 Some(union_t) => {
@@ -1274,53 +1251,26 @@ pub(super) fn handle_bounded<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
-        // Support `new this.constructor ()`
-        UseTInner::GetPropT(data)
-            if let PropRef::Named {
-                reason: prop_reason,
-                name: prop_name,
+        // Support `new this.constructor ()`: the read goes on with the bounded type itself where
+        // it runs (see `get_prop`).
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForGetProp {
+                    propref: PropRef::Named {
+                        name: prop_name,
+                        ..
+                    },
+                    ..
+                },
+                collector,
                 ..
-            } = data.propref.as_ref()
-                && prop_name.matches_str("constructor") =>
+            }),
+        ) if prop_name.matches_str("constructor")
+            && (!is_concrete(bound)
+                || matches!(bound.deref(), TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::InstanceT(_)))) =>
         {
-            if is_concrete(bound) {
-                match bound.deref() {
-                    TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::InstanceT(_)) => {
-                        let get_use_op = data.use_op.dupe();
-                        let reason_op = data.reason.dupe();
-                        let get_id = data.id;
-                        let from_annot = data.from_annot;
-                        let skip_optional = data.skip_optional;
-                        let prop_reason = prop_reason.dupe();
-                        let prop_name = prop_name.dupe();
-                        let hint = data.hint.clone();
-                        narrow_generic(
-                            cx,
-                            &|tout_prime, _| -> UseT<Cx> {
-                                UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                                    use_op: get_use_op.dupe(),
-                                    reason: reason_op.dupe(),
-                                    id: get_id,
-                                    from_annot,
-                                    skip_optional,
-                                    propref: Box::new(type_util::mk_named_prop(
-                                        prop_reason.dupe(),
-                                        false,
-                                        prop_name.dupe(),
-                                    )),
-                                    tout: tout_prime,
-                                    hint: hint.clone(),
-                                })))
-                            },
-                            Cont::Collect(data.tout.dupe()),
-                        )?;
-                        Ok(true)
-                    }
-                    _ => Ok(false),
-                }
-            } else {
-                wait_for_concrete_bound(cx, None)
-            }
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            Ok(true)
         }
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
@@ -1531,20 +1481,20 @@ pub(super) fn handle_placeholder<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     tvar: &PlaceholderTData,
-    u: &UseT<Cx>,
+    u: &UseT,
 ) -> Result<bool, FlowJsException> {
     let PlaceholderTData { reason, .. } = tvar;
     match u.deref() {
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
-        // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
+        // A restrictive check sees a placeholder as `mixed`. A property read would otherwise be
         // caught by the cases for `any` in __flow.
-        UseTInner::GetPropT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
-            | UseTInner::ConcretizeT(deref!(ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForSpecialize(_)
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForGetProp { .. }
+                    | ConcretizationKind::ConcretizeForSpecialize(_)
                     | ConcretizationKind::ConcretizeForOperatorsChecking
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForConstructor(_)
@@ -1573,7 +1523,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
-            })) => {
+            }),
+        ) => {
             let bound = env.placeholder_bound(tvar);
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;
@@ -2093,7 +2044,7 @@ pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
     }
 }
 
-pub(super) fn flow_use_op<CX: ContextFamily>(env: &FlowJsEnv, op1: UseOp, u: UseT<CX>) -> UseT<CX> {
+pub(super) fn flow_use_op(env: &FlowJsEnv, op1: UseOp, u: UseT) -> UseT {
     use flow_typing_type::type_::VirtualRootUseOp;
     use flow_typing_type::type_::root_of_use_op;
 
@@ -3241,7 +3192,7 @@ pub(super) fn exit_renders<'cx>(
     trace: DepthTrace,
     renders_reason: &Reason,
     t: &Type,
-    u: &UseT<Cx>,
+    u: &UseT,
 ) -> Result<(), FlowJsException> {
     // Render types and intersections come out of this concretization whole.
     for l in
@@ -3345,7 +3296,7 @@ pub(super) fn flow_all_in_union<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     rep: &union_rep::UnionRep,
-    u: &UseT<Cx>,
+    u: &UseT,
 ) -> Result<(), FlowJsException> {
     if let UseTInner::ConcretizeT(data) = u.deref()
         && env.defer_union(&data.collector, |env| DeferredUnion {
@@ -3395,7 +3346,7 @@ pub(super) fn rec_flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    (t1, t2): (&Type, &UseT<Cx>),
+    (t1, t2): (&Type, &UseT),
 ) -> Result<(), FlowJsException> {
     __flow(cx, env, (t1, t2), DepthTrace::rec_trace(trace))
 }
@@ -3424,7 +3375,7 @@ pub(super) fn flow_opt<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    (t1, t2): (&Type, &UseT<Cx>),
+    (t1, t2): (&Type, &UseT),
 ) -> Result<(), FlowJsException> {
     let trace = match trace {
         None => DepthTrace::unit_trace(),
@@ -3775,7 +3726,7 @@ pub(super) fn add_recursion_limit_error<'cx>(
 pub(super) fn flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (lower, upper): (&Type, &UseT<Cx>),
+    (lower, upper): (&Type, &UseT),
 ) -> Result<(), FlowJsException> {
     match flow_opt(cx, env, None, (lower, upper)) {
         Ok(()) => Ok(()),
@@ -3906,7 +3857,7 @@ pub(super) fn continue_<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     t: &Type,
-    cont: &Cont<Cx>,
+    cont: &Cont,
 ) -> Result<(), FlowJsException> {
     match cont {
         Cont::Lower(use_op, l) => rec_flow(
@@ -3930,7 +3881,7 @@ pub(super) fn continue_repos<'cx>(
     reason: &Reason,
     use_desc: bool,
     t: &Type,
-    cont: &Cont<Cx>,
+    cont: &Cont,
 ) -> Result<(), FlowJsException> {
     match cont {
         Cont::Lower(use_op, l) => {
@@ -4282,7 +4233,7 @@ pub(super) fn flow_repositioned_lower<'cx>(
     trace: DepthTrace,
     reason: &Reason,
     t: &Type,
-    u: &UseT<Cx>,
+    u: &UseT,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
         ConcretizationKind::ConcretizeForReposLower,

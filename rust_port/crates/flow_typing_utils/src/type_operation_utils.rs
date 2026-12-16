@@ -20,7 +20,6 @@ use flow_common::reason::Reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast::expression;
 use flow_typing_context::Context;
-use flow_typing_context::Cx;
 use flow_typing_errors::error_message::EBinaryInLHSData;
 use flow_typing_errors::error_message::EBinaryInRHSData;
 use flow_typing_errors::error_message::EComparisonData;
@@ -827,7 +826,7 @@ pub mod operators {
             let mut collect =
                 |cx: &mut Context<'cx>,
                  loc: &ALoc,
-                 f: &dyn Fn(&mut Context<'cx>, &UseT<Cx>) -> Result<(), FlowJsException>|
+                 f: &dyn Fn(&mut Context<'cx>, &UseT) -> Result<(), FlowJsException>|
                  -> Result<(), FlowJsException> {
                     let c = TypeCollector::create();
                     f(

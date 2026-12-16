@@ -21,8 +21,6 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::type_collector::TypeCollector;
 
 use crate::default_resolve;
@@ -86,22 +84,14 @@ fn run_on_concretized<'cx>(
         }
         TypeInner::IntersectionT(_, rep) if !matches!(upper, ChainUpper::TestProp(_)) => {
             let upper = match upper {
-                ChainUpper::Use(u) => ChainUpper::Use(match u.deref() {
-                    UseTInner::GetPropT(data) if data.id.is_some() => {
-                        UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                            use_op: data.use_op.dupe(),
-                            reason: data.reason.dupe(),
-                            id: None,
-                            from_annot: data.from_annot,
-                            skip_optional: data.skip_optional,
-                            propref: data.propref.clone(),
-                            tout: data.tout.clone(),
-                            hint: data.hint.clone(),
-                        })))
-                    }
-                    _ => u.dupe(),
-                }),
-                ChainUpper::Call(_)
+                ChainUpper::GetProp(data) if data.id.is_some() => {
+                    ChainUpper::GetProp(Box::new(GetPropTData {
+                        id: None,
+                        ..data.as_ref().clone()
+                    }))
+                }
+                ChainUpper::GetProp(_)
+                | ChainUpper::Call(_)
                 | ChainUpper::Elem { .. }
                 | ChainUpper::PrivateMember(_)
                 | ChainUpper::TestProp(_)
@@ -167,7 +157,7 @@ fn run_on_concretized<'cx>(
             let specialized_callee = match &upper {
                 ChainUpper::Call(call) => speculation_kit::specialized_callee_of_call(call),
                 ChainUpper::Method(data) => speculation_kit::specialized_callee_of_method(data),
-                ChainUpper::Use(_)
+                ChainUpper::GetProp(_)
                 | ChainUpper::Elem { .. }
                 | ChainUpper::PrivateMember(_)
                 | ChainUpper::TestProp(_)

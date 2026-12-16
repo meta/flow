@@ -23,7 +23,6 @@ use flow_parser::loc_sig::LocSig;
 use flow_type_sig::signature_error::BindingValidation;
 use flow_type_sig::signature_error::SignatureError;
 use flow_typing_context::Context;
-use flow_typing_context::Cx;
 use flow_typing_default::Default;
 use flow_typing_errors::error_message::CallTypeArityCallee;
 use flow_typing_errors::error_message::EAbstractClassData;
@@ -937,12 +936,12 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
     }
 }
 
-fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT<Cx>) -> String {
+fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT) -> String {
     if depth == 0 {
         return string_of_use_ctor(use_t);
     }
 
-    fn p(_cx: &Context, use_t: &UseT<Cx>, reason: bool, extra: &str) -> String {
+    fn p(_cx: &Context, use_t: &UseT, reason: bool, extra: &str) -> String {
         let ctor = string_of_use_ctor(use_t);
         let reason_str = String::new();
         let sep = if reason && !extra.is_empty() {
@@ -955,18 +954,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
 
     let kid =
         move |tvars: &mut BTreeSet<i32>, t: &Type| -> String { dump_t_(depth - 1, tvars, cx, t) };
-
-    let propref = |tvars: &mut BTreeSet<i32>, prop: &type_::PropRef| -> String {
-        match prop {
-            type_::PropRef::Named { reason, name, .. } => {
-                format!("{:?} {}", dump_reason(cx, reason), name)
-            }
-            type_::PropRef::Computed { type_: t, .. } => kid(tvars, t),
-            type_::PropRef::Constructor(reason) => {
-                format!("{:?} (constructor)", dump_reason(cx, reason))
-            }
-        }
-    };
 
     match use_t.deref() {
         UseTInner::UseT(use_op, t) => match t.deref() {
@@ -983,14 +970,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
                 format!("UseT ({}, {})", string_of_use_op(use_op), extra)
             }
         },
-        UseTInner::GetPropT(data) => {
-            let extra = format!(
-                "{}, ({})",
-                string_of_use_op(&data.use_op),
-                propref(tvars, &data.propref),
-            );
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
     }
 }
@@ -1093,7 +1072,7 @@ pub fn dump_t(depth: Option<u32>, cx: &Context, t: &Type) -> String {
     dump_t_(depth.unwrap_or(3), &mut BTreeSet::new(), cx, t)
 }
 
-pub fn dump_use_t(depth: Option<u32>, cx: &Context, use_t: &UseT<Cx>) -> String {
+pub fn dump_use_t(depth: Option<u32>, cx: &Context, use_t: &UseT) -> String {
     dump_use_t_(depth.unwrap_or(3), &mut BTreeSet::new(), cx, use_t)
 }
 
@@ -1109,7 +1088,7 @@ pub fn dump_tvar(depth: Option<u32>, cx: &Context, id: i32) -> String {
     dump_tvar_(depth.unwrap_or(3), &mut BTreeSet::new(), cx, id)
 }
 
-pub fn dump_flow(depth: Option<u32>, cx: &Context, t: &Type, use_t: &UseT<Cx>) -> String {
+pub fn dump_flow(depth: Option<u32>, cx: &Context, t: &Type, use_t: &UseT) -> String {
     let depth = depth.unwrap_or(3);
     format!(
         "Lower: {} ~>\n Upper: {}",
@@ -4183,7 +4162,7 @@ pub mod verbose {
         trace: &DepthTrace,
         note: Option<&str>,
         t: &Type,
-        use_t: &UseT<Cx>,
+        use_t: &UseT,
     ) {
         if !cx.is_verbose() {
             return;

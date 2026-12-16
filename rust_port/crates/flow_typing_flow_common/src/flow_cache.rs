@@ -8,7 +8,6 @@
 use std::collections::BTreeMap;
 
 use flow_typing_context::Context;
-use flow_typing_context::Cx;
 use flow_typing_type::type_::FlowCacheInsert;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorT;
@@ -58,7 +57,7 @@ pub mod flow_constraint {
     }
 
     /// `u` with its use ops reduced to their toplevel structure, as the cache keys a use.
-    pub fn key_of_use_t(u: &UseT<Cx>) -> UseT<Cx> {
+    pub fn key_of_use_t(u: &UseT) -> UseT {
         mod_use_op_of_use_t(toplevel_use_op, u)
     }
 
@@ -81,7 +80,7 @@ pub mod flow_constraint {
         speculating: bool,
         open_scope: bool,
         l: &Type,
-        u: &UseT<Cx>,
+        u: &UseT,
     ) -> CacheLookup {
         match (l.deref(), u.deref()) {
             // Don't cache constraints involving type variables, since the
@@ -93,7 +92,6 @@ pub mod flow_constraint {
             // Don't cache concretization constraints, since the concretization operation should already
             // have defense against bad cyclic types.
             (_, UseTInner::ConcretizeT(..)) => CacheLookup::Uncached,
-            (_, UseTInner::GetPropT(..)) => CacheLookup::Uncached,
             _ => {
                 // Use ops are purely for better error messages: they should have no
                 // effect on type checking. However, recursively nested use ops can pose

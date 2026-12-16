@@ -2449,6 +2449,7 @@ impl<CX: ContextFamily> Clone for PrivateMemberAction<CX> {
     }
 }
 
+/// A read of the property `propref` of an object, into `tout`: see `get_prop` in `flow_js`.
 pub struct GetPropTData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
@@ -3081,41 +3082,36 @@ impl BoundedId {
     }
 }
 
-pub enum UseTInner<CX: ContextFamily = ()> {
+pub enum UseTInner {
     /// Use a definition type as an upper bound
     UseT(UseOp, Type),
-
-    // Operations on runtime values
-    GetPropT(Box<GetPropTData<CX>>),
 
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
 }
 
-impl<CX: ContextFamily> Clone for UseTInner<CX> {
+impl Clone for UseTInner {
     fn clone(&self) -> Self {
         match self {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
-            UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
         }
     }
 }
 
-impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
+impl PartialEq for UseTInner {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
-            (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
             _ => false,
         }
     }
 }
 
-impl<CX: ContextFamily> Eq for UseTInner<CX> {}
+impl Eq for UseTInner {}
 
-impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
+impl std::hash::Hash for UseTInner {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         std::mem::discriminant(self).hash(state);
         match self {
@@ -3123,24 +3119,22 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 a.hash(state);
                 b.hash(state);
             }
-            UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::ConcretizeT(a) => a.hash(state),
         }
     }
 }
 
-impl<CX: ContextFamily> PartialOrd for UseTInner<CX> {
+impl PartialOrd for UseTInner {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<CX: ContextFamily> Ord for UseTInner<CX> {
+impl Ord for UseTInner {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        fn variant_index<CX: ContextFamily>(v: &UseTInner<CX>) -> u32 {
+        fn variant_index(v: &UseTInner) -> u32 {
             match v {
                 UseTInner::UseT(..) => 0,
-                UseTInner::GetPropT(..) => 9,
                 UseTInner::ConcretizeT(..) => 42,
             }
         }
@@ -3152,54 +3146,52 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
-            (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
             _ => std::cmp::Ordering::Equal,
         }
     }
 }
 
-impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
+impl std::fmt::Debug for UseTInner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
-            UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
         }
     }
 }
 
-pub struct UseT<CX: ContextFamily = ()>(Rc<UseTInner<CX>>);
+pub struct UseT(Rc<UseTInner>);
 
-impl<CX: ContextFamily> Clone for UseT<CX> {
+impl Clone for UseT {
     fn clone(&self) -> Self {
         Self(self.0.clone())
     }
 }
 
-impl<CX: ContextFamily> Dupe for UseT<CX> {}
+impl Dupe for UseT {}
 
-impl<CX: ContextFamily> Hash for UseT<CX> {
+impl Hash for UseT {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.0.hash(state);
     }
 }
 
-impl<CX: ContextFamily> PartialEq for UseT<CX> {
+impl PartialEq for UseT {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.0, &other.0) || self.0 == other.0
     }
 }
 
-impl<CX: ContextFamily> Eq for UseT<CX> {}
+impl Eq for UseT {}
 
-impl<CX: ContextFamily> PartialOrd for UseT<CX> {
+impl PartialOrd for UseT {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<CX: ContextFamily> Ord for UseT<CX> {
+impl Ord for UseT {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         if Rc::ptr_eq(&self.0, &other.0) {
             std::cmp::Ordering::Equal
@@ -3209,32 +3201,32 @@ impl<CX: ContextFamily> Ord for UseT<CX> {
     }
 }
 
-impl<CX: ContextFamily> std::fmt::Debug for UseT<CX> {
+impl std::fmt::Debug for UseT {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
     }
 }
 
-impl<CX: ContextFamily> Deref for UseT<CX> {
-    type Target = UseTInner<CX>;
+impl Deref for UseT {
+    type Target = UseTInner;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl<CX: ContextFamily> UseT<CX> {
-    pub fn new(inner: UseTInner<CX>) -> Self {
+impl UseT {
+    pub fn new(inner: UseTInner) -> Self {
         Self(Rc::new(inner))
     }
 
-    pub fn ptr_eq(&self, other: &UseT<CX>) -> bool {
+    pub fn ptr_eq(&self, other: &UseT) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
     }
 }
 
-impl<CX: ContextFamily> From<UseTInner<CX>> for UseT<CX> {
-    fn from(inner: UseTInner<CX>) -> Self {
+impl From<UseTInner> for UseT {
+    fn from(inner: UseTInner) -> Self {
         UseT::new(inner)
     }
 }
@@ -5099,14 +5091,14 @@ pub enum QualifiedMeaning {
     Alias,
 }
 
-pub enum Cont<CX: ContextFamily = ()> {
+pub enum Cont {
     Lower(UseOp, Type),
-    Upper(Box<UseT<CX>>),
+    Upper(Box<UseT>),
     /// Collects the computed result without adding a subtyping constraint.
     Collect(type_collector::TypeCollector),
 }
 
-impl<CX: ContextFamily> Clone for Cont<CX> {
+impl Clone for Cont {
     fn clone(&self) -> Self {
         match self {
             Cont::Lower(a, b) => Cont::Lower(a.clone(), b.clone()),
@@ -5116,7 +5108,7 @@ impl<CX: ContextFamily> Clone for Cont<CX> {
     }
 }
 
-impl<CX: ContextFamily> PartialEq for Cont<CX> {
+impl PartialEq for Cont {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Cont::Lower(a1, b1), Cont::Lower(a2, b2)) => a1 == a2 && b1 == b2,
@@ -5127,9 +5119,9 @@ impl<CX: ContextFamily> PartialEq for Cont<CX> {
     }
 }
 
-impl<CX: ContextFamily> Eq for Cont<CX> {}
+impl Eq for Cont {}
 
-impl<CX: ContextFamily> std::hash::Hash for Cont<CX> {
+impl std::hash::Hash for Cont {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         std::mem::discriminant(self).hash(state);
         match self {
@@ -5145,15 +5137,15 @@ impl<CX: ContextFamily> std::hash::Hash for Cont<CX> {
     }
 }
 
-impl<CX: ContextFamily> PartialOrd for Cont<CX> {
+impl PartialOrd for Cont {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<CX: ContextFamily> Ord for Cont<CX> {
+impl Ord for Cont {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        fn variant_index<CX: ContextFamily>(v: &Cont<CX>) -> u32 {
+        fn variant_index(v: &Cont) -> u32 {
             match v {
                 Cont::Lower(..) => 0,
                 Cont::Upper(..) => 1,
@@ -5173,7 +5165,7 @@ impl<CX: ContextFamily> Ord for Cont<CX> {
     }
 }
 
-impl<CX: ContextFamily> std::fmt::Debug for Cont<CX> {
+impl std::fmt::Debug for Cont {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Cont::Lower(a, b) => f.debug_tuple("Lower").field(a).field(b).finish(),
@@ -6464,6 +6456,16 @@ pub enum ConcretizationKind {
         use_op: UseOp,
         prop_reason: Reason,
         prop_name: Option<Name>,
+    },
+    /// For the object of a property read ([GetPropTData]), with the use and the property of the
+    /// read, by which the read-only views of deep read-only arrays, maps and sets reject a read of
+    /// a method that mutates them, and the reads that have rules for a property of their own
+    /// (`constructor`, `prototype`) are told apart: keeps an intersection whole, for the read to go
+    /// through its members, and so are unions of literals of one kind. The types are recorded with
+    /// where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForGetProp {
+        use_op: UseOp,
+        propref: PropRef,
     },
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
@@ -11644,14 +11646,14 @@ pub struct TypeContext<CX: ContextFamily = ()> {
 }
 
 // Packs `restrictive_placeholders` and `literal_checks_id` into one 8-byte word so
-// `FlowCacheKey` (`(FlowCacheScope, Type, UseT<CX>)`) stays 24 bytes.
+// `FlowCacheKey` (`(FlowCacheScope, Type, UseT)`) stays 24 bytes.
 #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 struct FlowCacheScope {
     restrictive_placeholders: bool,
     literal_checks_id: u32,
 }
 
-type FlowCacheKey<CX> = (FlowCacheScope, Type, UseT<CX>);
+type FlowCacheKey = (FlowCacheScope, Type, UseT);
 
 /// Compact syntactic site of the innermost distinguishing `FrameUseOp` of a
 /// failing non-speculative flow. Uses definition/property locations rather than
@@ -11763,7 +11765,7 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
 
 type FailedFrameSite = (Option<ALoc>, Vec<ALoc>, FailedFrameKey);
 
-fn failed_frame_key_of_use_t<CX: ContextFamily>(full_u: &UseT<CX>) -> FailedFrameSite {
+fn failed_frame_key_of_use_t(full_u: &UseT) -> FailedFrameSite {
     crate::type_util::use_op_of_use_t(full_u).as_ref().map_or(
         (None, Vec::new(), FailedFrameKey::Bare),
         failed_frame_key_of_use_op,
@@ -11771,12 +11773,12 @@ fn failed_frame_key_of_use_t<CX: ContextFamily>(full_u: &UseT<CX>) -> FailedFram
 }
 
 #[derive(Clone)]
-struct FailedSet<CX: ContextFamily> {
-    map: BTreeMap<FlowCacheKey<CX>, BTreeSet<FailedFrameSite>>,
-    level_logs: Vec<Vec<(FlowCacheKey<CX>, FailedFrameSite)>>,
+struct FailedSet {
+    map: BTreeMap<FlowCacheKey, BTreeSet<FailedFrameSite>>,
+    level_logs: Vec<Vec<(FlowCacheKey, FailedFrameSite)>>,
 }
 
-impl<CX: ContextFamily> FailedSet<CX> {
+impl FailedSet {
     fn new(level_count: usize) -> Self {
         Self {
             map: BTreeMap::new(),
@@ -11784,14 +11786,14 @@ impl<CX: ContextFamily> FailedSet<CX> {
         }
     }
 
-    fn contains(&self, key: &FlowCacheKey<CX>, full_u: &UseT<CX>) -> bool {
+    fn contains(&self, key: &FlowCacheKey, full_u: &UseT) -> bool {
         let Some(frames) = self.map.get(key) else {
             return false;
         };
         frames.contains(&failed_frame_key_of_use_t(full_u))
     }
 
-    fn record(&mut self, level_idx: usize, key: FlowCacheKey<CX>, full_u: &UseT<CX>) {
+    fn record(&mut self, level_idx: usize, key: FlowCacheKey, full_u: &UseT) {
         let frame = failed_frame_key_of_use_t(full_u);
         if level_idx > 0 && level_idx < self.level_logs.len() {
             if self
@@ -11823,7 +11825,7 @@ impl<CX: ContextFamily> FailedSet<CX> {
         }
     }
 
-    fn undo_log(&mut self, log: Vec<(FlowCacheKey<CX>, FailedFrameSite)>) {
+    fn undo_log(&mut self, log: Vec<(FlowCacheKey, FailedFrameSite)>) {
         for (key, frame) in log.into_iter().rev() {
             if let Some(frames) = self.map.get_mut(&key) {
                 frames.remove(&frame);
@@ -11847,7 +11849,7 @@ pub enum FlowCacheInsert {
 }
 
 #[derive(Clone)]
-pub struct FlowSet<CX: ContextFamily = ()> {
+pub struct FlowSet {
     // Verified / in-flight clean flows (`24B` key, zero-sized `()` value matching
     // `BTreeSet` leaf layout while allowing single-traversal `entry()` lookup+insert).
     //
@@ -11855,20 +11857,20 @@ pub struct FlowSet<CX: ContextFamily = ()> {
     // reuse `logs[top_idx]` (including `logs[0]` while `active_base_scopes > 0`)
     // via a `(level_idx, log_start, clear_gen)` mark, giving O(failing-flow-size)
     // rollback without per-flow `Vec` allocations or `O(|set|)` scans.
-    set: BTreeMap<FlowCacheKey<CX>, ()>,
+    set: BTreeMap<FlowCacheKey, ()>,
     // Per-level rollback logs (`24B` per entry); every logged key was newly
     // inserted into `set` and is removed on rollback.
-    logs: Vec<Vec<FlowCacheKey<CX>>>,
+    logs: Vec<Vec<FlowCacheKey>>,
     active_base_scopes: usize,
     clear_gen: u64,
     // Cold side table allocated only after a non-speculative flow fails. Maps each
     // failed key to the distinguishing `FailedFrameKey`(s) under which it failed, so
     // distinct sibling frames under the same root `UseOp` do not suppress each other
     // while keeping `set` clean-only (speculation never reads `failed`).
-    failed: Option<Box<FailedSet<CX>>>,
+    failed: Option<Box<FailedSet>>,
 }
 
-impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
+impl std::fmt::Debug for FlowSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FlowSet")
             .field("set", &self.set)
@@ -11877,7 +11879,7 @@ impl<CX: ContextFamily> std::fmt::Debug for FlowSet<CX> {
     }
 }
 
-impl<CX: ContextFamily> Default for FlowSet<CX> {
+impl Default for FlowSet {
     fn default() -> Self {
         Self {
             set: BTreeMap::new(),
@@ -11889,7 +11891,7 @@ impl<CX: ContextFamily> Default for FlowSet<CX> {
     }
 }
 
-impl<CX: ContextFamily> FlowSet<CX> {
+impl FlowSet {
     /// Insert `(FlowCacheScope, l, u)` if absent, or hit a previously failed
     /// non-speculative `(key, frame)` entry in `self.failed`. Speculation ignores
     /// `self.failed` and re-checks failed keys cleanly.
@@ -11904,8 +11906,8 @@ impl<CX: ContextFamily> FlowSet<CX> {
         speculating: bool,
         open_scope: bool,
         l: Type,
-        u: UseT<CX>,
-        full_u: &UseT<CX>,
+        u: UseT,
+        full_u: &UseT,
     ) -> FlowCacheInsert {
         let key = (
             FlowCacheScope {
@@ -11968,7 +11970,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
         log_start: u32,
         scope_gen: u64,
         record_failed: bool,
-        full_u: &UseT<CX>,
+        full_u: &UseT,
     ) {
         let level_idx = level_idx as usize;
         let log_start = log_start as usize;
@@ -12009,7 +12011,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
 
     pub fn fold<F, R>(&self, mut f: F, init: R) -> R
     where
-        F: FnMut(R, (&Type, &UseT<CX>)) -> R,
+        F: FnMut(R, (&Type, &UseT)) -> R,
     {
         self.set.keys().fold(init, |acc, (_, l, u)| f(acc, (l, u)))
     }
@@ -12090,7 +12092,7 @@ impl<CX: ContextFamily> FlowSet<CX> {
         self.clear_gen = self.clear_gen.wrapping_add(1);
     }
 
-    fn rollback_log(&mut self, log: Vec<FlowCacheKey<CX>>) {
+    fn rollback_log(&mut self, log: Vec<FlowCacheKey>) {
         for key in log.into_iter().rev() {
             self.set.remove(&key);
         }
@@ -12825,17 +12827,17 @@ pub fn drop_generic(t: Type) -> Type {
 
 // Primitives, like string, will be promoted to their wrapper object types for
 // certain operations, like GetPropT, but not for others, like `UseT _`.
-pub fn primitive_promoting_use_t<CX: ContextFamily>(use_t: &UseT<CX>) -> bool {
+pub fn primitive_promoting_use_t(use_t: &UseT) -> bool {
     match use_t.deref() {
-        UseTInner::GetPropT(..)
-        | UseTInner::ConcretizeT(
+        UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                     | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod { .. }
+                    | ConcretizationKind::ConcretizeForGetProp { .. },
                 ..
             }),
         ) => true,
@@ -13140,10 +13142,9 @@ pub fn string_of_predicate_concretizer_variant(
     }
 }
 
-pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
+pub fn string_of_use_ctor(use_t: &UseT) -> String {
     match use_t.deref() {
         UseTInner::UseT(op, t) => format!("UseT({}, {})", string_of_use_op(op), string_of_ctor(t)),
-        UseTInner::GetPropT(..) => "GetPropT".to_string(),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
                 "ConcretizeT ConcretizeForLowerBounds".to_string()
@@ -13344,6 +13345,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             }
             ConcretizationKind::ConcretizeForMethod { .. } => {
                 "ConcretizeT ConcretizeForMethod".to_string()
+            }
+            ConcretizationKind::ConcretizeForGetProp { .. } => {
+                "ConcretizeT ConcretizeForGetProp".to_string()
             }
             ConcretizationKind::ConcretizeForMatchArg {
                 unions,
@@ -13874,11 +13878,10 @@ pub fn apply_opt_action<CX: ContextFamily>(
     }
 }
 
-/// What the object of an operation that can be part of an optional chain flows into: a use, a
-/// call of it, an access to its element at `key` or to one of its private members, a read of a
-/// property in a conditional test, or a write to a property, which are not uses.
+/// What the object of an operation that can be part of an optional chain flows into: a call of
+/// it, an access to its element at `key` or to one of its private members, a read of a property
+/// in a conditional test, a write to a property, a method call or a read of a property.
 pub enum ChainUpper<CX: ContextFamily = ()> {
-    Use(UseT<CX>),
     Call(Box<CallTData<CX>>),
     Elem {
         use_op: UseOp,
@@ -13891,12 +13894,12 @@ pub enum ChainUpper<CX: ContextFamily = ()> {
     TestProp(Box<TestPropData<CX>>),
     SetProp(Box<SetPropData>),
     Method(Box<MethodTData<CX>>),
+    GetProp(Box<GetPropTData<CX>>),
 }
 
 impl<CX: ContextFamily> Clone for ChainUpper<CX> {
     fn clone(&self) -> Self {
         match self {
-            ChainUpper::Use(u) => ChainUpper::Use(u.clone()),
             ChainUpper::Call(call) => ChainUpper::Call(call.clone()),
             ChainUpper::Elem {
                 use_op,
@@ -13915,6 +13918,7 @@ impl<CX: ContextFamily> Clone for ChainUpper<CX> {
             ChainUpper::TestProp(data) => ChainUpper::TestProp(data.clone()),
             ChainUpper::SetProp(data) => ChainUpper::SetProp(data.clone()),
             ChainUpper::Method(data) => ChainUpper::Method(data.clone()),
+            ChainUpper::GetProp(data) => ChainUpper::GetProp(data.clone()),
         }
     }
 }
@@ -13923,15 +13927,15 @@ pub fn apply_opt_use<CX: ContextFamily>(
     opt_use: OptUseT<CX>,
     t_out: type_collector::TypeCollector,
 ) -> ChainUpper<CX> {
-    let use_t = match opt_use {
+    match opt_use {
         OptUseT::OptMethodT(op, r1, r2, propref, action) => {
-            return ChainUpper::Method(Box::new(MethodTData {
+            ChainUpper::Method(Box::new(MethodTData {
                 use_op: op,
                 reason: r1,
                 prop_reason: r2,
                 propref: Box::new(propref),
                 method_action: Box::new(apply_opt_action(action, t_out)),
-            }));
+            }))
         }
         OptUseT::OptPrivateMethodT(
             use_op,
@@ -13941,48 +13945,44 @@ pub fn apply_opt_use<CX: ContextFamily>(
             class_bindings,
             static_,
             action,
-        ) => {
-            return ChainUpper::PrivateMember(PrivateMemberAccess {
-                use_op,
-                reason,
-                name,
-                class_bindings,
-                static_,
-                action: PrivateMemberAction::Method {
-                    prop_reason,
-                    method_action: Box::new(apply_opt_action(action, t_out)),
-                },
-            });
-        }
+        ) => ChainUpper::PrivateMember(PrivateMemberAccess {
+            use_op,
+            reason,
+            name,
+            class_bindings,
+            static_,
+            action: PrivateMemberAction::Method {
+                prop_reason,
+                method_action: Box::new(apply_opt_action(action, t_out)),
+            },
+        }),
         OptUseT::OptCallT {
             use_op,
             reason,
             opt_funcalltype,
             return_hint,
-        } => {
-            return ChainUpper::Call(Box::new(CallTData {
-                use_op,
-                reason,
-                call_action: Box::new(apply_opt_funcalltype(
-                    (
-                        opt_funcalltype.0,
-                        opt_funcalltype.1,
-                        opt_funcalltype.2,
-                        opt_funcalltype.3,
-                        opt_funcalltype.4,
-                    ),
-                    t_out,
-                )),
-                return_hint,
-            }));
-        }
+        } => ChainUpper::Call(Box::new(CallTData {
+            use_op,
+            reason,
+            call_action: Box::new(apply_opt_funcalltype(
+                (
+                    opt_funcalltype.0,
+                    opt_funcalltype.1,
+                    opt_funcalltype.2,
+                    opt_funcalltype.3,
+                    opt_funcalltype.4,
+                ),
+                t_out,
+            )),
+            return_hint,
+        })),
         OptUseT::OptGetPropT {
             use_op,
             reason,
             id,
             propref,
             hint,
-        } => UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+        } => ChainUpper::GetProp(Box::new(GetPropTData {
             use_op,
             reason,
             id,
@@ -13991,54 +13991,51 @@ pub fn apply_opt_use<CX: ContextFamily>(
             propref: Box::new(propref),
             tout: t_out,
             hint,
-        }))),
+        })),
         OptUseT::OptGetPrivatePropT(use_op, reason, name, class_bindings, static_) => {
-            return ChainUpper::PrivateMember(PrivateMemberAccess {
+            ChainUpper::PrivateMember(PrivateMemberAccess {
                 use_op,
                 reason,
                 name,
                 class_bindings,
                 static_,
                 action: PrivateMemberAction::Get(t_out),
-            });
+            })
         }
         OptUseT::OptTestPropT(use_op, reason, id, propref, hint) => {
-            return ChainUpper::TestProp(Box::new(TestPropData {
+            ChainUpper::TestProp(Box::new(TestPropData {
                 use_op,
                 reason,
                 id,
                 propref: Box::new(propref),
                 tout: t_out,
                 hint,
-            }));
+            }))
         }
-        OptUseT::OptGetElemT(use_op, reason, id, from_annot, key_loc, key) => {
-            return ChainUpper::Elem {
-                use_op,
-                reason,
-                key_loc,
-                key,
-                action: ElemAction::ReadElem(Box::new(ReadElemData {
-                    id,
-                    from_annot,
-                    skip_optional: false,
-                    access_iterables: false,
-                    fallback_loc: None,
-                    tout: t_out,
-                })),
-            };
-        }
+        OptUseT::OptGetElemT(use_op, reason, id, from_annot, key_loc, key) => ChainUpper::Elem {
+            use_op,
+            reason,
+            key_loc,
+            key,
+            action: ElemAction::ReadElem(Box::new(ReadElemData {
+                id,
+                from_annot,
+                skip_optional: false,
+                access_iterables: false,
+                fallback_loc: None,
+                tout: t_out,
+            })),
+        },
         OptUseT::OptCallElemT(use_op, reason_call, reason, key_loc, key, call) => {
-            return ChainUpper::Elem {
+            ChainUpper::Elem {
                 use_op,
                 reason,
                 key_loc,
                 key,
                 action: ElemAction::CallElem(reason_call, Box::new(apply_opt_action(call, t_out))),
-            };
+            }
         }
-    };
-    ChainUpper::Use(use_t)
+    }
 }
 
 pub fn mk_enum_type(reason: Reason, enum_info: Rc<EnumInfo>) -> Type {
@@ -14275,7 +14272,7 @@ mod tests {
         assert_eq!(size_of::<super::LookupKind>(), 16);
         assert_eq!(size_of::<super::ElemAction>(), 24);
         assert_eq!(size_of::<super::SpeculationHintState>(), 16);
-        assert_eq!(size_of::<super::FlowCacheKey<()>>(), 24);
+        assert_eq!(size_of::<super::FlowCacheKey>(), 24);
         assert_eq!(size_of::<super::EnumPossibleExhaustiveCheckT>(), 16);
         assert_eq!(size_of::<super::union_rep::FinallyOptimizedRep>(), 24);
         assert_eq!(size_of::<Option<flow_aloc::ALocId>>(), 32);
@@ -14292,7 +14289,7 @@ mod tests {
         assert_eq!(size_of::<super::PropertyInner>(), 56);
         assert_eq!(size_of::<super::Property>(), 56);
         assert_eq!(size_of::<Option<std::rc::Rc<super::FieldExtraLocs>>>(), 8);
-        assert_eq!(size_of::<super::FlowSet<()>>(), 72);
+        assert_eq!(size_of::<super::FlowSet>(), 72);
     }
 
     #[test]

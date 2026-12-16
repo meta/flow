@@ -56,7 +56,7 @@ pub(super) fn eval_selector<'cx>(
     use flow_typing_type::type_::hint_unavailable;
     use flow_typing_type::type_util::mk_named_prop;
 
-    let use_t = match selector {
+    match selector {
         Selector::Prop(name_str, has_default) => {
             let name = Name::new(name_str.dupe());
             let lookup = |cx: &mut Context<'cx>| -> Result<(), FlowJsException> {
@@ -105,108 +105,102 @@ pub(super) fn eval_selector<'cx>(
                     }
                 }
             };
-            let getprop_ub = || -> UseT<Cx> {
-                UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                    use_op: unknown_use(),
-                    reason: reason.dupe(),
-                    id: Some(id),
-                    from_annot: annot,
-                    skip_optional: false,
-                    propref: Box::new(mk_named_prop(reason.dupe(), false, name.dupe())),
-                    tout: tout.dupe(),
-                    hint: hint_unavailable(),
-                })))
+            let get_prop = |cx: &mut Context<'cx>| {
+                dispatch::get_prop(
+                    cx,
+                    env,
+                    trace,
+                    curr_t,
+                    &GetPropTData {
+                        use_op: unknown_use(),
+                        reason: reason.dupe(),
+                        id: Some(id),
+                        from_annot: annot,
+                        skip_optional: false,
+                        propref: Box::new(mk_named_prop(reason.dupe(), false, name.dupe())),
+                        tout: tout.dupe(),
+                        hint: hint_unavailable(),
+                    },
+                )
             };
             if *has_default {
                 match curr_t.deref() {
                     TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::NullT(_)) => {
-                        getprop_ub()
+                        get_prop(cx)
                     }
                     TypeInner::DefT(_, def_t) => {
                         if let DefTInner::ObjT(obj) = &**def_t {
                             if matches!(obj.proto_t.deref(), TypeInner::ObjProtoT(_))
                                 && obj_type::is_exact(&obj.flags.obj_kind)
                             {
-                                return lookup(cx);
+                                lookup(cx)
                             } else {
-                                getprop_ub()
+                                get_prop(cx)
                             }
                         } else {
-                            getprop_ub()
+                            get_prop(cx)
                         }
                     }
-                    _ => getprop_ub(),
+                    _ => get_prop(cx),
                 }
             } else {
-                getprop_ub()
+                get_prop(cx)
             }
         }
-        Selector::Elem(key_loc, key_t) => {
-            return dispatch::elem_access(
-                cx,
-                env,
-                trace,
-                &unknown_use(),
-                reason,
-                Some(key_loc),
-                key_t,
-                curr_t,
-                &ElemAction::ReadElem(Box::new(ReadElemData {
-                    id: None,
-                    from_annot: annot,
-                    skip_optional: false,
-                    access_iterables: false,
-                    fallback_loc: None,
-                    tout: tout.dupe(),
-                })),
-            );
-        }
-        Selector::ObjRest(xs) => {
-            return obj_rest(
-                cx,
-                env,
-                trace,
-                reason,
-                curr_t,
-                &ObjRest {
-                    props: xs.dupe(),
-                    id,
-                    literal: true,
-                },
-                tout,
-            );
-        }
-        Selector::ArrRest(i) => {
-            return multi_arg_helpers::arr_rest(
-                cx,
-                env,
-                trace,
-                &unknown_use(),
-                reason,
-                *i,
-                true,
-                curr_t,
-                tout,
-            );
-        }
-        Selector::Default => {
-            return filter_nullish(
-                cx,
-                env,
-                trace.map(DepthTrace::rec_trace),
-                reason,
-                curr_t,
-                NullishFilter {
-                    maybe: false,
-                    keep_ts_void: false,
-                },
-                tout,
-            );
-        }
-    };
-    match trace {
-        None => helpers::flow(cx, env, (curr_t, &use_t)),
-        Some(_) => flow_opt(cx, env, trace, (curr_t, &use_t)),
+        Selector::Elem(key_loc, key_t) => dispatch::elem_access(
+            cx,
+            env,
+            trace,
+            &unknown_use(),
+            reason,
+            Some(key_loc),
+            key_t,
+            curr_t,
+            &ElemAction::ReadElem(Box::new(ReadElemData {
+                id: None,
+                from_annot: annot,
+                skip_optional: false,
+                access_iterables: false,
+                fallback_loc: None,
+                tout: tout.dupe(),
+            })),
+        ),
+        Selector::ObjRest(xs) => obj_rest(
+            cx,
+            env,
+            trace,
+            reason,
+            curr_t,
+            &ObjRest {
+                props: xs.dupe(),
+                id,
+                literal: true,
+            },
+            tout,
+        ),
+        Selector::ArrRest(i) => multi_arg_helpers::arr_rest(
+            cx,
+            env,
+            trace,
+            &unknown_use(),
+            reason,
+            *i,
+            true,
+            curr_t,
+            tout,
+        ),
+        Selector::Default => filter_nullish(
+            cx,
+            env,
+            trace.map(DepthTrace::rec_trace),
+            reason,
+            curr_t,
+            NullishFilter {
+                maybe: false,
+                keep_ts_void: false,
+            },
+            tout,
+        ),
     }
 }
 
@@ -1328,7 +1322,7 @@ fn eval_destructor_inner<'cx>(
                           f: Option<Box<dyn Fn(Type) -> Type>>,
                           r: Reason,
                           members: Vec<Type>,
-                          upper: UseT<Cx>|
+                          upper: UseT|
      -> Result<(), FlowJsException> {
         let f: Box<dyn Fn(Type) -> Type> = f.unwrap_or_else(|| Box::new(|t| t));
         let destructor = TypeDestructorT::new(TypeDestructorTInner(
@@ -1764,21 +1758,26 @@ fn eval_destructor_inner<'cx>(
                 ),
                 Destructor::PropertyType { name } => {
                     let reason_op = reason.dupe().replace_desc(None);
-                    let u = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: None,
-                        from_annot: true,
-                        skip_optional: false,
-                        propref: Box::new(flow_typing_type::type_util::mk_named_prop(
-                            reason_op,
-                            false,
-                            name.dupe(),
-                        )),
-                        tout: tout.dupe(),
-                        hint: hint_unavailable(),
-                    })));
-                    rec_flow(cx, env, trace, (t, &u))
+                    dispatch::get_prop(
+                        cx,
+                        env,
+                        Some(trace),
+                        t,
+                        &GetPropTData {
+                            use_op: use_op.dupe(),
+                            reason: reason.dupe(),
+                            id: None,
+                            from_annot: true,
+                            skip_optional: false,
+                            propref: Box::new(flow_typing_type::type_util::mk_named_prop(
+                                reason_op,
+                                false,
+                                name.dupe(),
+                            )),
+                            tout: tout.dupe(),
+                            hint: hint_unavailable(),
+                        },
+                    )
                 }
                 Destructor::ElementType { index_type } => dispatch::elem_access(
                     cx,
@@ -2205,17 +2204,22 @@ fn eval_optional_indexed_access<'cx>(
             _ => match index {
                 OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(name) => {
                     let reason_op = reason.dupe().replace_desc(None);
-                    let u = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason.dupe(),
-                        id: None,
-                        from_annot: true,
-                        skip_optional: false,
-                        propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
-                        tout: tout.dupe(),
-                        hint: hint_unavailable(),
-                    })));
-                    rec_flow(cx, env, trace, (&t, &u))?;
+                    dispatch::get_prop(
+                        cx,
+                        env,
+                        Some(trace),
+                        &t,
+                        &GetPropTData {
+                            use_op: use_op.dupe(),
+                            reason: reason.dupe(),
+                            id: None,
+                            from_annot: true,
+                            skip_optional: false,
+                            propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
+                            tout: tout.dupe(),
+                            hint: hint_unavailable(),
+                        },
+                    )?;
                 }
                 OptionalIndexedAccessIndex::OptionalIndexedAccessTypeIndex(key_t) => {
                     dispatch::elem_access(

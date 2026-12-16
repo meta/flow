@@ -39,8 +39,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeTKind;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::poly;
@@ -316,7 +314,7 @@ pub fn get_prop<'a>(
     let f = move |cx: &mut Context<'_>, l: Type| -> Result<Type, JobError> {
         let op_reason_for_flow = op_reason_inner.dupe();
         tvar_resolver::collect_and_fully_resolve_where(cx, op_reason_inner, |cx, tout| {
-            let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+            let data = GetPropTData {
                 use_op,
                 reason: op_reason_for_flow,
                 id: None,
@@ -329,8 +327,8 @@ pub fn get_prop<'a>(
                 }),
                 tout: tout.dupe(),
                 hint: hint_unavailable(),
-            })));
-            flow_js::flow_non_speculating(cx, (&l, &use_t))
+            };
+            flow_js::get_prop_non_speculating(cx, (&l, &data))
         })
     };
     map_on_resolved_type(cx, op_reason, l, f)
@@ -397,7 +395,7 @@ pub fn qualify_type<'a>(
                 } else {
                     t
                 };
-                let use_t = UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
+                let data = GetPropTData {
                     use_op: use_op.dupe(),
                     reason: op_reason_for_flow.dupe(),
                     id: None,
@@ -410,8 +408,8 @@ pub fn qualify_type<'a>(
                     }),
                     tout: tout.dupe(),
                     hint: hint_unavailable(),
-                })));
-                flow_js::flow_non_speculating(cx, (&obj_t, &use_t))?;
+                };
+                flow_js::get_prop_non_speculating(cx, (&obj_t, &data))?;
             }
             Ok(())
         })

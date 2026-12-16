@@ -12,7 +12,7 @@ use super::*;
 /// Returns true if flowing `any` into `u` succeeds trivially and can short-circuit.
 /// Returns false if `u` needs to be handled by `__flow` (for example, uses with an
 /// output collector or types that check/expand `any` specially).
-pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
+pub(super) fn any_short_circuits(u: &UseT) -> bool {
     match u.deref() {
         UseTInner::UseT(_, t) => match t.deref() {
             TypeInner::DefT(_, def_t) => match def_t.deref() {
@@ -36,7 +36,7 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
                 ..
             }),
         ) => true,
-        UseTInner::GetPropT(..) | UseTInner::ConcretizeT(..) => false,
+        UseTInner::ConcretizeT(..) => false,
     }
 }
 
