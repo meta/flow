@@ -62,6 +62,8 @@ use flow_typing_context::ContextArena;
 use flow_typing_context::MasterContext;
 use flow_typing_context::Metadata;
 use flow_typing_context::OverridableMetadata;
+use flow_typing_context::docblock_overrides;
+use flow_typing_context::mk_context_metadata;
 use flow_typing_errors::error_message::InternalError;
 use flow_typing_errors::error_suppressions::ErrorSuppressions;
 use flow_typing_errors::flow_error::ErrorSet;
@@ -799,6 +801,10 @@ pub type CheckFileAccs = (
 /// the files checked after them.
 pub struct Checker {
     transaction: Arc<Transaction>,
+    tsrs_checker: bool,
+    all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
+    global_libdefs: Arc<BTreeSet<FileKey>>,
+    base_metadata: Metadata,
     find_ref_request: flow_services_references::find_refs_types::Request,
     check_file_and_comp_env: check_service::CheckFileAndCompEnv,
     cache: CheckCache,
@@ -831,10 +837,69 @@ impl Checker {
         }
     }
 
-    /// Drops the contexts of the dependencies of the files checked so far.
+    /// Checks `file` and returns only its `CheckFileAccs` (errors, warnings, suppressions,
+    /// coverage, find-refs, duration). For TypeScript files under `experimental.tsrs_checker` when
+    /// neither coverage nor find-refs is requested, bypasses Flow `Context`/`ALoc`/TAST creation.
+    pub fn check_accs(&mut self, file: FileKey) -> CheckJobOutcome<CheckFileAccs> {
+        if self.tsrs_checker
+            && files::has_ts_ext(&file)
+            && !file.is_lib_file()
+            && !files::is_lib_file(&self.all_unordered_libs, &file)
+            && !self.global_libdefs.contains(&file)
+            && matches!(
+                &self.find_ref_request.def_info,
+                flow_services_get_def::get_def_types::DefInfo::NoDefinition(_)
+            )
+            && !self.compute_coverage
+        {
+            let start_time = Instant::now();
+            let parse = match self.transaction.get_typed_parse(&file) {
+                Some(p) => p,
+                None => return CheckJobOutcome::Ok(None),
+            };
+            let ast = parse.ast_unsafe(&file);
+            let (_file_sig, tolerable_errors) = parse.tolerable_file_sig_unsafe(&file);
+            let docblock = parse.docblock_unsafe(&file);
+            let metadata = docblock_overrides(&docblock, &file, self.base_metadata.clone());
+            let aloc_table: flow_aloc::LazyALocTable = {
+                let file_for_aloc = file.dupe();
+                let parse_for_aloc = parse.dupe();
+                Rc::new(LazyCell::new(Box::new(move || {
+                    Rc::new(ALocTable::unpack(
+                        file_for_aloc.dupe(),
+                        &parse_for_aloc.aloc_table_unsafe(&file_for_aloc),
+                    ))
+                })
+                    as Box<dyn FnOnce() -> Rc<ALocTable>>))
+            };
+            let (errors, warnings, suppressions) = (self.check_file_and_comp_env.check_tsrs_accs)(
+                &file,
+                &metadata,
+                &ast.all_comments,
+                ast.as_ref(),
+                &tolerable_errors,
+                aloc_table,
+            );
+            let duration = start_time.elapsed().as_secs_f64();
+            if duration > 5.0 {
+                eprintln!("[SLOW-CHECK] {:>8.3}s  {}", duration, file.as_str());
+            }
+            return CheckJobOutcome::Ok(Some((
+                errors,
+                warnings,
+                suppressions,
+                None,
+                Ok(Vec::new()),
+                duration,
+            )));
+        }
+        self.check(file, |_, r| r)
+    }
+
+    /// Drops Flow's cached dependency contexts. `TsrsWorkerSession` self-bounds via its own
+    /// `max_region_bytes` budget and is dropped at the end of `check_files`.
     pub fn clear_cache(&mut self) {
         self.cache.clear_dependencies();
-        (self.check_file_and_comp_env.clear_tsrs_cache)();
     }
 
     fn check_file<R>(
@@ -844,13 +909,17 @@ impl Checker {
     ) -> Result<Option<R>, flow_utils_concurrency::job_error::JobError> {
         let Checker {
             transaction,
+            tsrs_checker: _,
+            all_unordered_libs: _,
+            global_libdefs: _,
+            base_metadata: _,
             find_ref_request,
             check_file_and_comp_env:
                 check_service::CheckFileAndCompEnv {
                     make_cx,
                     check_file,
                     compute_env: _,
-                    clear_tsrs_cache: _,
+                    check_tsrs_accs: _,
                 },
             cache,
             compute_coverage,
@@ -1054,7 +1123,7 @@ pub fn check_contents_context(
         mut make_cx,
         mut check_file,
         compute_env: _,
-        clear_tsrs_cache: _,
+        check_tsrs_accs: _,
     } = check_service::mk_check_file(
         transaction.dupe(),
         options.dupe(),
@@ -1153,7 +1222,7 @@ pub fn compute_env_of_contents(
         mut make_cx,
         check_file: _,
         mut compute_env,
-        clear_tsrs_cache: _,
+        check_tsrs_accs: _,
     } = check_service::mk_check_file(
         transaction.dupe(),
         options.dupe(),
@@ -1358,16 +1427,23 @@ pub fn mk_check(
 ) -> Checker {
     let mut cache = CheckCache::create(10_000_000);
     let compute_coverage = options.compute_coverage;
+    let tsrs_checker = options.tsrs_checker;
+    let global_libdefs = master_cx.global_libdefs();
+    let base_metadata = mk_context_metadata(&options, global_libdefs.dupe());
     let check_file_and_comp_env = check_service::mk_check_file(
         transaction.dupe(),
         options,
-        all_unordered_libs,
+        all_unordered_libs.dupe(),
         master_cx,
         &mut cache,
         shared_tsrs,
     );
     Checker {
         transaction,
+        tsrs_checker,
+        all_unordered_libs,
+        global_libdefs,
+        base_metadata,
         find_ref_request,
         check_file_and_comp_env,
         cache,

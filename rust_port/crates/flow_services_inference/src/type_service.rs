@@ -1036,12 +1036,28 @@ mod check_files {
             let check_start_time = Instant::now();
             let max_size = options.max_files_checked_per_worker as usize;
             let num_workers = pool.num_workers();
+            let files_to_schedule: Vec<FileKey> = if options.tsrs_checker {
+                // Schedule dependencies before dependents (reverse topsort order) so a worker's
+                // persistent `TsrsWorkerSession` checks leaves before loading their `PackedTypeSig`
+                // as a dependency of a later file, avoiding `has_cached_dep` isolated fallbacks.
+                topsort(
+                    files.iter().map(|f| f.dupe()),
+                    implementation_dependency_graph,
+                )
+                .into_iter()
+                .rev()
+                .flat_map(|component| component.into_iter())
+                .filter(|f| files.contains(f))
+                .collect()
+            } else {
+                files.iter().map(|f| f.dupe()).collect()
+            };
             let (next, mk_next_merge, files_completed) = job_utils::mk_next(
                 intermediate_result_callback,
                 quiet,
                 max_size,
                 num_workers,
-                files.iter().map(|f| f.dupe()).collect(),
+                files_to_schedule,
             );
             type WorkerState = merge_service::Checker;
             thread_local! {
@@ -1136,7 +1152,7 @@ mod check_files {
                             }
 
                             match job_utils::mk_job_stealing(
-                                &mut |file| checker.check(file, |_, r| r),
+                                &mut |file| checker.check_accs(file),
                                 &options_for_job,
                                 deque,
                             ) {
@@ -1173,7 +1189,7 @@ mod check_files {
                                     *opt = Some(mk_check_for_steal());
                                 }
                                 let checker = opt.as_mut().unwrap();
-                                match checker.check(file.dupe(), |_, r| r) {
+                                match checker.check_accs(file.dupe()) {
                                     merge_service::CheckJobOutcome::Ok(r) => {
                                         acc.0.as_mut().unwrap().push((file, Ok(r)));
                                     }

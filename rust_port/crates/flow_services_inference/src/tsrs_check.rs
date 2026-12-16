@@ -24,6 +24,7 @@ use std::sync::RwLock;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
+use flow_aloc::LazyALocTable;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::options::Options;
@@ -46,10 +47,14 @@ use flow_tsrs::TsrsDiagnosticCategory;
 use flow_tsrs::TsrsTargetInput;
 use flow_tsrs::TsrsWorkerSession;
 use flow_type_sig::packed_type_sig::Module as PackedTypeSigModule;
+use flow_type_sig::signature_error::TolerableError;
 use flow_typing::type_inference;
 use flow_typing_context::BuiltinsGroup;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::ErrorMessage;
+use flow_typing_errors::error_suppressions::ErrorSuppressions;
+use flow_typing_errors::flow_error::ErrorSet;
+use flow_typing_errors::flow_error::error_of_msg;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::any_t;
@@ -515,4 +520,98 @@ pub fn check_ts_file_via_tsrs(
 
     let Ok(tast) = polymorphic_ast_mapper::program(&mut UntypedTastMapper, aloc_ast);
     tast
+}
+
+/// Checks a TypeScript file directly via `TsrsWorkerSession` without constructing a Flow
+/// `Context`, Flow dependency `SigFile`s, `ALoc` AST, or untyped `TypedAst`.
+pub fn check_ts_file_accs(
+    session: &mut TsrsWorkerSession,
+    lint_severities: &LintSettings<Severity>,
+    include_suppressions: bool,
+    file_key: &FileKey,
+    comments: &[ast::Comment<Loc>],
+    ast: &ast::Program<Loc, Loc>,
+    tolerable_errors: &[TolerableError<Loc>],
+    aloc_table: LazyALocTable,
+) -> (ErrorSet, ErrorSet, ErrorSuppressions) {
+    let mut errors = ErrorSet::new();
+    let abs_path = file_key.to_absolute();
+    let source_text = match std::fs::read_to_string(&abs_path) {
+        Ok(text) => text,
+        Err(io_err) => {
+            let loc = Loc {
+                source: Some(file_key.dupe()),
+                start: flow_parser::loc::Position { line: 1, column: 0 },
+                end: flow_parser::loc::Position { line: 1, column: 0 },
+            };
+            errors.add(error_of_msg(
+                file_key.dupe(),
+                ErrorMessage::ETsDiagnostic(Box::new((
+                    ALoc::of_loc(loc),
+                    6053,
+                    FlowSmolStr::new(format!("File '{abs_path}' could not be read: {io_err}")),
+                ))),
+            ));
+            let errors = if tolerable_errors.is_empty() {
+                errors
+            } else {
+                let tolerable_error_set = crate::inference_utils::set_of_file_sig_tolerable_errors(
+                    file_key.dupe(),
+                    tolerable_errors,
+                );
+                errors.union(&tolerable_error_set)
+            };
+            return (errors, ErrorSet::new(), ErrorSuppressions::empty());
+        }
+    };
+
+    let input = TsrsTargetInput {
+        file_key: file_key.dupe(),
+        file_name: abs_path,
+        source_text: &source_text,
+        ast,
+    };
+    let diagnostics = session.check_file(&input);
+
+    let (severity_cover, mut suppressions, suppression_errors) =
+        type_inference::scan_for_suppressions(
+            false,
+            lint_severities,
+            vec![(file_key.dupe(), comments)],
+        );
+    for err in suppression_errors {
+        errors.add(error_of_msg(file_key.dupe(), err));
+    }
+
+    for diag in diagnostics {
+        if diag.category != TsrsDiagnosticCategory::Error {
+            continue;
+        }
+        let mut msg = diag.message;
+        for chain_line in diag.message_chain {
+            msg.push('\n');
+            msg.push_str(&chain_line);
+        }
+        let aloc = ALoc::of_loc(diag.loc);
+        errors.add(error_of_msg(
+            file_key.dupe(),
+            ErrorMessage::ETsDiagnostic(Box::new((aloc, diag.code, FlowSmolStr::new(msg)))),
+        ));
+    }
+
+    let errors = if tolerable_errors.is_empty() {
+        errors
+    } else {
+        let tolerable_error_set = crate::inference_utils::set_of_file_sig_tolerable_errors(
+            file_key.dupe(),
+            tolerable_errors,
+        );
+        errors.union(&tolerable_error_set)
+    };
+
+    let mut aloc_tables = HashMap::with_capacity(1);
+    aloc_tables.insert(file_key.dupe(), aloc_table);
+    let (errors, warnings) =
+        suppressions.filter_lints(errors, &aloc_tables, include_suppressions, &severity_cover);
+    (errors, warnings, suppressions)
 }

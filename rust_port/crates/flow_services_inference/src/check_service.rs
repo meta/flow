@@ -39,6 +39,7 @@ use flow_parser::loc::Loc;
 use flow_parser_utils::file_sig::FileSig;
 use flow_type_sig::compact_table::Index;
 use flow_type_sig::packed_type_sig::Module as PackedTypeSigModule;
+use flow_type_sig::signature_error::TolerableError;
 use flow_type_sig::type_sig_options::TypeSigOptions;
 use flow_type_sig::type_sig_pack as Pack;
 use flow_typing::merge::mk_builtins;
@@ -112,7 +113,20 @@ pub struct CheckFileAndCompEnv {
             &FileSig,
         ) -> Result<(), flow_utils_concurrency::job_error::JobError>,
     >,
-    pub clear_tsrs_cache: Box<dyn FnMut()>,
+    pub check_tsrs_accs: Box<
+        dyn FnMut(
+            &FileKey,
+            &Metadata,
+            &[flow_parser::ast::Comment<Loc>],
+            &ast::Program<Loc, Loc>,
+            &[TolerableError<Loc>],
+            LazyALocTable,
+        ) -> (
+            flow_typing_errors::flow_error::ErrorSet,
+            flow_typing_errors::flow_error::ErrorSet,
+            flow_typing_errors::error_suppressions::ErrorSuppressions,
+        ),
+    >,
 }
 
 fn typed_builtin_module_opt(
@@ -920,13 +934,45 @@ pub fn mk_check_file(
     let tsrs_session: Rc<std::cell::RefCell<Option<flow_tsrs::TsrsWorkerSession>>> =
         Rc::new(std::cell::RefCell::new(None));
 
-    let clear_tsrs_cache: Box<dyn FnMut()> = {
+    let check_tsrs_accs = {
+        let options = options.dupe();
+        let transaction = transaction.dupe();
+        let all_unordered_libs = all_unordered_libs.dupe();
+        let global_libdefs = master_cx.global_libdefs();
+        let builtins_group = master_cx.builtins_group().cloned();
         let tsrs_session = tsrs_session.dupe();
-        Box::new(move || {
-            if let Some(session) = tsrs_session.borrow_mut().as_mut() {
-                session.clear();
-            }
-        })
+        let shared_tsrs = shared_tsrs.dupe();
+        Box::new(
+            move |file_key: &FileKey,
+                  metadata: &Metadata,
+                  comments: &[flow_parser::ast::Comment<Loc>],
+                  ast: &ast::Program<Loc, Loc>,
+                  tolerable_errors: &[TolerableError<Loc>],
+                  aloc_table: LazyALocTable| {
+                let lint_severities = get_lint_severities(metadata, &options);
+                let mut guard = tsrs_session.borrow_mut();
+                let session = guard.get_or_insert_with(|| {
+                    crate::tsrs_check::mk_tsrs_worker_session(
+                        shared_tsrs.as_ref(),
+                        transaction.dupe(),
+                        options.dupe(),
+                        all_unordered_libs.dupe(),
+                        global_libdefs.dupe(),
+                        builtins_group.as_ref(),
+                    )
+                });
+                crate::tsrs_check::check_ts_file_accs(
+                    session,
+                    &lint_severities,
+                    options.include_suppressions,
+                    file_key,
+                    comments,
+                    ast,
+                    tolerable_errors,
+                    aloc_table,
+                )
+            },
+        )
     };
 
     let check_file = {
@@ -1010,6 +1056,6 @@ pub fn mk_check_file(
         make_cx,
         check_file,
         compute_env,
-        clear_tsrs_cache,
+        check_tsrs_accs,
     }
 }

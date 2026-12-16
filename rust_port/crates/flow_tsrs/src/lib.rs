@@ -335,9 +335,11 @@ pub struct TsrsTargetInput<'a> {
     pub ast: &'a ast::Program<Loc, Loc>,
 }
 
-/// Default cap on lazily converted dependency `PackedTypeSig`s kept per worker session before
-/// recycling the arena (mirrors Flow's bounded `CheckCache` eviction).
-pub const DEFAULT_MAX_CACHED_DEPS: usize = 512;
+/// Default cap on lazily loaded dependencies per worker session before recycling the worker
+/// `Checker` (bounds heap-allocated `tsrs_checker` `FxHashMap`s and `LazyDepCache` tables that are
+/// outside `Region::allocated_bytes()`). Dependency `SourceFile`s remain shared in
+/// [`SharedDepSigCache`], so recycling does not re-convert or re-bind them.
+pub const DEFAULT_MAX_CACHED_DEPS: usize = 2048;
 /// Default cap on per-worker `tsrs` arena capacity before recycling (64 MiB).
 pub const DEFAULT_MAX_REGION_BYTES: usize = 64 * 1024 * 1024;
 
@@ -361,7 +363,7 @@ impl Drop for ActiveTargetGuard {
     }
 }
 
-/// Per-worker persistent `tsrs_checker` session aligned with Flow's `CheckCache` lifecycle.
+/// Per-worker persistent `tsrs_checker` session.
 ///
 /// Builtins (`MasterContext` `PackedTypeSig::Builtins`) are merged into the worker's `Checker`
 /// once per session, and cross-file dependencies are loaded lazily on demand from Flow's
@@ -409,12 +411,10 @@ impl TsrsWorkerSession {
         self.inner = None;
     }
 
-    fn take_inner(&mut self, target_norm_path: &str) -> WorkerCheckerInner {
+    fn take_inner(&mut self) -> WorkerCheckerInner {
         let existing = self.inner.take().filter(|inner| {
             inner.program.cached_dep_count() < self.max_cached_deps
                 && inner._region.allocated_bytes() < self.max_region_bytes
-                && !inner.checked_paths.contains(target_norm_path)
-                && !inner.program.has_cached_dep(target_norm_path)
         });
         existing.unwrap_or_else(|| {
             // Use a registered `Region::new` rather than `new_scratch`: `BuiltinsCache` sets
@@ -464,9 +464,21 @@ impl TsrsWorkerSession {
             return self.check_file_isolated_lazy(input, &target_norm_name, &[]);
         }
 
+        // If this file was already checked earlier or loaded as an ambient dependency signature
+        // in the persistent worker `Checker`, check it in an isolated checker instead of
+        // discarding the worker's warm `Checker` and its memoized library/dependency types.
+        if let Some(inner) = &self.inner
+            && inner.program.cached_dep_count() < self.max_cached_deps
+            && inner._region.allocated_bytes() < self.max_region_bytes
+            && (inner.checked_paths.contains(&target_norm_name)
+                || inner.program.has_cached_dep(&target_norm_name))
+        {
+            return self.check_file_isolated_lazy(input, &target_norm_name, &[]);
+        }
+
         // Take ownership of `WorkerCheckerInner` for the duration of the check so any unwind
         // drops a potentially half-mutated `Checker` instead of reusing it on later files.
-        let mut inner = self.take_inner(&target_norm_name);
+        let mut inner = self.take_inner();
         let outcome = {
             let _scope = inner._region.enter();
             let target_sf = ast_convert::convert_flow_program_to_source_file(

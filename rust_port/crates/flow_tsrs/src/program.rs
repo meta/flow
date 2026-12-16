@@ -724,6 +724,7 @@ struct LazyDepCache {
     /// `tsrs_checker` merges the target's blocks once without stripping unrelated augmentations
     /// (such as `"react"` when a `.tsx` file contains `declare global` or augments another module).
     target_augmented_paths: FxHashSet<String>,
+    augmenting_dep_keys: FxHashMap<String, FileKey>,
     augmenting_deps: Vec<(FileKey, String)>,
 }
 
@@ -796,6 +797,7 @@ impl FlowTsrsProgram {
                 active_target: None,
                 active_target_referenced: false,
                 target_augmented_paths: FxHashSet::default(),
+                augmenting_dep_keys: FxHashMap::default(),
                 augmenting_deps: Vec::new(),
             }),
         };
@@ -1005,6 +1007,9 @@ impl FlowTsrsProgram {
                 return Some(aug_sf);
             }
             if let Some(&cached) = guard.dep_files.get(&norm) {
+                if let Some(aug_fk) = guard.augmenting_dep_keys.get(&norm).duped() {
+                    guard.augmenting_deps.push((aug_fk, norm));
+                }
                 return cached;
             }
             guard.file_keys_by_path.get(&norm).duped()?
@@ -1040,6 +1045,10 @@ impl FlowTsrsProgram {
         });
         let mut guard = lazy.lock_cache();
         if has_augmentations {
+            guard
+                .augmenting_dep_keys
+                .entry(norm.clone())
+                .or_insert_with(|| dep_fk.dupe());
             guard.augmenting_deps.push((dep_fk, norm.clone()));
         }
         match guard.dep_files.entry(norm) {
