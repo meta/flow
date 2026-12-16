@@ -10206,12 +10206,59 @@ pub mod concretize_seen {
     use std::cell::RefCell;
     use std::collections::BTreeSet;
     use std::collections::HashMap;
+    use std::hash::Hash;
+    use std::hash::Hasher;
+    use std::ops::Deref;
     use std::rc::Rc;
 
     use dupe::Dupe;
+    use flow_data_structure_wrapper::int_map::FxHashMap;
 
     use super::Type;
+    use super::TypeInner;
     use super::inter_rep::InterRep;
+
+    /// A type application on the stack of the ones being expanded, as a key of
+    /// `ConcretizeSeen::expanding_type_app_counts`. Two keys are equal when their types are. The
+    /// hash only reads the kinds of the application, of what it applies and of its arguments, and
+    /// the ids of the type variables among those, which equal types share, so hashing does not
+    /// walk the types.
+    #[derive(Debug, Clone)]
+    struct ExpandingTypeApp(Type);
+
+    impl PartialEq for ExpandingTypeApp {
+        fn eq(&self, other: &Self) -> bool {
+            self.0 == other.0
+        }
+    }
+
+    impl Eq for ExpandingTypeApp {}
+
+    impl Hash for ExpandingTypeApp {
+        fn hash<H: Hasher>(&self, state: &mut H) {
+            fn hash_kind<H: Hasher>(t: &Type, state: &mut H) {
+                std::mem::discriminant(t.deref()).hash(state);
+                if let TypeInner::OpenT(tvar) = t.deref() {
+                    tvar.id().hash(state);
+                }
+            }
+            hash_kind(&self.0, state);
+            match self.0.deref() {
+                TypeInner::TypeAppT(data) => {
+                    hash_kind(&data.type_, state);
+                    data.targs.iter().for_each(|targ| hash_kind(targ, state));
+                }
+                TypeInner::ThisTypeAppT(data) => {
+                    hash_kind(&data.type_, state);
+                    data.targs
+                        .iter()
+                        .flat_map(|targs| targs.iter())
+                        .for_each(|targ| hash_kind(targ, state));
+                }
+                _ => {}
+            }
+        }
+    }
 
     #[derive(Debug, Clone)]
     pub struct ConcretizeSeen {
@@ -10220,6 +10267,9 @@ pub mod concretize_seen {
         /// such as a shared alias, adds nothing to what its first concretization collected.
         shared: RefCell<BTreeSet<Type>>,
         expanding_type_apps: RefCell<Vec<Type>>,
+        /// How many times each type application is in `expanding_type_apps`, for
+        /// `is_expanding_type_app` to look it up without scanning the stack.
+        expanding_type_app_counts: RefCell<FxHashMap<ExpandingTypeApp, usize>>,
         /// The intersections kept whole so far, by identity, each with its members concretized,
         /// or `None` while they are being concretized. Every copy made during one concretization
         /// shares them.
@@ -10264,6 +10314,7 @@ pub mod concretize_seen {
                 seen: RefCell::new(BTreeSet::new()),
                 shared: RefCell::new(BTreeSet::new()),
                 expanding_type_apps: RefCell::new(Vec::new()),
+                expanding_type_app_counts: RefCell::new(FxHashMap::default()),
                 kept_intersections: Rc::new(RefCell::new(HashMap::new())),
             }
         }
@@ -10292,15 +10343,32 @@ pub mod concretize_seen {
         }
 
         pub fn is_expanding_type_app(&self, t: &Type) -> bool {
-            self.expanding_type_apps.borrow().contains(t)
+            self.expanding_type_app_counts
+                .borrow()
+                .contains_key(&ExpandingTypeApp(t.dupe()))
         }
 
         pub fn push_expanding_type_app(&self, t: Type) {
+            *self
+                .expanding_type_app_counts
+                .borrow_mut()
+                .entry(ExpandingTypeApp(t.dupe()))
+                .or_insert(0) += 1;
             self.expanding_type_apps.borrow_mut().push(t);
         }
 
         pub fn pop_expanding_type_app(&self) {
-            self.expanding_type_apps.borrow_mut().pop();
+            let Some(t) = self.expanding_type_apps.borrow_mut().pop() else {
+                return;
+            };
+            let key = ExpandingTypeApp(t);
+            let mut counts = self.expanding_type_app_counts.borrow_mut();
+            if let Some(count) = counts.get_mut(&key) {
+                *count -= 1;
+                if *count == 0 {
+                    counts.remove(&key);
+                }
+            }
         }
 
         /// For the members of a kept intersection: the type applications being expanded, without
@@ -10310,6 +10378,7 @@ pub mod concretize_seen {
                 seen: RefCell::new(BTreeSet::new()),
                 shared: RefCell::new(BTreeSet::new()),
                 expanding_type_apps: self.expanding_type_apps.clone(),
+                expanding_type_app_counts: self.expanding_type_app_counts.clone(),
                 kept_intersections: self.kept_intersections.dupe(),
             }
         }
