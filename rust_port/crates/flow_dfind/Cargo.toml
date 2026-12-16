@@ -15,4 +15,4 @@ tokio = { version = "1.54.1", features = ["full", "test-util", "tracing"] }
 tracing = { version = "0.1.44", features = ["attributes", "valuable"] }
 
 [dev-dependencies]
-ctor = "1.0.13"
+ctor = "1.0.14"
