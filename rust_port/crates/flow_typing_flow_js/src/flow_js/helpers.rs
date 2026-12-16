@@ -99,7 +99,6 @@ use super::any_helpers::any_short_circuits;
 use super::dispatch::__flow;
 use super::unification_helpers::__unify;
 use super::*;
-use crate::default_resolve;
 use crate::intersection_kit::Normalizer;
 use crate::speculation_kit;
 use crate::tvar_resolver;
@@ -1142,7 +1141,7 @@ pub(super) fn handle_bounded<'cx>(
                     maybe: true,
                     keep_ts_void: true,
                 },
-                Cont::Upper(Box::new(UseT::new(UseTInner::UseT(use_op.dupe(), t_out)))),
+                Cont::Upper(use_op.dupe(), t_out),
             )?;
             Ok(true)
         }
@@ -1154,7 +1153,7 @@ pub(super) fn handle_bounded<'cx>(
                     maybe: false,
                     keep_ts_void: true,
                 },
-                Cont::Upper(Box::new(UseT::new(UseTInner::UseT(use_op.dupe(), t_out)))),
+                Cont::Upper(use_op.dupe(), t_out),
             )?;
             Ok(true)
         }
@@ -3164,16 +3163,18 @@ pub(super) fn get_builtin_react_type<'cx>(
     mk_instance(cx, env, None, trace, reason, use_desc, &t)
 }
 
-/// Flows what a render type of structural type `t` renders into `u`, out of the renders world:
+/// Flows with `flow` what a render type of structural type `t` renders, out of the renders world:
 /// a `React.MixedElement` for the render type of a component or an intrinsic, and a `React.Node`
-/// for anything else.
+/// for anything else. `any` flows nothing where `short_circuits_any` says it fits trivially.
 pub(super) fn exit_renders<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     renders_reason: &Reason,
     t: &Type,
-    u: &UseT,
+    short_circuits_any: bool,
+    flow: impl Fn(&mut Context<'cx>, &FlowJsEnv, DepthTrace, &Type) -> Result<(), FlowJsException>
+    + Copy,
 ) -> Result<(), FlowJsException> {
     // Render types and intersections come out of this concretization whole.
     for l in
@@ -3198,7 +3199,7 @@ pub(super) fn exit_renders<'cx>(
                     None,
                     ExpectedModulePurpose::ReactModuleForReactMixedElementType,
                 )?;
-                rec_flow(cx, env, trace, (&mixed_element, u))?;
+                flow(cx, env, trace, &mixed_element)?;
             }
             TypeInner::DefT(
                 r,
@@ -3216,10 +3217,11 @@ pub(super) fn exit_renders<'cx>(
                     DepthTrace::rec_trace(trace),
                     r,
                     renders_structural_type,
-                    u,
+                    short_circuits_any,
+                    flow,
                 )?;
             }
-            TypeInner::IntersectionT(r, rep) => {
+            TypeInner::IntersectionT(_, rep) => {
                 let cases: Vec<
                     Box<
                         dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
@@ -3235,7 +3237,8 @@ pub(super) fn exit_renders<'cx>(
                                 DepthTrace::rec_trace(trace),
                                 renders_reason,
                                 member,
-                                u,
+                                short_circuits_any,
+                                flow,
                             )
                         }) as _
                     })
@@ -3245,14 +3248,12 @@ pub(super) fn exit_renders<'cx>(
                     env,
                     None,
                     None,
-                    Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
-                        default_resolve::default_resolve_touts(r.loc().dupe(), u)
-                    })),
+                    None,
                     renders_reason.loc().dupe(),
                     cases,
                 )?;
             }
-            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) if any_short_circuits(u) => {}
+            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) if short_circuits_any => {}
             _ => {
                 let node = get_builtin_react_type(
                     cx,
@@ -3262,7 +3263,7 @@ pub(super) fn exit_renders<'cx>(
                     None,
                     ExpectedModulePurpose::ReactModuleForReactNodeType,
                 )?;
-                rec_flow(cx, env, trace, (&node, u))?;
+                flow(cx, env, trace, &node)?;
             }
         }
     }
@@ -3843,11 +3844,12 @@ pub(super) fn continue_<'cx>(
 ) -> Result<(), FlowJsException> {
     match cont {
         Cont::Lower(use_op, l) => rec_flow_t(cx, env, trace, use_op.dupe(), (l, t)),
-        Cont::Upper(u) => rec_flow(cx, env, trace, (t, u)),
+        Cont::Upper(use_op, u) => rec_flow_t(cx, env, trace, use_op.dupe(), (t, u)),
         Cont::Collect(collector) => {
             collector.add(t.dupe());
             Ok(())
         }
+        Cont::Concretize(u) => rec_flow(cx, env, trace, (t, u)),
     }
 }
 
@@ -3865,9 +3867,9 @@ pub(super) fn continue_repos<'cx>(
             let repos_t = reposition_reason(cx, env, Some(trace), reason, use_desc, t)?;
             rec_flow_t(cx, env, trace, use_op.dupe(), (l, &repos_t))
         }
-        Cont::Upper(u) => {
+        Cont::Upper(use_op, u) => {
             let repos_t = reposition_reason(cx, env, Some(trace), reason, use_desc, t)?;
-            rec_flow(cx, env, trace, (&repos_t, u))
+            rec_flow_t(cx, env, trace, use_op.dupe(), (&repos_t, u))
         }
         Cont::Collect(collector) => {
             collector.add(reposition_reason(
@@ -3879,6 +3881,10 @@ pub(super) fn continue_repos<'cx>(
                 t,
             )?);
             Ok(())
+        }
+        Cont::Concretize(u) => {
+            let repos_t = reposition_reason(cx, env, Some(trace), reason, use_desc, t)?;
+            rec_flow(cx, env, trace, (&repos_t, u))
         }
     }
 }

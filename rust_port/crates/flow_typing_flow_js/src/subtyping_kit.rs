@@ -4282,7 +4282,7 @@ fn flow_as_bound<'cx>(
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
         }
         _ => {
-            let mk_u = || Narrowing::Use(UseT::new(UseT(use_op.dupe(), u.dupe())));
+            let mk_u = || Narrowing::Use(use_op.dupe(), u.dupe());
             let framed_use_op = VirtualUseOp::frame(
                 VirtualFrameUseOp::OpaqueTypeUpperBound {
                     opaque_t_reason: reason.dupe(),
@@ -5301,7 +5301,7 @@ pub fn rec_sub_t<'cx>(
                 targs.dupe(),
                 this_t,
                 *kind,
-                &Cont::Upper(Box::new(UseT::new(UseT(use_op, u.dupe())))),
+                &Cont::Upper(use_op, u.dupe()),
             )?;
             Ok(())
         }
@@ -7515,7 +7515,7 @@ pub fn rec_sub_t<'cx>(
             }), _))),
             _,
         ) => {
-            FlowJs::exit_renders_with_env(cx, env, trace, r, t, &UseT::new(UseT(use_op, u.dupe())))
+            FlowJs::exit_renders_with_env(cx, env, trace, r, t, &use_op, u)
         }
         (DefT(r, deref!(RendersT(deref!(CanonicalRendersForm::DefaultRenders), _))), _) => {
             let node = FlowJs::get_builtin_react_type_with_env(

@@ -527,7 +527,7 @@ pub struct ComponentT {
         flow_common::polarity::Polarity,
         Type,
     )>,
-    post_inference_validation_flows: VecDeque<(Type, type_::UseT)>,
+    post_inference_validation_flows: VecDeque<(Type, UseOp, Type)>,
     /// Arbitrary deferred validation thunks. Run after main inference (when
     /// Flow_js is fully available), so a thunk can concretize types and emit
     /// context-specific errors that don't fit a simple subtyping flow. The
@@ -739,10 +739,12 @@ pub enum Cx {}
 /// reason, making it deep read-only or hook-like at a reason, the keys an index signature key adds
 /// to a key set at a reason, the rest of an object at a reason, or the conversion to a string at a
 /// reason. Also what the upper bound of a stuck evaluation flows into
-/// (`flow_upper_bound_unless_cycle`).
+/// (`flow_upper_bound_unless_cycle`): a type it is checked against with a use op, or a
+/// concretization.
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Narrowing {
-    Use(type_::UseT),
+    Use(UseOp, Type),
+    Concretize(type_::UseT),
     Construct(Rc<type_::Construct<Cx>>),
     GetProp(Rc<type_::GetPropTData<Cx>>),
     NullishFilter(Reason, type_::NullishFilter),
@@ -2178,7 +2180,7 @@ impl<'a> Context<'a> {
     }
 
     /// The flows queued for the post-inference validation, which runs them once.
-    pub fn take_post_inference_validation_flows(&mut self) -> VecDeque<(Type, type_::UseT)> {
+    pub fn take_post_inference_validation_flows(&mut self) -> VecDeque<(Type, UseOp, Type)> {
         std::mem::take(&mut self.ccx_mut().post_inference_validation_flows)
     }
 
@@ -2822,17 +2824,10 @@ impl<'a> Context<'a> {
             .push((tparams, polarity, t));
     }
 
-    pub fn add_post_inference_validation_flow(&mut self, t: Type, use_t: type_::UseT) {
+    pub fn add_post_inference_subtyping_check(&mut self, l: Type, use_op: UseOp, u: Type) {
         self.ccx_mut()
             .post_inference_validation_flows
-            .push_front((t, use_t));
-    }
-
-    pub fn add_post_inference_subtyping_check(&mut self, l: Type, use_op: UseOp, u: Type) {
-        self.add_post_inference_validation_flow(
-            l,
-            type_::UseT::new(type_::UseTInner::UseT(use_op, u)),
-        );
+            .push_front((l, use_op, u));
     }
 
     pub fn add_post_inference_validation_callback(&mut self, f: PostInferenceValidationCallback) {

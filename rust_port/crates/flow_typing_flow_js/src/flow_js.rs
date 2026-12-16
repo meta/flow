@@ -532,9 +532,18 @@ impl FlowJs {
         trace: DepthTrace,
         renders_reason: &Reason,
         t: &Type,
-        u: &UseT,
+        use_op: &UseOp,
+        u: &Type,
     ) -> Result<(), FlowJsException> {
-        helpers::exit_renders(cx, env, trace, renders_reason, t, u)
+        helpers::exit_renders(
+            cx,
+            env,
+            trace,
+            renders_reason,
+            t,
+            any_helpers::any_short_circuits_into(u),
+            move |cx, env, trace, l| helpers::rec_flow_t(cx, env, trace, use_op.dupe(), (l, u)),
+        )
     }
 
     pub fn get_builtin_typeapp_with_env<'cx>(
@@ -674,8 +683,11 @@ impl FlowJs {
                 ..
             }) => {
                 let u = match mk_narrowing() {
-                    Narrowing::Use(u) => {
-                        Narrowing::Use(flow_cache::flow_constraint::key_of_use_t(&u))
+                    Narrowing::Use(use_op, t) => {
+                        Narrowing::Use(flow_cache::flow_constraint::toplevel_use_op(&use_op), t)
+                    }
+                    Narrowing::Concretize(u) => {
+                        Narrowing::Concretize(flow_cache::flow_constraint::key_of_use_t(&u))
                     }
                     narrowing => narrowing,
                 };
@@ -2388,20 +2400,7 @@ pub fn mk_type_destructor<'cx>(
 // propagate via JobError, so the type system enforces propagation up to the
 // per-file boundary in mk_check. Anything else is a bug and panics.
 
-pub fn flow_non_speculating<'cx>(
-    cx: &mut Context<'cx>,
-    (l, u): (&Type, &UseT),
-) -> Result<(), JobError> {
-    match flow_with_env(cx, &FlowJsEnv::entry(), (l, u)) {
-        Ok(()) => Ok(()),
-        Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
-        Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
-        Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
-        Err(err) => panic!("Non speculating: {:?}", err),
-    }
-}
-
-/// As `flow_non_speculating`, for a call of `callee`.
+/// As `flow_t_non_speculating`, for a call of `callee`.
 pub fn call_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     call: &CallTData<Cx>,
@@ -2416,7 +2415,7 @@ pub fn call_non_speculating<'cx>(
     }
 }
 
-/// As `flow_non_speculating`, for a call of the method of `data` on `obj`.
+/// As `flow_t_non_speculating`, for a call of the method of `data` on `obj`.
 pub fn method_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     (obj, data): (&Type, &MethodTData<Cx>),
@@ -2430,7 +2429,7 @@ pub fn method_non_speculating<'cx>(
     }
 }
 
-/// As `flow_non_speculating`, for a read of the property of `data` from `obj`.
+/// As `flow_t_non_speculating`, for a read of the property of `data` from `obj`.
 pub fn get_prop_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     (obj, data): (&Type, &GetPropTData<Cx>),
@@ -2444,7 +2443,7 @@ pub fn get_prop_non_speculating<'cx>(
     }
 }
 
-/// As `flow_non_speculating`, for what an operation that can be part of an optional chain does
+/// As `flow_t_non_speculating`, for what an operation that can be part of an optional chain does
 /// with its object.
 pub fn flow_chain_upper_non_speculating<'cx>(
     cx: &mut Context<'cx>,

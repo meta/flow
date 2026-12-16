@@ -14,21 +14,7 @@ use super::*;
 /// output collector or types that check/expand `any` specially).
 pub(super) fn any_short_circuits(u: &UseT) -> bool {
     match u.deref() {
-        UseTInner::UseT(_, t) => match t.deref() {
-            TypeInner::DefT(_, def_t) => match def_t.deref() {
-                DefTInner::RendersT(renders_form, _) => matches!(
-                    renders_form.deref(),
-                    CanonicalRendersForm::StructuralRenders { .. }
-                ),
-                DefTInner::TypeT(..) => false,
-                _ => true,
-            },
-            TypeInner::ThisTypeAppT(..)
-            | TypeInner::TypeAppT(..)
-            | TypeInner::UnionT(..)
-            | TypeInner::IntersectionT(..) => false,
-            _ => true,
-        },
+        UseTInner::UseT(_, t) => any_short_circuits_into(t),
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForSuperCheck(_)
@@ -37,6 +23,25 @@ pub(super) fn any_short_circuits(u: &UseT) -> bool {
             }),
         ) => true,
         UseTInner::ConcretizeT(..) => false,
+    }
+}
+
+/// `any_short_circuits` for checking `any` against the type `t`.
+pub(super) fn any_short_circuits_into(t: &Type) -> bool {
+    match t.deref() {
+        TypeInner::DefT(_, def_t) => match def_t.deref() {
+            DefTInner::RendersT(renders_form, _) => matches!(
+                renders_form.deref(),
+                CanonicalRendersForm::StructuralRenders { .. }
+            ),
+            DefTInner::TypeT(..) => false,
+            _ => true,
+        },
+        TypeInner::ThisTypeAppT(..)
+        | TypeInner::TypeAppT(..)
+        | TypeInner::UnionT(..)
+        | TypeInner::IntersectionT(..) => false,
+        _ => true,
     }
 }
 

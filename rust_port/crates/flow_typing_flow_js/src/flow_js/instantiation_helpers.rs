@@ -247,7 +247,7 @@ pub(super) fn instantiate_this_class<'cx>(
     k: &Cont,
 ) -> Result<(), FlowJsException> {
     let side = match k {
-        Cont::Upper(_) | Cont::Collect(_) => Bound::Lower,
+        Cont::Upper(..) | Cont::Collect(_) | Cont::Concretize(_) => Bound::Lower,
         Cont::Lower(..) => Bound::Upper,
     };
     let Some(env) =

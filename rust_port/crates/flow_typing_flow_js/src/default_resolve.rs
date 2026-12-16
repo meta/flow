@@ -285,8 +285,8 @@ pub fn default_resolve_react_tool<C>(
 /// a use.
 pub fn default_resolve_cont(loc: ALoc, cont: &Cont) -> Result<(), FlowJsException> {
     match cont {
-        Cont::Upper(use_) => default_resolve_touts(loc, use_),
-        Cont::Lower(..) => Ok(()),
+        Cont::Concretize(use_) => default_resolve_touts(loc, use_),
+        Cont::Lower(..) | Cont::Upper(..) => Ok(()),
         Cont::Collect(collector) => {
             collector.add(any_t::at(AnySource::AnyError(None), loc));
             Ok(())

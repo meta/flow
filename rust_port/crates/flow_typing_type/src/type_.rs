@@ -5167,17 +5167,20 @@ pub enum QualifiedMeaning {
 
 pub enum Cont {
     Lower(UseOp, Type),
-    Upper(Box<UseT>),
+    Upper(UseOp, Type),
     /// Collects the computed result without adding a subtyping constraint.
     Collect(type_collector::TypeCollector),
+    /// Flows the computed result into a concretization.
+    Concretize(Box<UseT>),
 }
 
 impl Clone for Cont {
     fn clone(&self) -> Self {
         match self {
             Cont::Lower(a, b) => Cont::Lower(a.clone(), b.clone()),
-            Cont::Upper(a) => Cont::Upper(a.clone()),
+            Cont::Upper(a, b) => Cont::Upper(a.clone(), b.clone()),
             Cont::Collect(a) => Cont::Collect(a.dupe()),
+            Cont::Concretize(a) => Cont::Concretize(a.clone()),
         }
     }
 }
@@ -5186,8 +5189,9 @@ impl PartialEq for Cont {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Cont::Lower(a1, b1), Cont::Lower(a2, b2)) => a1 == a2 && b1 == b2,
-            (Cont::Upper(a1), Cont::Upper(a2)) => a1 == a2,
+            (Cont::Upper(a1, b1), Cont::Upper(a2, b2)) => a1 == a2 && b1 == b2,
             (Cont::Collect(a1), Cont::Collect(a2)) => a1 == a2,
+            (Cont::Concretize(a1), Cont::Concretize(a2)) => a1 == a2,
             _ => false,
         }
     }
@@ -5203,10 +5207,12 @@ impl std::hash::Hash for Cont {
                 a.hash(state);
                 b.hash(state);
             }
-            Cont::Upper(a) => {
+            Cont::Upper(a, b) => {
                 a.hash(state);
+                b.hash(state);
             }
             Cont::Collect(a) => a.hash(state),
+            Cont::Concretize(a) => a.hash(state),
         }
     }
 }
@@ -5224,6 +5230,7 @@ impl Ord for Cont {
                 Cont::Lower(..) => 0,
                 Cont::Upper(..) => 1,
                 Cont::Collect(..) => 2,
+                Cont::Concretize(..) => 3,
             }
         }
         let disc = variant_index(self).cmp(&variant_index(other));
@@ -5232,8 +5239,9 @@ impl Ord for Cont {
         }
         match (self, other) {
             (Cont::Lower(a1, b1), Cont::Lower(a2, b2)) => a1.cmp(a2).then_with(|| b1.cmp(b2)),
-            (Cont::Upper(a1), Cont::Upper(a2)) => a1.cmp(a2),
+            (Cont::Upper(a1, b1), Cont::Upper(a2, b2)) => a1.cmp(a2).then_with(|| b1.cmp(b2)),
             (Cont::Collect(a1), Cont::Collect(a2)) => a1.cmp(a2),
+            (Cont::Concretize(a1), Cont::Concretize(a2)) => a1.cmp(a2),
             _ => std::cmp::Ordering::Equal,
         }
     }
@@ -5243,8 +5251,9 @@ impl std::fmt::Debug for Cont {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Cont::Lower(a, b) => f.debug_tuple("Lower").field(a).field(b).finish(),
-            Cont::Upper(a) => f.debug_tuple("Upper").field(a).finish(),
+            Cont::Upper(a, b) => f.debug_tuple("Upper").field(a).field(b).finish(),
             Cont::Collect(a) => f.debug_tuple("Collect").field(a).finish(),
+            Cont::Concretize(a) => f.debug_tuple("Concretize").field(a).finish(),
         }
     }
 }

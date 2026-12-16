@@ -30,7 +30,8 @@ pub mod flow_constraint {
 
     use super::*;
 
-    fn toplevel_use_op(use_op: &UseOp) -> UseOp {
+    /// `use_op` reduced to its toplevel structure, as the cache keys the use op of a use.
+    pub fn toplevel_use_op(use_op: &UseOp) -> UseOp {
         match use_op.deref() {
             VirtualUseOpInner::Frame(_, inner_use_op) => toplevel_use_op(inner_use_op),
             VirtualUseOpInner::Op(root) => {

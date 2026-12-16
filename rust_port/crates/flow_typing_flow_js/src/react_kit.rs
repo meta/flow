@@ -1301,7 +1301,7 @@ pub(super) fn run_with_env<'cx>(
             l,
             use_op,
             reason_op,
-            &Cont::Upper(Box::new(type_util::collect_lower_bounds_use_t(
+            &Cont::Concretize(Box::new(type_util::collect_lower_bounds_use_t(
                 reason_op.dupe(),
                 tout.dupe(),
             ))),

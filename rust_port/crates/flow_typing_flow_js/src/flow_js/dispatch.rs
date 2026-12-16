@@ -2745,7 +2745,7 @@ fn elem_at_key<'cx>(
                         cx,
                         env,
                         l,
-                        || Narrowing::Use(UseT::new(UseT(use_op.dupe(), obj.dupe()))),
+                        || Narrowing::Use(use_op.dupe(), obj.dupe()),
                         |cx| elem(cx, env, trace, &use_op, reason, key_loc, upper, obj, action),
                     )?;
                 }
@@ -8772,7 +8772,7 @@ fn __flow_impl<'cx>(
                 Some(ts.dupe()),
                 this_t,
                 ThisTypeAppKind::Value,
-                &Cont::Upper(Box::new(u.dupe())),
+                &Cont::Concretize(Box::new(u.dupe())),
             )?;
         }
         // A class's construct signature returns its this-abstracted instance, which the
@@ -8828,7 +8828,7 @@ fn __flow_impl<'cx>(
                     ts.dupe(),
                     this,
                     *kind,
-                    &Cont::Upper(Box::new(u.dupe())),
+                    &Cont::Concretize(Box::new(u.dupe())),
                 );
                 if let Some(seen) = seen {
                     seen.pop_expanding_type_app();
@@ -9113,7 +9113,7 @@ fn __flow_impl<'cx>(
                 cx,
                 env,
                 l,
-                || Narrowing::Use(u.dupe()),
+                || Narrowing::Concretize(u.dupe()),
                 |cx| rec_flow(cx, env, trace, (t, u)),
             )?;
         }
@@ -9130,7 +9130,7 @@ fn __flow_impl<'cx>(
                 cx,
                 env,
                 l,
-                || Narrowing::Use(u.dupe()),
+                || Narrowing::Concretize(u.dupe()),
                 |cx| rec_flow(cx, env, trace, (t, u)),
             )?;
         }
@@ -10705,7 +10705,7 @@ fn __flow_impl<'cx>(
                 cx,
                 env,
                 l,
-                || Narrowing::Use(u.dupe()),
+                || Narrowing::Concretize(u.dupe()),
                 |cx| rec_flow(cx, env, trace, (t, &u_mod)),
             )?;
         }
@@ -10969,7 +10969,15 @@ fn __flow_impl<'cx>(
             }), _))),
             _,
         ) => {
-            exit_renders(cx, env, trace, r, renders_structural_type, u)?;
+            exit_renders(
+                cx,
+                env,
+                trace,
+                r,
+                renders_structural_type,
+                any_short_circuits(u),
+                move |cx, env, trace, t| rec_flow(cx, env, trace, (t, u)),
+            )?;
         }
         // ***********************
         // * Object library call *

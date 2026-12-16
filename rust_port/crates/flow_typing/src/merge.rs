@@ -1421,8 +1421,8 @@ fn check_polarity_fn<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
 }
 
 fn check_general_post_inference_validations<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
-    for (t, use_t) in cx.take_post_inference_validation_flows().iter() {
-        flow_js::flow_non_speculating(cx, (t, use_t))?
+    for (t, use_op, u) in cx.take_post_inference_validation_flows().iter() {
+        flow_js::flow_t_non_speculating(cx, use_op.dupe(), (t, u))?
     }
     for f in cx.take_post_inference_validation_callbacks().iter() {
         f(cx)?
