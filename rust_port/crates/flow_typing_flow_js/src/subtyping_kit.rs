@@ -6703,6 +6703,44 @@ pub fn rec_sub_t<'cx>(
                 result => result,
             }
         }
+        // An intersection that is not a subtype of any single member of a union may still be a
+        // subtype of the union as a whole when one of its members is (for example `(A | B) & C <:
+        // A | B`, such as a type parameter narrowed in the true branch of a conditional type
+        // checked against its own union bound). Try the union members first, then fall back to the
+        // intersection members against the union as a whole.
+        (IntersectionT(_, irep), UnionT(r, urep)) => {
+            match speculation_kit::try_singleton_custom_with_error(
+                cx,
+                env,
+                Box::new(|cx, env| {
+                    try_union_with_lit_update(cx, env, trace, use_op.dupe(), l, r, urep)
+                }),
+            )? {
+                None => Ok(()),
+                Some(err) => {
+                    match speculation_kit::try_singleton_custom_throw_on_failure(
+                        cx,
+                        env,
+                        Box::new(|cx, env| {
+                            speculation_kit::try_intersection(
+                                cx,
+                                env,
+                                trace,
+                                UseT::new(UseT(use_op.dupe(), u.dupe())),
+                                l.dupe(),
+                                irep,
+                            )
+                        }),
+                    ) {
+                        Ok(()) => Ok(()),
+                        Err(FlowJsException::SpeculationSingletonError) => {
+                            flow_js_utils::add_output_with_env(cx, env, *err.0)
+                        }
+                        Err(other) => Err(other),
+                    }
+                }
+            }
+        }
         (_, UnionT(r, rep)) => {
             // Try the branches of the union in turn, with the goal of selecting the
             // correct branch. This process is reused for intersections as well. See
