@@ -3478,6 +3478,7 @@ pub struct EIllegalAssertOperatorData<L: Dupe + PartialOrd + Ord + PartialEq + E
 )]
 pub struct EFunctionCallExtraArgData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub loc: L,
+    pub fallback_loc: Option<L>,
     pub function_reference: FunctionReferenceData<L>,
     pub param_count: i32,
     pub use_op: VirtualUseOp<L>,
@@ -5436,12 +5437,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             EFunctionCallExtraArg(
                 deref!(EFunctionCallExtraArgData {
                     loc,
+                    fallback_loc,
                     function_reference,
                     param_count,
                     use_op,
                 }),
             ) => EFunctionCallExtraArg(Box::new(EFunctionCallExtraArgData {
                 loc: f(loc),
+                fallback_loc: fallback_loc.map(&f),
                 function_reference: FunctionReferenceData {
                     loc: f(function_reference.loc),
                     kind: function_reference.kind,
@@ -8397,12 +8400,14 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             EFunctionCallExtraArg(
                 deref!(EFunctionCallExtraArgData {
                     loc,
+                    fallback_loc,
                     function_reference,
                     param_count,
                     use_op,
                 }),
             ) => EFunctionCallExtraArg(Box::new(EFunctionCallExtraArgData {
                 loc,
+                fallback_loc,
                 function_reference,
                 param_count,
                 use_op: map_use_op(f, use_op),
@@ -11362,12 +11367,13 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::EFunctionCallExtraArg(
                 deref!(EFunctionCallExtraArgData {
                     loc,
+                    fallback_loc,
                     function_reference,
                     param_count,
                     use_op,
                 }),
             ) => UseOp(Box::new(UseOpData {
-                fallback_loc: None,
+                fallback_loc,
                 loc,
                 message: Message::MessageCannotCallFunctionWithExtraArg {
                     function_reference,

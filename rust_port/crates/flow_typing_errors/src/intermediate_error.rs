@@ -2379,6 +2379,11 @@ where
 
                                 let final_loc = if root_loc.contains(&loc) && root_loc != loc {
                                     loc
+                                } else if let Some(floc) = fallback_loc
+                                    && root_loc.contains(floc)
+                                    && root_loc != *floc
+                                {
+                                    floc.dupe()
                                 } else {
                                     specific_loc
                                 };
@@ -2401,6 +2406,11 @@ where
 
                                 let final_loc = if root_loc.contains(&loc) && root_loc != loc {
                                     loc
+                                } else if let Some(floc) = fallback_loc
+                                    && root_loc.contains(floc)
+                                    && root_loc != *floc
+                                {
+                                    floc.dupe()
                                 } else {
                                     specific_loc
                                 };
@@ -3179,7 +3189,7 @@ where
                                     opt_incompatibility_pair,
                                     speculation,
                                     allow_lower_prop_loc,
-                                    None,
+                                    fallback_loc,
                                     at_top_level,
                                 )
                             }
