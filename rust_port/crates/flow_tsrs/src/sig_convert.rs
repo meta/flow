@@ -444,11 +444,11 @@ impl<'a> SigConverter<'a> {
         )
     }
 
-    fn index_namespace_members(&mut self, module_kind: Option<&pack::ModuleKind<Index<Loc>>>) {
+    fn index_namespace_members(&mut self, module_kinds: &[&pack::ModuleKind<Index<Loc>>]) {
         let mut pinned: HashSet<usize> = HashSet::new();
         pinned.extend(self.borrowed_global_defs.iter().copied());
         pinned.extend(self.seen_local_defs.borrow().iter().copied());
-        if let Some(mk) = module_kind {
+        for &mk in module_kinds {
             match mk {
                 pack::ModuleKind::ESModule {
                     type_exports,
@@ -497,9 +497,26 @@ impl<'a> SigConverter<'a> {
                         }
                     }
                 }
-                pack::ModuleKind::CJSModule { exports, .. } => {
+                pack::ModuleKind::CJSModule {
+                    type_exports,
+                    exports,
+                    ..
+                } => {
                     if let Some(pack::Packed::Ref(pack::PackedRef::LocalRef(lr))) = exports {
                         pinned.insert(lr.index.as_usize());
+                    }
+                    if exports.is_none() {
+                        for te in type_exports {
+                            match te {
+                                pack::TypeExport::ExportTypeBinding(idx) => {
+                                    pinned.insert(idx.as_usize());
+                                }
+                                pack::TypeExport::ExportTypeRef(pack::PackedRef::LocalRef(lr)) => {
+                                    pinned.insert(lr.index.as_usize());
+                                }
+                                _ => {}
+                            }
+                        }
                     }
                 }
             }
@@ -771,9 +788,9 @@ impl<'a> SigConverter<'a> {
         // type binding under the exact same export name (TS declaration merging across value+type).
         if !self.is_global_scope {
             self.unify_esmodule_value_and_type_names(&module.module_kind);
-            self.index_namespace_members(Some(&module.module_kind));
+            self.index_namespace_members(&[&module.module_kind]);
         } else {
-            self.index_namespace_members(None);
+            self.index_namespace_members(&[]);
         }
 
         let mut stmts = Vec::new();
@@ -896,7 +913,7 @@ impl<'a> SigConverter<'a> {
             }
         }
         self.unify_esmodule_value_and_type_names(&mod_def.module_kind);
-        self.index_namespace_members(Some(&mod_def.module_kind));
+        self.index_namespace_members(&[&mod_def.module_kind]);
 
         let mut export_stmts = self.convert_module_kind(&mod_def.module_kind);
 
@@ -1064,7 +1081,12 @@ impl<'a> SigConverter<'a> {
                 seen.insert(i);
             }
         }
-        self.index_namespace_members(None);
+        let global_module_kinds: Vec<&pack::ModuleKind<Index<Loc>>> = builtins
+            .global_modules
+            .values()
+            .map(|m| &m.module_kind)
+            .collect();
+        self.index_namespace_members(&global_module_kinds);
         for i in global_indices {
             let def = self
                 .local_defs
@@ -1288,6 +1310,23 @@ impl<'a> SigConverter<'a> {
         }
     }
 
+    /// Returns a single identifier safe for `export { <ident> as <name> }`: if `local` is a
+    /// dotted namespace-qualified path (`Ns.Member`), emits `import __sig_exp_N = Ns.Member;`,
+    /// which preserves value, type (including generics), and namespace meanings together.
+    fn exportable_local_ident(&mut self, local: String, stmts: &mut Vec<P<Node>>) -> String {
+        if !local.contains('.') {
+            return local;
+        }
+        let tmp = self.fresh_name("exp");
+        stmts.push(self.f.new_import_equals_declaration(
+            None,
+            false,
+            self.ident(&tmp),
+            self.entity_name(&local),
+        ));
+        tmp
+    }
+
     fn convert_module_kind(&mut self, mk: &pack::ModuleKind<Index<Loc>>) -> Vec<P<Node>> {
         let mut stmts = Vec::new();
         match mk {
@@ -1317,7 +1356,7 @@ impl<'a> SigConverter<'a> {
                                     None,
                                     false,
                                     None,
-                                    self.ident(&local),
+                                    self.value_expr(&local),
                                 ));
                             }
                             pack::Export::ExportDefault(inner) => {
@@ -1337,7 +1376,7 @@ impl<'a> SigConverter<'a> {
                                     None,
                                     false,
                                     None,
-                                    self.ident(&local),
+                                    self.value_expr(&local),
                                 ));
                             }
                             pack::Export::ExportRef(r) => {
@@ -1346,7 +1385,7 @@ impl<'a> SigConverter<'a> {
                                     None,
                                     false,
                                     None,
-                                    self.ident(&local),
+                                    self.value_expr(&local),
                                 ));
                             }
                             pack::Export::ExportFrom(r_idx) => {
@@ -1389,10 +1428,13 @@ impl<'a> SigConverter<'a> {
                         if ty_local != val_local {
                             // Merge value + type under one synthetic name so TS gets both meanings.
                             let merged = self.fresh_name("merged_exp");
-                            let val_tq = self.f.new_type_query_node(self.ident(&val_local), None);
+                            let val_tq = self
+                                .f
+                                .new_type_query_node(self.entity_name(&val_local), None);
                             stmts.push(self.make_var_decl(&merged, val_tq, true, false));
-                            let ty_ref =
-                                self.f.new_type_reference_node(self.ident(&ty_local), None);
+                            let ty_ref = self
+                                .f
+                                .new_type_reference_node(self.entity_name(&ty_local), None);
                             stmts.push(self.f.new_type_alias_declaration(
                                 None,
                                 self.ident(&merged),
@@ -1409,9 +1451,10 @@ impl<'a> SigConverter<'a> {
                         }
                     }
 
+                    let val_ident = self.exportable_local_ident(val_local, &mut stmts);
                     export_specs.push(self.f.new_export_specifier(
                         false,
-                        Some(self.ident(&val_local)),
+                        Some(self.ident(&val_ident)),
                         self.ident(name.as_str()),
                     ));
                     emitted_export_names.insert(name.to_string());
@@ -1423,9 +1466,10 @@ impl<'a> SigConverter<'a> {
                         continue;
                     }
                     let local = self.resolve_type_export_name(te);
+                    let ty_ident = self.exportable_local_ident(local, &mut stmts);
                     export_specs.push(self.f.new_export_specifier(
                         true,
-                        Some(self.ident(&local)),
+                        Some(self.ident(&ty_ident)),
                         self.ident(name.as_str()),
                     ));
                     emitted_export_names.insert(name.to_string());
@@ -1439,9 +1483,10 @@ impl<'a> SigConverter<'a> {
                     match pending {
                         pack::TsPendingExport::TsExportRef { ref_, .. } => {
                             let local = self.resolve_packed_ref_name(ref_);
+                            let exp_ident = self.exportable_local_ident(local, &mut stmts);
                             export_specs.push(self.f.new_export_specifier(
                                 false,
-                                Some(self.ident(&local)),
+                                Some(self.ident(&exp_ident)),
                                 self.ident(name.as_str()),
                             ));
                         }
@@ -1529,9 +1574,10 @@ impl<'a> SigConverter<'a> {
                             self.push_type_export_into_namespace(name.as_str(), te, &mut stmts);
                         } else {
                             let local = self.resolve_type_export_name(te);
+                            let ty_ident = self.exportable_local_ident(local, &mut stmts);
                             export_specs.push(self.f.new_export_specifier(
                                 true,
-                                Some(self.ident(&local)),
+                                Some(self.ident(&ty_ident)),
                                 self.ident(name.as_str()),
                             ));
                         }
@@ -3830,6 +3876,11 @@ impl<'a> SigConverter<'a> {
         }
         match tr {
             pack::TyRef::Unqualified(r, _) => {
+                if targs.is_none()
+                    && matches!(r, pack::PackedRef::BuiltinRef(br) if br.name.as_str() == "intrinsic")
+                {
+                    return self.keyword_type(Kind::IntrinsicKeyword);
+                }
                 let name = self.resolve_packed_ref_name(r);
                 self.f
                     .new_type_reference_node(self.entity_name(&name), targs)

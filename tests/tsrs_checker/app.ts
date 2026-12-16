@@ -59,4 +59,8 @@ const reexportedNsTag: ReexportedNs.Tag = 'ok';
 const reexportedNsVer: number = ReexportedNs.ver;
 const reexportedBad: ReexportedWidget = { id: 'w2', meta: 123 }; // error: TS2322
 
-export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad, itemId, itemLabel, badItem, mixedNullish, mixedNullish2, reexportedOk, reexportedNsTag, reexportedNsVer, reexportedBad };
+// Intrinsic string manipulation utility types from tslib (`type Uppercase<S extends string> = intrinsic`):
+const upperOk: Uppercase<'hello'> = 'HELLO';
+const upperBad: Uppercase<'hello'> = 'hello'; // error: TS2322
+
+export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad, itemId, itemLabel, badItem, mixedNullish, mixedNullish2, reexportedOk, reexportedNsTag, reexportedNsVer, reexportedBad, upperOk, upperBad };
