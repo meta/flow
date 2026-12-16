@@ -411,7 +411,8 @@ fn mk_eval_id<'a>(cx: &Context<'a>, loc: ALoc) -> type_::eval::Id {
 }
 
 fn add_unclear_type_error_if_not_lib_file<'a>(cx: &mut Context<'a>, loc: ALoc) {
-    if !cx.is_global_lib_context() {
+    // A TypeScript declaration file declares a library, like a library file.
+    if !cx.is_global_lib_context() && !flow_parser::file_key::has_dts_ext(cx.file().as_str()) {
         flow_js_utils::add_output_non_speculating(cx, ErrorMessage::EUnclearType(loc));
     }
 }

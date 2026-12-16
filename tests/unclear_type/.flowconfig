@@ -6,8 +6,12 @@
 
 [options]
 all=true
+experimental.typescript_library_definition_support=true
+module.file_ext=.js
+module.file_ext=.ts
 
 [lints]
+unclear-type=error
 
 [strict]
 unclear-type
