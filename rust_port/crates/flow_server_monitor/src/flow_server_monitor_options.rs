@@ -34,8 +34,14 @@ pub struct EdenfsOptions {
     /// instead of using the in-process sapling Dag + metalog path. Kill switch for the
     /// flow team. Default false.
     pub edenfs_force_subprocess_mergebase: bool,
-    /// Watchman options to use if EdenFS watcher fails to initialize (e.g., non-Eden mount)
-    pub edenfs_watchman_fallback: WatchmanOptions,
+    /// File watcher to use if EdenFS watcher fails to initialize (e.g., non-Eden mount)
+    pub edenfs_fallback: EdenfsFallback,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum EdenfsFallback {
+    Watchman(WatchmanOptions),
+    DFind,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
