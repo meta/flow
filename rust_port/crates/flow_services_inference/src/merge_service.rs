@@ -1061,6 +1061,7 @@ pub fn check_contents_context(
         all_unordered_libs,
         master_cx.as_ref(),
         cache,
+        None,
     );
     let mut arena = ContextArena::new();
     let own = arena.id();
@@ -1159,6 +1160,7 @@ pub fn compute_env_of_contents(
         all_unordered_libs,
         master_cx.as_ref(),
         cache,
+        None,
     );
     let mut arena = ContextArena::new();
     let own = arena.id();
@@ -1352,6 +1354,7 @@ pub fn mk_check(
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     master_cx: &MasterContext,
     find_ref_request: flow_services_references::find_refs_types::Request,
+    shared_tsrs: Option<Arc<crate::tsrs_check::SharedTsrsState>>,
 ) -> Checker {
     let mut cache = CheckCache::create(10_000_000);
     let compute_coverage = options.compute_coverage;
@@ -1361,6 +1364,7 @@ pub fn mk_check(
         all_unordered_libs,
         master_cx,
         &mut cache,
+        shared_tsrs,
     );
     Checker {
         transaction,

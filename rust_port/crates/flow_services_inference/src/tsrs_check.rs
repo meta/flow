@@ -13,8 +13,14 @@
 //! alongside Flow's `CheckCache`.
 
 use std::collections::BTreeSet;
+use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::Hash;
+use std::hash::Hasher;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::LazyLock;
+use std::sync::RwLock;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
@@ -34,6 +40,7 @@ use flow_parser::polymorphic_ast_mapper;
 use flow_tsrs::BuiltinsCache;
 use flow_tsrs::ResolvedDepTarget;
 use flow_tsrs::SharedBuiltinsCache;
+use flow_tsrs::SharedDepSigCache;
 use flow_tsrs::TsrsDepProvider;
 use flow_tsrs::TsrsDiagnosticCategory;
 use flow_tsrs::TsrsTargetInput;
@@ -70,6 +77,12 @@ impl polymorphic_ast_mapper::LocMapper<ALoc, ALoc, ALoc, (ALoc, Type), std::conv
     }
 }
 
+const RESOLVE_CACHE_SHARDS: usize = 64;
+
+type FileRequiresMap = Arc<HashMap<FlowSmolStr, Option<ResolvedDepTarget>>>;
+
+type JsxRuntimeCacheKey = (String, Option<Vec<(usize, FlowSmolStr)>>);
+
 /// On-demand provider backed directly by Flow's `Transaction` so `tsrs_checker` resolves module
 /// specifiers and loads `PackedTypeSig::Module`s lazily without any eager transitive BFS.
 struct FlowTransactionDepProvider {
@@ -78,43 +91,132 @@ struct FlowTransactionDepProvider {
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     global_libdefs: Arc<BTreeSet<FileKey>>,
     jsx_runtime_target: Option<(FileKey, String)>,
+    resolved_requires_cache: Vec<RwLock<HashMap<FileKey, Option<FileRequiresMap>>>>,
+    jsx_runtime_by_dir: RwLock<HashMap<JsxRuntimeCacheKey, Option<(FileKey, String)>>>,
 }
 
 impl FlowTransactionDepProvider {
+    fn new(
+        transaction: Arc<Transaction>,
+        options: Arc<Options>,
+        all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
+        global_libdefs: Arc<BTreeSet<FileKey>>,
+        jsx_runtime_target: Option<(FileKey, String)>,
+    ) -> Self {
+        let mut resolved_requires_cache = Vec::with_capacity(RESOLVE_CACHE_SHARDS);
+        for _ in 0..RESOLVE_CACHE_SHARDS {
+            resolved_requires_cache.push(RwLock::new(HashMap::new()));
+        }
+        Self {
+            transaction,
+            options,
+            all_unordered_libs,
+            global_libdefs,
+            jsx_runtime_target,
+            resolved_requires_cache,
+            jsx_runtime_by_dir: RwLock::new(HashMap::new()),
+        }
+    }
+
     fn is_global_lib(&self, file_key: &FileKey) -> bool {
         file_key.is_lib_file()
             || files::is_lib_file(&self.all_unordered_libs, file_key)
             || self.global_libdefs.contains(file_key)
     }
+
+    fn resolved_requires_for(&self, from_file: &FileKey) -> Option<FileRequiresMap> {
+        let mut hasher = DefaultHasher::new();
+        from_file.hash(&mut hasher);
+        let shard =
+            &self.resolved_requires_cache[(hasher.finish() as usize) % RESOLVE_CACHE_SHARDS];
+        if let Some(cached) = shard
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(from_file)
+        {
+            return cached.clone();
+        }
+        let built = self.transaction.get_typed_parse(from_file).map(|parse| {
+            let requires = parse.requires();
+            let resolved_data = parse.resolved_requires_unsafe();
+            let resolved_modules = resolved_data.get_resolved_modules();
+            let mut map = HashMap::with_capacity(requires.len());
+            for (spec, rm) in requires.iter().zip(resolved_modules.iter()) {
+                let FlowImportSpecifier::Userland(userland) = spec;
+                let resolved = match rm.to_result() {
+                    Ok(dep) => self
+                        .transaction
+                        .get_provider(&dep)
+                        .filter(|provider| !self.is_global_lib(provider))
+                        .map(|provider| {
+                            let has_typed_sig =
+                                self.transaction.get_typed_parse(&provider).is_some();
+                            ResolvedDepTarget {
+                                file_name: provider.to_absolute(),
+                                file_key: provider,
+                                has_typed_sig,
+                            }
+                        }),
+                    Err(_) => None,
+                };
+                map.insert(userland.dupe().into_inner(), resolved);
+            }
+            Arc::new(map)
+        });
+        let mut guard = shard.write().unwrap_or_else(|e| e.into_inner());
+        guard
+            .entry(from_file.dupe())
+            .or_insert_with(|| built)
+            .clone()
+    }
+
+    fn jsx_runtime_for(&self, from_file: &FileKey) -> Option<(FileKey, String)> {
+        let abs = from_file.to_absolute();
+        let dir = Path::new(&abs)
+            .parent()
+            .and_then(|p| p.to_str())
+            .unwrap_or("")
+            .to_string();
+        let platform_key = if self.options.file_options.multi_platform {
+            files::platform_specific_extensions_and_indices_opt(&self.options.file_options, &abs)
+        } else {
+            None
+        };
+        let cache_key = (dir, platform_key);
+        if let Some(cached) = self
+            .jsx_runtime_by_dir
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&cache_key)
+        {
+            return cached.clone();
+        }
+        let resolved = resolve_jsx_runtime_from(
+            &self.transaction,
+            &self.options,
+            &self.all_unordered_libs,
+            &self.global_libdefs,
+            from_file,
+        )
+        .or_else(|| self.jsx_runtime_target.clone());
+        let mut guard = self
+            .jsx_runtime_by_dir
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        guard.entry(cache_key).or_insert(resolved).clone()
+    }
 }
 
 impl TsrsDepProvider for FlowTransactionDepProvider {
     fn resolve_module(&self, from_file: &FileKey, specifier: &str) -> Option<ResolvedDepTarget> {
-        let target_spec = FlowImportSpecifier::userland(FlowSmolStr::new(specifier));
-        if let Some(parse) = self.transaction.get_typed_parse(from_file) {
-            let requires = parse.requires();
-            let resolved_data = parse.resolved_requires_unsafe();
-            let resolved_modules = resolved_data.get_resolved_modules();
-            for (spec, rm) in requires.iter().zip(resolved_modules.iter()) {
-                if spec == &target_spec {
-                    let Ok(dep) = rm.to_result() else {
-                        return None;
-                    };
-                    let provider = self.transaction.get_provider(&dep)?;
-                    if self.is_global_lib(&provider) {
-                        return None;
-                    }
-                    let has_typed_sig = self.transaction.get_typed_parse(&provider).is_some();
-                    return Some(ResolvedDepTarget {
-                        file_name: provider.to_absolute(),
-                        file_key: provider,
-                        has_typed_sig,
-                    });
-                }
+        if let Some(req_map) = self.resolved_requires_for(from_file) {
+            if let Some(resolved) = req_map.get(specifier) {
+                return resolved.clone();
             }
         } else if specifier != "react/jsx-runtime" {
             // Untyped JS/MJS dependencies loaded via `load_untyped_js` (or unsaved buffers) have
             // no precomputed `requires` table in `Transaction`; resolve via Flow's module resolver.
+            let target_spec = FlowImportSpecifier::userland(FlowSmolStr::new(specifier));
             let node_modules_containers = files::node_modules_containers
                 .read()
                 .unwrap_or_else(|e| e.into_inner());
@@ -137,25 +239,10 @@ impl TsrsDepProvider for FlowTransactionDepProvider {
             }
         }
         if specifier == "react/jsx-runtime" {
-            // Resolve from `from_file` first so nested monorepo packages / multi-React workspaces
-            // pick up their nearest `@types/react/jsx-runtime.d.ts`, falling back to the root probe.
-            if let Some((file_key, file_name)) = resolve_jsx_runtime_from(
-                &self.transaction,
-                &self.options,
-                &self.all_unordered_libs,
-                &self.global_libdefs,
-                from_file,
-            ) {
+            if let Some((file_key, file_name)) = self.jsx_runtime_for(from_file) {
                 return Some(ResolvedDepTarget {
                     file_key,
                     file_name,
-                    has_typed_sig: true,
-                });
-            }
-            if let Some((file_key, file_name)) = &self.jsx_runtime_target {
-                return Some(ResolvedDepTarget {
-                    file_key: file_key.dupe(),
-                    file_name: file_name.clone(),
                     has_typed_sig: true,
                 });
             }
@@ -287,27 +374,77 @@ fn build_compiler_options(options: &Options, has_jsx_runtime: bool) -> CompilerO
     }
 }
 
+/// Cross-worker state shared across one `check_files` pass so every dependency `PackedTypeSig`
+/// and module resolution table is converted/built at most once across all worker threads, and
+/// freed cleanly when the pass finishes.
+pub struct SharedTsrsState {
+    builtins: Option<Arc<BuiltinsCache>>,
+    dep_cache: Arc<SharedDepSigCache>,
+    provider: Arc<FlowTransactionDepProvider>,
+    compiler_options: CompilerOptions,
+    root_dir: String,
+}
+
+pub fn mk_shared_tsrs_state(
+    transaction: Arc<Transaction>,
+    options: Arc<Options>,
+    all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
+    global_libdefs: Arc<BTreeSet<FileKey>>,
+    builtins_group: Option<&BuiltinsGroup>,
+) -> Arc<SharedTsrsState> {
+    let builtins: Option<Arc<BuiltinsCache>> =
+        builtins_group.map(|bg| GLOBAL_BUILTINS_CACHE.get_or_build(&bg.builtins, "/.lib/lib.d.ts"));
+    let jsx_runtime_target =
+        resolve_jsx_runtime_target(&transaction, &options, &all_unordered_libs, &global_libdefs);
+    let compiler_options = build_compiler_options(&options, jsx_runtime_target.is_some());
+    let root_dir = options.root.to_string_lossy().to_string();
+    let provider = Arc::new(FlowTransactionDepProvider::new(
+        transaction,
+        options,
+        all_unordered_libs,
+        global_libdefs,
+        jsx_runtime_target,
+    ));
+    Arc::new(SharedTsrsState {
+        builtins,
+        dep_cache: Arc::new(SharedDepSigCache::new()),
+        provider,
+        compiler_options,
+        root_dir,
+    })
+}
+
 pub fn mk_tsrs_worker_session(
+    shared: Option<&Arc<SharedTsrsState>>,
     transaction: Arc<Transaction>,
     options: Arc<Options>,
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     global_libdefs: Arc<BTreeSet<FileKey>>,
     builtins_group: Option<&BuiltinsGroup>,
 ) -> TsrsWorkerSession {
-    let cached_builtins: Option<Arc<BuiltinsCache>> =
-        builtins_group.map(|bg| GLOBAL_BUILTINS_CACHE.get_or_build(&bg.builtins, "/.lib/lib.d.ts"));
-    let jsx_runtime_target =
-        resolve_jsx_runtime_target(&transaction, &options, &all_unordered_libs, &global_libdefs);
-    let compiler_options = build_compiler_options(&options, jsx_runtime_target.is_some());
-    let root_dir = options.root.to_string_lossy().to_string();
-    let provider = Arc::new(FlowTransactionDepProvider {
+    if let Some(state) = shared {
+        return TsrsWorkerSession::new(
+            state.builtins.dupe(),
+            Some(state.dep_cache.dupe()),
+            state.provider.dupe(),
+            state.compiler_options.clone(),
+            state.root_dir.clone(),
+        );
+    }
+    let state = mk_shared_tsrs_state(
         transaction,
         options,
         all_unordered_libs,
         global_libdefs,
-        jsx_runtime_target,
-    });
-    TsrsWorkerSession::new(cached_builtins, provider, compiler_options, root_dir)
+        builtins_group,
+    );
+    TsrsWorkerSession::new(
+        state.builtins.dupe(),
+        Some(state.dep_cache.dupe()),
+        state.provider.dupe(),
+        state.compiler_options.clone(),
+        state.root_dir.clone(),
+    )
 }
 
 pub fn check_ts_file_via_tsrs(

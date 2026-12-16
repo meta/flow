@@ -1047,11 +1047,21 @@ mod check_files {
             thread_local! {
                 static WORKER_CHECK: RefCell<Option<WorkerState>> = const { RefCell::new(None) };
             }
+            let shared_tsrs = options.tsrs_checker.then(|| {
+                crate::tsrs_check::mk_shared_tsrs_state(
+                    transaction.dupe(),
+                    options.dupe(),
+                    all_unordered_libs.dupe(),
+                    master_cx.global_libdefs(),
+                    master_cx.builtins_group(),
+                )
+            });
             let mk_check: Arc<dyn Fn() -> WorkerState + Send + Sync> = {
                 let transaction = transaction.dupe();
                 let options = options.dupe();
                 let all_unordered_libs = all_unordered_libs.dupe();
                 let find_ref_request = find_ref_request.clone();
+                let shared_tsrs = shared_tsrs.dupe();
                 Arc::new(move || {
                     merge_service::mk_check(
                         transaction.dupe(),
@@ -1059,6 +1069,7 @@ mod check_files {
                         all_unordered_libs.dupe(),
                         master_cx.as_ref(),
                         find_ref_request.clone(),
+                        shared_tsrs.dupe(),
                     )
                 })
             };

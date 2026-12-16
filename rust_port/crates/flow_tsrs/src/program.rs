@@ -687,6 +687,7 @@ fn collect_module_refs_stmt(
 }
 
 /// Resolved target returned by [`TsrsDepProvider::resolve_module`] from Flow's module graph.
+#[derive(Clone)]
 pub struct ResolvedDepTarget {
     pub file_key: FileKey,
     pub file_name: String,
@@ -752,6 +753,7 @@ pub struct FlowTsrsProgram {
     use_case_sensitive_file_names: bool,
     lazy: Option<LazyDepState>,
     builtins: Option<Arc<crate::BuiltinsCache>>,
+    dep_cache: Option<Arc<crate::SharedDepSigCache>>,
 }
 
 impl FlowTsrsProgram {
@@ -770,6 +772,7 @@ impl FlowTsrsProgram {
             current_directory,
             None,
             None,
+            None,
         )
     }
 
@@ -780,6 +783,7 @@ impl FlowTsrsProgram {
         current_directory: String,
         provider: Arc<dyn TsrsDepProvider>,
         builtins: Option<Arc<crate::BuiltinsCache>>,
+        dep_cache: Option<Arc<crate::SharedDepSigCache>>,
     ) -> Self {
         let lazy = LazyDepState {
             provider,
@@ -803,6 +807,7 @@ impl FlowTsrsProgram {
             current_directory,
             Some(lazy),
             builtins,
+            dep_cache,
         )
     }
 
@@ -814,6 +819,7 @@ impl FlowTsrsProgram {
         current_directory: String,
         lazy: Option<LazyDepState>,
         builtins: Option<Arc<crate::BuiltinsCache>>,
+        dep_cache: Option<Arc<crate::SharedDepSigCache>>,
     ) -> Self {
         let mut files_by_path = FxHashMap::default();
         for &sf in &source_files {
@@ -837,6 +843,7 @@ impl FlowTsrsProgram {
             use_case_sensitive_file_names: true,
             lazy,
             builtins,
+            dep_cache,
         }
     }
 
@@ -1003,7 +1010,9 @@ impl FlowTsrsProgram {
             guard.file_keys_by_path.get(&norm).duped()?
         };
         // Convert outside the lock so nested allocations/lookups never re-enter it.
-        let converted = if let Some(sig) = lazy.provider.load_module_sig(&dep_fk) {
+        let converted = if let Some(cache) = &self.dep_cache {
+            cache.get_or_convert(&dep_fk, &norm, lazy.provider.as_ref(), &self.options)
+        } else if let Some(sig) = lazy.provider.load_module_sig(&dep_fk) {
             Some(crate::sig_convert::convert_module_sig_to_source_file(
                 &sig, &norm, false,
             ))

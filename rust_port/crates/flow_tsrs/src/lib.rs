@@ -22,9 +22,12 @@ pub mod program;
 pub mod sig_convert;
 
 use std::collections::BTreeMap;
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::OnceLock;
+use std::sync::RwLock;
 use std::sync::Weak;
 
 use dupe::Dupe;
@@ -186,6 +189,124 @@ impl SharedBuiltinsCache {
     }
 }
 
+const DEP_SIG_CACHE_SHARDS: usize = 64;
+
+enum LoadedDep {
+    Sig(Arc<packed_type_sig::Module<Loc>>),
+    UntypedJs(String, ast::Program<Loc, Loc>),
+}
+
+struct DepSigShard {
+    files: RwLock<FxHashMap<FileKey, Option<P<SourceFile>>>>,
+    // Monotonically initialized `None -> Some`; must never be replaced or cleared while
+    // `SharedDepSigCache` is alive because worker `Checker`s hold `P<SourceFile>` pointers into it.
+    region: Mutex<Option<Region>>,
+}
+
+impl DepSigShard {
+    fn new() -> Self {
+        Self {
+            files: RwLock::new(FxHashMap::default()),
+            region: Mutex::new(None),
+        }
+    }
+}
+
+/// Cross-worker cache of bound ambient `tsrs_ast::SourceFile`s converted from Flow's
+/// `PackedTypeSig::Module` (or untyped JS AST), partitioned across a fixed set of `Region`
+/// shards so every dependency is deserialized, converted, and bound at most once per check.
+pub struct SharedDepSigCache {
+    shards: Vec<DepSigShard>,
+}
+
+impl Default for SharedDepSigCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SharedDepSigCache {
+    pub fn new() -> Self {
+        let mut shards = Vec::with_capacity(DEP_SIG_CACHE_SHARDS);
+        for _ in 0..DEP_SIG_CACHE_SHARDS {
+            shards.push(DepSigShard::new());
+        }
+        Self { shards }
+    }
+
+    fn shard_for(&self, file_key: &FileKey) -> &DepSigShard {
+        let mut hasher = rustc_hash::FxHasher::default();
+        file_key.hash(&mut hasher);
+        let idx = (hasher.finish() as usize) % self.shards.len();
+        &self.shards[idx]
+    }
+
+    pub fn get_or_convert(
+        &self,
+        file_key: &FileKey,
+        norm_path: &str,
+        provider: &dyn TsrsDepProvider,
+        compiler_options: &CompilerOptions,
+    ) -> Option<P<SourceFile>> {
+        let shard = self.shard_for(file_key);
+        if let Some(&cached) = shard
+            .files
+            .read()
+            .expect("dep sig cache read")
+            .get(file_key)
+        {
+            return cached;
+        }
+        let loaded = if let Some(sig) = provider.load_module_sig(file_key) {
+            LoadedDep::Sig(sig)
+        } else if let Some((source, ast)) = provider.load_untyped_js(file_key) {
+            LoadedDep::UntypedJs(source, ast)
+        } else {
+            shard
+                .files
+                .write()
+                .expect("dep sig cache write")
+                .entry(file_key.dupe())
+                .or_insert(None);
+            return None;
+        };
+        let mut region_guard = shard.region.lock().expect("dep sig region lock");
+        if let Some(&cached) = shard
+            .files
+            .read()
+            .expect("dep sig cache read")
+            .get(file_key)
+        {
+            return cached;
+        }
+        let region = region_guard.get_or_insert_with(|| Region::new_in_large_slabs(1 << 20));
+        let converted = {
+            let _scope = region.enter();
+            match loaded {
+                LoadedDep::Sig(sig) => {
+                    sig_convert::convert_module_sig_to_source_file(&sig, norm_path, false)
+                }
+                LoadedDep::UntypedJs(source, ast) => {
+                    ast_convert::convert_flow_program_to_source_file(
+                        norm_path,
+                        &source,
+                        &ast,
+                        compiler_options,
+                    )
+                }
+            }
+        };
+        let result = *shard
+            .files
+            .write()
+            .expect("dep sig cache write")
+            .entry(file_key.dupe())
+            .or_insert(Some(converted));
+        drop(region_guard);
+        result
+    }
+}
+
 /// Input to single-file TypeScript checking through `tsrs_checker`.
 pub struct TsrsCheckInput<'a> {
     pub file_key: FileKey,
@@ -221,12 +342,14 @@ pub const DEFAULT_MAX_CACHED_DEPS: usize = 512;
 pub const DEFAULT_MAX_REGION_BYTES: usize = 64 * 1024 * 1024;
 
 struct WorkerCheckerInner {
-    // Drop order is load-bearing: `checker` holds pointers into `_region` and `_builtins`, and
-    // `_region` owns `program` (whose drop list must run before `_builtins` drops).
+    // Drop order is load-bearing: `checker` holds pointers into `_region`, `_dep_cache`, and
+    // `_builtins`, and `_region` owns `program` (whose drop list must run before `_dep_cache` and
+    // `_builtins` drop).
     checker: Box<tsrs_checker::Checker>,
     program: P<FlowTsrsProgram>,
     checked_paths: FxHashSet<String>,
     _region: Region,
+    _dep_cache: Option<Arc<SharedDepSigCache>>,
     _builtins: Option<Arc<BuiltinsCache>>,
 }
 
@@ -242,10 +365,11 @@ impl Drop for ActiveTargetGuard {
 ///
 /// Builtins (`MasterContext` `PackedTypeSig::Builtins`) are merged into the worker's `Checker`
 /// once per session, and cross-file dependencies are loaded lazily on demand from Flow's
-/// `Transaction` (`PackedTypeSig::Module`) and cached across files checked by this worker until
+/// `Transaction` (`PackedTypeSig::Module`) through the cross-worker [`SharedDepSigCache`] until
 /// [`Self::clear`] or the configured budget triggers an O(1) region reset.
 pub struct TsrsWorkerSession {
     builtins: Option<Arc<BuiltinsCache>>,
+    dep_cache: Option<Arc<SharedDepSigCache>>,
     provider: Arc<dyn TsrsDepProvider>,
     compiler_options: CompilerOptions,
     current_directory: String,
@@ -257,6 +381,7 @@ pub struct TsrsWorkerSession {
 impl TsrsWorkerSession {
     pub fn new(
         builtins: Option<Arc<BuiltinsCache>>,
+        dep_cache: Option<Arc<SharedDepSigCache>>,
         provider: Arc<dyn TsrsDepProvider>,
         compiler_options: CompilerOptions,
         current_directory: String,
@@ -268,6 +393,7 @@ impl TsrsWorkerSession {
         };
         Self {
             builtins,
+            dep_cache,
             provider,
             compiler_options,
             current_directory,
@@ -277,8 +403,8 @@ impl TsrsWorkerSession {
         }
     }
 
-    /// Drops the cached `Checker`, converted dependency `SourceFile`s, and worker `Region`.
-    /// Global `BuiltinsCache` is preserved so the next TS file rebuilds cheaply.
+    /// Drops the cached `Checker` and worker `Region`. Shared `BuiltinsCache` and
+    /// `SharedDepSigCache` are preserved so the next TS file rebuilds cheaply.
     pub fn clear(&mut self) {
         self.inner = None;
     }
@@ -311,6 +437,7 @@ impl TsrsWorkerSession {
                     self.current_directory.clone(),
                     self.provider.dupe(),
                     self.builtins.dupe(),
+                    self.dep_cache.dupe(),
                 ));
                 let checker = tsrs_checker::new_checker(program.get());
                 (program, checker)
@@ -320,6 +447,7 @@ impl TsrsWorkerSession {
                 program,
                 checked_paths: FxHashSet::default(),
                 _region: region,
+                _dep_cache: self.dep_cache.dupe(),
                 _builtins: self.builtins.dupe(),
             }
         })
@@ -429,9 +557,19 @@ impl TsrsWorkerSession {
                 }
                 let mut preloaded_keys: Vec<(FileKey, String)> = Vec::new();
                 for (dep_fk, dep_norm) in &augmenting_deps {
-                    if let Some(sig) = self.provider.load_module_sig(dep_fk) {
-                        let dep_sf =
-                            sig_convert::convert_module_sig_to_source_file(&sig, dep_norm, false);
+                    let dep_sf = if let Some(cache) = &self.dep_cache {
+                        cache.get_or_convert(
+                            dep_fk,
+                            dep_norm,
+                            self.provider.as_ref(),
+                            &self.compiler_options,
+                        )
+                    } else {
+                        self.provider.load_module_sig(dep_fk).map(|sig| {
+                            sig_convert::convert_module_sig_to_source_file(&sig, dep_norm, false)
+                        })
+                    };
+                    if let Some(dep_sf) = dep_sf {
                         source_files.push(dep_sf);
                         preloaded_keys.push((dep_fk.dupe(), dep_norm.clone()));
                     }
@@ -451,6 +589,7 @@ impl TsrsWorkerSession {
                     self.current_directory.clone(),
                     self.provider.dupe(),
                     self.builtins.dupe(),
+                    self.dep_cache.dupe(),
                 ));
                 for (dep_fk, dep_norm) in preloaded_keys {
                     program.register_file_key(&dep_norm, dep_fk);
@@ -559,7 +698,7 @@ fn finalize_target_diagnostics(
     );
     filtered
         .into_iter()
-        .map(|d| extract_diagnostic(d, target_file_key, target_norm_name, &line_starts))
+        .map(|d| extract_diagnostic(d, target_file_key, target_norm_name, &line_starts, false))
         .collect()
 }
 
@@ -756,7 +895,7 @@ fn check_ts_file_in_region(input: &TsrsCheckInput<'_>) -> Vec<TsrsDiagnostic> {
     let target_norm_name = normalize_tsrs_file_name(&input.file_name);
     let result: Vec<TsrsDiagnostic> = filtered
         .into_iter()
-        .map(|d| extract_diagnostic(d, &target_file_key, &target_norm_name, &line_starts))
+        .map(|d| extract_diagnostic(d, &target_file_key, &target_norm_name, &line_starts, true))
         .collect();
     drop(checker);
     result
@@ -841,6 +980,7 @@ fn extract_diagnostic(
     target_file_key: &FileKey,
     target_norm_name: &str,
     target_line_starts: &[u32],
+    include_related: bool,
 ) -> TsrsDiagnostic {
     let category = match d.category() {
         Category::Warning => TsrsDiagnosticCategory::Warning,
@@ -875,27 +1015,39 @@ fn extract_diagnostic(
             end: Position { line: 1, column: 0 },
         },
     };
-    let related = d
-        .related_information()
-        .iter()
-        .map(|&r| {
-            let r_file_name = r.file().map(|f| f.file_name().to_string());
-            let r_loc = match (r.file(), r.pos(), r.len()) {
-                (Some(sf), Some(pos), Some(l)) => {
-                    let starts = compute_line_starts(sf.text());
-                    let fk = FileKey::source_file_of_absolute(sf.file_name());
-                    Some(offsets_to_loc(&fk, &starts, pos, pos.saturating_add(l)))
+    let related = if include_related {
+        d.related_information()
+            .iter()
+            .map(|&r| {
+                let r_file_name = r.file().map(|f| f.file_name().to_string());
+                let r_loc = match (r.file(), r.pos(), r.len()) {
+                    (Some(sf), Some(pos), Some(l)) => {
+                        if sf.file_name() == target_norm_name {
+                            Some(offsets_to_loc(
+                                target_file_key,
+                                target_line_starts,
+                                pos,
+                                pos.saturating_add(l),
+                            ))
+                        } else {
+                            let starts = compute_line_starts(sf.text());
+                            let fk = FileKey::source_file_of_absolute(sf.file_name());
+                            Some(offsets_to_loc(&fk, &starts, pos, pos.saturating_add(l)))
+                        }
+                    }
+                    _ => None,
+                };
+                TsrsRelatedInfo {
+                    code: r.code(),
+                    message: r.localize(),
+                    file_name: r_file_name,
+                    loc: r_loc,
                 }
-                _ => None,
-            };
-            TsrsRelatedInfo {
-                code: r.code(),
-                message: r.localize(),
-                file_name: r_file_name,
-                loc: r_loc,
-            }
-        })
-        .collect();
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     TsrsDiagnostic {
         code: d.code(),
         category,

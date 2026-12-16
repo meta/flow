@@ -589,6 +589,15 @@ where
     // RSS vs `full-check`/`focus-check` on the same fileset. `Metadata` holds an
     // `Rc` (not `Sync`), so it is created per thread and kept in the state.
     type InnerState = (Checker, Metadata);
+    let shared_tsrs = options.tsrs_checker.then(|| {
+        flow_services_inference::tsrs_check::mk_shared_tsrs_state(
+            reader.clone(),
+            Arc::new(options.clone()),
+            all_unordered_libs.dupe(),
+            master_cx.global_libdefs(),
+            master_cx.builtins_group(),
+        )
+    });
     let mk_inner = || -> InnerState {
         let checker = flow_services_inference::merge_service::mk_check(
             reader.clone(),
@@ -596,6 +605,7 @@ where
             all_unordered_libs.dupe(),
             master_cx,
             flow_services_references::find_refs_types::empty_request(),
+            shared_tsrs.dupe(),
         );
         let metadata =
             flow_typing_context::mk_context_metadata(options, master_cx.global_libdefs());
@@ -1148,6 +1158,7 @@ impl<C: TypedRunnerWithPrepassConfig> TypedRunnerConfig for TypedRunnerWithPrepa
                 _env.configured_libs(),
                 master_cx,
                 flow_services_references::find_refs_types::empty_request(),
+                None,
             );
             let mut acc: BTreeMap<FileKey, UnitResult<C::PrepassResult>> = BTreeMap::new();
             let files_to_check_list: Vec<FileKey> = files_to_check.iter().cloned().collect();
@@ -1199,6 +1210,7 @@ impl<C: TypedRunnerWithPrepassConfig> TypedRunnerConfig for TypedRunnerWithPrepa
             _env.configured_libs(),
             &_env.master_cx,
             flow_services_references::find_refs_types::empty_request(),
+            None,
         );
         let check_fn = |inner: &mut Checker, file: FileKey| {
             post_check(

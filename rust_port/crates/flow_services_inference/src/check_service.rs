@@ -190,6 +190,7 @@ pub fn mk_check_file(
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     master_cx: &MasterContext,
     cache: &mut CheckCache,
+    shared_tsrs: Option<Arc<crate::tsrs_check::SharedTsrsState>>,
 ) -> CheckFileAndCompEnv {
     let base_metadata = mk_context_metadata(&options, master_cx.global_libdefs());
     let has_module_name_mappers = !options.module_name_mappers.is_empty();
@@ -935,6 +936,7 @@ pub fn mk_check_file(
         let global_libdefs = master_cx.global_libdefs();
         let builtins_group = master_cx.builtins_group().cloned();
         let tsrs_session = tsrs_session.dupe();
+        let shared_tsrs = shared_tsrs.dupe();
         Box::new(
             move |cx: &mut Context<'_>,
                   file_key: &FileKey,
@@ -958,6 +960,7 @@ pub fn mk_check_file(
                     let mut guard = tsrs_session.borrow_mut();
                     let session = guard.get_or_insert_with(|| {
                         crate::tsrs_check::mk_tsrs_worker_session(
+                            shared_tsrs.as_ref(),
                             transaction.dupe(),
                             options.dupe(),
                             all_unordered_libs.dupe(),
