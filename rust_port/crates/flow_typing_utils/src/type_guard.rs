@@ -49,8 +49,6 @@ use flow_typing_type::type_::TypeGuardInner;
 use flow_typing_type::type_::TypeGuardKind;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_util::reason_of_t;
 use flow_typing_type::type_util::ref_loc_of_t;
@@ -162,10 +160,7 @@ fn check_type_guard_consistency<'cx>(
                                     is_return_false_statement,
                                 }),
                             ));
-                            flow_js::flow_non_speculating(
-                                cx,
-                                (&t, &UseT::new(UseTInner::UseT(use_op, type_guard.dupe()))),
-                            )?;
+                            flow_js::flow_t_non_speculating(cx, use_op, (&t, type_guard))?;
                         }
                         // Negative
                         if !one_sided
@@ -295,10 +290,7 @@ fn check_assertion_consistency<'cx>(
                         implicit_return,
                     },
                 )));
-                flow_js::flow_non_speculating(
-                    cx,
-                    (&t, &UseT::new(UseTInner::UseT(use_op, type_guard.dupe()))),
-                )?;
+                flow_js::flow_t_non_speculating(cx, use_op, (&t, type_guard))?;
             }
             None => {
                 // A bare `asserts x` promises that `x` is truthy, but there is no

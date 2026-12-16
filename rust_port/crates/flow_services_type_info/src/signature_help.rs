@@ -620,7 +620,11 @@ pub mod callee_finder {
                             ctor_reason.dupe(),
                             &instances,
                         );
-                        flow_js::flow_t_non_speculating(cx, (&class_t, &class_def(&instance)))?;
+                        flow_js::flow_t_non_speculating(
+                            cx,
+                            unknown_use(),
+                            (&class_t, &class_def(&instance)),
+                        )?;
                         let propref = PropRef::Constructor(ctor_reason.dupe());
                         let collector = TypeCollector::create();
                         let data = MethodTData {

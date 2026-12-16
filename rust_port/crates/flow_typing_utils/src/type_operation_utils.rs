@@ -76,7 +76,6 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnaryArithKind;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::arith_kind::ArithKind;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
@@ -1927,12 +1926,7 @@ fn perform_type_cast_with_env<'cx>(
     };
     let l = &l;
     let flow = |cx: &mut Context<'cx>, source_t: &Type| -> Result<(), FlowJsException> {
-        FlowJs::flow_with_env(
-            cx,
-            env,
-            source_t,
-            &UseT::new(UseTInner::UseT(use_op.dupe(), cast_to_t.dupe())),
-        )
+        FlowJs::flow_t_with_env(cx, env, use_op.dupe(), source_t, cast_to_t)
     };
     let resolved_cast_to = FlowJs::singleton_concrete_type_for_inspection_with_env(
         cx,
@@ -2751,11 +2745,11 @@ pub mod type_assertions {
                         name,
                         checked_targs,
                     );
-                    let use_t = type_::UseT::new(type_::UseTInner::UseT(use_op.clone(), iterable));
-                    flow_js_utils::flow_js_result_to_job_error(flow_js::flow_with_env(
+                    flow_js_utils::flow_js_result_to_job_error(flow_js::flow_t_with_env(
                         cx,
                         env,
-                        (ti, &use_t),
+                        use_op.clone(),
+                        (ti, &iterable),
                     ))?;
                 }
             }

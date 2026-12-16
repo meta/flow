@@ -2546,8 +2546,6 @@ fn subtype_against_providers<'cx>(
 ) -> Result<(), JobError> {
     use flow_typing_errors::error_message::EBuiltinNameLookupFailedData;
     use flow_typing_errors::error_message::ErrorMessage;
-    use flow_typing_type::type_::UseT;
-    use flow_typing_type::type_::UseTInner;
     use flow_typing_type::type_::VirtualFrameUseOp;
     use flow_typing_type::type_::VirtualUseOp;
 
@@ -2586,10 +2584,7 @@ fn subtype_against_providers<'cx>(
             if !is_provider(cx, loc.dupe()) {
                 let general = provider_type_for_def_loc(false, cx, loc.dupe());
                 if is_def_loc_annotated(var_info, &loc) {
-                    flow_js::flow_non_speculating(
-                        cx,
-                        (t, &UseT::new(UseTInner::UseT(use_op.clone(), general))),
-                    )
+                    flow_js::flow_t_non_speculating(cx, use_op.clone(), (t, &general))
                 } else {
                     let use_op = match scopes.def_of_use_opt(&loc) {
                         Some(def) => {
@@ -2741,9 +2736,6 @@ fn subtype_entry<'cx>(
     t: &Type,
     loc: ALoc,
 ) -> Result<(), JobError> {
-    use flow_typing_type::type_::UseT;
-    use flow_typing_type::type_::UseTInner;
-
     match checked_find_loc_env_write_opt(cx, DefLocType::OrdinaryNameLoc, loc.dupe()) {
         None => {
             // If we don't see a spot for this write it is because the annotated
@@ -2755,9 +2747,7 @@ fn subtype_entry<'cx>(
             ));
             Ok(())
         }
-        Some(w) => {
-            flow_js::flow_non_speculating(cx, (t, &UseT::new(UseTInner::UseT(use_op.clone(), w))))
-        }
+        Some(w) => flow_js::flow_t_non_speculating(cx, use_op.clone(), (t, &w)),
     }
 }
 

@@ -609,15 +609,10 @@ pub mod object_expression_acc {
                                         && is_string_key(&key)
                                         && is_string_key(existing_key)
                                     {
-                                        flow_js::flow_non_speculating(
+                                        flow_js::flow_t_non_speculating(
                                             cx,
-                                            (
-                                                &value,
-                                                &UseT::new(UseTInner::UseT(
-                                                    use_op,
-                                                    existing_value.dupe(),
-                                                )),
-                                            ),
+                                            use_op,
+                                            (&value, existing_value),
                                         )?;
                                         let dict_name = dict_name.clone();
                                         let existing_value = existing_value.dupe();
@@ -633,25 +628,15 @@ pub mod object_expression_acc {
                                             ..self
                                         });
                                     }
-                                    flow_js::flow_non_speculating(
+                                    flow_js::flow_t_non_speculating(
                                         cx,
-                                        (
-                                            &key,
-                                            &UseT::new(UseTInner::UseT(
-                                                use_op.dupe(),
-                                                existing_key.dupe(),
-                                            )),
-                                        ),
+                                        use_op.dupe(),
+                                        (&key, existing_key),
                                     )?;
-                                    flow_js::flow_non_speculating(
+                                    flow_js::flow_t_non_speculating(
                                         cx,
-                                        (
-                                            &value,
-                                            &UseT::new(UseTInner::UseT(
-                                                use_op,
-                                                existing_value.dupe(),
-                                            )),
-                                        ),
+                                        use_op,
+                                        (&value, existing_value),
                                     )?;
                                 }
                                 Ok(Self {
@@ -4220,7 +4205,11 @@ fn statement_<'a>(
                     }),
                 )
             };
-            flow_js::flow_t_non_speculating(cx, (t, &type_::unsoundness::exports_any(reason)))?;
+            flow_js::flow_t_non_speculating(
+                cx,
+                type_::unknown_use(),
+                (t, &type_::unsoundness::exports_any(reason)),
+            )?;
             statement::Statement::new(StatementInner::DeclareModuleExports {
                 loc,
                 inner: (statement::DeclareModuleExports {
@@ -6982,10 +6971,7 @@ fn variable<'a>(
                         })),
                         init: init.clone(),
                     });
-                    flow_js::flow_non_speculating(
-                        cx,
-                        (init_t, &UseT::new(UseTInner::UseT(use_op, annot_t))),
-                    )?;
+                    flow_js::flow_t_non_speculating(cx, use_op, (init_t, &annot_t))?;
                 }
             }
             let mut dest_init = crate::destructuring::empty(init.cloned());
@@ -7019,10 +7005,7 @@ fn variable<'a>(
                     };
                     if let Some(d) = default {
                         let default_t = flow_js::mk_default_non_speculating(cx, &reason, d)?;
-                        flow_js::flow_non_speculating(
-                            cx,
-                            (&default_t, &UseT::new(UseTInner::UseT(use_op.dupe(), t))),
-                        )?;
+                        flow_js::flow_t_non_speculating(cx, use_op.dupe(), (&default_t, &t))?;
                     }
                     Ok(id_node_type)
                 },
@@ -8079,10 +8062,7 @@ fn expression_<'a>(
                             })),
                             use_op.dupe(),
                         );
-                        flow_js::flow_non_speculating(
-                            cx,
-                            (t, &UseT::new(UseTInner::UseT(arg_use_op, str_t.dupe()))),
-                        )?;
+                        flow_js::flow_t_non_speculating(cx, arg_use_op, (t, &str_t))?;
                     }
                     let proto = obj_proto::make(reason.dupe());
                     let t = Type::new(TypeInner::DefT(
@@ -8229,10 +8209,7 @@ fn expression_<'a>(
                         })),
                         use_op.dupe(),
                     );
-                    flow_js::flow_non_speculating(
-                        cx,
-                        (&arg_t, &UseT::new(UseTInner::UseT(length_use_op, length_t))),
-                    )?;
+                    flow_js::flow_t_non_speculating(cx, length_use_op, (&arg_t, &length_t))?;
                     let (targ_ts, targs_ast) = match targ_t {
                         Some((ast, targ @ Targ::ExplicitArg(..))) => (Some(vec![targ]), Some(ast)),
                         Some((_, Targ::ImplicitArg(_))) | None => (None, None),
@@ -8801,10 +8778,7 @@ fn expression_<'a>(
                                             target: loc.dupe(),
                                         },
                                     )));
-                                    flow_js::flow_non_speculating(
-                                        cx,
-                                        (ct, &UseT::new(UseTInner::UseT(use_op, t_out.dupe()))),
-                                    )?;
+                                    flow_js::flow_t_non_speculating(cx, use_op, (ct, &t_out))?;
                                 }
                             }
                             Ok(e)
@@ -14582,13 +14556,7 @@ pub fn jsx_mk_props<'a>(
                 elems.add(t);
             }
             let elem_t = tvar_resolver::mk_fully_resolved_of_collector(cx, elem_reason, &elems);
-            flow_js::flow_non_speculating(
-                cx,
-                (
-                    &atype,
-                    &UseT::new(UseTInner::UseT(use_op.dupe(), arr_t(elem_t.dupe()))),
-                ),
-            )?;
+            flow_js::flow_t_non_speculating(cx, use_op.dupe(), (&atype, &arr_t(elem_t.dupe())))?;
             // Call stylex.props(elem) to check element types and get the return type
             let call_reason = mk_reason(None, id_loc.dupe());
             let stylex_props_t_clone = stylex_props_t;

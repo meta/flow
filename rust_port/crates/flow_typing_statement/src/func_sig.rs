@@ -64,13 +64,7 @@ fn add_or_flow<'cx>(
             collector.add(t);
             Ok(())
         }
-        None => flow_js::flow_non_speculating(
-            cx,
-            (
-                &t,
-                &type_::UseT::new(type_::UseTInner::UseT(use_op, tout.dupe())),
-            ),
-        ),
+        None => flow_js::flow_t_non_speculating(cx, use_op, (&t, tout)),
     }
 }
 
@@ -669,13 +663,7 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     t,
                 )?;
                 let return_t = type_util::type_t_of_annotated_or_inferred(return_t);
-                flow_js::flow_non_speculating(
-                    cx,
-                    (
-                        return_t,
-                        &type_::UseT::new(type_::UseTInner::UseT(return_use_op.dupe(), t)),
-                    ),
-                )?;
+                flow_js::flow_t_non_speculating(cx, return_use_op.dupe(), (return_t, &t))?;
             }
             {
                 let t = flow_js::FlowJs::get_builtin_typeapp(

@@ -128,13 +128,7 @@ fn destruct<'a>(
     if let Some(d) = default {
         let reason = reason::mk_reason(VirtualReasonDesc::RIdentifier(name.into()), name_loc);
         let default_t = flow_js::mk_default_non_speculating(cx, &reason, d)?;
-        flow_js::flow_non_speculating(
-            cx,
-            (
-                &default_t,
-                &type_::UseT::new(type_::UseTInner::UseT(use_op.dupe(), t.dupe())),
-            ),
-        )?;
+        flow_js::flow_t_non_speculating(cx, use_op.dupe(), (&default_t, &t))?;
     }
     Ok(t)
 }
@@ -153,13 +147,7 @@ fn flow_default<'a>(
             type_desc: flow_js_utils::type_or_type_desc_for_error(default_t),
         })),
     });
-    flow_js::flow_non_speculating(
-        cx,
-        (
-            default_t,
-            &type_::UseT::new(type_::UseTInner::UseT(use_op, annot_t.dupe())),
-        ),
-    )?;
+    flow_js::flow_t_non_speculating(cx, use_op, (default_t, annot_t))?;
     Ok(())
 }
 

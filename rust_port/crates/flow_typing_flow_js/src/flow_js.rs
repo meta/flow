@@ -2164,9 +2164,10 @@ pub fn call_with_env<'cx>(
 pub fn flow_t_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    use_op: UseOp,
     (t1, t2): (&Type, &Type),
 ) -> Result<(), FlowJsException> {
-    FlowJs::flow_t_with_env(cx, env, unknown_use(), t1, t2)
+    FlowJs::flow_t_with_env(cx, env, use_op, t1, t2)
 }
 
 pub fn subst<'cx>(
@@ -2481,9 +2482,10 @@ pub fn object_spread_non_speculating<'cx>(
 
 pub fn flow_t_non_speculating<'cx>(
     cx: &mut Context<'cx>,
+    use_op: UseOp,
     (t1, t2): (&Type, &Type),
 ) -> Result<(), JobError> {
-    match flow_t_with_env(cx, &FlowJsEnv::entry(), (t1, t2)) {
+    match flow_t_with_env(cx, &FlowJsEnv::entry(), use_op, (t1, t2)) {
         Ok(()) => Ok(()),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
         Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),

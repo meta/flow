@@ -142,13 +142,7 @@ pub mod component_declaration_body {
             });
             self.cx
                 .add_inferred_component_return(self.body_loc.dupe(), t.dupe());
-            flow_js::flow_non_speculating(
-                self.cx,
-                (
-                    t,
-                    &type_::UseT::new(type_::UseTInner::UseT(use_op, self.renders_t.dupe())),
-                ),
-            )?;
+            flow_js::flow_t_non_speculating(self.cx, use_op, (t, self.renders_t))?;
             Ok(())
         }
     }

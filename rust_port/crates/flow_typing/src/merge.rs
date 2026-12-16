@@ -111,8 +111,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::drop_generic;
 use flow_typing_type::type_::eval;
@@ -120,6 +118,7 @@ use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::type_or_type_desc;
+use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util::reason_of_t;
 use flow_typing_utils::exhaustive;
 use flow_typing_utils::module_exports_checker;
@@ -1246,7 +1245,7 @@ fn enforce_optimize<'cx>(cx: &mut Context<'cx>, loc: &ALoc, t: &Type) -> Result<
             )>::new()),
         })),
     });
-    flow_js::flow_t_non_speculating(cx, (&internal_t, t))
+    flow_js::flow_t_non_speculating(cx, unknown_use(), (&internal_t, t))
 }
 
 fn check_union_opt<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
@@ -1671,10 +1670,7 @@ fn check_multiplatform_conformance<'cx>(
                             originate_from_import: false,
                         },
                     )));
-                    flow_js::flow_non_speculating(
-                        cx,
-                        (&self_t, &UseT::new(UseTInner::UseT(use_op, interface_t))),
-                    )?
+                    flow_js::flow_t_non_speculating(cx, use_op, (&self_t, &interface_t))?
                 }
             }
         }
