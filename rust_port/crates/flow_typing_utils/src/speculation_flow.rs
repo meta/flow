@@ -190,14 +190,16 @@ pub fn get_method_type_unsafe<'cx>(
     propref: PropRef,
 ) -> Result<Type, FlowJsException> {
     let collector = TypeCollector::create();
-    let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
+    let data = MethodTData {
         use_op: unknown_use(),
         reason: reason.dupe(),
         prop_reason: reason.dupe(),
         propref: Box::new(propref),
         method_action: Box::new(MethodAction::NoMethodAction(collector.dupe())),
-    })));
-    resolved_lower_flow_unsafe(cx, env, &reason, (t, &use_t))?;
+    };
+    resolved_lower_unsafe(cx, env, &reason, t, &|cx, env, trace, l| {
+        FlowJs::method_with_env(cx, env, trace, l, &data)
+    })?;
     Ok(collector
         .union_opt(reason.dupe())
         .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason)))

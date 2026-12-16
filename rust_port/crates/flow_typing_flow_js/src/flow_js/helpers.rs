@@ -62,7 +62,6 @@ use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MergedDeclarationData;
-use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::ObjRestGuardKey;
@@ -1352,35 +1351,16 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, None)
             }
         }
-        UseTInner::MethodT(
-            deref!(MethodTData {
-                use_op: op,
-                reason: r1,
-                prop_reason: r2,
-                propref: prop,
-                method_action: action,
+        // A method call takes the bounded type as `this`, and goes on with the bound itself where
+        // it runs (see `method`).
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForMethod { .. },
+                collector,
+                ..
             }),
         ) => {
-            let l = make_generic(bound.dupe());
-            let action_prime = with_meth_generic_this(l, action);
-            let u_prime = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
-                use_op: op.dupe(),
-                reason: r1.dupe(),
-                prop_reason: r2.dupe(),
-                propref: prop.clone(),
-                method_action: Box::new(action_prime),
-            })));
-            let consumed = {
-                if is_concrete(bound) {
-                    distribute_union(cx, Some(&u_prime))?
-                } else {
-                    wait_for_concrete_bound(cx, Some(&u_prime))?
-                }
-            };
-            if !consumed {
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-                rec_flow(cx, env, trace, (&repos_bound, &u_prime))?;
-            }
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
         // A private method call takes the bounded type as `this`, and narrows the bound itself,
@@ -1638,8 +1618,7 @@ pub(super) fn handle_placeholder<'cx>(
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
-        UseTInner::MethodT(..)
-            | UseTInner::GetPropT(..)
+        UseTInner::GetPropT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
@@ -1671,7 +1650,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForTestProp(_)
                     | ConcretizationKind::ConcretizeForSetProp(_)
                     | ConcretizationKind::ConcretizeForCall(_)
-                    | ConcretizationKind::ConcretizeForLookup,
+                    | ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
             })) => {
             let bound = env.placeholder_bound(tvar);
@@ -3386,19 +3366,13 @@ pub(super) fn exit_renders<'cx>(
                         }) as _
                     })
                     .collect();
-                let callee = (r.dupe(), rep.members_iter().duped().collect());
                 speculation_kit::try_custom(
                     cx,
                     env,
                     None,
                     None,
-                    Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
-                        default_resolve::default_resolve_touts(
-                            Some(&callee),
-                            env,
-                            r.loc().dupe(),
-                            u,
-                        )
+                    Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+                        default_resolve::default_resolve_touts(r.loc().dupe(), u)
                     })),
                     renders_reason.loc().dupe(),
                     cases,

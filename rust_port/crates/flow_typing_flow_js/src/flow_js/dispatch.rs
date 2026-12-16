@@ -695,8 +695,8 @@ fn flow_intersection_members<'cx>(
         env,
         type_util::use_op_of_use_t(out),
         None,
-        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
-            default_resolve::default_resolve_touts(None, env, reason_of_t(l).loc().dupe(), out)
+        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+            default_resolve::default_resolve_touts(reason_of_t(l).loc().dupe(), out)
         })),
         reason_op.loc().dupe(),
         cases,
@@ -926,12 +926,7 @@ pub(super) fn get_keys<'cx>(
                         Some(use_op.dupe()),
                     ),
                 )?;
-                default_resolve::default_resolve_touts(
-                    None,
-                    env,
-                    reason_of_t(l).loc().dupe(),
-                    keys,
-                )?;
+                default_resolve::default_resolve_touts(reason_of_t(l).loc().dupe(), keys)?;
             }
         }
     }
@@ -4870,6 +4865,631 @@ fn lookup_in_next_alternative<'cx>(
     )
 }
 
+/// Calls the method `data.propref` on `obj` as `data` says, or reads it for
+/// `MethodAction::NoMethodAction`. `obj` is concretized as these calls took it, and the method is
+/// called on each of its possible types where that type was reached, as a use flowing in its place
+/// would be. Under `trace` the call is part of the flow that runs it; without one it is a flow of
+/// its own, which reports reaching the recursion limit at the call.
+pub(super) fn method<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    obj: &Type,
+    data: &MethodTData<Cx>,
+) -> Result<(), FlowJsException> {
+    let Some(trace) = trace else {
+        return match method(cx, env, Some(DepthTrace::dummy_trace()), obj, data) {
+            Err(FlowJsException::LimitExceeded) => {
+                let rl = reason_of_t(obj).dupe();
+                let ru = flow_js_utils::primary_reason_of_use_op(&data.use_op)
+                    .unwrap_or_else(|| rl.dupe());
+                let loc = helpers::pick_recursion_limit_loc(cx, &rl, &ru);
+                helpers::add_recursion_limit_error(cx, env, loc, Some(data.use_op.dupe()))
+            }
+            result => result,
+        };
+    };
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForMethod {
+            use_op: data.use_op.dupe(),
+            prop_reason: data.prop_reason.dupe(),
+            prop_name: name_of_propref(&data.propref),
+        },
+        cx,
+        env,
+        trace,
+        &data.reason,
+        obj,
+        |cx,
+         Reached {
+             t,
+             env,
+             trace,
+             use_op,
+         }| match use_op {
+            // A frame the concretization put on the call's use, such as that of a deep read-only
+            // value.
+            Some(use_op) if !use_op.ptr_eq(&data.use_op) => method_at(
+                cx,
+                &env,
+                trace,
+                &t,
+                &MethodTData {
+                    use_op,
+                    ..data.clone()
+                },
+            ),
+            _ => method_at(cx, &env, trace, &t, data),
+        },
+    )
+}
+
+/// `method` on `l`, a possible type of the object, under the env where it was reached.
+fn method_at<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    data: &MethodTData<Cx>,
+) -> Result<(), FlowJsException> {
+    let MethodTData {
+        use_op,
+        reason: reason_call,
+        prop_reason: reason_lookup,
+        propref,
+        method_action: action,
+    } = data;
+    match l.deref() {
+        // A method of a type known only through its bound is called with that type as `this`, on
+        // the bound distributed over its members, or on the bound itself once it is concrete.
+        _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
+            let generic_this = bounded_id.with_bound(reason.dupe(), bound.dupe());
+            let data = MethodTData {
+                method_action: Box::new(helpers::with_meth_generic_this(generic_this, action)),
+                ..data.clone()
+            };
+            if !helpers::is_concrete(&bound) {
+                let repos_bound =
+                    helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
+                return helpers::seal_generic(
+                    cx,
+                    env,
+                    trace,
+                    reason,
+                    &bounded_id,
+                    &repos_bound,
+                    |cx, env, trace, sealed| method(cx, env, Some(trace), sealed, &data),
+                );
+            }
+            let t = match helpers::distribute_bound(cx, env, trace, reason, &bound, &bounded_id)? {
+                Some(t) => t,
+                None => helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?,
+            };
+            method(cx, env, Some(trace), &t, &data)?;
+        }
+        // ******************************
+        // * functions statics - part A *
+        // ******************************
+        #[rustfmt::skip]
+        DefT(reason, deref!(FunT(static_, _)))
+        | DefT(_, deref!(PolyT(deref!(PolyTData {
+            t_out: deref!(DefT(reason, deref!(FunT(static_, _)))), ..
+        })))) => {
+            // Class methods carry `dummy_static` statics, so the lookup below
+            // resolves on `any` and never reaches the `FunProtoT` arm that
+            // records `Function.prototype` accesses. Record it here instead --
+            // the receiver is a function, so `.call`/`.apply`/`.bind` can only
+            // be the `Function.prototype` ones.
+            let method_static = if let PropRef::Named {
+                reason: reason_prop,
+                name,
+                ..
+            } = &**propref
+                && matches!(name.as_str_opt(), Some("apply" | "bind" | "call"))
+                && matches!(
+                    static_.deref(),
+                    AnyT(_, AnySource::Unsound(UnsoundnessKind::DummyStatic))
+                ) {
+                cx.record_fun_proto_method_lookup(reason_prop.loc().dupe());
+                if name.as_str_opt() == Some("bind") {
+                    Type::new(FunProtoT(reason_lookup.dupe()))
+                } else {
+                    static_.dupe()
+                }
+            } else {
+                static_.dupe()
+            };
+            let method_type = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_lookup.dupe(),
+                |cx, tout| {
+                    let use_t = UseT::new(GetPropT(Box::new(GetPropTData {
+                        use_op: use_op.dupe(),
+                        reason: reason_lookup.dupe(),
+                        id: None,
+                        from_annot: false,
+                        skip_optional: false,
+                        propref: propref.clone(),
+                        tout: tout.dupe(),
+                        hint: hint_unavailable(),
+                    })));
+                    helpers::flow_repositioned_lower(
+                        cx,
+                        env,
+                        trace,
+                        reason,
+                        &method_static,
+                        &use_t,
+                    )
+                },
+            )?;
+            apply_method_action(
+                cx,
+                env,
+                trace,
+                &method_type,
+                use_op.dupe(),
+                reason_call.dupe(),
+                l.dupe(),
+                action,
+            )?;
+        }
+        #[rustfmt::skip]
+        DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
+            tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
+        })))) => {
+            let reason_op = flow_js_utils::primary_reason_of_use_op(use_op)
+                .unwrap_or_else(|| reason_tapp.dupe());
+            let poly_t = (
+                tparams_loc.dupe(),
+                Vec1::try_from_vec(ids.to_vec())
+                    .expect("should have nonempty polymorphic type parameters"),
+                t.dupe(),
+            );
+            let call = if env.in_implicit_instantiation() {
+                None
+            } else {
+                match action.as_ref() {
+                    MethodAction::CallM(call) => {
+                        Some((&call.methodcalltype, &call.return_hint, None))
+                    }
+                    MethodAction::ChainM(chain) => Some((
+                        &chain.methodcalltype,
+                        &chain.return_hint,
+                        Some(MethodOptionalChain {
+                            exp_reason: chain.exp_reason.dupe(),
+                            lhs_reason: chain.lhs_reason.dupe(),
+                            lhs_expression: chain.lhs_expression.dupe(),
+                        }),
+                    )),
+                    MethodAction::NoMethodAction(_) => None,
+                }
+            };
+            let (t_, _) = if let Some((call, return_hint, optional_chain)) = call {
+                let check = ImplicitInstantiationCheck {
+                    lhs: l.dupe(),
+                    poly_t: (poly_t.0, poly_t.1, poly_t.2, *strictness_kind),
+                    operation: (
+                        use_op.dupe(),
+                        reason_op.dupe(),
+                        Operation::Method {
+                            prop_reason: reason_lookup.dupe(),
+                            propref: propref.as_ref().clone(),
+                            call: call.clone(),
+                            optional_chain,
+                        },
+                    ),
+                };
+                implicit_instantiation::kit::run_call(
+                    cx,
+                    env,
+                    &check,
+                    return_hint,
+                    trace,
+                    use_op.dupe(),
+                    &reason_op,
+                    reason_tapp,
+                )?
+            } else {
+                // Nothing solves the type arguments for a use other than a call, so they are the
+                // bounds of the type parameters, as for the statics of a polymorphic class.
+                let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &poly_t.1)
+                    .into_iter()
+                    .map(|t| (t, None))
+                    .collect();
+                flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
+                    cx,
+                    env,
+                    trace,
+                    use_op.dupe(),
+                    &reason_op,
+                    reason_tapp,
+                    TypeArgCheck::Bounds,
+                    poly_t.0,
+                    &poly_t.1,
+                    poly_t.2,
+                    targs,
+                )?
+            };
+            method(cx, env, Some(trace), &t_, data)?;
+        }
+        // Since we don't know the signature of a method on AnyT, assume every
+        // parameter is an AnyT.
+        AnyT(_, _) | PlaceholderT(_) => match action.as_ref() {
+            MethodAction::NoMethodAction(prop_t) => {
+                let any = flow_js_utils::untyped_any_result(
+                    l,
+                    type_util::reason_of_propref(propref).dupe(),
+                );
+                prop_t.add(any);
+            }
+            MethodAction::CallM(
+                deref!(CallMData {
+                    methodcalltype,
+                    specialized_callee,
+                    ..
+                }),
+            ) => {
+                let any = flow_js_utils::untyped_any_result(l, reason_call.dupe());
+                call_args_iter(
+                    |t| {
+                        rec_flow(
+                            cx,
+                            env,
+                            trace,
+                            (t, &UseT::new(UseT(use_op.dupe(), any.dupe()))),
+                        )?;
+                        Ok::<(), FlowJsException>(())
+                    },
+                    &methodcalltype.meth_args_tlist,
+                )?;
+                callee_recorder::add_callee(
+                    env,
+                    callee_recorder::Kind::Tast,
+                    l.dupe(),
+                    specialized_callee.as_ref(),
+                );
+                methodcalltype.meth_tout.add(any);
+            }
+            MethodAction::ChainM(..) => {
+                let any = flow_js_utils::untyped_any_result(l, reason_call.dupe());
+                apply_method_action(
+                    cx,
+                    env,
+                    trace,
+                    &any,
+                    use_op.dupe(),
+                    reason_call.dupe(),
+                    l.dupe(),
+                    action,
+                )?;
+            }
+        },
+        // ********************************
+        // * ... and their methods called *
+        // ********************************
+        DefT(_, deref!(InstanceT(inst_t))) => {
+            let super_ = &inst_t.super_;
+            let inst = &inst_t.inst;
+            let funt = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_lookup.dupe(),
+                |cx, tout_tvar| {
+                    let lookup_action = LookupAction::ReadProp(Box::new(ReadPropData {
+                        use_op: use_op.dupe(),
+                        obj_t: l.dupe(),
+                        tout: tout_tvar.dupe(),
+                    }));
+                    let method_accessible = true;
+                    let lookup_kind = instance_lookup_kind(
+                        cx,
+                        reason_lookup,
+                        method_accessible,
+                        l,
+                        propref,
+                        lookup_action.clone(),
+                    );
+                    let access_strictness_kind = cx.type_strictness_kind();
+                    flow_js_utils::get_prop_t_kit::read_instance_prop::<FlowJs>(
+                        cx,
+                        env,
+                        &trace,
+                        use_op,
+                        l,
+                        None,
+                        true,
+                        super_.dupe(),
+                        lookup_kind,
+                        &hint_unavailable(),
+                        false,
+                        inst,
+                        propref,
+                        reason_call,
+                        access_strictness_kind,
+                    )?(cx, tout_tvar.dupe())?;
+                    Ok::<(), FlowJsException>(())
+                },
+            )?;
+            // suppress ops while calling the function. if `funt` is a `FunT`, then
+            // `call` will set its own ops during the call. if `funt` is something
+            // else, then something like calling `void` doesn't need the op either
+            // because we want to point at the call and undefined thing.
+            apply_method_action(
+                cx,
+                env,
+                trace,
+                &funt,
+                use_op.dupe(),
+                reason_call.dupe(),
+                l.dupe(),
+                action,
+            )?;
+        }
+        DefT(_, deref!(ObjT(_)))
+            if name_of_propref(propref).is_some_and(|name| name.matches_str("constructor")) =>
+        {
+            add_specialized_callee_method_action(env, &any_t::untyped(reason_call.dupe()), action)?;
+        }
+        DefT(reason_obj, deref!(ObjT(o))) => {
+            let t = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_lookup.dupe(),
+                |cx, tout| {
+                    let access_strictness_kind = cx.type_strictness_kind();
+                    flow_js_utils::get_prop_t_kit::read_obj_prop::<FlowJs>(
+                        cx,
+                        env,
+                        &trace,
+                        use_op.dupe(),
+                        false,
+                        false,
+                        o,
+                        propref,
+                        reason_obj.dupe(),
+                        reason_lookup.dupe(),
+                        None,
+                        access_strictness_kind,
+                    )?(cx, tout.dupe())?;
+                    Ok::<(), FlowJsException>(())
+                },
+            )?;
+            apply_method_action(
+                cx,
+                env,
+                trace,
+                &t,
+                use_op.dupe(),
+                reason_call.dupe(),
+                l.dupe(),
+                action,
+            )?;
+        }
+        DefT(_, deref!(ArrT(_)))
+            if name_of_propref(propref).is_some_and(|name| name.matches_str("constructor")) =>
+        {
+            add_specialized_callee_method_action(env, &any_t::untyped(reason_call.dupe()), action)?;
+        }
+        // *****************
+        // * class statics *
+        // *****************
+        DefT(reason, deref!(ClassT(instance))) => {
+            let statics = helpers::get_statics(cx, env, Some(trace), use_op, reason, instance)?;
+            let method_type = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_lookup.dupe(),
+                |cx, tout| {
+                    let get_prop_u = UseT::new(GetPropT(Box::new(GetPropTData {
+                        use_op: use_op.dupe(),
+                        reason: reason_lookup.dupe(),
+                        id: None,
+                        from_annot: false,
+                        skip_optional: false,
+                        propref: propref.clone(),
+                        tout: tout.dupe(),
+                        hint: hint_unavailable(),
+                    })));
+                    for static_ in &statics {
+                        helpers::flow_repositioned_lower(
+                            cx,
+                            env,
+                            trace,
+                            reason,
+                            static_,
+                            &get_prop_u,
+                        )?;
+                    }
+                    Ok::<(), FlowJsException>(())
+                },
+            )?;
+            apply_method_action(
+                cx,
+                env,
+                trace,
+                &method_type,
+                use_op.dupe(),
+                reason_call.dupe(),
+                l.dupe(),
+                action,
+            )?;
+        }
+        // *********
+        // * enums *
+        // *********
+        DefT(
+            _,
+            deref!(EnumObjectT {
+                enum_value_t,
+                enum_info
+            }),
+        ) if matches!(**propref, PropRef::Named { .. }) => {
+            let t = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_lookup.dupe(),
+                |cx, tout| {
+                    let representation_t = match EnumInfo::deref(enum_info) {
+                        EnumInfoInner::ConcreteEnum(ce) => &ce.representation_t,
+                        EnumInfoInner::AbstractEnum { representation_t } => representation_t,
+                    };
+                    let proto = enum_proto(
+                        cx,
+                        env,
+                        reason_lookup.dupe(),
+                        l.dupe(),
+                        enum_value_t.dupe(),
+                        representation_t.dupe(),
+                    );
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            &proto,
+                            &UseT::new(GetPropT(Box::new(GetPropTData {
+                                use_op: use_op.dupe(),
+                                reason: reason_lookup.dupe(),
+                                id: None,
+                                from_annot: false,
+                                skip_optional: false,
+                                propref: propref.clone(),
+                                tout: tout.dupe(),
+                                hint: hint_unavailable(),
+                            }))),
+                        ),
+                    )?;
+                    Ok::<(), FlowJsException>(())
+                },
+            )?;
+            apply_method_action(
+                cx,
+                env,
+                trace,
+                &t,
+                use_op.dupe(),
+                reason_call.dupe(),
+                l.dupe(),
+                action,
+            )?;
+        }
+        DefT(_, deref!(EnumValueT(enum_info))) if matches!(**propref, PropRef::Named { .. }) => {
+            let representation_t = match EnumInfo::deref(enum_info) {
+                EnumInfoInner::ConcreteEnum(ce) => &ce.representation_t,
+                EnumInfoInner::AbstractEnum { representation_t } => representation_t,
+            };
+            let enum_value_proto = get_builtin_typeapp(
+                cx,
+                env,
+                reason_lookup,
+                None,
+                "$EnumValueProto",
+                vec![l.dupe(), representation_t.dupe()],
+            );
+            let t = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason_lookup.dupe(),
+                |cx, tout| {
+                    rec_flow(
+                        cx,
+                        env,
+                        trace,
+                        (
+                            &enum_value_proto,
+                            &UseT::new(GetPropT(Box::new(GetPropTData {
+                                use_op: use_op.dupe(),
+                                reason: reason_lookup.dupe(),
+                                id: None,
+                                from_annot: false,
+                                skip_optional: false,
+                                propref: propref.clone(),
+                                tout: tout.dupe(),
+                                hint: hint_unavailable(),
+                            }))),
+                        ),
+                    )?;
+                    Ok::<(), FlowJsException>(())
+                },
+            )?;
+            apply_method_action(
+                cx,
+                env,
+                trace,
+                &t,
+                use_op.dupe(),
+                reason_call.dupe(),
+                l.dupe(),
+                action,
+            )?;
+        }
+        IntersectionT(_, rep) => {
+            speculation_kit::try_method_intersection(cx, env, trace, data, l.dupe(), rep)?;
+        }
+        // A union here is a union of literals of one kind, kept whole. Of its members, which would
+        // all fail alike, a single member is tried first, and if it fails only its error is
+        // reported.
+        UnionT(_, rep) => {
+            let representative = match rep.check_enum_with_tag() {
+                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                _ => None,
+            };
+            let called_single = match representative {
+                None => false,
+                Some(representative) => {
+                    let spec_data = MethodTData {
+                        use_op: UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))),
+                        ..data.clone()
+                    };
+                    match speculation_kit::try_singleton_custom_throw_on_failure(
+                        cx,
+                        env,
+                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                            method(cx, env, Some(trace), representative, &spec_data)
+                        }),
+                    ) {
+                        Err(FlowJsException::SpeculationSingletonError) => {
+                            let use_op = flow_js_utils::union_representative_use_op(
+                                cx,
+                                l,
+                                representative,
+                                use_op.dupe(),
+                            );
+                            method(
+                                cx,
+                                env,
+                                Some(trace),
+                                representative,
+                                &MethodTData {
+                                    use_op,
+                                    ..data.clone()
+                                },
+                            )?;
+                            true
+                        }
+                        Ok(()) => false,
+                        Err(e) => return Err(e),
+                    }
+                }
+            };
+            if !called_single {
+                for member in rep.members_iter() {
+                    method(cx, env, Some(trace), member, data)?;
+                }
+            }
+        }
+        _ => {
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                flow_js_utils::incompatible_type_error(
+                    l,
+                    flow_js_utils::incompatible_method(data),
+                    Some(use_op.dupe()),
+                ),
+            )?;
+            default_resolve::default_resolve_method(env, None, reason_of_t(l).loc().dupe(), data);
+        }
+    }
+    Ok(())
+}
+
 /// Where a walk up a prototype chain ([LookupData], [check_extends]) goes from the instance or
 /// object `link` it has just searched: up to `next`, with `link` added to the chain. A walk that
 /// has passed `link` before has gone around a cycle, and what lies beyond holds nothing it has
@@ -5022,20 +5642,14 @@ fn this_specialize_concrete<'cx>(
                             }) as _
                         })
                         .collect();
-                    let resolve_callee = (reason_of_t(&l).dupe(), members.clone());
                     let loc = reason_of_t(&l).loc().dupe();
                     speculation_kit::try_custom(
                         cx,
                         env,
                         None,
                         None,
-                        Some(Box::new(move |_: &mut Context<'cx>, env: &FlowJsEnv| {
-                            default_resolve::default_resolve_cont(
-                                Some(&resolve_callee),
-                                env,
-                                loc,
-                                k,
-                            )
+                        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
+                            default_resolve::default_resolve_cont(loc, k)
                         })),
                         r.loc().dupe(),
                         cases,
@@ -5055,7 +5669,7 @@ fn this_specialize_concrete<'cx>(
                         None,
                     ),
                 )?;
-                default_resolve::default_resolve_cont(None, env, reason_of_t(&l).loc().dupe(), k)?;
+                default_resolve::default_resolve_cont(reason_of_t(&l).loc().dupe(), k)?;
             }
         }
     }
@@ -5687,7 +6301,7 @@ fn call_concrete<'cx>(
         // results of the calls feed back as subtle variations of the original
         // arguments. This is similar to how we may have non-termination with
         // method calls on type applications. Thus, it makes sense to replicate
-        // the specialization caching mechanism used in TypeAppT ~> MethodT to
+        // the specialization caching mechanism used for method calls on type applications to
         // avoid non-termination in calls of polymorphic functions.
         //
         // As it turns out, we need a bit more work here. A call may invoke
@@ -6305,24 +6919,22 @@ fn construct_concrete<'cx>(
                         meth_tout: tout.dupe(),
                         meth_strict_arity: true,
                     };
-                    rec_flow(
+                    method(
                         cx,
                         env,
-                        trace,
-                        (
-                            this,
-                            &UseT::new(MethodT(Box::new(MethodTData {
-                                use_op: use_op.dupe(),
-                                reason: reason_op.dupe(),
-                                prop_reason: reason_o.dupe(),
-                                propref: Box::new(PropRef::Constructor(reason_o.dupe())),
-                                method_action: Box::new(MethodAction::CallM(Box::new(CallMData {
-                                    methodcalltype: funtype,
-                                    return_hint: return_hint.clone(),
-                                    specialized_callee: specialized_ctor.clone(),
-                                }))),
+                        Some(trace),
+                        this,
+                        &MethodTData {
+                            use_op: use_op.dupe(),
+                            reason: reason_op.dupe(),
+                            prop_reason: reason_o.dupe(),
+                            propref: Box::new(PropRef::Constructor(reason_o.dupe())),
+                            method_action: Box::new(MethodAction::CallM(Box::new(CallMData {
+                                methodcalltype: funtype,
+                                return_hint: return_hint.clone(),
+                                specialized_callee: specialized_ctor.clone(),
                             }))),
-                        ),
+                        },
                     )?;
                     Ok::<(), FlowJsException>(())
                 },
@@ -7273,12 +7885,12 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
-        // private member access, of a property read in a conditional test, of a property write or
-        // of a lookup, an index signature key, a conversion to a string, a React tool, a seal of a
-        // generic, a repositioning, the check type of a conditional type, the class of a
-        // construction or a call leaves a union to the rules for unions below: an optional slot is
-        // split unless its values are repositioned, the key sets and evaluations in a union are
-        // resolved first, and the rest of the union is taken as each of these does.
+        // private member access, of a property read in a conditional test, of a property write, of
+        // a lookup or of a method call, an index signature key, a conversion to a string, a React
+        // tool, a seal of a generic, a repositioning, the check type of a conditional type, the
+        // class of a construction or a call leaves a union to the rules for unions below: an
+        // optional slot is split unless its values are repositioned, the key sets and evaluations
+        // in a union are resolved first, and the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -7301,6 +7913,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSetProp(_)
                     | ConcretizationKind::ConcretizeForCall(_)
                     | ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::ConcretizeForMethod { .. }
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -7410,13 +8023,10 @@ fn __flow_impl<'cx>(
                 }),
             )
             | GetPropT(..)
-            | MethodT(
-                deref!(MethodTData {
-                    use_op: _,
-                    reason: _,
-                    prop_reason: _,
-                    propref: _,
-                    method_action: _,
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    ..
                 }),
             )
             | ConcretizeT(
@@ -7434,13 +8044,14 @@ fn __flow_impl<'cx>(
             let (_, _, val_t, _) = &inst.type_args[1];
 
             match u.deref() {
-                MethodT(
-                    deref!(MethodTData {
-                        use_op,
-                        reason: _,
-                        prop_reason: reason,
-                        propref: deref!(PropRef::Named { name, .. }),
-                        method_action: _,
+                ConcretizeT(
+                    deref!(ConcretizeTData {
+                        kind: ConcretizationKind::ConcretizeForMethod {
+                            use_op,
+                            prop_reason: reason,
+                            prop_name: Some(name),
+                        },
+                        ..
                     }),
                 ) if matches!(name.as_str_opt(), Some("clear" | "delete" | "set")) => {
                     flow_js_utils::add_output_with_env(
@@ -7536,13 +8147,10 @@ fn __flow_impl<'cx>(
                 }),
             )
             | GetPropT(..)
-            | MethodT(
-                deref!(MethodTData {
-                    use_op: _,
-                    reason: _,
-                    prop_reason: _,
-                    propref: _,
-                    method_action: _,
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    ..
                 }),
             )
             | ConcretizeT(
@@ -7558,13 +8166,14 @@ fn __flow_impl<'cx>(
         {
             let (_, _, elem_t, _) = &inst.type_args[0];
             match u.deref() {
-                MethodT(
-                    deref!(MethodTData {
-                        use_op,
-                        reason: _,
-                        prop_reason: reason,
-                        propref: deref!(PropRef::Named { name, .. }),
-                        method_action: _,
+                ConcretizeT(
+                    deref!(ConcretizeTData {
+                        kind: ConcretizationKind::ConcretizeForMethod {
+                            use_op,
+                            prop_reason: reason,
+                            prop_name: Some(name),
+                        },
+                        ..
                     }),
                 ) if matches!(name.as_str_opt(), Some("add" | "clear" | "delete")) => {
                     flow_js_utils::add_output_with_env(
@@ -7781,19 +8390,11 @@ fn __flow_impl<'cx>(
                     strictness_kind,
                 }),
             ),
-            MethodT(
-                deref!(MethodTData {
-                    use_op: _,
-                    reason: reason_op,
-                    prop_reason: _,
-                    propref: _,
-                    method_action: _,
-                }),
-            )
-            | ConcretizeT(
+            ConcretizeT(
                 deref!(ConcretizeTData {
                     reason: reason_op,
-                    kind: ConcretizationKind::ConcretizeForPrivateMethod(_),
+                    kind: ConcretizationKind::ConcretizeForPrivateMethod(_)
+                        | ConcretizationKind::ConcretizeForMethod { .. },
                     ..
                 }),
             ),
@@ -8392,10 +8993,10 @@ fn __flow_impl<'cx>(
             )?);
         }
         // An index signature key, a conversion to a string, a React tool, the object of an element
-        // access, of a private member access, of a property write or of a lookup, the class of a
-        // construction and a callee take the members of a union of literals of one kind alike, so
-        // that a failure is reported once for the union, and go through the members of any other
-        // union.
+        // access, of a private member access, of a property write, of a lookup or of a method
+        // call, the class of a construction and a callee take the members of a union of literals
+        // of one kind alike, so that a failure is reported once for the union, and go through the
+        // members of any other union.
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -8423,7 +9024,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForConstructor(_)
                         | ConcretizationKind::ConcretizeForSetProp(_)
                         | ConcretizationKind::ConcretizeForCall(_)
-                        | ConcretizationKind::ConcretizeForLookup,
+                        | ConcretizationKind::ConcretizeForLookup
+                        | ConcretizationKind::ConcretizeForMethod { .. },
                     collector,
                     ..
                 }),
@@ -8447,7 +9049,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForConstructor(_)
                         | ConcretizationKind::ConcretizeForSetProp(_)
                         | ConcretizationKind::ConcretizeForCall(_)
-                        | ConcretizationKind::ConcretizeForLookup,
+                        | ConcretizationKind::ConcretizeForLookup
+                        | ConcretizationKind::ConcretizeForMethod { .. },
                     ..
                 }),
             ),
@@ -8725,7 +9328,8 @@ fn __flow_impl<'cx>(
             )?;
         }
         // A conditional type checks the whole intersection against its extends type: it
-        // distributes over unions only.
+        // distributes over unions only. A method call goes through the members of an intersection
+        // one at a time (see `method`).
         (
             IntersectionT(_, _),
             ConcretizeT(
@@ -8738,7 +9342,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForConditional { .. }
                         | ConcretizationKind::ConcretizeForConstructor(_)
                         | ConcretizationKind::ConcretizeForTestProp(_)
-                        | ConcretizationKind::ConcretizeForSetProp(_),
+                        | ConcretizationKind::ConcretizeForSetProp(_)
+                        | ConcretizationKind::ConcretizeForMethod { .. },
                     collector,
                     ..
                 }),
@@ -9292,76 +9897,17 @@ fn __flow_impl<'cx>(
         // ******************************
         #[rustfmt::skip]
         (
-            DefT(reason, deref!(FunT(static_, _)))
+            DefT(_, deref!(FunT(..)))
             | DefT(_, deref!(PolyT(deref!(PolyTData {
-                t_out: deref!(DefT(reason, deref!(FunT(static_, _)))), ..
+                t_out: deref!(DefT(_, deref!(FunT(..)))), ..
             })))),
-            MethodT(deref!(MethodTData {
-                use_op,
-                reason: reason_call,
-                prop_reason: reason_lookup,
-                propref,
-                method_action: action,
+            ConcretizeT(deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForMethod { .. },
+                collector,
+                ..
             })),
         ) => {
-            // Class methods carry `dummy_static` statics, so the lookup below
-            // resolves on `any` and never reaches the `FunProtoT` arm that
-            // records `Function.prototype` accesses. Record it here instead --
-            // the receiver is a function, so `.call`/`.apply`/`.bind` can only
-            // be the `Function.prototype` ones.
-            let method_static = if let PropRef::Named {
-                reason: reason_prop,
-                name,
-                ..
-            } = &**propref
-                && matches!(name.as_str_opt(), Some("apply" | "bind" | "call"))
-                && matches!(
-                    static_.deref(),
-                    AnyT(_, AnySource::Unsound(UnsoundnessKind::DummyStatic))
-                ) {
-                cx.record_fun_proto_method_lookup(reason_prop.loc().dupe());
-                if name.as_str_opt() == Some("bind") {
-                    Type::new(FunProtoT(reason_lookup.dupe()))
-                } else {
-                    static_.dupe()
-                }
-            } else {
-                static_.dupe()
-            };
-            let method_type = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                reason_lookup.dupe(),
-                |cx, tout| {
-                    let use_t = UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason_lookup.dupe(),
-                        id: None,
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: propref.clone(),
-                        tout: tout.dupe(),
-                        hint: hint_unavailable(),
-                    })));
-                    helpers::flow_repositioned_lower(
-                        cx,
-                        env,
-                        trace,
-                        reason,
-                        &method_static,
-                        &use_t,
-                    )
-                },
-            )?;
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &method_type,
-                use_op.dupe(),
-                reason_call.dupe(),
-                l.dupe(),
-                action,
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // As above, the statics of a polymorphic function do not depend on its type
         // parameters, so the function is not instantiated to read them.
@@ -9374,10 +9920,23 @@ fn __flow_impl<'cx>(
         ) if flow_js_utils::object_like_op(u) => {
             rec_flow(cx, env, trace, (t_out, u))?;
         }
+        // A method call instantiates a polymorphic type itself (see `method`).
+        (
+            DefT(_, deref!(PolyT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+        }
         #[rustfmt::skip]
         (
             DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
-                tparams_loc, tparams: ids, t_out: t, strictness_kind, ..
+                tparams_loc, tparams: ids, t_out: t, ..
             })))),
             _,
         ) => {
@@ -9392,73 +9951,25 @@ fn __flow_impl<'cx>(
                     .expect("should have nonempty polymorphic type parameters"),
                 t.dupe(),
             );
-            let method = match u.deref() {
-                MethodT(data) if !env.in_implicit_instantiation() => {
-                    match data.method_action.as_ref() {
-                        MethodAction::CallM(call) => {
-                            Some((data, &call.methodcalltype, &call.return_hint, None))
-                        }
-                        MethodAction::ChainM(chain) => Some((
-                            data,
-                            &chain.methodcalltype,
-                            &chain.return_hint,
-                            Some(MethodOptionalChain {
-                                exp_reason: chain.exp_reason.dupe(),
-                                lhs_reason: chain.lhs_reason.dupe(),
-                                lhs_expression: chain.lhs_expression.dupe(),
-                            }),
-                        )),
-                        MethodAction::NoMethodAction(_) => None,
-                    }
-                }
-                _ => None,
-            };
-            let (t_, _) = if let Some((data, call, return_hint, optional_chain)) = method {
-                let check = ImplicitInstantiationCheck {
-                    lhs: l.dupe(),
-                    poly_t: (poly_t.0, poly_t.1, poly_t.2, *strictness_kind),
-                    operation: (
-                        use_op.dupe(),
-                        reason_op.dupe(),
-                        Operation::Method {
-                            prop_reason: data.prop_reason.dupe(),
-                            propref: data.propref.as_ref().clone(),
-                            call: call.clone(),
-                            optional_chain,
-                        },
-                    ),
-                };
-                implicit_instantiation::kit::run_call(
-                    cx,
-                    env,
-                    &check,
-                    return_hint,
-                    trace,
-                    use_op,
-                    &reason_op,
-                    reason_tapp,
-                )?
-            } else {
-                // Nothing solves the type arguments for a use other than a call, so they are the
-                // bounds of the type parameters, as for the statics of a polymorphic class above.
-                let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &poly_t.1)
-                    .into_iter()
-                    .map(|t| (t, None))
-                    .collect();
-                flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
-                    cx,
-                    env,
-                    trace,
-                    use_op,
-                    &reason_op,
-                    reason_tapp,
-                    TypeArgCheck::Bounds,
-                    poly_t.0,
-                    &poly_t.1,
-                    poly_t.2,
-                    targs,
-                )?
-            };
+            // Nothing solves the type arguments for a use other than a call, so they are the
+            // bounds of the type parameters, as for the statics of a polymorphic class above.
+            let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &poly_t.1)
+                .into_iter()
+                .map(|t| (t, None))
+                .collect();
+            let (t_, _) = flow_js_utils::instantiation_kit::instantiate_poly_with_targs::<FlowJs>(
+                cx,
+                env,
+                trace,
+                use_op,
+                &reason_op,
+                reason_tapp,
+                TypeArgCheck::Bounds,
+                poly_t.0,
+                &poly_t.1,
+                poly_t.2,
+                targs,
+            )?;
             rec_flow(cx, env, trace, (&t_, u))?;
         }
         // when a this-abstracted class flows to upper bounds, fix the class
@@ -9563,83 +10074,18 @@ fn __flow_impl<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Since we don't know the signature of a method on AnyT, assume every
-        // parameter is an AnyT.
+        // parameter is an AnyT (see `method`).
         (
             AnyT(_, _) | PlaceholderT(_),
-            MethodT(
-                deref!(MethodTData {
-                    use_op: _,
-                    reason: _,
-                    prop_reason: _,
-                    propref,
-                    method_action: deref!(MethodAction::NoMethodAction(prop_t)),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let any =
-                flow_js_utils::untyped_any_result(l, type_util::reason_of_propref(propref).dupe());
-            prop_t.add(any);
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            MethodT(
-                deref!(MethodTData {
-                    use_op,
-                    reason: reason_op,
-                    prop_reason: _,
-                    propref: _,
-                    method_action: deref!(MethodAction::CallM(deref!(CallMData {
-                        methodcalltype,
-                        specialized_callee,
-                        ..
-                    }))),
-                }),
-            ),
-        ) => {
-            let any = flow_js_utils::untyped_any_result(l, reason_op.dupe());
-            call_args_iter(
-                |t| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (t, &UseT::new(UseT(use_op.dupe(), any.dupe()))),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-                &methodcalltype.meth_args_tlist,
-            )?;
-            callee_recorder::add_callee(
-                env,
-                callee_recorder::Kind::Tast,
-                l.dupe(),
-                specialized_callee.as_ref(),
-            );
-            methodcalltype.meth_tout.add(any);
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            MethodT(
-                deref!(MethodTData {
-                    use_op,
-                    reason: reason_op,
-                    prop_reason: _,
-                    propref: _,
-                    method_action: deref!(chain @ MethodAction::ChainM(..)),
-                }),
-            ),
-        ) => {
-            let any = flow_js_utils::untyped_any_result(l, reason_op.dupe());
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &any,
-                use_op.dupe(),
-                reason_op.dupe(),
-                l.dupe(),
-                chain,
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // ********************
         // * __proto__ getter *
@@ -9758,72 +10204,16 @@ fn __flow_impl<'cx>(
         // * ... and their methods called *
         // ********************************
         (
-            DefT(_, deref!(InstanceT(inst_t))),
-            MethodT(
-                deref!(MethodTData {
-                    use_op,
-                    reason: reason_call,
-                    prop_reason: reason_lookup,
-                    propref,
-                    method_action: action,
+            DefT(_, deref!(InstanceT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let super_ = &inst_t.super_;
-            let inst = &inst_t.inst;
-            let funt = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                reason_lookup.dupe(),
-                |cx, tout_tvar| {
-                    let lookup_action = LookupAction::ReadProp(Box::new(ReadPropData {
-                        use_op: use_op.dupe(),
-                        obj_t: l.dupe(),
-                        tout: tout_tvar.dupe(),
-                    }));
-                    let method_accessible = true;
-                    let lookup_kind = instance_lookup_kind(
-                        cx,
-                        reason_lookup,
-                        method_accessible,
-                        l,
-                        propref,
-                        lookup_action.clone(),
-                    );
-                    let access_strictness_kind = cx.type_strictness_kind();
-                    flow_js_utils::get_prop_t_kit::read_instance_prop::<FlowJs>(
-                        cx,
-                        env,
-                        &trace,
-                        use_op,
-                        l,
-                        None,
-                        true,
-                        super_.dupe(),
-                        lookup_kind,
-                        &hint_unavailable(),
-                        false,
-                        inst,
-                        propref,
-                        reason_call,
-                        access_strictness_kind,
-                    )?(cx, tout_tvar.dupe())?;
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            // suppress ops while calling the function. if `funt` is a `FunT`, then
-            // `CallT` will set its own ops during the call. if `funt` is something
-            // else, then something like `VoidT ~> CallT` doesn't need the op either
-            // because we want to point at the call and undefined thing.
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &funt,
-                use_op.dupe(),
-                reason_call.dupe(),
-                l.dupe(),
-                action,
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
         // *****************************************************************
@@ -9941,62 +10331,15 @@ fn __flow_impl<'cx>(
         // ********************************
         (
             DefT(_, deref!(ObjT(_))),
-            MethodT(
-                deref!(MethodTData {
-                    use_op: _,
-                    reason: reason_call,
-                    prop_reason: _,
-                    propref,
-                    method_action: action,
-                }),
-            ),
-        ) if name_of_propref(propref).is_some_and(|name| name.matches_str("constructor")) => {
-            add_specialized_callee_method_action(env, &any_t::untyped(reason_call.dupe()), action)?;
-        }
-        (
-            DefT(reason_obj, deref!(ObjT(o))),
-            MethodT(
-                deref!(MethodTData {
-                    use_op,
-                    reason: reason_call,
-                    prop_reason: reason_lookup,
-                    propref,
-                    method_action: action,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let t = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                reason_lookup.dupe(),
-                |cx, tout| {
-                    let access_strictness_kind = cx.type_strictness_kind();
-                    flow_js_utils::get_prop_t_kit::read_obj_prop::<FlowJs>(
-                        cx,
-                        env,
-                        &trace,
-                        use_op.dupe(),
-                        false,
-                        false,
-                        o,
-                        propref,
-                        reason_obj.dupe(),
-                        reason_lookup.dupe(),
-                        None,
-                        access_strictness_kind,
-                    )?(cx, tout.dupe())?;
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &t,
-                use_op.dupe(),
-                reason_call.dupe(),
-                l.dupe(),
-                action,
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Expressions may be used as keys to access objects and arrays. In
         // general, we cannot evaluate such expressions at compile time. However,
@@ -10084,17 +10427,18 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(_, deref!(ArrT(_))),
-            MethodT(
-                deref!(MethodTData {
-                    use_op: _,
-                    reason: reason_call,
-                    prop_reason: _,
-                    propref,
-                    method_action: action,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { prop_name, .. },
+                    collector,
+                    ..
                 }),
             ),
-        ) if name_of_propref(propref).is_some_and(|name| name.matches_str("constructor")) => {
-            add_specialized_callee_method_action(env, &any_t::untyped(reason_call.dupe()), action)?;
+        ) if prop_name
+            .as_ref()
+            .is_some_and(|name| name.matches_str("constructor")) =>
+        {
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // The rest of a generalized tuple type is taken from its elements, not from its upper bound.
         (
@@ -10693,55 +11037,16 @@ fn __flow_impl<'cx>(
         // * class statics *
         // *****************
         (
-            DefT(reason, deref!(ClassT(instance))),
-            MethodT(
-                deref!(MethodTData {
-                    use_op,
-                    reason: reason_call,
-                    prop_reason: reason_lookup,
-                    propref,
-                    method_action: action,
+            DefT(_, deref!(ClassT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let statics = helpers::get_statics(cx, env, Some(trace), use_op, reason, instance)?;
-            let method_type = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                reason_lookup.dupe(),
-                |cx, tout| {
-                    let get_prop_u = UseT::new(GetPropT(Box::new(GetPropTData {
-                        use_op: use_op.dupe(),
-                        reason: reason_lookup.dupe(),
-                        id: None,
-                        from_annot: false,
-                        skip_optional: false,
-                        propref: propref.clone(),
-                        tout: tout.dupe(),
-                        hint: hint_unavailable(),
-                    })));
-                    for static_ in &statics {
-                        helpers::flow_repositioned_lower(
-                            cx,
-                            env,
-                            trace,
-                            reason,
-                            static_,
-                            &get_prop_u,
-                        )?;
-                    }
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &method_type,
-                use_op.dupe(),
-                reason_call.dupe(),
-                l.dupe(),
-                action,
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (DefT(reason, deref!(ClassT(instance))), _) if flow_js_utils::object_like_op(u) => {
             let statics_use_op = use_op_of_use_t(u).unwrap_or_else(unknown_use);
@@ -10792,130 +11097,16 @@ fn __flow_impl<'cx>(
             )?(cx, data.tout.dupe())?;
         }
         (
-            DefT(
-                _,
-                deref!(EnumObjectT {
-                    enum_value_t,
-                    enum_info
-                }),
-            ),
-            MethodT(
-                deref!(MethodTData {
-                    use_op,
-                    reason: call_reason,
-                    prop_reason: lookup_reason,
-                    propref: propref @ deref!(PropRef::Named { .. }),
-                    method_action: action,
+            DefT(_, deref!(EnumObjectT { .. } | EnumValueT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod { .. },
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let t = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                lookup_reason.dupe(),
-                |cx, tout| {
-                    let representation_t = match EnumInfo::deref(enum_info) {
-                        EnumInfoInner::ConcreteEnum(ce) => &ce.representation_t,
-                        EnumInfoInner::AbstractEnum { representation_t } => representation_t,
-                    };
-                    let proto = enum_proto(
-                        cx,
-                        env,
-                        lookup_reason.dupe(),
-                        l.dupe(),
-                        enum_value_t.dupe(),
-                        representation_t.dupe(),
-                    );
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &proto,
-                            &UseT::new(GetPropT(Box::new(GetPropTData {
-                                use_op: use_op.dupe(),
-                                reason: lookup_reason.dupe(),
-                                id: None,
-                                from_annot: false,
-                                skip_optional: false,
-                                propref: propref.clone(),
-                                tout: tout.dupe(),
-                                hint: hint_unavailable(),
-                            }))),
-                        ),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &t,
-                use_op.dupe(),
-                call_reason.dupe(),
-                l.dupe(),
-                action,
-            )?;
-        }
-        (
-            DefT(_, deref!(EnumValueT(enum_info))),
-            MethodT(
-                deref!(MethodTData {
-                    use_op,
-                    reason: call_reason,
-                    prop_reason: lookup_reason,
-                    propref: propref @ deref!(PropRef::Named { .. }),
-                    method_action: action,
-                }),
-            ),
-        ) => {
-            let representation_t = match EnumInfo::deref(enum_info) {
-                EnumInfoInner::ConcreteEnum(ce) => &ce.representation_t,
-                EnumInfoInner::AbstractEnum { representation_t } => representation_t,
-            };
-            let enum_value_proto = get_builtin_typeapp(
-                cx,
-                env,
-                lookup_reason,
-                None,
-                "$EnumValueProto",
-                vec![l.dupe(), representation_t.dupe()],
-            );
-            let t = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                lookup_reason.dupe(),
-                |cx, tout| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &enum_value_proto,
-                            &UseT::new(GetPropT(Box::new(GetPropTData {
-                                use_op: use_op.dupe(),
-                                reason: lookup_reason.dupe(),
-                                id: None,
-                                from_annot: false,
-                                skip_optional: false,
-                                propref: propref.clone(),
-                                tout: tout.dupe(),
-                                hint: hint_unavailable(),
-                            }))),
-                        ),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            apply_method_action(
-                cx,
-                env,
-                trace,
-                &t,
-                use_op.dupe(),
-                call_reason.dupe(),
-                l.dupe(),
-                action,
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // A property read in a conditional test (`test_prop`) takes the object from here on.
         (
@@ -11182,19 +11373,20 @@ fn __flow_impl<'cx>(
                 fresh,
             })))))),
             GetPropT(..)
-            | MethodT(..)
             | ConcretizeT(deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
+                kind: ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
             })),
         ) => {
             match u.deref() {
-                MethodT(deref!(MethodTData {
-                    use_op,
-                    reason: _,
-                    prop_reason: method_reason,
-                    propref: deref!(PropRef::Named { name, .. }),
-                    method_action: _,
+                ConcretizeT(deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForMethod {
+                        use_op,
+                        prop_reason: method_reason,
+                        prop_name: Some(name),
+                    },
+                    ..
                 })) if matches!(
                     name.as_str_opt(),
                     Some(
@@ -11309,9 +11501,9 @@ fn __flow_impl<'cx>(
                 elem_t, strictness_kind, ..
             })))))),
             GetPropT(..)
-            | MethodT(..)
             | ConcretizeT(deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
+                kind: ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
             })),
         ) => {
@@ -11372,9 +11564,9 @@ fn __flow_impl<'cx>(
                 }))
             )))),
             GetPropT(..)
-            | MethodT(..)
             | ConcretizeT(deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
+                kind: ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
             })),
         ) => {
@@ -11400,10 +11592,10 @@ fn __flow_impl<'cx>(
         (
             DefT(reason, deref!(ArrT(arr @ deref!(TupleAT(..) | ROArrayAT(..))))),
             GetPropT(..)
-            | MethodT(..)
             | ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForLookup,
+                    kind: ConcretizationKind::ConcretizeForLookup
+                        | ConcretizationKind::ConcretizeForMethod { .. },
                     ..
                 }),
             ),
@@ -11460,12 +11652,12 @@ fn __flow_impl<'cx>(
         // *****************************************************
         (
             DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
-            MethodT(..)
-            | GetPropT(..)
+            GetPropT(..)
             | ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForSetProp(_)
-                        | ConcretizationKind::ConcretizeForLookup,
+                        | ConcretizationKind::ConcretizeForLookup
+                        | ConcretizationKind::ConcretizeForMethod { .. },
                     ..
                 }),
             ),
@@ -11554,7 +11746,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForSetProp(_)
                         | ConcretizationKind::ConcretizeForTypeApps
-                        | ConcretizationKind::ConcretizeForSpecialize(_),
+                        | ConcretizationKind::ConcretizeForSpecialize(_)
+                        | ConcretizationKind::ConcretizeForMethod { .. },
                     collector,
                     ..
                 }),
@@ -11576,7 +11769,7 @@ fn __flow_impl<'cx>(
                     use_op,
                 ),
             )?;
-            default_resolve::default_resolve_touts(None, env, reason_of_t(l).loc().dupe(), u)?;
+            default_resolve::default_resolve_touts(reason_of_t(l).loc().dupe(), u)?;
         }
     }
     Ok(None)

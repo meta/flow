@@ -925,20 +925,18 @@ pub(super) fn elem_action_on_obj<'cx>(
                 prop_tout: None,
             },
         ),
-        ElemAction::CallElem(reason_call, ft) => rec_flow(
+        ElemAction::CallElem(reason_call, ft) => dispatch::method(
             cx,
             env,
-            trace,
-            (
-                obj,
-                &UseT::new(UseTInner::MethodT(Box::new(MethodTData {
-                    use_op: use_op.dupe(),
-                    reason: reason_call.dupe(),
-                    prop_reason: reason_op.dupe(),
-                    propref: Box::new(propref),
-                    method_action: ft.clone(),
-                }))),
-            ),
+            Some(trace),
+            obj,
+            &MethodTData {
+                use_op: use_op.dupe(),
+                reason: reason_call.dupe(),
+                prop_reason: reason_op.dupe(),
+                propref: Box::new(propref),
+                method_action: ft.clone(),
+            },
         ),
     }
 }

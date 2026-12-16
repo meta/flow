@@ -113,6 +113,7 @@ use flow_typing_type::type_::MappedTypeHomomorphicFlag;
 use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodCallType;
+use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
@@ -995,6 +996,16 @@ impl FlowJs {
         dispatch::call(cx, env, trace, call, callee)
     }
 
+    pub fn method_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        obj: &Type,
+        data: &MethodTData<Cx>,
+    ) -> Result<(), FlowJsException> {
+        dispatch::method(cx, env, trace, obj, data)
+    }
+
     /// Flows `l` into the use of `upper`, calls it, accesses its element or one of its private
     /// members, reads its property in a conditional test, or writes its property.
     pub(crate) fn flow_chain_upper_with_env<'cx>(
@@ -1020,6 +1031,7 @@ impl FlowJs {
             }
             ChainUpper::TestProp(data) => dispatch::test_prop(cx, env, None, l, data),
             ChainUpper::SetProp(data) => dispatch::set_prop(cx, env, None, l, data),
+            ChainUpper::Method(data) => dispatch::method(cx, env, None, l, data),
         }
     }
 
@@ -2376,6 +2388,20 @@ pub fn call_non_speculating<'cx>(
     callee: &Type,
 ) -> Result<(), JobError> {
     match FlowJs::call_with_env(cx, &FlowJsEnv::entry(), None, call, callee) {
+        Ok(()) => Ok(()),
+        Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
+        Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
+        Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
+        Err(err) => panic!("Non speculating: {:?}", err),
+    }
+}
+
+/// As `flow_non_speculating`, for a call of the method of `data` on `obj`.
+pub fn method_non_speculating<'cx>(
+    cx: &mut Context<'cx>,
+    (obj, data): (&Type, &MethodTData<Cx>),
+) -> Result<(), JobError> {
+    match FlowJs::method_with_env(cx, &FlowJsEnv::entry(), None, obj, data) {
         Ok(()) => Ok(()),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
         Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),

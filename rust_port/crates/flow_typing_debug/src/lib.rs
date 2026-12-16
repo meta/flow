@@ -194,7 +194,6 @@ use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_errors::intermediate_error_types::ValueAsTypeReference;
 use flow_typing_type::type_;
 use flow_typing_type::type_::AnySource;
-use flow_typing_type::type_::CallArgInner;
 use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -206,7 +205,6 @@ use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::Literal;
-use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::PolyTData;
@@ -966,13 +964,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
     let kid =
         move |tvars: &mut BTreeSet<i32>, t: &Type| -> String { dump_t_(depth - 1, tvars, cx, t) };
 
-    let call_arg_kid = |tvars: &mut BTreeSet<i32>, arg: &type_::CallArg| -> String {
-        match arg.deref() {
-            CallArgInner::Arg(t) => kid(tvars, t),
-            CallArgInner::SpreadArg(spread) => format!("...{}", kid(tvars, &spread.0)),
-        }
-    };
-
     let propref = |tvars: &mut BTreeSet<i32>, prop: &type_::PropRef| -> String {
         match prop {
             type_::PropRef::Named { reason, name, .. } => {
@@ -1210,25 +1201,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         format!("({}, {})", resolve_tool_str, tool_str)
     };
 
-    let method_action = |tvars: &mut BTreeSet<i32>, action: &type_::MethodAction<Cx>| -> String {
-        match action {
-            type_::MethodAction::CallM(deref!(type_::CallMData { methodcalltype, .. }))
-            | type_::MethodAction::ChainM(deref!(type_::ChainMData { methodcalltype, .. })) => {
-                let this_str = match &methodcalltype.meth_generic_this {
-                    Some(t) => kid(tvars, t),
-                    None => "None".to_string(),
-                };
-                let args: Vec<String> = methodcalltype
-                    .meth_args_tlist
-                    .iter()
-                    .map(|arg| call_arg_kid(tvars, arg))
-                    .collect();
-                format!("<this: {}>({})", this_str, args.join("; "))
-            }
-            type_::MethodAction::NoMethodAction(_) => "NoMethodAction".to_string(),
-        }
-    };
-
     match use_t.deref() {
         UseTInner::UseT(use_op, t) => match t.deref() {
             TypeInner::OpenT(tv) => {
@@ -1253,20 +1225,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
-        UseTInner::MethodT(
-            deref!(MethodTData {
-                propref: prop,
-                method_action: action,
-                ..
-            }),
-        ) => {
-            let extra = format!(
-                "({}, {})",
-                propref(tvars, prop),
-                method_action(tvars, action)
-            );
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::ObjKitT(use_op, _, resolve, tool, _) => {
             let extra = format!(
                 "{}, {}",

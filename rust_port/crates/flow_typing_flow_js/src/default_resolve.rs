@@ -154,7 +154,7 @@ pub fn default_resolve_chain_upper(
     upper: &ChainUpper<Cx>,
 ) -> Result<(), FlowJsException> {
     match upper {
-        ChainUpper::Use(u) => default_resolve_touts(None, env, loc, u),
+        ChainUpper::Use(u) => default_resolve_touts(loc, u),
         ChainUpper::Call(call) => {
             default_resolve_call(env, None, loc, call);
             Ok(())
@@ -175,7 +175,23 @@ pub fn default_resolve_chain_upper(
             default_resolve_set_prop(loc, data);
             Ok(())
         }
+        ChainUpper::Method(data) => {
+            default_resolve_method(env, None, loc, data);
+            Ok(())
+        }
     }
+}
+
+/// Resolves the outputs of the method call `data` to `any`, recording `resolve_callee` as its
+/// callee, as `default_resolve_touts` does.
+pub fn default_resolve_method(
+    env: &FlowJsEnv,
+    resolve_callee: Option<&(Reason, Vec<Type>)>,
+    loc: ALoc,
+    data: &MethodTData<Cx>,
+) {
+    let any = any_t::at(AnySource::AnyError(None), loc);
+    resolve_method_action(env, resolve_callee, &any, &data.method_action);
 }
 
 /// Resolves the output of the property write `data` to `any`, as `default_resolve_touts` does.
@@ -209,24 +225,10 @@ pub fn default_resolve_call(
 }
 
 /// Resolves the outputs of `u` to `any`.
-pub fn default_resolve_touts(
-    resolve_callee: Option<&(Reason, Vec<Type>)>,
-    env: &FlowJsEnv,
-    loc: ALoc,
-    u: &UseT<Cx>,
-) -> Result<(), FlowJsException> {
+pub fn default_resolve_touts(loc: ALoc, u: &UseT<Cx>) -> Result<(), FlowJsException> {
     let any = any_t::at(AnySource::AnyError(None), loc.dupe());
     match u.deref() {
         UseTInner::UseT(..) => Ok(()),
-        UseTInner::MethodT(
-            deref!(MethodTData {
-                method_action: action,
-                ..
-            }),
-        ) => {
-            resolve_method_action(env, resolve_callee, &any, action);
-            Ok(())
-        }
         UseTInner::GetPropT(data) => {
             data.tout.add(any.dupe());
             Ok(())
@@ -281,14 +283,9 @@ pub fn default_resolve_react_tool<C>(
 
 /// Resolves the outputs of the continuation `cont` to `any`, as `default_resolve_touts` does for
 /// a use.
-pub fn default_resolve_cont(
-    resolve_callee: Option<&(Reason, Vec<Type>)>,
-    env: &FlowJsEnv,
-    loc: ALoc,
-    cont: &Cont<Cx>,
-) -> Result<(), FlowJsException> {
+pub fn default_resolve_cont(loc: ALoc, cont: &Cont<Cx>) -> Result<(), FlowJsException> {
     match cont {
-        Cont::Upper(use_) => default_resolve_touts(resolve_callee, env, loc, use_),
+        Cont::Upper(use_) => default_resolve_touts(loc, use_),
         Cont::Lower(..) => Ok(()),
         Cont::Collect(collector) => {
             collector.add(any_t::at(AnySource::AnyError(None), loc));

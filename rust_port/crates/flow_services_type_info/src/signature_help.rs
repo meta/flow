@@ -47,8 +47,6 @@ use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::property;
@@ -625,7 +623,7 @@ pub mod callee_finder {
                         flow_js::flow_t_non_speculating(cx, (&class_t, &class_def(&instance)))?;
                         let propref = PropRef::Constructor(ctor_reason.dupe());
                         let collector = TypeCollector::create();
-                        let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
+                        let data = MethodTData {
                             use_op: unknown_use(),
                             reason: ctor_reason.dupe(),
                             prop_reason: ctor_reason.dupe(),
@@ -635,8 +633,8 @@ pub mod callee_finder {
                                     collector.dupe(),
                                 ),
                             ),
-                        })));
-                        flow_js::flow_non_speculating(cx, (&instance, &use_t))?;
+                        };
+                        flow_js::method_non_speculating(cx, (&instance, &data))?;
                         Ok(type_util::union_of_ts(
                             ctor_reason,
                             collector.collect_to_vec(),

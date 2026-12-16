@@ -949,14 +949,19 @@ fn check_instantiation<'cx>(
                 })),
             };
             let lower_t = instance(cx, &targs)?;
-            let method_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
-                use_op: use_op.dupe(),
-                reason: reason_op.dupe(),
-                prop_reason: prop_reason.dupe(),
-                propref: Box::new(propref.clone()),
-                method_action: Box::new(method_action),
-            })));
-            FlowJs::flow_with_env(cx, env, &lower_t, &method_t)?;
+            FlowJs::method_with_env(
+                cx,
+                env,
+                None,
+                &lower_t,
+                &MethodTData {
+                    use_op: use_op.dupe(),
+                    reason: reason_op.dupe(),
+                    prop_reason: prop_reason.dupe(),
+                    propref: Box::new(propref.clone()),
+                    method_action: Box::new(method_action),
+                },
+            )?;
         }
         Operation::Constructor(explicit, call_args) => {
             let targs = merge_targs(cx, explicit.as_deref())?;

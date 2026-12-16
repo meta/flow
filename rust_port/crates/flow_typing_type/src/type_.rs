@@ -2868,6 +2868,8 @@ pub struct SetPropData {
     pub prop_tout: Option<type_collector::TypeCollector>,
 }
 
+/// A call of the method `propref` on an object, or a read of the method for `NoMethodAction`: see
+/// `method` in `flow_js`.
 pub struct MethodTData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
     pub reason: Reason,
@@ -3053,7 +3055,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     UseT(UseOp, Type),
 
     // Operations on runtime values
-    MethodT(Box<MethodTData<CX>>),
     GetPropT(Box<GetPropTData<CX>>),
 
     ObjKitT(
@@ -3072,7 +3073,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
     fn clone(&self) -> Self {
         match self {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
-            UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
@@ -3086,7 +3086,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
-            (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
@@ -3107,7 +3106,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 a.hash(state);
                 b.hash(state);
             }
-            UseTInner::MethodT(a) => a.hash(state),
             UseTInner::GetPropT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
@@ -3132,7 +3130,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
         fn variant_index<CX: ContextFamily>(v: &UseTInner<CX>) -> u32 {
             match v {
                 UseTInner::UseT(..) => 0,
-                UseTInner::MethodT(..) => 4,
                 UseTInner::GetPropT(..) => 9,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
@@ -3146,7 +3143,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
-            (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
@@ -3164,7 +3160,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
-            UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
@@ -6458,6 +6453,16 @@ pub enum ConcretizationKind {
     /// go through its members in turn, and so are unions of literals of one kind. The types are
     /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForLookup,
+    /// For the object of a method call ([MethodTData]), with the use of the call and the reason and
+    /// name of the method, by which the read-only views of deep read-only arrays, maps and sets
+    /// reject a call to a method that mutates them: keeps an intersection whole, for the call to go
+    /// through its members, and so are unions of literals of one kind. The types are recorded with
+    /// where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForMethod {
+        use_op: UseOp,
+        prop_reason: Reason,
+        prop_name: Option<Name>,
+    },
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
         /// Unions encountered during concretization, recorded before flattening their members in
@@ -12727,11 +12732,11 @@ pub fn primitive_promoting_use_t<CX: ContextFamily>(use_t: &UseT<CX>) -> bool {
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_),
+                    | ConcretizationKind::ConcretizeForTestProp(_)
+                    | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
             }),
-        )
-        | UseTInner::MethodT(..) => true,
+        ) => true,
         // A lookup, which should not be made directly on a primitive, but it's OK if it is in
         // practice. TODO: consider making this an internal error
         UseTInner::ConcretizeT(
@@ -13232,6 +13237,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForLookup => {
                 "ConcretizeT ConcretizeForLookup".to_string()
             }
+            ConcretizationKind::ConcretizeForMethod { .. } => {
+                "ConcretizeT ConcretizeForMethod".to_string()
+            }
             ConcretizationKind::ConcretizeForMatchArg {
                 unions,
                 keep_bounded,
@@ -13250,7 +13258,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                 )
             }
         },
-        UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
     }
 }
@@ -13779,6 +13786,7 @@ pub enum ChainUpper<CX: ContextFamily = ()> {
     PrivateMember(PrivateMemberAccess<CX>),
     TestProp(Box<TestPropData<CX>>),
     SetProp(Box<SetPropData>),
+    Method(Box<MethodTData<CX>>),
 }
 
 impl<CX: ContextFamily> Clone for ChainUpper<CX> {
@@ -13802,6 +13810,7 @@ impl<CX: ContextFamily> Clone for ChainUpper<CX> {
             ChainUpper::PrivateMember(access) => ChainUpper::PrivateMember(access.clone()),
             ChainUpper::TestProp(data) => ChainUpper::TestProp(data.clone()),
             ChainUpper::SetProp(data) => ChainUpper::SetProp(data.clone()),
+            ChainUpper::Method(data) => ChainUpper::Method(data.clone()),
         }
     }
 }
@@ -13812,13 +13821,13 @@ pub fn apply_opt_use<CX: ContextFamily>(
 ) -> ChainUpper<CX> {
     let use_t = match opt_use {
         OptUseT::OptMethodT(op, r1, r2, propref, action) => {
-            UseT::new(UseTInner::MethodT(Box::new(MethodTData {
+            return ChainUpper::Method(Box::new(MethodTData {
                 use_op: op,
                 reason: r1,
                 prop_reason: r2,
                 propref: Box::new(propref),
                 method_action: Box::new(apply_opt_action(action, t_out)),
-            })))
+            }));
         }
         OptUseT::OptPrivateMethodT(
             use_op,

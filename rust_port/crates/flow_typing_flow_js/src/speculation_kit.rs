@@ -110,6 +110,7 @@ fn mk_intersection_reason(r: &Reason, _ls: &[Type]) -> Reason {
 enum IntersectionUpper {
     Use(UseT<Cx>),
     Call(CallTData<Cx>),
+    Method(MethodTData<Cx>),
 }
 
 fn log_synthesis_result(
@@ -172,20 +173,20 @@ fn finalize_specialized_callee(c: &SpecializedCallee, case: &SpeculationCase, sp
     }
 }
 
-/// The callee that the method call `use_t` specializes, if any.
-pub fn specialized_callee_of_use<CX: ContextFamily>(
-    use_t: &UseT<CX>,
+/// The callee that the method call `data` specializes, if any.
+pub fn specialized_callee_of_method<CX: ContextFamily>(
+    data: &MethodTData<CX>,
 ) -> Option<&SpecializedCallee> {
-    match use_t.deref() {
-        UseTInner::MethodT(
-            deref!(MethodTData {
-                method_action: deref!(MethodAction::CallM(deref!(CallMData {
-                    specialized_callee: Some(c),
-                    ..
-                }))) | deref!(MethodAction::ChainM(deref!(ChainMData {
-                    specialized_callee: Some(c),
-                    ..
-                }))),
+    match data.method_action.as_ref() {
+        MethodAction::CallM(
+            deref!(CallMData {
+                specialized_callee: Some(c),
+                ..
+            }),
+        )
+        | MethodAction::ChainM(
+            deref!(ChainMData {
+                specialized_callee: Some(c),
                 ..
             }),
         ) => Some(c),
@@ -212,8 +213,9 @@ fn log_specialized_callee(spec: &CasesSpec<'_, '_>, case: &SpeculationCase, spec
     match spec {
         CasesSpec::IntersectionCases { upper, .. } => {
             let specialized_callee = match upper {
-                IntersectionUpper::Use(use_t) => specialized_callee_of_use(use_t),
+                IntersectionUpper::Use(_) => None,
                 IntersectionUpper::Call(call) => specialized_callee_of_call(call),
+                IntersectionUpper::Method(data) => specialized_callee_of_method(data),
             };
             if let Some(c) = specialized_callee {
                 finalize_specialized_callee(c, case, speculation_id);
@@ -235,6 +237,7 @@ enum CaseSpec<'cx, 'a> {
     CustomCase(Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>),
     FlowCase(Type, UseT<Cx>),
     CallCase(Type, CallTData<Cx>),
+    MethodCase(Type, MethodTData<Cx>),
     UnifyCase(Type, UseOp, Type),
 }
 
@@ -428,6 +431,30 @@ pub fn try_call_intersection<'cx>(
             intersection,
             ls,
             upper: IntersectionUpper::Call(call.clone()),
+        },
+    )
+    .map_err(SpecMatchError::expect_speculative)
+}
+
+/// Calls the method of `data` on the intersection `intersection` with the members `rep`: the
+/// call holds if it holds for one of the members, and goes through the first that it holds for.
+pub fn try_method_intersection<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    data: &MethodTData<Cx>,
+    intersection: Type,
+    rep: &inter_rep::InterRep,
+) -> Result<(), FlowJsException> {
+    let ls: Vec<Type> = rep.members_iter().duped().collect();
+    speculative_matches(
+        cx,
+        env,
+        trace,
+        CasesSpec::IntersectionCases {
+            intersection,
+            ls,
+            upper: IntersectionUpper::Method(data.clone()),
         },
     )
     .map_err(SpecMatchError::expect_speculative)
@@ -701,13 +728,28 @@ where
                         )?;
                         return Ok(());
                     }
+                    IntersectionUpper::Method(data) => {
+                        default_resolve::default_resolve_method(
+                            env,
+                            Some(&resolve_callee_pair),
+                            reason_lower.loc().dupe(),
+                            data,
+                        );
+                        flow_js_utils::add_output_with_env(
+                            cx,
+                            env,
+                            ErrorMessage::EIncompatibleSpeculation(Box::new(
+                                EIncompatibleSpeculationData {
+                                    use_op: Some(data.use_op.dupe()),
+                                    loc: data.reason.loc().dupe(),
+                                    branches: msgs,
+                                },
+                            )),
+                        )?;
+                        return Ok(());
+                    }
                 };
-                default_resolve::default_resolve_touts(
-                    Some(&resolve_callee_pair),
-                    env,
-                    reason_lower.loc().dupe(),
-                    upper,
-                )?;
+                default_resolve::default_resolve_touts(reason_lower.loc().dupe(), upper)?;
                 let err = match &**upper {
                     UseTInner::UseT(use_op, t) => {
                         flow_js_utils::incompatible_types_error_with_branches(
@@ -740,17 +782,13 @@ where
     let mut errs = Vec::new();
 
     let isolate_overload_literal_checks = env.primitive_literal_checks_id() != 0
-        && match &spec {
+        && matches!(
+            &spec,
             CasesSpec::IntersectionCases {
-                upper: IntersectionUpper::Call(_),
+                upper: IntersectionUpper::Call(_) | IntersectionUpper::Method(_),
                 ..
-            } => true,
-            CasesSpec::IntersectionCases {
-                upper: IntersectionUpper::Use(use_t),
-                ..
-            } => matches!(use_t.deref(), UseTInner::MethodT(_)),
-            _ => false,
-        };
+            }
+        );
 
     for (case_id, case_spec) in trials {
         let forked_env;
@@ -776,6 +814,7 @@ where
             }
             CaseSpec::FlowCase(..)
             | CaseSpec::CallCase(..)
+            | CaseSpec::MethodCase(..)
             | CaseSpec::UnifyCase(..)
             | CaseSpec::CustomCase(..) => {
                 InformationForSynthesisLogging::NoInformationForSynthesisLogging
@@ -808,6 +847,9 @@ where
                 }
                 CaseSpec::CallCase(l, call) => {
                     FlowJs::call_with_env(cx, env, Some(trace), &call, &l)
+                }
+                CaseSpec::MethodCase(l, data) => {
+                    FlowJs::method_with_env(cx, env, Some(trace), &l, &data)
                 }
                 CaseSpec::UnifyCase(t1, use_op, t2) => {
                     FlowJs::rec_unify_with_env(
@@ -1000,6 +1042,24 @@ where
                 ls.into_iter()
                     .enumerate()
                     .map(move |(i, l)| (i as i32, CaseSpec::CallCase(l, call.clone()))),
+            )
+        }
+        CasesSpec::IntersectionCases {
+            ls,
+            upper: IntersectionUpper::Method(data),
+            ..
+        } => {
+            let data = MethodTData {
+                use_op: VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(
+                    data.use_op.dupe(),
+                ))),
+                ..data.clone()
+            };
+            let ls = ls.clone();
+            Box::new(
+                ls.into_iter()
+                    .enumerate()
+                    .map(move |(i, l)| (i as i32, CaseSpec::MethodCase(l, data.clone()))),
             )
         }
         CasesSpec::SingletonCase(l, u) => {

@@ -58,7 +58,6 @@ use crate::type_::InitFieldData;
 use crate::type_::JSXCreateElementData;
 use crate::type_::MappedTypeKeyCompatibilityData;
 use crate::type_::MergedDeclarationData;
-use crate::type_::MethodTData;
 use crate::type_::MixedFlavor;
 use crate::type_::OpaqueTypeCustomErrorCompatibilityData;
 use crate::type_::PlaceholderTData;
@@ -401,21 +400,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
             let t = t.dupe();
             call_util(op, &move |op| UseT::new(UseTInner::UseT(op, t.dupe())))
         }
-        UseTInner::MethodT(data) => {
-            let r1 = data.reason.dupe();
-            let r2 = data.prop_reason.dupe();
-            let p = data.propref.clone();
-            let f = data.method_action.clone();
-            call_util(&data.use_op, &move |op| {
-                UseT::new(UseTInner::MethodT(Box::new(MethodTData {
-                    use_op: op,
-                    reason: r1.dupe(),
-                    prop_reason: r2.dupe(),
-                    propref: p.clone(),
-                    method_action: f.clone(),
-                })))
-            })
-        }
         UseTInner::GetPropT(data) => {
             let reason = data.reason.dupe();
             let id = data.id.clone();
@@ -690,6 +674,31 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForSetProp(use_op),
+                    seen: seen.clone(),
+                    collector: collector.dupe(),
+                })))
+            })
+        }
+        UseTInner::ConcretizeT(data)
+            if let ConcretizationKind::ConcretizeForMethod {
+                use_op,
+                prop_reason,
+                prop_name,
+            } = &data.kind =>
+        {
+            let reason = data.reason.dupe();
+            let prop_reason = prop_reason.dupe();
+            let prop_name = prop_name.dupe();
+            let seen = data.seen.clone();
+            let collector = data.collector.dupe();
+            call_util(use_op, &move |use_op| {
+                UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+                    reason: reason.dupe(),
+                    kind: ConcretizationKind::ConcretizeForMethod {
+                        use_op,
+                        prop_reason: prop_reason.dupe(),
+                        prop_name: prop_name.dupe(),
+                    },
                     seen: seen.clone(),
                     collector: collector.dupe(),
                 })))

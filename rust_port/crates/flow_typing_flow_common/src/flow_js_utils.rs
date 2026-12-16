@@ -1188,8 +1188,8 @@ pub fn instance_constructor<'cx>(
 // [ClassT]). Walks the class's super chain looking for "constructor" in
 // [proto_props], then normalizes: unbinds `this` (a construct sig has no
 // meaningful receiver — `new` produces a fresh instance) and sets [return_t]
-// to the instance. We walk manually rather than dispatching [MethodT] because
-// [MethodT] with [NoMethodAction] returns an unresolved [OpenT] that
+// to the instance. We walk manually rather than reading the method with a
+// [NoMethodAction] method call, because that returns an unresolved [OpenT] that
 // [normalize_construct_sig] can't rewrite — by the time it resolves, subtyping
 // has already seen the raw method-bound funtype.
 pub fn extract_class_ctor_t<'cx>(
@@ -1757,7 +1757,6 @@ pub fn object_like(t: &Type) -> bool {
 pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
     match u.deref() {
         UseTInner::GetPropT(..)
-        | UseTInner::MethodT(..)
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProto,
@@ -1794,7 +1793,8 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForTestProp(_)
                     | ConcretizationKind::ConcretizeForSetProp(_)
-                    | ConcretizationKind::ConcretizeForLookup,
+                    | ConcretizationKind::ConcretizeForLookup
+                    | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
             }),
         )
@@ -2153,15 +2153,29 @@ pub fn error_message_kind_of_upper<CX: ContextFamily>(
                 UpperKind::IncompatibleGetPropT(reason.loc().dupe(), None)
             }
         },
-        UseTInner::MethodT(deref!(MethodTData { propref, .. })) => match propref.as_ref() {
-            PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
-                UpperKind::IncompatibleMethodT(reason.loc().dupe(), name_of_propref(propref))
-            }
-            PropRef::Computed { reason, .. } => {
-                UpperKind::IncompatibleMethodT(reason.loc().dupe(), None)
-            }
-        },
         _ => UpperKind::IncompatibleUnclassified(string_of_use_ctor(u).into()),
+    }
+}
+
+/// What a method call ([MethodTData]) that does not apply to a type is reported as.
+pub fn incompatible_method<CX: ContextFamily>(
+    data: &MethodTData<CX>,
+) -> IncompatibleUpperData<ALoc> {
+    use flow_typing_errors::error_message::UpperKind;
+    use flow_typing_type::type_::PropRef;
+    use flow_typing_type::type_::name_of_propref;
+
+    let kind = match data.propref.as_ref() {
+        PropRef::Named { reason, .. } | PropRef::Constructor(reason) => {
+            UpperKind::IncompatibleMethodT(reason.loc().dupe(), name_of_propref(&data.propref))
+        }
+        PropRef::Computed { reason, .. } => {
+            UpperKind::IncompatibleMethodT(reason.loc().dupe(), None)
+        }
+    };
+    IncompatibleUpperData {
+        loc: data.reason.loc().dupe(),
+        kind,
     }
 }
 
@@ -2191,7 +2205,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
 
     match u.deref() {
         UseTInner::UseT(_, t) => loc_of_t(t).dupe(),
-        UseTInner::MethodT(data) => data.reason.loc().dupe(),
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),

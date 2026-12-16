@@ -298,18 +298,18 @@ pub fn subtype_class_component_render<'cx>(
         specialized_callee: None,
     }));
     // Call the `render` method.
-    FlowJs::rec_flow_with_env(
+    FlowJs::method_with_env(
         cx,
         env,
-        trace,
+        Some(trace),
         class_component_instance,
-        &UseT::new(UseTInner::MethodT(Box::new(MethodTData {
+        &MethodTData {
             use_op: unknown_use(),
             reason: reason_op.dupe(),
             prop_reason: reason_op.dupe(),
             propref: Box::new(propref),
             method_action: Box::new(action),
-        }))),
+        },
     )?;
     let render_t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason_op.dupe(), &collector);
     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &render_t, upper_render)

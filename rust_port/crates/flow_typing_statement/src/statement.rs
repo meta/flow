@@ -1511,7 +1511,7 @@ fn method_call<'a>(
                         tout.dupe(),
                     );
                     let propref = mk_named_prop(reason_prop.dupe(), false, name.dupe());
-                    let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
+                    let data = MethodTData {
                         use_op: use_op.dupe(),
                         reason: reason.dupe(),
                         prop_reason: reason_expr,
@@ -1523,8 +1523,8 @@ fn method_call<'a>(
                                 specialized_callee: Some(specialized_callee.clone()),
                             },
                         ))),
-                    })));
-                    flow_js::flow_non_speculating(cx, (&obj_t, &use_t))
+                    };
+                    flow_js::method_non_speculating(cx, (&obj_t, &data))
                 })?;
             let prop_t =
                 flow_js_utils::callee_recorder::type_for_tast(reason_prop, &specialized_callee);
@@ -9869,7 +9869,7 @@ pub fn optional_chain<'a>(
                             },
                         )));
                         let propref = mk_named_prop(reason_prop.dupe(), false, name.dupe());
-                        let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
+                        let data = MethodTData {
                             use_op,
                             reason: reason.dupe(),
                             prop_reason: reason_lookup.dupe(),
@@ -9881,8 +9881,8 @@ pub fn optional_chain<'a>(
                                     specialized_callee: Some(specialized_callee.clone()),
                                 },
                             ))),
-                        })));
-                        flow_js::flow_non_speculating(cx, (&super_t, &use_t))?;
+                        };
+                        flow_js::method_non_speculating(cx, (&super_t, &data))?;
                         Ok(())
                     },
                 )?;
@@ -9954,7 +9954,7 @@ pub fn optional_chain<'a>(
                                 ImplicitInstantiationReferenceKind::SuperCall,
                             local: true,
                         })));
-                        let use_t = UseT::new(UseTInner::MethodT(Box::new(MethodTData {
+                        let data = MethodTData {
                             use_op,
                             reason: reason.dupe(),
                             prop_reason: super_reason.dupe(),
@@ -9966,8 +9966,8 @@ pub fn optional_chain<'a>(
                                     specialized_callee: None,
                                 },
                             ))),
-                        })));
-                        flow_js::flow_non_speculating(cx, (&super_t, &use_t))?;
+                        };
+                        flow_js::method_non_speculating(cx, (&super_t, &data))?;
                         Ok(())
                     },
                 )?;
@@ -10242,7 +10242,7 @@ pub fn optional_chain<'a>(
         // contribute to the failure/short-circuit output of this function,
         // `voided_out`.
         //
-        // Method calls need a little bit of extra support, because MethodT
+        // Method calls need a little bit of extra support, because a method call
         // acts as both a lookup and a call. Suppose `a: ?{b?: () => number}`
         // and `a?.b?.().` We need to generate a funcalltype for the call to
         // () => number, and funcalltypes include the receiver ("this") of the

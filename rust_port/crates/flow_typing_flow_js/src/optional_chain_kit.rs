@@ -105,7 +105,8 @@ fn run_on_concretized<'cx>(
                 | ChainUpper::Elem { .. }
                 | ChainUpper::PrivateMember(_)
                 | ChainUpper::TestProp(_)
-                | ChainUpper::SetProp(_) => upper.clone(),
+                | ChainUpper::SetProp(_)
+                | ChainUpper::Method(_) => upper.clone(),
             };
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
@@ -164,9 +165,10 @@ fn run_on_concretized<'cx>(
                 })
                 .collect();
             let specialized_callee = match &upper {
-                ChainUpper::Use(u) => speculation_kit::specialized_callee_of_use(u),
                 ChainUpper::Call(call) => speculation_kit::specialized_callee_of_call(call),
-                ChainUpper::Elem { .. }
+                ChainUpper::Method(data) => speculation_kit::specialized_callee_of_method(data),
+                ChainUpper::Use(_)
+                | ChainUpper::Elem { .. }
                 | ChainUpper::PrivateMember(_)
                 | ChainUpper::TestProp(_)
                 | ChainUpper::SetProp(_) => None,
