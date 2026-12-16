@@ -1703,8 +1703,9 @@ impl<'a> Context<'a> {
         speculating: bool,
         open_scope: bool,
         l: type_::Type,
-        u: type_::UseT,
-        full_u: &type_::UseT,
+        use_op: type_::UseOp,
+        u: type_::Type,
+        full_use_op: &type_::UseOp,
     ) -> (type_::FlowCacheInsert, u64) {
         let ccx = self.ccx_mut();
         let res = ccx.constraint_cache.add_with_scope(
@@ -1713,8 +1714,9 @@ impl<'a> Context<'a> {
             speculating,
             open_scope,
             l,
+            use_op,
             u,
-            full_u,
+            full_use_op,
         );
         if matches!(res, type_::FlowCacheInsert::FailedHit) {
             ccx.errors.bump_version();
@@ -1730,12 +1732,17 @@ impl<'a> Context<'a> {
         scope_gen: u64,
         error_version: u64,
         is_err: bool,
-        full_u: &type_::UseT,
+        full_use_op: &type_::UseOp,
     ) {
         let ccx = self.ccx_mut();
         if is_err || ccx.errors.version() != error_version {
-            ccx.constraint_cache
-                .rollback_scope(level_idx, log_start, scope_gen, !is_err, full_u);
+            ccx.constraint_cache.rollback_scope(
+                level_idx,
+                log_start,
+                scope_gen,
+                !is_err,
+                full_use_op,
+            );
             if !is_err {
                 ccx.errors.bump_version();
             }

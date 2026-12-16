@@ -14,12 +14,11 @@ use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::eval as type_eval;
 use flow_typing_type::type_::string_of_ctor;
-use flow_typing_type::type_::string_of_use_ctor;
+use flow_typing_type::type_::string_of_use_op;
 use flow_typing_type::type_util::mod_use_op_of_use_t;
 use flow_typing_type::type_util::reason_of_t;
 
@@ -44,18 +43,6 @@ pub mod flow_constraint {
         }
     }
 
-    /// Returns `true` iff `toplevel_use_op` would return the same UseOp
-    /// unchanged (i.e. it is already an `Op(non-Speculation root)`). The
-    /// common case for non-speculation callers — checking this lets the
-    /// outer cache lookup skip the `mod_use_op_of_use_t` allocation that
-    /// would otherwise produce a structurally-identical `UseT`.
-    fn is_toplevel_use_op(use_op: &UseOp) -> bool {
-        match use_op.deref() {
-            VirtualUseOpInner::Frame(_, _) => false,
-            VirtualUseOpInner::Op(root) => !matches!(root, VirtualRootUseOp::Speculation(_)),
-        }
-    }
-
     /// `u` with its use ops reduced to their toplevel structure, as the cache keys a use.
     pub fn key_of_use_t(u: &UseT) -> UseT {
         mod_use_op_of_use_t(toplevel_use_op, u)
@@ -73,6 +60,10 @@ pub mod flow_constraint {
     }
 
     // attempt to read LB/UB pair from cache, add if absent
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "hot-path flow cache lookup forwarding Context::add_constraint_cache_with_scope"
+    )]
     pub fn get<'cx>(
         cx: &mut Context<'cx>,
         restrictive_placeholders: bool,
@@ -80,46 +71,27 @@ pub mod flow_constraint {
         speculating: bool,
         open_scope: bool,
         l: &Type,
-        u: &UseT,
+        use_op: &UseOp,
+        u: &Type,
     ) -> CacheLookup {
         match (l.deref(), u.deref()) {
             // Don't cache constraints involving type variables, since the
             // corresponding typing rules are already sufficiently robust.
-            (TypeInner::OpenT(_), _) => CacheLookup::Uncached,
-            (_, UseTInner::UseT(_, inner_t)) if matches!(inner_t.deref(), TypeInner::OpenT(_)) => {
-                CacheLookup::Uncached
-            }
-            // Don't cache concretization constraints, since the concretization operation should already
-            // have defense against bad cyclic types.
-            (_, UseTInner::ConcretizeT(..)) => CacheLookup::Uncached,
+            (TypeInner::OpenT(_), _) | (_, TypeInner::OpenT(_)) => CacheLookup::Uncached,
             _ => {
                 // Use ops are purely for better error messages: they should have no
                 // effect on type checking. However, recursively nested use ops can pose
                 // non-termination problems. To ensure proper caching, we hash use ops
                 // to just their toplevel structure.
-                //
-                // Fast path: if every use_op the `UseT` carries is already
-                // top-level, `mod_use_op_of_use_t` would allocate a fresh
-                // `Rc<UseTInner>` whose contents are bit-for-bit identical
-                // to the input. Skip the allocation in that case and reuse
-                // `u.dupe()` (cheap Rc clone) for the cache key.
-                let already_toplevel = match u.deref() {
-                    UseTInner::UseT(use_op, _) => is_toplevel_use_op(use_op),
-                    _ => false,
-                };
-                let u_owned = if already_toplevel {
-                    u.dupe()
-                } else {
-                    key_of_use_t(u)
-                };
                 let res = match cx.add_constraint_cache_with_scope(
                     restrictive_placeholders,
                     literal_checks_id,
                     speculating,
                     open_scope,
                     l.dupe(),
-                    u_owned,
-                    u,
+                    toplevel_use_op(use_op),
+                    u.dupe(),
+                    use_op,
                 ) {
                     (FlowCacheInsert::Hit | FlowCacheInsert::FailedHit, _) => CacheLookup::Hit,
                     (FlowCacheInsert::Uncached, _) => CacheLookup::Uncached,
@@ -139,10 +111,11 @@ pub mod flow_constraint {
                 };
                 if matches!(res, CacheLookup::Hit) && cx.is_verbose() {
                     eprintln!(
-                        "{}FlowConstraint cache hit on ({}, {})",
+                        "{}FlowConstraint cache hit on ({}, {}, {})",
                         cx.pid_prefix(),
                         string_of_ctor(l),
-                        string_of_use_ctor(u)
+                        string_of_use_op(use_op),
+                        string_of_ctor(u)
                     );
                 }
                 res
@@ -269,12 +242,13 @@ pub fn summarize_flow_constraint(cx: &Context) -> Vec<(String, i32)> {
     let mut group_counts: BTreeMap<String, i32> = BTreeMap::new();
 
     cache.fold(
-        |(), (l, u)| {
+        |(), (l, use_op, u)| {
             let key = format!(
-                "[{}] {:?} => [{}]",
+                "[{}] {:?} => [{}, {}]",
                 string_of_ctor(l),
                 reason_of_t(l),
-                string_of_use_ctor(u),
+                string_of_use_op(use_op),
+                string_of_ctor(u),
             );
             *group_counts.entry(key).or_insert(0) += 1;
         },

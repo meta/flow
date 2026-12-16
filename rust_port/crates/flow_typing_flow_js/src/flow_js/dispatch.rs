@@ -7612,12 +7612,13 @@ fn construct_concrete<'cx>(
 /// the end of a match arm is in tail position and optimized by the compiler.
 /// In Rust, we return these as TailCall continuations and process them in a
 /// loop to avoid stack overflow.
-#[derive(Clone, Copy)]
 struct FlowCacheScope {
     level_idx: u32,
     log_start: u32,
     scope_gen: u64,
     error_version: u64,
+    // The use op of the flow that opened the scope, under whose frame it is remembered as failed.
+    use_op: UseOp,
 }
 
 #[inline]
@@ -7636,12 +7637,15 @@ fn __flow_check_fast_paths<'cx>(
         print_types_if_verbose(cx, trace, None, l, u);
         return true;
     }
+    // Don't cache concretization constraints, since the concretization operation should already
+    // have defense against bad cyclic types.
+    let UseT(use_op, t) = u.deref() else {
+        return false;
+    };
     // Fast path: if l is pointer-equal to the Type inside UseT, it's trivially l <: l.
     // This must come after ground_subtype_use_t, which has a side effect of recording
     // singleton literal checks needed by implicit instantiation.
-    if let UseT(_, t) = u.deref()
-        && l.ptr_eq(t)
-    {
+    if l.ptr_eq(t) {
         return true;
     }
     match flow_typing_flow_common::flow_cache::flow_constraint::get(
@@ -7651,7 +7655,8 @@ fn __flow_check_fast_paths<'cx>(
         env.speculating(),
         scope.is_none() && !env.speculating(),
         l,
-        u,
+        use_op,
+        t,
     ) {
         CacheLookup::Hit => {
             print_types_if_verbose(cx, trace, Some("(cached)"), l, u);
@@ -7668,6 +7673,7 @@ fn __flow_check_fast_paths<'cx>(
                 log_start,
                 scope_gen,
                 error_version,
+                use_op: use_op.dupe(),
             });
             false
         }
@@ -7685,7 +7691,6 @@ pub(super) fn __flow<'cx>(
     if __flow_check_fast_paths(cx, env, (l, u), &trace, &mut scope) {
         return Ok(());
     }
-    let mut tail_scope_u: Option<UseT> = None;
     let res = (|| -> Result<(), FlowJsException> {
         let mut tc = __flow_impl(cx, env, (l, u), trace)?;
         let mut tc_env: Option<FlowJsEnv> = None;
@@ -7710,12 +7715,8 @@ pub(super) fn __flow<'cx>(
                 }
             };
             let cur_env = tc_env.as_ref().unwrap_or(env);
-            let had_scope = scope.is_some();
             if __flow_check_fast_paths(cx, cur_env, (&tc_l, &tc_u), &tc_trace, &mut scope) {
                 break;
-            }
-            if !had_scope && scope.is_some() && !tc_u.ptr_eq(u) {
-                tail_scope_u = Some(tc_u.dupe());
             }
             tc = __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace)?;
         }
@@ -7728,7 +7729,7 @@ pub(super) fn __flow<'cx>(
             s.scope_gen,
             s.error_version,
             res.is_err(),
-            tail_scope_u.as_ref().unwrap_or(u),
+            &s.use_op,
         );
     }
     res

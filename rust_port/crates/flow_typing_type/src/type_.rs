@@ -11793,14 +11793,14 @@ pub struct TypeContext<CX: ContextFamily = ()> {
 }
 
 // Packs `restrictive_placeholders` and `literal_checks_id` into one 8-byte word so
-// `FlowCacheKey` (`(FlowCacheScope, Type, UseT)`) stays 24 bytes.
+// `FlowCacheKey` (`(FlowCacheScope, Type, UseOp, Type)`) stays 32 bytes.
 #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 struct FlowCacheScope {
     restrictive_placeholders: bool,
     literal_checks_id: u32,
 }
 
-type FlowCacheKey = (FlowCacheScope, Type, UseT);
+type FlowCacheKey = (FlowCacheScope, Type, UseOp, Type);
 
 /// Compact syntactic site of the innermost distinguishing `FrameUseOp` of a
 /// failing non-speculative flow. Uses definition/property locations rather than
@@ -11916,13 +11916,6 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
 
 type FailedFrameSite = (Option<ALoc>, Vec<ALoc>, FailedFrameKey);
 
-fn failed_frame_key_of_use_t(full_u: &UseT) -> FailedFrameSite {
-    crate::type_util::use_op_of_use_t(full_u).as_ref().map_or(
-        (None, Vec::new(), FailedFrameKey::Bare),
-        failed_frame_key_of_use_op,
-    )
-}
-
 #[derive(Clone)]
 struct FailedSet {
     map: BTreeMap<FlowCacheKey, BTreeSet<FailedFrameSite>>,
@@ -11937,15 +11930,15 @@ impl FailedSet {
         }
     }
 
-    fn contains(&self, key: &FlowCacheKey, full_u: &UseT) -> bool {
+    fn contains(&self, key: &FlowCacheKey, full_use_op: &UseOp) -> bool {
         let Some(frames) = self.map.get(key) else {
             return false;
         };
-        frames.contains(&failed_frame_key_of_use_t(full_u))
+        frames.contains(&failed_frame_key_of_use_op(full_use_op))
     }
 
-    fn record(&mut self, level_idx: usize, key: FlowCacheKey, full_u: &UseT) {
-        let frame = failed_frame_key_of_use_t(full_u);
+    fn record(&mut self, level_idx: usize, key: FlowCacheKey, full_use_op: &UseOp) {
+        let frame = failed_frame_key_of_use_op(full_use_op);
         if level_idx > 0 && level_idx < self.level_logs.len() {
             if self
                 .map
@@ -12001,7 +11994,7 @@ pub enum FlowCacheInsert {
 
 #[derive(Clone)]
 pub struct FlowSet {
-    // Verified / in-flight clean flows (`24B` key, zero-sized `()` value matching
+    // Verified / in-flight clean flows (`32B` key, zero-sized `()` value matching
     // `BTreeSet` leaf layout while allowing single-traversal `entry()` lookup+insert).
     //
     // Speculation/snapshot levels use `logs[1..]`; non-speculative `__flow` scopes
@@ -12009,7 +12002,7 @@ pub struct FlowSet {
     // via a `(level_idx, log_start, clear_gen)` mark, giving O(failing-flow-size)
     // rollback without per-flow `Vec` allocations or `O(|set|)` scans.
     set: BTreeMap<FlowCacheKey, ()>,
-    // Per-level rollback logs (`24B` per entry); every logged key was newly
+    // Per-level rollback logs (`32B` per entry); every logged key was newly
     // inserted into `set` and is removed on rollback.
     logs: Vec<Vec<FlowCacheKey>>,
     active_base_scopes: usize,
@@ -12043,9 +12036,9 @@ impl Default for FlowSet {
 }
 
 impl FlowSet {
-    /// Insert `(FlowCacheScope, l, u)` if absent, or hit a previously failed
-    /// non-speculative `(key, frame)` entry in `self.failed`. Speculation ignores
-    /// `self.failed` and re-checks failed keys cleanly.
+    /// Insert `(FlowCacheScope, l, use_op, u)` if absent, or hit a previously failed
+    /// non-speculative `(key, frame)` entry in `self.failed`, with the frame taken from
+    /// `full_use_op`. Speculation ignores `self.failed` and re-checks failed keys cleanly.
     #[expect(
         clippy::too_many_arguments,
         reason = "hot-path flow cache insert avoiding wrapper structs"
@@ -12057,8 +12050,9 @@ impl FlowSet {
         speculating: bool,
         open_scope: bool,
         l: Type,
-        u: UseT,
-        full_u: &UseT,
+        use_op: UseOp,
+        u: Type,
+        full_use_op: &UseOp,
     ) -> FlowCacheInsert {
         let key = (
             FlowCacheScope {
@@ -12066,6 +12060,7 @@ impl FlowSet {
                 literal_checks_id,
             },
             l,
+            use_op,
             u,
         );
         let top_idx = self.logs.len() - 1;
@@ -12074,7 +12069,7 @@ impl FlowSet {
             BTreeMapEntry::Vacant(v) => {
                 if !speculating
                     && let Some(failed) = self.failed.as_deref()
-                    && failed.contains(v.key(), full_u)
+                    && failed.contains(v.key(), full_use_op)
                 {
                     return FlowCacheInsert::FailedHit;
                 }
@@ -12121,7 +12116,7 @@ impl FlowSet {
         log_start: u32,
         scope_gen: u64,
         record_failed: bool,
-        full_u: &UseT,
+        full_use_op: &UseOp,
     ) {
         let level_idx = level_idx as usize;
         let log_start = log_start as usize;
@@ -12153,7 +12148,7 @@ impl FlowSet {
             let failed = self
                 .failed
                 .get_or_insert_with(|| Box::new(FailedSet::new(level_count)));
-            failed.record(level_idx, key, full_u);
+            failed.record(level_idx, key, full_use_op);
         }
         if level_idx == 0 && self.active_base_scopes == 0 {
             self.logs[0].clear();
@@ -12162,9 +12157,11 @@ impl FlowSet {
 
     pub fn fold<F, R>(&self, mut f: F, init: R) -> R
     where
-        F: FnMut(R, (&Type, &UseT)) -> R,
+        F: FnMut(R, (&Type, &UseOp, &Type)) -> R,
     {
-        self.set.keys().fold(init, |acc, (_, l, u)| f(acc, (l, u)))
+        self.set
+            .keys()
+            .fold(init, |acc, (_, l, use_op, u)| f(acc, (l, use_op, u)))
     }
 
     pub fn level_count(&self) -> usize {
@@ -14424,7 +14421,7 @@ mod tests {
         assert_eq!(size_of::<super::LookupKind>(), 16);
         assert_eq!(size_of::<super::ElemAction>(), 24);
         assert_eq!(size_of::<super::SpeculationHintState>(), 16);
-        assert_eq!(size_of::<super::FlowCacheKey>(), 24);
+        assert_eq!(size_of::<super::FlowCacheKey>(), 32);
         assert_eq!(size_of::<super::EnumPossibleExhaustiveCheckT>(), 16);
         assert_eq!(size_of::<super::union_rep::FinallyOptimizedRep>(), 24);
         assert_eq!(size_of::<Option<flow_aloc::ALocId>>(), 32);
