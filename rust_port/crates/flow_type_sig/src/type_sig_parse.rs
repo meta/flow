@@ -1943,7 +1943,18 @@ pub(crate) mod scope {
     ) {
         let node = match export {
             Export::ExportBinding(node) => node.dupe(),
-            Export::ExportRef(ref_) => return (ref_.ref_loc.dupe(), None),
+            Export::ExportRef(ref_) => {
+                return (
+                    ref_.ref_loc.dupe(),
+                    Some((
+                        ref_.ref_loc.dupe(),
+                        Parsed::ValRef {
+                            lookup: ValRefLookup::ValueRefLookup,
+                            ref_: ref_.clone(),
+                        },
+                    )),
+                );
+            }
             Export::ExportDefault { default_loc, .. }
             | Export::ExportDefaultBinding { default_loc, .. } => {
                 return (default_loc.dupe(), None);
@@ -1990,7 +2001,16 @@ pub(crate) mod scope {
                 loc_of_binding(&BindingNode::LocalBinding(node.dupe())),
                 module_export_entry(scopes, module_exports, true, name, node),
             ),
-            ExportType::ExportTypeRef(ref_) => (ref_.ref_loc.dupe(), None),
+            ExportType::ExportTypeRef(ref_) => (
+                ref_.ref_loc.dupe(),
+                Some((
+                    ref_.ref_loc.dupe(),
+                    Parsed::ValRef {
+                        lookup: ValRefLookup::TypeRefLookup,
+                        ref_: ref_.clone(),
+                    },
+                )),
+            ),
             ExportType::ExportTypeFrom(node) => (
                 loc_of_binding(&BindingNode::RemoteBinding(node.dupe())),
                 None,
@@ -2123,7 +2143,7 @@ pub(crate) mod scope {
                 let (loc, entry) = export_type_entry(scopes, module_exports, &n, &t);
                 let merged = match (existing_entry, entry) {
                     (Some(existing_entry), Some(entry)) => {
-                        merge_namespace_type_type_entry(scopes, tbls, &n, &existing_entry, &entry)
+                        merge_module_type_type_entry(scopes, tbls, &existing_entry, &entry)
                     }
                     _ => false,
                 };
@@ -7162,6 +7182,79 @@ pub(crate) mod scope {
             }
             _ => false,
         }
+    }
+
+    fn local_binding_node_of_export_entry<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        type_only: bool,
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> Option<(FlowSmolStr, LocalDefNode<'arena, 'ast>)> {
+        match &entry.1 {
+            Parsed::ValRef { lookup, ref_ }
+                if matches!(
+                    (type_only, lookup),
+                    (true, ValRefLookup::TypeRefLookup)
+                        | (
+                            false,
+                            ValRefLookup::ValueRefLookup
+                                | ValRefLookup::NamespaceValueRefLookup(_)
+                                | ValRefLookup::TypeofRefLookup(_),
+                        )
+                ) =>
+            {
+                let binding = if type_only {
+                    lookup_local_type(scopes, ref_.scope, &ref_.name)
+                } else {
+                    lookup_local_value(scopes, ref_.scope, &ref_.name)
+                };
+                match binding {
+                    Some(BindingNode::LocalBinding(node)) => Some((ref_.name.dupe(), node)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn merge_module_type_type_entry<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> bool {
+        let Some((existing_name, existing_node)) =
+            local_binding_node_of_export_entry(scopes, true, existing_entry)
+        else {
+            return false;
+        };
+        let Some((_, new_node)) = local_binding_node_of_export_entry(scopes, true, entry) else {
+            return false;
+        };
+        let new_namespace = {
+            let data = new_node.0.data();
+            match &*data {
+                LocalBinding::NamespaceBinding { values, types, .. } => {
+                    Some((values.clone(), types.clone()))
+                }
+                _ => None,
+            }
+        };
+        if let Some((values, types)) = new_namespace {
+            return merge_namespace_into_local_binding_node(
+                scopes,
+                tbls,
+                &existing_node,
+                values,
+                types,
+            );
+        }
+        merge_interface_type_bindings(
+            &existing_name,
+            &existing_node,
+            &new_node,
+            existing_entry,
+            entry,
+        )
     }
 
     fn merge_namespace_type_type_entry<'arena: 'ast, 'ast>(
