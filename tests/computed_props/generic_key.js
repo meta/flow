@@ -21,3 +21,32 @@ function Component<TMap extends Map>() {
     };
   }
 }
+
+import {TAB_KEYS} from './exported_keys';
+
+type TabRecord = {
+  trackTab: {a: number},
+  effectTab: {b: string},
+  aiPlaygroundTab: {c: boolean},
+};
+
+declare class RecordLike<T> {
+  get<K extends keyof T>(key: K): T[K];
+  set<K extends keyof T>(key: K, value: T[K]): this;
+}
+
+declare function readWithTwoKeys<K extends keyof TabRecord>(
+  k1: K,
+  k2: K,
+): TabRecord[K];
+
+function testImportedKeyWithAnyArg(
+  state: RecordLike<TabRecord>,
+  anyVal: any,
+) {
+  for (const key of TAB_KEYS) {
+    const tabState = state.get(key); // error: prop-missing + invalid-computed-prop anchored on `key`
+    state.set(key, tabState); // error: prop-missing + invalid-computed-prop anchored on `key`
+    readWithTwoKeys(anyVal, key); // error: prop-missing + invalid-computed-prop anchored on `key`
+  }
+}

@@ -282,6 +282,34 @@ fn resolve_tvar_or_annot<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
     }
 }
 
+/// Whether `t` is already resolved to `any` or a placeholder without forcing lazy tvars.
+/// Such bounds cannot fail a type-parameter bound or computed-property check and therefore
+/// should not clobber the sole constraining argument location.
+fn is_unconstraining_targ_loc_bound(cx: &Context<'_>, t: &Type) -> bool {
+    let mut t = t.dupe();
+    let mut seen = TvarCycleGuard::new();
+    loop {
+        t = match t.deref() {
+            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => return true,
+            TypeInner::AnnotT(_, inner, _) => inner.dupe(),
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                if !seen.insert(id) {
+                    return false;
+                }
+                match cx.find_constraints(id) {
+                    constraint::Constraints::Resolved(inner) => inner.dupe(),
+                    constraint::Constraints::FullyResolved(s) if let Some(inner) = s.forced() => {
+                        inner
+                    }
+                    constraint::Constraints::FullyResolved(_) => return false,
+                }
+            }
+            _ => return false,
+        };
+    }
+}
+
 /// Adds `t` to `bounds` with `priority`, or raises the priority of `t` if it is there.
 fn add_bound(bounds: &mut Vec<(Type, Priority)>, t: &Type, priority: Priority) {
     match bounds.iter_mut().find(|(b, _)| b.ptr_eq(t)) {
@@ -1263,9 +1291,12 @@ impl<'e> Walker<'e> {
                 flow_typing_debug::dump_t(Some(2), cx, t)
             )
         });
+        let record_targ_loc = priority == Priority::Direct
+            && !self.in_bound
+            && !is_unconstraining_targ_loc_bound(cx, t);
         let bounds = self.vars.get_mut(name).expect("marker should have bounds");
         add_bound(&mut bounds.lower, t, priority);
-        if priority == Priority::Direct && !self.in_bound {
+        if record_targ_loc {
             bounds.lower_targ_loc.record(self.current_loc.as_ref());
         }
     }
@@ -1444,9 +1475,12 @@ impl<'e> Walker<'e> {
             Priority::Reversal if self.in_bound => Priority::BoundReversal,
             priority => priority,
         };
+        let record_targ_loc = priority == Priority::Direct
+            && !self.in_bound
+            && !is_unconstraining_targ_loc_bound(cx, t);
         let bounds = self.vars.get_mut(name).expect("marker should have bounds");
         add_bound(&mut bounds.upper, t, priority);
-        if priority == Priority::Direct && !self.in_bound {
+        if record_targ_loc {
             bounds.upper_targ_loc.record(self.current_loc.as_ref());
         }
     }

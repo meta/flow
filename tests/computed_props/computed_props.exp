@@ -40,6 +40,204 @@ References:
               ^ [2]
 
 
+Error --------------------------------------------------------------------------------------------- generic_key.js:48:32
+
+Cannot call `state.get` because in type argument `K`: an index signature declaring the expected key / value type is
+missing in `TabRecord` [1]. [prop-missing]
+
+   generic_key.js:48:32
+   48|     const tabState = state.get(key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                      ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:48:32
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:48:32
+   48|     const tabState = state.get(key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                      ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+   exported_keys.js:1:26
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                ^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:48:32
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:48:32
+   48|     const tabState = state.get(key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                      ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+   exported_keys.js:1:38
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                            ^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:48:32
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:48:32
+   48|     const tabState = state.get(key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                      ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+   exported_keys.js:1:51
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                                         ^^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:49:15
+
+Cannot call `state.set` because in type argument `K`: an index signature declaring the expected key / value type is
+missing in `TabRecord` [1]. [prop-missing]
+
+   generic_key.js:49:15
+   49|     state.set(key, tabState); // error: prop-missing + invalid-computed-prop anchored on `key`
+                     ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:49:15
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:49:15
+   49|     state.set(key, tabState); // error: prop-missing + invalid-computed-prop anchored on `key`
+                     ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+   exported_keys.js:1:26
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                ^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:49:15
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:49:15
+   49|     state.set(key, tabState); // error: prop-missing + invalid-computed-prop anchored on `key`
+                     ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+   exported_keys.js:1:38
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                            ^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:49:15
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:49:15
+   49|     state.set(key, tabState); // error: prop-missing + invalid-computed-prop anchored on `key`
+                     ^^^
+
+References:
+   generic_key.js:44:21
+   44|   state: RecordLike<TabRecord>,
+                           ^^^^^^^^^ [1]
+   exported_keys.js:1:51
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                                         ^^^^^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:50:29
+
+Cannot call `readWithTwoKeys` because in type argument `K`: an index signature declaring the expected key / value type
+is missing in `TabRecord` [1]. [prop-missing]
+
+   generic_key.js:50:29
+   50|     readWithTwoKeys(anyVal, key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                   ^^^
+
+References:
+   generic_key.js:38:50
+   38| declare function readWithTwoKeys<K extends keyof TabRecord>(
+                                                        ^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:50:29
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:50:29
+   50|     readWithTwoKeys(anyVal, key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                   ^^^
+
+References:
+   generic_key.js:41:4
+   41| ): TabRecord[K];
+          ^^^^^^^^^ [1]
+   exported_keys.js:1:26
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                ^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:50:29
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:50:29
+   50|     readWithTwoKeys(anyVal, key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                   ^^^
+
+References:
+   generic_key.js:41:4
+   41| ): TabRecord[K];
+          ^^^^^^^^^ [1]
+   exported_keys.js:1:38
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                            ^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------- generic_key.js:50:29
+
+Cannot access `TabRecord` [1] with computed property using `string` [2]. [invalid-computed-prop]
+
+   generic_key.js:50:29
+   50|     readWithTwoKeys(anyVal, key); // error: prop-missing + invalid-computed-prop anchored on `key`
+                                   ^^^
+
+References:
+   generic_key.js:41:4
+   41| ): TabRecord[K];
+          ^^^^^^^^^ [1]
+   exported_keys.js:1:51
+    1| export const TAB_KEYS = ['trackTab', 'effectTab', 'aiPlaygroundTab'];
+                                                         ^^^^^^^^^^^^^^^^^ [2]
+
+
 Error ---------------------------------------------------------------------------------------------------- hints.js:12:4
 
 Cannot add computed property because `3` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -1142,4 +1340,4 @@ References:
 
 
 
-Found 69 errors
+Found 81 errors
