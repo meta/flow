@@ -192,9 +192,36 @@ pub struct Reached {
 #[derive(Debug)]
 struct ReachedTypes {
     collector: TypeCollector,
-    reached: RefCell<Vec<Reached>>,
+    reached: RefCell<ReachedList>,
     enclosing: Option<Rc<ReachedTypes>>,
     speculation: Option<Rc<SpeculationFrame>>,
+}
+
+/// The types a concretization reached, in the order reached. Most concretizations reach a single
+/// type, which is kept without a list of its own.
+#[derive(Debug, Default)]
+pub struct ReachedList {
+    first: Option<Reached>,
+    rest: Vec<Reached>,
+}
+
+impl ReachedList {
+    fn push(&mut self, reached: Reached) {
+        if self.first.is_none() {
+            self.first = Some(reached);
+        } else {
+            self.rest.push(reached);
+        }
+    }
+}
+
+impl IntoIterator for ReachedList {
+    type Item = Reached;
+    type IntoIter = std::iter::Chain<std::option::IntoIter<Reached>, std::vec::IntoIter<Reached>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.first.into_iter().chain(self.rest)
+    }
 }
 
 /// The environment for `flow_js` related functions. Callers outside the
@@ -675,7 +702,7 @@ impl FlowJsEnv {
         Self {
             reached_types: Some(Rc::new(ReachedTypes {
                 collector: collector.dupe(),
-                reached: RefCell::new(Vec::new()),
+                reached: RefCell::new(ReachedList::default()),
                 enclosing: self.reached_types.dupe(),
                 speculation: self.speculation.dupe(),
             })),
@@ -715,10 +742,10 @@ impl FlowJsEnv {
     }
 
     /// The types recorded under the env derived by `reaching_types`, in the order reached.
-    pub fn take_reached_types(&self) -> Vec<Reached> {
+    pub fn take_reached_types(&self) -> ReachedList {
         self.reached_types
             .as_ref()
-            .map_or_else(Vec::new, |reached_types| {
+            .map_or_else(ReachedList::default, |reached_types| {
                 std::mem::take(&mut *reached_types.reached.borrow_mut())
             })
     }
@@ -780,6 +807,8 @@ mod tests {
         );
         let [reached] = inner_env
             .take_reached_types()
+            .into_iter()
+            .collect::<Vec<_>>()
             .try_into()
             .expect("the inner concretization should have reached one type");
         // The caller of the inner concretization goes on inside the outer one.
@@ -787,7 +816,7 @@ mod tests {
             .env
             .add_reached_type(&outer, reached.t, reached.trace, reached.use_op);
         assert_eq!(
-            outer_env.take_reached_types().len(),
+            outer_env.take_reached_types().into_iter().count(),
             1,
             "the type handed back should be recorded by the outer concretization"
         );
@@ -814,6 +843,8 @@ mod tests {
         );
         let [reached] = env
             .take_reached_types()
+            .into_iter()
+            .collect::<Vec<_>>()
             .try_into()
             .expect("the concretization should have reached one type");
         assert!(

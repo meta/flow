@@ -10205,6 +10205,7 @@ pub mod type_collector {
 }
 
 pub mod concretize_seen {
+    use std::cell::OnceCell;
     use std::cell::RefCell;
     use std::collections::BTreeSet;
     use std::collections::HashMap;
@@ -10262,7 +10263,9 @@ pub mod concretize_seen {
         }
     }
 
-    #[derive(Debug, Clone)]
+    type KeptIntersections = Rc<RefCell<HashMap<usize, (InterRep, Option<Type>)>>>;
+
+    #[derive(Debug)]
     pub struct ConcretizeSeen {
         seen: RefCell<BTreeSet<i32>>,
         /// The unions and annotations concretized so far: a union or an annotation reached again,
@@ -10274,8 +10277,21 @@ pub mod concretize_seen {
         expanding_type_app_counts: RefCell<FxHashMap<ExpandingTypeApp, usize>>,
         /// The intersections kept whole so far, by identity, each with its members concretized,
         /// or `None` while they are being concretized. Every copy made during one concretization
-        /// shares them.
-        kept_intersections: Rc<RefCell<HashMap<usize, (InterRep, Option<Type>)>>>,
+        /// shares them. Made when first needed: most concretizations keep no intersection and are
+        /// never copied or compared.
+        kept_intersections: OnceCell<KeptIntersections>,
+    }
+
+    impl Clone for ConcretizeSeen {
+        fn clone(&self) -> Self {
+            ConcretizeSeen {
+                seen: self.seen.clone(),
+                shared: self.shared.clone(),
+                expanding_type_apps: self.expanding_type_apps.clone(),
+                expanding_type_app_counts: self.expanding_type_app_counts.clone(),
+                kept_intersections: OnceCell::from(self.kept_intersections().dupe()),
+            }
+        }
     }
 
     pub enum KeptIntersection {
@@ -10288,7 +10304,7 @@ pub mod concretize_seen {
     /// the copy a use rebuilt with another use_op gets, which share `kept_intersections`.
     impl PartialEq for ConcretizeSeen {
         fn eq(&self, other: &Self) -> bool {
-            Rc::ptr_eq(&self.kept_intersections, &other.kept_intersections)
+            Rc::ptr_eq(self.kept_intersections(), other.kept_intersections())
         }
     }
 
@@ -10302,13 +10318,13 @@ pub mod concretize_seen {
 
     impl Ord for ConcretizeSeen {
         fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-            Rc::as_ptr(&self.kept_intersections).cmp(&Rc::as_ptr(&other.kept_intersections))
+            Rc::as_ptr(self.kept_intersections()).cmp(&Rc::as_ptr(other.kept_intersections()))
         }
     }
 
     impl std::hash::Hash for ConcretizeSeen {
         fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-            std::ptr::hash(Rc::as_ptr(&self.kept_intersections), state)
+            std::ptr::hash(Rc::as_ptr(self.kept_intersections()), state)
         }
     }
 
@@ -10319,8 +10335,12 @@ pub mod concretize_seen {
                 shared: RefCell::new(BTreeSet::new()),
                 expanding_type_apps: RefCell::new(Vec::new()),
                 expanding_type_app_counts: RefCell::new(FxHashMap::default()),
-                kept_intersections: Rc::new(RefCell::new(HashMap::new())),
+                kept_intersections: OnceCell::new(),
             }
+        }
+
+        fn kept_intersections(&self) -> &KeptIntersections {
+            self.kept_intersections.get_or_init(Default::default)
         }
 
         pub fn contains(&self, tvar: &i32) -> bool {
@@ -10383,13 +10403,13 @@ pub mod concretize_seen {
                 shared: RefCell::new(BTreeSet::new()),
                 expanding_type_apps: self.expanding_type_apps.clone(),
                 expanding_type_app_counts: self.expanding_type_app_counts.clone(),
-                kept_intersections: self.kept_intersections.dupe(),
+                kept_intersections: OnceCell::from(self.kept_intersections().dupe()),
             }
         }
 
         /// Marks the intersection as being concretized, unless it was reached before.
         pub fn start_kept_intersection(&self, rep: &InterRep) -> KeptIntersection {
-            let mut kept_intersections = self.kept_intersections.borrow_mut();
+            let mut kept_intersections = self.kept_intersections().borrow_mut();
             match kept_intersections.get(&rep.ptr_id()) {
                 Some((_, Some(t))) => KeptIntersection::Done(t.dupe()),
                 Some((_, None)) => KeptIntersection::InProgress,
@@ -10402,7 +10422,7 @@ pub mod concretize_seen {
 
         /// Records the intersection concretized, or forgets it when its concretization failed.
         pub fn finish_kept_intersection(&self, rep: &InterRep, t: Option<Type>) {
-            let mut kept_intersections = self.kept_intersections.borrow_mut();
+            let mut kept_intersections = self.kept_intersections().borrow_mut();
             match t {
                 Some(t) => {
                     kept_intersections.insert(rep.ptr_id(), (rep.dupe(), Some(t)));

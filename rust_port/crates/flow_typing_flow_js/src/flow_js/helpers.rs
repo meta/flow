@@ -29,6 +29,7 @@ use flow_typing_flow_common::flow_cache;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::Reached;
+use flow_typing_flow_js_env::ReachedList;
 use flow_typing_type::type_::AssertionFunctionConsistencyData;
 use flow_typing_type::type_::AssignVarInit;
 use flow_typing_type::type_::BoundedId;
@@ -4113,7 +4114,7 @@ fn reach_concrete_types<'cx>(
     trace: DepthTrace,
     reason: &Reason,
     t: &Type,
-) -> (Vec<Reached>, Result<(), FlowJsException>) {
+) -> (ReachedList, Result<(), FlowJsException>) {
     let collector = type_collector::TypeCollector::create();
     let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
         reason: reason.dupe(),
