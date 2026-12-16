@@ -1,84 +1,92 @@
-Error ----------------------------------------------------------------------------------------------------- app.ts:21:47
+Error ----------------------------------------------------------------------------------------------------- app.ts:22:47
 
 TS2345: Argument of type 'string' is not assignable to parameter of type 'number'. [ts-error]
 
-   21| const badFlowArg: FlowRecord = makeFlowRecord('wrong', 'items'); // error: TS2345
+   22| const badFlowArg: FlowRecord = makeFlowRecord('wrong', 'items'); // error: TS2345
                                                      ^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------------ app.ts:24:7
+Error ------------------------------------------------------------------------------------------------------ app.ts:25:7
 
 TS2322: Type 'string' is not assignable to type 'number'. [ts-error]
 
-   24| const badAssign: number = msg; // error: TS2322
+   25| const badAssign: number = msg; // error: TS2322
              ^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- app.ts:25:32
+Error ----------------------------------------------------------------------------------------------------- app.ts:26:32
 
 TS2339: Property 'missing' does not exist on type '__sig_d_2880'. [ts-error]
 
-   25| const badProp: number = okUser.missing; // error: TS2339
+   26| const badProp: number = okUser.missing; // error: TS2339
                                       ^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- app.ts:26:25
+Error ----------------------------------------------------------------------------------------------------- app.ts:27:25
 
 TS2554: Expected 1 arguments, but got 0. [ts-error]
 
-   26| const badCall: string = greet(); // error: TS2554
+   27| const badCall: string = greet(); // error: TS2554
                                ^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------------ app.ts:27:7
+Error ------------------------------------------------------------------------------------------------------ app.ts:28:7
 
 TS2322: Type 'Box<number>' is not assignable to type 'Box<string>'.
 Type 'number' is not assignable to type 'string'. [ts-error]
 
-   27| const badBox: Models.Box<string> = boxed; // error: TS2322
+   28| const badBox: Models.Box<string> = boxed; // error: TS2322
              ^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------------ app.ts:32:1
+Error ------------------------------------------------------------------------------------------------------ app.ts:33:1
 
 TS2578: Unused '@ts-expect-error' directive. [ts-error]
 
-   32| // @ts-expect-error with no error produces TS2578:
+   33| // @ts-expect-error with no error produces TS2578:
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- app.ts:39:44
+Error ----------------------------------------------------------------------------------------------------- app.ts:40:44
 
 TS2322: Type 'number' is not assignable to type '__sig_d_0'. [ts-error]
 
-   39| const augBad: User = { id: 3, name: 'Eve', badge: 42 }; // error: TS2322
+   40| const augBad: User = { id: 3, name: 'Eve', badge: 42 }; // error: TS2322
                                                   ^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- app.ts:43:73
+Error ----------------------------------------------------------------------------------------------------- app.ts:44:73
 
 TS2322: Type 'number' is not assignable to type '__sig_d_0'. [ts-error]
 
-   43| const labeledBad: Models.LabeledBox<number> = { value: 1, label: 'bad', tag: 99 }; // error: TS2322
+   44| const labeledBad: Models.LabeledBox<number> = { value: 1, label: 'bad', tag: 99 }; // error: TS2322
                                                                                ^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- app.ts:49:17
+Error ----------------------------------------------------------------------------------------------------- app.ts:50:17
 
 Cannot build a typed interface for this module. You should annotate the exports of this module with types. Cannot
 determine the type of this new expression. Please provide an annotation, e.g., by adding a type cast around this
 expression. [signature-verification-failure]
 
-   49| const badItem = new TaggedItem(); // error: TS2554
+   50| const badItem = new TaggedItem(); // error: TS2554
                        ^^^^^^^^^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- app.ts:49:17
+Error ----------------------------------------------------------------------------------------------------- app.ts:50:17
 
 TS2554: Expected 2-3 arguments, but got 0. [ts-error]
 
-   49| const badItem = new TaggedItem(); // error: TS2554
+   50| const badItem = new TaggedItem(); // error: TS2554
                        ^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- app.ts:60:53
+
+TS2322: Type 'number' is not assignable to type '__sig_d_0'. [ts-error]
+
+   60| const reexportedBad: ReexportedWidget = { id: 'w2', meta: 123 }; // error: TS2322
+                                                           ^^^^
 
 
 Error -------------------------------------------------------------------------------------------- flow_consumer.js:7:21
@@ -99,4 +107,4 @@ References:
 
 
 
-Found 11 errors
+Found 12 errors

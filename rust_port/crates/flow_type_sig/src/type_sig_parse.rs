@@ -319,7 +319,6 @@ pub(super) enum Export<'arena, 'ast> {
     },
     ExportDefaultBinding {
         default_loc: LocNode<'arena>,
-        #[expect(dead_code)]
         name: FlowSmolStr,
         binding: LocalDefNode<'arena, 'ast>,
     },
@@ -1325,6 +1324,9 @@ pub(crate) mod scope {
             /// The exports of every library block of the module.
             /// A name that the block doesn't declare resolves to one of them.
             module_exports: Option<Rc<RefCell<Exports<'arena, 'ast>>>>,
+            /// For a `declare module` augmentation targeting a source file, that file's key,
+            /// used to resolve re-exported declarations via `Scopes::reexport_targets`.
+            target_file: Option<FileKey>,
         },
         DeclareNamespace {
             name: FlowSmolStr,
@@ -1359,6 +1361,8 @@ pub(crate) mod scope {
     pub(crate) struct Scopes<'arena, 'ast> {
         scopes: Vec<Scope<'arena, 'ast>>,
         use_defs: Option<BTreeMap<Loc, Vec<Loc>>>,
+        reexport_targets:
+            BTreeMap<(FileKey, Userland), (FileKey, Rc<RefCell<Exports<'arena, 'ast>>>)>,
     }
 
     impl<'arena, 'ast> Scopes<'arena, 'ast> {
@@ -1366,7 +1370,18 @@ pub(crate) mod scope {
             Scopes {
                 scopes: Vec::new(),
                 use_defs: None,
+                reexport_targets: BTreeMap::new(),
             }
+        }
+
+        pub(crate) fn set_reexport_targets(
+            &mut self,
+            reexport_targets: BTreeMap<
+                (FileKey, Userland),
+                (FileKey, Rc<RefCell<Exports<'arena, 'ast>>>),
+            >,
+        ) {
+            self.reexport_targets = reexport_targets;
         }
 
         pub(crate) fn set_use_defs(&mut self, use_defs: BTreeMap<Loc, Vec<Loc>>) {
@@ -1797,6 +1812,7 @@ pub(crate) mod scope {
             exports,
             parent,
             module_exports,
+            target_file: None,
         })
     }
 
@@ -1807,6 +1823,7 @@ pub(crate) mod scope {
         tbls: &Tables<'arena, 'ast>,
         parent: ScopeId,
         module_exports: Rc<RefCell<Exports<'arena, 'ast>>>,
+        target_file: Option<FileKey>,
     ) -> ScopeId {
         scopes.push(Scope::DeclareModule {
             values: BTreeMap::new(),
@@ -1814,6 +1831,7 @@ pub(crate) mod scope {
             exports: Exports::create(true, None, tbls.strictness_kind),
             parent,
             module_exports: Some(module_exports),
+            target_file,
         })
     }
 
@@ -1832,9 +1850,27 @@ pub(crate) mod scope {
             .map(|(loc, exports)| (loc.dupe(), exports.dupe()))
     }
 
-    /// The declaration that `exports` exports under `name`. TypeScript puts these exports of a
-    /// module in scope in all of its `declare module` blocks, but not export specifiers.
-    fn declared_export<'arena, 'ast>(
+    fn local_binding_of_ref<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        ref_: &Ref<'arena, 'ast>,
+        type_only: bool,
+    ) -> Option<LocalDefNode<'arena, 'ast>> {
+        let binding = if type_only {
+            lookup_local_type(scopes, ref_.scope, &ref_.name).or_else(|| {
+                lookup_local_value(scopes, ref_.scope, &ref_.name).filter(binds_type_in_ts)
+            })
+        } else {
+            lookup_local_value(scopes, ref_.scope, &ref_.name)
+        };
+        match binding {
+            Some(BindingNode::LocalBinding(node)) => Some(node),
+            _ => None,
+        }
+    }
+
+    /// The local declaration that `exports` directly exports under `name`.
+    fn declared_export_direct<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
         exports: &Exports<'arena, 'ast>,
         type_only: bool,
         name: &FlowSmolStr,
@@ -1842,6 +1878,8 @@ pub(crate) mod scope {
         let value = || match &exports.kind {
             ModuleKind::ESModule { names, .. } => match names.get(name) {
                 Some(Export::ExportBinding(node)) => Some(node.dupe()),
+                Some(Export::ExportDefaultBinding { binding, .. }) => Some(binding.dupe()),
+                Some(Export::ExportRef(ref_)) => local_binding_of_ref(scopes, ref_, false),
                 _ => None,
             },
             ModuleKind::CJSDeclareModule { props, .. } => props.get(name).map(|node| node.dupe()),
@@ -1851,30 +1889,72 @@ pub(crate) mod scope {
         };
         let type_ = || match exports.types.get(name) {
             Some(ExportType::ExportTypeBinding(node)) => Some(node.dupe()),
+            Some(ExportType::ExportTypeRef(ref_)) => local_binding_of_ref(scopes, ref_, true),
+            _ => None,
+        };
+        let pending = || match exports.ts_pending.get(name) {
+            Some(TsPendingExport::TsExportRef {
+                ref_,
+                import_provenance: None,
+                ..
+            }) => local_binding_of_ref(scopes, ref_, type_only),
             _ => None,
         };
         if type_only {
-            type_().or_else(value)
+            type_().or_else(pending).or_else(|| {
+                value().filter(|node| binds_type_in_ts(&BindingNode::LocalBinding(node.dupe())))
+            })
         } else {
-            value()
+            value().or_else(pending)
         }
+    }
+
+    /// The declaration that `exports` exports under `name`, following re-exports when
+    /// `target_file` is present on a `declare module` augmentation scope.
+    fn declared_export<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        target_file: Option<&FileKey>,
+        type_only: bool,
+        name: &FlowSmolStr,
+    ) -> Option<LocalDefNode<'arena, 'ast>> {
+        if let Some(node) = declared_export_direct(scopes, &exports.borrow(), type_only, name) {
+            return Some(node);
+        }
+        let target_file = target_file?;
+        let mut visited = BTreeSet::new();
+        let (_, origin_exports, origin_name) = resolve_reexport_target(
+            scopes,
+            target_file,
+            exports,
+            name,
+            type_only,
+            0,
+            &mut visited,
+        )?;
+        declared_export_direct(scopes, &origin_exports.borrow(), type_only, &origin_name)
     }
 
     /// A name in a `declare module` block resolves to the
     /// module's export, which merges the declarations of all of its blocks, unless the block
     /// declares the name without exporting it.
     fn lookup_declare_module_export<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
         exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
         module_exports: Option<&Rc<RefCell<Exports<'arena, 'ast>>>>,
+        target_file: Option<&FileKey>,
         local: Option<&BindingNode<'arena, 'ast>>,
         type_only: bool,
         name: &FlowSmolStr,
     ) -> Option<BindingNode<'arena, 'ast>> {
         module_exports
             .filter(|_| {
-                local.is_none() || declared_export(&exports.borrow(), type_only, name).is_some()
+                local.is_none()
+                    || declared_export_direct(scopes, &exports.borrow(), type_only, name).is_some()
             })
-            .and_then(|module_exports| declared_export(&module_exports.borrow(), type_only, name))
+            .and_then(|module_exports| {
+                declared_export(scopes, module_exports, target_file, type_only, name)
+            })
             .map(BindingNode::LocalBinding)
             .or_else(|| local.map(|binding| binding.dupe()))
     }
@@ -1890,7 +1970,7 @@ pub(crate) mod scope {
         name: &FlowSmolStr,
         node: &LocalDefNode<'arena, 'ast>,
     ) -> Option<(LocNode<'arena>, Parsed<'arena, 'ast>)> {
-        scopes
+        let fast = scopes
             .scopes
             .iter()
             .enumerate()
@@ -1929,6 +2009,47 @@ pub(crate) mod scope {
                     Some((loc.dupe(), val_ref(type_only, ScopeId(i), loc, name.dupe())))
                 }
                 _ => None,
+            });
+        if fast.is_some() {
+            return fast;
+        }
+        // Fallback when a prior routed augmentation inserted or replaced a binding declared in a
+        // barrel augmentation's scope (potentially under an aliased name) into an origin module.
+        scopes
+            .scopes
+            .iter()
+            .enumerate()
+            .find_map(|(i, scope)| match scope {
+                Scope::DeclareModule { values, types, .. }
+                | Scope::Module { values, types, .. } => {
+                    let find_in = |bindings: &BTreeMap<FlowSmolStr, BindingNode<'arena, 'ast>>| {
+                        bindings
+                            .iter()
+                            .find_map(|(decl_name, binding)| match binding {
+                                BindingNode::LocalBinding(local) if local.0.ptr_eq(&node.0) => {
+                                    Some(decl_name.dupe())
+                                }
+                                _ => None,
+                            })
+                    };
+                    let (preferred, other) = if type_only {
+                        (types, values)
+                    } else {
+                        (values, types)
+                    };
+                    let (found_name, found_type_only) = if let Some(n) = find_in(preferred) {
+                        (n, type_only)
+                    } else {
+                        let n = find_in(other)?;
+                        (n, !type_only)
+                    };
+                    let loc = loc_of_binding(&BindingNode::LocalBinding(node.dupe()));
+                    Some((
+                        loc.dupe(),
+                        val_ref(found_type_only, ScopeId(i), loc, found_name),
+                    ))
+                }
+                _ => None,
             })
     }
 
@@ -1941,8 +2062,13 @@ pub(crate) mod scope {
         LocNode<'arena>,
         Option<(LocNode<'arena>, Parsed<'arena, 'ast>)>,
     ) {
-        let node = match export {
-            Export::ExportBinding(node) => node.dupe(),
+        let (lookup_name, node) = match export {
+            Export::ExportBinding(node) => (name, node.dupe()),
+            Export::ExportDefaultBinding {
+                name: binding_name,
+                binding,
+                ..
+            } => (binding_name, binding.dupe()),
             Export::ExportRef(ref_) => {
                 return (
                     ref_.ref_loc.dupe(),
@@ -1955,8 +2081,7 @@ pub(crate) mod scope {
                     )),
                 );
             }
-            Export::ExportDefault { default_loc, .. }
-            | Export::ExportDefaultBinding { default_loc, .. } => {
+            Export::ExportDefault { default_loc, .. } => {
                 return (default_loc.dupe(), None);
             }
             Export::ExportFrom(node) => {
@@ -1968,7 +2093,7 @@ pub(crate) mod scope {
         };
         (
             loc_of_binding(&BindingNode::LocalBinding(node.dupe())),
-            module_export_entry(scopes, module_exports, false, name, &node),
+            module_export_entry(scopes, module_exports, false, lookup_name, &node),
         )
     }
 
@@ -2024,10 +2149,11 @@ pub(crate) mod scope {
     fn merge_module_values<'arena: 'ast, 'ast, V>(
         scopes: &Scopes<'arena, 'ast>,
         tbls: &mut Tables<'arena, 'ast>,
-        module_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        target_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        incoming_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
         existing_values: &mut BTreeMap<FlowSmolStr, V>,
         existing_types: &mut BTreeMap<FlowSmolStr, ExportType<'arena, 'ast>>,
-        values: BTreeMap<FlowSmolStr, V>,
+        values: Vec<(FlowSmolStr, FlowSmolStr, V)>,
         value_entry: fn(
             &Scopes<'arena, 'ast>,
             &Rc<RefCell<Exports<'arena, 'ast>>>,
@@ -2047,47 +2173,37 @@ pub(crate) mod scope {
                 }
             )
         };
-        for (n, v) in values {
-            if let Some(existing) = existing_values.get(&n) {
+        for (target_name, incoming_name, v) in values {
+            if let Some(existing) = existing_values.get(&target_name) {
                 let (existing_loc, existing_entry) =
-                    value_entry(scopes, module_exports, &n, existing);
-                let (loc, entry) = value_entry(scopes, module_exports, &n, &v);
+                    value_entry(scopes, target_exports, &target_name, existing);
+                let (loc, entry) = value_entry(scopes, incoming_exports, &incoming_name, &v);
                 let merged = match (existing_entry, entry) {
                     (Some(existing_entry), Some(entry)) => {
                         match (is_type_entry(&existing_entry), is_type_entry(&entry)) {
-                            (false, false) => merge_namespace_value_value_entry(
+                            (false, false) => merge_module_value_value_entry(
                                 scopes,
                                 tbls,
-                                &n,
                                 &existing_entry,
                                 &entry,
                             ),
-                            (true, true) => merge_namespace_type_type_entry(
-                                scopes,
-                                tbls,
-                                &n,
-                                &existing_entry,
-                                &entry,
-                            ),
-                            (false, true) => merge_namespace_type_value_entry(
-                                scopes,
-                                tbls,
-                                &n,
-                                &existing_entry,
-                                &entry,
-                            ),
+                            (true, true) => {
+                                merge_module_type_type_entry(scopes, tbls, &existing_entry, &entry)
+                            }
+                            (false, true) => {
+                                merge_module_type_value_entry(scopes, tbls, &existing_entry, &entry)
+                            }
                             // The incoming namespace takes in the existing one and replaces it.
                             (true, false) => {
-                                let merged = merge_namespace_value_type_entry(
+                                let merged = merge_module_value_type_entry(
                                     scopes,
                                     tbls,
-                                    &n,
                                     &existing_entry,
                                     &entry,
                                 )
                                 .is_some();
                                 if merged {
-                                    existing_values.insert(n.dupe(), v);
+                                    existing_values.insert(target_name.dupe(), v);
                                 }
                                 merged
                             }
@@ -2098,27 +2214,28 @@ pub(crate) mod scope {
                 if !merged {
                     tbls.additional_errors
                         .push(BindingValidation::NameOverride {
-                            name: n,
+                            name: target_name,
                             override_binding_loc: existing_loc,
                             existing_binding_loc: loc,
                         });
                 }
-            } else if let Some(existing) = existing_types.get(&n) {
-                let (_, existing_entry) = export_type_entry(scopes, module_exports, &n, existing);
-                let (_, entry) = value_entry(scopes, module_exports, &n, &v);
+            } else if let Some(existing) = existing_types.get(&target_name) {
+                let (_, existing_entry) =
+                    export_type_entry(scopes, target_exports, &target_name, existing);
+                let (_, entry) = value_entry(scopes, incoming_exports, &incoming_name, &v);
                 let merged = match (existing_entry, entry) {
                     (Some(existing_entry), Some(entry)) => {
-                        merge_namespace_value_type_entry(scopes, tbls, &n, &existing_entry, &entry)
+                        merge_module_value_type_entry(scopes, tbls, &existing_entry, &entry)
                             .is_some()
                     }
                     _ => false,
                 };
                 if merged {
-                    existing_types.remove(&n);
+                    existing_types.remove(&target_name);
                 }
-                existing_values.insert(n, v);
+                existing_values.insert(target_name, v);
             } else {
-                existing_values.insert(n, v);
+                existing_values.insert(target_name, v);
             }
         }
     }
@@ -2126,7 +2243,8 @@ pub(crate) mod scope {
     fn merge_module_types<'arena: 'ast, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
         tbls: &mut Tables<'arena, 'ast>,
-        module_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        target_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        incoming_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
         existing_value_entry: impl Fn(
             &FlowSmolStr,
         ) -> Option<(
@@ -2134,13 +2252,13 @@ pub(crate) mod scope {
             Option<(LocNode<'arena>, Parsed<'arena, 'ast>)>,
         )>,
         existing_types: &mut BTreeMap<FlowSmolStr, ExportType<'arena, 'ast>>,
-        types: BTreeMap<FlowSmolStr, ExportType<'arena, 'ast>>,
+        types: Vec<(FlowSmolStr, FlowSmolStr, ExportType<'arena, 'ast>)>,
     ) {
-        for (n, t) in types {
-            if let Some(existing) = existing_types.get(&n) {
+        for (target_name, incoming_name, t) in types {
+            if let Some(existing) = existing_types.get(&target_name) {
                 let (existing_loc, existing_entry) =
-                    export_type_entry(scopes, module_exports, &n, existing);
-                let (loc, entry) = export_type_entry(scopes, module_exports, &n, &t);
+                    export_type_entry(scopes, target_exports, &target_name, existing);
+                let (loc, entry) = export_type_entry(scopes, incoming_exports, &incoming_name, &t);
                 let merged = match (existing_entry, entry) {
                     (Some(existing_entry), Some(entry)) => {
                         merge_module_type_type_entry(scopes, tbls, &existing_entry, &entry)
@@ -2150,79 +2268,269 @@ pub(crate) mod scope {
                 if !merged {
                     tbls.additional_errors
                         .push(BindingValidation::NameOverride {
-                            name: n,
+                            name: target_name,
                             override_binding_loc: existing_loc,
                             existing_binding_loc: loc,
                         });
                 }
-            } else if let Some((_, existing_entry)) = existing_value_entry(&n) {
-                let (_, entry) = export_type_entry(scopes, module_exports, &n, &t);
+            } else if let Some((_, existing_entry)) = existing_value_entry(&target_name) {
+                let (_, entry) = export_type_entry(scopes, incoming_exports, &incoming_name, &t);
                 let merged = match (existing_entry, entry) {
                     (Some(existing_entry), Some(entry)) => {
-                        merge_namespace_type_value_entry(scopes, tbls, &n, &existing_entry, &entry)
+                        merge_module_type_value_entry(scopes, tbls, &existing_entry, &entry)
                     }
                     _ => false,
                 };
                 if !merged {
-                    existing_types.insert(n, t);
+                    existing_types.insert(target_name, t);
                 }
             } else {
-                existing_types.insert(n, t);
+                existing_types.insert(target_name, t);
             }
         }
     }
 
-    /// Library `declare module` blocks with the same name declare
-    /// one module, like TypeScript's ambient module declarations. Each block keeps its own scope,
-    /// and its exports join the module's under declaration merging.
-    pub(super) fn merge_declare_module<'arena: 'ast, 'ast>(
-        scopes: &Scopes<'arena, 'ast>,
-        tbls: &mut Tables<'arena, 'ast>,
-        block: ScopeId,
-        loc: LocNode<'arena>,
-        name: FlowSmolStr,
-    ) {
-        let Scope::DeclareModule { parent, .. } = scopes.get(block) else {
-            return;
-        };
-        let Scope::Global { modules, .. } = scopes.get(*parent) else {
-            return;
-        };
-        let (module_loc, _) = &modules[&name];
-        merge_module_block(scopes, tbls, block, loc, module_loc.dupe(), name);
+    fn remote_binding_target<'arena>(
+        rnode: &RemoteRefNode<'arena>,
+    ) -> Option<(Userland, FlowSmolStr)> {
+        match &*rnode.0.data() {
+            RemoteBinding::ImportBinding { mref, remote, .. }
+            | RemoteBinding::ImportTypeBinding { mref, remote, .. }
+            | RemoteBinding::ImportTypeofBinding { mref, remote, .. } => {
+                Some((mref.0.data().specifier.dupe(), remote.dupe()))
+            }
+            RemoteBinding::ImportNsBinding { .. }
+            | RemoteBinding::ImportTypeNsBinding { .. }
+            | RemoteBinding::ImportTypeofNsBinding { .. } => None,
+        }
     }
 
-    /// Joins the exports of `block`, a `declare module` block, to the exports of the module it
-    /// declares, which `module_loc` locates, under declaration merging.
-    pub(crate) fn merge_module_block<'arena: 'ast, 'ast>(
+    /// Follows named re-exports (`export { X } from "./m"`, `import { E as X } from "./m";
+    /// export { X }`, `import { X } from "./m"; export type { X }`) and star re-exports
+    /// (`export * from "./m"`, and `export type * from "./m"` when `for_type`) through
+    /// `scopes.reexport_targets` to find the originating module in `parse_libs` that locally
+    /// declares `name` in the requested namespace (`for_type`). Returns `None` when `name` is
+    /// declared locally in `current_file` at `depth == 0` or is not declared in any reachable
+    /// re-exported module.
+    fn resolve_reexport_target<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        current_file: &FileKey,
+        current_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        name: &FlowSmolStr,
+        for_type: bool,
+        depth: usize,
+        visited: &mut BTreeSet<(FileKey, FlowSmolStr, bool)>,
+    ) -> Option<(FileKey, Rc<RefCell<Exports<'arena, 'ast>>>, FlowSmolStr)> {
+        if depth >= 32 || !visited.insert((current_file.dupe(), name.dupe(), for_type)) {
+            return None;
+        }
+        enum LookupResult {
+            Local,
+            Follow(Userland, FlowSmolStr),
+            NotFound,
+        }
+        let mut star_mrefs: Vec<Userland> = Vec::new();
+        let direct = {
+            let ex = current_exports.borrow();
+            let lookup_ref = |ref_: &Ref<'arena, 'ast>, type_only: bool| {
+                let binding = if type_only {
+                    lookup_local_type(scopes, ref_.scope, &ref_.name).or_else(|| {
+                        lookup_local_value(scopes, ref_.scope, &ref_.name).filter(binds_type_in_ts)
+                    })
+                } else {
+                    lookup_local_value(scopes, ref_.scope, &ref_.name)
+                        .or_else(|| lookup_local_type(scopes, ref_.scope, &ref_.name))
+                };
+                match binding {
+                    Some(BindingNode::LocalBinding(_)) => LookupResult::Local,
+                    Some(BindingNode::RemoteBinding(rnode)) => {
+                        match remote_binding_target(&rnode) {
+                            Some((mref, remote)) => LookupResult::Follow(mref, remote),
+                            None => LookupResult::NotFound,
+                        }
+                    }
+                    None => LookupResult::NotFound,
+                }
+            };
+            let check_types = || match ex.types.get(name) {
+                Some(ExportType::ExportTypeBinding(_)) => LookupResult::Local,
+                Some(ExportType::ExportTypeRef(ref_)) => lookup_ref(ref_, true),
+                Some(ExportType::ExportTypeFrom(rnode)) => match remote_binding_target(rnode) {
+                    Some((mref, remote)) => LookupResult::Follow(mref, remote),
+                    None => LookupResult::NotFound,
+                },
+                None => LookupResult::NotFound,
+            };
+            let check_values = |require_type_binding: bool| match &ex.kind {
+                ModuleKind::ESModule { names, .. } => match names.get(name) {
+                    Some(Export::ExportBinding(node))
+                    | Some(Export::ExportDefaultBinding { binding: node, .. }) => {
+                        if !require_type_binding
+                            || binds_type_in_ts(&BindingNode::LocalBinding(node.dupe()))
+                        {
+                            LookupResult::Local
+                        } else {
+                            LookupResult::NotFound
+                        }
+                    }
+                    Some(Export::ExportDefault { .. }) => LookupResult::NotFound,
+                    Some(Export::ExportRef(ref_)) => {
+                        if require_type_binding {
+                            match lookup_local_value(scopes, ref_.scope, &ref_.name) {
+                                Some(BindingNode::RemoteBinding(rnode)) => {
+                                    match remote_binding_target(&rnode) {
+                                        Some((mref, remote)) => LookupResult::Follow(mref, remote),
+                                        None => LookupResult::NotFound,
+                                    }
+                                }
+                                Some(binding @ BindingNode::LocalBinding(_))
+                                    if binds_type_in_ts(&binding) =>
+                                {
+                                    LookupResult::Local
+                                }
+                                _ => LookupResult::NotFound,
+                            }
+                        } else {
+                            lookup_ref(ref_, false)
+                        }
+                    }
+                    Some(Export::ExportFrom(rnode)) => match remote_binding_target(rnode) {
+                        Some((mref, remote)) => LookupResult::Follow(mref, remote),
+                        None => LookupResult::NotFound,
+                    },
+                    None => LookupResult::NotFound,
+                },
+                ModuleKind::CJSDeclareModule { props, .. } => match props.get(name) {
+                    Some(node)
+                        if !require_type_binding
+                            || binds_type_in_ts(&BindingNode::LocalBinding(node.dupe())) =>
+                    {
+                        LookupResult::Local
+                    }
+                    _ => LookupResult::NotFound,
+                },
+                ModuleKind::UnknownModule
+                | ModuleKind::CJSModule(_)
+                | ModuleKind::CJSModuleProps { .. } => LookupResult::NotFound,
+            };
+            let check_pending = || match ex.ts_pending.get(name) {
+                Some(TsPendingExport::TsExportFrom {
+                    mref, remote_name, ..
+                }) => LookupResult::Follow(mref.0.data().specifier.dupe(), remote_name.dupe()),
+                Some(TsPendingExport::TsExportRef {
+                    import_provenance: Some((mref, remote)),
+                    ..
+                }) => LookupResult::Follow(mref.0.data().specifier.dupe(), remote.dupe()),
+                Some(TsPendingExport::TsExportRef { ref_, .. }) => lookup_ref(ref_, for_type),
+                None => LookupResult::NotFound,
+            };
+
+            let res = if for_type {
+                match check_types() {
+                    LookupResult::NotFound => match check_pending() {
+                        LookupResult::NotFound => check_values(true),
+                        other => other,
+                    },
+                    other => other,
+                }
+            } else {
+                match check_values(false) {
+                    LookupResult::NotFound => match check_pending() {
+                        LookupResult::NotFound => check_types(),
+                        other => other,
+                    },
+                    other => other,
+                }
+            };
+            if matches!(res, LookupResult::NotFound) {
+                if let ModuleKind::ESModule { stars, .. } = &ex.kind {
+                    for (_, mref) in stars {
+                        star_mrefs.push(mref.0.data().specifier.dupe());
+                    }
+                }
+                if for_type {
+                    for (_, mref) in &ex.type_stars {
+                        star_mrefs.push(mref.0.data().specifier.dupe());
+                    }
+                }
+            }
+            res
+        };
+        match direct {
+            LookupResult::Local => {
+                if depth > 0 {
+                    Some((current_file.dupe(), current_exports.dupe(), name.dupe()))
+                } else {
+                    None
+                }
+            }
+            LookupResult::Follow(mref, remote) => {
+                let (next_file, next_exports) =
+                    scopes.reexport_targets.get(&(current_file.dupe(), mref))?;
+                resolve_reexport_target(
+                    scopes,
+                    next_file,
+                    next_exports,
+                    &remote,
+                    for_type,
+                    depth + 1,
+                    visited,
+                )
+            }
+            LookupResult::NotFound => {
+                for mref in star_mrefs {
+                    if let Some((next_file, next_exports)) =
+                        scopes.reexport_targets.get(&(current_file.dupe(), mref))
+                        && let Some(found) = resolve_reexport_target(
+                            scopes,
+                            next_file,
+                            next_exports,
+                            name,
+                            for_type,
+                            depth + 1,
+                            visited,
+                        )
+                    {
+                        return Some(found);
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    struct IncomingExports<'arena, 'ast> {
+        props: Vec<(FlowSmolStr, FlowSmolStr, LocalDefNode<'arena, 'ast>)>,
+        es_names: Vec<(FlowSmolStr, FlowSmolStr, Export<'arena, 'ast>)>,
+        stars: Vec<(LocNode<'arena>, ModuleRefNode<'arena>)>,
+        types: Vec<(FlowSmolStr, FlowSmolStr, ExportType<'arena, 'ast>)>,
+        type_stars: Vec<(LocNode<'arena>, ModuleRefNode<'arena>)>,
+        ts_pending: BTreeMap<FlowSmolStr, TsPendingExport<'arena, 'ast>>,
+        kind_strictness: Option<TypeStrictnessKind>,
+        strictness_kind: TypeStrictnessKind,
+    }
+
+    fn merge_exports_into<'arena: 'ast, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
         tbls: &mut Tables<'arena, 'ast>,
-        block: ScopeId,
-        loc: LocNode<'arena>,
-        module_loc: LocNode<'arena>,
-        name: FlowSmolStr,
+        target_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        incoming_exports: &Rc<RefCell<Exports<'arena, 'ast>>>,
+        loc: &LocNode<'arena>,
+        module_loc: &LocNode<'arena>,
+        name: &FlowSmolStr,
+        incoming: IncomingExports<'arena, 'ast>,
     ) {
-        let Scope::DeclareModule {
-            exports,
-            module_exports: Some(module_exports),
-            ..
-        } = scopes.get(block)
-        else {
-            return;
-        };
-        if Rc::ptr_eq(module_exports, exports) {
-            return;
-        }
-        let Exports {
-            kind,
-            types,
-            type_stars,
-            ts_pending,
-            strict: _,
-            platform_availability_set: _,
+        let IncomingExports {
+            props: incoming_props,
+            es_names: incoming_es_names,
+            stars: incoming_stars,
+            types: incoming_types,
+            type_stars: incoming_type_stars,
+            ts_pending: incoming_ts_pending,
+            kind_strictness: incoming_kind_strictness,
             strictness_kind,
-        } = exports.borrow().clone();
-        let mut module = module_exports.borrow_mut();
+        } = incoming;
+        let mut module = target_exports.borrow_mut();
         let Exports {
             kind: module_kind,
             types: module_types,
@@ -2231,130 +2539,124 @@ pub(crate) mod scope {
             strictness_kind: module_strictness_kind,
             ..
         } = &mut *module;
-        let props_as_names = |props: BTreeMap<FlowSmolStr, LocalDefNode<'arena, 'ast>>| {
-            props
-                .into_iter()
-                .map(|(n, node)| (n, Export::ExportBinding(node)))
-                .collect::<BTreeMap<_, _>>()
-        };
-        match (&mut *module_kind, kind) {
-            (_, ModuleKind::UnknownModule) => {}
-            (
+        let props_as_names =
+            |props: Vec<(FlowSmolStr, FlowSmolStr, LocalDefNode<'arena, 'ast>)>| {
+                props
+                    .into_iter()
+                    .map(|(tn, inc_n, node)| (tn, inc_n, Export::ExportBinding(node)))
+                    .collect::<Vec<_>>()
+            };
+        if !incoming_props.is_empty() {
+            let block_strictness_kind = incoming_kind_strictness.unwrap_or(strictness_kind);
+            match &mut *module_kind {
                 ModuleKind::CJSDeclareModule {
                     props,
                     strictness_kind,
-                },
-                ModuleKind::CJSDeclareModule {
-                    props: block_props,
-                    strictness_kind: block_strictness_kind,
-                },
-            ) => {
-                *strictness_kind = strictness_kind.join(block_strictness_kind);
-                merge_module_values(
-                    scopes,
-                    tbls,
-                    module_exports,
-                    props,
-                    module_types,
-                    block_props,
-                    prop_entry,
-                );
+                } => {
+                    *strictness_kind = strictness_kind.join(block_strictness_kind);
+                    merge_module_values(
+                        scopes,
+                        tbls,
+                        target_exports,
+                        incoming_exports,
+                        props,
+                        module_types,
+                        incoming_props,
+                        prop_entry,
+                    );
+                }
+                module_kind @ ModuleKind::UnknownModule => {
+                    let mut props = BTreeMap::new();
+                    merge_module_values(
+                        scopes,
+                        tbls,
+                        target_exports,
+                        incoming_exports,
+                        &mut props,
+                        module_types,
+                        incoming_props,
+                        prop_entry,
+                    );
+                    *module_kind = ModuleKind::CJSDeclareModule {
+                        props,
+                        strictness_kind: block_strictness_kind,
+                    };
+                }
+                ModuleKind::ESModule { names, .. } => {
+                    merge_module_values(
+                        scopes,
+                        tbls,
+                        target_exports,
+                        incoming_exports,
+                        names,
+                        module_types,
+                        props_as_names(incoming_props),
+                        export_entry,
+                    );
+                }
+                _ => {
+                    tbls.additional_errors
+                        .push(BindingValidation::ModuleOverride {
+                            name: name.dupe(),
+                            override_binding_loc: module_loc.dupe(),
+                            existing_binding_loc: loc.dupe(),
+                        });
+                    return;
+                }
             }
-            (
-                module_kind @ ModuleKind::UnknownModule,
-                ModuleKind::CJSDeclareModule {
-                    props: block_props,
-                    strictness_kind,
-                },
-            ) => {
-                let mut props = BTreeMap::new();
-                merge_module_values(
-                    scopes,
-                    tbls,
-                    module_exports,
-                    &mut props,
-                    module_types,
-                    block_props,
-                    prop_entry,
-                );
-                *module_kind = ModuleKind::CJSDeclareModule {
-                    props,
-                    strictness_kind,
-                };
-            }
-            (
-                ModuleKind::ESModule { names, stars },
-                ModuleKind::ESModule {
-                    names: block_names,
-                    stars: block_stars,
-                },
-            ) => {
-                stars.extend(block_stars);
-                merge_module_values(
-                    scopes,
-                    tbls,
-                    module_exports,
-                    names,
-                    module_types,
-                    block_names,
-                    export_entry,
-                );
-            }
-            (
-                ModuleKind::ESModule { names, .. },
-                ModuleKind::CJSDeclareModule {
-                    props: block_props, ..
-                },
-            ) => {
-                merge_module_values(
-                    scopes,
-                    tbls,
-                    module_exports,
-                    names,
-                    module_types,
-                    props_as_names(block_props),
-                    export_entry,
-                );
-            }
-            (
-                module_kind @ (ModuleKind::UnknownModule | ModuleKind::CJSDeclareModule { .. }),
-                ModuleKind::ESModule {
-                    names: block_names,
-                    stars,
-                },
-            ) => {
-                let mut names = match std::mem::replace(module_kind, ModuleKind::UnknownModule) {
-                    ModuleKind::CJSDeclareModule { props, .. } => props_as_names(props),
-                    _ => BTreeMap::new(),
-                };
-                merge_module_values(
-                    scopes,
-                    tbls,
-                    module_exports,
-                    &mut names,
-                    module_types,
-                    block_names,
-                    export_entry,
-                );
-                *module_kind = ModuleKind::ESModule { names, stars };
-            }
-            (module_kind @ ModuleKind::UnknownModule, kind) => {
-                *module_kind = kind;
-            }
-            // Like TypeScript's `export =`, `module.exports` can't merge with other exports.
-            _ => {
-                tbls.additional_errors
-                    .push(BindingValidation::ModuleOverride {
-                        name,
-                        override_binding_loc: module_loc.dupe(),
-                        existing_binding_loc: loc,
-                    });
-                return;
+        } else if !incoming_es_names.is_empty() || !incoming_stars.is_empty() {
+            match &mut *module_kind {
+                ModuleKind::ESModule { names, stars } => {
+                    stars.extend(incoming_stars);
+                    merge_module_values(
+                        scopes,
+                        tbls,
+                        target_exports,
+                        incoming_exports,
+                        names,
+                        module_types,
+                        incoming_es_names,
+                        export_entry,
+                    );
+                }
+                module_kind @ (ModuleKind::UnknownModule | ModuleKind::CJSDeclareModule { .. }) => {
+                    let mut names = match std::mem::replace(module_kind, ModuleKind::UnknownModule)
+                    {
+                        ModuleKind::CJSDeclareModule { props, .. } => props
+                            .into_iter()
+                            .map(|(n, node)| (n, Export::ExportBinding(node)))
+                            .collect(),
+                        _ => BTreeMap::new(),
+                    };
+                    merge_module_values(
+                        scopes,
+                        tbls,
+                        target_exports,
+                        incoming_exports,
+                        &mut names,
+                        module_types,
+                        incoming_es_names,
+                        export_entry,
+                    );
+                    *module_kind = ModuleKind::ESModule {
+                        names,
+                        stars: incoming_stars,
+                    };
+                }
+                _ => {
+                    tbls.additional_errors
+                        .push(BindingValidation::ModuleOverride {
+                            name: name.dupe(),
+                            override_binding_loc: module_loc.dupe(),
+                            existing_binding_loc: loc.dupe(),
+                        });
+                    return;
+                }
             }
         }
         *module_strictness_kind = module_strictness_kind.join(strictness_kind);
-        module_type_stars.extend(type_stars);
-        for (n, export) in ts_pending {
+        module_type_stars.extend(incoming_type_stars);
+        for (n, export) in incoming_ts_pending {
             match module_ts_pending.get(&n) {
                 Some(
                     TsPendingExport::TsExportRef {
@@ -2384,20 +2686,278 @@ pub(crate) mod scope {
         merge_module_types(
             scopes,
             tbls,
-            module_exports,
+            target_exports,
+            incoming_exports,
             |n| match module_kind {
                 ModuleKind::ESModule { names, .. } => names
                     .get(n)
-                    .map(|export| export_entry(scopes, module_exports, n, export)),
+                    .map(|export| export_entry(scopes, target_exports, n, export)),
                 ModuleKind::CJSDeclareModule { props, .. } => props
                     .get(n)
-                    .map(|node| prop_entry(scopes, module_exports, n, node)),
+                    .map(|node| prop_entry(scopes, target_exports, n, node)),
                 ModuleKind::UnknownModule
                 | ModuleKind::CJSModule(_)
                 | ModuleKind::CJSModuleProps { .. } => None,
             },
             module_types,
+            incoming_types,
+        );
+    }
+
+    /// Library `declare module` blocks with the same name declare
+    /// one module, like TypeScript's ambient module declarations. Each block keeps its own scope,
+    /// and its exports join the module's under declaration merging.
+    pub(super) fn merge_declare_module<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        block: ScopeId,
+        loc: LocNode<'arena>,
+        name: FlowSmolStr,
+    ) {
+        let Scope::DeclareModule { parent, .. } = scopes.get(block) else {
+            return;
+        };
+        let Scope::Global { modules, .. } = scopes.get(*parent) else {
+            return;
+        };
+        let (module_loc, _) = &modules[&name];
+        let mut no_augmented = BTreeSet::new();
+        merge_module_block(
+            scopes,
+            tbls,
+            block,
+            loc,
+            module_loc.dupe(),
+            name,
+            &mut no_augmented,
+        );
+    }
+
+    /// Joins the exports of `block`, a `declare module` block, to the exports of the module it
+    /// declares, which `module_loc` locates, under declaration merging. When the block targets a
+    /// source file, declarations whose names are re-exported from another module in `parse_libs`
+    /// (`export *` / named re-exports) merge directly into that originating module's `Exports`
+    /// and record the originating file in `active_augmented`.
+    pub(crate) fn merge_module_block<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        block: ScopeId,
+        loc: LocNode<'arena>,
+        module_loc: LocNode<'arena>,
+        name: FlowSmolStr,
+        active_augmented: &mut BTreeSet<FileKey>,
+    ) {
+        let Scope::DeclareModule {
+            exports,
+            module_exports: Some(module_exports),
+            target_file,
+            ..
+        } = scopes.get(block)
+        else {
+            return;
+        };
+        if Rc::ptr_eq(module_exports, exports) {
+            return;
+        }
+        let Exports {
+            kind,
             types,
+            type_stars,
+            ts_pending,
+            strict: _,
+            platform_availability_set: _,
+            strictness_kind,
+        } = exports.borrow().clone();
+
+        // Check for CJS `module.exports = ...` clobber (cannot merge with non-UnknownModule).
+        if matches!(
+            kind,
+            ModuleKind::CJSModule(_) | ModuleKind::CJSModuleProps { .. }
+        ) {
+            let mut module = module_exports.borrow_mut();
+            if matches!(module.kind, ModuleKind::UnknownModule) {
+                module.kind = kind;
+                module.strictness_kind = module.strictness_kind.join(strictness_kind);
+                module.type_stars.extend(type_stars);
+                drop(module);
+                let local_types: Vec<_> =
+                    types.into_iter().map(|(n, t)| (n.dupe(), n, t)).collect();
+                merge_exports_into(
+                    scopes,
+                    tbls,
+                    module_exports,
+                    module_exports,
+                    &loc,
+                    &module_loc,
+                    &name,
+                    IncomingExports {
+                        props: Vec::new(),
+                        es_names: Vec::new(),
+                        stars: Vec::new(),
+                        types: local_types,
+                        type_stars: Vec::new(),
+                        ts_pending,
+                        kind_strictness: None,
+                        strictness_kind,
+                    },
+                );
+            } else {
+                tbls.additional_errors
+                    .push(BindingValidation::ModuleOverride {
+                        name,
+                        override_binding_loc: module_loc,
+                        existing_binding_loc: loc,
+                    });
+            }
+            return;
+        }
+
+        let mut local_props: Vec<(FlowSmolStr, FlowSmolStr, LocalDefNode<'arena, 'ast>)> =
+            Vec::new();
+        let mut local_es_names: Vec<(FlowSmolStr, FlowSmolStr, Export<'arena, 'ast>)> = Vec::new();
+        let mut local_stars = Vec::new();
+        let mut local_types: Vec<(FlowSmolStr, FlowSmolStr, ExportType<'arena, 'ast>)> = Vec::new();
+        let mut incoming_kind_strictness = None;
+
+        struct RoutedTarget<'arena, 'ast> {
+            exports: Rc<RefCell<Exports<'arena, 'ast>>>,
+            props: Vec<(FlowSmolStr, FlowSmolStr, LocalDefNode<'arena, 'ast>)>,
+            es_names: Vec<(FlowSmolStr, FlowSmolStr, Export<'arena, 'ast>)>,
+            types: Vec<(FlowSmolStr, FlowSmolStr, ExportType<'arena, 'ast>)>,
+        }
+        let mut routed: BTreeMap<FileKey, RoutedTarget<'arena, 'ast>> = BTreeMap::new();
+        let resolve_name = |decl_name: &FlowSmolStr, for_type: bool| {
+            let tf = target_file.as_ref()?;
+            let mut visited = BTreeSet::new();
+            resolve_reexport_target(
+                scopes,
+                tf,
+                module_exports,
+                decl_name,
+                for_type,
+                0,
+                &mut visited,
+            )
+        };
+
+        match kind {
+            ModuleKind::CJSDeclareModule {
+                props,
+                strictness_kind: sk,
+            } => {
+                incoming_kind_strictness = Some(sk);
+                for (n, node) in props {
+                    match resolve_name(&n, false) {
+                        Some((origin_file, origin_exports, origin_name))
+                            if !Rc::ptr_eq(&origin_exports, module_exports) =>
+                        {
+                            active_augmented.insert(origin_file.dupe());
+                            routed
+                                .entry(origin_file)
+                                .or_insert_with(|| RoutedTarget {
+                                    exports: origin_exports,
+                                    props: Vec::new(),
+                                    es_names: Vec::new(),
+                                    types: Vec::new(),
+                                })
+                                .props
+                                .push((origin_name, n, node));
+                        }
+                        Some((_, _, origin_name)) => local_props.push((origin_name, n, node)),
+                        None => local_props.push((n.dupe(), n, node)),
+                    }
+                }
+            }
+            ModuleKind::ESModule { names, stars } => {
+                local_stars = stars;
+                for (n, exp) in names {
+                    match resolve_name(&n, false) {
+                        Some((origin_file, origin_exports, origin_name))
+                            if !Rc::ptr_eq(&origin_exports, module_exports) =>
+                        {
+                            active_augmented.insert(origin_file.dupe());
+                            routed
+                                .entry(origin_file)
+                                .or_insert_with(|| RoutedTarget {
+                                    exports: origin_exports,
+                                    props: Vec::new(),
+                                    es_names: Vec::new(),
+                                    types: Vec::new(),
+                                })
+                                .es_names
+                                .push((origin_name, n, exp));
+                        }
+                        Some((_, _, origin_name)) => local_es_names.push((origin_name, n, exp)),
+                        None => local_es_names.push((n.dupe(), n, exp)),
+                    }
+                }
+            }
+            ModuleKind::UnknownModule
+            | ModuleKind::CJSModule(_)
+            | ModuleKind::CJSModuleProps { .. } => {}
+        }
+        for (n, t) in types {
+            match resolve_name(&n, true) {
+                Some((origin_file, origin_exports, origin_name))
+                    if !Rc::ptr_eq(&origin_exports, module_exports) =>
+                {
+                    active_augmented.insert(origin_file.dupe());
+                    routed
+                        .entry(origin_file)
+                        .or_insert_with(|| RoutedTarget {
+                            exports: origin_exports,
+                            props: Vec::new(),
+                            es_names: Vec::new(),
+                            types: Vec::new(),
+                        })
+                        .types
+                        .push((origin_name, n, t));
+                }
+                Some((_, _, origin_name)) => local_types.push((origin_name, n, t)),
+                None => local_types.push((n.dupe(), n, t)),
+            }
+        }
+
+        for (_, target) in routed {
+            merge_exports_into(
+                scopes,
+                tbls,
+                &target.exports,
+                module_exports,
+                &loc,
+                &module_loc,
+                &name,
+                IncomingExports {
+                    props: target.props,
+                    es_names: target.es_names,
+                    stars: Vec::new(),
+                    types: target.types,
+                    type_stars: Vec::new(),
+                    ts_pending: BTreeMap::new(),
+                    kind_strictness: incoming_kind_strictness,
+                    strictness_kind,
+                },
+            );
+        }
+
+        merge_exports_into(
+            scopes,
+            tbls,
+            module_exports,
+            module_exports,
+            &loc,
+            &module_loc,
+            &name,
+            IncomingExports {
+                props: local_props,
+                es_names: local_es_names,
+                stars: local_stars,
+                types: local_types,
+                type_stars,
+                ts_pending,
+                kind_strictness: incoming_kind_strictness,
+                strictness_kind,
+            },
         );
     }
 
@@ -2831,10 +3391,13 @@ pub(crate) mod scope {
                     values,
                     exports,
                     module_exports,
+                    target_file,
                     ..
                 } => match lookup_declare_module_export(
+                    scopes,
                     exports,
                     module_exports.as_ref(),
+                    target_file.as_ref(),
                     values.get(name),
                     false,
                     name,
@@ -3148,10 +3711,13 @@ pub(crate) mod scope {
                 types,
                 exports,
                 module_exports,
+                target_file,
                 ..
             } => lookup_declare_module_export(
+                scopes,
                 exports,
                 module_exports.as_ref(),
+                target_file.as_ref(),
                 lookup_scope(first, values, types, is_ts).as_ref(),
                 true,
                 first,
@@ -3177,10 +3743,13 @@ pub(crate) mod scope {
                 values,
                 exports,
                 module_exports,
+                target_file,
                 ..
             } => lookup_declare_module_export(
+                scopes,
                 exports,
                 module_exports.as_ref(),
+                target_file.as_ref(),
                 values.get(first),
                 false,
                 first,
@@ -3265,9 +3834,12 @@ pub(crate) mod scope {
                     types,
                     exports,
                     module_exports,
+                    target_file,
                 } => match lookup_declare_module_export(
+                    scopes,
                     exports,
                     module_exports.as_ref(),
+                    target_file.as_ref(),
                     lookup_scope(name, values, types, is_ts).as_ref(),
                     true,
                     name,
@@ -7088,20 +7660,12 @@ pub(crate) mod scope {
         (defs_for_existing, defs_for_restore)
     }
 
-    fn merge_namespace_value_value_entry<'arena: 'ast, 'ast>(
+    fn merge_value_value_nodes<'arena: 'ast, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
         tbls: &mut Tables<'arena, 'ast>,
-        name: &FlowSmolStr,
-        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
-        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        existing_node: &LocalDefNode<'arena, 'ast>,
+        new_node: &LocalDefNode<'arena, 'ast>,
     ) -> bool {
-        let existing_node =
-            local_value_binding_node_of_namespace_entry(scopes, name, existing_entry);
-        let new_node = local_value_binding_node_of_namespace_entry(scopes, name, entry);
-        let (Some(existing_node), Some(new_node)) = (existing_node, new_node) else {
-            return false;
-        };
-
         let new_namespace = {
             let data = new_node.0.data();
             match &*data {
@@ -7115,7 +7679,7 @@ pub(crate) mod scope {
             return merge_namespace_into_local_binding_node(
                 scopes,
                 tbls,
-                &existing_node,
+                existing_node,
                 values,
                 types,
             );
@@ -7182,6 +7746,39 @@ pub(crate) mod scope {
             }
             _ => false,
         }
+    }
+
+    fn merge_namespace_value_value_entry<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        name: &FlowSmolStr,
+        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> bool {
+        let existing_node =
+            local_value_binding_node_of_namespace_entry(scopes, name, existing_entry);
+        let new_node = local_value_binding_node_of_namespace_entry(scopes, name, entry);
+        let (Some(existing_node), Some(new_node)) = (existing_node, new_node) else {
+            return false;
+        };
+        merge_value_value_nodes(scopes, tbls, &existing_node, &new_node)
+    }
+
+    fn merge_module_value_value_entry<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> bool {
+        let Some((_, existing_node)) =
+            local_binding_node_of_export_entry(scopes, false, existing_entry)
+        else {
+            return false;
+        };
+        let Some((_, new_node)) = local_binding_node_of_export_entry(scopes, false, entry) else {
+            return false;
+        };
+        merge_value_value_nodes(scopes, tbls, &existing_node, &new_node)
     }
 
     fn local_binding_node_of_export_entry<'arena, 'ast>(
@@ -7291,6 +7888,106 @@ pub(crate) mod scope {
         merge_interface_type_bindings(name, &existing_node, &new_node, existing_entry, entry)
     }
 
+    fn merge_value_type_nodes<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        name: &FlowSmolStr,
+        existing_node: &LocalDefNode<'arena, 'ast>,
+        new_node: &LocalDefNode<'arena, 'ast>,
+        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> Option<(LocNode<'arena>, Parsed<'arena, 'ast>)> {
+        let namespace_merge = {
+            let existing_data = existing_node.0.data();
+            let data = new_node.0.data();
+            match (&*existing_data, &*data) {
+                (
+                    LocalBinding::NamespaceBinding {
+                        values: existing_values,
+                        types: existing_types,
+                        strictness_kind: existing_strictness_kind,
+                        ..
+                    },
+                    LocalBinding::NamespaceBinding {
+                        id_loc,
+                        name,
+                        values,
+                        types,
+                        strictness_kind,
+                    },
+                ) => Some((
+                    existing_values.clone(),
+                    existing_types.clone(),
+                    id_loc.dupe(),
+                    name.dupe(),
+                    values.clone(),
+                    types.clone(),
+                    existing_strictness_kind.join(*strictness_kind),
+                )),
+                _ => None,
+            }
+        };
+        if let Some((
+            mut merged_values,
+            mut merged_types,
+            id_loc,
+            namespace_name,
+            values,
+            types,
+            strictness_kind,
+        )) = namespace_merge
+        {
+            merge_namespace_entries(
+                scopes,
+                tbls,
+                &mut merged_values,
+                &mut merged_types,
+                values,
+                types,
+            );
+            let mut data = new_node.0.data_mut();
+            *data = LocalBinding::NamespaceBinding {
+                id_loc,
+                name: namespace_name,
+                values: merged_values,
+                types: merged_types,
+                strictness_kind,
+            };
+            Some(entry.clone())
+        } else {
+            let existing_type_only_ns = {
+                let existing_data = existing_node.0.data();
+                match &*existing_data {
+                    LocalBinding::NamespaceBinding { values, types, .. } if values.is_empty() => {
+                        Some(types.clone())
+                    }
+                    _ => None,
+                }
+            };
+            if let Some(existing_types) = existing_type_only_ns
+                && merge_namespace_into_local_binding_node(
+                    scopes,
+                    tbls,
+                    new_node,
+                    BTreeMap::new(),
+                    existing_types,
+                )
+            {
+                Some(entry.clone())
+            } else if merge_interface_into_declare_class_binding(
+                name,
+                new_node,
+                existing_node,
+                existing_entry,
+                entry,
+            ) {
+                Some(entry.clone())
+            } else {
+                None
+            }
+        }
+    }
+
     fn merge_namespace_value_type_entry<'arena: 'ast, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
         tbls: &mut Tables<'arena, 'ast>,
@@ -7302,100 +7999,66 @@ pub(crate) mod scope {
             local_binding_node_of_namespace_entry(scopes, true, name, existing_entry);
         let new_node = local_value_binding_node_of_namespace_entry(scopes, name, entry);
         match (existing_node, new_node) {
-            (Some(existing_node), Some(new_node)) => {
-                let namespace_merge = {
-                    let existing_data = existing_node.0.data();
-                    let data = new_node.0.data();
-                    match (&*existing_data, &*data) {
-                        (
-                            LocalBinding::NamespaceBinding {
-                                values: existing_values,
-                                types: existing_types,
-                                strictness_kind: existing_strictness_kind,
-                                ..
-                            },
-                            LocalBinding::NamespaceBinding {
-                                id_loc,
-                                name,
-                                values,
-                                types,
-                                strictness_kind,
-                            },
-                        ) => Some((
-                            existing_values.clone(),
-                            existing_types.clone(),
-                            id_loc.dupe(),
-                            name.dupe(),
-                            values.clone(),
-                            types.clone(),
-                            existing_strictness_kind.join(*strictness_kind),
-                        )),
-                        _ => None,
-                    }
-                };
-                if let Some((
-                    mut merged_values,
-                    mut merged_types,
-                    id_loc,
-                    namespace_name,
-                    values,
-                    types,
-                    strictness_kind,
-                )) = namespace_merge
-                {
-                    merge_namespace_entries(
-                        scopes,
-                        tbls,
-                        &mut merged_values,
-                        &mut merged_types,
-                        values,
-                        types,
-                    );
-                    let mut data = new_node.0.data_mut();
-                    *data = LocalBinding::NamespaceBinding {
-                        id_loc,
-                        name: namespace_name,
-                        values: merged_values,
-                        types: merged_types,
-                        strictness_kind,
-                    };
-                    Some(entry.clone())
-                } else {
-                    let existing_type_only_ns = {
-                        let existing_data = existing_node.0.data();
-                        match &*existing_data {
-                            LocalBinding::NamespaceBinding { values, types, .. }
-                                if values.is_empty() =>
-                            {
-                                Some(types.clone())
-                            }
-                            _ => None,
-                        }
-                    };
-                    if let Some(existing_types) = existing_type_only_ns
-                        && merge_namespace_into_local_binding_node(
-                            scopes,
-                            tbls,
-                            &new_node,
-                            BTreeMap::new(),
-                            existing_types,
-                        )
-                    {
-                        Some(entry.clone())
-                    } else if merge_interface_into_declare_class_binding(
-                        name,
-                        &new_node,
-                        &existing_node,
-                        existing_entry,
-                        entry,
-                    ) {
-                        Some(entry.clone())
-                    } else {
-                        None
-                    }
-                }
-            }
+            (Some(existing_node), Some(new_node)) => merge_value_type_nodes(
+                scopes,
+                tbls,
+                name,
+                &existing_node,
+                &new_node,
+                existing_entry,
+                entry,
+            ),
             _ => None,
+        }
+    }
+
+    fn merge_module_value_type_entry<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> Option<(LocNode<'arena>, Parsed<'arena, 'ast>)> {
+        let (_, existing_node) = local_binding_node_of_export_entry(scopes, true, existing_entry)?;
+        let (new_name, new_node) = local_binding_node_of_export_entry(scopes, false, entry)?;
+        merge_value_type_nodes(
+            scopes,
+            tbls,
+            &new_name,
+            &existing_node,
+            &new_node,
+            existing_entry,
+            entry,
+        )
+    }
+
+    fn merge_type_value_nodes<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        name: &FlowSmolStr,
+        existing_node: &LocalDefNode<'arena, 'ast>,
+        new_node: &LocalDefNode<'arena, 'ast>,
+        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> bool {
+        let new_namespace = {
+            let data = new_node.0.data();
+            match &*data {
+                LocalBinding::NamespaceBinding { values, types, .. } => {
+                    Some((values.clone(), types.clone()))
+                }
+                _ => None,
+            }
+        };
+        if let Some((values, types)) = new_namespace {
+            merge_namespace_into_local_binding_node(scopes, tbls, existing_node, values, types)
+        } else {
+            merge_interface_into_declare_class_binding(
+                name,
+                existing_node,
+                new_node,
+                existing_entry,
+                entry,
+            )
         }
     }
 
@@ -7410,36 +8073,42 @@ pub(crate) mod scope {
             local_value_binding_node_of_namespace_entry(scopes, name, existing_entry);
         let new_node = local_binding_node_of_namespace_entry(scopes, true, name, entry);
         match (existing_node, new_node) {
-            (Some(existing_node), Some(new_node)) => {
-                let new_namespace = {
-                    let data = new_node.0.data();
-                    match &*data {
-                        LocalBinding::NamespaceBinding { values, types, .. } => {
-                            Some((values.clone(), types.clone()))
-                        }
-                        _ => None,
-                    }
-                };
-                if let Some((values, types)) = new_namespace {
-                    merge_namespace_into_local_binding_node(
-                        scopes,
-                        tbls,
-                        &existing_node,
-                        values,
-                        types,
-                    )
-                } else {
-                    merge_interface_into_declare_class_binding(
-                        name,
-                        &existing_node,
-                        &new_node,
-                        existing_entry,
-                        entry,
-                    )
-                }
-            }
+            (Some(existing_node), Some(new_node)) => merge_type_value_nodes(
+                scopes,
+                tbls,
+                name,
+                &existing_node,
+                &new_node,
+                existing_entry,
+                entry,
+            ),
             _ => false,
         }
+    }
+
+    fn merge_module_type_value_entry<'arena: 'ast, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+        entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
+    ) -> bool {
+        let Some((existing_name, existing_node)) =
+            local_binding_node_of_export_entry(scopes, false, existing_entry)
+        else {
+            return false;
+        };
+        let Some((_, new_node)) = local_binding_node_of_export_entry(scopes, true, entry) else {
+            return false;
+        };
+        merge_type_value_nodes(
+            scopes,
+            tbls,
+            &existing_name,
+            &existing_node,
+            &new_node,
+            existing_entry,
+            entry,
+        )
     }
 
     fn merge_namespace_entries<'arena: 'ast, 'ast>(
@@ -11683,7 +12352,9 @@ fn maybe_special_unqualified_generic<'arena, 'ast>(
                 name,
                 tbls.strictness_kind.is_typescript_loose(),
             )
-            .is_some() =>
+            .is_some_and(|(_, found)| {
+                !matches!(scopes.get(found), scope::Scope::Global { .. })
+            }) =>
         {
             let name = TyName::Unqualified(
                 Box::new(Ref {
@@ -16724,12 +17395,15 @@ pub(crate) fn module_augmentation<'arena: 'ast, 'ast>(
     module_loc: LocNode<'arena>,
     module_exports: Rc<RefCell<Exports<'arena, 'ast>>>,
     decl: &'ast ast::statement::DeclareModule<Loc, Loc>,
+    target_file: Option<FileKey>,
+    active_augmented: &mut BTreeSet<FileKey>,
 ) {
     let ast::statement::declare_module::Id::Literal((loc, lit)) = &decl.id else {
         return;
     };
     let loc = tbls.push_loc(loc.dupe());
-    let block = scope::push_module_augmentation(scopes, tbls, parent_scope, module_exports);
+    let block =
+        scope::push_module_augmentation(scopes, tbls, parent_scope, module_exports, target_file);
     for stmt in decl.body.1.body.iter() {
         if ast_utils::acceptable_statement_in_declaration_context(
             ast_utils::DeclarationContext::ModuleAugmentation,
@@ -16743,7 +17417,15 @@ pub(crate) fn module_augmentation<'arena: 'ast, 'ast>(
     scope::resolve_module_exports(opts, scopes, tbls, block);
     // An augmentation can't have export declarations, so it exports each of its declarations.
     scope::finalize_declare_module_exports_exn(scopes, block, tbls.strictness_kind, false);
-    scope::merge_module_block(scopes, tbls, block, loc, module_loc, lit.value.dupe());
+    scope::merge_module_block(
+        scopes,
+        tbls,
+        block,
+        loc,
+        module_loc,
+        lit.value.dupe(),
+        active_augmented,
+    );
 }
 
 fn import_decl<'arena, 'ast>(

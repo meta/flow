@@ -22,6 +22,7 @@ use flow_common::augmentation_index::ModuleAugmentationTarget;
 use flow_common::files;
 use flow_common::files::FileOptions;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
+use flow_common::flow_import_specifier::Userland;
 use flow_common::flow_version;
 use flow_common::options::Options;
 use flow_common::options::SavedStateFetcher;
@@ -1377,6 +1378,106 @@ fn module_augmentation_targets(
         .collect()
 }
 
+/// Resolves direct re-export `(specifier, provider)` pairs of `file`. When `require_ast` is
+/// `true`, skips providers without a cached AST (used for normal indexing); when `false`,
+/// includes typed providers whose AST was stripped in saved state so callers can reparse them.
+fn direct_reexport_providers(
+    transaction: &Transaction,
+    all_unordered_libs: &BTreeSet<FlowSmolStr>,
+    file: &FileKey,
+    require_ast: bool,
+) -> Vec<(Userland, FileKey)> {
+    let Some(parse) = transaction.get_typed_parse(file) else {
+        return Vec::new();
+    };
+    let Some(sig) = parse.type_sig(file) else {
+        return Vec::new();
+    };
+    let mrefs = flow_type_sig::type_sig_utils::reexport_module_refs(&sig);
+    if mrefs.is_empty() {
+        return Vec::new();
+    }
+    let requires = parse.requires();
+    let resolved_requires = parse.resolved_requires_unsafe();
+    let resolved_modules = resolved_requires.get_resolved_modules();
+    let mut out = Vec::new();
+    for userland in mrefs {
+        let spec = FlowImportSpecifier::Userland(userland.dupe());
+        for (mref, resolved) in requires.iter().zip(resolved_modules.iter()) {
+            if mref == &spec
+                && let Ok(dep) = resolved.to_result()
+                && let Some(provider) = transaction.get_provider(&dep)
+                && !files::is_lib_file(all_unordered_libs, &provider)
+                && transaction.get_dts_file_kind(&provider) != Some(DtsFileKind::GlobalLibdef)
+                && (!require_ast
+                    || transaction
+                        .get_typed_parse(&provider)
+                        .is_some_and(|p| p.has_ast()))
+            {
+                out.push((userland, provider));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Walks transitive re-exports starting at `file`, using `walked` as the cycle guard, recording
+/// every reachable module into `out_files` and every `(from_file, specifier) -> provider` edge
+/// into `out_edges` (when supplied).
+fn walk_reexported_files(
+    transaction: &Transaction,
+    all_unordered_libs: &BTreeSet<FlowSmolStr>,
+    file: &FileKey,
+    require_ast: bool,
+    walked: &mut BTreeSet<FileKey>,
+    out_files: &mut BTreeSet<FileKey>,
+    mut out_edges: Option<&mut flow_type_sig::type_sig_utils::ReexportEdges>,
+) {
+    if !walked.insert(file.dupe()) {
+        return;
+    }
+    out_files.insert(file.dupe());
+    for (spec, provider) in
+        direct_reexport_providers(transaction, all_unordered_libs, file, require_ast)
+    {
+        if let Some(edges) = out_edges.as_deref_mut() {
+            edges.insert((file.dupe(), spec), provider.dupe());
+        }
+        walk_reexported_files(
+            transaction,
+            all_unordered_libs,
+            &provider,
+            require_ast,
+            walked,
+            out_files,
+            out_edges.as_deref_mut(),
+        );
+    }
+}
+
+pub(crate) fn collect_reexport_edges(
+    transaction: &Transaction,
+    all_unordered_libs: &BTreeSet<FlowSmolStr>,
+    roots: &BTreeSet<FileKey>,
+) -> flow_type_sig::type_sig_utils::ReexportEdges {
+    let mut walked = BTreeSet::new();
+    let mut files_acc = BTreeSet::new();
+    let mut edges = BTreeMap::new();
+    for root in roots {
+        walk_reexported_files(
+            transaction,
+            all_unordered_libs,
+            root,
+            true,
+            &mut walked,
+            &mut files_acc,
+            Some(&mut edges),
+        );
+    }
+    edges
+}
+
 /// Under `experimental.ts_augmentation_support=all`, adds the augmentations of
 /// `ts_augmentation_files`, whose requires are resolved, to `index`.
 fn index_augmentations(
@@ -1385,6 +1486,7 @@ fn index_augmentations(
     ts_augmentation_files: &BTreeSet<FileKey>,
     index: &mut AugmentationIndex,
 ) {
+    let mut walked_reexports = BTreeSet::new();
     for file in ts_augmentation_files {
         let Some(parse) = transaction.get_typed_parse(file) else {
             continue;
@@ -1400,12 +1502,19 @@ fn index_augmentations(
             let targets = module_augmentation_targets(transaction, all_unordered_libs, file);
             index.augmentation_files.insert(file.dupe());
             index.global_augmentation_files.insert(file.dupe());
-            index
-                .global_augmentation_files
-                .extend(targets.values().filter_map(|target| match target {
-                    ModuleAugmentationTarget::File(target) => Some(target.dupe()),
-                    ModuleAugmentationTarget::Library(_) => None,
-                }));
+            for target in targets.values() {
+                if let ModuleAugmentationTarget::File(target) = target {
+                    walk_reexported_files(
+                        transaction,
+                        all_unordered_libs,
+                        target,
+                        true,
+                        &mut walked_reexports,
+                        &mut index.global_augmentation_files,
+                        None,
+                    );
+                }
+            }
             index.module_augmentations.insert(file.dupe(), targets);
         }
     }
@@ -1929,10 +2038,11 @@ pub(crate) mod recheck {
         check_recheck_canceled()?;
         if options.ts_augmentation_support.module_enabled() {
             // The builtins merge each `declare module` block into the module its name resolves
-            // to, so resolving it to another module changes them.
-            let changed_augmentations: FlowOrdSet<FileKey> = env
-                .master_cx()
-                .augmentation_index()
+            // to (and follow re-exports from that module), so resolving either a `declare module`
+            // target or a re-export inside an augmented module chain to another provider changes
+            // the builtins.
+            let aug_index = env.master_cx().augmentation_index();
+            let mut changed_augmentations: FlowOrdSet<FileKey> = aug_index
                 .module_augmentations
                 .iter()
                 .filter(|(file, targets)| {
@@ -1942,6 +2052,14 @@ pub(crate) mod recheck {
                 })
                 .map(|(file, _)| file.dupe())
                 .collect();
+            for file in &aug_index.global_augmentation_files {
+                if dirty_direct_dependents.contains(file)
+                    && !direct_reexport_providers(transaction, env.configured_libs(), file, true)
+                        .is_empty()
+                {
+                    changed_augmentations.insert(file.dupe());
+                }
+            }
             if !changed_augmentations.is_empty() {
                 return Err(RecheckError::GlobalDeclarationChanged(
                     changed_augmentations,
@@ -3188,7 +3306,87 @@ fn init_with_initial_state(
             saved_duplicate_providers,
             dirty_modules,
         );
+        let (mut parsed, mut unparsed, mut additional_local_errors, mut duplicate_providers) = (
+            parsed,
+            unparsed,
+            additional_local_errors,
+            duplicate_providers,
+        );
         resolve_requires(pool, transaction, options, &additional_parsed);
+
+        // When a barrel or intermediate re-export module changed before saved-state load (or a
+        // new re-export chain appeared), newly reachable re-export origins may still have `ast: None`
+        // in the saved-state heap. Reparse them to a fixed point so `index_augmentations` and
+        // `parse_libs` see their ASTs and resolved requires.
+        loop {
+            let mut roots: BTreeSet<FileKey> = augmentation_index.augmented_files();
+            for file in &ts_augmentation_files {
+                for target in
+                    module_augmentation_targets(transaction, &all_unordered_libs_set, file)
+                        .into_values()
+                {
+                    if let ModuleAugmentationTarget::File(target) = target {
+                        roots.insert(target);
+                    }
+                }
+            }
+            let mut walked = BTreeSet::new();
+            let mut reachable = BTreeSet::new();
+            for root in &roots {
+                walk_reexported_files(
+                    transaction,
+                    &all_unordered_libs_set,
+                    root,
+                    false,
+                    &mut walked,
+                    &mut reachable,
+                    None,
+                );
+            }
+            let missing: Vec<FileKey> = reachable
+                .into_iter()
+                .filter(|file| {
+                    !transaction
+                        .get_typed_parse(file)
+                        .is_some_and(|p| p.has_ast())
+                })
+                .collect();
+            if missing.is_empty() {
+                break;
+            }
+            let missing_set: FlowOrdSet<FileKey> = missing.iter().duped().collect();
+            let next: parsing_service::Next = {
+                let mut files = Some(missing);
+                Box::new(move || files.take().filter(|files| !files.is_empty()))
+            };
+            let extra_results = parse(pool, transaction, options, next);
+            if extra_results.parsed.is_empty() {
+                break;
+            }
+            parsed = FlowOrdSet::from(
+                parsed
+                    .into_inner()
+                    .relative_complement(missing_set.dupe().into_inner())
+                    .union(extra_results.parsed.dupe().into_inner()),
+            );
+            unparsed = FlowOrdSet::from(
+                unparsed
+                    .into_inner()
+                    .relative_complement(missing_set.into_inner())
+                    .union(extra_results.unparsed.dupe().into_inner()),
+            );
+            additional_local_errors =
+                merge_error_maps(additional_local_errors, extra_results.local_errors);
+            let (_, updated_dups) = commit_modules(
+                pool,
+                options,
+                transaction,
+                duplicate_providers,
+                extra_results.dirty_modules.into_iter().collect(),
+            );
+            duplicate_providers = updated_dups;
+            resolve_requires(pool, transaction, options, &extra_results.parsed);
+        }
 
         index_augmentations(
             transaction,

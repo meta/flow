@@ -6,6 +6,7 @@
  */
 
 import { greet, overload, Models, Color, TaggedItem, extraVersion, type User, type ExtraBadge } from './dep';
+import { ReexportedNs, type ReexportedWidget } from './reexport_barrel';
 import { makeFlowRecord, type FlowRecord } from './flow_dep';
 
 const okUser: User = { id: 1, name: 'Alice' };
@@ -52,4 +53,10 @@ const badItem = new TaggedItem(); // error: TS2554
 const mixedNullish: boolean = (msg ?? '') === '' || n > 0;
 const mixedNullish2: string = (msg || '') ?? 'fallback';
 
-export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad, itemId, itemLabel, badItem, mixedNullish, mixedNullish2 };
+// Module augmentation through an `export *` barrel preserves original members and merges augmented ones:
+const reexportedOk: ReexportedWidget = { id: 'w1', meta: { label: 'm' } };
+const reexportedNsTag: ReexportedNs.Tag = 'ok';
+const reexportedNsVer: number = ReexportedNs.ver;
+const reexportedBad: ReexportedWidget = { id: 'w2', meta: 123 }; // error: TS2322
+
+export { msg, n, s, boxed, c, recCount, badFlowArg, badAssign, badProp, badCall, badBox, suppressed, unusedExpect, augOk, augExtra, augVer, augBad, labeledOk, labeledBad, itemId, itemLabel, badItem, mixedNullish, mixedNullish2, reexportedOk, reexportedNsTag, reexportedNsVer, reexportedBad };

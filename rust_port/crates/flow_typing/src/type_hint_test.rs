@@ -323,7 +323,8 @@ mod tests {
                 ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
                 is_lib_file: true,
             };
-            let (_, master_cx) = merge::merge_lib_files(&sig_opts, Arc::default(), &asts, &[]);
+            let (_, master_cx) =
+                merge::merge_lib_files(&sig_opts, Arc::default(), &asts, &[], &Default::default());
             Arc::new(master_cx)
         }
 

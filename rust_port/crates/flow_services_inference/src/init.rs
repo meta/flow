@@ -40,6 +40,7 @@ use flow_type_sig::type_sig_options::TypeSigOptions;
 use flow_type_sig::type_sig_pack::ModuleKind;
 use flow_type_sig::type_sig_utils::BuiltinSourceModule;
 use flow_type_sig::type_sig_utils::OwnSignature;
+use flow_type_sig::type_sig_utils::ReexportEdges;
 use flow_typing::merge;
 use flow_typing::type_inference;
 use flow_typing_builtins::builtins::Builtins;
@@ -169,42 +170,51 @@ fn load_lib_files<'cx>(
     ordered_asts.reverse();
 
     let no_module_augmentations = BTreeMap::new();
-    // The builtins pack the blocks of a file, and a module that blocks augment, like its own
-    // signature.
-    let (augmented_files, own_signatures): (BTreeSet<FileKey>, BTreeMap<&FileKey, _>) =
-        if module_enabled {
-            let augmented_files = augmentation_index.augmented_files();
-            let own_signatures = global_augmentation_asts
-                .iter()
-                .filter(|(file, ..)| {
-                    augmentation_index.module_augmentations.contains_key(*file)
-                        || augmented_files.contains(*file)
-                })
-                .filter_map(|(file, ..)| {
-                    let parse = reader.get_typed_parse(file)?;
-                    let (strict, platform_availability_set) =
-                        match &parse.type_sig(file)?.module_kind {
-                            ModuleKind::CJSModule { info, .. } => {
-                                (info.strict, info.platform_availability_set.clone())
-                            }
-                            ModuleKind::ESModule { info, .. } => {
-                                (info.strict, info.platform_availability_set.clone())
-                            }
-                        };
-                    Some((
-                        *file,
-                        (
-                            parse.type_sig_options_unsafe(file),
-                            strict,
-                            platform_availability_set,
-                        ),
-                    ))
-                })
-                .collect();
-            (augmented_files, own_signatures)
-        } else {
-            (BTreeSet::new(), BTreeMap::new())
-        };
+    // The builtins pack the blocks of a file, and a module that blocks augment (plus any
+    // transitive re-export target of an augmented module), like its own signature.
+    let (augmented_files, reexport_edges, own_signatures): (
+        BTreeSet<FileKey>,
+        ReexportEdges,
+        BTreeMap<&FileKey, _>,
+    ) = if module_enabled {
+        let augmented_files = augmentation_index.augmented_files();
+        let reexport_edges = crate::type_service::collect_reexport_edges(
+            reader,
+            &all_unordered_libs,
+            &augmented_files,
+        );
+        let reexport_targets: BTreeSet<&FileKey> = reexport_edges.values().collect();
+        let own_signatures = global_augmentation_asts
+            .iter()
+            .filter(|(file, ..)| {
+                augmentation_index.module_augmentations.contains_key(*file)
+                    || augmented_files.contains(*file)
+                    || reexport_targets.contains(*file)
+            })
+            .filter_map(|(file, ..)| {
+                let parse = reader.get_typed_parse(file)?;
+                let (strict, platform_availability_set) = match &parse.type_sig(file)?.module_kind {
+                    ModuleKind::CJSModule { info, .. } => {
+                        (info.strict, info.platform_availability_set.clone())
+                    }
+                    ModuleKind::ESModule { info, .. } => {
+                        (info.strict, info.platform_availability_set.clone())
+                    }
+                };
+                Some((
+                    *file,
+                    (
+                        parse.type_sig_options_unsafe(file),
+                        strict,
+                        platform_availability_set,
+                    ),
+                ))
+            })
+            .collect();
+        (augmented_files, reexport_edges, own_signatures)
+    } else {
+        (BTreeSet::new(), BTreeMap::new(), BTreeMap::new())
+    };
     let source_modules: Vec<_> = global_augmentation_asts
         .iter()
         .map(|(file, strictness_kind, ast, file_sig)| {
@@ -245,6 +255,7 @@ fn load_lib_files<'cx>(
             all_unordered_libs,
             &ordered_asts,
             &source_modules,
+            &reexport_edges,
         );
         match master_cx {
             MasterContext::EmptyMasterContext { .. } => {

@@ -83,11 +83,99 @@ pub struct BuiltinSourceModule<'a> {
     pub augmented: bool,
 }
 
+/// Resolved module-specifier edges between source modules parsed in `parse_libs`, used to follow
+/// `export *` and named re-exports when merging TypeScript `declare module` augmentations.
+pub type ReexportEdges = BTreeMap<(FileKey, Userland), FileKey>;
+
+/// Collects the `module_refs` specifiers referenced by re-exports (`export *`, `export type *`,
+/// `export { X } from ...`, `import { X } from ...; export { X }`) of `sig`.
+pub fn reexport_module_refs(sig: &Module<Loc>) -> Vec<Userland> {
+    let mut mref_indices: BTreeSet<usize> = BTreeSet::new();
+    let push_remote =
+        |r_idx: Index<pack::RemoteRef<Index<Loc>>>, out: &mut BTreeSet<usize>| match sig
+            .remote_refs
+            .get(r_idx)
+        {
+            pack::RemoteRef::Import { index, .. }
+            | pack::RemoteRef::ImportType { index, .. }
+            | pack::RemoteRef::ImportTypeof { index, .. } => {
+                out.insert(index.as_usize());
+            }
+            _ => {}
+        };
+    let collect_type_exports = |type_exports: &[pack::TypeExport<Index<Loc>>],
+                                out: &mut BTreeSet<usize>| {
+        for te in type_exports {
+            match te {
+                pack::TypeExport::ExportTypeFrom(r_idx) => push_remote(*r_idx, out),
+                pack::TypeExport::ExportTypeRef(pack::PackedRef::RemoteRef(rr)) => {
+                    push_remote(rr.index, out);
+                }
+                _ => {}
+            }
+        }
+    };
+    match &sig.module_kind {
+        pack::ModuleKind::CJSModule {
+            type_exports, info, ..
+        } => {
+            collect_type_exports(type_exports, &mut mref_indices);
+            for (_, mref_idx) in &info.type_stars {
+                mref_indices.insert(mref_idx.as_usize());
+            }
+        }
+        pack::ModuleKind::ESModule {
+            type_exports,
+            exports,
+            ts_pending,
+            info,
+        } => {
+            collect_type_exports(type_exports, &mut mref_indices);
+            for exp in exports {
+                match exp {
+                    pack::Export::ExportFrom(r_idx) => push_remote(*r_idx, &mut mref_indices),
+                    pack::Export::ExportRef(pack::PackedRef::RemoteRef(rr)) => {
+                        push_remote(rr.index, &mut mref_indices);
+                    }
+                    _ => {}
+                }
+            }
+            for pending in ts_pending {
+                match pending {
+                    pack::TsPendingExport::TsExportFrom { mref, .. } => {
+                        mref_indices.insert(mref.as_usize());
+                    }
+                    pack::TsPendingExport::TsExportRef {
+                        ref_,
+                        import_provenance,
+                        ..
+                    } => {
+                        if let Some((mref, _)) = import_provenance {
+                            mref_indices.insert(mref.as_usize());
+                        }
+                        if let pack::PackedRef::RemoteRef(rr) = ref_ {
+                            push_remote(rr.index, &mut mref_indices);
+                        }
+                    }
+                }
+            }
+            for (_, mref_idx) in info.stars.iter().chain(info.type_stars.iter()) {
+                mref_indices.insert(mref_idx.as_usize());
+            }
+        }
+    }
+    mref_indices
+        .into_iter()
+        .map(|i| sig.module_refs.get(Index::<Userland>::new(i)).dupe())
+        .collect()
+}
+
 fn parse_libs<'arena: 'ast, 'ast>(
     opts: &TypeSigOptions,
     arenas: &'arena bumpalo::Bump,
     ordered_asts: &[(&'ast Program<Loc, Loc>, TypeStrictnessKind)],
     source_modules: &[BuiltinSourceModule<'ast>],
+    reexport_edges: &ReexportEdges,
 ) -> (
     parse::scope::Scopes<'arena, 'ast>,
     parse::Tables<'arena, 'ast>,
@@ -139,8 +227,14 @@ fn parse_libs<'arena: 'ast, 'ast>(
     // Like TypeScript, the blocks that augment modules merge into them once every module is
     // parsed.
     let module_enabled = opts.ts_augmentation_support.module_enabled();
+    let reexport_target_files: BTreeSet<&FileKey> = if module_enabled {
+        reexport_edges.values().collect()
+    } else {
+        BTreeSet::new()
+    };
     let mut augmentation_blocks = Vec::new();
-    let mut augmented_modules = AugmentedModules::new();
+    let mut parsed_modules = AugmentedModules::new();
+    let mut active_augmented: BTreeSet<FileKey> = BTreeSet::new();
     for BuiltinSourceModule {
         ast,
         strictness_kind,
@@ -173,8 +267,17 @@ fn parse_libs<'arena: 'ast, 'ast>(
             _ => aug_opts,
         };
         let augmented = module_enabled && *augmented;
+        let is_reexport_target = module_enabled
+            && ast
+                .loc
+                .source
+                .as_ref()
+                .is_some_and(|f| reexport_target_files.contains(f));
+        let track_module_exports = augmented || is_reexport_target;
         let (strict, platform_availability_set) = match own_signature {
-            Some(own) if augmented => (own.strict, own.platform_availability_set.clone()),
+            Some(own) if track_module_exports => {
+                (own.strict, own.platform_availability_set.clone())
+            }
             _ => (true, None),
         };
         if global_enabled {
@@ -235,18 +338,25 @@ fn parse_libs<'arena: 'ast, 'ast>(
                     target,
                 ));
             } else {
-                let opts = if augmented { module_opts } else { aug_opts };
+                let opts = if track_module_exports {
+                    module_opts
+                } else {
+                    aug_opts
+                };
                 parse::statement(opts, module_scope, &mut scopes, &mut tbls, stmt);
             }
         }
-        if augmented && let Some(file) = ast.loc.source.dupe() {
+        if track_module_exports && let Some(file) = ast.loc.source.dupe() {
             parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
             let exports = parse::scope::exports_exn(&mut scopes, module_scope);
             let file_loc = tbls.push_loc(Loc {
                 source: Some(file.dupe()),
                 ..LOC_NONE
             });
-            augmented_modules.insert(file, (file_loc, exports, module_opts.clone()));
+            if augmented {
+                active_augmented.insert(file.dupe());
+            }
+            parsed_modules.insert(file, (file_loc, exports, module_opts.clone()));
         } else if has_umd_global {
             parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
         }
@@ -254,14 +364,31 @@ fn parse_libs<'arena: 'ast, 'ast>(
             tbls.set_current_source(None);
         }
     }
+    if module_enabled && !reexport_edges.is_empty() {
+        let reexport_targets = reexport_edges
+            .iter()
+            .filter_map(|((from_file, spec), to_file)| {
+                let (_, exports, _) = parsed_modules.get(to_file)?;
+                Some((
+                    (from_file.dupe(), spec.dupe()),
+                    (to_file.dupe(), exports.dupe()),
+                ))
+            })
+            .collect();
+        scopes.set_reexport_targets(reexport_targets);
+    }
     for (aug_opts, strictness_kind, source, module_scope, decl, target) in augmentation_blocks {
-        let module = match target {
-            ModuleAugmentationTarget::File(file) => augmented_modules
-                .get(file)
-                .map(|(loc, exports, _)| (loc.dupe(), exports.dupe())),
-            ModuleAugmentationTarget::Library(name) => {
-                parse::scope::library_module(&scopes, global_scope, name)
-            }
+        let (target_file_opt, module) = match target {
+            ModuleAugmentationTarget::File(file) => (
+                Some(file.dupe()),
+                parsed_modules
+                    .get(file)
+                    .map(|(loc, exports, _)| (loc.dupe(), exports.dupe())),
+            ),
+            ModuleAugmentationTarget::Library(name) => (
+                None,
+                parse::scope::library_module(&scopes, global_scope, name),
+            ),
         };
         let Some((module_loc, module_exports)) = module else {
             continue;
@@ -276,9 +403,13 @@ fn parse_libs<'arena: 'ast, 'ast>(
             module_loc,
             module_exports,
             decl,
+            target_file_opt,
+            &mut active_augmented,
         );
         tbls.set_current_source(None);
     }
+    parsed_modules.retain(|file, _| active_augmented.contains(file));
+    let augmented_modules = parsed_modules;
     // `globalThis` holds the globals of every library file.
     let global_this_strictness_kind = ordered_asts
         .iter()
@@ -698,9 +829,10 @@ pub fn parse_and_pack_builtins<'arena: 'ast, 'ast>(
     arenas: &'arena bumpalo::Bump,
     ordered_asts: &[(&'ast Program<Loc, Loc>, TypeStrictnessKind)],
     source_modules: &[BuiltinSourceModule<'ast>],
+    reexport_edges: &ReexportEdges,
 ) -> (Vec<Errno<Index<Loc>>>, Table<Loc>, Builtins<Loc>) {
     let (scopes, tbls, globals, augmented_modules) =
-        parse_libs(opts, arenas, ordered_asts, source_modules);
+        parse_libs(opts, arenas, ordered_asts, source_modules, reexport_edges);
     pack_builtins(opts, scopes, tbls, globals, augmented_modules)
 }
 

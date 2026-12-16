@@ -27,3 +27,26 @@ declare module './target' {
     type Res = string;
   }
 }
+
+declare module './barrel' {
+  interface Widget {
+    viaBarrel: number;
+    barrelParent?: Widget;
+    barrelHelper?: Ns.Existing;
+  }
+
+  namespace Ns {
+    const viaBarrelNs: number;
+  }
+}
+
+declare module './reexport_alias' {
+  interface AliasedWidget {
+    viaAlias: boolean;
+    aliasSelf?: AliasedWidget;
+  }
+
+  interface PlainAlias {
+    viaPlainAlias: string;
+  }
+}

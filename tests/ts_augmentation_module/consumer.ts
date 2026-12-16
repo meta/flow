@@ -99,6 +99,13 @@ const newFnNsRes: newFnWithTypeNs.Res = 'ok';
 
 // Through a barrel's `export *` and `typeof import`:
 const barrelId: number = barrelWidget.payload.id;
+const viaBarrelOk: number = widget.viaBarrel;
+const viaBarrelParentOk: string | void = widget.barrelParent?.name;
+const viaBarrelHelperOk: string | void = widget.barrelHelper?.b;
+const viaBarrelNsOk: number = Ns.viaBarrelNs;
+const viaAliasOk: boolean = widget.viaAlias;
+const viaAliasSelfOk: string | void = widget.aliasSelf?.name;
+const viaPlainAliasOk: string = widget.viaPlainAlias;
 declare const barrelBox: BarrelBox<string>;
 const barrelUnwrapped: string = barrelBox.unwrap();
 declare const targetNs: typeof import('./target');
@@ -130,3 +137,5 @@ const bad13: string = subBox.chain().sub; // error: boolean ~> string
 const bad14: number = newFnNsRes; // error: string ~> number
 const bad15: number = getLibThing().widget.name; // error: string ~> number
 const bad16: number = new Munged()._private; // error: munged
+const bad17: string = widget.viaBarrel; // error: number ~> string
+const bad18: number = widget.viaAlias; // error: boolean ~> number

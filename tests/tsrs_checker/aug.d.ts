@@ -19,3 +19,13 @@ declare module './dep' {
   export type ExtraBadge = Badge;
   export const extraVersion: number;
 }
+
+declare module './reexport_barrel' {
+  interface ReexportedWidget {
+    meta?: Badge;
+  }
+  namespace ReexportedNs {
+    export type Tag = string;
+    export const ver: number;
+  }
+}

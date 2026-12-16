@@ -48,6 +48,7 @@ use flow_type_sig::type_sig;
 use flow_type_sig::type_sig_options::TypeSigOptions;
 use flow_type_sig::type_sig_utils;
 use flow_type_sig::type_sig_utils::BuiltinSourceModule;
+use flow_type_sig::type_sig_utils::ReexportEdges;
 use flow_typing_builtins::Builtins;
 use flow_typing_builtins::LazyModule;
 use flow_typing_builtins::LazyVal;
@@ -2220,14 +2221,20 @@ fn merge_libs_from_ordered_asts(
         flow_common::type_strictness::TypeStrictnessKind,
     )],
     source_modules: &[BuiltinSourceModule<'_>],
+    reexport_edges: &ReexportEdges,
 ) -> (
     flow_error::ErrorSet,
     compact_table::Table<Loc>,
     flow_type_sig::packed_type_sig::Builtins<Loc>,
 ) {
     let arenas = bumpalo::Bump::new();
-    let (builtin_errors, builtin_locs, builtins) =
-        type_sig_utils::parse_and_pack_builtins(sig_opts, &arenas, ordered_asts, source_modules);
+    let (builtin_errors, builtin_locs, builtins) = type_sig_utils::parse_and_pack_builtins(
+        sig_opts,
+        &arenas,
+        ordered_asts,
+        source_modules,
+        reexport_edges,
+    );
     let builtin_errors: Vec<FlowError<ALoc>> = builtin_errors
         .into_iter()
         .filter_map(|err| match err {
@@ -2266,6 +2273,7 @@ pub fn merge_lib_files(
         Arc<ast::Program<Loc, Loc>>,
     )],
     source_modules: &[BuiltinSourceModule<'_>],
+    reexport_edges: &ReexportEdges,
 ) -> (flow_error::ErrorSet, MasterContext) {
     let global_libdefs: Arc<BTreeSet<FileKey>> = Arc::new(
         ordered_asts
@@ -2292,7 +2300,7 @@ pub fn merge_lib_files(
         .map(|(strictness_kind, ast)| (ast.as_ref(), *strictness_kind))
         .collect();
     let (builtin_errors, builtin_locs, builtins) =
-        merge_libs_from_ordered_asts(sig_opts, &ordered_asts, source_modules);
+        merge_libs_from_ordered_asts(sig_opts, &ordered_asts, source_modules, reexport_edges);
     match builtin_leader_file_key {
         None => (builtin_errors, MasterContext::empty()),
         Some(builtin_leader_file_key) => (

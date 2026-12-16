@@ -94,7 +94,7 @@ fn print_builtins(contents_indent: &str) -> Vec<Export> {
     opts.for_builtins = true;
     let asts = [(&ast, flow_common::type_strictness::TypeStrictnessKind::Flow)];
     let (_errors, _locs, packed_sig) =
-        type_sig_utils::parse_and_pack_builtins(&opts, &arena, &asts, &[]);
+        type_sig_utils::parse_and_pack_builtins(&opts, &arena, &asts, &[], &Default::default());
     let exports = of_builtins(&packed_sig);
     exports.iter().cloned().collect()
 }

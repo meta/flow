@@ -664,6 +664,7 @@ fn init_builtins(params: &Value) -> Result<Value, String> {
         Arc::default(),
         &asts,
         &source_modules,
+        &BTreeMap::new(),
     );
     STATE.with(|state| {
         state.borrow_mut().master_cx = Arc::new(master_cx);

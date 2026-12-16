@@ -330,8 +330,13 @@ impl TslibStore {
             .collect();
         let arena = bumpalo::Bump::new();
         let sig_opts = default_builtin_sig_options();
-        let (_errs, _locs, builtins) =
-            type_sig_utils::parse_and_pack_builtins(&sig_opts, &arena, &ordered, &[]);
+        let (_errs, _locs, builtins) = type_sig_utils::parse_and_pack_builtins(
+            &sig_opts,
+            &arena,
+            &ordered,
+            &[],
+            &BTreeMap::new(),
+        );
         let built = Arc::new(BuiltinsCache::new(&builtins, "/.lib/lib.d.ts"));
         let mut guard = self.cache.lock().expect("cache");
         let entry = guard.entry(cache_key_str).or_insert_with(|| built.dupe());
@@ -449,8 +454,13 @@ impl TslibStore {
             .collect();
         let arena = bumpalo::Bump::new();
         let sig_opts = default_builtin_sig_options();
-        let (_errs, _locs, builtins) =
-            type_sig_utils::parse_and_pack_builtins(&sig_opts, &arena, &ordered, &augs);
+        let (_errs, _locs, builtins) = type_sig_utils::parse_and_pack_builtins(
+            &sig_opts,
+            &arena,
+            &ordered,
+            &augs,
+            &BTreeMap::new(),
+        );
         builtins
     }
 }

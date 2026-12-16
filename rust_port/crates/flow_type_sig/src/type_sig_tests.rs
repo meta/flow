@@ -220,8 +220,13 @@ fn print_builtins_with_global_augmentations(
             augmented: false,
         })
         .collect();
-    let (errors, locs, builtins) =
-        type_sig_utils::parse_and_pack_builtins(&opts, &arena, &ast_refs, &source_modules);
+    let (errors, locs, builtins) = type_sig_utils::parse_and_pack_builtins(
+        &opts,
+        &arena,
+        &ast_refs,
+        &source_modules,
+        &BTreeMap::new(),
+    );
     format_builtins(&errors, &locs, &builtins)
 }
 
@@ -388,8 +393,13 @@ fn print_builtins_with_source_modules(
             }
         })
         .collect();
-    let (errors, locs, builtins) =
-        type_sig_utils::parse_and_pack_builtins(&opts, &arena, &lib_asts, &source_modules);
+    let (errors, locs, builtins) = type_sig_utils::parse_and_pack_builtins(
+        &opts,
+        &arena,
+        &lib_asts,
+        &source_modules,
+        &BTreeMap::new(),
+    );
     format_builtins(&errors, &locs, &builtins)
 }
 

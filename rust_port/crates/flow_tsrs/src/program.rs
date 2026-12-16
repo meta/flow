@@ -848,12 +848,31 @@ impl FlowTsrsProgram {
     ) {
         if let Some(lazy) = &self.lazy {
             let mut target_augmented_paths = FxHashSet::default();
+            let mut worklist: Vec<(FileKey, String)> = Vec::new();
             for &aug_name in target_sf.module_augmentations() {
                 if aug_name.kind() == tsrs_ast::Kind::StringLiteral {
                     let spec = aug_name.as_string_literal().text();
                     if let Some(resolved) = lazy.provider.resolve_module(&file_key, spec) {
-                        target_augmented_paths
-                            .insert(normalize_tsrs_file_name(&resolved.file_name));
+                        let norm = normalize_tsrs_file_name(&resolved.file_name);
+                        if target_augmented_paths.insert(norm.clone()) {
+                            worklist.push((resolved.file_key, norm));
+                        }
+                    }
+                }
+            }
+            // Also bypass `builtins.augmented_files` for any module transitively re-exported by
+            // an augmented target so checking the augmenting file itself does not double-merge
+            // its own `declare module` declarations onto the pre-merged origin copy.
+            while let Some((cur_fk, _)) = worklist.pop() {
+                let Some(sig) = lazy.provider.load_module_sig(&cur_fk) else {
+                    continue;
+                };
+                for spec in flow_type_sig::type_sig_utils::reexport_module_refs(&sig) {
+                    if let Some(resolved) = lazy.provider.resolve_module(&cur_fk, spec.as_str()) {
+                        let norm = normalize_tsrs_file_name(&resolved.file_name);
+                        if target_augmented_paths.insert(norm.clone()) {
+                            worklist.push((resolved.file_key, norm));
+                        }
                     }
                 }
             }
