@@ -88,10 +88,26 @@ pub fn lower_program(
         program.clone()
     };
 
-    let program = match_lowering::lower_program(source, &program)?;
-    let (program, component) =
-        component_lowering::lower_program(&program, options.react_runtime_target)?;
-    let program = record_lowering::lower_program(&program)?;
+    // Each pass below maps the whole tree, so one runs only on a program that can hold what it
+    // lowers. The lexer gives `match` as a keyword, and the parser takes `component` and `hook` as
+    // one, only for a word that the source spells out with no escape, so no such syntax stands in a
+    // source without the word.
+    let program = if source.contains("match") {
+        match_lowering::lower_program(source, &program)?
+    } else {
+        program
+    };
+    let (program, component) = if source.contains("component") || source.contains("hook") {
+        component_lowering::lower_program(&program, options.react_runtime_target)?
+    } else {
+        (program, component_lowering::ComponentMetadata::default())
+    };
+    // A record expression, `Point {x: 1}`, has no keyword to look for in the source.
+    let program = if record_lowering::holds_record(&program) {
+        record_lowering::lower_program(&program)?
+    } else {
+        program
+    };
     let program = strip_flow::lower_program(&program);
 
     Ok(BabelProgram {

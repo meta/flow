@@ -773,3 +773,52 @@ function Foo({value}) {
 "#
     );
 }
+
+/// `lower_program` leaves a pass out where the program holds nothing the pass lowers, so what it
+/// gives has to be what every pass in a row gives.
+#[test]
+fn a_pass_that_lower_program_leaves_out_would_change_nothing() {
+    for source in [
+        "const x: number = 1;",
+        "component Foo(a: string) { return a; }",
+        "export default component Foo() {}",
+        "hook useFoo() { return 1; }",
+        "declare component Foo();",
+        "const b = match (x) { 1 => 2, _ => 3 };",
+        "record R { a: number }",
+        "const a = Point {x: 1};",
+        "const a = ns.Point {x: Point {y: 1}};",
+        "f({a: [Point {x: 1}]}, ...(Point {x: 1}));",
+        "const a = <A b={Point {x: 1}}>{Point {x: 2}}</A>;",
+        "class C { p = Point {x: 1}; m(a = Point {x: 1}) { return Point {x: 1}; } }",
+        "const {a = Point {x: 1}, [(Point {x: 2}).x]: b} = c;",
+        "const a = () => `${(Point {x: 1}).x}`;",
+        "switch (x) { case 1: record R { a: number } }",
+        "component Foo() { return match (x) { 1 => Point {x: 1}, _ => null }; }",
+        r"const c\u006fmponent = 1, h\u006fok = 2, m\u0061tch = f(3);",
+    ] {
+        let program = parse(source);
+        let lowered = match_lowering::lower_program(source, &program).expect("match lowering");
+        let (lowered, _) = component_lowering::lower_program(&lowered, ReactRuntimeTarget::React19)
+            .expect("component lowering");
+        let lowered = record_lowering::lower_program(&lowered).expect("record lowering");
+        let lowered = strip_flow::lower_program(&lowered);
+        let options = BabelLoweringOptions {
+            lower_enums: false,
+            enum_runtime: EnumRuntime::Default,
+            react_runtime_target: ReactRuntimeTarget::React19,
+        };
+        let ours = super::lower_program(source, &program, &options)
+            .unwrap_or_else(|_| panic!("lowering {source}"));
+        assert_eq!(
+            print_estree(source, &ours.program),
+            print_estree(source, &lowered),
+            "{source}"
+        );
+        assert_eq!(
+            record_lowering::holds_record(&program),
+            source.contains("Point {") || source.contains("record "),
+            "{source}"
+        );
+    }
+}

@@ -415,6 +415,45 @@ impl<'ast> AstVisitor<'ast, Loc> for RecordLowerer {
     }
 }
 
+/// A record declaration or a record expression, which ends a [`RecordFinder`]'s walk.
+struct RecordFound;
+
+struct RecordFinder;
+
+impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, RecordFound> for RecordFinder {
+    fn normalize_loc(loc: &'ast Loc) -> &'ast Loc {
+        loc
+    }
+
+    fn normalize_type(type_: &'ast Loc) -> &'ast Loc {
+        type_
+    }
+
+    fn expression(&mut self, expression: &'ast Expr) -> Result<(), RecordFound> {
+        match &**expression {
+            ExpressionInner::Record { .. } => Err(RecordFound),
+            _ => ast_visitor::expression_default(self, expression),
+        }
+    }
+
+    fn statement(&mut self, statement: &'ast Stmt) -> Result<(), RecordFound> {
+        match &**statement {
+            StatementInner::RecordDeclaration { .. } => Err(RecordFound),
+            _ => ast_visitor::statement_default(self, statement),
+        }
+    }
+
+    // No type holds a record.
+    fn type_(&mut self, _: &'ast ast::types::Type<Loc, Loc>) -> Result<(), RecordFound> {
+        Ok(())
+    }
+}
+
+/// Whether `program` holds anything [`lower_program`] replaces.
+pub(crate) fn holds_record(program: &ast::Program<Loc, Loc>) -> bool {
+    RecordFinder.program(program).is_err()
+}
+
 pub fn lower_program(
     program: &ast::Program<Loc, Loc>,
 ) -> Result<ast::Program<Loc, Loc>, BabelLoweringError> {
