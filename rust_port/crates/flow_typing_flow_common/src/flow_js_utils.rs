@@ -3394,7 +3394,6 @@ pub fn quick_error_fun_as_obj<'cx>(
     props: &flow_typing_type::type_::properties::PropertiesMap,
 ) -> Result<bool, FlowJsException> {
     use flow_typing_errors::error_message::ErrorMessage;
-    use flow_typing_type::type_::PropertyInner;
     use flow_typing_type::type_::properties::PropertiesMap;
 
     let statics_own_props = match statics.deref() {
@@ -3411,10 +3410,7 @@ pub fn quick_error_fun_as_obj<'cx>(
         Some(statics_own_props) => {
             let mut props_not_found = BTreeMap::new();
             for (x, p) in props.iter() {
-                let optional = match p.deref() {
-                    PropertyInner::Field(fd) => fd.optional,
-                    _ => false,
-                };
+                let optional = flow_typing_type::type_::property::is_optional(p);
                 if !(optional || is_function_prototype(x) || statics_own_props.contains_key(x)) {
                     props_not_found.insert(x.dupe(), p.dupe());
                 }
@@ -10098,6 +10094,17 @@ pub mod get_prop_t_kit {
                         ..field.dupe()
                     }))
                 }
+                PropertyInner::Method {
+                    key_loc,
+                    type_,
+                    optional: true,
+                    writable,
+                } if skip_optional => Property::new(PropertyInner::Method {
+                    key_loc: key_loc.dupe(),
+                    type_: type_.dupe(),
+                    optional: false,
+                    writable: *writable,
+                }),
                 _ => prop,
             };
             return Ok(Some((prop, PropertySource::PropertyMapProperty)));

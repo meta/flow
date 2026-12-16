@@ -19009,242 +19009,169 @@ pub fn mk_class_sig<'a>(
                                         func_annot_loc.dupe(),
                                         &func_annot,
                                     )?;
-                                    if optional {
-                                        let func_t = crate::func_sig::methodtype(
-                                            cx,
-                                            None,
-                                            mixed_t::make(func_sig.reason.dupe()),
-                                            &func_sig,
-                                        );
-                                        let optional_t = flow_typing_type::type_util::slot_value_t(
-                                            &func_t, true,
-                                        );
-                                        class_sig::add_field(
-                                            static_,
-                                            false,
-                                            override_,
-                                            name.dupe(),
-                                            id_loc.dupe(),
-                                            flow_common::polarity::Polarity::Neutral,
-                                            class_types::Field::Annot(func_t.dupe()),
-                                            true,
-                                            &mut class_sig,
-                                        );
-                                        check_duplicate_name(
-                                            cx,
-                                            &mut public_seen_names,
-                                            id_loc.dupe(),
-                                            &name,
-                                            static_,
-                                            false,
-                                            ClassMemberKind::ClassMemberField,
-                                        );
-                                        let elem_loc_c = elem_loc.dupe();
-                                        let key_c = key.clone();
-                                        let annot_loc_c = annot_loc.dupe();
-                                        let func_annot_loc_c = func_annot_loc.dupe();
-                                        let optional_t_c = optional_t.dupe();
-                                        let func_t_c = func_t.dupe();
-                                        let typed_func_c = typed_func.clone();
-                                        let ts_accessibility_c = ts_accessibility.clone();
-                                        let comments_c = comments.clone();
-                                        #[allow(clippy::arc_with_non_send_sync)]
-                                        let get_element = Box::new(
-                                            move |_cx: &mut Context<'_>| -> Result<
-                                                ast::class::BodyElement<ALoc, (ALoc, Type)>,
-                                                JobError,
-                                            > {
-                                                Ok(ast::class::BodyElement::DeclareMethod(
-                                                    ast::class::DeclareMethod {
-                                                        loc: (elem_loc_c, optional_t_c.dupe()),
-                                                        kind,
-                                                        key: key_c.typed(optional_t_c.dupe()),
-                                                        annot: ast::types::Annotation {
-                                                            loc: annot_loc_c,
-                                                            annotation: ast::types::Type::new(
-                                                                ast::types::TypeInner::Function {
-                                                                    loc: (
-                                                                        func_annot_loc_c,
-                                                                        func_t_c,
-                                                                    ),
-                                                                    inner: std::sync::Arc::new(
-                                                                        typed_func_c,
-                                                                    ),
-                                                                },
-                                                            ),
-                                                        },
-                                                        static_,
-                                                        override_,
-                                                        optional,
-                                                        ts_accessibility: ts_accessibility_c,
-                                                        comments: comments_c,
+                                    use std::cell::RefCell;
+                                    use std::rc::Rc;
+                                    let func_t_ref: Rc<RefCell<Option<Type>>> =
+                                        Rc::new(RefCell::new(None));
+                                    let func_t_ref_c = func_t_ref.dupe();
+                                    let set_type: class_types::SetType =
+                                        Rc::new(move |t| *func_t_ref_c.borrow_mut() = Some(t));
+                                    let id_loc_for_get = id_loc.dupe();
+                                    let elem_loc_c = elem_loc.dupe();
+                                    let key_c = key.clone();
+                                    let annot_loc_c = annot_loc.dupe();
+                                    let func_annot_loc_c = func_annot_loc.dupe();
+                                    let typed_func_c = typed_func.clone();
+                                    let ts_accessibility_c = ts_accessibility.clone();
+                                    let comments_c = comments.clone();
+                                    #[allow(clippy::arc_with_non_send_sync)]
+                                    let get_element = Box::new(
+                                        move |_cx: &mut Context<'_>| -> Result<
+                                            ast::class::BodyElement<ALoc, (ALoc, Type)>,
+                                            JobError,
+                                        > {
+                                            let func_t =
+                                                func_t_ref.borrow().clone().unwrap_or_else(|| {
+                                                    type_::empty_t::at(id_loc_for_get.dupe())
+                                                });
+                                            let member_t =
+                                                flow_typing_type::type_util::slot_value_t(
+                                                    &func_t, optional,
+                                                );
+                                            Ok(ast::class::BodyElement::DeclareMethod(
+                                                ast::class::DeclareMethod {
+                                                    loc: (elem_loc_c, member_t.dupe()),
+                                                    kind,
+                                                    key: key_c.typed(member_t),
+                                                    annot: ast::types::Annotation {
+                                                        loc: annot_loc_c,
+                                                        annotation: ast::types::Type::new(
+                                                            ast::types::TypeInner::Function {
+                                                                loc: (
+                                                                    func_annot_loc_c,
+                                                                    func_t.dupe(),
+                                                                ),
+                                                                inner: std::sync::Arc::new(
+                                                                    typed_func_c,
+                                                                ),
+                                                            },
+                                                        ),
                                                     },
-                                                ))
-                                            },
-                                        );
-                                        rev_elements.push(get_element);
-                                    } else {
-                                        use std::cell::RefCell;
-                                        use std::rc::Rc;
-                                        let func_t_ref: Rc<RefCell<Option<Type>>> =
-                                            Rc::new(RefCell::new(None));
-                                        let func_t_ref_c = func_t_ref.dupe();
-                                        let set_type: class_types::SetType =
-                                            Rc::new(move |t| *func_t_ref_c.borrow_mut() = Some(t));
-                                        let id_loc_for_get = id_loc.dupe();
-                                        let elem_loc_c = elem_loc.dupe();
-                                        let key_c = key.clone();
-                                        let annot_loc_c = annot_loc.dupe();
-                                        let func_annot_loc_c = func_annot_loc.dupe();
-                                        let typed_func_c = typed_func.clone();
-                                        let ts_accessibility_c = ts_accessibility.clone();
-                                        let comments_c = comments.clone();
-                                        #[allow(clippy::arc_with_non_send_sync)]
-                                        let get_element = Box::new(
-                                            move |_cx: &mut Context<'_>| -> Result<
-                                                ast::class::BodyElement<ALoc, (ALoc, Type)>,
-                                                JobError,
-                                            > {
-                                                let func_t = func_t_ref
-                                                    .borrow()
-                                                    .clone()
-                                                    .unwrap_or_else(|| {
-                                                        type_::empty_t::at(id_loc_for_get.dupe())
-                                                    });
-                                                Ok(ast::class::BodyElement::DeclareMethod(
-                                                    ast::class::DeclareMethod {
-                                                        loc: (elem_loc_c, func_t.dupe()),
-                                                        kind,
-                                                        key: key_c.typed(func_t.dupe()),
-                                                        annot: ast::types::Annotation {
-                                                            loc: annot_loc_c,
-                                                            annotation: ast::types::Type::new(
-                                                                ast::types::TypeInner::Function {
-                                                                    loc: (
-                                                                        func_annot_loc_c,
-                                                                        func_t.dupe(),
-                                                                    ),
-                                                                    inner: std::sync::Arc::new(
-                                                                        typed_func_c,
-                                                                    ),
-                                                                },
-                                                            ),
-                                                        },
-                                                        static_,
-                                                        override_,
-                                                        optional,
-                                                        ts_accessibility: ts_accessibility_c,
-                                                        comments: comments_c,
-                                                    },
-                                                ))
-                                            },
-                                        );
-                                        match kind {
-                                            ast::class::MethodKind::Get
-                                            | ast::class::MethodKind::Set => {
-                                                flow_js::add_output_non_speculating(
-                                                    cx,
-                                                    ErrorMessage::EUnsafeGettersSetters(
-                                                        elem_loc.dupe(),
-                                                    ),
-                                                );
-                                            }
-                                            _ => {}
-                                        }
-                                        match kind {
-                                            ast::class::MethodKind::Constructor => {
-                                                class_sig::append_constructor_replacing_default(
-                                                    Some(id_loc.dupe()),
-                                                    func_sig,
-                                                    None,
-                                                    Some(set_type),
-                                                    &mut class_sig,
-                                                );
-                                            }
-                                            ast::class::MethodKind::Method => {
-                                                class_sig::append_method(
                                                     static_,
-                                                    false,
                                                     override_,
-                                                    name.dupe(),
-                                                    id_loc.dupe(),
-                                                    None,
-                                                    false,
-                                                    func_sig,
-                                                    None,
-                                                    Some(set_type),
-                                                    &mut class_sig,
-                                                );
-                                            }
-                                            ast::class::MethodKind::Get => {
-                                                class_sig::add_getter(
-                                                    static_,
-                                                    false,
-                                                    override_,
-                                                    name.dupe(),
-                                                    id_loc.dupe(),
-                                                    None,
-                                                    func_sig,
-                                                    None,
-                                                    Some(set_type),
-                                                    &mut class_sig,
-                                                );
-                                            }
-                                            ast::class::MethodKind::Set => {
-                                                class_sig::add_setter(
-                                                    static_,
-                                                    false,
-                                                    override_,
-                                                    name.dupe(),
-                                                    id_loc.dupe(),
-                                                    None,
-                                                    func_sig,
-                                                    None,
-                                                    Some(set_type),
-                                                    &mut class_sig,
-                                                );
-                                            }
+                                                    optional,
+                                                    ts_accessibility: ts_accessibility_c,
+                                                    comments: comments_c,
+                                                },
+                                            ))
+                                        },
+                                    );
+                                    match kind {
+                                        ast::class::MethodKind::Get
+                                        | ast::class::MethodKind::Set => {
+                                            flow_js::add_output_non_speculating(
+                                                cx,
+                                                ErrorMessage::EUnsafeGettersSetters(
+                                                    elem_loc.dupe(),
+                                                ),
+                                            );
                                         }
-                                        // For overloaded methods, only flag the first occurrence so
-                                        // N overloads don't produce N-1 duplicate-name errors.
-                                        let class_member_kind = match kind {
-                                            ast::class::MethodKind::Constructor => None,
-                                            ast::class::MethodKind::Method => {
-                                                Some(ClassMemberKind::ClassMemberMethod)
-                                            }
-                                            ast::class::MethodKind::Get => {
-                                                Some(ClassMemberKind::ClassMemberGetter)
-                                            }
-                                            ast::class::MethodKind::Set => {
-                                                Some(ClassMemberKind::ClassMemberSetter)
-                                            }
-                                        };
-                                        match class_member_kind {
-                                            None => {}
-                                            Some(ClassMemberKind::ClassMemberMethod)
-                                                if {
-                                                    let names_map = if static_ {
-                                                        &public_seen_names.static_names
-                                                    } else {
-                                                        &public_seen_names.instance_names
-                                                    };
-                                                    names_map.get(&name).copied()
-                                                        == Some(ClassMemberKind::ClassMemberMethod)
-                                                } => {}
-                                            Some(k) => {
-                                                check_duplicate_name(
-                                                    cx,
-                                                    &mut public_seen_names,
-                                                    id_loc.dupe(),
-                                                    &name,
-                                                    static_,
-                                                    false,
-                                                    k,
-                                                );
-                                            }
-                                        }
-                                        rev_elements.push(get_element);
+                                        _ => {}
                                     }
+                                    match kind {
+                                        ast::class::MethodKind::Constructor => {
+                                            class_sig::append_constructor_replacing_default(
+                                                Some(id_loc.dupe()),
+                                                func_sig,
+                                                None,
+                                                Some(set_type),
+                                                &mut class_sig,
+                                            );
+                                        }
+                                        ast::class::MethodKind::Method => {
+                                            class_sig::append_method(
+                                                static_,
+                                                false,
+                                                override_,
+                                                name.dupe(),
+                                                id_loc.dupe(),
+                                                None,
+                                                false,
+                                                optional,
+                                                func_sig,
+                                                None,
+                                                Some(set_type),
+                                                &mut class_sig,
+                                            );
+                                        }
+                                        ast::class::MethodKind::Get => {
+                                            class_sig::add_getter(
+                                                static_,
+                                                false,
+                                                override_,
+                                                name.dupe(),
+                                                id_loc.dupe(),
+                                                None,
+                                                func_sig,
+                                                None,
+                                                Some(set_type),
+                                                &mut class_sig,
+                                            );
+                                        }
+                                        ast::class::MethodKind::Set => {
+                                            class_sig::add_setter(
+                                                static_,
+                                                false,
+                                                override_,
+                                                name.dupe(),
+                                                id_loc.dupe(),
+                                                None,
+                                                func_sig,
+                                                None,
+                                                Some(set_type),
+                                                &mut class_sig,
+                                            );
+                                        }
+                                    }
+                                    // For overloaded methods, only flag the first occurrence so
+                                    // N overloads don't produce N-1 duplicate-name errors.
+                                    let class_member_kind = match kind {
+                                        ast::class::MethodKind::Constructor => None,
+                                        ast::class::MethodKind::Method => {
+                                            Some(ClassMemberKind::ClassMemberMethod)
+                                        }
+                                        ast::class::MethodKind::Get => {
+                                            Some(ClassMemberKind::ClassMemberGetter)
+                                        }
+                                        ast::class::MethodKind::Set => {
+                                            Some(ClassMemberKind::ClassMemberSetter)
+                                        }
+                                    };
+                                    match class_member_kind {
+                                        None => {}
+                                        Some(ClassMemberKind::ClassMemberMethod)
+                                            if {
+                                                let names_map = if static_ {
+                                                    &public_seen_names.static_names
+                                                } else {
+                                                    &public_seen_names.instance_names
+                                                };
+                                                names_map.get(&name).copied()
+                                                    == Some(ClassMemberKind::ClassMemberMethod)
+                                            } => {}
+                                        Some(k) => {
+                                            check_duplicate_name(
+                                                cx,
+                                                &mut public_seen_names,
+                                                id_loc.dupe(),
+                                                &name,
+                                                static_,
+                                                false,
+                                                k,
+                                            );
+                                        }
+                                    }
+                                    rev_elements.push(get_element);
                                 }
                                 _ => {
                                     flow_js::add_output_non_speculating(

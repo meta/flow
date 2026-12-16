@@ -960,9 +960,10 @@ pub(crate) fn loc_of_obj_annot_prop<T>(
                 loc_of_index(loc_source, loc_of_aloc, *index)
             }
         },
-        ObjAnnotProp::ObjAnnotMethod(
-            deref!(type_sig::ObjAnnotMethodData { id_loc: index, .. }),
-        ) => loc_of_index(loc_source, loc_of_aloc, *index),
+        ObjAnnotProp::ObjAnnotMethod(deref!(ms)) => {
+            let type_sig::ObjAnnotMethodData { id_loc: index, .. } = &ms[0];
+            loc_of_index(loc_source, loc_of_aloc, *index)
+        }
     }
 }
 

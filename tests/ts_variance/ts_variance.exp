@@ -111,8 +111,12 @@ References:
 
 Error -------------------------------------------------------------------------------------- method_bivariance.ts:135:43
 
-Cannot assign `wrongOverloadedEventLike` to `overloadedWrongKey` because in property `addEventListener` > the first
-parameter: `string` [1] is incompatible with `2` [2]. [incompatible-type]
+Cannot assign `wrongOverloadedEventLike` to `overloadedWrongKey` because in property `addEventListener`:
+[incompatible-use]
+ - Either cannot assign `wrongOverloadedEventLike` to `overloadedWrongKey` because in property `addEventListener` > the
+   first parameter: `string` [1] is incompatible with `1` [2].
+ - Or cannot assign `wrongOverloadedEventLike` to `overloadedWrongKey` because in property `addEventListener` > the
+   first parameter: `string` [1] is incompatible with `2` [3].
 
    method_bivariance.ts:135:43
    135| const overloadedWrongKey: BaseEventLike = wrongOverloadedEventLike; // ERROR: no overload accepts string events
@@ -122,38 +126,12 @@ References:
    method_bivariance.ts:97:26
     97|   addEventListener(type: string, listener: Listener<Animal> | null): void;
                                  ^^^^^^ [1]
+   method_bivariance.ts:131:26
+   131|   addEventListener(type: 1, listener: Listener<Animal>): void;
+                                 ^ [2]
    method_bivariance.ts:132:26
    132|   addEventListener(type: 2, listener: Listener<Dog>): void;
-                                 ^ [2]
-
-
-Error -------------------------------------------------------------------------------------- method_bivariance.ts:135:43
-
-Cannot assign `wrongOverloadedEventLike` to `overloadedWrongKey` because in the second parameter of property
-`addEventListener`: [incompatible-type]
- - Either in the first parameter: property `bark` is missing in `Animal` [1] but exists in `Dog` [2].
- - Or `(event: Dog) => void` [3] is incompatible with `null` [4].
-
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
-
-   method_bivariance.ts:135:43
-   135| const overloadedWrongKey: BaseEventLike = wrongOverloadedEventLike; // ERROR: no overload accepts string events
-                                                  ^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   method_bivariance.ts:97:53
-    97|   addEventListener(type: string, listener: Listener<Animal> | null): void;
-                                                            ^^^^^^ [1]
-   method_bivariance.ts:132:48
-   132|   addEventListener(type: 2, listener: Listener<Dog>): void;
-                                                       ^^^ [2]
-   method_bivariance.ts:132:39
-   132|   addEventListener(type: 2, listener: Listener<Dog>): void;
-                                              ^^^^^^^^^^^^^ [3]
-   method_bivariance.ts:97:63
-    97|   addEventListener(type: string, listener: Listener<Animal> | null): void;
-                                                                      ^^^^ [4]
+                                 ^ [3]
 
 
 Error -------------------------------------------------------------------------------------- method_bivariance.ts:146:35
@@ -664,4 +642,4 @@ References:
 
 
 
-Found 32 errors
+Found 31 errors

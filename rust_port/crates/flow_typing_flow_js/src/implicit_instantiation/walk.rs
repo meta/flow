@@ -654,6 +654,15 @@ fn field_for_indexer(p: &Property) -> PropertyType {
             polarity: f.polarity,
             optional: false,
         },
+        PropertyInner::Method {
+            type_,
+            optional: true,
+            ..
+        } => PropertyType::OrdinaryField {
+            type_: type_.dupe(),
+            polarity: Polarity::Positive,
+            optional: false,
+        },
         _ => property::property_type(p),
     }
 }

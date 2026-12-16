@@ -2184,6 +2184,19 @@ pub fn object_update_optionality<'cx>(
                             }))
                         }
                     }
+                    PropertyInner::Method {
+                        key_loc,
+                        type_,
+                        optional: true,
+                        writable,
+                    } if matches!(kind, ObjectUpdateOptionalityKind::Required) => {
+                        Property::new(PropertyInner::Method {
+                            key_loc: key_loc.dupe(),
+                            type_: type_.dupe(),
+                            optional: false,
+                            writable: if *frozen { false } else { *writable },
+                        })
+                    }
                     PropertyInner::Method { .. } if *frozen => {
                         property::with_polarity(p, Polarity::Positive)
                     }

@@ -4543,13 +4543,6 @@ pub(crate) mod scope {
                     loc.dupe(),
                     rename_tparams_in_fun_sig(rename_map, def),
                 ))),
-                Annot::MethodAnnot(deref!((loc, is_static, def))) => {
-                    Annot::MethodAnnot(Box::new((
-                        loc.dupe(),
-                        *is_static,
-                        rename_tparams_in_fun_sig(rename_map, def),
-                    )))
-                }
                 Annot::ComponentAnnot(deref!((loc, def))) => Annot::ComponentAnnot(Box::new((
                     loc.dupe(),
                     rename_tparams_in_component_sig(rename_map, def),
@@ -4870,15 +4863,23 @@ pub(crate) mod scope {
                 InterfaceProp::InterfaceAccess(accessor) => InterfaceProp::InterfaceAccess(
                     Box::new(rename_tparams_in_accessor(rename_map, accessor)),
                 ),
-                InterfaceProp::InterfaceMethod(methods) => InterfaceProp::InterfaceMethod(
-                    Box::new(methods.mapped_ref(|(id_loc, fn_loc, def)| {
-                        (
-                            id_loc.dupe(),
-                            fn_loc.dupe(),
-                            rename_tparams_in_fun_sig(rename_map, def),
-                        )
-                    })),
-                ),
+                InterfaceProp::InterfaceMethod(methods) => {
+                    InterfaceProp::InterfaceMethod(Box::new(methods.mapped_ref(
+                        |InterfaceMethodData {
+                             id_loc,
+                             fn_loc,
+                             optional,
+                             def,
+                         }| {
+                            InterfaceMethodData {
+                                id_loc: id_loc.dupe(),
+                                fn_loc: fn_loc.dupe(),
+                                optional: *optional,
+                                def: rename_tparams_in_fun_sig(rename_map, def),
+                            }
+                        },
+                    )))
+                }
             }
         }
 
@@ -4925,12 +4926,22 @@ pub(crate) mod scope {
                 ObjAnnotProp::ObjAnnotAccess(accessor) => ObjAnnotProp::ObjAnnotAccess(Box::new(
                     rename_tparams_in_accessor(rename_map, accessor),
                 )),
-                ObjAnnotProp::ObjAnnotMethod(inner) => {
-                    ObjAnnotProp::ObjAnnotMethod(Box::new(ObjAnnotMethodData {
-                        id_loc: inner.id_loc.dupe(),
-                        fn_loc: inner.fn_loc.dupe(),
-                        def: rename_tparams_in_fun_sig(rename_map, &inner.def),
-                    }))
+                ObjAnnotProp::ObjAnnotMethod(methods) => {
+                    ObjAnnotProp::ObjAnnotMethod(Box::new(methods.mapped_ref(
+                        |ObjAnnotMethodData {
+                             id_loc,
+                             fn_loc,
+                             optional,
+                             def,
+                         }| {
+                            ObjAnnotMethodData {
+                                id_loc: id_loc.dupe(),
+                                fn_loc: fn_loc.dupe(),
+                                optional: *optional,
+                                def: rename_tparams_in_fun_sig(rename_map, def),
+                            }
+                        },
+                    )))
                 }
             }
         }
@@ -5018,6 +5029,7 @@ pub(crate) mod scope {
                              async_,
                              generator,
                              uses_this,
+                             optional,
                              def,
                          }| ObjValueMethodData {
                             id_loc: id_loc.dupe(),
@@ -5025,6 +5037,7 @@ pub(crate) mod scope {
                             async_: *async_,
                             generator: *generator,
                             uses_this: *uses_this,
+                            optional: *optional,
                             def: rename_tparams_in_fun_sig(rename_map, def),
                         },
                     )))
@@ -5347,24 +5360,12 @@ pub(crate) mod scope {
     // from the one merged last, so the overloads of a library merged later come first.
     fn merge_method_overloads<'arena, 'ast>(
         tbls: &Tables<'arena, 'ast>,
-        old_sigs: &Vec1<(
-            LocNode<'arena>,
-            LocNode<'arena>,
-            FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
-        )>,
-        new_sigs: &Vec1<(
-            LocNode<'arena>,
-            LocNode<'arena>,
-            FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
-        )>,
-    ) -> Vec1<(
-        LocNode<'arena>,
-        LocNode<'arena>,
-        FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
-    )> {
+        old_sigs: &Vec1<InterfaceMethodData<LocNode<'arena>, Parsed<'arena, 'ast>>>,
+        new_sigs: &Vec1<InterfaceMethodData<LocNode<'arena>, Parsed<'arena, 'ast>>>,
+    ) -> Vec1<InterfaceMethodData<LocNode<'arena>, Parsed<'arena, 'ast>>> {
         let mut merged = new_sigs.clone();
         merged.extend(old_sigs.iter().cloned());
-        merged.sort_by_cached_key(|(id_loc, _, _)| Reverse(tbls.lib_merge_position(id_loc)));
+        merged.sort_by_cached_key(|m| Reverse(tbls.lib_merge_position(&m.id_loc)));
         merged
     }
 
@@ -8735,19 +8736,36 @@ mod obj_annot_acc {
 
         pub(super) fn add_method(
             &mut self,
+            overload: bool,
             name: FlowSmolStr,
             id_loc: LocNode<'arena>,
             fn_loc: LocNode<'arena>,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
-            self.props.insert(
-                name,
-                ObjAnnotProp::ObjAnnotMethod(Box::new(ObjAnnotMethodData {
-                    id_loc,
-                    fn_loc,
-                    def,
-                })),
-            );
+            let m = ObjAnnotMethodData {
+                id_loc,
+                fn_loc,
+                optional,
+                def,
+            };
+            if overload {
+                match self.props.entry(name) {
+                    std::collections::btree_map::Entry::Occupied(mut e) => {
+                        if let ObjAnnotProp::ObjAnnotMethod(ms) = e.get_mut() {
+                            ms.push(m);
+                        } else {
+                            e.insert(ObjAnnotProp::ObjAnnotMethod(Box::new(Vec1::new(m))));
+                        }
+                    }
+                    std::collections::btree_map::Entry::Vacant(e) => {
+                        e.insert(ObjAnnotProp::ObjAnnotMethod(Box::new(Vec1::new(m))));
+                    }
+                }
+            } else {
+                self.props
+                    .insert(name, ObjAnnotProp::ObjAnnotMethod(Box::new(Vec1::new(m))));
+            }
         }
 
         pub(super) fn add_accessor(
@@ -8784,15 +8802,17 @@ mod obj_annot_acc {
             key: Parsed<'arena, 'ast>,
             id_loc: LocNode<'arena>,
             fn_loc: LocNode<'arena>,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
             self.computed_props.push((
                 key,
-                ObjAnnotProp::ObjAnnotMethod(Box::new(ObjAnnotMethodData {
+                ObjAnnotProp::ObjAnnotMethod(Box::new(Vec1::new(ObjAnnotMethodData {
                     id_loc,
                     fn_loc,
+                    optional,
                     def,
-                })),
+                }))),
             ));
         }
 
@@ -8986,6 +9006,7 @@ mod class_acc {
             async_: bool,
             generator: bool,
             uses_this: bool,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
             let m = ObjValueMethodData {
@@ -8994,6 +9015,7 @@ mod class_acc {
                 async_,
                 generator,
                 uses_this,
+                optional,
                 def,
             };
             let map = if static_ {
@@ -9083,6 +9105,7 @@ mod class_acc {
             async_: bool,
             generator: bool,
             uses_this: bool,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
             let prop = ObjValueProp::ObjValueMethod(Box::new(Vec1::new(ObjValueMethodData {
@@ -9091,6 +9114,7 @@ mod class_acc {
                 async_,
                 generator,
                 uses_this,
+                optional,
                 def,
             })));
             if static_ {
@@ -9261,9 +9285,15 @@ mod declare_class_acc {
             name: FlowSmolStr,
             id_loc: LocNode<'arena>,
             fn_loc: LocNode<'arena>,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
-            let m = (id_loc, fn_loc, def);
+            let m = InterfaceMethodData {
+                id_loc,
+                fn_loc,
+                optional,
+                def,
+            };
             let map = if static_ {
                 &mut self.static_
             } else {
@@ -9340,9 +9370,15 @@ mod declare_class_acc {
             key: Parsed<'arena, 'ast>,
             id_loc: LocNode<'arena>,
             fn_loc: LocNode<'arena>,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
-            let prop = InterfaceProp::InterfaceMethod(Box::new(Vec1::new((id_loc, fn_loc, def))));
+            let prop = InterfaceProp::InterfaceMethod(Box::new(Vec1::new(InterfaceMethodData {
+                id_loc,
+                fn_loc,
+                optional,
+                def,
+            })));
             if static_ {
                 self.computed_static.push((key, prop));
             } else {
@@ -9467,9 +9503,15 @@ mod interface_acc {
             name: FlowSmolStr,
             id_loc: LocNode<'arena>,
             fn_loc: LocNode<'arena>,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
-            let m = (id_loc, fn_loc, def);
+            let m = InterfaceMethodData {
+                id_loc,
+                fn_loc,
+                optional,
+                def,
+            };
             match self.props.entry(name) {
                 std::collections::btree_map::Entry::Occupied(mut e) => {
                     if let InterfaceProp::InterfaceMethod(ms) = e.get_mut() {
@@ -9516,11 +9558,17 @@ mod interface_acc {
             key: Parsed<'arena, 'ast>,
             id_loc: LocNode<'arena>,
             fn_loc: LocNode<'arena>,
+            optional: bool,
             def: FunSig<LocNode<'arena>, Parsed<'arena, 'ast>>,
         ) {
             self.computed_props.push((
                 key,
-                InterfaceProp::InterfaceMethod(Box::new(Vec1::new((id_loc, fn_loc, def)))),
+                InterfaceProp::InterfaceMethod(Box::new(Vec1::new(InterfaceMethodData {
+                    id_loc,
+                    fn_loc,
+                    optional,
+                    def,
+                }))),
             ));
         }
 
@@ -9632,6 +9680,7 @@ mod object_literal_acc {
                 async_,
                 generator,
                 uses_this: false,
+                optional: false,
                 def,
             };
             self.props
@@ -10949,32 +10998,6 @@ fn optional_class_field<'arena, 'ast>(
     }
 }
 
-fn optional_method_as_field<'arena, 'ast>(
-    opts: &TypeSigOptions,
-    scope: ScopeId,
-    scopes: &mut scope::Scopes<'arena, 'ast>,
-    tbls: &mut Tables<'arena, 'ast>,
-    xs: &mut tparam_stack::TParamStack,
-    is_static: bool,
-    id_loc: &Loc,
-    fn_loc: &Loc,
-    func: &ast::types::Function<Loc, Loc>,
-) -> (LocNode<'arena>, Parsed<'arena, 'ast>) {
-    // Optional method: treat as optional field with function type.
-    // We must push fn_loc before id_loc because they share the same
-    // start position and fn_loc has a larger end, so fn_loc must come
-    // first in Packed_locs.compare_locs order. We then call
-    // function_type (not annot) to avoid pushing all inner locs
-    // before id_loc.
-    let fn_loc = tbls.push_loc(fn_loc.dupe());
-    let id_loc = tbls.push_loc(id_loc.dupe());
-    let def = function_type(true, opts, scope, scopes, tbls, xs, func);
-    let t = Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(Parsed::Annot(
-        Box::new(ParsedAnnot::MethodAnnot(Box::new((fn_loc, is_static, def)))),
-    )))));
-    (id_loc, t)
-}
-
 fn object_type<'arena, 'ast>(
     opts: &TypeSigOptions,
     scope: ScopeId,
@@ -10993,13 +11016,21 @@ fn object_type<'arena, 'ast>(
         acc: &mut obj_annot_acc::ObjAnnotAcc<'arena, 'ast>,
         id_loc: &Loc,
         name: &FlowSmolStr,
+        optional: bool,
         t: &ast::types::Type<Loc, Loc>,
     ) {
         if let TypeInner::Function { loc, inner, .. } = t.deref() {
             let fn_loc = tbls.push_loc(loc.dupe());
             let id_loc = tbls.push_loc(id_loc.dupe());
             let def = function_type(true, opts, scope, scopes, tbls, xs, inner.as_ref());
-            acc.add_method(name.clone(), id_loc, fn_loc, def);
+            acc.add_method(
+                tbls.strictness_kind.is_typescript_loose(),
+                name.clone(),
+                id_loc,
+                fn_loc,
+                optional,
+                def,
+            );
         } else {
             unreachable!("Unexpected method")
         }
@@ -11041,18 +11072,7 @@ fn object_type<'arena, 'ast>(
                         let (key_ref, ref_loc) = build_key(tbls, scopes, xs);
                         let def =
                             function_type(true, opts, scope, scopes, tbls, xs, inner.as_ref());
-                        if p.optional {
-                            let t = Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(
-                                Parsed::Annot(Box::new(ParsedAnnot::MethodAnnot(Box::new((
-                                    fn_loc, p.static_, def,
-                                ))))),
-                            ))));
-                            let polarity_val =
-                                polarity(p.variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
-                            acc.add_computed_field(key_ref, ref_loc, polarity_val, t);
-                        } else {
-                            acc.add_computed_method(key_ref, ref_loc, fn_loc, def);
-                        }
+                        acc.add_computed_method(key_ref, ref_loc, fn_loc, p.optional, def);
                     }
                     _ => unreachable!("unexpected method type"),
                 }
@@ -11072,32 +11092,9 @@ fn object_type<'arena, 'ast>(
                 match resolve_prop_key(&p.key) {
                     ResolvedPropKey::Named(name, id_loc) => {
                         if p.method {
-                            if p.optional {
-                                if let TypeInner::Function {
-                                    loc: fn_loc, inner, ..
-                                } = t.deref()
-                                {
-                                    let (id_loc, t) = optional_method_as_field(
-                                        opts,
-                                        scope,
-                                        scopes,
-                                        tbls,
-                                        xs,
-                                        p.static_,
-                                        &id_loc,
-                                        fn_loc,
-                                        inner.as_ref(),
-                                    );
-                                    let polarity_val = polarity(
-                                        p.variance.as_ref().map(|v| (v.loc.dupe(), v.clone())),
-                                    );
-                                    acc.add_field(name, id_loc, polarity_val, t);
-                                } else {
-                                    unreachable!("unexpected optional method type")
-                                }
-                            } else {
-                                add_method(opts, scope, scopes, tbls, xs, acc, &id_loc, &name, t);
-                            }
+                            add_method(
+                                opts, scope, scopes, tbls, xs, acc, &id_loc, &name, p.optional, t,
+                            );
                         } else {
                             let id_loc = tbls.push_loc(id_loc);
                             let value_loc = tbls.push_loc(t.loc().dupe());
@@ -11478,53 +11475,19 @@ fn interface_props<'arena, 'ast>(
         ) {
             match (p.method, &p.value) {
                 (true, O::PropertyValue::Init(Some(ty))) => {
-                    if let TypeInner::Function {
-                        loc: fn_loc, inner, ..
-                    } = ty.deref()
-                    {
-                        if p.optional {
-                            let (id_loc, t) = optional_method_as_field(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                xs,
-                                p.static_,
-                                &id_loc,
-                                fn_loc,
-                                inner.as_ref(),
-                            );
-                            let polarity_val =
-                                polarity(p.variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
-                            acc.add_field(name, id_loc, polarity_val, t);
+                    if let TypeInner::Function { inner, .. } = ty.deref() {
+                        let fn_loc = tbls.push_loc(p.loc.dupe());
+                        let id_loc = tbls.push_loc(id_loc);
+                        if is_construct_signature(p) {
+                            let def =
+                                function_type(false, opts, scope, scopes, tbls, xs, inner.as_ref());
+                            acc.append_construct(Parsed::Annot(Box::new(ParsedAnnot::FunAnnot(
+                                Box::new((fn_loc, def)),
+                            ))));
                         } else {
-                            let fn_loc = tbls.push_loc(p.loc.dupe());
-                            let id_loc = tbls.push_loc(id_loc);
-                            if is_construct_signature(p) {
-                                let def = function_type(
-                                    false,
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    xs,
-                                    inner.as_ref(),
-                                );
-                                acc.append_construct(Parsed::Annot(Box::new(
-                                    ParsedAnnot::FunAnnot(Box::new((fn_loc, def))),
-                                )));
-                            } else {
-                                let def = function_type(
-                                    true,
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    xs,
-                                    inner.as_ref(),
-                                );
-                                acc.append_method(name, id_loc, fn_loc, def);
-                            }
+                            let def =
+                                function_type(true, opts, scope, scopes, tbls, xs, inner.as_ref());
+                            acc.append_method(name, id_loc, fn_loc, p.optional, def);
                         }
                     }
                     // unexpected non-function method otherwise
@@ -11577,18 +11540,7 @@ fn interface_props<'arena, 'ast>(
                         let (key_ref, ref_loc) = build_key(tbls, scopes, xs);
                         let def =
                             function_type(true, opts, scope, scopes, tbls, xs, inner.as_ref());
-                        if p.optional {
-                            let t = Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(
-                                Parsed::Annot(Box::new(ParsedAnnot::MethodAnnot(Box::new((
-                                    fn_loc, p.static_, def,
-                                ))))),
-                            ))));
-                            let polarity_val =
-                                polarity(p.variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
-                            acc.add_computed_field(key_ref, ref_loc, polarity_val, t);
-                        } else {
-                            acc.append_computed_method(key_ref, ref_loc, fn_loc, def);
-                        }
+                        acc.append_computed_method(key_ref, ref_loc, fn_loc, p.optional, def);
                     }
                 }
                 (true, _) => {}
@@ -11862,41 +11814,26 @@ fn declare_class_props<'arena, 'ast>(
                         loc: fn_loc, inner, ..
                     } = ty.deref()
                     {
-                        if p.optional {
-                            let (id_loc, t) = optional_method_as_field(
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                xs,
-                                p.static_,
-                                &id_loc,
-                                fn_loc,
-                                inner.as_ref(),
-                            );
-                            let polarity_val =
-                                polarity(p.variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
-                            if p.proto {
-                                acc.add_proto_field(name.dupe(), id_loc, polarity_val, t);
-                            } else {
-                                acc.add_field(p.static_, name.dupe(), id_loc, polarity_val, t);
-                            }
-                            mark_abstract(is_abstract, &name, acc);
-                        } else {
-                            let fn_loc = tbls.push_loc(fn_loc.dupe());
-                            let id_loc = tbls.push_loc(id_loc);
-                            let def = function_type(
-                                name.as_str() != "constructor",
-                                opts,
-                                scope,
-                                scopes,
-                                tbls,
-                                xs,
-                                inner.as_ref(),
-                            );
-                            acc.append_method(p.static_, name.dupe(), id_loc, fn_loc, def);
-                            mark_abstract(is_abstract, &name, acc);
-                        }
+                        let fn_loc = tbls.push_loc(fn_loc.dupe());
+                        let id_loc = tbls.push_loc(id_loc);
+                        let def = function_type(
+                            name.as_str() != "constructor",
+                            opts,
+                            scope,
+                            scopes,
+                            tbls,
+                            xs,
+                            inner.as_ref(),
+                        );
+                        acc.append_method(
+                            p.static_,
+                            name.dupe(),
+                            id_loc,
+                            fn_loc,
+                            p.optional && name.as_str() != "constructor",
+                            def,
+                        );
+                        mark_abstract(is_abstract, &name, acc);
                     }
                     // unexpected non-function method otherwise
                 }
@@ -11972,25 +11909,9 @@ fn declare_class_props<'arena, 'ast>(
                         let (key_ref, ref_loc) = build_key(tbls, scopes, xs);
                         let def =
                             function_type(true, opts, scope, scopes, tbls, xs, inner.as_ref());
-                        if p.optional {
-                            let t = Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(
-                                Parsed::Annot(Box::new(ParsedAnnot::MethodAnnot(Box::new((
-                                    fn_loc, p.static_, def,
-                                ))))),
-                            ))));
-                            let polarity_val =
-                                polarity(p.variance.as_ref().map(|v| (v.loc.dupe(), v.clone())));
-                            acc.add_computed_field(
-                                p.static_,
-                                p.proto,
-                                key_ref,
-                                ref_loc,
-                                polarity_val,
-                                t,
-                            );
-                        } else {
-                            acc.append_computed_method(p.static_, key_ref, ref_loc, fn_loc, def);
-                        }
+                        acc.append_computed_method(
+                            p.static_, key_ref, ref_loc, fn_loc, p.optional, def,
+                        );
                     }
                 }
                 (true, _) => {}
@@ -15108,6 +15029,7 @@ fn class_def<'arena: 'ast, 'ast>(
                                 async_,
                                 generator,
                                 uses_this,
+                                false,
                                 def,
                             );
                         }
@@ -15131,6 +15053,7 @@ fn class_def<'arena: 'ast, 'ast>(
                                 async_,
                                 generator,
                                 uses_this,
+                                false,
                                 def,
                             );
                             for (property, prop_id_loc, prop_t) in param_props {
@@ -15220,6 +15143,7 @@ fn class_def<'arena: 'ast, 'ast>(
                                     async_,
                                     generator,
                                     uses_this,
+                                    false,
                                     def,
                                 );
                             }
@@ -15236,6 +15160,7 @@ fn class_def<'arena: 'ast, 'ast>(
                                     async_,
                                     generator,
                                     uses_this,
+                                    false,
                                     def,
                                 );
                             }
@@ -15252,6 +15177,7 @@ fn class_def<'arena: 'ast, 'ast>(
                                     async_,
                                     generator,
                                     uses_this,
+                                    false,
                                     def,
                                 );
                             }
@@ -15310,6 +15236,7 @@ fn class_def<'arena: 'ast, 'ast>(
                                     async_,
                                     generator,
                                     uses_this,
+                                    false,
                                     def,
                                 );
                             }
@@ -15559,71 +15486,56 @@ fn class_def<'arena: 'ast, 'ast>(
                 ..
             }) if let Some((name, name_loc)) = resolve_named_class_key(key, None) => {
                 if let TypeInner::Function { inner: f, .. } = annotation.deref() {
-                    if *optional {
-                        let id_loc_node = tbls.push_loc(name_loc);
-                        let fn_loc_node = tbls.push_loc(annot_loc.dupe());
-                        let def =
-                            function_type(true, opts, scope, scopes, tbls, &mut xs, f.as_ref());
-                        let t = Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(
-                            Parsed::Annot(Box::new(ParsedAnnot::MethodAnnot(Box::new((
-                                fn_loc_node,
+                    match kind {
+                        class::MethodKind::Get => {
+                            let id_loc_node = tbls.push_loc(name_loc);
+                            let getter = getter_type(
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut xs,
+                                id_loc_node,
+                                f.as_ref(),
+                            );
+                            acc.add_accessor(*is_static, name, getter);
+                        }
+                        class::MethodKind::Set => {
+                            let id_loc_node = tbls.push_loc(name_loc);
+                            let setter = setter_type(
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut xs,
+                                id_loc_node,
+                                f.as_ref(),
+                            );
+                            acc.add_accessor(*is_static, name, setter);
+                        }
+                        class::MethodKind::Method | class::MethodKind::Constructor => {
+                            let id_loc_node = tbls.push_loc(name_loc);
+                            let fn_loc_node = tbls.push_loc(annot_loc.dupe());
+                            let def = function_type(
+                                *kind == class::MethodKind::Method,
+                                opts,
+                                scope,
+                                scopes,
+                                tbls,
+                                &mut xs,
+                                f.as_ref(),
+                            );
+                            acc.add_method(
                                 *is_static,
+                                name,
+                                id_loc_node,
+                                fn_loc_node,
+                                false,
+                                false,
+                                false,
+                                *optional && *kind == class::MethodKind::Method,
                                 def,
-                            ))))),
-                        ))));
-                        let polarity = Polarity::Neutral;
-                        acc.add_field(*is_static, name, id_loc_node, polarity, t);
-                    } else {
-                        match kind {
-                            class::MethodKind::Get => {
-                                let id_loc_node = tbls.push_loc(name_loc);
-                                let getter = getter_type(
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut xs,
-                                    id_loc_node,
-                                    f.as_ref(),
-                                );
-                                acc.add_accessor(*is_static, name, getter);
-                            }
-                            class::MethodKind::Set => {
-                                let id_loc_node = tbls.push_loc(name_loc);
-                                let setter = setter_type(
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut xs,
-                                    id_loc_node,
-                                    f.as_ref(),
-                                );
-                                acc.add_accessor(*is_static, name, setter);
-                            }
-                            class::MethodKind::Method | class::MethodKind::Constructor => {
-                                let id_loc_node = tbls.push_loc(name_loc);
-                                let fn_loc_node = tbls.push_loc(annot_loc.dupe());
-                                let def = function_type(
-                                    *kind == class::MethodKind::Method,
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut xs,
-                                    f.as_ref(),
-                                );
-                                acc.add_method(
-                                    *is_static,
-                                    name,
-                                    id_loc_node,
-                                    fn_loc_node,
-                                    false,
-                                    false,
-                                    false,
-                                    def,
-                                );
-                            }
+                            );
                         }
                     }
                 }
@@ -15648,27 +15560,17 @@ fn class_def<'arena: 'ast, 'ast>(
                     let key_ref = expression_for_computed_key(scope, tbls, &ck.expression);
                     let fn_loc_node = tbls.push_loc(annot_loc.dupe());
                     let def = function_type(true, opts, scope, scopes, tbls, &mut xs, f.as_ref());
-                    if *optional {
-                        let t = Parsed::Annot(Box::new(ParsedAnnot::Optional(Box::new(
-                            Parsed::Annot(Box::new(ParsedAnnot::MethodAnnot(Box::new((
-                                fn_loc_node,
-                                *is_static,
-                                def,
-                            ))))),
-                        ))));
-                        acc.add_computed_field(*is_static, key_ref, ref_loc, Polarity::Neutral, t);
-                    } else {
-                        acc.add_computed_method(
-                            *is_static,
-                            key_ref,
-                            ref_loc,
-                            fn_loc_node,
-                            false,
-                            false,
-                            false,
-                            def,
-                        );
-                    }
+                    acc.add_computed_method(
+                        *is_static,
+                        key_ref,
+                        ref_loc,
+                        fn_loc_node,
+                        false,
+                        false,
+                        false,
+                        *optional,
+                        def,
+                    );
                 }
             }
             // A computed getter or setter signature is recorded the same way.
@@ -15706,7 +15608,17 @@ fn class_def<'arena: 'ast, 'ast>(
                 let id_loc = tbls.push_loc(key_loc);
                 let fn_loc = tbls.push_loc(fn_loc.dupe());
                 let def = function_type(true, opts, scope, scopes, tbls, &mut xs, f);
-                acc.add_method(false, name.dupe(), id_loc, fn_loc, false, false, false, def);
+                acc.add_method(
+                    false,
+                    name.dupe(),
+                    id_loc,
+                    fn_loc,
+                    false,
+                    false,
+                    false,
+                    false,
+                    def,
+                );
                 acc.add_abstract_name(name);
             }
             class::BodyElement::AbstractMethod(_) => {
@@ -16863,6 +16775,7 @@ fn record_def<'arena: 'ast, 'ast>(
                         async_,
                         generator,
                         static_ && flow_parser_utils::this_finder::function_uses_this(fn_val),
+                        false,
                         def,
                     );
                 }

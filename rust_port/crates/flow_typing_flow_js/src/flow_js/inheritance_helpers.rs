@@ -508,141 +508,97 @@ pub(super) fn inst_structural_subtype<'cx>(
             .check_dicts(cx, &collected_lower_dicts, inst_dicts)?;
         }
     }
-    for (name, p) in own_props.iter() {
-        match p.deref() {
-            PropertyInner::Field(fd) if fd.optional => {
-                let t = type_util::slot_value_t(&fd.type_, true);
-                let reason = reason_struct.dupe().replace_desc(None);
-                let propref = mk_named_prop(reason.dupe(), false, name.dupe());
-                let polarity = if lit { Polarity::Positive } else { fd.polarity };
-                let nonstrict_returning = match inst_dicts {
-                    [] => None,
-                    [d] => Some((d.value.dupe(), LookupDefaultResult::Unify(t.dupe()))),
-                    dicts => {
-                        let key_type =
-                            flow_js_utils::type_of_key_name_with_env(env, name.dupe(), &reason);
-                        let mut matching = Vec::new();
-                        for d in dicts {
-                            if helpers::speculative_subtyping_succeeds(cx, env, &key_type, &d.key)?
-                            {
-                                matching.push(d);
-                            }
-                        }
-                        let specific = flow_js_utils::most_specific_dicts(matching, |a, b| {
-                            helpers::speculative_subtyping_succeeds(cx, env, a, b)
-                        })?;
-                        if specific.is_empty() {
-                            None
-                        } else {
-                            let val = flow_js_utils::get_prop_t_kit::intersect_unique_types(
-                                cx,
-                                env,
-                                &reason,
-                                specific.iter().map(|d| d.value.dupe()).collect(),
-                            );
-                            Some((val, LookupDefaultResult::Unify(t.dupe())))
+    for (name, p) in own_props.iter().chain(proto_props.iter()) {
+        if property::is_optional(p) {
+            let t = type_util::slot_value_t(property::type_(p), true);
+            let reason = reason_struct.dupe().replace_desc(None);
+            let propref = mk_named_prop(reason.dupe(), false, name.dupe());
+            let nonstrict_returning = match inst_dicts {
+                [] => None,
+                [d] => Some((d.value.dupe(), LookupDefaultResult::Unify(t.dupe()))),
+                dicts => {
+                    let key_type =
+                        flow_js_utils::type_of_key_name_with_env(env, name.dupe(), &reason);
+                    let mut matching = Vec::new();
+                    for d in dicts {
+                        if helpers::speculative_subtyping_succeeds(cx, env, &key_type, &d.key)? {
+                            matching.push(d);
                         }
                     }
-                };
-                dispatch::lookup(
-                    cx,
-                    env,
-                    trace,
-                    lower,
-                    &LookupData {
-                        reason: reason_struct.dupe(),
-                        lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
-                            NonstrictReturningData(nonstrict_returning, None),
-                        ))),
-                        indexer_fallback: None,
-                        try_ts_on_failure: vec![].into(),
-                        propref: Box::new(propref.clone()),
-                        lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
-                            LookupPropsForSubtypingData {
-                                use_op: use_op.dupe(),
-                                props: Rc::from([(
-                                    propref,
-                                    Property::new(PropertyInner::Field(FieldData {
-                                        extra_locs: fd.extra_locs.dupe(),
-                                        key_loc: fd.key_loc.dupe(),
-                                        type_: fd.type_.dupe(),
-                                        polarity,
-                                        optional: true,
-                                    })),
-                                )]),
-                                strictness_kind,
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                            },
-                        ))),
-                        method_accessible: true,
-                        ids: Some(properties::Set::new()),
-                        chain: Chain::new(),
-                        ignore_dicts: false,
-                    },
-                )?;
-            }
-            _ => {
-                let reason = reason_struct.dupe().replace_desc(None);
-                let propref = mk_named_prop(reason.dupe(), false, name.dupe());
-                dispatch::lookup(
-                    cx,
-                    env,
-                    trace,
-                    lower,
-                    &LookupData {
-                        reason: reason_struct.dupe(),
-                        lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
-                        indexer_fallback: None,
-                        try_ts_on_failure: vec![].into(),
-                        propref: Box::new(propref.clone()),
-                        lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
-                            LookupPropsForSubtypingData {
-                                use_op: use_op.dupe(),
-                                props: Rc::from([(propref, read_only_if_lit(p))]),
-                                strictness_kind,
-                                lower: lower.dupe(),
-                                upper: upper.dupe(),
-                            },
-                        ))),
-                        method_accessible: true,
-                        ids: Some(properties::Set::new()),
-                        chain: Chain::new(),
-                        ignore_dicts: false,
-                    },
-                )?;
-            }
+                    let specific = flow_js_utils::most_specific_dicts(matching, |a, b| {
+                        helpers::speculative_subtyping_succeeds(cx, env, a, b)
+                    })?;
+                    if specific.is_empty() {
+                        None
+                    } else {
+                        let val = flow_js_utils::get_prop_t_kit::intersect_unique_types(
+                            cx,
+                            env,
+                            &reason,
+                            specific.iter().map(|d| d.value.dupe()).collect(),
+                        );
+                        Some((val, LookupDefaultResult::Unify(t.dupe())))
+                    }
+                }
+            };
+            dispatch::lookup(
+                cx,
+                env,
+                trace,
+                lower,
+                &LookupData {
+                    reason: reason_struct.dupe(),
+                    lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
+                        NonstrictReturningData(nonstrict_returning, None),
+                    ))),
+                    indexer_fallback: None,
+                    try_ts_on_failure: vec![].into(),
+                    propref: Box::new(propref.clone()),
+                    lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
+                        LookupPropsForSubtypingData {
+                            use_op: use_op.dupe(),
+                            props: Rc::from([(propref, read_only_if_lit(p))]),
+                            strictness_kind,
+                            lower: lower.dupe(),
+                            upper: upper.dupe(),
+                        },
+                    ))),
+                    method_accessible: true,
+                    ids: Some(properties::Set::new()),
+                    chain: Chain::new(),
+                    ignore_dicts: false,
+                },
+            )?;
+        } else {
+            let reason = reason_struct.dupe().replace_desc(None);
+            let propref = mk_named_prop(reason.dupe(), false, name.dupe());
+            dispatch::lookup(
+                cx,
+                env,
+                trace,
+                lower,
+                &LookupData {
+                    reason: reason_struct.dupe(),
+                    lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
+                    indexer_fallback: None,
+                    try_ts_on_failure: vec![].into(),
+                    propref: Box::new(propref.clone()),
+                    lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
+                        LookupPropsForSubtypingData {
+                            use_op: use_op.dupe(),
+                            props: Rc::from([(propref, read_only_if_lit(p))]),
+                            strictness_kind,
+                            lower: lower.dupe(),
+                            upper: upper.dupe(),
+                        },
+                    ))),
+                    method_accessible: true,
+                    ids: Some(properties::Set::new()),
+                    chain: Chain::new(),
+                    ignore_dicts: false,
+                },
+            )?;
         }
-    }
-    for (name, p) in proto_props.iter() {
-        let reason = reason_struct.dupe().replace_desc(None);
-        let propref = mk_named_prop(reason.dupe(), false, name.dupe());
-        dispatch::lookup(
-            cx,
-            env,
-            trace,
-            lower,
-            &LookupData {
-                reason: reason_struct.dupe(),
-                lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
-                indexer_fallback: None,
-                try_ts_on_failure: vec![].into(),
-                propref: Box::new(propref.clone()),
-                lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
-                    LookupPropsForSubtypingData {
-                        use_op: use_op.dupe(),
-                        props: Rc::from([(propref, read_only_if_lit(p))]),
-                        strictness_kind,
-                        lower: lower.dupe(),
-                        upper: upper.dupe(),
-                    },
-                ))),
-                method_accessible: true,
-                ids: Some(properties::Set::new()),
-                chain: Chain::new(),
-                ignore_dicts: false,
-            },
-        )?;
     }
     if let Some(ut) = call_t {
         let prop_name = Some(Name::new("$call"));

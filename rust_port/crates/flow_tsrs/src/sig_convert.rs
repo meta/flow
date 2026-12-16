@@ -2853,22 +2853,6 @@ impl<'a> SigConverter<'a> {
                     }
                     other => (false, other),
                 };
-                // Preserve method bivariance (`return?(value?: TReturn): ...`) for optional/field MethodAnnot!
-                if let pack::Packed::Annot(a) = inner_t
-                    && let Annot::MethodAnnot(m) = a.as_ref()
-                {
-                    let (tparams, params, ret) = self.convert_fun_sig_parts(&m.2);
-                    let q = opt.then(|| self.f.new_token(Kind::QuestionToken));
-                    out.push(self.f.new_method_signature_declaration(
-                        self.modifiers(&base_mods),
-                        pname,
-                        q,
-                        tparams,
-                        Some(params),
-                        Some(ret),
-                    ));
-                    return;
-                }
                 let mut mods = base_mods;
                 if *pol == Polarity::Positive {
                     mods.push(Kind::ReadonlyKeyword);
@@ -2948,17 +2932,19 @@ impl<'a> SigConverter<'a> {
                 }
             },
             InterfaceProp::InterfaceMethod(methods) => {
-                for (i, (_, _, sig)) in methods.iter().enumerate() {
-                    let (tparams, params, ret) = self.convert_fun_sig_parts(sig);
+                let any_optional = methods.iter().any(|m| m.optional);
+                for (i, m) in methods.iter().enumerate() {
+                    let (tparams, params, ret) = self.convert_fun_sig_parts(&m.def);
                     let mname = if i == 0 {
                         pname
                     } else {
                         self.clone_prop_name(pname)
                     };
+                    let q = any_optional.then(|| self.f.new_token(Kind::QuestionToken));
                     out.push(self.f.new_method_signature_declaration(
                         self.modifiers(&base_mods),
                         mname,
-                        None,
+                        q,
                         tparams,
                         Some(params),
                         Some(ret),
@@ -2976,7 +2962,8 @@ impl<'a> SigConverter<'a> {
         out: &mut Vec<P<Node>>,
     ) {
         if let InterfaceProp::InterfaceMethod(methods) = prop {
-            for (_, _, sig) in methods.iter() {
+            for m in methods.iter() {
+                let sig = &m.def;
                 let ret_targs = match class_tparams {
                     TParams::Mono => None,
                     TParams::Poly(poly) => Some(
@@ -3015,16 +3002,6 @@ impl<'a> SigConverter<'a> {
         if let pack::Packed::Annot(a) = packed {
             if let Annot::FunAnnot(inner) = a.as_ref() {
                 let (tparams, params, ret) = self.convert_fun_sig_parts(&inner.1);
-                return if is_construct {
-                    self.f
-                        .new_construct_signature_declaration(tparams, Some(params), Some(ret))
-                } else {
-                    self.f
-                        .new_call_signature_declaration(tparams, Some(params), Some(ret))
-                };
-            }
-            if let Annot::MethodAnnot(inner) = a.as_ref() {
-                let (tparams, params, ret) = self.convert_fun_sig_parts(&inner.2);
                 return if is_construct {
                     self.f
                         .new_construct_signature_declaration(tparams, Some(params), Some(ret))
@@ -3618,6 +3595,7 @@ impl<'a> SigConverter<'a> {
                 }
             },
             ObjValueProp::ObjValueMethod(methods) => {
+                let any_optional = methods.iter().any(|m| m.optional);
                 for (i, m) in methods.iter().enumerate() {
                     if !is_static && raw_name == "constructor" {
                         let (_, params, _) = self.convert_fun_sig_parts(&m.def);
@@ -3636,11 +3614,12 @@ impl<'a> SigConverter<'a> {
                         } else {
                             self.clone_prop_name(pname)
                         };
+                        let q = any_optional.then(|| self.f.new_token(Kind::QuestionToken));
                         out.push(self.f.new_method_declaration(
                             self.modifiers(&base_mods),
                             None,
                             mname,
-                            None,
+                            q,
                             tparams,
                             Some(params),
                             Some(ret),
@@ -3701,7 +3680,9 @@ impl<'a> SigConverter<'a> {
                 );
             }
             InterfaceProp::InterfaceMethod(methods) => {
-                for (i, (_, _, sig)) in methods.iter().enumerate() {
+                let any_optional = methods.iter().any(|m| m.optional);
+                for (i, m) in methods.iter().enumerate() {
+                    let sig = &m.def;
                     if !is_static && raw_name == "constructor" {
                         let (_, params, _) = self.convert_fun_sig_parts(sig);
                         out.push(self.f.new_constructor_declaration(
@@ -3719,11 +3700,12 @@ impl<'a> SigConverter<'a> {
                         } else {
                             self.clone_prop_name(pname)
                         };
+                        let q = any_optional.then(|| self.f.new_token(Kind::QuestionToken));
                         out.push(self.f.new_method_declaration(
                             self.modifiers(&base_mods),
                             None,
                             mname,
-                            None,
+                            q,
                             tparams,
                             Some(params),
                             Some(ret),
@@ -4317,6 +4299,7 @@ impl<'a> SigConverter<'a> {
                     );
                 }
                 ObjValueProp::ObjValueMethod(ms) => {
+                    let any_optional = ms.iter().any(|m| m.optional);
                     for (i, m) in ms.iter().enumerate() {
                         let (tparams, params, ret) = self.convert_fun_sig_parts(&m.def);
                         let mname = if i == 0 {
@@ -4324,10 +4307,11 @@ impl<'a> SigConverter<'a> {
                         } else {
                             self.clone_prop_name(pname)
                         };
+                        let q = any_optional.then(|| self.f.new_token(Kind::QuestionToken));
                         members.push(self.f.new_method_signature_declaration(
                             None,
                             mname,
-                            None,
+                            q,
                             tparams,
                             Some(params),
                             Some(ret),
@@ -4644,11 +4628,6 @@ impl<'a> SigConverter<'a> {
                 self.f
                     .new_function_type_node(tparams, Some(params), Some(ret))
             }
-            Annot::MethodAnnot(inner) => {
-                let (tparams, params, ret) = self.convert_fun_sig_parts(&inner.2);
-                self.f
-                    .new_function_type_node(tparams, Some(params), Some(ret))
-            }
             Annot::ComponentAnnot(inner) => self.convert_component_sig(&inner.1),
             Annot::MappedTypeAnnot(mt) => {
                 let src = self.convert_packed(&mt.source_type);
@@ -4822,21 +4801,6 @@ impl<'a> SigConverter<'a> {
                     }
                     other => (false, other),
                 };
-                if let pack::Packed::Annot(a) = inner_t
-                    && let Annot::MethodAnnot(m) = a.as_ref()
-                {
-                    let (tparams, params, ret) = self.convert_fun_sig_parts(&m.2);
-                    let q = opt.then(|| self.f.new_token(Kind::QuestionToken));
-                    out.push(self.f.new_method_signature_declaration(
-                        None,
-                        pname,
-                        q,
-                        tparams,
-                        Some(params),
-                        Some(ret),
-                    ));
-                    return;
-                }
                 let mods = if *pol == Polarity::Positive {
                     self.modifiers(&[Kind::ReadonlyKeyword])
                 } else {
@@ -4858,16 +4822,25 @@ impl<'a> SigConverter<'a> {
                     out,
                 );
             }
-            ObjAnnotProp::ObjAnnotMethod(m) => {
-                let (tparams, params, ret) = self.convert_fun_sig_parts(&m.def);
-                out.push(self.f.new_method_signature_declaration(
-                    None,
-                    pname,
-                    None,
-                    tparams,
-                    Some(params),
-                    Some(ret),
-                ));
+            ObjAnnotProp::ObjAnnotMethod(methods) => {
+                let any_optional = methods.iter().any(|m| m.optional);
+                for (i, m) in methods.iter().enumerate() {
+                    let (tparams, params, ret) = self.convert_fun_sig_parts(&m.def);
+                    let mname = if i == 0 {
+                        pname
+                    } else {
+                        self.clone_prop_name(pname)
+                    };
+                    let q = any_optional.then(|| self.f.new_token(Kind::QuestionToken));
+                    out.push(self.f.new_method_signature_declaration(
+                        None,
+                        mname,
+                        q,
+                        tparams,
+                        Some(params),
+                        Some(ret),
+                    ));
+                }
             }
         }
     }

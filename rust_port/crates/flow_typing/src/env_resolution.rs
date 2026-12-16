@@ -2770,27 +2770,56 @@ fn merge_props_by_id<'cx>(
                     PropertyInner::Method {
                         key_loc,
                         type_: t1,
-                        optional,
+                        optional: opt1,
                         writable: w1,
                     },
                     PropertyInner::Method {
                         type_: t2,
+                        optional: opt2,
                         writable: w2,
                         ..
                     },
                 ) = (&*target_prop, &**source_prop)
                 {
-                    let reason = type_util::reason_of_t(t1).dupe();
+                    let merged_optional = *opt1 || *opt2;
+                    let t1 = if merged_optional && !*opt1 {
+                        flow_typing_type::type_::properties::relax_implicit_method_this(t1)
+                    } else {
+                        t1.dupe()
+                    };
+                    let t2 = if merged_optional && !*opt2 {
+                        flow_typing_type::type_::properties::relax_implicit_method_this(t2)
+                    } else {
+                        t2.dupe()
+                    };
+                    let mut members: Vec<Type> = Vec::new();
+                    match t1.deref() {
+                        TypeInner::IntersectionT(_, rep) => {
+                            members.extend(rep.members_iter().map(|m| m.dupe()));
+                        }
+                        _ => members.push(t1.dupe()),
+                    }
+                    match t2.deref() {
+                        TypeInner::IntersectionT(_, rep) => {
+                            members.extend(rep.members_iter().map(|m| m.dupe()));
+                        }
+                        _ => members.push(t2.dupe()),
+                    }
+                    let mut iter = members.into_iter();
+                    let m0 = iter.next().expect("at least two members");
+                    let m1 = iter.next().expect("at least two members");
+                    let rest: Vec<Type> = iter.collect();
+                    let reason = type_util::reason_of_t(&t1).dupe();
                     let combined = Type::new(TypeInner::IntersectionT(
                         reason,
-                        inter_rep::make(t1.dupe(), t2.dupe(), std::rc::Rc::from(Vec::new())),
+                        inter_rep::make(m0, m1, rest.into()),
                     ));
                     merged_proto.insert(
                         name.dupe(),
                         Property::new(PropertyInner::Method {
                             key_loc: key_loc.dupe(),
                             type_: combined,
-                            optional: *optional,
+                            optional: merged_optional,
                             writable: *w1 || *w2,
                         }),
                     );

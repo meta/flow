@@ -544,6 +544,7 @@ pub struct ObjValueMethodData<Loc, T> {
     pub async_: bool,
     pub generator: bool,
     pub uses_this: bool,
+    pub optional: bool,
     pub def: FunSig<Loc, T>,
 }
 
@@ -574,6 +575,7 @@ impl<Loc, T> ObjValueProp<Loc, T> {
                     async_: _,
                     generator: _,
                     uses_this: _,
+                    optional: _,
                     def,
                 } in ms.iter()
                 {
@@ -606,6 +608,7 @@ impl<Loc, T> ObjValueProp<Loc, T> {
                          async_,
                          generator,
                          uses_this,
+                         optional,
                          def,
                      }| ObjValueMethodData {
                         id_loc: f_loc(cx, id_loc),
@@ -613,6 +616,7 @@ impl<Loc, T> ObjValueProp<Loc, T> {
                         async_: *async_,
                         generator: *generator,
                         uses_this: *uses_this,
+                        optional: *optional,
                         def: def.map(cx, &f_loc, &f_t),
                     },
                 )))
@@ -625,17 +629,46 @@ impl<Loc, T> ObjValueProp<Loc, T> {
 pub enum ObjAnnotProp<Loc, T> {
     ObjAnnotField(Box<(Loc, T, Polarity)>),
     ObjAnnotAccess(Box<Accessor<Loc, T>>),
-    ObjAnnotMethod(Box<ObjAnnotMethodData<Loc, T>>),
+    ObjAnnotMethod(Box<Vec1<ObjAnnotMethodData<Loc, T>>>),
 }
 
 #[derive(Debug, Clone, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ObjAnnotMethodData<Loc, T> {
     pub id_loc: Loc,
     pub fn_loc: Loc,
+    pub optional: bool,
     pub def: FunSig<Loc, T>,
 }
 
 impl<Loc, T> ObjAnnotProp<Loc, T> {
+    pub fn iter<CX>(
+        &self,
+        cx: &mut CX,
+        f_loc: &impl Fn(&mut CX, &Loc),
+        f_t: &impl Fn(&mut CX, &T),
+    ) {
+        match self {
+            ObjAnnotProp::ObjAnnotField(deref!((loc, t, _))) => {
+                f_loc(cx, loc);
+                f_t(cx, t);
+            }
+            ObjAnnotProp::ObjAnnotAccess(deref!(accessor)) => accessor.iter(cx, f_loc, f_t),
+            ObjAnnotProp::ObjAnnotMethod(deref!(ms)) => {
+                for ObjAnnotMethodData {
+                    id_loc,
+                    fn_loc,
+                    optional: _,
+                    def,
+                } in ms.iter()
+                {
+                    f_loc(cx, id_loc);
+                    f_loc(cx, fn_loc);
+                    def.iter(cx, f_loc, f_t);
+                }
+            }
+        }
+    }
+
     pub fn map<CX, Loc2, T2>(
         &self,
         cx: &mut CX,
@@ -649,26 +682,38 @@ impl<Loc, T> ObjAnnotProp<Loc, T> {
             ObjAnnotProp::ObjAnnotAccess(deref!(accessor)) => {
                 ObjAnnotProp::ObjAnnotAccess(Box::new(accessor.map(cx, &f_loc, &f_t)))
             }
-            ObjAnnotProp::ObjAnnotMethod(
-                deref!(ObjAnnotMethodData {
-                    id_loc,
-                    fn_loc,
-                    def,
-                }),
-            ) => ObjAnnotProp::ObjAnnotMethod(Box::new(ObjAnnotMethodData {
-                id_loc: f_loc(cx, id_loc),
-                fn_loc: f_loc(cx, fn_loc),
-                def: def.map(cx, &f_loc, &f_t),
-            })),
+            ObjAnnotProp::ObjAnnotMethod(deref!(ms)) => {
+                ObjAnnotProp::ObjAnnotMethod(Box::new(ms.mapped_ref(
+                    |ObjAnnotMethodData {
+                         id_loc,
+                         fn_loc,
+                         optional,
+                         def,
+                     }| ObjAnnotMethodData {
+                        id_loc: f_loc(cx, id_loc),
+                        fn_loc: f_loc(cx, fn_loc),
+                        optional: *optional,
+                        def: def.map(cx, &f_loc, &f_t),
+                    },
+                )))
+            }
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct InterfaceMethodData<Loc, T> {
+    pub id_loc: Loc,
+    pub fn_loc: Loc,
+    pub optional: bool,
+    pub def: FunSig<Loc, T>,
 }
 
 #[derive(Debug, Clone, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum InterfaceProp<Loc, T> {
     InterfaceField(Box<(Option<Loc>, T, Polarity)>),
     InterfaceAccess(Box<Accessor<Loc, T>>),
-    InterfaceMethod(Box<Vec1<(Loc, Loc, FunSig<Loc, T>)>>),
+    InterfaceMethod(Box<Vec1<InterfaceMethodData<Loc, T>>>),
 }
 
 impl<Loc, T> InterfaceProp<Loc, T> {
@@ -687,10 +732,16 @@ impl<Loc, T> InterfaceProp<Loc, T> {
             }
             InterfaceProp::InterfaceAccess(deref!(accessor)) => accessor.iter(cx, f_loc, f_t),
             InterfaceProp::InterfaceMethod(deref!(methods)) => {
-                for (loc1, loc2, sig) in methods.iter() {
-                    f_loc(cx, loc1);
-                    f_loc(cx, loc2);
-                    sig.iter(cx, f_loc, f_t);
+                for InterfaceMethodData {
+                    id_loc,
+                    fn_loc,
+                    optional: _,
+                    def,
+                } in methods.iter()
+                {
+                    f_loc(cx, id_loc);
+                    f_loc(cx, fn_loc);
+                    def.iter(cx, f_loc, f_t);
                 }
             }
         }
@@ -714,9 +765,19 @@ impl<Loc, T> InterfaceProp<Loc, T> {
                 InterfaceProp::InterfaceAccess(Box::new(accessor.map(cx, &f_loc, &f_t)))
             }
             InterfaceProp::InterfaceMethod(deref!(methods)) => {
-                InterfaceProp::InterfaceMethod(Box::new(methods.mapped_ref(|(loc1, loc2, sig)| {
-                    (f_loc(cx, loc1), f_loc(cx, loc2), sig.map(cx, &f_loc, &f_t))
-                })))
+                InterfaceProp::InterfaceMethod(Box::new(methods.mapped_ref(
+                    |InterfaceMethodData {
+                         id_loc,
+                         fn_loc,
+                         optional,
+                         def,
+                     }| InterfaceMethodData {
+                        id_loc: f_loc(cx, id_loc),
+                        fn_loc: f_loc(cx, fn_loc),
+                        optional: *optional,
+                        def: def.map(cx, &f_loc, &f_t),
+                    },
+                )))
             }
         }
     }
@@ -2383,7 +2444,6 @@ pub enum Annot<Loc, T> {
     ObjKeyMirror(Box<AnnotObjKeyMirror<Loc, T>>),
     ClassT(Box<(Loc, T)>),
     FunAnnot(Box<(Loc, FunSig<Loc, T>)>),
-    MethodAnnot(Box<(Loc, bool, FunSig<Loc, T>)>),
     ComponentAnnot(Box<(Loc, ComponentSig<Loc, T>)>),
     MappedTypeAnnot(Box<AnnotMappedTypeAnnot<Loc, T>>),
     ObjAnnot(Box<AnnotObjAnnot<Loc, T>>),
@@ -2556,11 +2616,6 @@ impl<Loc: std::hash::Hash, T: std::hash::Hash> std::hash::Hash for Annot<Loc, T>
             Annot::FunAnnot(inner) => {
                 inner.0.hash(state);
                 inner.1.hash(state);
-            }
-            Annot::MethodAnnot(inner) => {
-                inner.0.hash(state);
-                inner.1.hash(state);
-                inner.2.hash(state);
             }
             Annot::ComponentAnnot(inner) => {
                 inner.0.hash(state);
@@ -2780,10 +2835,6 @@ impl<Loc, T> Annot<Loc, T> {
                 f_loc(cx, &inner.0);
                 inner.1.iter(cx, f_loc, f_t);
             }
-            Annot::MethodAnnot(inner) => {
-                f_loc(cx, &inner.0);
-                inner.2.iter(cx, f_loc, f_t);
-            }
             Annot::ComponentAnnot(inner) => {
                 f_loc(cx, &inner.0);
                 inner.1.iter(cx, f_loc, f_t);
@@ -2815,49 +2866,11 @@ impl<Loc, T> Annot<Loc, T> {
                     }
                 }
                 for v in inner.props.values() {
-                    match v {
-                        ObjAnnotProp::ObjAnnotField(deref!((loc, t, _))) => {
-                            f_loc(cx, loc);
-                            f_t(cx, t);
-                        }
-                        ObjAnnotProp::ObjAnnotAccess(deref!(accessor)) => {
-                            accessor.iter(cx, f_loc, f_t)
-                        }
-                        ObjAnnotProp::ObjAnnotMethod(
-                            deref!(ObjAnnotMethodData {
-                                id_loc,
-                                fn_loc,
-                                def,
-                            }),
-                        ) => {
-                            f_loc(cx, id_loc);
-                            f_loc(cx, fn_loc);
-                            def.iter(cx, f_loc, f_t);
-                        }
-                    }
+                    v.iter(cx, f_loc, f_t);
                 }
                 for (t, prop) in &inner.computed_props {
                     f_t(cx, t);
-                    match prop {
-                        ObjAnnotProp::ObjAnnotField(deref!((loc, t, _))) => {
-                            f_loc(cx, loc);
-                            f_t(cx, t);
-                        }
-                        ObjAnnotProp::ObjAnnotAccess(deref!(accessor)) => {
-                            accessor.iter(cx, f_loc, f_t)
-                        }
-                        ObjAnnotProp::ObjAnnotMethod(
-                            deref!(ObjAnnotMethodData {
-                                id_loc,
-                                fn_loc,
-                                def,
-                            }),
-                        ) => {
-                            f_loc(cx, id_loc);
-                            f_loc(cx, fn_loc);
-                            def.iter(cx, f_loc, f_t);
-                        }
-                    }
+                    prop.iter(cx, f_loc, f_t);
                 }
                 match &inner.proto {
                     ObjAnnotProto::ObjAnnotImplicitProto => {}
@@ -2889,49 +2902,11 @@ impl<Loc, T> Annot<Loc, T> {
                                 f_t(cx, &d.value);
                             }
                             for v in props.values() {
-                                match v {
-                                    ObjAnnotProp::ObjAnnotField(deref!((loc, t, _))) => {
-                                        f_loc(cx, loc);
-                                        f_t(cx, t);
-                                    }
-                                    ObjAnnotProp::ObjAnnotAccess(deref!(accessor)) => {
-                                        accessor.iter(cx, f_loc, f_t)
-                                    }
-                                    ObjAnnotProp::ObjAnnotMethod(
-                                        deref!(ObjAnnotMethodData {
-                                            id_loc,
-                                            fn_loc,
-                                            def,
-                                        }),
-                                    ) => {
-                                        f_loc(cx, id_loc);
-                                        f_loc(cx, fn_loc);
-                                        def.iter(cx, f_loc, f_t);
-                                    }
-                                }
+                                v.iter(cx, f_loc, f_t);
                             }
                             for (t, prop) in computed_props {
                                 f_t(cx, t);
-                                match prop {
-                                    ObjAnnotProp::ObjAnnotField(deref!((loc, t, _))) => {
-                                        f_loc(cx, loc);
-                                        f_t(cx, t);
-                                    }
-                                    ObjAnnotProp::ObjAnnotAccess(deref!(accessor)) => {
-                                        accessor.iter(cx, f_loc, f_t)
-                                    }
-                                    ObjAnnotProp::ObjAnnotMethod(
-                                        deref!(ObjAnnotMethodData {
-                                            id_loc,
-                                            fn_loc,
-                                            def,
-                                        }),
-                                    ) => {
-                                        f_loc(cx, id_loc);
-                                        f_loc(cx, fn_loc);
-                                        def.iter(cx, f_loc, f_t);
-                                    }
-                                }
+                                prop.iter(cx, f_loc, f_t);
                             }
                         }
                     }
@@ -3136,11 +3111,6 @@ impl<Loc, T> Annot<Loc, T> {
             Annot::FunAnnot(inner) => Annot::FunAnnot(Box::new((
                 f_loc(cx, &inner.0),
                 inner.1.map(cx, &f_loc, &f_t),
-            ))),
-            Annot::MethodAnnot(inner) => Annot::MethodAnnot(Box::new((
-                f_loc(cx, &inner.0),
-                inner.1,
-                inner.2.map(cx, &f_loc, &f_t),
             ))),
             Annot::ComponentAnnot(inner) => Annot::ComponentAnnot(Box::new((
                 f_loc(cx, &inner.0),

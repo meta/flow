@@ -219,6 +219,7 @@ pub fn add_private_method<C: ConfigTypes>(
         id_loc: Some(id_loc.dupe()),
         this_write_loc,
         uses_this,
+        optional: false,
         func_sig: func_sig_,
         set_asts,
         set_type,
@@ -274,6 +275,7 @@ pub fn add_constructor<C: ConfigTypes>(
         id_loc,
         this_write_loc: None,
         uses_this: false,
+        optional: false,
         func_sig: func_sig::to_ctor_sig(func_sig_),
         set_asts,
         set_type,
@@ -298,6 +300,7 @@ pub fn append_constructor<C: ConfigTypes>(
         id_loc,
         this_write_loc: None,
         uses_this: false,
+        optional: false,
         func_sig: func_sig::to_ctor_sig(func_sig_),
         set_asts,
         set_type,
@@ -473,6 +476,7 @@ pub fn add_method<C: ConfigTypes>(
         id_loc: Some(id_loc.dupe()),
         this_write_loc,
         uses_this,
+        optional: false,
         func_sig: func_sig_,
         set_asts,
         set_type,
@@ -507,6 +511,7 @@ pub fn append_method<C: ConfigTypes>(
     id_loc: ALoc,
     this_write_loc: Option<ALoc>,
     uses_this: bool,
+    optional: bool,
     func_sig_: func_class_sig_types::func::Func<C>,
     set_asts: Option<class_types::SetAsts<C>>,
     set_type: Option<class_types::SetType>,
@@ -519,6 +524,7 @@ pub fn append_method<C: ConfigTypes>(
         id_loc: Some(id_loc.dupe()),
         this_write_loc,
         uses_this,
+        optional,
         func_sig: func_sig_,
         set_asts,
         set_type,
@@ -591,6 +597,7 @@ pub fn add_getter<C: ConfigTypes>(
         id_loc: Some(id_loc.dupe()),
         this_write_loc,
         uses_this: false,
+        optional: false,
         func_sig: func_sig_,
         set_asts,
         set_type,
@@ -632,6 +639,7 @@ pub fn add_setter<C: ConfigTypes>(
         id_loc: Some(id_loc.dupe()),
         this_write_loc,
         uses_this: false,
+        optional: false,
         func_sig: func_sig_,
         set_asts,
         set_type,
@@ -822,26 +830,28 @@ fn elements<'a, C: crate::func_params_intf::Config>(
     Option<Type>,
     Option<Type>,
 ) {
-    let this_default = |x: &func_class_sig_types::func::Func<C>, uses_this: bool| -> Type {
-        if static_ && !uses_this {
-            mixed_t::make(x.reason.dupe())
-        } else {
-            this.dupe()
-        }
-    };
+    let this_default =
+        |x: &func_class_sig_types::func::Func<C>, uses_this: bool, optional: bool| -> Type {
+            if optional || (static_ && !uses_this) {
+                mixed_t::make(x.reason.dupe())
+            } else {
+                this.dupe()
+            }
+        };
     // If this is an overloaded method, create an intersection, attributed
     // to the first declared function signature. If there is a single
     // function signature for this method, simply return the method type.
-    let mut methods: BTreeMap<Name, (Option<ALoc>, Type)> = BTreeMap::new();
+    let mut methods: BTreeMap<Name, (Option<ALoc>, Type, bool)> = BTreeMap::new();
     for (name, xs) in &s.methods {
         let uses_this = xs.iter().any(|fi| fi.uses_this);
+        let optional = xs.iter().any(|fi| fi.optional);
         let ms: Vec<(Option<ALoc>, Type, &class_types::SetType)> = xs
             .iter()
             .map(|fi| {
                 let t = func_sig::methodtype(
                     cx,
                     fi.this_write_loc.dupe(),
-                    this_default(&fi.func_sig, uses_this),
+                    this_default(&fi.func_sig, uses_this, optional),
                     &fi.func_sig,
                 );
                 (fi.id_loc.dupe(), t, &fi.set_type)
@@ -855,7 +865,7 @@ fn elements<'a, C: crate::func_params_intf::Config>(
             }
         }
         let result = match ms.as_slice() {
-            [(loc, t, _)] => (loc.dupe(), t.dupe()),
+            [(loc, t, _)] => (loc.dupe(), t.dupe(), optional),
             [(loc0, t0, _), (_, t1, _), rest @ ..] => {
                 let ts: Vec<Type> = rest.iter().map(|(_, t, _)| t.dupe()).collect();
                 (
@@ -864,6 +874,7 @@ fn elements<'a, C: crate::func_params_intf::Config>(
                         type_util::reason_of_t(t0).dupe(),
                         inter_rep::make(t0.dupe(), t1.dupe(), ts.into()),
                     )),
+                    optional,
                 )
             }
             [] => unreachable!("Nel is non-empty"),
@@ -893,8 +904,8 @@ fn elements<'a, C: crate::func_params_intf::Config>(
     }
     let has_constructor = constructor.is_some();
     // Re-add the constructor as a method.
-    if let Some(t) = constructor {
-        methods.insert(Name::new(FlowSmolStr::new("constructor")), t);
+    if let Some((loc, t)) = constructor {
+        methods.insert(Name::new(FlowSmolStr::new("constructor")), (loc, t, false));
     }
     // If there is a both a getter and a setter, then flow the setter type to
     // the getter. Otherwise just use the getter type or the setter type
@@ -971,14 +982,14 @@ fn elements<'a, C: crate::func_params_intf::Config>(
     let writable = cx.type_strictness_kind().is_typescript_loose();
     let mut methods_props: BTreeMap<Name, Property> = methods
         .into_iter()
-        .map(|(name, (key_loc, type_))| {
+        .map(|(name, (key_loc, type_, optional))| {
             let prop_writable = writable && !(has_constructor && name.matches_str("constructor"));
             (
                 name,
                 Property::new(PropertyInner::Method {
                     key_loc,
                     type_,
-                    optional: false,
+                    optional,
                     writable: prop_writable,
                 }),
             )

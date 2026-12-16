@@ -2022,7 +2022,7 @@ References:
 
 Error ------------------------------------------------------------------------------- object_construct_sig_usage.js:70:5
 
-Cannot use `new` on `{new?: () => Bar}` [1]. Only classes and interfaces with a construct signature can be constructed.
+Cannot use `new` on `{new?(): Bar}` [1]. Only classes and interfaces with a construct signature can be constructed.
 [invalid-constructor]
 
    object_construct_sig_usage.js:70:5

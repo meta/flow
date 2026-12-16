@@ -4987,6 +4987,72 @@ fn convert_object<'a>(
         })
     }
 
+    fn insert_method_prop(
+        pmap: &mut type_::properties::PropertiesMap,
+        prop_name: Name,
+        key_loc: ALoc,
+        t: Type,
+        optional: bool,
+        ts_method: bool,
+    ) {
+        if ts_method
+            && let Some(existing) = pmap.get(&prop_name).map(|p| p.dupe())
+            && let type_::PropertyInner::Method {
+                key_loc: existing_loc,
+                type_: existing_t,
+                optional: existing_opt,
+                writable: existing_writable,
+            } = existing.deref()
+        {
+            let merged_optional = *existing_opt || optional;
+            let existing_t = if merged_optional && !*existing_opt {
+                type_::properties::relax_implicit_method_this(existing_t)
+            } else {
+                existing_t.dupe()
+            };
+            let t = if merged_optional && !optional {
+                type_::properties::relax_implicit_method_this(&t)
+            } else {
+                t
+            };
+            let mut members: Vec<Type> = Vec::new();
+            match existing_t.deref() {
+                type_::TypeInner::IntersectionT(_, rep) => {
+                    members.extend(rep.members_iter().map(|m| m.dupe()));
+                }
+                _ => members.push(existing_t),
+            }
+            members.push(t);
+            let mut iter = members.into_iter();
+            let t0 = iter.next().expect("at least two members");
+            let t1 = iter.next().expect("at least two members");
+            let rest: Vec<Type> = iter.collect();
+            let reason = type_util::reason_of_t(&t0).dupe();
+            pmap.insert(
+                prop_name,
+                type_::Property::new(type_::PropertyInner::Method {
+                    key_loc: existing_loc.dupe(),
+                    type_: Type::new(type_::TypeInner::IntersectionT(
+                        reason,
+                        type_::inter_rep::make(t0, t1, rest.into()),
+                    )),
+                    optional: merged_optional,
+                    writable: *existing_writable || ts_method,
+                }),
+            );
+        } else {
+            pmap.insert(
+                prop_name,
+                type_::Property::new(type_::PropertyInner::Method {
+                    key_loc: Some(key_loc),
+                    type_: t,
+                    optional,
+                    writable: ts_method,
+                }),
+            );
+        }
+    }
+
     fn named_property<'a>(
         cx: &mut Context<'a>,
         env: &mut ConvertEnv,
@@ -5106,14 +5172,13 @@ fn convert_object<'a>(
                             let key_loc_clone = key_loc.dupe();
                             let t_clone = t.dupe();
                             acc.add_prop(move |pmap| {
-                                pmap.insert(
+                                insert_method_prop(
+                                    pmap,
                                     prop_name,
-                                    type_::Property::new(type_::PropertyInner::Method {
-                                        key_loc: Some(key_loc_clone),
-                                        type_: t_clone,
-                                        optional,
-                                        writable: ts_method,
-                                    }),
+                                    key_loc_clone,
+                                    t_clone,
+                                    optional,
+                                    ts_method,
                                 );
                             });
                         } else {
@@ -5255,14 +5320,13 @@ fn convert_object<'a>(
                                     let id_loc_clone = id_loc.dupe();
                                     let t_clone = t.dupe();
                                     acc.add_prop(move |pmap| {
-                                        pmap.insert(
+                                        insert_method_prop(
+                                            pmap,
                                             name,
-                                            type_::Property::new(type_::PropertyInner::Method {
-                                                key_loc: Some(id_loc_clone),
-                                                type_: t_clone,
-                                                optional,
-                                                writable: ts_method,
-                                            }),
+                                            id_loc_clone,
+                                            t_clone,
+                                            optional,
+                                            ts_method,
                                         );
                                     });
                                 } else {
@@ -7561,6 +7625,7 @@ struct DeferredMethod {
     static_: bool,
     abstract_: bool,
     override_: bool,
+    optional: bool,
     name: Name,
     id_loc: ALoc,
     func_sig: func_class_sig_types::func::Func<FuncTypeParamsConfig>,
@@ -7576,6 +7641,7 @@ impl DeferredMethod {
             self.id_loc,
             None,
             false,
+            self.optional,
             self.func_sig,
             None,
             None,
@@ -7991,9 +8057,6 @@ fn add_interface_properties<'a>(
                             })
                         )
                     );
-                    let optional_method = np.optional
-                        && (cx.is_global_lib_context()
-                            || cx.type_strictness_kind().is_typescript_loose());
                     let polarity = if ambiguous_numeric_key {
                         typed_ast_utils::polarity(np.variance.as_ref())
                     } else {
@@ -8151,7 +8214,7 @@ fn add_interface_properties<'a>(
                                                 let ft = crate::func_sig::methodtype(
                                                     cx,
                                                     this_write_loc,
-                                                    if optional_method {
+                                                    if np.optional {
                                                         type_::mixed_t::make(
                                                             type_util::reason_of_t(&this).dupe(),
                                                         )
@@ -8160,37 +8223,25 @@ fn add_interface_properties<'a>(
                                                     },
                                                     &fsig,
                                                 );
-                                                if optional_method {
-                                                    add_field_or_proto(
-                                                        cx,
-                                                        name.dupe(),
-                                                        id_loc.dupe(),
-                                                        ft.dupe(),
-                                                        true,
-                                                        &mut s,
-                                                    );
-                                                } else {
-                                                    let append = DeferredMethod {
-                                                        static_: np.static_,
-                                                        abstract_: abstract_on,
-                                                        override_: override_on_declare_class,
-                                                        name: name.dupe(),
-                                                        id_loc: id_loc.dupe(),
-                                                        func_sig: fsig,
-                                                    };
-                                                    if !computed_key_appends_at_merge(
-                                                        &ck.expression,
-                                                    ) {
-                                                        append.apply(&mut s);
-                                                    } else if !shadowing_member_last_locs
-                                                        .accessors
-                                                        .get(&(np.static_, name.dupe()))
-                                                        .is_some_and(|last| {
-                                                            last.quick_compare(&id_loc).is_gt()
-                                                        })
-                                                    {
-                                                        deferred_methods.push(append);
-                                                    }
+                                                let append = DeferredMethod {
+                                                    static_: np.static_,
+                                                    abstract_: abstract_on,
+                                                    override_: override_on_declare_class,
+                                                    optional: np.optional,
+                                                    name: name.dupe(),
+                                                    id_loc: id_loc.dupe(),
+                                                    func_sig: fsig,
+                                                };
+                                                if !computed_key_appends_at_merge(&ck.expression) {
+                                                    append.apply(&mut s);
+                                                } else if !shadowing_member_last_locs
+                                                    .accessors
+                                                    .get(&(np.static_, name.dupe()))
+                                                    .is_some_and(|last| {
+                                                        last.quick_compare(&id_loc).is_gt()
+                                                    })
+                                                {
+                                                    deferred_methods.push(append);
                                                 }
                                                 prop_asts.push(Property::NormalProperty(
                                                     ast::types::object::NormalProperty {
@@ -8552,7 +8603,13 @@ fn add_interface_properties<'a>(
                                             && obj_kind
                                                 == intermediate_error_types::ObjKind::Interface;
                                         let meth_kind = match name.as_str() {
-                                            "constructor" => MethodKind::ConstructorKind,
+                                            "constructor"
+                                                if !(np.optional
+                                                    && obj_kind
+                                                        == intermediate_error_types::ObjKind::Interface) =>
+                                            {
+                                                MethodKind::ConstructorKind
+                                            }
                                             _ => MethodKind::MethodKind {
                                                 is_static: np.static_,
                                             },
@@ -8568,7 +8625,7 @@ fn add_interface_properties<'a>(
                                         let ft = crate::func_sig::methodtype(
                                             cx,
                                             this_write_loc,
-                                            if optional_method {
+                                            if np.optional {
                                                 type_::mixed_t::make(
                                                     type_util::reason_of_t(&this).dupe(),
                                                 )
@@ -8577,16 +8634,7 @@ fn add_interface_properties<'a>(
                                             },
                                             &fsig,
                                         );
-                                        if optional_method {
-                                            add_field_or_proto(
-                                                cx,
-                                                Name::new(name.dupe()),
-                                                key_loc.dupe(),
-                                                ft.dupe(),
-                                                true,
-                                                &mut s,
-                                            );
-                                        } else if is_construct_sig {
+                                        if is_construct_sig {
                                             // Construct sigs are stored on the instance side
                                             // of an interface only. Stored raw; [read_construct_t]
                                             // normalizes on read.
@@ -8611,6 +8659,7 @@ fn add_interface_properties<'a>(
                                                         key_loc.dupe(),
                                                         None,
                                                         false,
+                                                        np.optional,
                                                         fsig,
                                                         None,
                                                         None,

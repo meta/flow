@@ -1952,6 +1952,7 @@ fn merge_overloaded_methods<M>(
     ms: &Vec1<M>,
     merge_one: impl FnMut(&M) -> Type,
     id_loc: impl Fn(&M) -> &ALoc,
+    optional: bool,
     writable: bool,
 ) -> type_::Property {
     let key_loc = id_loc(&ms[0]).dupe();
@@ -1971,7 +1972,7 @@ fn merge_overloaded_methods<M>(
     type_::Property::new(type_::PropertyInner::Method {
         key_loc: Some(key_loc),
         type_,
-        optional: false,
+        optional,
         writable,
     })
 }
@@ -2209,36 +2210,75 @@ fn obj_annot_prop_source_loc<T>(prop: &ObjAnnotProp<ALoc, T>) -> ALoc {
                 }
             }
         },
-        ObjAnnotProp::ObjAnnotMethod(deref!(data)) => data.id_loc.dupe(),
+        ObjAnnotProp::ObjAnnotMethod(deref!(overloads)) => overloads.last().id_loc.dupe(),
     }
 }
 
-/// Fold a computed-key member into the property map. An ordinary property of
-/// the same name wins when it comes later in source, matching the in-file
-/// checker, which folds every member in one source-order pass. `prop_locs`
-/// holds the source location of the current occupant of each name.
-fn insert_computed_prop(
-    props_smap: &mut BTreeMap<Name, type_::Property>,
-    prop_locs: &mut BTreeMap<Name, ALoc>,
-    name: Name,
-    prop: type_::Property,
-    loc: ALoc,
-) {
-    if let Some(existing) = prop_locs.get(&name)
-        && existing.quick_compare(&loc).is_gt()
-    {
-        return;
-    }
-    match props_smap.entry(name.dupe()) {
-        std::collections::btree_map::Entry::Vacant(e) => {
-            e.insert(prop);
+/// Fold ordinary and computed object-type members into a property map in
+/// ascending source order, matching the in-file checker. When there are no
+/// computed properties, `props` is merged directly without sorting.
+fn merge_obj_annot_props<'cx>(
+    env: &MergeEnv,
+    cx: &mut Context<'cx>,
+    file: &SigFile,
+    props: &BTreeMap<FlowSmolStr, ObjAnnotProp<ALoc, Pack::Packed<ALoc>>>,
+    computed_props: &[(Pack::Packed<ALoc>, ObjAnnotProp<ALoc, Pack::Packed<ALoc>>)],
+    overload_methods: bool,
+) -> type_::properties::PropertiesMap {
+    let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
+    if computed_props.is_empty() {
+        for (key, prop) in props {
+            let name = Name::new(key.dupe());
+            let p = merge_obj_annot_prop(env, cx, file, prop);
+            let p = name_symbol_field(p, key);
+            props_smap.insert(name, p);
         }
-        std::collections::btree_map::Entry::Occupied(mut e) => {
-            let merged = merge_overloaded_property(e.get(), prop);
-            e.insert(merged);
+        return type_::properties::PropertiesMap::from_btree_map(props_smap);
+    }
+
+    let mut entries: Vec<(Name, ALoc, type_::Property)> = Vec::new();
+    for (key, prop) in props {
+        let name = Name::new(key.dupe());
+        match prop {
+            ObjAnnotProp::ObjAnnotMethod(deref!(ms)) if ms.len() > 1 => {
+                for m in ms.iter() {
+                    let single = ObjAnnotProp::ObjAnnotMethod(Box::new(Vec1::new(m.clone())));
+                    let p = merge_obj_annot_prop(env, cx, file, &single);
+                    let p = name_symbol_field(p, key);
+                    entries.push((name.dupe(), m.id_loc.dupe(), p));
+                }
+            }
+            _ => {
+                let p = merge_obj_annot_prop(env, cx, file, prop);
+                let p = name_symbol_field(p, key);
+                entries.push((name, obj_annot_prop_source_loc(prop), p));
+            }
         }
     }
-    prop_locs.insert(name, loc);
+    for (key, prop) in computed_props {
+        if let Some(name) = resolve_computed_key(env, cx, file, key) {
+            let loc = obj_annot_prop_source_loc(prop);
+            let p = merge_obj_annot_prop(env, cx, file, prop);
+            entries.push((name, loc, p));
+        }
+    }
+    entries.sort_by(|a, b| a.1.quick_compare(&b.1));
+    for (name, _, prop) in entries {
+        match props_smap.entry(name) {
+            std::collections::btree_map::Entry::Vacant(e) => {
+                e.insert(prop);
+            }
+            std::collections::btree_map::Entry::Occupied(mut e) => {
+                let merged = if overload_methods {
+                    merge_overloaded_property(e.get(), prop)
+                } else {
+                    merge_accessor_pair(e.get(), &prop).unwrap_or(prop)
+                };
+                e.insert(merged);
+            }
+        }
+    }
+    type_::properties::PropertiesMap::from_btree_map(props_smap)
 }
 
 /// A source location that orders an interface or `declare class` member against
@@ -2260,7 +2300,7 @@ fn interface_prop_source_loc<T>(prop: &InterfaceProp<ALoc, T>) -> Option<ALoc> {
         }),
         // Overloads are written under one name, so the last of them is where
         // that name was last written.
-        InterfaceProp::InterfaceMethod(deref!(overloads)) => Some(overloads.last().0.dupe()),
+        InterfaceProp::InterfaceMethod(deref!(overloads)) => Some(overloads.last().id_loc.dupe()),
     }
 }
 
@@ -2344,6 +2384,7 @@ fn merge_overloaded_property(
         (
             type_::PropertyInner::Method {
                 type_: existing_t,
+                optional: existing_optional,
                 writable: existing_writable,
                 ..
             },
@@ -2354,14 +2395,42 @@ fn merge_overloaded_property(
                 writable,
             },
         ) => {
-            let reason = type_util::reason_of_t(new_t).dupe();
+            let merged_optional = *existing_optional || *optional;
+            let existing_t = if merged_optional && !*existing_optional {
+                type_::properties::relax_implicit_method_this(existing_t)
+            } else {
+                existing_t.dupe()
+            };
+            let new_t = if merged_optional && !*optional {
+                type_::properties::relax_implicit_method_this(new_t)
+            } else {
+                new_t.dupe()
+            };
+            let mut members: Vec<Type> = Vec::new();
+            match &*existing_t {
+                type_::TypeInner::IntersectionT(_, rep) => {
+                    members.extend(rep.members_iter().duped());
+                }
+                _ => members.push(existing_t.dupe()),
+            }
+            match &*new_t {
+                type_::TypeInner::IntersectionT(_, rep) => {
+                    members.extend(rep.members_iter().duped());
+                }
+                _ => members.push(new_t.dupe()),
+            }
+            let mut iter = members.into_iter();
+            let t0 = iter.next().expect("at least two members");
+            let t1 = iter.next().expect("at least two members");
+            let rest: Vec<Type> = iter.collect();
+            let reason = type_util::reason_of_t(&new_t).dupe();
             type_::Property::new(type_::PropertyInner::Method {
                 key_loc: key_loc.dupe(),
                 type_: Type::new(type_::TypeInner::IntersectionT(
                     reason,
-                    type_::inter_rep::make(existing_t.dupe(), new_t.dupe(), vec![].into()),
+                    type_::inter_rep::make(t0, t1, rest.into()),
                 )),
-                optional: *optional,
+                optional: merged_optional,
                 writable: *existing_writable || *writable,
             })
         }
@@ -3276,7 +3345,7 @@ fn merge_annot<'cx>(
                 )),
             ))
         }
-        Annot::FunAnnot(deref!((loc, def))) | Annot::MethodAnnot(deref!((loc, _, def))) => {
+        Annot::FunAnnot(deref!((loc, def))) => {
             let reason = reason::mk_annot_reason(None, loc.dupe());
             let statics = merge_fun_statics(
                 env,
@@ -3295,11 +3364,10 @@ fn merge_annot<'cx>(
                 FunctionReferenceKind::FunctionType,
                 def,
                 statics,
-                matches!(annot, Annot::MethodAnnot(_))
-                    && (cx.is_global_lib_context() || def.strictness_kind.is_typescript_loose()),
-                matches!(annot, Annot::MethodAnnot(deref!((_, true, _)))),
                 false,
-                matches!(annot, Annot::MethodAnnot(_)),
+                false,
+                false,
+                false,
                 false,
             )
         }
@@ -3335,23 +3403,14 @@ fn merge_annot<'cx>(
                     )
                 }
             };
-            let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
-            let mut prop_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
-            for (key, prop) in props {
-                let name = Name::new(key.dupe());
-                let p = merge_obj_annot_prop(env, cx, file, prop);
-                let p = name_symbol_field(p, key);
-                prop_locs.insert(name.dupe(), obj_annot_prop_source_loc(prop));
-                props_smap.insert(name, p);
-            }
-            for (key, prop) in computed_props {
-                if let Some(name) = resolve_computed_key(env, cx, file, key) {
-                    let loc = obj_annot_prop_source_loc(prop);
-                    let t = merge_obj_annot_prop(env, cx, file, prop);
-                    insert_computed_prop(&mut props_smap, &mut prop_locs, name, t, loc);
-                }
-            }
-            let props_map = type_::properties::PropertiesMap::from_btree_map(props_smap);
+            let props_map = merge_obj_annot_props(
+                env,
+                cx,
+                file,
+                props,
+                computed_props,
+                strictness_kind.is_typescript_loose(),
+            );
             let mk_object = |cx: &mut Context<'cx>, call: Option<Type>, proto: Type| {
                 let id = type_::properties::Id::of_aloc_id(true, cx.make_aloc_id(loc));
                 let flags = type_::Flags {
@@ -3444,23 +3503,14 @@ fn merge_annot<'cx>(
                     .iter()
                     .filter_map(|d| merge_dict_opt(env, cx, file, d, false))
                     .collect();
-                let mut props_smap: BTreeMap<Name, type_::Property> = BTreeMap::new();
-                let mut prop_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
-                for (key, prop) in props {
-                    let name = Name::new(key.dupe());
-                    let p = merge_obj_annot_prop(env, cx, file, prop);
-                    let p = name_symbol_field(p, key);
-                    prop_locs.insert(name.dupe(), obj_annot_prop_source_loc(prop));
-                    props_smap.insert(name, p);
-                }
-                for (key, prop) in computed_props {
-                    if let Some(name) = resolve_computed_key(env, cx, file, key) {
-                        let loc = obj_annot_prop_source_loc(prop);
-                        let t = merge_obj_annot_prop(env, cx, file, prop);
-                        insert_computed_prop(&mut props_smap, &mut prop_locs, name, t, loc);
-                    }
-                }
-                let prop_map = type_::properties::PropertiesMap::from_btree_map(props_smap);
+                let prop_map = merge_obj_annot_props(
+                    env,
+                    cx,
+                    file,
+                    props,
+                    computed_props,
+                    strictness_kind.is_typescript_loose(),
+                );
                 type_::object::spread::OperandSlice::new(type_::object::spread::OperandSliceInner {
                     reason: reason.dupe(),
                     prop_map,
@@ -4326,6 +4376,7 @@ fn merge_obj_value_prop<'cx>(
         }
         ObjValueProp::ObjValueAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         ObjValueProp::ObjValueMethod(deref!(ms)) => {
+            let optional = ms.iter().any(|m| m.optional);
             let merge_one =
                 |ObjValueMethodData {
                      id_loc: _,
@@ -4333,6 +4384,7 @@ fn merge_obj_value_prop<'cx>(
                      async_: _,
                      generator: _,
                      uses_this: _,
+                     optional: _,
                      def,
                  }: &ObjValueMethodData<ALoc, Pack::Packed<ALoc>>| {
                     let reason = reason::mk_reason(None, fn_loc.dupe());
@@ -4356,7 +4408,7 @@ fn merge_obj_value_prop<'cx>(
                         false,
                         false,
                         false,
-                        false,
+                        optional,
                         true,
                     );
                     if def.strictness_kind.is_typescript_loose() {
@@ -4370,7 +4422,7 @@ fn merge_obj_value_prop<'cx>(
                 && ms
                     .iter()
                     .any(|m| m.def.strictness_kind.is_typescript_loose());
-            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, writable)
+            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, optional, writable)
         }
     }
 }
@@ -4396,6 +4448,7 @@ fn merge_class_prop<'cx>(
         ObjValueProp::ObjValueAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         ObjValueProp::ObjValueMethod(deref!(ms)) => {
             let uses_this = ms.iter().any(|m| m.uses_this);
+            let optional = ms.iter().any(|m| m.optional);
             let merge_one =
                 |ObjValueMethodData {
                      id_loc: _,
@@ -4403,6 +4456,7 @@ fn merge_class_prop<'cx>(
                      async_: _,
                      generator: _,
                      uses_this: _,
+                     optional: _,
                      def,
                  }: &ObjValueMethodData<ALoc, Pack::Packed<ALoc>>| {
                     let reason = reason::mk_reason(None, fn_loc.dupe());
@@ -4418,14 +4472,14 @@ fn merge_class_prop<'cx>(
                         true,
                         is_static,
                         uses_this,
-                        false,
+                        optional,
                         true,
                     )
                 };
             let writable = ms
                 .iter()
                 .any(|m| m.def.strictness_kind.is_typescript_loose());
-            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, writable)
+            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, optional, writable)
         }
     }
 }
@@ -4448,49 +4502,49 @@ fn merge_obj_annot_prop<'cx>(
             }))
         }
         ObjAnnotProp::ObjAnnotAccess(deref!(x)) => merge_accessor(env, cx, file, x),
-        ObjAnnotProp::ObjAnnotMethod(
-            deref!(ObjAnnotMethodData {
-                id_loc,
-                fn_loc,
-                def,
-            }),
-        ) => {
-            let reason = reason::mk_annot_reason(None, fn_loc.dupe());
-            let statics = merge_fun_statics(
-                env,
-                cx,
-                file,
-                reason.dupe(),
-                std::iter::empty(),
-                false,
-                def.strictness_kind,
-            );
-            let type_ = merge_fun(
-                env,
-                cx,
-                file,
-                reason,
-                FunctionReferenceKind::FunctionType,
-                def,
-                statics,
-                false,
-                false,
-                false,
-                false,
-                false,
-            );
-            let is_ts = def.strictness_kind.is_typescript_loose();
-            let type_ = if is_ts {
-                type_util::object_type_method_signature(&type_)
-            } else {
-                type_
-            };
-            type_::Property::new(type_::PropertyInner::Method {
-                key_loc: Some(id_loc.dupe()),
-                type_,
-                optional: false,
-                writable: is_ts,
-            })
+        ObjAnnotProp::ObjAnnotMethod(deref!(ms)) => {
+            let optional = ms.iter().any(|m| m.optional);
+            let merge_one =
+                |ObjAnnotMethodData {
+                     id_loc: _,
+                     fn_loc,
+                     optional: _,
+                     def,
+                 }: &ObjAnnotMethodData<ALoc, Pack::Packed<ALoc>>| {
+                    let reason = reason::mk_annot_reason(None, fn_loc.dupe());
+                    let statics = merge_fun_statics(
+                        env,
+                        cx,
+                        file,
+                        reason.dupe(),
+                        std::iter::empty(),
+                        false,
+                        def.strictness_kind,
+                    );
+                    let type_ = merge_fun(
+                        env,
+                        cx,
+                        file,
+                        reason,
+                        FunctionReferenceKind::FunctionType,
+                        def,
+                        statics,
+                        false,
+                        false,
+                        false,
+                        optional,
+                        false,
+                    );
+                    if def.strictness_kind.is_typescript_loose() {
+                        type_util::object_type_method_signature(&type_)
+                    } else {
+                        type_
+                    }
+                };
+            let writable = ms
+                .iter()
+                .any(|m| m.def.strictness_kind.is_typescript_loose());
+            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, optional, writable)
         }
     }
 }
@@ -4515,28 +4569,35 @@ fn merge_interface_prop<'cx>(
         }
         InterfaceProp::InterfaceAccess(deref!(x)) => merge_accessor(env, cx, file, x),
         InterfaceProp::InterfaceMethod(deref!(ms)) => {
-            let merge_one = |(_, fn_loc, def): &(ALoc, ALoc, FunSig<ALoc, Pack::Packed<ALoc>>)| {
-                let reason = reason::mk_reason(None, fn_loc.dupe());
-                let statics = type_::dummy_static(reason.dupe());
-                merge_fun(
-                    env,
-                    cx,
-                    file,
-                    reason,
-                    FunctionReferenceKind::FunctionType,
-                    def,
-                    statics,
-                    true,
-                    is_static,
-                    false,
-                    false,
-                    false,
-                )
-            };
+            let optional = ms.iter().any(|m| m.optional);
+            let merge_one =
+                |InterfaceMethodData {
+                     id_loc: _,
+                     fn_loc,
+                     optional: _,
+                     def,
+                 }: &InterfaceMethodData<ALoc, Pack::Packed<ALoc>>| {
+                    let reason = reason::mk_reason(None, fn_loc.dupe());
+                    let statics = type_::dummy_static(reason.dupe());
+                    merge_fun(
+                        env,
+                        cx,
+                        file,
+                        reason,
+                        FunctionReferenceKind::FunctionType,
+                        def,
+                        statics,
+                        true,
+                        is_static,
+                        false,
+                        optional,
+                        false,
+                    )
+                };
             let writable = ms
                 .iter()
-                .any(|(_, _, def)| def.strictness_kind.is_typescript_loose());
-            merge_overloaded_methods(ms, merge_one, |(id_loc, _, _)| id_loc, writable)
+                .any(|m| m.def.strictness_kind.is_typescript_loose());
+            merge_overloaded_methods(ms, merge_one, |m| &m.id_loc, optional, writable)
         }
     }
 }

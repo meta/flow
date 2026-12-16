@@ -2767,6 +2767,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -2905,6 +2906,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -3047,6 +3049,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -3185,6 +3188,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -3374,6 +3378,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -3569,6 +3574,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -3768,6 +3774,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -3966,6 +3973,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -4168,6 +4176,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -4324,6 +4333,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -4480,6 +4490,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -5443,6 +5454,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -5630,6 +5642,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [
@@ -6882,6 +6895,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [],
@@ -10155,35 +10169,38 @@ Module {
                             obj_kind: ExactObj,
                             props: {
                                 "new": ObjAnnotMethod(
-                                    ObjAnnotMethodData {
-                                        id_loc: 8,
-                                        fn_loc: 7,
-                                        def: FunSig {
-                                            tparams: Mono,
-                                            params: [
-                                                FunParam {
-                                                    name: Some(
-                                                        "x",
-                                                    ),
-                                                    t: Annot(
-                                                        String(
-                                                            9,
+                                    [
+                                        ObjAnnotMethodData {
+                                            id_loc: 8,
+                                            fn_loc: 7,
+                                            optional: false,
+                                            def: FunSig {
+                                                tparams: Mono,
+                                                params: [
+                                                    FunParam {
+                                                        name: Some(
+                                                            "x",
                                                         ),
+                                                        t: Annot(
+                                                            String(
+                                                                9,
+                                                            ),
+                                                        ),
+                                                    },
+                                                ],
+                                                rest_param: None,
+                                                this_param: None,
+                                                return_: Annot(
+                                                    String(
+                                                        10,
                                                     ),
-                                                },
-                                            ],
-                                            rest_param: None,
-                                            this_param: None,
-                                            return_: Annot(
-                                                String(
-                                                    10,
                                                 ),
-                                            ),
-                                            type_guard: None,
-                                            effect_: ArbitraryEffect,
-                                            strictness_kind: TypeScriptLoose,
+                                                type_guard: None,
+                                                effect_: ArbitraryEffect,
+                                                strictness_kind: TypeScriptLoose,
+                                            },
                                         },
-                                    },
+                                    ],
                                 ),
                             },
                             computed_props: [],
@@ -10264,35 +10281,38 @@ Module {
                             obj_kind: ExactObj,
                             props: {
                                 "new": ObjAnnotMethod(
-                                    ObjAnnotMethodData {
-                                        id_loc: 3,
-                                        fn_loc: 2,
-                                        def: FunSig {
-                                            tparams: Mono,
-                                            params: [
-                                                FunParam {
-                                                    name: Some(
-                                                        "x",
-                                                    ),
-                                                    t: Annot(
-                                                        String(
-                                                            4,
+                                    [
+                                        ObjAnnotMethodData {
+                                            id_loc: 3,
+                                            fn_loc: 2,
+                                            optional: false,
+                                            def: FunSig {
+                                                tparams: Mono,
+                                                params: [
+                                                    FunParam {
+                                                        name: Some(
+                                                            "x",
                                                         ),
+                                                        t: Annot(
+                                                            String(
+                                                                4,
+                                                            ),
+                                                        ),
+                                                    },
+                                                ],
+                                                rest_param: None,
+                                                this_param: None,
+                                                return_: Annot(
+                                                    String(
+                                                        5,
                                                     ),
-                                                },
-                                            ],
-                                            rest_param: None,
-                                            this_param: None,
-                                            return_: Annot(
-                                                String(
-                                                    5,
                                                 ),
-                                            ),
-                                            type_guard: None,
-                                            effect_: ArbitraryEffect,
-                                            strictness_kind: Flow,
+                                                type_guard: None,
+                                                effect_: ArbitraryEffect,
+                                                strictness_kind: Flow,
+                                            },
                                         },
-                                    },
+                                    ],
                                 ),
                             },
                             computed_props: [],
@@ -10514,10 +10534,11 @@ Module {
                     props: {
                         "m": InterfaceMethod(
                             [
-                                (
-                                    2,
-                                    1,
-                                    FunSig {
+                                InterfaceMethodData {
+                                    id_loc: 2,
+                                    fn_loc: 1,
+                                    optional: false,
+                                    def: FunSig {
                                         tparams: Mono,
                                         params: [],
                                         rest_param: None,
@@ -10531,7 +10552,7 @@ Module {
                                         effect_: ArbitraryEffect,
                                         strictness_kind: Flow,
                                     },
-                                ),
+                                },
                             ],
                         ),
                     },
@@ -10845,24 +10866,27 @@ Module {
                             obj_kind: ExactObj,
                             props: {
                                 "m": ObjAnnotMethod(
-                                    ObjAnnotMethodData {
-                                        id_loc: 3,
-                                        fn_loc: 2,
-                                        def: FunSig {
-                                            tparams: Mono,
-                                            params: [],
-                                            rest_param: None,
-                                            this_param: None,
-                                            return_: Annot(
-                                                Void(
-                                                    4,
+                                    [
+                                        ObjAnnotMethodData {
+                                            id_loc: 3,
+                                            fn_loc: 2,
+                                            optional: false,
+                                            def: FunSig {
+                                                tparams: Mono,
+                                                params: [],
+                                                rest_param: None,
+                                                this_param: None,
+                                                return_: Annot(
+                                                    Void(
+                                                        4,
+                                                    ),
                                                 ),
-                                            ),
-                                            type_guard: None,
-                                            effect_: ArbitraryEffect,
-                                            strictness_kind: Flow,
+                                                type_guard: None,
+                                                effect_: ArbitraryEffect,
+                                                strictness_kind: Flow,
+                                            },
                                         },
-                                    },
+                                    ],
                                 ),
                             },
                             computed_props: [],
@@ -12582,6 +12606,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [],
@@ -12680,10 +12705,11 @@ Module {
                     proto_props: {
                         "m": InterfaceMethod(
                             [
-                                (
-                                    2,
-                                    1,
-                                    FunSig {
+                                InterfaceMethodData {
+                                    id_loc: 2,
+                                    fn_loc: 1,
+                                    optional: false,
+                                    def: FunSig {
                                         tparams: Mono,
                                         params: [],
                                         rest_param: None,
@@ -12700,7 +12726,7 @@ Module {
                                         effect_: ArbitraryEffect,
                                         strictness_kind: Flow,
                                     },
-                                ),
+                                },
                             ],
                         ),
                     },
@@ -15759,6 +15785,7 @@ Module {
                                     async_: false,
                                     generator: false,
                                     uses_this: false,
+                                    optional: false,
                                     def: FunSig {
                                         tparams: Mono,
                                         params: [],
@@ -15938,10 +15965,11 @@ Module {
                     proto_props: {
                         "foo": InterfaceMethod(
                             [
-                                (
-                                    2,
-                                    1,
-                                    FunSig {
+                                InterfaceMethodData {
+                                    id_loc: 2,
+                                    fn_loc: 1,
+                                    optional: false,
+                                    def: FunSig {
                                         tparams: Mono,
                                         params: [],
                                         rest_param: None,
@@ -15961,7 +15989,7 @@ Module {
                                         effect_: ArbitraryEffect,
                                         strictness_kind: Flow,
                                     },
-                                ),
+                                },
                             ],
                         ),
                     },
@@ -21501,10 +21529,11 @@ Local defs:
             props: {
                 "bar": InterfaceMethod(
                     [
-                        (
-                            5,
-                            4,
-                            FunSig {
+                        InterfaceMethodData {
+                            id_loc: 5,
+                            fn_loc: 4,
+                            optional: false,
+                            def: FunSig {
                                 tparams: Mono,
                                 params: [],
                                 rest_param: None,
@@ -21518,11 +21547,12 @@ Local defs:
                                 effect_: ArbitraryEffect,
                                 strictness_kind: Flow,
                             },
-                        ),
-                        (
-                            2,
-                            1,
-                            FunSig {
+                        },
+                        InterfaceMethodData {
+                            id_loc: 2,
+                            fn_loc: 1,
+                            optional: false,
+                            def: FunSig {
                                 tparams: Mono,
                                 params: [],
                                 rest_param: None,
@@ -21536,7 +21566,7 @@ Local defs:
                                 effect_: ArbitraryEffect,
                                 strictness_kind: Flow,
                             },
-                        ),
+                        },
                     ],
                 ),
             },
@@ -26531,10 +26561,11 @@ Module {
                     props: {
                         "clone": InterfaceMethod(
                             [
-                                (
-                                    30,
-                                    29,
-                                    FunSig {
+                                InterfaceMethodData {
+                                    id_loc: 30,
+                                    fn_loc: 29,
+                                    optional: false,
+                                    def: FunSig {
                                         tparams: Mono,
                                         params: [],
                                         rest_param: None,
@@ -26554,7 +26585,7 @@ Module {
                                         effect_: ArbitraryEffect,
                                         strictness_kind: TypeScriptLoose,
                                     },
-                                ),
+                                },
                             ],
                         ),
                         "extra": InterfaceField(

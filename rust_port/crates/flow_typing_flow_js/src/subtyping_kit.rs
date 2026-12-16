@@ -424,6 +424,15 @@ fn property_type_for_subtyping(
             get_type: Some(properties::method_to_function_for_subtyping(type_)),
             set_type: None,
         },
+        PropertyInner::Method {
+            type_,
+            optional: true,
+            ..
+        } if strictness_kind.is_typescript_loose() => PropertyType::OrdinaryField {
+            type_: properties::method_to_function_for_subtyping(type_),
+            polarity: Polarity::Positive,
+            optional: true,
+        },
         _ => property::property_type(prop),
     }
 }
@@ -1998,6 +2007,19 @@ impl PropsToIndexerContext<'_> {
                     polarity: *polarity,
                     optional: false,
                 },
+                PropertyInner::Method {
+                    type_: lt,
+                    optional: true,
+                    ..
+                } => PropertyType::OrdinaryField {
+                    type_: if strictness_kind.is_typescript_loose() {
+                        properties::method_to_function_for_subtyping(lt)
+                    } else {
+                        lt.dupe()
+                    },
+                    polarity: Polarity::Positive,
+                    optional: false,
+                },
                 _ => property_type_for_subtyping(lp, strictness_kind),
             };
             let up_type = PropertyType::OrdinaryField {
@@ -3046,6 +3068,15 @@ fn flow_obj_to_obj<'cx>(
                             polarity: *polarity,
                             optional: false,
                         },
+                        PropertyInner::Method {
+                            type_: ut,
+                            optional: true,
+                            ..
+                        } => PropertyType::OrdinaryField {
+                            type_: ut.dupe(),
+                            polarity: Polarity::Positive,
+                            optional: false,
+                        },
                         _ => property::property_type(up),
                     };
                     let subtype_prop_against_upper =
@@ -3116,13 +3147,9 @@ fn flow_obj_to_obj<'cx>(
                         name.dupe(),
                         &ureason.dupe().replace_desc(None),
                     );
-                    let is_optional_readonly = matches!(
-                        up.deref(),
-                        PropertyInner::Field(fd)
-                            if fd.optional
-                                && (lit || fd.polarity == Polarity::Positive)
-                                && !env.in_implicit_instantiation()
-                    );
+                    let is_optional_readonly = property::is_optional(up)
+                        && (lit || property::polarity(up) == Polarity::Positive)
+                        && !env.in_implicit_instantiation();
                     if let [dict] = ldicts {
                         if is_optional_readonly {
                             // If the upper property is optional and readonly (or this is a lit check)
@@ -3239,44 +3266,42 @@ fn flow_obj_to_obj<'cx>(
                 }
                 _ => {
                     // property doesn't exist in inflowing type
-                    match up.deref() {
-                        PropertyInner::Field(fd) if fd.optional && lit => {}
-                        PropertyInner::Field(fd)
-                            if fd.polarity == Polarity::Positive
-                                && fd.optional
-                                && obj_type::is_exact(&lflags.obj_kind) =>
-                        {
-                            let propref = mk_propref();
-                            FlowJs::lookup_with_env(
-                                cx,
-                                env,
-                                trace,
-                                lproto,
-                                &LookupData {
-                                    reason: ureason.dupe(),
-                                    lookup_kind: Box::new(LookupKind::NonstrictReturning(
-                                        Box::new(NonstrictReturningData(None, None)),
-                                    )),
-                                    indexer_fallback: None,
-                                    try_ts_on_failure: vec![].into(),
-                                    propref: Box::new(propref.clone()),
-                                    lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(
-                                        Box::new(LookupPropsForSubtypingData {
-                                            use_op: use_op.dupe(),
-                                            props: Rc::from([(propref, up.dupe())]),
-                                            strictness_kind,
-                                            lower: l.dupe(),
-                                            upper: u.dupe(),
-                                        }),
-                                    )),
-                                    method_accessible: true,
-                                    ids: None,
-                                    chain: [ChainLink::of_object(lflds)].into_iter().collect(),
-                                    ignore_dicts: false,
-                                },
-                            )?;
-                        }
-                        _ => match ldicts.is_empty() {
+                    if property::is_optional(up) && lit {
+                    } else if property::is_optional(up)
+                        && property::polarity(up) == Polarity::Positive
+                        && obj_type::is_exact(&lflags.obj_kind)
+                    {
+                        let propref = mk_propref();
+                        FlowJs::lookup_with_env(
+                            cx,
+                            env,
+                            trace,
+                            lproto,
+                            &LookupData {
+                                reason: ureason.dupe(),
+                                lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
+                                    NonstrictReturningData(None, None),
+                                ))),
+                                indexer_fallback: None,
+                                try_ts_on_failure: vec![].into(),
+                                propref: Box::new(propref.clone()),
+                                lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(
+                                    Box::new(LookupPropsForSubtypingData {
+                                        use_op: use_op.dupe(),
+                                        props: Rc::from([(propref, up.dupe())]),
+                                        strictness_kind,
+                                        lower: l.dupe(),
+                                        upper: u.dupe(),
+                                    }),
+                                )),
+                                method_accessible: true,
+                                ids: None,
+                                chain: [ChainLink::of_object(lflds)].into_iter().collect(),
+                                ignore_dicts: false,
+                            },
+                        )?;
+                    } else {
+                        match ldicts.is_empty() {
                             true if property_is_missing_from_lookup_terminal(lproto, name) => {
                                 lhs_missing_props.push((name.dupe(), up.dupe()));
                             }
@@ -3318,7 +3343,7 @@ fn flow_obj_to_obj<'cx>(
                                     },
                                 )?;
                             }
-                        },
+                        }
                     }
                 }
             }
@@ -3520,6 +3545,14 @@ fn flow_obj_to_obj<'cx>(
              (name, up)| {
                 match up.deref() {
                     PropertyInner::Field(fd) if fd.polarity == Polarity::Neutral && fd.optional => {
+                        rhs_neutral_optional.push(name);
+                        ups_to_flow_any.push(up);
+                    }
+                    PropertyInner::Method {
+                        optional: true,
+                        writable: true,
+                        ..
+                    } => {
                         rhs_neutral_optional.push(name);
                         ups_to_flow_any.push(up);
                     }

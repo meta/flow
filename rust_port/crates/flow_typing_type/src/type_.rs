@@ -7785,6 +7785,51 @@ pub mod properties {
         method_to_function_inner(t, true, true)
     }
 
+    /// Relaxes implicit `ThisMethod` receivers to `mixed` while keeping `ThisMethod`
+    /// status (and leaving explicit `this` parameters untouched), matching optional
+    /// methods merged together in a single declaration.
+    pub fn relax_implicit_method_this(t: &Type) -> Type {
+        match t.deref() {
+            TypeInner::DefT(r, deref!(DefTInner::FunT(static_, ft)))
+                if ft.this_t.1 == ThisStatus::ThisMethod =>
+            {
+                let mut new_ft = (**ft).clone();
+                new_ft.this_t = (mixed_t::make(r.dupe()), ThisStatus::ThisMethod);
+                Type::new(TypeInner::DefT(
+                    r.dupe(),
+                    DefT::new(DefTInner::FunT(static_.dupe(), Rc::new(new_ft))),
+                ))
+            }
+            TypeInner::DefT(r, deref!(DefTInner::PolyT(poly))) => {
+                let new_t_out = relax_implicit_method_this(&poly.t_out);
+                if Rc::ptr_eq(&new_t_out.0, &poly.t_out.0) {
+                    t.dupe()
+                } else {
+                    Type::new(TypeInner::DefT(
+                        r.dupe(),
+                        DefT::new(DefTInner::PolyT(Box::new(PolyTData {
+                            t_out: new_t_out,
+                            ..(**poly).clone()
+                        }))),
+                    ))
+                }
+            }
+            TypeInner::IntersectionT(r, rep) => {
+                let new_rep = rep.map(relax_implicit_method_this);
+                if new_rep
+                    .members_iter()
+                    .zip(rep.members_iter())
+                    .all(|(t1, t2)| Rc::ptr_eq(&t1.0, &t2.0))
+                {
+                    t.dupe()
+                } else {
+                    Type::new(TypeInner::IntersectionT(r.dupe(), new_rep))
+                }
+            }
+            _ => t.dupe(),
+        }
+    }
+
     fn method_to_function_inner(
         t: &Type,
         use_mixed_this: bool,

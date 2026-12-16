@@ -2412,10 +2412,13 @@ fn has_prop<'cx>(
                 props_list
                     .iter()
                     .map(|props| match cx.get_prop(props.dupe(), key) {
-                        Some(prop) => match prop.deref() {
-                            PropertyInner::Field(fd) if fd.optional => None,
-                            _ => Some(true),
-                        },
+                        Some(prop) => {
+                            if property::is_optional(&prop) {
+                                None
+                            } else {
+                                Some(true)
+                            }
+                        }
                         None => Some(false),
                     }),
             );

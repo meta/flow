@@ -1,0 +1,538 @@
+Error -------------------------------------------------------------------------------------------------- consumer.js:8:4
+
+Cannot call `oo.m` because `undefined` [1] is not a function. [not-a-function]
+
+   consumer.js:8:4
+    8| oo.m('a'); // ERROR: unnarrowed
+          ^
+
+References:
+   defs.d.ts:16:3
+   16|   m?(x: string): number;
+         ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:13:5
+
+Cannot call `obj.m` because `undefined` [1] is not a function. [not-a-function]
+
+   consumer.js:13:5
+   13| obj.m('a'); // ERROR: unnarrowed
+           ^
+
+References:
+   defs.d.ts:21:3
+   21|   m?(x: string): number;
+         ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:22:19
+
+Cannot assign `fd.m(...)` to `n` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.js:22:19
+   22| const n: number = fd.m(1); // ERROR: last wins in Flow .js
+                         ^^^^^^^
+
+References:
+   consumer.js:18:17
+   18|   m(x: string): string,
+                       ^^^^^^ [1]
+   consumer.js:22:10
+   22| const n: number = fd.m(1); // ERROR: last wins in Flow .js
+                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ consumer.js:22:24
+
+Cannot call `fd.m` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.js:22:24
+   22| const n: number = fd.m(1); // ERROR: last wins in Flow .js
+                              ^ [1]
+
+References:
+   consumer.js:18:8
+   18|   m(x: string): string,
+              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:26:3
+
+Optional method signature is not enabled. [unsupported-syntax]
+
+   26|   m?(x: number): void; // ERROR: unsupported-syntax
+         ^^^^^^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- consumer.js:29:3
+
+Optional method signature is not enabled. [unsupported-syntax]
+
+   29|   m?(x: number): void, // ERROR: unsupported-syntax
+         ^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:38:6
+
+Cannot call `proc.send` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:38:6
+   38| proc.send('hi'); // ERROR: unnarrowed
+            ^^^^
+
+References:
+   lib/a_process.d.ts:15:5
+           v-----
+   15|     send?(
+   16|       message: any,
+   17|       sendHandle?: SendHandle,
+   18|       options?: MessageOptions,
+   19|       callback?: (error: Error | null) => void,
+   20|     ): boolean;
+           ---------^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:39:1
+
+All branches are incompatible: [incompatible-use]
+ - Either cannot call `proc.send` with `true` bound to `sendHandle` because property `kind` is missing in `Boolean` [1]
+   but exists in `SendHandle` [2].
+ - Or cannot call `proc.send` with `true` bound to `sendHandle` because property `kind` is missing in `Boolean` [1] but
+   exists in `SendHandle` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.ts:39:1
+    39| proc.send?.('hi', true); // ERROR: invalid args
+        ^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:535:15
+   535| declare class Boolean {
+                      ^^^^^^^ [1]
+   lib/a_process.d.ts:17:20
+    17|       sendHandle?: SendHandle,
+                           ^^^^^^^^^^ [2]
+   lib/a_process.d.ts:23:19
+    23|       sendHandle: SendHandle,
+                          ^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:46:3
+
+Cannot call `send` because: [incompatible-type]
+ - Either property `kind` is missing in `Boolean` [1] but exists in `SendHandle` [2].
+ - Or property `kind` is missing in `Boolean` [1] but exists in `SendHandle` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.ts:46:3
+    46|   send('hi', true); // ERROR: invalid args
+          ^^^^
+
+References:
+   <BUILTINS>/lib.es5.js:535:15
+   535| declare class Boolean {
+                      ^^^^^^^ [1]
+   lib/a_process.d.ts:17:20
+    17|       sendHandle?: SendHandle,
+                           ^^^^^^^^^^ [2]
+   lib/a_process.d.ts:23:19
+    23|       sendHandle: SendHandle,
+                          ^^^^^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:53:14
+
+Cannot call `globalMerged.pick` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:53:14
+   53| globalMerged.pick('magic'); // ERROR: unnarrowed
+                    ^^^^
+
+References:
+   lib/b_process_ext.d.ts:9:3
+    9|   pick?(x: 'magic'): boolean;
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:59:4
+
+Cannot call `oo.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:59:4
+   59| oo.m('a'); // ERROR: unnarrowed
+          ^
+
+References:
+   defs.d.ts:16:3
+   16|   m?(x: string): number;
+         ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:60:1
+
+All branches are incompatible: [incompatible-use]
+ - Either cannot call `oo.m` with `true` bound to `x` because `true` [1] is incompatible with `string` [2].
+ - Or cannot call `oo.m` with `true` bound to `x` because `true` [1] is incompatible with `number` [3].
+
+   test.ts:60:1
+   60| oo.m?.(true); // ERROR: invalid arg
+       ^^^^
+
+References:
+   test.ts:60:8
+   60| oo.m?.(true); // ERROR: invalid arg
+              ^^^^ [1]
+   defs.d.ts:16:9
+   16|   m?(x: string): number;
+               ^^^^^^ [2]
+   defs.d.ts:17:9
+   17|   m?(x: number): string;
+               ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:65:8
+
+Cannot call `objOpt.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:65:8
+   65| objOpt.m('a'); // ERROR: unnarrowed
+              ^
+
+References:
+   defs.d.ts:21:3
+   21|   m?(x: string): number;
+         ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:66:1
+
+All branches are incompatible: [incompatible-use]
+ - Either cannot call `objOpt.m` with `true` bound to `x` because `true` [1] is incompatible with `string` [2].
+ - Or cannot call `objOpt.m` with `true` bound to `x` because `true` [1] is incompatible with `number` [3].
+
+   test.ts:66:1
+   66| objOpt.m?.(true); // ERROR: invalid arg
+       ^^^^^^^^
+
+References:
+   test.ts:66:12
+   66| objOpt.m?.(true); // ERROR: invalid arg
+                  ^^^^ [1]
+   defs.d.ts:21:9
+   21|   m?(x: string): number;
+               ^^^^^^ [2]
+   defs.d.ts:22:9
+   22|   m?(x: number): string;
+               ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:71:8
+
+Cannot call `objReq.m` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `string` [2].
+ - Or `true` [1] is incompatible with `number` [3].
+
+   test.ts:71:8
+   71| objReq.m(true); // ERROR: invalid arg
+              ^
+
+References:
+   test.ts:71:10
+   71| objReq.m(true); // ERROR: invalid arg
+                ^^^^ [1]
+   defs.d.ts:26:8
+   26|   m(x: string): number;
+              ^^^^^^ [2]
+   defs.d.ts:27:8
+   27|   m(x: number): string;
+              ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:81:4
+
+Cannot call `lo.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:81:4
+   81| lo.m('a'); // ERROR: unnarrowed
+          ^
+
+References:
+   test.ts:75:3
+   75|   m?(x: string): number;
+         ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.ts:90:6
+
+Cannot call `lobj.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:90:6
+   90| lobj.m('a'); // ERROR: unnarrowed
+            ^
+
+References:
+   test.ts:84:3
+   84|   m?(x: string): number;
+         ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:102:4
+
+Cannot call `lm.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:102:4
+   102| lm.m('a'); // ERROR: unnarrowed
+           ^
+
+References:
+   test.ts:93:3
+    93|   m(x: string): number;
+          ^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:108:4
+
+Cannot call `mo.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:108:4
+   108| mo.m('a'); // ERROR: unnarrowed
+           ^
+
+References:
+   defs.d.ts:34:3
+    34|   m?(x: number): string;
+          ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:114:4
+
+Cannot call `mm.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:114:4
+   114| mm.m('a'); // ERROR: unnarrowed
+           ^
+
+References:
+   defs.d.ts:41:3
+    41|   m?(x: number): string;
+          ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:127:5
+
+Cannot call `dcm.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:127:5
+   127| dcm.m('a'); // ERROR: unnarrowed
+            ^
+
+References:
+   defs.d.ts:55:3
+    55|   m?(x: number): string;
+          ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:148:8
+
+Cannot assign function to `oo.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:148:8
+   148| oo.m = (x: string): number => 1; // ERROR: missing number overload
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   defs.d.ts:17:9
+    17|   m?(x: number): string;
+                ^^^^^^ [1]
+   test.ts:148:12
+   148| oo.m = (x: string): number => 1; // ERROR: missing number overload
+                   ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:148:21
+
+Cannot assign function to `oo.m` because in the return value: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.ts:148:21
+   148| oo.m = (x: string): number => 1; // ERROR: missing number overload
+                            ^^^^^^ [1]
+
+References:
+   defs.d.ts:17:18
+    17|   m?(x: number): string;
+                         ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:151:5
+
+Cannot assign `undefined` to `roo.m` because property `m` is not writable. [cannot-write]
+
+   151| roo.m = undefined; // ERROR: cannot-write
+            ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:161:1
+
+All branches are incompatible: [incompatible-use]
+ - Either cannot call `toFn` as a standalone function because its `this` parameter requires `ThisOpt` [1] as the
+   receiver. Call it as a method, or bind it to its receiver before calling it.
+ - Or cannot call `toFn` as a standalone function because its `this` parameter requires `ThisOpt` [2] as the receiver.
+   Call it as a method, or bind it to its receiver before calling it.
+
+   test.ts:161:1
+   161| toFn?.('a'); // ERROR: explicit this mismatch
+        ^^^^
+
+References:
+   defs.d.ts:82:12
+    82|   m?(this: ThisOpt, x: string): number;
+                   ^^^^^^^ [1]
+   defs.d.ts:83:12
+    83|   m?(this: ThisOpt, x: number): string;
+                   ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:176:3
+
+Cannot extend `ReqOver` [1] with `BadSub` [2] because in property `m`: `undefined` [3] is incompatible with
+`(this: this, x: string) => number` [4]. [incompatible-type]
+
+   test.ts:176:3
+   176|   m?(x: string): number; // ERROR: widening required to optional
+          ^^^^^^^^^^^^^^^^^^^^^ [3]
+
+References:
+   test.ts:175:26
+   175| interface BadSub extends ReqOver {
+                                 ^^^^^^^ [1]
+   test.ts:175:1
+        v---------------------------------
+   175| interface BadSub extends ReqOver {
+   176|   m?(x: string): number; // ERROR: widening required to optional
+   177|   m?(x: number): string;
+   178| }
+        ^ [2]
+   defs.d.ts:87:3
+    87|   m(x: string): number;
+          ^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:176:3
+
+Cannot extend `ReqOver` [1] with `BadSub` [2] because in property `m`: `undefined` [3] is incompatible with
+`(this: this, x: number) => string` [4]. [incompatible-type]
+
+   test.ts:176:3
+   176|   m?(x: string): number; // ERROR: widening required to optional
+          ^^^^^^^^^^^^^^^^^^^^^ [3]
+
+References:
+   test.ts:175:26
+   175| interface BadSub extends ReqOver {
+                                 ^^^^^^^ [1]
+   test.ts:175:1
+        v---------------------------------
+   175| interface BadSub extends ReqOver {
+   176|   m?(x: string): number; // ERROR: widening required to optional
+   177|   m?(x: number): string;
+   178| }
+        ^ [2]
+   defs.d.ts:88:3
+    88|   m(x: number): string;
+          ^^^^^^^^^^^^^^^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:198:11
+
+Cannot call `crossCtor.constructor` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:198:11
+   198| crossCtor.constructor(); // ERROR: unnarrowed
+                  ^^^^^^^^^^^
+
+References:
+   defs.d.ts:92:3
+    92|   constructor?(): number;
+          ^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:199:11
+
+Cannot call `localCtor.constructor` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:199:11
+   199| localCtor.constructor(); // ERROR: unnarrowed
+                  ^^^^^^^^^^^
+
+References:
+   test.ts:189:3
+   189|   constructor?(): number;
+          ^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.ts:214:18
+
+Cannot call `compSandwich.m` with `'a'` bound to `x` because `"a"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   test.ts:214:18
+   214| compSandwich.m?.('a'); // ERROR: earlier overload shadowed by `m: boolean`
+                         ^^^ [1]
+
+References:
+   defs.d.ts:114:15
+   114|   [KEY_M]?(x: number): string;
+                      ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:235:5
+
+Cannot call `lom.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:235:5
+   235| lom.m('a'); // ERROR: unnarrowed
+            ^
+
+References:
+   test.ts:218:3
+   218|   m(x: string): number;
+          ^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:236:8
+
+Cannot call `lomRev.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:236:8
+   236| lomRev.m('a'); // ERROR: unnarrowed
+               ^
+
+References:
+   test.ts:222:3
+   222|   m?(x: string): number;
+          ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:237:5
+
+Cannot call `xom.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:237:5
+   237| xom.m('a'); // ERROR: unnarrowed
+            ^
+
+References:
+   defs.d.ts:118:3
+   118|   m(x: string): number;
+          ^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+
+Found 33 errors
