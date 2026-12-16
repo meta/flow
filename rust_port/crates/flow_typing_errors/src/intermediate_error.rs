@@ -1463,6 +1463,13 @@ where
             }
         }
 
+        fn disallow_immediate_prop(self) -> Self {
+            match self {
+                Self::Disallowed => Self::Disallowed,
+                Self::DisallowImmediateProp | Self::Allowed { .. } => Self::DisallowImmediateProp,
+            }
+        }
+
         fn join(self, other: Self) -> Self {
             match (self, other) {
                 (Self::Allowed { has_inner_frame: a }, Self::Allowed { has_inner_frame: b }) => {
@@ -1718,19 +1725,19 @@ where
                             }
 
                             VirtualFrameUseOp::ReactConfigCheck => {
-                                let (final_loc, props, final_use_op, allow_lower_prop_loc) =
+                                let (final_loc, props, final_use_op, chain_allow_lower_prop_loc) =
                                     loop_to_form_access_chain_impl(
                                         lower_loc.dupe(),
                                         strip_branch_locs(inner.dupe(), &|_| true),
                                         loc_of_aloc,
                                         loc_of_prop_compatibility_reason,
                                         opt_incompatibility_pair,
-                                        LowerPropLoc::Disallowed,
+                                        allow_lower_prop_loc.disallow_immediate_prop(),
                                     );
                                 if props.is_empty() {
                                     (lower_loc, vec![], use_op, allow_lower_prop_loc)
                                 } else {
-                                    (final_loc, props, final_use_op, allow_lower_prop_loc)
+                                    (final_loc, props, final_use_op, chain_allow_lower_prop_loc)
                                 }
                             }
 
@@ -3112,14 +3119,26 @@ where
                             None,
                         ),
 
-                        VirtualFrameUseOp::ReactConfigCheck
-                        | VirtualFrameUseOp::ReactGetConfig { .. }
+                        VirtualFrameUseOp::ReactConfigCheck => loop_impl(
+                            loc,
+                            frames,
+                            strip_branch_locs(inner.dupe(), &|_| true),
+                            custom_error_message,
+                            loc_of_aloc,
+                            loc_of_prop_compatibility_reason,
+                            loop_to_form_access_chain,
+                            opt_incompatibility_pair,
+                            speculation,
+                            allow_lower_prop_loc.disallow_immediate_prop(),
+                            None,
+                        ),
+
+                        VirtualFrameUseOp::ReactGetConfig { .. }
                         | VirtualFrameUseOp::RecordConstructor
                         | VirtualFrameUseOp::MappedTypeKeyCompatibility(..)
                         | VirtualFrameUseOp::TupleAssignment => {
                             let next_inner = match frame {
-                                VirtualFrameUseOp::ReactConfigCheck
-                                | VirtualFrameUseOp::ReactGetConfig { .. } => {
+                                VirtualFrameUseOp::ReactGetConfig { .. } => {
                                     strip_branch_locs(inner.dupe(), &|_| true)
                                 }
                                 _ => inner.dupe(),
@@ -4346,9 +4365,11 @@ where
                     | VirtualFrameUseOp::IndexerKeyCompatibility(..)
                     | VirtualFrameUseOp::TypeArgCompatibility(..)
                     | VirtualFrameUseOp::UnionRepresentative(..)
-                    // Speculation errors anchor on the outer object/intersection reason
-                    // (which is repositioned even for callable objects), so `from_call_prop`
-                    // inside a branch does not restrict outer `lower_prop_loc`.
+                    // Speculation errors anchor on the outer object/intersection/component reason
+                    // (which is repositioned even for callable objects and components), so
+                    // `from_call_prop` and `ReactConfigCheck` inside a branch do not restrict
+                    // outer `lower_prop_loc`.
+                    | VirtualFrameUseOp::ReactConfigCheck
                     | VirtualFrameUseOp::FunCompatibility { .. }
                     | VirtualFrameUseOp::FunParam(..)
                     | VirtualFrameUseOp::FunRestParam { .. }
