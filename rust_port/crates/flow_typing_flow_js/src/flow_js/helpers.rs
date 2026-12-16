@@ -89,8 +89,6 @@ use flow_typing_type::type_::ValueTypeReferenceData;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::WriteElemData;
 use flow_typing_type::type_::WritePropData;
-use flow_typing_type::type_::object;
-use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::symbol_t;
 
 use super::any_helpers::any_short_circuits;
@@ -99,7 +97,6 @@ use super::unification_helpers::__unify;
 use super::*;
 use crate::default_resolve;
 use crate::intersection_kit::Normalizer;
-use crate::object_kit;
 use crate::speculation_kit;
 use crate::tvar_resolver;
 
@@ -502,6 +499,7 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                     | ConcretizationKind::ConcretizeForDefaultProps { .. }
                     | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForTypeDestructor
+                    | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForConditional { .. },
                 ..
             }),
@@ -529,7 +527,6 @@ pub(super) fn empty_success(u: &UseT<Cx>) -> bool {
                 ..
             }),
         ) => false,
-        UseTInner::ObjKitT(..) => false,
         _ => true,
     }
 }
@@ -1078,7 +1075,8 @@ pub(super) fn handle_bounded<'cx>(
         }
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReactKit,
+                kind: ConcretizationKind::ConcretizeForReactKit
+                    | ConcretizationKind::ConcretizeForObjectKit,
                 ..
             }),
         ) => {
@@ -1375,48 +1373,6 @@ pub(super) fn handle_bounded<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
-        // A mapped type over a generic bounded by `mixed` maps its keys, `keyof` it, as an indexer.
-        UseTInner::ObjKitT(use_op, reason_op, _, tool, tout)
-            if let object::Tool::ObjectMap(
-                deref!(ObjectToolObjectMapData {
-                    prop_type,
-                    name_type: None,
-                    mapped_type_flags,
-                    selected_keys_opt: None,
-                    strictness_kind,
-                }),
-            ) = tool.deref()
-                && let TypeInner::DefT(_, def_t) = bound.deref()
-                && let DefTInner::MixedT(..) = def_t.deref()
-                && let Some(keys) = keys_of_type_param(
-                    cx,
-                    env,
-                    Some(trace),
-                    reason,
-                    &make_generic(bound.dupe()),
-                )? =>
-        {
-            let slice = object_kit::slice_of_keys(reason_op, *strictness_kind, &[], &[keys]);
-            let t = object_kit::mapped_type_of_slice(
-                cx,
-                env,
-                use_op.dupe(),
-                reason_op,
-                &slice,
-                prop_type,
-                mapped_type_flags,
-                *strictness_kind,
-            )?;
-            tout.add(t);
-            Ok(true)
-        }
-        UseTInner::ObjKitT(..) => {
-            if is_concrete(bound) {
-                distribute_union(cx, None)
-            } else {
-                wait_for_concrete_bound(cx, None)
-            }
-        }
         // A generic whose bound is not a union is compared as a whole against an intersection: no
         // member of an intersection bound is the generic's whole bound.
         UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::IntersectionT(..)) => {
@@ -1563,9 +1519,9 @@ pub(super) fn derive_placeholder<'cx>(
     Ok(cx.mk_placeholder(use_reason.dupe(), bound, tvar.reached))
 }
 
-/// A placeholder is frozen in every solve. What a type destructor or the object
-/// kit computes from it is a placeholder too, and every other use sees it as its
-/// permissive instantiation, as it would see `any`.
+/// A placeholder is frozen in every solve. What a type destructor or the object kit computes from
+/// it is a placeholder too (`derive_placeholder`), and every other use sees it as its permissive
+/// instantiation, as it would see `any`.
 pub(super) fn handle_placeholder<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1573,48 +1529,8 @@ pub(super) fn handle_placeholder<'cx>(
     tvar: &PlaceholderTData,
     u: &UseT<Cx>,
 ) -> Result<bool, FlowJsException> {
-    let PlaceholderTData { reason, bound, .. } = tvar;
+    let PlaceholderTData { reason, .. } = tvar;
     match u.deref() {
-        UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, _)
-            if let object::Tool::SpreadOperand(data) = tool.deref() =>
-        {
-            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            let derived = object_kit::spread_placeholder(
-                cx,
-                env,
-                trace,
-                use_op.dupe(),
-                reason_op,
-                resolve_tool,
-                data,
-                repos_bound,
-                tvar.reached,
-            )?;
-            data.collector
-                .push(object::spread::OperandOutcome::ShortCircuit(derived));
-            Ok(true)
-        }
-        UseTInner::ObjKitT(use_op, reason_op, resolve_tool, tool, tout) => {
-            let derived = derive_placeholder(cx, env, trace, tvar, reason_op, &|cx, repos_bound| {
-                tvar_resolver::collect_and_fully_resolve_where(cx, reason_op.dupe(), |cx, rigid| {
-                    speculation_kit::try_singleton_throw_on_failure(
-                        cx,
-                        env,
-                        trace,
-                        repos_bound,
-                        UseT::new(UseTInner::ObjKitT(
-                            use_op.dupe(),
-                            reason_op.dupe(),
-                            resolve_tool.clone(),
-                            tool.clone(),
-                            rigid.dupe(),
-                        )),
-                    )
-                })
-            })?;
-            tout.add(derived);
-            Ok(true)
-        }
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.

@@ -70,7 +70,6 @@ use flow_typing_type::type_::UseTInner::*;
 use flow_typing_type::type_::ValueReference;
 use flow_typing_type::type_::concretize_seen::KeptIntersection;
 use flow_typing_type::type_::inter_rep::InterRep;
-use flow_typing_type::type_::object::ObjectToolObjectMapData;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 
 use super::InstanceT;
@@ -85,9 +84,7 @@ use super::*;
 use crate::check_polarity;
 use crate::default_resolve;
 use crate::implicit_instantiation;
-use crate::object_kit;
 use crate::react_kit;
-use crate::slice_utils;
 use crate::speculation_kit;
 use crate::tvar_resolver;
 
@@ -3288,15 +3285,7 @@ fn concretize_intersection_members<'cx>(
     };
     let mut changed = false;
     for member in rep.members_iter() {
-        let member_collector = type_collector::TypeCollector::create();
-        let member_u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
-            reason: data.reason.dupe(),
-            kind: data.kind.clone(),
-            seen: data.seen.for_members(),
-            collector: member_collector.dupe(),
-        })));
-        rec_flow(cx, env, trace, (member, &member_u))?;
-        let ts = member_collector.collect_to_vec();
+        let ts = concretize_where_it_stands(cx, env, trace, member, data)?;
         match ts.as_slice() {
             [t] if let IntersectionT(_, inner) = t.deref() => {
                 changed = true;
@@ -3328,6 +3317,85 @@ fn concretize_intersection_members<'cx>(
     })
 }
 
+/// The possible types of `t`, a part of the type that the concretization `data` is under way for,
+/// concretized where that type stands: under the current depth trace and type application
+/// expansions, with the concretization's memo of kept intersections. A kind whose caller goes on
+/// with each type where it was reached gives the types it reached.
+fn concretize_where_it_stands<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t: &Type,
+    data: &ConcretizeTData,
+) -> Result<Vec<Type>, FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
+    let u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
+        reason: data.reason.dupe(),
+        kind: data.kind.clone(),
+        seen: data.seen.for_members(),
+        collector: collector.dupe(),
+    })));
+    let env = env.reaching_types(&collector);
+    rec_flow(cx, &env, trace, (t, &u))?;
+    let mut ts = collector.collect_to_vec();
+    ts.extend(
+        env.take_reached_types()
+            .into_iter()
+            .map(|reached| reached.t),
+    );
+    Ok(ts)
+}
+
+/// The instances for the instance `l` that the concretization `data` goes through the supers of,
+/// with its super concretized where it stands if it is not yet concrete, as the members of a kept
+/// intersection are: a super that expands into a growing type application is cut off, a class that
+/// is its own super ends inside its own this-specialization, and the depth of the supers adds up
+/// toward the recursion limit. There is one instance for each type its super concretizes to, and a
+/// super that is cut off is `empty`, as a member of a kept intersection is. A super that is already
+/// concrete, such as an intersection, is left for the object kit to reach.
+fn concretize_super<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    reason: &Reason,
+    instance: &InstanceT,
+    data: &ConcretizeTData,
+) -> Result<Vec<Type>, FlowJsException> {
+    if helpers::is_concrete(&instance.super_) {
+        return Ok(vec![l.dupe()]);
+    }
+    let supers = concretize_where_it_stands(cx, env, trace, &instance.super_, data)?;
+    if let [t] = supers.as_slice()
+        && Type::ptr_eq(t, &instance.super_)
+    {
+        return Ok(vec![l.dupe()]);
+    }
+    let supers = if supers.is_empty() {
+        vec![type_util::union_of_ts(
+            reason_of_t(&instance.super_).dupe(),
+            vec![],
+            None,
+        )]
+    } else {
+        supers
+    };
+    Ok(supers
+        .into_iter()
+        .map(|super_| {
+            Type::new(DefT(
+                reason.dupe(),
+                DefT::new(InstanceT(Rc::new(InstanceT::new(InstanceTInner {
+                    inst: instance.inst.clone(),
+                    static_: instance.static_.dupe(),
+                    super_,
+                    implements: instance.implements.dupe(),
+                })))),
+            ))
+        })
+        .collect())
+}
+
 /// The union `l` that the concretization `data` keeps whole, with its members concretized where
 /// it stands, as for a kept intersection. A member that concretizes to several types, or to a
 /// union other than an optional slot, gives them in its place, unless `nested`: then each member is replaced by what it
@@ -3352,15 +3420,7 @@ fn concretize_kept_union<'cx>(
     };
     let mut changed = false;
     for member in rep.members_iter() {
-        let member_collector = type_collector::TypeCollector::create();
-        let member_u = UseT::new(ConcretizeT(Box::new(ConcretizeTData {
-            reason: data.reason.dupe(),
-            kind: data.kind.clone(),
-            seen: data.seen.for_members(),
-            collector: member_collector.dupe(),
-        })));
-        rec_flow(cx, env, trace, (member, &member_u))?;
-        let ts = member_collector.collect_to_vec();
+        let ts = concretize_where_it_stands(cx, env, trace, member, data)?;
         match ts.as_slice() {
             [t] if Type::ptr_eq(t, member) && (nested || !matches!(t.deref(), UnionT(..))) => {
                 add_member(&mut members, t.dupe())
@@ -3480,7 +3540,7 @@ fn reaches_marker(t: &Type, markers: &BTreeSet<SubstName>) -> bool {
 }
 
 /// Whether a member of the intersection `rep` is mapped as an array by a homomorphic mapped type.
-fn has_array_member<'cx>(
+pub(super) fn has_array_member<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -7887,10 +7947,13 @@ fn __flow_impl<'cx>(
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
         // private member access, of a property read in a conditional test, of a property write, of
         // a lookup or of a method call, an index signature key, a conversion to a string, a React
-        // tool, a seal of a generic, a repositioning, the check type of a conditional type, the
+        // tool, an object
+        // kit tool, a seal of a generic, a repositioning, the check type of a conditional type, the
         // class of a construction or a call leaves a union to the rules for unions below: an
-        // optional slot is split unless its values are repositioned, the key sets and evaluations
-        // in a union are resolved first, and the rest of the union is taken as each of these does.
+        // optional slot is split unless its values are repositioned or resolved whole, the key sets
+        // and evaluations
+        // in a union are resolved first, and the rest of the union is taken as each
+        // of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -7906,6 +7969,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForSealGeneric
+                    | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForReposLower
                     | ConcretizationKind::ConcretizeForConditional { .. }
                     | ConcretizationKind::ConcretizeForConstructor(_)
@@ -8252,11 +8316,11 @@ fn __flow_impl<'cx>(
             if type_util::optional_slot_type(l).is_some()
                 && !matches!(
                     u.deref(),
-                    ObjKitT(..)
-                        | ConcretizeT(deref!(ConcretizeTData {
-                            kind: ConcretizationKind::ConcretizeForReposLower,
-                            ..
-                        }))
+                    ConcretizeT(deref!(ConcretizeTData {
+                        kind: ConcretizationKind::ConcretizeForReposLower
+                            | ConcretizationKind::ConcretizeForObjectKit,
+                        ..
+                    }))
                 )
                 && match u.deref() {
                     ConcretizeT(
@@ -8608,161 +8672,35 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
 
-        // `ReadOnly`, `Partial`, and `Required` map the elements of a generalized tuple type
-        // directly so trailing elements after a rest or variadic spread are kept (and, for
-        // `Partial`, optional elements after a rest collapse into the rest element as in
-        // TypeScript).
+        // The object kit maps the elements of a stuck spread of a tuple itself for some tools,
+        // and resolves an `ExactObjectType` itself, to keep it exact. Any other opaque type with
+        // an upper bound is its upper bound.
         (
-            NominalT {
-                reason: lreason,
-                nominal_type,
-            },
-            ObjKitT(use_op, reason_op, resolve_tool, tool, tout),
-        ) if let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(
-            data,
-        )) = &nominal_type.nominal_id
-            && matches!(
-                resolve_tool.as_ref(),
-                object::ResolveTool::Resolve(object::Resolve::Next)
-            )
-            && matches!(
-                tool.as_ref(),
-                object::Tool::ReadOnly | object::Tool::Partial | object::Tool::Required
-            ) =>
+            NominalT { nominal_type, .. },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjectKit,
+                    collector,
+                    ..
+                }),
+            ),
+        ) if matches!(
+            nominal_type.nominal_id,
+            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
+        ) =>
         {
-            #[derive(Clone, Copy)]
-            enum TupleObjTool {
-                ReadOnly,
-                Partial,
-                Required,
-            }
-            let tuple_tool = match tool.as_ref() {
-                object::Tool::ReadOnly => TupleObjTool::ReadOnly,
-                object::Tool::Partial => TupleObjTool::Partial,
-                _ => TupleObjTool::Required,
-            };
-            let (strictness_kind, literal) = generic_tuple_meta(nominal_type);
-            let mapped = data
-                .elements
-                .iter()
-                .zip(nominal_type.nominal_type_args.iter())
-                .map(
-                    |(item, (_, r, t, _))| -> Result<SpreadTupleItem, FlowJsException> {
-                        Ok(match (tuple_tool, item) {
-                            (
-                                TupleObjTool::ReadOnly,
-                                nominal::GenericTupleElement::Element { name, optional, .. },
-                            ) => SpreadTupleItem::Element(TupleElement {
-                                reason: r.dupe(),
-                                name: name.dupe(),
-                                t: t.dupe(),
-                                polarity: Polarity::Positive,
-                                optional: *optional,
-                            }),
-                            (TupleObjTool::ReadOnly, nominal::GenericTupleElement::Rest { .. }) => {
-                                SpreadTupleItem::Rest {
-                                    t: t.dupe(),
-                                    polarity: Polarity::Positive,
-                                }
-                            }
-                            (
-                                TupleObjTool::ReadOnly,
-                                nominal::GenericTupleElement::Variadic { .. },
-                            ) => SpreadTupleItem::Variadic {
-                                t: t.dupe(),
-                                polarity: Polarity::Positive,
-                            },
-                            (
-                                TupleObjTool::Partial,
-                                nominal::GenericTupleElement::Element { name, polarity, .. },
-                            ) => SpreadTupleItem::Element(TupleElement {
-                                reason: r.dupe(),
-                                name: name.dupe(),
-                                t: t.dupe(),
-                                polarity: *polarity,
-                                optional: true,
-                            }),
-                            (
-                                TupleObjTool::Partial,
-                                nominal::GenericTupleElement::Rest { polarity },
-                            ) => SpreadTupleItem::Rest {
-                                t: type_util::union_of_ts(
-                                    r.dupe(),
-                                    vec![t.dupe(), void::why(r.dupe())],
-                                    None,
-                                ),
-                                polarity: *polarity,
-                            },
-                            (
-                                TupleObjTool::Partial,
-                                nominal::GenericTupleElement::Variadic { polarity },
-                            ) => SpreadTupleItem::Variadic {
-                                t: flow_cache::eval::id(
-                                    cx,
-                                    t.dupe(),
-                                    TypeDestructorT::new(TypeDestructorTInner(
-                                        use_op.dupe(),
-                                        r.dupe(),
-                                        Rc::new(Destructor::PartialType),
-                                    )),
-                                ),
-                                polarity: *polarity,
-                            },
-                            (
-                                TupleObjTool::Required,
-                                nominal::GenericTupleElement::Element { name, polarity, .. },
-                            ) => SpreadTupleItem::Element(TupleElement {
-                                reason: r.dupe(),
-                                name: name.dupe(),
-                                t: t.dupe(),
-                                polarity: *polarity,
-                                optional: false,
-                            }),
-                            (
-                                TupleObjTool::Required,
-                                nominal::GenericTupleElement::Rest { polarity },
-                            ) => SpreadTupleItem::Rest {
-                                t: filter_optional_with_env(cx, env, reason_op, t)?,
-                                polarity: *polarity,
-                            },
-                            (
-                                TupleObjTool::Required,
-                                nominal::GenericTupleElement::Variadic { polarity },
-                            ) => SpreadTupleItem::Variadic {
-                                t: flow_cache::eval::id(
-                                    cx,
-                                    t.dupe(),
-                                    TypeDestructorT::new(TypeDestructorTInner(
-                                        use_op.dupe(),
-                                        r.dupe(),
-                                        Rc::new(Destructor::RequiredType),
-                                    )),
-                                ),
-                                polarity: *polarity,
-                            },
-                        })
-                    },
-                )
-                .collect::<Result<Vec<_>, _>>()?;
-            let result = build_tuple_from_items(
-                cx,
-                env,
-                Some(trace),
-                use_op,
-                lreason,
-                mapped,
-                strictness_kind,
-                literal,
-            )?;
-            tout.add(result);
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
-
-        // Use the upper bound of NominalT if it's available, for operations that must be
-        // performed on some concretized types. Object kit resolves an `ExactObjectType` itself,
-        // to keep it exact.
-        (NominalT { nominal_type, .. }, ObjKitT { .. })
-            if let Some(t) = nominal_type.upper_t.as_ref()
-                && nominal_type.nominal_id != nominal::Id::ExactObjectType =>
+        (
+            NominalT { nominal_type, .. },
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjectKit,
+                    ..
+                }),
+            ),
+        ) if let Some(t) = nominal_type.upper_t.as_ref()
+            && nominal_type.nominal_id != nominal::Id::ExactObjectType =>
         {
             FlowJs::flow_upper_bound_unless_cycle(
                 cx,
@@ -8936,26 +8874,14 @@ fn __flow_impl<'cx>(
             UnionT(..),
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSealGeneric,
+                    kind: ConcretizationKind::ConcretizeForSealGeneric
+                        | ConcretizationKind::ConcretizeForObjectKit,
                     collector,
                     ..
                 }),
             ),
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
-        (UnionT(_, _), ObjKitT(use_op, reason, resolve_tool, tool, tout)) => {
-            object_kit::run_with_env(
-                trace,
-                cx,
-                env,
-                use_op.dupe(),
-                reason,
-                resolve_tool,
-                tool,
-                l,
-                tout,
-            )?;
         }
         // A union key that is, as written, the key of the indexer an element access reads from
         // is kept as written: the access reads the value of the indexer for it.
@@ -9265,68 +9191,6 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
-        // A homomorphic mapped type maps each member of an intersection with an array or tuple
-        // member on its own and intersects the results, as TypeScript maps an intersection of
-        // arrays and tuples. The object kit would join the members into one object, which an
-        // array is not.
-        (
-            IntersectionT(_, rep),
-            ObjKitT(
-                use_op,
-                reason_op,
-                resolve_tool @ deref!(object::ResolveTool::Resolve(object::Resolve::Next)),
-                tool @ deref!(object::Tool::ObjectMap(deref!(ObjectToolObjectMapData {
-                    name_type: None,
-                    selected_keys_opt: None,
-                    ..
-                }))),
-                tout,
-            ),
-        ) if has_array_member(cx, env, trace, reason_op, rep)? => {
-            let mapped = flow_js_utils::map_inter(
-                |cx, trace, t| {
-                    tvar_resolver::collect_and_fully_resolve_where(
-                        cx,
-                        type_util::reason_of_t(t).dupe(),
-                        |cx, tout| {
-                            rec_flow(
-                                cx,
-                                env,
-                                *trace,
-                                (
-                                    t,
-                                    &UseT::new(ObjKitT(
-                                        use_op.dupe(),
-                                        reason_op.dupe(),
-                                        resolve_tool.clone(),
-                                        tool.clone(),
-                                        tout.dupe(),
-                                    )),
-                                ),
-                            )
-                        },
-                    )
-                },
-                cx,
-                &trace,
-                rep,
-                reason_op.dupe(),
-            )?;
-            tout.add(mapped);
-        }
-        (IntersectionT(_, _), ObjKitT(use_op, reason, resolve_tool, tool, tout)) => {
-            object_kit::run_with_env(
-                trace,
-                cx,
-                env,
-                use_op.dupe(),
-                reason,
-                resolve_tool,
-                tool,
-                l,
-                tout,
-            )?;
-        }
         // A conditional type checks the whole intersection against its extends type: it
         // distributes over unions only. A method call goes through the members of an intersection
         // one at a time (see `method`).
@@ -9336,6 +9200,7 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForSealGeneric
                         | ConcretizationKind::ConcretizeForObjRest(_)
+                        | ConcretizationKind::ConcretizeForObjectKit
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
@@ -10461,440 +10326,33 @@ fn __flow_impl<'cx>(
         // **************
         // * object kit *
         // **************
-        // Reject name remapping (`as`) on array/tuple sources for v1
+        // The object kit goes through the supers of an instance: a super that is not yet concrete
+        // is concretized where the instance stands.
         (
-            l_inner,
-            ObjKitT(
-                _use_op,
-                reason_op,
-                deref!(object::ResolveTool::Resolve(object::Resolve::Next)),
-                deref!(object::Tool::ObjectMap(deref!(ObjectToolObjectMapData {
-                    name_type: Some(_),
+            DefT(r, deref!(InstanceT(instance))),
+            ConcretizeT(
+                data @ deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjectKit,
                     ..
-                }))),
-                tout,
-            ),
-        ) if {
-            match l_inner {
-                DefT(_, deref!(ArrT(_))) => true,
-                GenericT(deref!(GenericTData { reason, bound, .. })) => {
-                    let roarray_bound = Type::new(DefT(
-                        reason.dupe(),
-                        DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
-                            elem_t: mixed_t::make(reason.dupe()),
-                            react_dro: None,
-                            literal: ArrLiteral::NonLiteral,
-                        }))))),
-                    ));
-                    speculative_subtyping_succeeds(cx, env, bound, &roarray_bound)?
-                }
-                _ => false,
-            }
-        } =>
-        {
-            flow_js_utils::add_output_with_env(
-                cx,env,
-                ErrorMessage::EUnsupportedSyntax(Box::new((
-                    reason_op.loc().dupe(),
-                    flow_typing_errors::intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                        flow_typing_errors::intermediate_error_types::TsLibSyntaxKind::MappedTypeKeyRemappingOnArraySource,
-                    ),
-                ))),
-            )?;
-            tout.add(any_t::error(reason_op.dupe()));
-        }
-        (
-            GenericT(
-                deref!(GenericTData {
-                    reason,
-                    no_infer,
-                    bound,
-                    id,
-                    name,
                 }),
             ),
-            ObjKitT(
-                use_op,
-                reason_op,
-                deref!(object::ResolveTool::Resolve(object::Resolve::Next)),
-                deref!(object::Tool::ObjectMap(deref!(ObjectToolObjectMapData {
-                    prop_type,
-                    name_type: None,
-                    mapped_type_flags,
-                    selected_keys_opt: None,
-                    strictness_kind,
-                }))),
-                tout,
-            ),
-        ) if {
-            let roarray_bound = Type::new(DefT(
-                reason.dupe(),
-                DefT::new(ArrT(Rc::new(ROArrayAT(Box::new(ROArrayATData {
-                    elem_t: mixed_t::make(reason.dupe()),
-                    react_dro: None,
-                    literal: ArrLiteral::NonLiteral,
-                }))))),
-            ));
-            speculative_subtyping_succeeds(cx, env, bound, &roarray_bound)?
-        } =>
-        {
-            let (t_generic_id, t) = {
-                fn loop_generic(
-                    t: &Type,
-                    ls: flow_typing_generics::SpreadId,
-                ) -> (flow_typing_generics::SpreadId, Type) {
-                    match t.deref() {
-                        GenericT(
-                            deref!(GenericTData {
-                                id,
-                                bound,
-                                reason,
-                                ..
-                            }),
-                        ) => {
-                            let bound_with_reason =
-                                type_util::mod_reason_of_t(&|_| reason.dupe(), bound);
-                            let new_ls = flow_typing_generics::spread_append(
-                                &flow_typing_generics::GenericId::make_spread(id),
-                                &ls,
-                            );
-                            loop_generic(&bound_with_reason, new_ls)
-                        }
-                        _ => (ls, t.dupe()),
-                    }
-                }
-                loop_generic(l, flow_typing_generics::spread_empty())
-            };
-            let mapped_bound = tvar_resolver::collect_and_fully_resolve_where(
-                cx,
-                reason_op.dupe(),
-                |cx, tout_inner| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &t,
-                            &UseT::new(ObjKitT(
-                                use_op.dupe(),
-                                reason_op.dupe(),
-                                Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                                Box::new(object::Tool::ObjectMap(Box::new(
-                                    ObjectToolObjectMapData {
-                                        prop_type: prop_type.dupe(),
-                                        name_type: None,
-                                        mapped_type_flags: mapped_type_flags.clone(),
-                                        selected_keys_opt: None,
-                                        strictness_kind: *strictness_kind,
-                                    },
-                                ))),
-                                tout_inner.dupe(),
-                            )),
-                        ),
-                    )?;
-                    Ok::<(), FlowJsException>(())
-                },
-            )?;
-            let mapped_generic_t = match flow_typing_generics::GenericId::make_op_id(
-                flow_common::subst_name::OpKind::MappedArray,
-                t_generic_id,
-            ) {
-                Some(new_id) => Type::new(GenericT(Box::new(GenericTData {
-                    bound: mapped_bound,
-                    reason: reason.dupe(),
-                    id: new_id.clone(),
-                    name: new_id.subst_name(),
-                    no_infer: *no_infer,
-                }))),
-                None => t,
-            };
-            tout.add(mapped_generic_t);
+        ) => {
+            for t in concretize_super(cx, env, trace, l, r, instance, data)? {
+                env.add_reached_type(&data.collector, t, trace, type_util::use_op_of_use_t(u));
+            }
         }
+        // The object kit goes on with every other type where it was reached.
         (
-            DefT(_, deref!(ArrT(arrtype))),
-            ObjKitT(
-                use_op,
-                reason_op,
-                deref!(object::ResolveTool::Resolve(object::Resolve::Next)),
-                deref!(object::Tool::ObjectMap(deref!(ObjectToolObjectMapData {
-                    prop_type: property_type,
-                    name_type: None,
-                    mapped_type_flags,
-                    selected_keys_opt: None,
-                    strictness_kind,
-                }))),
-                tout,
+            _,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForObjectKit,
+                    collector,
+                    ..
+                }),
             ),
         ) => {
-            let mapped_type_variance = &mapped_type_flags.variance;
-            let mapped_type_optionality = &mapped_type_flags.optional;
-            let filter_optional_t =
-                |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
-                    crate::flow_js::filter_optional_with_env(cx, env, reason_op, &t)
-                };
-            let mapped = |cx: &mut Context<'cx>,
-                          value_t: &Type,
-                          index: Option<usize>,
-                          optional: bool|
-             -> Result<(Type, bool), FlowJsException> {
-                let r = reason_of_t(value_t).dupe();
-                let key_t = match index {
-                    None => num_module_t::why(r),
-                    Some(i) => {
-                        // The key for tuple position [i] is the numeric literal [i]. Borrow only the
-                        // location from the element type's reason; clear its description so errors
-                        // mentioning the key don't inherit the element type's description.
-                        let key_reason = r.replace_desc(None);
-                        Type::new(DefT(
-                            key_reason,
-                            DefT::new(SingletonNumT {
-                                from_annot: true,
-                                value: NumberLiteral(i as f64, i.to_string().into()),
-                            }),
-                        ))
-                    }
-                };
-                slice_utils::mk_mapped_prop_type(
-                    cx,
-                    &filter_optional_t,
-                    use_op,
-                    mapped_type_optionality,
-                    property_type,
-                    key_t,
-                    optional,
-                    *strictness_kind,
-                )
-            };
-            // The type of the values in a mapped position.
-            let f = |cx: &mut Context<'cx>,
-                     value_t: &Type,
-                     index: Option<usize>,
-                     optional: bool|
-             -> Result<Type, FlowJsException> {
-                let (t, optional) = mapped(cx, value_t, index, optional)?;
-                Ok(type_util::slot_value_t(&t, optional))
-            };
-            let new_element_optional = |optional: bool| -> bool {
-                match mapped_type_optionality {
-                    flow_typing_type::type_::MappedTypeOptionality::RemoveOptional => false,
-                    flow_typing_type::type_::MappedTypeOptionality::MakeOptional
-                    | flow_typing_type::type_::MappedTypeOptionality::KeepOptionality => optional,
-                }
-            };
-            // An element that stays required holds `undefined` where its mapped value is optional.
-            let map_element = |cx: &mut Context<'cx>,
-                               i: usize,
-                               elem: &TupleElement,
-                               polarity: Polarity|
-             -> Result<TupleElement, FlowJsException> {
-                let (t, value_optional) = mapped(cx, &elem.t, Some(i), elem.optional)?;
-                let optional = new_element_optional(elem.optional);
-                let t = if optional {
-                    t
-                } else {
-                    type_util::slot_value_t(&t, value_optional)
-                };
-                Ok(TupleElement {
-                    name: elem.name.dupe(),
-                    t,
-                    polarity,
-                    optional,
-                    reason: elem.reason.dupe(),
-                })
-            };
-            let new_arity = |arity: (i32, i32)| -> (i32, i32) {
-                match mapped_type_optionality {
-                    flow_typing_type::type_::MappedTypeOptionality::RemoveOptional => {
-                        let (_, max) = arity;
-                        (max, max)
-                    }
-                    flow_typing_type::type_::MappedTypeOptionality::MakeOptional
-                    | flow_typing_type::type_::MappedTypeOptionality::KeepOptionality => arity,
-                }
-            };
-            let mapped_polarity =
-                |polarity: Polarity| slice_utils::mk_variance(*mapped_type_variance, polarity);
-            let array_polarity = match arrtype.deref() {
-                ArrayAT(_) => Some(mapped_polarity(Polarity::Neutral)),
-                ROArrayAT(_) => Some(mapped_polarity(Polarity::Positive)),
-                TupleAT(_) => None,
-            };
-            if array_polarity == Some(Polarity::Negative) {
-                add_output_with_env(
-                    cx, env,
-                ErrorMessage::EInvalidMappedType {
-                        loc: reason_op.loc().dupe(),
-                        kind: flow_typing_errors::error_message::InvalidMappedTypeErrorKind::VarianceOnArrayInput,
-                    },
-                )?;
-            }
-            let array_elem = |cx: &mut Context<'cx>, t: Type| -> Result<Type, FlowJsException> {
-                // For real arrays (no tuple shape) TS strips `undefined` from the element
-                // type under `-?`, since indexed access on an array is implicitly optional.
-                match mapped_type_optionality {
-                    flow_typing_type::type_::MappedTypeOptionality::RemoveOptional => {
-                        filter_optional_t(cx, t)
-                    }
-                    flow_typing_type::type_::MappedTypeOptionality::MakeOptional
-                    | flow_typing_type::type_::MappedTypeOptionality::KeepOptionality => Ok(t),
-                }
-            };
-            let new_arrtype = match arrtype.deref() {
-                ArrayAT(
-                    deref!(ArrayATData {
-                        elem_t,
-                        react_dro,
-                        ..
-                    }),
-                ) if array_polarity == Some(Polarity::Positive) => {
-                    let mapped_elem_t = f(cx, elem_t, None, false)?;
-                    ROArrayAT(Box::new(ROArrayATData {
-                        elem_t: array_elem(cx, mapped_elem_t)?,
-                        react_dro: react_dro.clone(),
-                        literal: ArrLiteral::NonLiteral,
-                    }))
-                }
-                ArrayAT(
-                    deref!(ArrayATData {
-                        elem_t,
-                        tuple_view,
-                        react_dro,
-                        ..
-                    }),
-                ) => {
-                    let mapped_elem_t = f(cx, elem_t, None, false)?;
-                    let mapped_tuple_view = match tuple_view.as_ref() {
-                        None => None,
-                        Some(tv) => {
-                            let elements = tv
-                                .elements
-                                .iter()
-                                .enumerate()
-                                .map(|(i, elem)| map_element(cx, i, elem, elem.polarity))
-                                .collect::<Result<Vec<_>, _>>()?
-                                .into();
-                            let rest = tv
-                                .rest
-                                .as_ref()
-                                .map(|elem| {
-                                    Ok::<TupleElement, FlowJsException>(TupleElement {
-                                        t: {
-                                            let mapped_t = f(cx, &elem.t, None, false)?;
-                                            array_elem(cx, mapped_t)?
-                                        },
-                                        ..elem.clone()
-                                    })
-                                })
-                                .transpose()?;
-                            Some(TupleView {
-                                kind: tv.kind,
-                                elements,
-                                arity: new_arity(tv.arity),
-                                inexact: tv.inexact,
-                                rest,
-                            })
-                        }
-                    };
-                    ArrayAT(Box::new(ArrayATData {
-                        elem_t: array_elem(cx, mapped_elem_t)?,
-                        react_dro: react_dro.clone(),
-                        tuple_view: mapped_tuple_view,
-                        strictness_kind: *strictness_kind,
-                        literal: ArrLiteral::NonLiteral,
-                        fresh: false,
-                    }))
-                }
-                TupleAT(
-                    deref!(TupleATData {
-                        elem_t,
-                        elements,
-                        arity,
-                        inexact,
-                        rest,
-                        react_dro,
-                        ..
-                    }),
-                ) => {
-                    let mapped_elem_t = f(cx, elem_t, None, false)?;
-                    TupleAT(Box::new(TupleATData {
-                        elem_t: array_elem(cx, mapped_elem_t)?,
-                        react_dro: react_dro.clone(),
-                        elements: elements
-                            .iter()
-                            .enumerate()
-                            .map(|(i, elem)| {
-                                map_element(cx, i, elem, mapped_polarity(elem.polarity))
-                            })
-                            .collect::<Result<Vec<_>, _>>()?
-                            .into(),
-                        arity: new_arity(*arity),
-                        inexact: *inexact,
-                        rest: rest
-                            .as_ref()
-                            .map(|elem| {
-                                let mapped_t = f(cx, &elem.t, None, false)?;
-                                Ok::<TupleElement, FlowJsException>(TupleElement {
-                                    t: array_elem(cx, mapped_t)?,
-                                    polarity: mapped_polarity(elem.polarity),
-                                    ..elem.clone()
-                                })
-                            })
-                            .transpose()?,
-                        strictness_kind: *strictness_kind,
-                        literal: ArrLiteral::NonLiteral,
-                        fresh: false,
-                    }))
-                }
-                ROArrayAT(
-                    deref!(ROArrayATData {
-                        elem_t: elemt,
-                        react_dro: dro,
-                        ..
-                    }),
-                ) if array_polarity == Some(Polarity::Neutral) => {
-                    let mapped_elem_t = f(cx, elemt, None, false)?;
-                    ArrayAT(Box::new(ArrayATData {
-                        elem_t: array_elem(cx, mapped_elem_t)?,
-                        react_dro: dro.clone(),
-                        tuple_view: None,
-                        strictness_kind: *strictness_kind,
-                        literal: ArrLiteral::NonLiteral,
-                        fresh: false,
-                    }))
-                }
-                ROArrayAT(
-                    deref!(ROArrayATData {
-                        elem_t: elemt,
-                        react_dro: dro,
-                        ..
-                    }),
-                ) => {
-                    let mapped_elem_t = f(cx, elemt, None, false)?;
-                    ROArrayAT(Box::new(ROArrayATData {
-                        elem_t: array_elem(cx, mapped_elem_t)?,
-                        react_dro: dro.clone(),
-                        literal: ArrLiteral::NonLiteral,
-                    }))
-                }
-            };
-            let t = {
-                let arr_reason = reason_op.dupe().replace_desc(None);
-                Type::new(DefT(arr_reason, DefT::new(ArrT(Rc::new(new_arrtype)))))
-            };
-            tout.add(t);
-        }
-        (_, ObjKitT(use_op, reason, resolve_tool, tool, tout)) => {
-            object_kit::run_with_env(
-                trace,
-                cx,
-                env,
-                use_op.dupe(),
-                reason,
-                resolve_tool,
-                tool,
-                l,
-                tout,
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
         // Keep opaque types in computed object keys

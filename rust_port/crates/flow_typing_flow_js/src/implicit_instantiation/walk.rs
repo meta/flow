@@ -3584,17 +3584,16 @@ impl<'e> Walker<'e> {
                     ref_manipulation: object::react_config::RefManipulation::KeepRef,
                     literal: true,
                 }));
-                FlowJs::flow_with_env(
+                FlowJs::object_kit_with_env(
                     cx,
                     env,
+                    None,
+                    &unknown_use(),
+                    &reason,
+                    &object::ResolveTool::Resolve(object::Resolve::Next),
+                    &tool,
                     jsx_props,
-                    &UseT::new(UseTInner::ObjKitT(
-                        unknown_use(),
-                        reason.dupe(),
-                        Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                        Box::new(tool),
-                        tout.dupe(),
-                    )),
+                    tout,
                 )
             })
         })?

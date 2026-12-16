@@ -15,5 +15,4 @@ flow_type_sig = { path = "../flow_type_sig" }
 flow_typing_context = { path = "../flow_typing_context" }
 flow_typing_default = { path = "../flow_typing_default" }
 flow_typing_errors = { path = "../flow_typing_errors" }
-flow_typing_generics = { path = "../flow_typing_generics" }
 flow_typing_type = { path = "../flow_typing_type" }

@@ -3057,14 +3057,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     // Operations on runtime values
     GetPropT(Box<GetPropTData<CX>>),
 
-    ObjKitT(
-        UseOp,
-        Reason,
-        Box<object::ResolveTool>,
-        Box<object::Tool>,
-        type_collector::TypeCollector,
-    ),
-
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
 }
@@ -3074,9 +3066,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
         match self {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
-            UseTInner::ObjKitT(a, b, c, d, e) => {
-                UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
-            }
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
         }
     }
@@ -3087,9 +3076,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
         match (self, other) {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
-            (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
-                a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
-            }
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
             _ => false,
         }
@@ -3107,13 +3093,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
                 b.hash(state);
             }
             UseTInner::GetPropT(a) => a.hash(state),
-            UseTInner::ObjKitT(a, b, c, d, e) => {
-                a.hash(state);
-                b.hash(state);
-                c.hash(state);
-                d.hash(state);
-                e.hash(state);
-            }
             UseTInner::ConcretizeT(a) => a.hash(state),
         }
     }
@@ -3131,7 +3110,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             match v {
                 UseTInner::UseT(..) => 0,
                 UseTInner::GetPropT(..) => 9,
-                UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
             }
         }
@@ -3144,12 +3122,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 a1.cmp(a2).then_with(|| b1.cmp(b2))
             }
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
-            (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
-                .cmp(a2)
-                .then_with(|| b1.cmp(b2))
-                .then_with(|| c1.cmp(c2))
-                .then_with(|| d1.cmp(d2))
-                .then_with(|| e1.cmp(e2)),
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
             _ => std::cmp::Ordering::Equal,
         }
@@ -3161,14 +3133,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
         match self {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
-            UseTInner::ObjKitT(a, b, c, d, e) => f
-                .debug_tuple("ObjKitT")
-                .field(a)
-                .field(b)
-                .field(c)
-                .field(d)
-                .field(e)
-                .finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
         }
     }
@@ -6369,6 +6333,13 @@ pub enum ConcretizationKind {
     /// stand. A type known only through its bound keeps its identity, over each member of a union
     /// bound.
     ConcretizeForReactKit,
+    /// For the object kit, which goes through the members of a union or an intersection and the
+    /// supers of an instance itself, where they were reached: these are kept, a union whole, and
+    /// the members of an intersection and a super that is not yet concrete each concretized where
+    /// it stands. A type known only through its bound keeps its identity, over each member of a
+    /// union bound. Empty, a placeholder, an exact object type and a stuck spread of a tuple are
+    /// kept as they are.
+    ConcretizeForObjectKit,
     ConcretizeForEnumExhaustiveCheck,
     ConcretizeForEnumType,
     ConcretizeForPredicate(PredicateConcretetizerVariant),
@@ -13151,6 +13122,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForHooklike => {
                 "ConcretizeT ConcretizeForHooklike".to_string()
             }
+            ConcretizationKind::ConcretizeForObjectKit => {
+                "ConcretizeT ConcretizeForObjectKit".to_string()
+            }
             ConcretizationKind::ConcretizeForReactKit => {
                 "ConcretizeT ConcretizeForReactKit".to_string()
             }
@@ -13329,7 +13303,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                 )
             }
         },
-        UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
     }
 }
 

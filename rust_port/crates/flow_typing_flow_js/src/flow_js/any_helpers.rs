@@ -36,7 +36,7 @@ pub(super) fn any_short_circuits(u: &UseT<Cx>) -> bool {
                 ..
             }),
         ) => true,
-        UseTInner::GetPropT(..) | UseTInner::ConcretizeT(..) | UseTInner::ObjKitT(..) => false,
+        UseTInner::GetPropT(..) | UseTInner::ConcretizeT(..) => false,
     }
 }
 

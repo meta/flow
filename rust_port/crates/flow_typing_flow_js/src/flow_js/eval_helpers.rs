@@ -1872,65 +1872,61 @@ fn eval_destructor_inner<'cx>(
                 ),
                 Destructor::ReactCheckComponentConfig { props } => {
                     use flow_typing_type::type_::object;
-                    let tool = object::ResolveTool::Resolve(object::Resolve::Next);
-                    let u = UseT::new(UseTInner::ObjKitT(
-                        use_op.dupe(),
-                        reason.dupe(),
-                        Box::new(tool),
-                        Box::new(object::Tool::ReactCheckComponentConfig {
+                    object_kit_helpers::object_kit(
+                        cx,
+                        env,
+                        Some(trace),
+                        &use_op,
+                        reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::ReactCheckComponentConfig {
                             props: props.clone(),
-                        }),
-                        tout.dupe(),
-                    ));
-                    rec_flow(cx, env, trace, (t, &u))
+                        },
+                        t,
+                        tout,
+                    )
                 }
                 Destructor::RestType(options, t_prime) => {
                     use flow_typing_type::type_::object;
-                    let tool = object::ResolveTool::Resolve(object::Resolve::Next);
                     let state = object::rest::State::One(t_prime.dupe());
-                    let u = UseT::new(UseTInner::ObjKitT(
-                        use_op.dupe(),
-                        reason.dupe(),
-                        Box::new(tool),
-                        Box::new(object::Tool::Rest(Box::new((options.clone(), state)))),
-                        tout.dupe(),
-                    ));
-                    rec_flow(cx, env, trace, (t, &u))
+                    object_kit_helpers::object_kit(
+                        cx,
+                        env,
+                        Some(trace),
+                        &use_op,
+                        reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::Rest(Box::new((options.clone(), state))),
+                        t,
+                        tout,
+                    )
                 }
                 Destructor::ExactType => {
                     use flow_typing_type::type_::object;
-                    rec_flow(
+                    object_kit_helpers::object_kit(
                         cx,
                         env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::ObjKitT(
-                                use_op.dupe(),
-                                reason.dupe(),
-                                Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                                Box::new(object::Tool::MakeExact),
-                                tout.dupe(),
-                            )),
-                        ),
+                        Some(trace),
+                        &use_op,
+                        reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::MakeExact,
+                        t,
+                        tout,
                     )
                 }
                 Destructor::ReadOnlyType => {
                     use flow_typing_type::type_::object;
-                    rec_flow(
+                    object_kit_helpers::object_kit(
                         cx,
                         env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::ObjKitT(
-                                use_op.dupe(),
-                                reason.dupe(),
-                                Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                                Box::new(object::Tool::ReadOnly),
-                                tout.dupe(),
-                            )),
-                        ),
+                        Some(trace),
+                        &use_op,
+                        reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::ReadOnly,
+                        t,
+                        tout,
                     )
                 }
                 Destructor::ReactDRO(deref!(react_dro)) => {
@@ -1938,38 +1934,30 @@ fn eval_destructor_inner<'cx>(
                 }
                 Destructor::PartialType => {
                     use flow_typing_type::type_::object;
-                    rec_flow(
+                    object_kit_helpers::object_kit(
                         cx,
                         env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::ObjKitT(
-                                use_op.dupe(),
-                                reason.dupe(),
-                                Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                                Box::new(object::Tool::Partial),
-                                tout.dupe(),
-                            )),
-                        ),
+                        Some(trace),
+                        &use_op,
+                        reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::Partial,
+                        t,
+                        tout,
                     )
                 }
                 Destructor::RequiredType => {
                     use flow_typing_type::type_::object;
-                    rec_flow(
+                    object_kit_helpers::object_kit(
                         cx,
                         env,
-                        trace,
-                        (
-                            t,
-                            &UseT::new(UseTInner::ObjKitT(
-                                use_op.dupe(),
-                                reason.dupe(),
-                                Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                                Box::new(object::Tool::Required),
-                                tout.dupe(),
-                            )),
-                        ),
+                        Some(trace),
+                        &use_op,
+                        reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::Required,
+                        t,
+                        tout,
                     )
                 }
                 Destructor::ValuesType => values_of_type(cx, env, trace, reason, t, tout),
@@ -2020,20 +2008,23 @@ fn eval_destructor_inner<'cx>(
                         _ => None,
                     };
                     use flow_typing_type::type_::object;
-                    let u = UseT::new(UseTInner::ObjKitT(
-                        use_op.dupe(),
-                        reason.dupe(),
-                        Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                        Box::new(object::Tool::ObjectMap(Box::new(ObjectToolObjectMapData {
+                    object_kit_helpers::object_kit(
+                        cx,
+                        env,
+                        Some(trace),
+                        &use_op,
+                        reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::ObjectMap(Box::new(ObjectToolObjectMapData {
                             prop_type: property_type,
                             name_type,
                             mapped_type_flags: *mapped_type_flags,
                             selected_keys_opt,
                             strictness_kind: *strictness_kind,
-                        }))),
-                        tout.dupe(),
-                    ));
-                    rec_flow(cx, env, trace, (t, &u))
+                        })),
+                        t,
+                        tout,
+                    )
                 }
                 Destructor::EnumType => {
                     for concrete_t in

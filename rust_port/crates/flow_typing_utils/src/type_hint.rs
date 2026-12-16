@@ -1735,18 +1735,24 @@ fn type_of_hint_decomposition<'cx>(
                     cx,
                     reason.dupe(),
                     |cx, tout| {
-                        let use_t = UseT::new(UseTInner::ObjKitT(
-                            unknown_use(),
-                            reason.dupe(),
-                            Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                            Box::new(object::Tool::ReadOnly),
-                            tout.dupe(),
-                        ));
-                        speculation_flow::resolved_lower_flow_unsafe(
+                        speculation_flow::resolved_lower_unsafe(
                             cx,
                             env,
                             reason,
-                            (&rest_t, &use_t),
+                            &rest_t,
+                            &|cx, env, trace, l| {
+                                FlowJs::object_kit_with_env(
+                                    cx,
+                                    env,
+                                    trace,
+                                    &unknown_use(),
+                                    reason,
+                                    &object::ResolveTool::Resolve(object::Resolve::Next),
+                                    &object::Tool::ReadOnly,
+                                    l,
+                                    tout,
+                                )
+                            },
                         )
                     },
                 )?)

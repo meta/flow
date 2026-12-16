@@ -477,17 +477,20 @@ fn flow_spread_reversal_rest<'cx>(
     rest: Type,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let u_inner = UseTInner::ObjKitT(
-        unknown_use(),
-        r.dupe(),
-        Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-        Box::new(object::Tool::Rest(Box::new((
+    FlowJs::object_kit_with_env(
+        cx,
+        env,
+        None,
+        &unknown_use(),
+        r,
+        &object::ResolveTool::Resolve(object::Resolve::Next),
+        &object::Tool::Rest(Box::new((
             object::rest::MergeMode::SpreadReversal,
             object::rest::State::One(rest),
-        )))),
-        tout.dupe(),
-    );
-    FlowJs::flow_with_env(cx, env, l, &UseT::new(u_inner))
+        ))),
+        l,
+        tout,
+    )
 }
 
 /// The props of a component of component syntax other than its declared props `pmap`, which its

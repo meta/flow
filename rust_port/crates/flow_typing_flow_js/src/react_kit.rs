@@ -76,7 +76,6 @@ use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -409,28 +408,22 @@ fn add_optional_ref_prop_to_props<'cx>(
         vec![instance.dupe()],
     )?;
     let collector = TypeCollector::create();
-    FlowJs::rec_flow_with_env(
+    FlowJs::object_kit_with_env(
         cx,
         env,
-        trace,
+        Some(trace),
+        &unknown_use(),
+        reason_op,
+        &object::ResolveTool::Resolve(object::Resolve::Next),
+        &object::Tool::ReactConfig(Box::new(ObjectToolReactConfigData {
+            state: object::react_config::State::Config {
+                component_default_props: None,
+            },
+            ref_manipulation: object::react_config::RefManipulation::AddRef(ref_setter_type),
+            literal: false,
+        })),
         props,
-        &UseT::new(UseTInner::ObjKitT(
-            unknown_use(),
-            reason_op.dupe(),
-            Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-            Box::new(object::Tool::ReactConfig(Box::new(
-                ObjectToolReactConfigData {
-                    state: object::react_config::State::Config {
-                        component_default_props: None,
-                    },
-                    ref_manipulation: object::react_config::RefManipulation::AddRef(
-                        ref_setter_type,
-                    ),
-                    literal: false,
-                },
-            ))),
-            collector.dupe(),
-        )),
+        &collector,
     )?;
     collector
         .collect_to_vec()
@@ -617,7 +610,7 @@ fn props_to_tout<'cx>(
 // config does not include types for `key` or `ref`.
 //
 // There is some duplication between the logic used here to get a config type
-// and ObjKitT(ReactConfig). In create_element, we want to produce a props
+// and the object kit's ReactConfig tool. In create_element, we want to produce a props
 // object from the config object and the defaultProps object. This way we can
 // add a lower bound to components who have a type variable for props. e.g.
 //
@@ -946,26 +939,22 @@ pub(super) fn run_with_env<'cx>(
         // ReactCreateElementCall use_op, but we want errors after this point to
         // win when picking the best errors speculation discovered.
         let collector = TypeCollector::create();
-        FlowJs::rec_flow_with_env(
+        FlowJs::object_kit_with_env(
             cx,
             env,
-            trace,
+            Some(trace),
+            &use_op,
+            &reason,
+            &object::ResolveTool::Resolve(object::Resolve::Next),
+            &object::Tool::ReactConfig(Box::new(ObjectToolReactConfigData {
+                state: object::react_config::State::Config {
+                    component_default_props,
+                },
+                ref_manipulation,
+                literal: true,
+            })),
             jsx_props,
-            &UseT::new(UseTInner::ObjKitT(
-                use_op.dupe(),
-                reason,
-                Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                Box::new(object::Tool::ReactConfig(Box::new(
-                    ObjectToolReactConfigData {
-                        state: object::react_config::State::Config {
-                            component_default_props,
-                        },
-                        ref_manipulation,
-                        literal: true,
-                    },
-                ))),
-                collector.dupe(),
-            )),
+            &collector,
         )?;
         for t in collector.collect_to_vec() {
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &t, &component_props)?;
@@ -1025,18 +1014,16 @@ pub(super) fn run_with_env<'cx>(
                 type_util::reason_of_t(jsx_props).dupe(),
                 |cx, normalized_config| {
                     let reason = type_util::reason_of_t(jsx_props).dupe();
-                    FlowJs::rec_flow_with_env(
+                    FlowJs::object_kit_with_env(
                         cx,
                         env,
-                        trace,
+                        Some(trace),
+                        &use_op_clone,
+                        &reason,
+                        &object::ResolveTool::Resolve(object::Resolve::Next),
+                        &object::Tool::ObjectRep,
                         jsx_props,
-                        &UseT::new(UseTInner::ObjKitT(
-                            use_op_clone.dupe(),
-                            reason,
-                            Box::new(object::ResolveTool::Resolve(object::Resolve::Next)),
-                            Box::new(object::Tool::ObjectRep),
-                            normalized_config.dupe(),
-                        )),
+                        normalized_config,
                     )
                 },
             )?

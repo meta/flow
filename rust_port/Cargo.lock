@@ -2125,7 +2125,6 @@ dependencies = [
  "flow_typing_context",
  "flow_typing_default",
  "flow_typing_errors",
- "flow_typing_generics",
  "flow_typing_type",
 ]
 

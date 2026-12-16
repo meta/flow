@@ -39,8 +39,6 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -853,26 +851,25 @@ fn resolve_spread_operand<'cx>(
     tout: &TypeCollector,
 ) -> Result<Vec<object::spread::OperandOutcome>, FlowJsException> {
     let collector = object::spread::OperandCollector::create();
-    let u = UseT::new(UseTInner::ObjKitT(
-        ctx.use_op.dupe(),
-        ctx.reason.dupe(),
-        Box::new(resolve_tool),
-        Box::new(object::Tool::SpreadOperand(Box::new(
-            object::ObjectToolSpreadOperandData {
-                target: *ctx.options,
-                state: Rc::new(state.clone()),
-                union_t: state.union_t.dupe(),
-                collector: collector.dupe(),
-            },
-        ))),
-        tout.dupe(),
-    ));
-    // `Constraints` has no `Unresolved` variant (`flow_constraint_node_to_use` resolves tvars
-    // synchronously) and `ObjKitT` is neither cached nor deferred by `speculation_kit`, so all
-    // operand outcomes arrive before `rec_flow_with_env` returns. Incompatible fallbacks that
-    // hit `default_resolve_touts` write `any` directly to `tout`.
-    FlowJs::rec_flow_with_env(cx, operand_env, ctx.trace, t, &u)?;
-    drop(u);
+    let tool = object::Tool::SpreadOperand(Box::new(object::ObjectToolSpreadOperandData {
+        target: *ctx.options,
+        state: Rc::new(state.clone()),
+        union_t: state.union_t.dupe(),
+        collector: collector.dupe(),
+    }));
+    // The object kit runs synchronously, so all operand outcomes arrive before it returns.
+    FlowJs::object_kit_with_env(
+        cx,
+        operand_env,
+        Some(ctx.trace),
+        ctx.use_op,
+        ctx.reason,
+        &resolve_tool,
+        &tool,
+        t,
+        tout,
+    )?;
+    drop(tool);
     Ok(collector.into_vec())
 }
 
@@ -916,18 +913,16 @@ fn apply_spread_outcome<'cx>(
                         *next_step.borrow_mut() = Some((next_state, t));
                         Ok(())
                     }
-                    other => FlowJs::rec_flow_with_env(
+                    other => FlowJs::object_kit_with_env(
                         cx,
                         env,
-                        ctx.trace,
+                        Some(ctx.trace),
+                        &use_op,
+                        reason,
+                        &resolve_tool,
+                        &other,
                         &t,
-                        &UseT::new(UseTInner::ObjKitT(
-                            use_op,
-                            reason.dupe(),
-                            Box::new(resolve_tool),
-                            Box::new(other),
-                            tout.dupe(),
-                        )),
+                        tout,
                     ),
                 }
             };
@@ -1001,7 +996,7 @@ fn spread_step<'cx, 'a>(
 /// expansion guards remain intact before popping to `Parts(spread_id)` for siblings.
 #[expect(
     clippy::too_many_arguments,
-    reason = "matches handle_placeholder ObjKitT invocation"
+    reason = "the parts of an object kit operation"
 )]
 pub(super) fn spread_placeholder<'cx>(
     cx: &mut Context<'cx>,
@@ -1149,18 +1144,16 @@ pub(super) fn run_with_env<'cx>(
                        resolve_tool: object::ResolveTool,
                        tool: object::Tool,
                        t: Type| {
-            FlowJs::rec_flow_with_env(
+            FlowJs::object_kit_with_env(
                 cx,
                 env,
-                trace,
+                Some(trace),
+                &use_op,
+                reason,
+                &resolve_tool,
+                &tool,
                 &t,
-                &UseT::new(UseTInner::ObjKitT(
-                    use_op,
-                    reason.dupe(),
-                    Box::new(resolve_tool),
-                    Box::new(tool),
-                    tout.dupe(),
-                )),
+                tout,
             )?;
             Ok(())
         };
@@ -1689,24 +1682,20 @@ pub(super) fn run_with_env<'cx>(
                 let new_state = object::react_config::State::Defaults {
                     config: object::Resolved(x),
                 };
-                FlowJs::rec_flow_with_env(
+                FlowJs::object_kit_with_env(
                     cx,
                     env,
-                    trace,
+                    Some(trace),
+                    &use_op,
+                    reason,
+                    &resolve_tool,
+                    &object::Tool::ReactConfig(Box::new(ObjectToolReactConfigData {
+                        state: new_state,
+                        ref_manipulation: ref_manipulation.clone(),
+                        literal,
+                    })),
                     t,
-                    &UseT::new(UseTInner::ObjKitT(
-                        use_op,
-                        reason.dupe(),
-                        Box::new(resolve_tool),
-                        Box::new(object::Tool::ReactConfig(Box::new(
-                            ObjectToolReactConfigData {
-                                state: new_state,
-                                ref_manipulation: ref_manipulation.clone(),
-                                literal,
-                            },
-                        ))),
-                        tout.dupe(),
-                    )),
+                    tout,
                 )?;
                 Ok(())
             }
@@ -1945,18 +1934,16 @@ pub(super) fn run_with_env<'cx>(
                    tool: &object::Tool,
                    t: Type|
      -> Result<(), FlowJsException> {
-        FlowJs::rec_flow_with_env(
+        FlowJs::object_kit_with_env(
             cx,
             env,
-            trace,
+            Some(trace),
+            &use_op,
+            reason,
+            &resolve_tool,
+            tool,
             &t,
-            &UseT::new(UseTInner::ObjKitT(
-                use_op,
-                reason.dupe(),
-                Box::new(resolve_tool),
-                Box::new(tool.clone()),
-                tout.dupe(),
-            )),
+            tout,
         )?;
         Ok(())
     };

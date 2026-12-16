@@ -421,15 +421,6 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::ObjKitT(op, r, x, y, t) => call_util(op, &|op| {
-            UseT::new(UseTInner::ObjKitT(
-                op,
-                r.dupe(),
-                x.clone(),
-                y.clone(),
-                t.clone(),
-            ))
-        }),
         UseTInner::ConcretizeT(data)
             if let ConcretizationKind::ConcretizeForObjectValues(use_op) = &data.kind =>
         {

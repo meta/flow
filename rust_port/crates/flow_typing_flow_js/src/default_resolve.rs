@@ -233,10 +233,6 @@ pub fn default_resolve_touts(loc: ALoc, u: &UseT<Cx>) -> Result<(), FlowJsExcept
             data.tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::ObjKitT(_, _, _, _, tout) => {
-            tout.add(any.dupe());
-            Ok(())
-        }
         UseTInner::ConcretizeT(..) => Ok(()),
     }
 }

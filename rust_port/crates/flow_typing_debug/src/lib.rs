@@ -12,7 +12,6 @@ use std::ops::Deref;
 
 use flow_aloc::ALoc;
 use flow_common::flow_symbol::dump_symbol;
-use flow_common::polarity::Polarity;
 use flow_common::reason;
 use flow_common::reason::Reason;
 use flow_common::reason::string_of_aloc;
@@ -280,13 +279,6 @@ pub fn string_of_destructor(destructor: &Destructor) -> String {
         Destructor::ReactElementConfigType => "ReactElementConfig".to_string(),
         Destructor::MappedType(deref!(DestructorMappedTypeData { .. })) => "MappedType".to_string(),
         Destructor::ReactDRO(_) => "ReactDRO".to_string(),
-    }
-}
-
-fn bool_of_sealtype(seal: &type_::object::spread::SealType) -> bool {
-    match seal {
-        type_::object::spread::SealType::Sealed => true,
-        _ => false,
     }
 }
 
@@ -976,231 +968,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         }
     };
 
-    let slice = |s: &type_::object::Slice| -> String {
-        let mut xs: Vec<String> = Vec::new();
-        match &s.flags.obj_kind {
-            ObjKind::Indexed(dicts) => {
-                for d in dicts.iter() {
-                    let variance = match d.dict_polarity {
-                        Polarity::Positive => "readonly ",
-                        Polarity::Negative => "writeonly ",
-                        Polarity::Neutral => "",
-                    };
-                    xs.push(format!("{}[]", variance));
-                }
-            }
-            ObjKind::Exact | ObjKind::Inexact => {}
-        }
-        for (k, prop) in &s.props {
-            let opt = if type_::property::is_optional(prop) {
-                "?"
-            } else {
-                ""
-            };
-            xs.push(format!("{}{}", k, opt));
-        }
-        let xs_str = xs.join("; ");
-        format!("{{{}}}", xs_str)
-    };
-
-    let operand_slice = |reason: &Reason,
-                         prop_map: &type_::properties::PropertiesMap,
-                         dicts: &type_::object::Dicts|
-     -> String {
-        use type_::property::first_loc;
-        use type_::property::read_t;
-        use type_::property::write_t;
-        let props: type_::properties::PropertiesMap = prop_map
-            .iter()
-            .filter_map(|(k, p)| match (read_t(p), write_t(p)) {
-                (Some(t), _) | (_, Some(t)) => Some((
-                    k.clone(),
-                    type_::Property::new(type_::PropertyInner::Field(type_::FieldData {
-                        extra_locs: None,
-                        key_loc: first_loc(p),
-                        type_: t,
-                        polarity: Polarity::Neutral,
-                        optional: false,
-                    })),
-                )),
-                _ => None,
-            })
-            .collect();
-        let obj_kind = ObjKind::from_dicts(dicts.to_vec(), ObjKind::Exact);
-        let flags = type_::Flags {
-            obj_kind,
-            react_dro: None,
-        };
-        let s = type_::object::Slice {
-            reason: reason.clone(),
-            strictness_kind: type_::TypeStrictnessKind::Flow,
-            props,
-            flags,
-            frozen: false,
-            generics: flow_typing_generics::spread_empty(),
-            interface: None,
-            literal: type_::ObjLiteral::NonLiteral,
-            exact_object_type: false,
-        };
-        slice(&s)
-    };
-
-    let object_kit = |tvars: &mut BTreeSet<i32>,
-                      resolve_tool: &type_::object::ResolveTool,
-                      tool: &type_::object::Tool|
-     -> String {
-        let join = |j: &type_::object::Join| -> &'static str {
-            match j.1 {
-                type_::object::JoinOp::And => "And",
-                type_::object::JoinOp::Or => "Or",
-            }
-        };
-        let resolved = |xs: &type_::object::Resolved| -> String {
-            let slices: Vec<String> = xs.0.iter().map(slice).collect();
-            format!("[{}]", slices.join("; "))
-        };
-        let resolve = |tvars: &mut BTreeSet<i32>, r: &type_::object::Resolve| -> String {
-            match r {
-                type_::object::Resolve::Next => "Next".to_string(),
-                type_::object::Resolve::List0(todo, j) => {
-                    let kids: Vec<String> = todo.iter().map(|t| kid(tvars, t)).collect();
-                    format!("List0 ([{}], {})", kids.join("; "), join(j))
-                }
-                type_::object::Resolve::List(todo, done_rev, j) => {
-                    let kids: Vec<String> = todo.iter().map(|t| kid(tvars, t)).collect();
-                    let done_strs: Vec<String> = done_rev.iter().map(resolved).collect();
-                    format!(
-                        "List ([{}], [{}], {})",
-                        kids.join("; "),
-                        done_strs.join("; "),
-                        join(j)
-                    )
-                }
-            }
-        };
-        let resolve_tool_str = match resolve_tool {
-            type_::object::ResolveTool::Resolve(r) => {
-                format!("Resolve {}", resolve(tvars, r))
-            }
-            type_::object::ResolveTool::Super(s, pending, r) => {
-                let kids: Vec<String> = pending.iter().map(|t| kid(tvars, t)).collect();
-                format!(
-                    "Super ({}, [{}], {})",
-                    slice(s),
-                    kids.join("; "),
-                    resolve(tvars, r)
-                )
-            }
-        };
-        let acc_element = |elem: &type_::object::spread::AccElement| -> String {
-            match elem {
-                type_::object::spread::AccElement::InlineSlice(os) => {
-                    operand_slice(&os.reason, &os.prop_map, &os.dicts)
-                }
-                type_::object::spread::AccElement::ResolvedSlice(xs) => resolved(xs),
-            }
-        };
-        let spread_fn = |tvars: &mut BTreeSet<i32>,
-                         target: &type_::object::spread::Target,
-                         state: &type_::object::spread::State|
-         -> String {
-            let target_str = match target {
-                type_::object::spread::Target::Annot { make_exact, .. } => {
-                    format!("Annot {{ make_exact={} }}", make_exact)
-                }
-                type_::object::spread::Target::Value { make_seal, .. } => {
-                    format!("Value {{make_seal={}", bool_of_sealtype(make_seal))
-                }
-            };
-            let spread_operand =
-                |tvars: &mut BTreeSet<i32>, op: &type_::object::spread::Operand| -> String {
-                    match op {
-                        type_::object::spread::Operand::Slice(os) => {
-                            operand_slice(&os.reason, &os.prop_map, &os.dicts)
-                        }
-                        type_::object::spread::Operand::Type(t, _) => kid(tvars, t),
-                    }
-                };
-            let todo_strs: Vec<String> = state
-                .todo_rev
-                .iter()
-                .map(|op| spread_operand(tvars, op))
-                .collect();
-            let acc_strs: Vec<String> = state.acc.iter().map(acc_element).collect();
-            let union_reason_str = match &state.union_t {
-                Some(t) => dump_reason(cx, reason_of_t(t)),
-                None => "None".to_string(),
-            };
-            format!(
-                "Spread ({}, {{todo_rev=[{}]; acc=[{}]; spread_id={}; curr_resolve_idx={}; union_reason={}}})",
-                target_str,
-                todo_strs.join("; "),
-                acc_strs.join("; "),
-                state.spread_id,
-                state.curr_resolve_idx,
-                union_reason_str
-            )
-        };
-        let rest_fn = |tvars: &mut BTreeSet<i32>,
-                       merge_mode: &type_::object::rest::MergeMode,
-                       state: &type_::object::rest::State|
-         -> String {
-            let merge_str = match merge_mode {
-                type_::object::rest::MergeMode::SpreadReversal => "SpreadReversal",
-                type_::object::rest::MergeMode::Omit => "Omit",
-            };
-            let state_str = match state {
-                type_::object::rest::State::One(t) => format!("One ({})", kid(tvars, t)),
-                type_::object::rest::State::Done(o) => format!("Done ({})", resolved(o)),
-            };
-            format!("Rest ({{merge_mode={}}}, {})", merge_str, state_str)
-        };
-        let react_props_fn = |state: &type_::object::react_config::State,
-                              ref_manipulation: &type_::object::react_config::RefManipulation|
-         -> String {
-            let state_str = match state {
-                type_::object::react_config::State::Config { .. } => "Config",
-                type_::object::react_config::State::Defaults { .. } => "Defaults",
-            };
-            let ref_str = match ref_manipulation {
-                type_::object::react_config::RefManipulation::KeepRef => "keep",
-                type_::object::react_config::RefManipulation::AddRef(_) => "add",
-            };
-            format!("({}, ref_manipulation={})", state_str, ref_str)
-        };
-        let object_map_fn = |tvars: &mut BTreeSet<i32>, prop_type: &Type| -> String {
-            format!("ObjectMap {{prop_type: {}}}", kid(tvars, prop_type))
-        };
-        let tool_str = match tool {
-            type_::object::Tool::MakeExact => "MakeExact".to_string(),
-            type_::object::Tool::ReadOnly => "ReadOnly".to_string(),
-            type_::object::Tool::ReactCheckComponentConfig { .. } => {
-                "ReactCheckComponentConfig".to_string()
-            }
-            type_::object::Tool::Partial => "Partial".to_string(),
-            type_::object::Tool::Required => "Required".to_string(),
-            type_::object::Tool::ObjectRep => "ObjectRep".to_string(),
-            type_::object::Tool::Spread(deref!((target, state))) => spread_fn(tvars, target, state),
-            type_::object::Tool::SpreadOperand(data) => {
-                format!("SpreadOperand({:?})", data.target)
-            }
-            type_::object::Tool::Rest(deref!((merge_mode, state))) => {
-                rest_fn(tvars, merge_mode, state)
-            }
-            type_::object::Tool::ReactConfig(
-                deref!(type_::object::ObjectToolReactConfigData {
-                    state,
-                    ref_manipulation,
-                    literal: _,
-                }),
-            ) => react_props_fn(state, ref_manipulation),
-            type_::object::Tool::ObjectMap(
-                deref!(type_::object::ObjectToolObjectMapData { prop_type, .. }),
-            ) => object_map_fn(tvars, prop_type),
-        };
-        format!("({}, {})", resolve_tool_str, tool_str)
-    };
-
     match use_t.deref() {
         UseTInner::UseT(use_op, t) => match t.deref() {
             TypeInner::OpenT(tv) => {
@@ -1225,14 +992,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
-        UseTInner::ObjKitT(use_op, _, resolve, tool, _) => {
-            let extra = format!(
-                "{}, {}",
-                string_of_use_op(use_op),
-                object_kit(tvars, resolve, tool)
-            );
-            p(cx, use_t, true, &extra)
-        }
     }
 }
 

@@ -237,6 +237,7 @@ pub(crate) use helpers::mk_react_dro;
 mod inheritance_helpers;
 mod instantiation_helpers;
 pub(crate) mod multi_arg_helpers;
+mod object_kit_helpers;
 pub mod recursion_check;
 mod unification_helpers;
 
@@ -956,6 +957,24 @@ impl FlowJs {
         tool: &react::Tool<Cx>,
     ) -> Result<(), FlowJsException> {
         dispatch::react_kit(cx, env, trace, use_op, reason_op, component, tool)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parts of an object kit operation"
+    )]
+    pub fn object_kit_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        use_op: &UseOp,
+        reason: &Reason,
+        resolve_tool: &object::ResolveTool,
+        tool: &object::Tool,
+        t: &Type,
+        tout: &type_collector::TypeCollector,
+    ) -> Result<(), FlowJsException> {
+        object_kit_helpers::object_kit(cx, env, trace, use_op, reason, resolve_tool, tool, t, tout)
     }
 
     pub fn arr_rest_with_env<'cx>(
