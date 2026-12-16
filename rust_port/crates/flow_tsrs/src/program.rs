@@ -185,6 +185,64 @@ fn classify_directive_line(line: &str) -> Option<CommentDirectiveKind> {
     None
 }
 
+/// Returns true if the leading comment trivia at the top of `text` contains a TypeScript
+/// `// @ts-nocheck` directive (not superseded by a later `// @ts-check` directive), matching
+/// TypeScript's `getCheckJsDirective` behavior.
+pub fn has_ts_nocheck_directive(text: &str) -> bool {
+    let mut rest = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    // Skip optional shebang line.
+    if let Some(after_shebang) = rest.strip_prefix("#!") {
+        rest = match after_shebang.find(['\n', '\r', '\u{2028}', '\u{2029}']) {
+            Some(pos) => &after_shebang[pos..],
+            None => "",
+        };
+    }
+    let mut enabled: Option<bool> = None;
+    while !rest.is_empty() {
+        rest = rest.trim_start_matches(char::is_whitespace);
+        if let Some(after_slashes) = rest.strip_prefix("//") {
+            let line_end = after_slashes
+                .find(['\n', '\r', '\u{2028}', '\u{2029}'])
+                .unwrap_or(after_slashes.len());
+            let line = &after_slashes[..line_end];
+            rest = &after_slashes[line_end..];
+            // Accept `//` or `///` (matching TypeScript's `getCheckJsDirective`).
+            let after_opt_third = line.strip_prefix('/').unwrap_or(line);
+            let trimmed = after_opt_third.trim_start_matches(char::is_whitespace);
+            let trimmed_bytes = trimmed.as_bytes();
+            let matches_tag = |tag: &str| -> bool {
+                if let Some(prefix) = trimmed_bytes.get(..tag.len())
+                    && prefix.eq_ignore_ascii_case(tag.as_bytes())
+                {
+                    let tail = &trimmed[tag.len()..];
+                    tail.is_empty()
+                        || tail
+                            .chars()
+                            .next()
+                            .is_some_and(|c| c.is_whitespace() || c == ':')
+                } else {
+                    false
+                }
+            };
+            if matches_tag("@ts-nocheck") {
+                enabled = Some(false);
+            } else if matches_tag("@ts-check") {
+                enabled = Some(true);
+            }
+        } else if let Some(after_open) = rest.strip_prefix("/*") {
+            match after_open.find("*/") {
+                Some(close_pos) => {
+                    rest = &after_open[close_pos + 2..];
+                }
+                None => break,
+            }
+        } else {
+            break;
+        }
+    }
+    enabled == Some(false)
+}
+
 /// Finalizes a newly built `tsrs_ast::SourceFile` (parents, flags, module indicators, imports,
 /// ambient modules, comment directives) and runs `tsrs_binder::bind_source_file`.
 pub fn finish_and_bind_source_file(

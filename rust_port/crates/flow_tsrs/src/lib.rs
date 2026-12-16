@@ -328,6 +328,9 @@ impl TsrsWorkerSession {
     /// Checks one TypeScript file using Flow's AST for the target and Flow's `PackedTypeSig`
     /// loaded lazily on demand for dependencies.
     pub fn check_file(&mut self, input: &TsrsTargetInput<'_>) -> Vec<TsrsDiagnostic> {
+        if crate::program::has_ts_nocheck_directive(input.source_text) {
+            return Vec::new();
+        }
         let target_norm_name = normalize_tsrs_file_name(&input.file_name);
         if needs_isolated_ast(input.ast) {
             return self.check_file_isolated_lazy(input, &target_norm_name, &[]);
@@ -563,6 +566,9 @@ fn finalize_target_diagnostics(
 /// Checks a single TypeScript file using Flow's parsed AST (for the target file) and Flow's
 /// `PackedTypeSig` (for all dependencies and global libs), delegating type checking to `tsrs_checker`.
 pub fn check_ts_file(input: &TsrsCheckInput<'_>) -> Vec<TsrsDiagnostic> {
+    if crate::program::has_ts_nocheck_directive(input.source_text) {
+        return Vec::new();
+    }
     let region = Region::new(1 << 20);
     let diagnostics = {
         let _scope = region.enter();
