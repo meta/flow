@@ -20,7 +20,6 @@ use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
 
@@ -51,22 +50,14 @@ pub fn flow_t_unsafe<'cx>(
     env: &FlowJsEnv,
     (l, u): (Type, Type),
 ) -> Result<(), FlowJsException> {
-    let use_t: UseT = UseT::new(UseTInner::UseT(unknown_use(), u));
     flow_typing_flow_js::speculation_kit::try_singleton_throw_on_failure(
         cx,
         env,
         DepthTrace::dummy_trace(),
         l,
-        use_t,
+        unknown_use(),
+        u,
     )
-}
-
-pub fn is_flow_successful<'cx>(
-    cx: &mut Context<'cx>,
-    t: Type,
-    u: UseT,
-) -> Result<bool, FlowJsException> {
-    is_flow_successful_with_env(cx, &FlowJsEnv::entry(), t, u)
 }
 
 fn is_flow_successful_with_env<'cx>(
@@ -75,12 +66,12 @@ fn is_flow_successful_with_env<'cx>(
     t: Type,
     u: UseT,
 ) -> Result<bool, FlowJsException> {
-    match flow_typing_flow_js::speculation_kit::try_singleton_throw_on_failure(
+    match flow_typing_flow_js::speculation_kit::try_singleton_custom_throw_on_failure(
         cx,
         env,
-        DepthTrace::dummy_trace(),
-        t,
-        u,
+        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+            FlowJs::rec_flow_with_env(cx, env, DepthTrace::dummy_trace(), &t, &u)
+        }),
     ) {
         Ok(()) => Ok(true),
         Err(FlowJsException::SpeculationSingletonError) => Ok(false),
@@ -102,8 +93,11 @@ fn is_subtyping_successful_with_env<'cx>(
     l: Type,
     u: Type,
 ) -> Result<bool, FlowJsException> {
-    let use_t: UseT = UseT::new(UseTInner::UseT(unknown_use(), u));
-    is_flow_successful_with_env(cx, env, l, use_t)
+    match flow_t_unsafe(cx, env, (l, u)) {
+        Ok(()) => Ok(true),
+        Err(FlowJsException::SpeculationSingletonError) => Ok(false),
+        Err(other) => Err(other),
+    }
 }
 
 pub fn resolved_lower_flow_unsafe<'cx>(

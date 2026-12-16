@@ -55,15 +55,12 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnifyCause;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_util;
-use flow_typing_type::type_util::mod_use_op_of_use_t;
 use flow_typing_visitors::type_mapper;
 use vec1::Vec1;
 
@@ -84,7 +81,7 @@ enum CasesSpec<'cx, 'a> {
         ls: Vec<Type>,
         upper: IntersectionUpper,
     },
-    SingletonCase(Type, UseT),
+    SingletonCase(Type, UseOp, Type),
     SingletonUnifyCase(Type, UseOp, Type),
     SingletonCustomCase(
         Option<Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>>,
@@ -107,9 +104,9 @@ fn mk_intersection_reason(r: &Reason, _ls: &[Type]) -> Reason {
     r.dupe().replace_desc(None)
 }
 
-/// What the members of an intersection are tried against: a use, or a call of them.
+/// What the members of an intersection are tried against: a supertype, or a call of them.
 enum IntersectionUpper {
-    Use(UseT),
+    Use(UseOp, Type),
     Call(CallTData<Cx>),
     Method(MethodTData<Cx>),
     GetProp(GetPropTData<Cx>),
@@ -215,7 +212,7 @@ fn log_specialized_callee(spec: &CasesSpec<'_, '_>, case: &SpeculationCase, spec
     match spec {
         CasesSpec::IntersectionCases { upper, .. } => {
             let specialized_callee = match upper {
-                IntersectionUpper::Use(_) | IntersectionUpper::GetProp(_) => None,
+                IntersectionUpper::Use(..) | IntersectionUpper::GetProp(_) => None,
                 IntersectionUpper::Call(call) => specialized_callee_of_call(call),
                 IntersectionUpper::Method(data) => specialized_callee_of_method(data),
             };
@@ -237,7 +234,7 @@ fn log_specialized_callee(spec: &CasesSpec<'_, '_>, case: &SpeculationCase, spec
 
 enum CaseSpec<'cx, 'a> {
     CustomCase(Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + 'a>),
-    FlowCase(Type, UseT),
+    FlowCase(Type, UseOp, Type),
     CallCase(Type, CallTData<Cx>),
     MethodCase(Type, MethodTData<Cx>),
     GetPropCase(Type, GetPropTData<Cx>),
@@ -397,7 +394,8 @@ pub fn try_intersection<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    use_t: UseT,
+    use_op: UseOp,
+    u: Type,
     intersection: Type,
     rep: &inter_rep::InterRep,
 ) -> Result<(), FlowJsException> {
@@ -409,7 +407,7 @@ pub fn try_intersection<'cx>(
         CasesSpec::IntersectionCases {
             intersection,
             ls,
-            upper: IntersectionUpper::Use(use_t),
+            upper: IntersectionUpper::Use(use_op, u),
         },
     )
     .map_err(SpecMatchError::expect_speculative)
@@ -513,8 +511,8 @@ pub fn try_custom<'cx, 'a>(
     .map_err(SpecMatchError::expect_speculative)
 }
 
-/// `try_singleton_throw_on_failure` runs the constraint
-/// between (t, u) in a speculative environment. If an error is raised then a
+/// `try_singleton_throw_on_failure` runs the subtyping constraint
+/// `t ~> u` in a speculative environment. If an error is raised then a
 /// SpeculationSingletonError exception is raised. This needs to be caught by
 /// the caller of this function.
 pub fn try_singleton_throw_on_failure<'cx>(
@@ -522,9 +520,10 @@ pub fn try_singleton_throw_on_failure<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     t: Type,
-    u: UseT,
+    use_op: UseOp,
+    u: Type,
 ) -> Result<(), FlowJsException> {
-    speculative_matches(cx, env, trace, CasesSpec::SingletonCase(t, u))
+    speculative_matches(cx, env, trace, CasesSpec::SingletonCase(t, use_op, u))
         .map_err(SpecMatchError::into_flow_js_exception)
 }
 
@@ -733,8 +732,8 @@ where
                 let reason_lower = mk_intersection_reason(intersection_reason, ls);
                 let resolve_callee_pair = (intersection_reason.dupe(), ls.clone());
                 assert!(ls.len() == msgs.len());
-                let upper = match upper {
-                    IntersectionUpper::Use(upper) => upper,
+                let (use_op, upper) = match upper {
+                    IntersectionUpper::Use(use_op, upper) => (use_op, upper),
                     IntersectionUpper::Call(call) => {
                         default_resolve::default_resolve_call(
                             env,
@@ -791,30 +790,17 @@ where
                         return Ok(());
                     }
                 };
-                default_resolve::default_resolve_touts(reason_lower.loc().dupe(), upper)?;
-                let err = match &**upper {
-                    UseTInner::UseT(use_op, t) => {
-                        flow_js_utils::incompatible_types_error_with_branches(
-                            intersection,
-                            t,
-                            use_op.dupe(),
-                            None,
-                            msgs,
-                        )
-                    }
-                    _ => {
-                        let use_op = type_util::use_op_of_use_t(upper);
-                        let loc = flow_js_utils::error_message_loc_of_upper(upper);
-                        ErrorMessage::EIncompatibleSpeculation(Box::new(
-                            EIncompatibleSpeculationData {
-                                use_op,
-                                loc,
-                                branches: msgs,
-                            },
-                        ))
-                    }
-                };
-                flow_js_utils::add_output_with_env(cx, env, err)?;
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_types_error_with_branches(
+                        intersection,
+                        upper,
+                        use_op.dupe(),
+                        None,
+                        msgs,
+                    ),
+                )?;
                 Ok(())
             }
         }
@@ -884,8 +870,8 @@ where
                 case: case.clone(),
             },
             |env| match case_spec {
-                CaseSpec::FlowCase(l, u) => {
-                    FlowJs::rec_flow_with_env(cx, env, trace, &l, &u)?;
+                CaseSpec::FlowCase(l, use_op, u) => {
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &l, &u)?;
                     Ok(())
                 }
                 CaseSpec::CallCase(l, call) => {
@@ -1025,8 +1011,8 @@ where
 // Returns a lazy iterator instead of materializing all cases up front so that
 // when speculation succeeds early the unused tail cases are never constructed.
 // For our hot `keyof T`/`T[K]` workload the LHS is usually a singleton string
-// and the first matching RHS member wins, so ~3 of every 5 per-case
-// `UseT::new` allocations + drops are skipped.
+// and the first matching RHS member wins, so ~3 of every 5 cases are never
+// built.
 //
 // To avoid borrowing `*spec` for the iterator's lifetime (which would conflict
 // with the surrounding `fire_actions(cx, env, trace, spec, ...)` call inside the
@@ -1051,25 +1037,24 @@ where
             Box::new(us.into_iter().enumerate().map(move |(i, u)| {
                 (
                     i as i32,
-                    CaseSpec::FlowCase(l.dupe(), UseT::new(UseTInner::UseT(spec_use_op.dupe(), u))),
+                    CaseSpec::FlowCase(l.dupe(), spec_use_op.dupe(), u),
                 )
             }))
         }
         CasesSpec::IntersectionCases {
             ls,
-            upper: IntersectionUpper::Use(u),
+            upper: IntersectionUpper::Use(use_op, u),
             ..
         } => {
-            let u = u.clone();
+            let spec_use_op =
+                VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe())));
+            let u = u.dupe();
             let ls = ls.clone();
             Box::new(ls.into_iter().enumerate().map(move |(i, l)| {
-                let u_mod = mod_use_op_of_use_t(
-                    |use_op| {
-                        VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe())))
-                    },
-                    &u,
-                );
-                (i as i32, CaseSpec::FlowCase(l, u_mod))
+                (
+                    i as i32,
+                    CaseSpec::FlowCase(l, spec_use_op.dupe(), u.dupe()),
+                )
             }))
         }
         CasesSpec::IntersectionCases {
@@ -1126,12 +1111,13 @@ where
                     .map(move |(i, l)| (i as i32, CaseSpec::GetPropCase(l, data.clone()))),
             )
         }
-        CasesSpec::SingletonCase(l, u) => {
-            let u_mod = mod_use_op_of_use_t(
-                |use_op| VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe()))),
-                u,
-            );
-            Box::new(std::iter::once((0, CaseSpec::FlowCase(l.dupe(), u_mod))))
+        CasesSpec::SingletonCase(l, use_op, u) => {
+            let spec_use_op =
+                VirtualUseOp::op(VirtualRootUseOp::Speculation(Arc::new(use_op.dupe())));
+            Box::new(std::iter::once((
+                0,
+                CaseSpec::FlowCase(l.dupe(), spec_use_op, u.dupe()),
+            )))
         }
         CasesSpec::SingletonCustomCase(f) => Box::new(std::iter::once((
             0,

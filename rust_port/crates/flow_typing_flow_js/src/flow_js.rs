@@ -306,7 +306,7 @@ impl FlowJs {
         helpers::reposition(cx, env, trace, loc, desc, annot_loc, t)
     }
 
-    pub(super) fn rec_flow_with_env<'cx>(
+    pub fn rec_flow_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         trace: DepthTrace,

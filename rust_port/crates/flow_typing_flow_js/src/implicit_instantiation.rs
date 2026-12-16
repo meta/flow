@@ -95,8 +95,6 @@ use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnresolvedArgData;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::constraint;
@@ -288,7 +286,8 @@ fn speculative_subtyping_succeeds<'cx>(
         env,
         trace,
         l.dupe(),
-        UseT::new(UseTInner::UseT(use_op, u.dupe())),
+        use_op,
+        u.dupe(),
     ) {
         Ok(()) => Ok(true),
         Err(FlowJsException::SpeculationSingletonError) => Ok(false),
@@ -2369,7 +2368,8 @@ pub mod kit {
                             &env.without_restrictive_placeholders(),
                             trace,
                             any_check,
-                            UseT::new(UseTInner::UseT(use_op.dupe(), any_extends)),
+                            use_op.dupe(),
+                            any_extends,
                         ) {
                             Err(FlowJsException::SpeculationSingletonError) => {
                                 // When all the GenericT and infer types are replaced with any, and subtyping

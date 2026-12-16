@@ -4137,7 +4137,8 @@ fn flow_to_lower_bound<'cx>(
             env,
             trace,
             l.dupe(),
-            UseT::new(UseT(use_op.dupe(), lower.dupe())),
+            use_op.dupe(),
+            lower.dupe(),
         ) {
             Ok(()) => {}
             Err(FlowJsException::SpeculationSingletonError) => {
@@ -5072,7 +5073,8 @@ fn flow_union_with_enum_representative<'cx>(
                     env,
                     trace,
                     representative.dupe(),
-                    UseT::new(UseT(use_op.dupe(), u.dupe())),
+                    use_op.dupe(),
+                    u.dupe(),
                 ) {
                     Err(FlowJsException::SpeculationSingletonError) => {
                         let use_op = flow_js_utils::union_representative_use_op(
@@ -6707,7 +6709,8 @@ pub fn rec_sub_t<'cx>(
                                 cx,
                                 env,
                                 trace,
-                                UseT::new(UseT(use_op.dupe(), u.dupe())),
+                                use_op.dupe(),
+                                u.dupe(),
                                 l.dupe(),
                                 irep,
                             )
@@ -6794,7 +6797,8 @@ pub fn rec_sub_t<'cx>(
                         cx,
                         env,
                         trace,
-                        UseT::new(UseT(use_op.dupe(), u.dupe())),
+                        use_op.dupe(),
+                        u.dupe(),
                         l.dupe(),
                         rep,
                     )
@@ -6831,7 +6835,8 @@ pub fn rec_sub_t<'cx>(
         (IntersectionT(_, rep), _) => speculation_kit::try_intersection(
             cx, env,
             trace,
-            UseT::new(UseT(use_op, u.dupe())),
+            use_op,
+            u.dupe(),
             l.dupe(),
             rep,
         ),

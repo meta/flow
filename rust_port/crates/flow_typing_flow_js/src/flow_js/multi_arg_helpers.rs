@@ -1013,7 +1013,8 @@ fn resolve_concrete_spread<'cx>(
                     env,
                     trace.unwrap_or_else(DepthTrace::unit_trace),
                     lt.dupe(),
-                    UseT::new(UseTInner::UseT(use_op.dupe(), arr_t)),
+                    use_op.dupe(),
+                    arr_t,
                 ) {
                     Ok(()) => true,
                     Err(FlowJsException::SpeculationSingletonError) => false,

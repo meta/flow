@@ -172,7 +172,8 @@ pub(super) fn speculative_subtyping_succeeds<'cx>(
         env,
         DepthTrace::dummy_trace(),
         l.dupe(),
-        UseT::new(UseTInner::UseT(unknown_use(), u.dupe())),
+        unknown_use(),
+        u.dupe(),
     ) {
         Ok(()) => Ok(true),
         Err(FlowJsException::SpeculationSingletonError) => Ok(false),

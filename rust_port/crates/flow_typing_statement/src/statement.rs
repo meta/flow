@@ -14942,10 +14942,10 @@ fn react_jsx_desugar<'a>(
                     "React$CreateElement",
                 )?
             };
-            if !flow_typing_utils::speculation_flow::is_flow_successful(
+            if !flow_typing_utils::speculation_flow::is_subtyping_successful(
                 cx,
                 create_element_t,
-                UseT::new(UseTInner::UseT(type_::unknown_use(), expected)),
+                expected,
             )
             .unwrap_or(false)
             {
