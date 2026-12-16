@@ -1397,30 +1397,22 @@ fn quick_mem_result<'cx>(
         union_rep::QuickMemResult::Yes => Ok(true),
         //  membership check failed
         union_rep::QuickMemResult::No => {
-            FlowJs::rec_flow_with_env(
+            FlowJs::rec_flow_t_with_env(
                 cx,
                 env,
                 trace,
+                use_op.dupe(),
                 l,
-                &UseT::new(UseTInner::UseT(
-                    use_op.dupe(),
-                    Type::new(TypeInner::DefT(
-                        reason_op.dupe(),
-                        DefT::new(DefTInner::EmptyT),
-                    )),
+                &Type::new(TypeInner::DefT(
+                    reason_op.dupe(),
+                    DefT::new(DefTInner::EmptyT),
                 )),
             )?;
             Ok(true)
         }
         // Our work here is done, so no need to continue.
         union_rep::QuickMemResult::Conditional(t) => {
-            FlowJs::rec_flow_with_env(
-                cx,
-                env,
-                trace,
-                l,
-                &UseT::new(UseTInner::UseT(use_op.dupe(), t)),
-            )?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), l, &t)?;
             Ok(true)
         }
         // membership check was inconclusive

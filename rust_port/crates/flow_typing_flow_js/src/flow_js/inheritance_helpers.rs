@@ -71,30 +71,15 @@ pub(super) fn flow_type_args<'cx>(
         );
         match polarity {
             Some(Polarity::Negative) => {
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (&t2, &UseT::new(UseTInner::UseT(use_op, t1))),
-                )?;
+                rec_flow_t(cx, env, trace, use_op, (&t2, &t1))?;
             }
             Some(Polarity::Positive) => {
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (&t1, &UseT::new(UseTInner::UseT(use_op, t2))),
-                )?;
+                rec_flow_t(cx, env, trace, use_op, (&t1, &t2))?;
             }
             // As in `type_app_variance_check`, TS treats unannotated tparam slots as covariant
             // in instantiation, not invariant.
             None if strictness_kind.is_typescript_loose() => {
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (&t1, &UseT::new(UseTInner::UseT(use_op, t2))),
-                )?;
+                rec_flow_t(cx, env, trace, use_op, (&t1, &t2))?;
             }
             None | Some(Polarity::Neutral) => {
                 rec_unify(
@@ -612,12 +597,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                 match lid {
                     Some(lid) => {
                         let lt = cx.find_call(lid);
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (&lt, &UseT::new(UseTInner::UseT(use_op.dupe(), ut))),
-                        )?;
+                        rec_flow_t(cx, env, trace, use_op.dupe(), (&lt, &ut))?;
                     }
                     None => {
                         let error_message = ErrorMessage::EPropNotFoundInSubtyping(Box::new(
@@ -713,23 +693,13 @@ pub(super) fn inst_structural_subtype<'cx>(
                         cx,
                         &lower,
                     )?) {
-                        Some(lt) => rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (&lt, &UseT::new(UseTInner::UseT(use_op.dupe(), ut.dupe()))),
-                        )?,
+                        Some(lt) => rec_flow_t(cx, env, trace, use_op.dupe(), (&lt, &ut))?,
                         None => not_a_constructor(cx)?,
                     }
                 }
                 TypeInner::DefT(_, def_t) if let DefTInner::ClassT(this) = def_t.deref() => {
                     match flow_js_utils::extract_class_ctor_t(&concretize, cx, this)? {
-                        Some(lt) => rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (&lt, &UseT::new(UseTInner::UseT(use_op.dupe(), ut.dupe()))),
-                        )?,
+                        Some(lt) => rec_flow_t(cx, env, trace, use_op.dupe(), (&lt, &ut))?,
                         None => not_a_constructor(cx)?,
                     }
                 }
@@ -1645,15 +1615,7 @@ impl ExtendsSearch<'_> {
             match super_.deref() {
                 TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) | TypeInner::NullProtoT(_) => {}
                 _ => {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            ext_l,
-                            &UseT::new(UseTInner::UseT(use_op.dupe(), super_.dupe())),
-                        ),
-                    )?;
+                    rec_flow_t(cx, env, trace, use_op.dupe(), (ext_l, super_))?;
                 }
             }
             Ok(())

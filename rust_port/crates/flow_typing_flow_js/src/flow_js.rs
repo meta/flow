@@ -297,10 +297,11 @@ impl FlowJs {
     pub fn flow_t_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        use_op: UseOp,
         t1: &Type,
         t2: &Type,
     ) -> Result<(), FlowJsException> {
-        helpers::flow_t(cx, env, (t1, t2))
+        helpers::flow_t(cx, env, use_op, (t1, t2))
     }
 
     pub fn reposition_with_env<'cx>(
@@ -2175,7 +2176,7 @@ pub fn flow_t_with_env<'cx>(
     env: &FlowJsEnv,
     (t1, t2): (&Type, &Type),
 ) -> Result<(), FlowJsException> {
-    FlowJs::flow_t_with_env(cx, env, t1, t2)
+    FlowJs::flow_t_with_env(cx, env, unknown_use(), t1, t2)
 }
 
 pub fn subst<'cx>(

@@ -921,8 +921,7 @@ fn check_instantiation<'cx>(
         Operation::SubtypeLowerPoly(u) => {
             let targs = merge_targs(cx, None)?;
             let lower_t = instance(cx, &targs)?;
-            let use_t = UseT::new(UseTInner::UseT(use_op.dupe(), u.dupe()));
-            FlowJs::flow_with_env(cx, env, &lower_t, &use_t)?;
+            FlowJs::flow_t_with_env(cx, env, use_op.dupe(), &lower_t, u)?;
         }
         Operation::Method {
             prop_reason,

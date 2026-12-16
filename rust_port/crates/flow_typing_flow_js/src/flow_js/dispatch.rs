@@ -1616,7 +1616,7 @@ fn set_prop_at<'cx>(
             if let Some(prop_tout) = prop_tout {
                 prop_tout.add(any.dupe());
             }
-            rec_flow(cx, env, trace, (tin, &UseT::new(UseT(use_op.dupe(), any))))
+            rec_flow_t(cx, env, trace, use_op.dupe(), (tin, &any))
         }
         DefT(_, deref!(ArrT(_))) if matches!(&**propref, PropRef::Named { name, .. } if name.matches_str("constructor")) => {
             Ok(())
@@ -1955,14 +1955,12 @@ fn elem_access_at<'cx>(
             DefT(reason_s, deref!(StrGeneralT(_) | SingletonStrT { .. })),
             ElemAction::ReadElem(deref!(ReadElemData { tout, .. })),
         ) => {
-            rec_flow(
+            rec_flow_t(
                 cx,
                 env,
                 trace,
-                (
-                    key,
-                    &UseT::new(UseT(use_op.dupe(), num_module_t::why(reason_s.dupe()))),
-                ),
+                use_op.dupe(),
+                (key, &num_module_t::why(reason_s.dupe())),
             )?;
             tout.add(str_module_t::why(reason.dupe()));
         }
@@ -5184,12 +5182,7 @@ fn method_at<'cx>(
                 let any = flow_js_utils::untyped_any_result(l, reason_call.dupe());
                 call_args_iter(
                     |t| {
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (t, &UseT::new(UseT(use_op.dupe(), any.dupe()))),
-                        )?;
+                        rec_flow_t(cx, env, trace, use_op.dupe(), (t, &any))?;
                         Ok::<(), FlowJsException>(())
                     },
                     &methodcalltype.meth_args_tlist,
@@ -6349,12 +6342,7 @@ fn compare_applied_polys<'cx>(
             ts2.dupe(),
             *s2,
         )?;
-        rec_flow(
-            cx,
-            env,
-            trace,
-            (&t1_inst, &UseT::new(UseT(use_op.dupe(), t2_inst))),
-        )
+        rec_flow_t(cx, env, trace, use_op.dupe(), (&t1_inst, &t2_inst))
     }
 }
 
@@ -6922,12 +6910,7 @@ fn call_concrete<'cx>(
             } else {
                 use_op.dupe()
             };
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (o2, &UseT::new(UseT(this_use_op, o1.dupe()))),
-            )?;
+            rec_flow_t(cx, env, trace, this_use_op, (o2, o1))?;
             callee_recorder::add_callee(
                 env,
                 callee_recorder::Kind::All,
@@ -7030,12 +7013,7 @@ fn call_concrete<'cx>(
             rec_flow_t(cx, env, trace, use_op.dupe(), (call_this_t, &any))?;
             call_args_iter(
                 |t| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (t, &UseT::new(UseT(use_op.dupe(), any.dupe()))),
-                    )?;
+                    rec_flow_t(cx, env, trace, use_op.dupe(), (t, &any))?;
                     Ok::<(), FlowJsException>(())
                 },
                 call_args_tlist,
@@ -7431,12 +7409,7 @@ fn construct_concrete<'cx>(
             // An untyped receiver can't do anything with type args
             call_args_iter(
                 |arg_t| {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (arg_t, &UseT::new(UseT(ctor.use_op.dupe(), any_op.dupe()))),
-                    )?;
+                    rec_flow_t(cx, env, trace, ctor.use_op.dupe(), (arg_t, &any_op))?;
                     Ok::<(), FlowJsException>(())
                 },
                 &ctor.args,

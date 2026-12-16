@@ -1066,15 +1066,7 @@ pub(super) fn unify_prop_with_dicts<'cx>(
             // `unique symbol` type, not as a `SingletonStrT` placeholder.
             let key_t = key_t();
             let indexer_use_op = mk_indexer_use_op();
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    &key_t,
-                    &UseT::new(UseTInner::UseT(indexer_use_op, dict_t.key.dupe())),
-                ),
-            )?;
+            rec_flow_t(cx, env, trace, indexer_use_op, (&key_t, &dict_t.key))?;
             let p2 = Property::new(PropertyInner::Field(FieldData {
                 extra_locs: None,
                 key_loc: None,
@@ -1166,15 +1158,7 @@ pub(super) fn unify_prop_with_dicts<'cx>(
                 let key_t = key_t();
                 let expected = flow_js_utils::union_of_dict_keys(dict_reason.dupe(), dicts);
                 let indexer_use_op = mk_indexer_use_op();
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        &key_t,
-                        &UseT::new(UseTInner::UseT(indexer_use_op, expected)),
-                    ),
-                )
+                rec_flow_t(cx, env, trace, indexer_use_op, (&key_t, &expected))
             }
         }
     }

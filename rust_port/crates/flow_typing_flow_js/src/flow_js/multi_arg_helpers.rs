@@ -131,13 +131,14 @@ pub(super) fn multiflow_full<'cx>(
             })),
             use_op.dupe(),
         );
-        rec_flow(
+        rec_flow_t(
             cx,
             env,
             trace,
+            use_op,
             (
                 &void::why(reason_op.dupe()),
-                &type_util::slot_use_t(use_op, param.t.dupe(), param.optional),
+                &type_util::slot_value_t(&param.t, param.optional),
             ),
         )?;
     }
@@ -172,7 +173,7 @@ fn multiflow_args<'cx>(
         mut arglist: VecDeque<(Type, Option<GenericId>)>,
         mut parlist: VecDeque<FunParam>,
     ) -> (
-        Vec<(Type, UseT)>,
+        Vec<(Type, UseOp, Type)>,
         VecDeque<(Type, Option<GenericId>)>,
         VecDeque<FunParam>,
     ) {
@@ -186,7 +187,7 @@ fn multiflow_args<'cx>(
                     optional,
                 } = parlist.pop_front().unwrap();
 
-                let tout_use = {
+                let (tout_use_op, tout_value) = {
                     let mut use_op = VirtualUseOp::frame(
                         VirtualFrameUseOp::FunParam(Box::new(FunParamData {
                             n,
@@ -203,7 +204,7 @@ fn multiflow_args<'cx>(
                     if is_record_constructor {
                         use_op = VirtualUseOp::frame(VirtualFrameUseOp::RecordConstructor, use_op);
                     }
-                    type_util::slot_use_t(use_op, tout.dupe(), optional)
+                    (use_op, type_util::slot_value_t(&tout, optional))
                 };
                 let (mut used_pairs, unused_arglist, unused_parlist) = multiflow_non_spreads(
                     cx,
@@ -215,7 +216,7 @@ fn multiflow_args<'cx>(
                 );
                 let par_def_loc = reason_of_t(&tout).def_loc().dupe();
                 cx.add_missing_local_annot_lower_bound(par_def_loc, tin.dupe());
-                used_pairs.push((tin, tout_use));
+                used_pairs.push((tin, tout_use_op, tout_value));
                 (used_pairs, unused_arglist, unused_parlist)
             }
         }
@@ -251,7 +252,8 @@ fn multiflow_args<'cx>(
                 }
                 all_pairs.push((
                     spread_arg_elemt.dupe(),
-                    type_util::slot_use_t(use_op, param.t.dupe(), param.optional),
+                    use_op,
+                    type_util::slot_value_t(&param.t, param.optional),
                 ));
             }
             (all_pairs, VecDeque::new())
@@ -281,15 +283,15 @@ fn multiflow_args<'cx>(
 
             // Flow the args and params after we add the EFunctionCallExtraArg error.
             // This improves speculation error reporting.
-            for (tin, tout) in &used_pairs {
-                rec_flow(cx, env, trace, (tin, tout))?;
+            for (tin, use_op, tout) in &used_pairs {
+                rec_flow_t(cx, env, trace, use_op.dupe(), (tin, tout))?;
             }
 
             Ok(Vec::from(unused_parlist))
         }
         Some(FunRestParam(_, loc, rest_param_t)) => {
-            for (tin, tout) in &used_pairs {
-                rec_flow(cx, env, trace, (tin, tout))?;
+            for (tin, use_op, tout) in &used_pairs {
+                rec_flow_t(cx, env, trace, use_op.dupe(), (tin, tout))?;
             }
             let rest_reason = reason_of_t(rest_param_t);
             let orig_rest_reason = rest_reason.dupe().reposition(loc.dupe());
@@ -371,15 +373,7 @@ fn multiflow_args<'cx>(
                     },
                     use_op.dupe(),
                 );
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        &tout,
-                        &UseT::new(UseTInner::UseT(use_op, rest_param_t.dupe())),
-                    ),
-                )?;
+                rec_flow_t(cx, env, trace, use_op, (&tout, rest_param_t))?;
             }
             Ok(Vec::from(unused_parlist))
         }
@@ -1123,15 +1117,10 @@ fn resolve_concrete_spread<'cx>(
             let elem_t =
                 tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &collector);
             let resolve_to_type = resolve_to_type(cx, elem_t.dupe());
-            super::dispatch::flow_in_trace(
-                cx,
-                env,
-                trace,
-                (
-                    l,
-                    &UseT::new(UseTInner::UseT(use_op.dupe(), resolve_to_type)),
-                ),
-            )?;
+            match trace {
+                Some(trace) => rec_flow_t(cx, env, trace, use_op.dupe(), (l, &resolve_to_type))?,
+                None => flow_t(cx, env, use_op.dupe(), (l, &resolve_to_type))?,
+            }
             ArrType::ArrayAT(Box::new(ArrayATData {
                 elem_t,
                 tuple_view: None,
@@ -3452,15 +3441,7 @@ pub(super) fn finish_resolve_spread_list<'cx>(
                     },
                     use_op,
                 );
-                return rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        &rest_args,
-                        &UseT::new(UseTInner::UseT(use_op, rest_t.dupe())),
-                    ),
-                );
+                return rec_flow_t(cx, env, trace, use_op, (&rest_args, rest_t));
             }
         }
         let (args, spread_arg) = flatten_call_arg(cx, reason_op, resolved)?;

@@ -381,14 +381,12 @@ pub(super) fn perform_lookup_action<'cx>(
                     }
                 }
                 (Some((t, optional)), _, _) => {
-                    rec_flow(
+                    rec_flow_t(
                         cx,
                         env,
                         trace,
-                        (
-                            tin,
-                            &type_util::slot_use_t(use_op.dupe(), t.dupe(), optional),
-                        ),
+                        use_op.dupe(),
+                        (tin, &type_util::slot_value_t(&t, optional)),
                     )?;
                     if let Some(prop_tout) = prop_tout {
                         prop_tout.add(type_util::slot_value_t(&t, optional));
@@ -415,12 +413,7 @@ pub(super) fn perform_lookup_action<'cx>(
         ) => match property::read_t_of_property_type(p) {
             Some(t) => {
                 let t = if *drop_generic_ { drop_generic(t) } else { t };
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (tin, &UseT::new(UseTInner::UseT(use_op.dupe(), t))),
-                )?;
+                rec_flow_t(cx, env, trace, use_op.dupe(), (tin, &t))?;
             }
             None => {
                 let reason_prop = reason_of_propref(propref);
@@ -2266,15 +2259,7 @@ pub(super) fn perform_elem_action<'cx>(
             ),
             true,
         ) => {
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    tin,
-                    &UseT::new(UseTInner::UseT(use_op.dupe(), value.dupe())),
-                ),
-            )?;
+            rec_flow_t(cx, env, trace, use_op.dupe(), (tin, value))?;
         }
         (
             ElemAction::WriteElem(
@@ -2287,17 +2272,12 @@ pub(super) fn perform_elem_action<'cx>(
             false,
         ) => {
             // Ok to delete arbitrary elements on arrays, not OK for tuples
-            rec_flow(
+            rec_flow_t(
                 cx,
                 env,
                 trace,
-                (
-                    tin,
-                    &UseT::new(UseTInner::UseT(
-                        use_op.dupe(),
-                        void::make(reason_of_t(value).dupe()),
-                    )),
-                ),
+                use_op.dupe(),
+                (tin, &void::make(reason_of_t(value).dupe())),
             )?;
         }
         (ElemAction::CallElem(reason_call, action), _) => {
@@ -3756,12 +3736,13 @@ pub(super) fn flow<'cx>(
 pub(super) fn flow_t<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    use_op: UseOp,
     (t1, t2): (&Type, &Type),
 ) -> Result<(), FlowJsException> {
     flow(
         cx,
         env,
-        (t1, &UseT::new(UseTInner::UseT(unknown_use(), t2.dupe()))),
+        (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
     )
 }
 
@@ -3860,12 +3841,7 @@ pub(super) fn continue_<'cx>(
     cont: &Cont,
 ) -> Result<(), FlowJsException> {
     match cont {
-        Cont::Lower(use_op, l) => rec_flow(
-            cx,
-            env,
-            trace,
-            (l, &UseT::new(UseTInner::UseT(use_op.dupe(), t.dupe()))),
-        ),
+        Cont::Lower(use_op, l) => rec_flow_t(cx, env, trace, use_op.dupe(), (l, t)),
         Cont::Upper(u) => rec_flow(cx, env, trace, (t, u)),
         Cont::Collect(collector) => {
             collector.add(t.dupe());
@@ -3959,30 +3935,15 @@ pub(super) fn type_app_variance_check<'cx>(
                     use_op.dupe(),
                 );
                 match polarity {
-                    Some(Polarity::Positive) => rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
-                    ),
-                    Some(Polarity::Negative) => rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (t2, &UseT::new(UseTInner::UseT(use_op, t1.dupe()))),
-                    ),
+                    Some(Polarity::Positive) => rec_flow_t(cx, env, trace, use_op, (t1, t2)),
+                    Some(Polarity::Negative) => rec_flow_t(cx, env, trace, use_op, (t2, t1)),
                     None if strictness_kind.is_typescript_loose() => {
                         // TS treats unannotated tparam slots as covariant in instantiation,
                         // not invariant. Match that by doing a covariant subtype check in .ts
                         // instead of unification. An explicit `in out` stays invariant. The
                         // slots of a TypeScript alias only get here when they occur
                         // covariantly in it (`check_polarity::ts_alias_noncovariant_type_params`).
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
-                        )
+                        rec_flow_t(cx, env, trace, use_op, (t1, t2))
                     }
                     None | Some(Polarity::Neutral) => rec_unify(
                         cx,
@@ -4297,12 +4258,7 @@ pub(super) fn flow_to_repositioned_upper<'cx>(
             }
             _ => {
                 let u = repositioned_upper(cx, &env, trace, reason, use_desc, &t)?;
-                rec_flow(
-                    cx,
-                    &env,
-                    trace,
-                    (l, &UseT::new(UseTInner::UseT(use_op.dupe(), u))),
-                )
+                rec_flow_t(cx, &env, trace, use_op.dupe(), (l, &u))
             }
         },
     )

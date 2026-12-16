@@ -630,17 +630,7 @@ fn private_member_access_of_concrete<'cx>(
             ) => {
                 let any = flow_js_utils::untyped_any_result(l, access.reason.dupe());
                 call_args_iter(
-                    |t| {
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (
-                                t,
-                                &UseT::new(UseTInner::UseT(access.use_op.dupe(), any.dupe())),
-                            ),
-                        )
-                    },
+                    |t| rec_flow_t(cx, env, trace, access.use_op.dupe(), (t, &any)),
                     &methodcalltype.meth_args_tlist,
                 )?;
                 callee_recorder::add_callee(

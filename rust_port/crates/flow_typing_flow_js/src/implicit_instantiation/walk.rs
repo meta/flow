@@ -9118,7 +9118,8 @@ impl<'e> Walker<'e> {
                         let deferred = local_env.deferred_error_count();
                         let level = cx.constraint_cache().level_count();
                         cx.constraint_cache_mut().push_level();
-                        let flowed = FlowJs::flow_t_with_env(cx, &local_env, &l, &bound);
+                        let flowed =
+                            FlowJs::flow_t_with_env(cx, &local_env, unknown_use(), &l, &bound);
                         cx.constraint_cache_mut().truncate_to(level);
                         cx.reset_errors(errors);
                         local_env.truncate_deferred_errors(deferred);
@@ -10778,7 +10779,7 @@ fn solve_targs_in_snapshot<'cx>(
         for (l, u) in pairs {
             let errors = cx.errors();
             let flowed = run_keeping_clean_flows(cx, env, preserve, |cx| {
-                FlowJs::flow_t_with_env(cx, env, &l, &u)
+                FlowJs::flow_t_with_env(cx, env, unknown_use(), &l, &u)
             });
             cx.reset_errors(errors);
             instantiation_solver::sandboxed(flowed)?;
@@ -10815,7 +10816,7 @@ fn solve_targs_in_snapshot<'cx>(
         }
         let errors = cx.errors();
         let flowed = run_keeping_clean_flows(cx, env, preserve, |cx| {
-            FlowJs::flow_t_with_env(cx, env, &arg, &param)
+            FlowJs::flow_t_with_env(cx, env, unknown_use(), &arg, &param)
         });
         cx.reset_errors(errors);
         instantiation_solver::sandboxed(flowed)?;
@@ -10907,7 +10908,7 @@ fn solve_targs_in_snapshot<'cx>(
         if let Some(instantiated) = instantiated {
             let errors = cx.errors();
             let flowed = run_keeping_clean_flows(cx, env, preserve, |cx| {
-                FlowJs::flow_t_with_env(cx, env, &instantiated, hint)
+                FlowJs::flow_t_with_env(cx, env, unknown_use(), &instantiated, hint)
             });
             cx.reset_errors(errors);
             flowed?;
@@ -11128,7 +11129,7 @@ fn pin<'cx>(
         }
         let errors = cx.errors();
         let flowed = run_keeping_clean_flows(cx, env, walker.preserve, |cx| {
-            FlowJs::flow_t_with_env(cx, env, t, &bound)
+            FlowJs::flow_t_with_env(cx, env, unknown_use(), t, &bound)
         });
         cx.reset_errors(errors);
         instantiation_solver::sandboxed(flowed)?;
