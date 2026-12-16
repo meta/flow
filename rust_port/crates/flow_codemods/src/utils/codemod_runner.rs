@@ -16,6 +16,7 @@ use std::sync::atomic::Ordering;
 
 use dupe::Dupe;
 use flow_common::files::LibDir;
+use flow_common::files::LibDirKind;
 use flow_common::options::Options;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::heap_state::CommittedHeap;
@@ -168,16 +169,15 @@ pub fn extract_flowlibs_or_exit(options: &Options) {
     let default_lib_dir = files_default_lib_dir(options);
     match default_lib_dir {
         Some(libdir) => {
-            let flowlib_libdir = match libdir {
-                LibDir::Prelude(path) => flow_flowlib::LibDir::Prelude(path),
-                LibDir::Flowlib(path) => flow_flowlib::LibDir::Flowlib(path),
-                LibDir::FlowlibWithoutReact(path) => {
-                    flow_flowlib::LibDir::FlowlibWithoutReact(path)
-                }
-                LibDir::FlowlibWithLibDomDts(path) => {
+            let path = libdir.path().to_path_buf();
+            let flowlib_libdir = match libdir.kind() {
+                LibDirKind::Prelude => flow_flowlib::LibDir::Prelude(path),
+                LibDirKind::Flowlib => flow_flowlib::LibDir::Flowlib(path),
+                LibDirKind::FlowlibWithoutReact => flow_flowlib::LibDir::FlowlibWithoutReact(path),
+                LibDirKind::FlowlibWithLibDomDts => {
                     flow_flowlib::LibDir::FlowlibWithLibDomDts(path)
                 }
-                LibDir::Tslib(path) => flow_flowlib::LibDir::Tslib(path),
+                LibDirKind::Tslib => flow_flowlib::LibDir::Tslib(path),
             };
             let extract_result =
                 std::panic::catch_unwind(|| flow_flowlib::extract(&flowlib_libdir));

@@ -131,13 +131,59 @@ pub fn canonicalize_path(path: &str) -> Cow<'_, str> {
 
 // utilities for supported filenames
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LibDir {
-    Prelude(PathBuf),
-    Flowlib(PathBuf),
-    FlowlibWithoutReact(PathBuf),
-    FlowlibWithLibDomDts(PathBuf),
-    Tslib(PathBuf),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibDirKind {
+    Prelude,
+    Flowlib,
+    FlowlibWithoutReact,
+    FlowlibWithLibDomDts,
+    Tslib,
+}
+
+#[derive(Debug, Clone)]
+pub struct LibDir {
+    kind: LibDirKind,
+    path: PathBuf,
+    canonical_path: OnceLock<Option<PathBuf>>,
+}
+
+impl PartialEq for LibDir {
+    fn eq(&self, other: &Self) -> bool {
+        self.kind == other.kind && self.path == other.path
+    }
+}
+
+impl Eq for LibDir {}
+
+impl LibDir {
+    pub fn new(kind: LibDirKind, path: PathBuf) -> Self {
+        Self {
+            kind,
+            path,
+            canonical_path: OnceLock::new(),
+        }
+    }
+
+    pub fn kind(&self) -> LibDirKind {
+        self.kind
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn contains(&self, path: &Path) -> bool {
+        if path.starts_with(&self.path) {
+            return true;
+        }
+        self.canonical_path
+            .get_or_init(|| match dunce::canonicalize(&self.path) {
+                Ok(canonical) if canonical != self.path => Some(canonical),
+                Ok(_) | Err(_) => None,
+            })
+            .as_ref()
+            .is_some_and(|canonical| path.starts_with(canonical))
+    }
 }
 #[derive(Debug, Clone)]
 pub struct IgnorePattern {
@@ -662,40 +708,17 @@ pub fn get_all_watched_extensions(options: &FileOptions) -> HashSet<String> {
 }
 
 pub fn is_valid_path(options: &FileOptions, path: &str) -> bool {
-    fn get_extension(s: &str) -> Option<String> {
-        let ext = Path::new(s).extension()?.to_str()?;
-        Some(format!(".{}", ext))
-    }
-
     // Given a file foo.bar.baz.bat, checks the extensions .bat, .baz.bat, and .bar.baz.bat
-    fn check_ext(file_exts: &HashSet<String>, basename: &str) -> bool {
-        fn helper(
-            file_exts: &HashSet<String>,
-            basename: &str,
-            acc: &str,
-            ext: Option<String>,
-        ) -> bool {
-            let Some(ext) = ext else { return false };
-
-            let acc = format!("{}{}", ext, acc);
-            if file_exts.contains(&acc) {
-                return true;
+    fn check_ext(options: &FileOptions, basename: &str) -> bool {
+        let basename = basename.strip_suffix(FLOW_EXT).unwrap_or(basename);
+        basename.match_indices('.').rev().any(|(idx, _)| {
+            if idx == 0 {
+                return false;
             }
-
-            if let Some(chopped) = basename.strip_suffix(&ext) {
-                let ext = get_extension(chopped);
-                helper(file_exts, chopped, &acc, ext)
-            } else {
-                false
-            }
-        }
-
-        let acc = "";
-        if let Some(basename) = basename.strip_suffix(FLOW_EXT) {
-            helper(file_exts, basename, acc, get_extension(basename))
-        } else {
-            helper(file_exts, basename, acc, get_extension(basename))
-        }
+            let ext = &basename[idx..];
+            options.module_file_exts.iter().any(|e| e.as_str() == ext)
+                || options.module_resource_exts.contains(ext)
+        })
     }
 
     let Some(basename) = Path::new(path).file_name().and_then(|s| s.to_str()) else {
@@ -707,8 +730,7 @@ pub fn is_valid_path(options: &FileOptions, path: &str) -> bool {
     if has_dts_ext(path) && !is_included_typescript_library_definition(options, path) {
         return false;
     }
-    let file_exts = get_all_watched_extensions(options);
-    check_ext(&file_exts, basename) || basename == "package.json"
+    check_ext(options, basename) || basename == "package.json"
 }
 
 pub fn is_node_module(options: &FileOptions, path: &str) -> bool {
@@ -747,22 +769,10 @@ fn can_prune_dir(options: &FileOptions) -> bool {
 }
 
 pub fn is_in_flowlib(options: &FileOptions, path: &str) -> bool {
-    match &options.default_lib_dir {
-        None => false,
-        Some(libdir) => {
-            let root_path = match libdir {
-                LibDir::Prelude(path)
-                | LibDir::Flowlib(path)
-                | LibDir::FlowlibWithoutReact(path)
-                | LibDir::FlowlibWithLibDomDts(path)
-                | LibDir::Tslib(path) => path,
-            };
-            let path = Path::new(path);
-            path.starts_with(root_path)
-                || cached_canonicalize(root_path)
-                    .is_ok_and(|canonical_root| path.starts_with(canonical_root))
-        }
-    }
+    options
+        .default_lib_dir
+        .as_ref()
+        .is_some_and(|libdir| libdir.contains(Path::new(path)))
 }
 
 /// The position of a builtin library file in the order the builtin libraries are merged.
@@ -796,14 +806,7 @@ pub fn ordered_and_unordered_lib_paths(options: &FileOptions) -> Vec<String> {
             ),
             Some(libdir) => {
                 let libs = &options.lib_paths;
-                let root_path = match libdir {
-                    LibDir::Prelude(path)
-                    | LibDir::Flowlib(path)
-                    | LibDir::FlowlibWithoutReact(path)
-                    | LibDir::FlowlibWithLibDomDts(path)
-                    | LibDir::Tslib(path) => path,
-                };
-                let root = root_path.clone();
+                let root = libdir.path().to_path_buf();
                 let root_resolved = root.to_string_lossy().to_string();
                 let filter: Box<dyn Fn(&str) -> bool + '_> = Box::new(move |path: &str| {
                     is_prefix(&root_resolved, path) || is_valid_path(options, path)
@@ -889,21 +892,27 @@ pub fn is_builtin_ts_module(options: &FileOptions, path: &str) -> bool {
 }
 
 fn is_dynamically_discovered_builtin_ts_libdef(options: &FileOptions, path: &str) -> bool {
-    (has_dts_ext(path) && is_in_flowlib(options, path)) || is_builtin_ts_module(options, path)
+    (has_dts_ext(path) || has_builtin_ts_module_name(path)) && is_in_flowlib(options, path)
+}
+
+fn is_configured_lib_file_non_json(options: &FileOptions, path: &str) -> bool {
+    if is_in_flowlib(options, path) {
+        return !has_dts_ext(path) && !has_builtin_ts_module_name(path);
+    }
+    if options.lib_paths.is_empty() {
+        return false;
+    }
+    let path_obj = Path::new(path);
+    let mut valid_path = None;
+    options.lib_paths.iter().any(|lib_path| {
+        path_obj.starts_with(lib_path)
+            && (path_obj == lib_path
+                || *valid_path.get_or_insert_with(|| is_valid_path(options, path)))
+    })
 }
 
 pub fn is_configured_lib_file(options: &FileOptions, path: &str) -> bool {
-    if is_json_file(path) || is_dynamically_discovered_builtin_ts_libdef(options, path) {
-        return false;
-    }
-    let valid_path = is_valid_path(options, path);
-    let path = Path::new(path);
-    let in_default_lib_dir = is_in_flowlib(options, path.to_string_lossy().as_ref());
-    in_default_lib_dir
-        || options
-            .lib_paths
-            .iter()
-            .any(|lib_path| path == lib_path || (path.starts_with(lib_path) && valid_path))
+    !is_json_file(path) && is_configured_lib_file_non_json(options, path)
 }
 
 fn is_matching_regex_path(path: &str, pattern: &str, regex: &Regex, current: bool) -> bool {
@@ -1173,13 +1182,7 @@ pub fn make_next_files(
             let mut paths: Vec<PathBuf> = options
                 .default_lib_dir
                 .as_ref()
-                .map(|libdir| match libdir {
-                    LibDir::Prelude(path)
-                    | LibDir::Flowlib(path)
-                    | LibDir::FlowlibWithoutReact(path)
-                    | LibDir::FlowlibWithLibDomDts(path)
-                    | LibDir::Tslib(path) => path.clone(),
-                })
+                .map(|libdir| libdir.path().to_path_buf())
                 .into_iter()
                 .collect();
             paths.extend(options.lib_paths.iter().cloned());
@@ -1590,20 +1593,21 @@ pub fn get_flowtyped_path(root: &Path) -> PathBuf {
     make_path_absolute(root, "flow-typed")
 }
 
+fn dot_extension(path: &str) -> Option<&str> {
+    let basename = Path::new(path).file_name()?.to_str()?;
+    let idx = basename.rfind('.')?;
+    (idx > 0).then(|| &basename[idx..])
+}
+
 pub fn filename_from_string(options: &FileOptions, path: &str) -> flow_parser::file_key::FileKey {
     use flow_parser::file_key::FileKey;
 
-    let ext = Path::new(path)
-        .extension()
-        .and_then(|s| s.to_str())
-        .map(|s| format!(".{}", s));
-
-    match ext.as_deref() {
+    match dot_extension(path) {
         Some(".json") => FileKey::json_file_of_absolute(path),
         Some(ext) if options.module_resource_exts.contains(ext) => {
             FileKey::resource_file_of_absolute(path)
         }
-        _ if is_configured_lib_file(options, path) => FileKey::lib_file_of_absolute(path),
+        _ if is_configured_lib_file_non_json(options, path) => FileKey::lib_file_of_absolute(path),
         _ => FileKey::source_file_of_absolute(path),
     }
 }
@@ -1973,6 +1977,262 @@ mod tests {
         assert_eq!(
             super::normalize_path(r"C:\cwd", "/cygdrive/c/project/bar.js"),
             r"C:\project\bar.js"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn is_in_flowlib_resolves_symlinked_lib_dir_and_unextracted_ancestor() {
+        use std::os::unix::fs::symlink;
+
+        let base = std::env::temp_dir().join(format!(
+            "flow_is_in_flowlib_symlink_test_{}",
+            std::process::id()
+        ));
+        if base.exists() {
+            std::fs::remove_dir_all(&base).expect("cleanup stale test dir");
+        }
+        let real_parent = base.join("real_parent");
+        let real_lib = real_parent.join("real_lib");
+        std::fs::create_dir_all(&real_lib).expect("create real_lib");
+        let real_parent_canon = dunce::canonicalize(&real_parent).expect("canonicalize parent");
+        let real_lib_canon = dunce::canonicalize(&real_lib).expect("canonicalize lib");
+
+        let link_parent = base.join("link_parent");
+        let link_lib = base.join("link_lib");
+        symlink(&real_parent, &link_parent).expect("symlink parent");
+        symlink(&real_lib, &link_lib).expect("symlink lib");
+
+        // Existing symlinked default_lib_dir
+        let opts_existing = FileOptions {
+            default_lib_dir: Some(super::LibDir::new(
+                super::LibDirKind::Flowlib,
+                link_lib.clone(),
+            )),
+            ..FileOptions::default()
+        };
+        assert!(super::is_in_flowlib(
+            &opts_existing,
+            &link_lib.join("core.js").to_string_lossy()
+        ));
+        assert!(super::is_in_flowlib(
+            &opts_existing,
+            &real_lib_canon.join("core.js").to_string_lossy()
+        ));
+        assert!(!super::is_in_flowlib(
+            &opts_existing,
+            &real_parent_canon
+                .join("real_lib_other/core.js")
+                .to_string_lossy()
+        ));
+
+        // Leaf extracted after `LibDir::new` under a symlinked ancestor (e.g. macOS
+        // `/tmp` -> `/private/tmp` where `file_options` runs before `extract_flowlibs_or_exit`).
+        let extracted_later = link_parent.join("flowlib_extracted_later");
+        let libdir_extracted_later =
+            super::LibDir::new(super::LibDirKind::Flowlib, extracted_later.clone());
+        let libdir_unqueried = libdir_extracted_later.clone();
+        std::fs::create_dir_all(&extracted_later).expect("extract flowlib dir");
+        let opts_extracted_later = FileOptions {
+            default_lib_dir: Some(libdir_extracted_later),
+            ..FileOptions::default()
+        };
+        assert!(super::is_in_flowlib(
+            &opts_extracted_later,
+            &extracted_later.join("core.js").to_string_lossy()
+        ));
+        assert!(super::is_in_flowlib(
+            &opts_extracted_later,
+            &real_parent_canon
+                .join("flowlib_extracted_later/core.js")
+                .to_string_lossy()
+        ));
+        assert!(!super::is_in_flowlib(
+            &opts_extracted_later,
+            &real_parent_canon.join("other/core.js").to_string_lossy()
+        ));
+        // Equality ignores lazy canonical-path cache state.
+        assert_eq!(
+            opts_extracted_later.default_lib_dir.as_ref(),
+            Some(&libdir_unqueried)
+        );
+
+        std::fs::remove_dir_all(&base).expect("cleanup test dir");
+    }
+
+    #[test]
+    fn is_configured_lib_file_handles_flowlib_and_lib_paths() {
+        use std::path::PathBuf;
+
+        use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+
+        let flowlib = PathBuf::from("/flow_test_flowlib");
+        let opts_empty_libs = FileOptions {
+            default_lib_dir: Some(super::LibDir::new(
+                super::LibDirKind::Flowlib,
+                flowlib.clone(),
+            )),
+            module_file_exts: vec![FlowSmolStr::new(".js"), FlowSmolStr::new(".d.ts")],
+            ..FileOptions::default()
+        };
+        assert!(super::is_configured_lib_file(
+            &opts_empty_libs,
+            "/flow_test_flowlib/core.js"
+        ));
+        assert!(super::is_configured_lib_file(
+            &opts_empty_libs,
+            "/flow_test_flowlib/noext"
+        ));
+        assert!(!super::is_configured_lib_file(
+            &opts_empty_libs,
+            "/flow_test_flowlib/pkg.json"
+        ));
+        assert!(!super::is_configured_lib_file(
+            &opts_empty_libs,
+            "/flow_test_flowlib/lib.dom.d.ts"
+        ));
+        assert!(!super::is_configured_lib_file(
+            &opts_empty_libs,
+            "/flow_test_flowlib/lib.esnext.iterator.js"
+        ));
+        assert!(!super::is_configured_lib_file(
+            &opts_empty_libs,
+            "/project/src/index.js"
+        ));
+
+        let opts_with_libs = FileOptions {
+            lib_paths: vec![
+                PathBuf::from("/project/libs"),
+                PathBuf::from("/project/libs/custom_noext"),
+            ],
+            ..opts_empty_libs
+        };
+        assert!(!super::is_configured_lib_file(
+            &opts_with_libs,
+            "/project/src/index.js"
+        ));
+        assert!(super::is_configured_lib_file(
+            &opts_with_libs,
+            "/project/libs/foo.js"
+        ));
+        assert!(super::is_configured_lib_file(
+            &opts_with_libs,
+            "/project/libs/lib.esnext.iterator.js"
+        ));
+        assert!(super::is_configured_lib_file(
+            &opts_with_libs,
+            "/project/libs/foo.d.ts"
+        ));
+        assert!(!super::is_configured_lib_file(
+            &opts_with_libs,
+            "/project/libs/foo.txt"
+        ));
+        assert!(!super::is_configured_lib_file(
+            &opts_with_libs,
+            "/project/libs/foo.json"
+        ));
+        // Exact file path in lib_paths matches even without a watched extension and even when
+        // preceded by an overlapping parent directory in lib_paths.
+        assert!(super::is_configured_lib_file(
+            &opts_with_libs,
+            "/project/libs/custom_noext"
+        ));
+    }
+
+    #[test]
+    fn is_valid_path_handles_extensions_dotfiles_and_dts_includes() {
+        use std::collections::HashSet;
+        use std::path::PathBuf;
+
+        use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+
+        let root = Path::new("/project");
+        let opts = FileOptions {
+            default_lib_dir: Some(super::LibDir::new(
+                super::LibDirKind::Flowlib,
+                PathBuf::from("/flow_test_flowlib"),
+            )),
+            module_file_exts: vec![
+                FlowSmolStr::new(".js"),
+                FlowSmolStr::new(".d.ts"),
+                FlowSmolStr::new(".bar.baz"),
+            ],
+            module_resource_exts: HashSet::from([FlowSmolStr::new(".png")]),
+            typescript_library_definition_support_includes: vec![
+                RootedGlob::new(root, "types/**").expect("valid glob"),
+            ],
+            ..FileOptions::default()
+        };
+
+        assert!(super::is_valid_path(&opts, "/project/foo.js"));
+        assert!(super::is_valid_path(&opts, "/project/foo.js.flow"));
+        assert!(super::is_valid_path(&opts, "/project/foo.bar.baz"));
+        assert!(super::is_valid_path(&opts, "/project/foo.bar.baz.flow"));
+        assert!(super::is_valid_path(&opts, "/project/foo.png"));
+        assert!(super::is_valid_path(&opts, "/project/package.json"));
+        assert!(!super::is_valid_path(&opts, "/project/.js"));
+        assert!(!super::is_valid_path(&opts, "/project/.foo.js"));
+        assert!(!super::is_valid_path(&opts, "/project/foo.flow"));
+        assert!(!super::is_valid_path(&opts, "/project/foo."));
+        assert!(super::is_valid_path(&opts, "/project/foo..js"));
+        assert!(super::is_valid_path(&opts, "/project/types/a.d.ts"));
+        assert!(super::is_valid_path(
+            &opts,
+            "/flow_test_flowlib/lib.dom.d.ts"
+        ));
+        assert!(!super::is_valid_path(&opts, "/project/src/a.d.ts"));
+    }
+
+    #[test]
+    fn filename_from_string_classifies_json_resource_lib_and_source() {
+        use std::collections::HashSet;
+        use std::path::PathBuf;
+
+        use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+        use flow_parser::file_key::FileKey;
+
+        let opts = FileOptions {
+            default_lib_dir: Some(super::LibDir::new(
+                super::LibDirKind::Flowlib,
+                PathBuf::from("/flow_test_flowlib"),
+            )),
+            module_file_exts: vec![FlowSmolStr::new(".js")],
+            module_resource_exts: HashSet::from([FlowSmolStr::new(".png")]),
+            ..FileOptions::default()
+        };
+
+        assert_eq!(
+            super::filename_from_string(&opts, "/project/package.json"),
+            FileKey::json_file_of_absolute("/project/package.json")
+        );
+        assert_eq!(
+            super::filename_from_string(&opts, "/project/.foo.json"),
+            FileKey::json_file_of_absolute("/project/.foo.json")
+        );
+        // Dotfile named `.json` has no extension per `Path::extension`.
+        assert_eq!(
+            super::filename_from_string(&opts, "/project/.json"),
+            FileKey::source_file_of_absolute("/project/.json")
+        );
+        assert_eq!(
+            super::filename_from_string(&opts, "/project/img.png"),
+            FileKey::resource_file_of_absolute("/project/img.png")
+        );
+        assert_eq!(
+            super::filename_from_string(&opts, "/flow_test_flowlib/core.js"),
+            FileKey::lib_file_of_absolute("/flow_test_flowlib/core.js")
+        );
+        assert_eq!(
+            super::filename_from_string(&opts, "/flow_test_flowlib/lib.dom.d.ts"),
+            FileKey::source_file_of_absolute("/flow_test_flowlib/lib.dom.d.ts")
+        );
+        assert_eq!(
+            super::filename_from_string(&opts, "/flow_test_flowlib/lib.esnext.iterator.js"),
+            FileKey::source_file_of_absolute("/flow_test_flowlib/lib.esnext.iterator.js")
+        );
+        assert_eq!(
+            super::filename_from_string(&opts, "/project/src/index.js"),
+            FileKey::source_file_of_absolute("/project/src/index.js")
         );
     }
 }

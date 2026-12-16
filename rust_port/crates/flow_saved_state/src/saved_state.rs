@@ -306,19 +306,11 @@ fn collect_non_flowlib_configured_libs(env: &Env, options: &Options) -> BTreeSet
         .file_options
         .default_lib_dir
         .as_ref()
-        .map(|dir| match dir {
-            flow_common::files::LibDir::Prelude(path)
-            | flow_common::files::LibDir::Flowlib(path)
-            | flow_common::files::LibDir::FlowlibWithoutReact(path)
-            | flow_common::files::LibDir::FlowlibWithLibDomDts(path)
-            | flow_common::files::LibDir::Tslib(path) => path.clone(),
-        });
+        .map(flow_common::files::LibDir::path);
     env.configured_libs()
         .iter()
         .filter(|lib| {
-            flowlib_root
-                .as_ref()
-                .is_none_or(|root| !std::path::Path::new(lib.as_str()).starts_with(root))
+            flowlib_root.is_none_or(|root| !std::path::Path::new(lib.as_str()).starts_with(root))
         })
         .map(|lib| FlowSmolStr::new(files::relative_path(options.root.as_path(), lib.as_str())))
         .collect()

@@ -137,16 +137,13 @@ pub fn extract_if_missing(libdir: &LibDir) {
 }
 
 fn libdir_from_files_libdir(files_libdir: &flow_common::files::LibDir) -> LibDir {
-    match files_libdir {
-        flow_common::files::LibDir::Prelude(path) => LibDir::Prelude(path.clone()),
-        flow_common::files::LibDir::Flowlib(path) => LibDir::Flowlib(path.clone()),
-        flow_common::files::LibDir::FlowlibWithoutReact(path) => {
-            LibDir::FlowlibWithoutReact(path.clone())
-        }
-        flow_common::files::LibDir::FlowlibWithLibDomDts(path) => {
-            LibDir::FlowlibWithLibDomDts(path.clone())
-        }
-        flow_common::files::LibDir::Tslib(path) => LibDir::Tslib(path.clone()),
+    let path = files_libdir.path().to_path_buf();
+    match files_libdir.kind() {
+        flow_common::files::LibDirKind::Prelude => LibDir::Prelude(path),
+        flow_common::files::LibDirKind::Flowlib => LibDir::Flowlib(path),
+        flow_common::files::LibDirKind::FlowlibWithoutReact => LibDir::FlowlibWithoutReact(path),
+        flow_common::files::LibDirKind::FlowlibWithLibDomDts => LibDir::FlowlibWithLibDomDts(path),
+        flow_common::files::LibDirKind::Tslib => LibDir::Tslib(path),
     }
 }
 

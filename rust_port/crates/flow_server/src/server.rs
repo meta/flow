@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use flow_cgroup as cgroup;
-use flow_common::files::LibDir;
+use flow_common::files::LibDirKind;
 use flow_common::options::Options;
 use flow_common::options::SavedStateFetcher;
 use flow_common::options::SupportedOs;
@@ -93,16 +93,15 @@ fn sample_init_memory(
 fn extract_flowlibs_or_exit(options: &Options) {
     match &options.file_options.default_lib_dir {
         Some(libdir) => {
-            let flowlib_libdir = match libdir {
-                LibDir::Prelude(path) => flow_flowlib::LibDir::Prelude(path.clone()),
-                LibDir::Flowlib(path) => flow_flowlib::LibDir::Flowlib(path.clone()),
-                LibDir::FlowlibWithoutReact(path) => {
-                    flow_flowlib::LibDir::FlowlibWithoutReact(path.clone())
+            let path = libdir.path().to_path_buf();
+            let flowlib_libdir = match libdir.kind() {
+                LibDirKind::Prelude => flow_flowlib::LibDir::Prelude(path),
+                LibDirKind::Flowlib => flow_flowlib::LibDir::Flowlib(path),
+                LibDirKind::FlowlibWithoutReact => flow_flowlib::LibDir::FlowlibWithoutReact(path),
+                LibDirKind::FlowlibWithLibDomDts => {
+                    flow_flowlib::LibDir::FlowlibWithLibDomDts(path)
                 }
-                LibDir::FlowlibWithLibDomDts(path) => {
-                    flow_flowlib::LibDir::FlowlibWithLibDomDts(path.clone())
-                }
-                LibDir::Tslib(path) => flow_flowlib::LibDir::Tslib(path.clone()),
+                LibDirKind::Tslib => flow_flowlib::LibDir::Tslib(path),
             };
             let extract_result =
                 std::panic::catch_unwind(|| flow_flowlib::extract(&flowlib_libdir));
@@ -332,17 +331,8 @@ pub fn create_program_init(options: Arc<Options>) -> Genv {
     flow_utils_concurrency::thread_pool::init_rayon_global_thread_pool(worker_threads(&options));
 
     file_key::set_project_root(&options.root.display().to_string());
-    match &options.file_options.default_lib_dir {
-        Some(
-            LibDir::Flowlib(path)
-            | LibDir::FlowlibWithoutReact(path)
-            | LibDir::FlowlibWithLibDomDts(path)
-            | LibDir::Prelude(path)
-            | LibDir::Tslib(path),
-        ) => {
-            file_key::set_flowlib_root(&path.display().to_string());
-        }
-        None => {}
+    if let Some(libdir) = &options.file_options.default_lib_dir {
+        file_key::set_flowlib_root(&libdir.path().display().to_string());
     }
 
     server_env_build::make_genv(options)

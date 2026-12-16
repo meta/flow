@@ -513,17 +513,18 @@ pub fn file_options(
             .unwrap_or(flowconfig.options.builtin_lib),
     );
     let flowlib_dir = flow_flowlib::libdir(builtin_lib, temp_dir);
-    let default_lib_dir = Some(match flowlib_dir {
-        flow_flowlib::LibDir::Prelude(path) => flow_common::files::LibDir::Prelude(path),
-        flow_flowlib::LibDir::Flowlib(path) => flow_common::files::LibDir::Flowlib(path),
+    let (lib_dir_kind, lib_dir_path) = match flowlib_dir {
+        flow_flowlib::LibDir::Prelude(path) => (flow_common::files::LibDirKind::Prelude, path),
+        flow_flowlib::LibDir::Flowlib(path) => (flow_common::files::LibDirKind::Flowlib, path),
         flow_flowlib::LibDir::FlowlibWithoutReact(path) => {
-            flow_common::files::LibDir::FlowlibWithoutReact(path)
+            (flow_common::files::LibDirKind::FlowlibWithoutReact, path)
         }
         flow_flowlib::LibDir::FlowlibWithLibDomDts(path) => {
-            flow_common::files::LibDir::FlowlibWithLibDomDts(path)
+            (flow_common::files::LibDirKind::FlowlibWithLibDomDts, path)
         }
-        flow_flowlib::LibDir::Tslib(path) => flow_common::files::LibDir::Tslib(path),
-    });
+        flow_flowlib::LibDir::Tslib(path) => (flow_common::files::LibDirKind::Tslib, path),
+    };
+    let default_lib_dir = Some(flow_common::files::LibDir::new(lib_dir_kind, lib_dir_path));
 
     let implicitly_include_root = flowconfig.options.files_implicitly_include_root;
 
