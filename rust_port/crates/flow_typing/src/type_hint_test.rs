@@ -106,6 +106,10 @@ mod tests {
             self.0.strict_property_initialization()
         }
 
+        fn ban_declare_function_with_implementation(&self) -> bool {
+            self.0.ban_declare_function_with_implementation()
+        }
+
         fn stylex_shorthand_prop(&self) -> Option<&str> {
             self.0.stylex_shorthand_prop()
         }

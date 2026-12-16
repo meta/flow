@@ -9875,6 +9875,31 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         result
     }
 
+    /// Reports a `declare function` whose name an implementation in the same scope binds. When the
+    /// implementation comes first, the rebinding check reports the declaration instead.
+    fn report_declared_function_implementation(&mut self, id: &ast::Identifier<ALoc, ALoc>) {
+        let env_val = self.env_read(&id.name);
+        if env_val.kind != BindingsKind::DeclaredFunction {
+            return;
+        }
+        let Some(implementation_loc) = env_val
+            .kind_at_loc
+            .iter()
+            .find_map(|(loc, kind)| (*kind == BindingsKind::Function).then_some(loc))
+        else {
+            return;
+        };
+        Fl::add_output(
+            self.cx,
+            ErrorMessage::EBindingError(Box::new((
+                BindingError::ENameAlreadyBound,
+                id.loc.dupe(),
+                flow_common::reason::Name::new(id.name.dupe()),
+                implementation_loc.dupe(),
+            ))),
+        );
+    }
+
     fn synthesize_read(&self, name: &FlowSmolStr) -> env_api::Read<ALoc> {
         let env_val = self.env_read(name);
         let v = if self.env_state.visiting_hoisted_type {
@@ -12392,6 +12417,12 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         loc: &ALoc,
         expr: &flow_parser::ast::statement::DeclareFunction<ALoc, ALoc>,
     ) -> Result<(), AbruptCompletion> {
+        if self.cx.ban_declare_function_with_implementation()
+            && !expr.implicit_declare
+            && let Some(id) = &expr.id
+        {
+            self.report_declared_function_implementation(id);
+        }
         scope_builder::declare_function(self, loc, expr, &|this, f| {
             this.hoist_annotations(|this_inner| f(this_inner))
         })

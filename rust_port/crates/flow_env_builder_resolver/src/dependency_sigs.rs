@@ -19,6 +19,7 @@ pub trait Context {
     fn react_runtime(&self) -> ReactRuntime;
     fn enable_const_params(&self) -> bool;
     fn strict_property_initialization(&self) -> bool;
+    fn ban_declare_function_with_implementation(&self) -> bool;
     fn stylex_shorthand_prop(&self) -> Option<&str>;
     fn ts_augmentation_support(&self) -> TsAugmentationSupport {
         TsAugmentationSupport::Off

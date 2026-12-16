@@ -83,6 +83,10 @@ impl Context for TestCx {
         false
     }
 
+    fn ban_declare_function_with_implementation(&self) -> bool {
+        false
+    }
+
     fn stylex_shorthand_prop(&self) -> Option<&str> {
         None
     }

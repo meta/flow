@@ -1,2 +1,3 @@
 [options]
 all=true
+experimental.ban_declare_function_with_implementation=true
