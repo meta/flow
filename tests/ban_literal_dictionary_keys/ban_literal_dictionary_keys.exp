@@ -1480,5 +1480,156 @@ instead. [literal-dictionary-key]
                                             ^^^^^^^^^^^^^^^^^
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:423:13
 
-Found 140 errors
+Cannot get `fromAlias['a']` because property `a` is missing in `FromAliasUnion` [1]. [prop-missing]
+
+   test.js:423:13
+   423|   fromAlias['a']; // error: prop-missing
+                    ^^^
+
+References:
+   test.js:422:28
+   422|   declare const fromAlias: FromAliasUnion;
+                                   ^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:426:13
+
+Cannot get `fromKeyof['a']` because property `a` is missing in `FromKeyof` [1]. [prop-missing]
+
+   test.js:426:13
+   426|   fromKeyof['a']; // error: prop-missing
+                    ^^^
+
+References:
+   test.js:425:28
+   425|   declare const fromKeyof: FromKeyof;
+                                   ^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:428:15
+
+Cannot get `fromIndexed['x']` because property `x` is missing in `FromIndexedAccess` [1]. [prop-missing]
+
+   test.js:428:15
+   428|   fromIndexed['x']; // error: prop-missing
+                      ^^^
+
+References:
+   test.js:427:30
+   427|   declare const fromIndexed: FromIndexedAccess;
+                                     ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:430:12
+
+Cannot get `fromCond['a']` because property `a` is missing in `FromCond` [1]. [prop-missing]
+
+   test.js:430:12
+   430|   fromCond['a']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:429:27
+   429|   declare const fromCond: FromCond;
+                                  ^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:433:35
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   433|   type FromAliasLitOrNum = {[key: AliasLitOrNum]: string}; // error
+                                          ^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:436:21
+
+Cannot get `fromAliasLitOrNum['a']` because property `a` is missing in `FromAliasLitOrNum` [1]. [prop-missing]
+
+   test.js:436:21
+   436|   fromAliasLitOrNum['a']; // error: prop-missing
+                            ^^^
+
+References:
+   test.js:434:36
+   434|   declare const fromAliasLitOrNum: FromAliasLitOrNum;
+                                           ^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:438:28
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   438|   type AliasMulti = {[key: AliasLit]: number, [key: string]: string}; // error on AliasLit
+                                   ^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:441:3
+
+Cannot cast `aliasMulti['a']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:441:3
+   441|   aliasMulti['a'] as number; // error: string ~> number
+          ^^^^^^^^^^^^^^^
+
+References:
+   test.js:438:62
+   438|   type AliasMulti = {[key: AliasLit]: number, [key: string]: string}; // error on AliasLit
+                                                                     ^^^^^^ [1]
+   test.js:441:22
+   441|   aliasMulti['a'] as number; // error: string ~> number
+                             ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:443:30
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   443|   type AliasInexact = {[key: AliasLit]: number, ...}; // error
+                                     ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:446:38
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   446|   type AliasValueGeneric<V> = {[key: AliasLit]: V}; // error
+                                             ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:448:21
+
+Cannot get `aliasValueGeneric['a']` because property `a` is missing in `{}` [1]. [prop-missing]
+
+   test.js:448:21
+   448|   aliasValueGeneric['a']; // error: prop-missing
+                            ^^^
+
+References:
+   test.js:447:36
+   447|   declare const aliasValueGeneric: AliasValueGeneric<number>;
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:461:13
+
+Cannot get `selfKeyed.lit` because property `lit` is missing in `SelfKeyed` [1]. [prop-missing]
+
+   test.js:461:13
+   461|   selfKeyed.lit; // error: prop-missing
+                    ^^^
+
+References:
+   test.js:459:28
+   459|   declare const selfKeyed: SelfKeyed;
+                                   ^^^^^^^^^ [1]
+
+
+
+Found 152 errors

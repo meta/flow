@@ -712,40 +712,47 @@ fn error_on_unlabeled_dictionary_key<'a>(
     );
 }
 
+/// The key an index signature keeps of the key it is written with.
+enum IndexKey {
+    /// Known as written: `None` when the index signature keeps no key.
+    Decided(Option<Type>),
+    /// Only known once the key is resolved, as `dict_key::index_key` reads it then.
+    Undecided(Type),
+}
+
+impl IndexKey {
+    /// The key the index signature has until its key is resolved, if any.
+    fn as_written(self) -> Option<Type> {
+        match self {
+            IndexKey::Decided(key) => key,
+            IndexKey::Undecided(key) => Some(key),
+        }
+    }
+}
+
 /// Reports a literal key `key_t` of an index signature, and returns the key the index signature
-/// keeps, as `dict_key::syntactic_index_key` reads it: `None` when it keeps none.
-fn check_literal_dictionary_key<'a>(
-    cx: &mut Context<'a>,
-    key_loc: ALoc,
-    key_t: &Type,
-) -> Option<Type> {
+/// keeps.
+fn check_literal_dictionary_key<'a>(cx: &mut Context<'a>, key_loc: ALoc, key_t: &Type) -> IndexKey {
     use flow_typing_flow_common::dict_key;
 
-    if dict_key::is_trivial_non_literal(key_t) {
-        return Some(key_t.dupe());
-    }
-    if dict_key::is_syntactic_literal_dict_key(key_t) {
-        cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
-            flow_js_utils::add_output_non_speculating(
-                cx,
-                ErrorMessage::ELiteralDictionaryKey(key_loc.dupe()),
-            );
-            Ok(())
-        }));
-        return dict_key::syntactic_index_key(key_t);
+    match dict_key::syntactic_literal_dict_key(key_t) {
+        Some(false) => return IndexKey::Decided(Some(key_t.dupe())),
+        Some(true) => {
+            cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
+                flow_js_utils::add_output_non_speculating(
+                    cx,
+                    ErrorMessage::ELiteralDictionaryKey(key_loc.dupe()),
+                );
+                Ok(())
+            }));
+            return IndexKey::Decided(dict_key::syntactic_index_key(key_t));
+        }
+        None => {}
     }
     let checked_key = key_t.dupe();
     cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
         let has_lit = dict_key::has_literal_dictionary_key_with(&checked_key, |t| {
-            match cx.with_suppressed_errors(|cx| {
-                FlowJs::possible_concrete_types_for_inspection(cx, type_util::reason_of_t(t), t)
-            }) {
-                Ok(c) => Ok(Some(c)),
-                Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
-                Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
-                Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
-                Err(_) => Ok(None),
-            }
+            flow_typing_flow_js::indexer_key_kit::key_members(cx, t)
         })?;
         if has_lit {
             flow_js_utils::add_output_non_speculating(
@@ -755,7 +762,7 @@ fn check_literal_dictionary_key<'a>(
         }
         Ok(())
     }));
-    Some(key_t.dupe())
+    IndexKey::Undecided(key_t.dupe())
 }
 
 /// Whether an annotation is the type of a position that binds exactly one
@@ -4797,6 +4804,8 @@ fn convert_object<'a>(
     #[derive(Clone)]
     struct Acc {
         dicts: Vec<DictType>,
+        /// For each of `dicts`, its key as declared if it is only known once it is resolved.
+        undecided: Vec<Option<Type>>,
         pmap: type_::properties::PropertiesMap,
         tail: Vec<AccElement>,
         proto: Option<Type>,
@@ -4807,6 +4816,7 @@ fn convert_object<'a>(
         fn empty() -> Self {
             Self {
                 dicts: Vec::new(),
+                undecided: Vec::new(),
                 pmap: type_::properties::PropertiesMap::new(),
                 tail: Vec::new(),
                 proto: None,
@@ -4833,8 +4843,9 @@ fn convert_object<'a>(
             Ok(())
         }
 
-        fn add_dict(&mut self, d: DictType) {
+        fn add_dict(&mut self, d: DictType, undecided: Option<Type>) {
             self.dicts.push(d);
+            self.undecided.push(undecided);
         }
 
         fn add_prop(&mut self, f: impl FnOnce(&mut type_::properties::PropertiesMap)) {
@@ -4862,6 +4873,7 @@ fn convert_object<'a>(
             }
             tail.push(AccElement::Spread(t, loc));
             self.dicts.clear();
+            self.undecided.clear();
             self.pmap = type_::properties::PropertiesMap::new();
             self.tail = tail;
         }
@@ -5737,9 +5749,15 @@ fn convert_object<'a>(
                     }
                     None => {
                         let key_t = key_ast.loc().1.dupe();
-                        if let Some(key) =
-                            check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &key_t)
-                        {
+                        let (key, undecided) = match check_literal_dictionary_key(
+                            cx,
+                            indexer.key.loc().dupe(),
+                            &key_t,
+                        ) {
+                            IndexKey::Decided(key) => (key, None),
+                            IndexKey::Undecided(key) => (Some(key.dupe()), Some(key)),
+                        };
+                        if let Some(key) = key {
                             let d = DictType {
                                 dict_name: indexer.id.as_ref().map(ident_name),
                                 key,
@@ -5747,7 +5765,7 @@ fn convert_object<'a>(
                                 dict_polarity,
                                 entry_loc: None,
                             };
-                            acc.add_dict(d);
+                            acc.add_dict(d, undecided);
                         }
                     }
                 }
@@ -5841,16 +5859,35 @@ fn convert_object<'a>(
     // ========================================
     let proto = acc.get_proto(&obj_proto_t, &fun_proto_t);
     let calls: Vec<Type> = acc.calls.clone();
+    let undecided = acc.undecided.clone();
+    // Ignores the literal members of the keys that are only known once they are resolved.
+    let ignore_literal_indexer_keys = |t: Type| -> Type {
+        if undecided.iter().all(Option::is_none) {
+            return t;
+        }
+        let data = type_::DestructorIgnoreLiteralIndexerKeysData {
+            keys: undecided.iter().cloned().collect(),
+            exact,
+        };
+        let reason = type_util::reason_of_t(&t).dupe();
+        flow_typing_flow_js::indexer_key_kit::make_eval(reason, t, data, eval::Id::generate_id())
+    };
 
     let (tail, head) = acc.elements_rev();
     let t = match (&head, tail.len()) {
         (AccElement::Slice { dicts, pmap }, 0) => {
             let ts: Vec<Type> = calls
                 .into_iter()
-                .map(|call| mk_object_annot(cx, loc.dupe(), exact, Some(call), dicts, pmap, &proto))
+                .map(|call| {
+                    let t = mk_object_annot(cx, loc.dupe(), exact, Some(call), dicts, pmap, &proto);
+                    ignore_literal_indexer_keys(t)
+                })
                 .collect();
             match ts.len() {
-                0 => mk_object_annot(cx, loc.dupe(), exact, None, dicts, pmap, &proto),
+                0 => {
+                    let t = mk_object_annot(cx, loc.dupe(), exact, None, dicts, pmap, &proto);
+                    ignore_literal_indexer_keys(t)
+                }
                 1 => ts.into_iter().next().unwrap(),
                 _ => {
                     let mut iter = ts.into_iter();
@@ -7475,8 +7512,9 @@ fn convert_indexer_internal(
         flow_typing_errors::intermediate_error_types::VarianceSigilParent::Property,
         indexer.variance.as_ref(),
     );
-    let dict =
-        check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &k).map(|key| type_::DictType {
+    let dict = check_literal_dictionary_key(cx, indexer.key.loc().dupe(), &k)
+        .as_written()
+        .map(|key| type_::DictType {
             dict_name: indexer.id.as_ref().map(|id| id.name.dupe()),
             key,
             value: type_util::slot_value_t(&v, indexer.optional),
@@ -7841,6 +7879,7 @@ fn add_interface_properties<'a>(
                     None => {
                         if let Some(key) =
                             check_literal_dictionary_key(cx, idx.key.loc().dupe(), &key_t)
+                                .as_written()
                         {
                             let dict = type_::DictType {
                                 dict_name: idx.id.as_ref().map(|id| id.name.dupe()),

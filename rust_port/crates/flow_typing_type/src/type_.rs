@@ -6312,6 +6312,16 @@ pub struct DestructorMappedTypeData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DestructorIgnoreLiteralIndexerKeysData {
+    /// For each index signature of the type, in order, its key as declared if it could not be
+    /// decided as written. Only those keys are examined. Substitution leaves them as declared, so
+    /// that an index signature whose key it changed is told apart.
+    pub keys: Rc<[Option<Type>]>,
+    /// Whether an object type is exact once it has no index signatures left.
+    pub exact: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Destructor {
     // Merges the members of an intersection into one type, or evaluates to the
     // intersection itself when they cannot be merged. `check_exact` reports
@@ -6338,6 +6348,10 @@ pub enum Destructor {
     ReactDRO(Box<ReactDro>),
     MappedType(Box<DestructorMappedTypeData>),
     EnumType,
+    // An object, interface or class type without the literal members of the keys of its index
+    // signatures, as TypeScript ignores them; an index signature whose key has no other member is
+    // dropped. A key is examined once it is resolved; see `flow_typing_flow_js::indexer_key_kit`.
+    IgnoreLiteralIndexerKeys(Box<DestructorIgnoreLiteralIndexerKeysData>),
 }
 
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]

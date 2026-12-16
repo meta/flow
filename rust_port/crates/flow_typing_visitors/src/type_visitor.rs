@@ -636,6 +636,7 @@ pub fn destructor_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
     use flow_typing_type::type_::Destructor::*;
     match destructor {
         NormalizeIntersection { .. }
+        | IgnoreLiteralIndexerKeys(_)
         | NonMaybeType
         | ReactDRO(_)
         | OptionalIndexedAccessResultType { .. }

@@ -1397,6 +1397,7 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
             }
         }
         Destructor::NormalizeIntersection { .. }
+        | Destructor::IgnoreLiteralIndexerKeys(_)
         | Destructor::ReactDRO(_)
         | Destructor::NonMaybeType
         | Destructor::PropertyType { .. }

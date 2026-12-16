@@ -1620,6 +1620,7 @@ fn json_of_destructor<'cx>(
             })
         }
         Destructor::EnumType => json!({"kind": "EnumType"}),
+        Destructor::IgnoreLiteralIndexerKeys(_) => json!({"kind": "IgnoreLiteralIndexerKeys"}),
     }
 }
 

@@ -7,14 +7,19 @@
 
 use std::collections::HashSet;
 use std::ops::Deref;
+use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
 use flow_aloc::ALoc;
+use flow_common::reason::Reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_type::type_;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_util;
+
+use crate::obj_type;
 
 #[derive(Clone)]
 struct PrimDomain<T: Eq + std::hash::Hash> {
@@ -360,6 +365,16 @@ fn collect_dict_key_acc_with<E>(
         acc.saw_unresolved = true;
         return Ok(());
     };
+    collect_concrete_dict_key_acc(&concrete, depth, concretize, acc)
+}
+
+/// Adds the types `concrete`, which `concretize` gives for a key at `depth`, to `acc`.
+fn collect_concrete_dict_key_acc<E>(
+    concrete: &[Type],
+    depth: usize,
+    concretize: &mut impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
+    acc: &mut DictKeyAcc,
+) -> Result<(), E> {
     for c in concrete {
         match c.deref() {
             TypeInner::AnyT(..) => {
@@ -536,14 +551,19 @@ pub fn is_trivial_non_literal(key_t: &Type) -> bool {
         )
 }
 
-pub fn is_syntactic_literal_dict_key(t: &Type) -> bool {
+/// Whether `t` is a literal dictionary key as written, without resolving anything: `None` when
+/// that depends on a part of `t` that is not resolved yet.
+pub fn syntactic_literal_dict_key(t: &Type) -> Option<bool> {
     if is_trivial_non_literal(t) {
-        return false;
+        return Some(false);
     }
     let mut acc = DictKeyAcc::default();
-    let mut direct = |t: &Type| Ok::<_, std::convert::Infallible>(Some(vec![t.dupe()]));
-    let Ok(()) = collect_dict_key_acc_with(t, 0, &mut direct, &mut acc);
-    acc.has_unsubsumed_literal() && !acc.saw_unresolved
+    let Ok(()) = collect_dict_key_acc_with(t, 0, &mut syntactic_members, &mut acc);
+    if acc.saw_unresolved && !acc.has_top {
+        None
+    } else {
+        Some(acc.has_unsubsumed_literal())
+    }
 }
 
 /// Whether the member `t` of the key of an index signature keeps an index signature: TypeScript
@@ -557,40 +577,158 @@ fn keeps_index_signature<E>(
     Ok(!acc.has_unsubsumed_literal() && acc.has_index_key())
 }
 
-/// The key of an index signature written with the key `t`, as TypeScript keeps an index
-/// signature for each member of its key that is a valid key and not a literal (see
-/// `keeps_index_signature`): the other members of a union are dropped, and `None` is returned when
-/// nothing is left. A key whose members need resolving to be told apart is kept as written.
-pub fn syntactic_index_key(t: &Type) -> Option<Type> {
-    if !is_syntactic_literal_dict_key(t) {
-        return Some(t.dupe());
+pub fn is_syntactic_literal_dict_key(t: &Type) -> bool {
+    syntactic_literal_dict_key(t) == Some(true)
+}
+
+/// The members of `t` as written.
+fn syntactic_members(t: &Type) -> Result<Option<Vec<Type>>, std::convert::Infallible> {
+    Ok(Some(union_members(t)))
+}
+
+/// The members of `t` as written: those of a union, or `t` itself.
+fn union_members(t: &Type) -> Vec<Type> {
+    match t.deref() {
+        TypeInner::UnionT(_, rep) => rep.members_iter().duped().collect(),
+        _ => vec![t.dupe()],
     }
-    let TypeInner::UnionT(r, rep) = t.deref() else {
-        return None;
+}
+
+/// The key an index signature written with the key `t` keeps, as TypeScript keeps an index
+/// signature for each member of its key that is a valid key and not a literal (see
+/// `keeps_index_signature`): the other members are dropped, and `None` is returned when none is
+/// left. `concretize` gives the members of a type, or `None` when they are not known.
+pub fn index_key<E>(
+    t: &Type,
+    mut concretize: impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
+) -> Result<Option<Type>, E> {
+    if is_trivial_non_literal(t) {
+        return Ok(Some(t.dupe()));
+    }
+    let Some(members) = concretize(t)? else {
+        return Ok(Some(t.dupe()));
     };
-    let mut direct = |t: &Type| Ok::<_, std::convert::Infallible>(Some(vec![t.dupe()]));
-    let kept: Vec<Type> = rep
-        .members_iter()
-        .filter(|m| {
-            let Ok(keeps) = keeps_index_signature(m, &mut direct);
-            keeps
-        })
-        .duped()
-        .collect();
-    match kept.as_slice() {
-        [] => None,
-        [t] => Some(t.dupe()),
-        [t0, t1, rest @ ..] => Some(Type::new(TypeInner::UnionT(
-            r.dupe(),
+    let mut acc = DictKeyAcc::default();
+    collect_concrete_dict_key_acc(&members, 0, &mut concretize, &mut acc)?;
+    if !acc.has_unsubsumed_literal() {
+        return Ok(Some(t.dupe()));
+    }
+    let mut kept = Vec::with_capacity(members.len());
+    for member in members {
+        if keeps_index_signature(&member, &mut concretize)? {
+            kept.push(member);
+        }
+    }
+    Ok(union_of(type_util::reason_of_t(t), kept))
+}
+
+/// The union of `members`, described by `reason`, or `None` when there are none.
+fn union_of(reason: &Reason, members: Vec<Type>) -> Option<Type> {
+    let mut members = members.into_iter();
+    match (members.next(), members.next()) {
+        (None, _) => None,
+        (Some(t), None) => Some(t),
+        (Some(t0), Some(t1)) => Some(Type::new(TypeInner::UnionT(
+            reason.dupe(),
             type_::union_rep::make(
                 None,
                 type_::union_rep::UnionKind::UnknownKind,
-                t0.dupe(),
-                t1.dupe(),
-                rest.iter().duped().collect(),
+                t0,
+                t1,
+                members.collect(),
             ),
         ))),
     }
+}
+
+/// The key an index signature written with the key `t` keeps, as `index_key` gives it, for a key
+/// whose members are decided as written.
+pub fn syntactic_index_key(t: &Type) -> Option<Type> {
+    let Ok(key) = index_key(t, syntactic_members);
+    key
+}
+
+/// `t` without the literal members of the keys that `data` holds as declared (see
+/// `Destructor::IgnoreLiteralIndexerKeys`), described by `reason`: an index signature whose key is
+/// still the declared one keeps the members of its key that `index_key` gives, if any. A key that
+/// substitution changed is kept, as it is never resolved, which could instantiate the type without
+/// end. `concretize` gives the members of a type, or `None` when they are not known. A type that has
+/// no index signatures is kept as is.
+pub fn ignore_literal_indexer_keys<E>(
+    reason: &Reason,
+    data: &type_::DestructorIgnoreLiteralIndexerKeysData,
+    t: Type,
+    mut concretize: impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
+) -> Result<Type, E> {
+    let TypeInner::DefT(_, def_t) = t.deref() else {
+        return Ok(t);
+    };
+    let type_::DefTInner::ObjT(o) = def_t.deref() else {
+        return Ok(t);
+    };
+    let mut dicts = Vec::new();
+    for (i, dict) in obj_type::get_dicts(&o.flags.obj_kind).iter().enumerate() {
+        match data.keys.get(i) {
+            Some(Some(declared)) if dict.key.ptr_eq(declared) => {
+                if let Some(key) = index_key(&dict.key, &mut concretize)? {
+                    if key.ptr_eq(&dict.key) {
+                        dicts.push(dict.dupe());
+                    } else {
+                        dicts.push(type_::DictType { key, ..dict.dupe() });
+                    }
+                }
+            }
+            _ => dicts.push(dict.dupe()),
+        }
+    }
+    Ok(with_dicts(reason, data, o, dicts))
+}
+
+/// `t` without the index signatures whose keys `data` holds as declared: what a reference to the
+/// type reads while `Destructor::IgnoreLiteralIndexerKeys` examines those keys, as TypeScript
+/// resolves the properties of a type before its index signatures.
+pub fn without_undecided_indexers(
+    reason: &Reason,
+    data: &type_::DestructorIgnoreLiteralIndexerKeysData,
+    t: &Type,
+) -> Type {
+    let TypeInner::DefT(_, def_t) = t.deref() else {
+        return t.dupe();
+    };
+    let type_::DefTInner::ObjT(o) = def_t.deref() else {
+        return t.dupe();
+    };
+    let dicts = obj_type::get_dicts(&o.flags.obj_kind)
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !matches!(data.keys.get(*i), Some(Some(_))))
+        .map(|(_, dict)| dict.dupe())
+        .collect();
+    with_dicts(reason, data, o, dicts)
+}
+
+fn with_dicts(
+    reason: &Reason,
+    data: &type_::DestructorIgnoreLiteralIndexerKeysData,
+    o: &type_::ObjType,
+    dicts: Vec<type_::DictType>,
+) -> Type {
+    let otherwise = if data.exact {
+        type_::ObjKind::Exact
+    } else {
+        type_::ObjKind::Inexact
+    };
+    let o = type_::ObjType {
+        flags: type_::Flags {
+            obj_kind: type_::ObjKind::from_dicts(dicts, otherwise),
+            ..o.flags.clone()
+        },
+        ..o.clone()
+    };
+    Type::new(TypeInner::DefT(
+        reason.dupe(),
+        type_::DefT::new(type_::DefTInner::ObjT(Rc::new(o))),
+    ))
 }
 
 pub fn has_literal_dictionary_key_with<E>(

@@ -841,6 +841,7 @@ fn should_force_eval_to_avoid_giant_types<'cx>(
             }
         }
         D::NormalizeIntersection { .. }
+        | D::IgnoreLiteralIndexerKeys(_)
         | D::NonMaybeType
         | D::ElementType { .. }
         | D::ExactType
@@ -903,6 +904,7 @@ fn should_evaluate_for_hover<'cx>(env: &mut Env<'_, 'cx>, t: &Type, d: &Destruct
         | D::NonMaybeType
         | D::ConditionalType(..) => !operand_is_generic(env, t),
         D::NormalizeIntersection { .. }
+        | D::IgnoreLiteralIndexerKeys(_)
         | D::ValuesType
         | D::MappedType(deref!(DestructorMappedTypeData { .. })) => !operand_is_generic(env, t),
         // The written spelling is the one a reader wants, whatever the operand
@@ -943,6 +945,7 @@ fn should_evaluate_destructor<'cx>(
             EvaluateTypeDestructorsMode::EvaluateNone => false,
             EvaluateTypeDestructorsMode::EvaluateSome => match d {
                 D::NormalizeIntersection { .. }
+                | D::IgnoreLiteralIndexerKeys(_)
                 | D::MappedType(deref!(DestructorMappedTypeData { .. }))
                 | D::NonMaybeType
                 | D::PropertyType { .. }
@@ -4035,7 +4038,7 @@ mod type_converter {
         let ty = type__::<I>(env, state, None, t)?;
 
         match d {
-            D::NormalizeIntersection { .. } => Ok(ty),
+            D::NormalizeIntersection { .. } | D::IgnoreLiteralIndexerKeys(_) => Ok(ty),
             D::ReactDRO(_) => Ok(ty),
             D::NonMaybeType => Ok(Arc::new(ty::Ty::Utility(ty::Utility::NonMaybeType(ty)))),
             D::ExactType => Ok(Arc::new(ty::Ty::Utility(ty::Utility::Exact(ty)))),

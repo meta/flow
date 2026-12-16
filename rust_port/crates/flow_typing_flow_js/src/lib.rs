@@ -11,6 +11,7 @@ pub mod default_resolve;
 pub mod distribute_union_intersection;
 pub mod flow_js;
 pub mod implicit_instantiation;
+pub mod indexer_key_kit;
 pub mod intersection_kit;
 pub mod marked;
 pub mod natural_inference;

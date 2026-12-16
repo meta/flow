@@ -254,6 +254,7 @@ pub fn string_of_destructor(destructor: &Destructor) -> String {
         }
         Destructor::ElementType { .. } => "ElementType".to_string(),
         Destructor::EnumType => "EnumType".to_string(),
+        Destructor::IgnoreLiteralIndexerKeys(_) => "IgnoreLiteralIndexerKeys".to_string(),
         Destructor::OptionalIndexedAccessNonMaybeType { .. } => {
             "OptionalIndexedAccessNonMaybeType".to_string()
         }

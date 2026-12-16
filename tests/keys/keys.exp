@@ -553,12 +553,12 @@ References:
                     ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------- recursive.js:23:35
+Error ----------------------------------------------------------------------------------------------- recursive.js:25:35
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
 instead. [literal-dictionary-key]
 
-   23| type SelfKeyedIntersection = {[k: keyof (SelfKeyedIntersection & SelfKeyedIntersection)]: number, a: 1};
+   25| type SelfKeyedIntersection = {[k: keyof (SelfKeyedIntersection & SelfKeyedIntersection)]: number, a: 1}; // ERROR
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 

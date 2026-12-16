@@ -416,3 +416,54 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
   type OkCollapsedBrand2 = {[key: 'a' & (number & string & {__brand: 1})]: number}; // ok (empty)
   type OkCollapsedBrand3 = {[key: 'a' & ('b' & 'c' & {__brand: 1})]: number}; // ok (empty)
 }
+
+// --- Keys known once resolved keep only their members that are not literal, as in TypeScript ---
+{
+  declare const fromAlias: FromAliasUnion;
+  fromAlias['a']; // error: prop-missing
+  fromAlias as {}; // ok: exact empty object
+  declare const fromKeyof: FromKeyof;
+  fromKeyof['a']; // error: prop-missing
+  declare const fromIndexed: FromIndexedAccess;
+  fromIndexed['x']; // error: prop-missing
+  declare const fromCond: FromCond;
+  fromCond['a']; // error: prop-missing
+
+  type AliasLitOrNum = 'a' | number;
+  type FromAliasLitOrNum = {[key: AliasLitOrNum]: string}; // error
+  declare const fromAliasLitOrNum: FromAliasLitOrNum;
+  fromAliasLitOrNum[1] as string; // ok: `[key: number]` is kept
+  fromAliasLitOrNum['a']; // error: prop-missing
+
+  type AliasMulti = {[key: AliasLit]: number, [key: string]: string}; // error on AliasLit
+  declare const aliasMulti: AliasMulti;
+  aliasMulti['a'] as string; // ok: [key: AliasLit] ignored, falls through to [key: string]
+  aliasMulti['a'] as number; // error: string ~> number
+
+  type AliasInexact = {[key: AliasLit]: number, ...}; // error
+  ({a: 1}) as AliasInexact; // ok: inexactness preserved
+
+  type AliasValueGeneric<V> = {[key: AliasLit]: V}; // error
+  declare const aliasValueGeneric: AliasValueGeneric<number>;
+  aliasValueGeneric['a']; // error: prop-missing
+
+  type StrAlias = string;
+  type OkStrAlias = {[key: StrAlias]: number}; // ok
+  declare const okStrAlias: OkStrAlias;
+  okStrAlias['a'] as number; // ok (indexer NOT dropped)
+
+  // As in TypeScript, a key that reads its own type reads it without the index signature. Once
+  // resolved, the keys of `SelfKeyed` include `string`, so the key is not reported.
+  type SelfKey = keyof SelfKeyed | 'lit' | number;
+  type SelfKeyed = {[key: SelfKey]: string, a: 1};
+  declare const selfKeyed: SelfKeyed;
+  selfKeyed[1] as string; // ok
+  selfKeyed.lit; // error: prop-missing
+
+  // A key that reads a value of its component is left to the forcing that waits for the
+  // component, so the index signature is kept
+  declare const valueKeyed: {[key: ValueKey]: number};
+  const valueKeyedCopy = {...valueKeyed};
+  type ValueKey = keyof typeof valueKeyedCopy;
+  valueKeyed.foo as number; // ok
+}

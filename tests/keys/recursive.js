@@ -20,6 +20,8 @@ Object.keys(o3) as Array<empty>; // OK
 declare const k3: keyof SelfKeyed;
 const {length} = k3; // OK
 
-type SelfKeyedIntersection = {[k: keyof (SelfKeyedIntersection & SelfKeyedIntersection)]: number, a: 1};
+// As in TypeScript, the key reads the type it keys through an intersection without its index
+// signature, so the key is `'a'`, and the index signature is dropped.
+type SelfKeyedIntersection = {[k: keyof (SelfKeyedIntersection & SelfKeyedIntersection)]: number, a: 1}; // ERROR
 declare const o4: SelfKeyedIntersection;
 Object.keys(o4) as Array<'a'>; // OK

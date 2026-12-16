@@ -11,6 +11,7 @@ use std::rc::Rc;
 use flow_typing_errors::error_message::EnumInvalidObjectUtilTypeData;
 use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::IncompatibleUpperData;
+use flow_typing_flow_common::dict_key;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::DestructorConditionalTypeData;
@@ -569,11 +570,19 @@ pub(super) fn mk_type_destructor<'cx>(
         let is_canon_eval = is_canon_cond || is_running_eval_type(t);
         // A reference to this evaluation while it runs reads `empty`, and its result once it is
         // done. Canonical stuck-conditional evaluations stay out of `cx.evaluated` until fully
-        // resolved with no errors or cutoffs.
+        // resolved with no errors or cutoffs. A type whose index signature keys are examined
+        // reads as the type without those index signatures, as TypeScript resolves the
+        // properties of a type before its index signatures.
         let result = flow_typing_tvar::mk_resolved(cx, reason.dupe(), empty_t::why(reason.dupe()));
         let error_version_before = if is_canon_eval { cx.error_version() } else { 0 };
         if !is_canon_eval {
-            cx.add_evaluated(id.dupe(), result.dupe());
+            let running = match d {
+                Destructor::IgnoreLiteralIndexerKeys(data) => {
+                    dict_key::without_undecided_indexers(reason, data, t)
+                }
+                _ => result.dupe(),
+            };
+            cx.add_evaluated(id.dupe(), running);
         }
         let eval_result = run_evaluation(cx, use_op.dupe(), reason, t, d, &id, |cx| {
             if matches!(
@@ -618,6 +627,9 @@ pub(super) fn mk_type_destructor<'cx>(
             }
         } else if is_self_running_eval_ref(cx, &result, &id) {
             cx.remove_evaluated(&id);
+        } else {
+            // What a reference read while the evaluation ran gives way to its result.
+            cx.add_evaluated(id, result.dupe());
         }
         Ok(result)
     }
@@ -1743,6 +1755,15 @@ fn eval_destructor_inner<'cx>(
                 // Already handled at the top of this function.
                 Destructor::NormalizeIntersection { .. } => {
                     rec_flow(cx, env, trace, (t, &tout_use()))
+                }
+                Destructor::IgnoreLiteralIndexerKeys(data) => {
+                    for t in
+                        possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)?
+                    {
+                        let t = crate::indexer_key_kit::eval(cx, reason, data, t)?;
+                        rec_flow(cx, env, trace, (&t, &tout_use()))?;
+                    }
+                    Ok(())
                 }
                 Destructor::NonMaybeType => filter_nullish(
                     cx,
