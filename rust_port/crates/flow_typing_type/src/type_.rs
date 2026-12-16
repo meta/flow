@@ -1940,6 +1940,36 @@ impl<L> Hash for ImplicitTypeParamLoc<L> {
     fn hash<H: Hasher>(&self, _state: &mut H) {}
 }
 
+/// Whether a `FunCompatibility` frame replaced a `$call` `PropertyCompatibility`.
+/// Excluded from equality/ordering/hashing so `dedupe_by_flip` matches
+/// `ObjT($call) ~> FunT` against `FunT ~> ObjT($call)`.
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+pub struct FromCallProp(pub bool);
+
+impl PartialEq for FromCallProp {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for FromCallProp {}
+
+impl PartialOrd for FromCallProp {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for FromCallProp {
+    fn cmp(&self, _other: &Self) -> Ordering {
+        Ordering::Equal
+    }
+}
+
+impl Hash for FromCallProp {
+    fn hash<H: Hasher>(&self, _state: &mut H) {}
+}
+
 #[derive(
     Debug,
     Clone,
@@ -2173,6 +2203,7 @@ pub enum VirtualFrameUseOp<L: Dupe + PartialEq + Eq + PartialOrd + Ord> {
     FunCompatibility {
         lower: VirtualReason<L>,
         upper: VirtualReason<L>,
+        from_call_prop: FromCallProp,
     },
     StandaloneCallThis(Box<StandaloneCallThisData<L>>),
     FunMissingArg(Box<FunMissingArgData<L>>),
@@ -11662,7 +11693,7 @@ fn failed_frame_key_of_use_op(mut use_op: &UseOp) -> FailedFrameSite {
                 ArrayElementCompatibility(d) => break idx(7, 0, &d.elem_loc, &d.lower, &d.upper),
                 FunReturn(d) => break idx(8, 0, &d.return_loc, &d.lower, &d.upper),
                 FunRestParam { lower, upper } => break pair(9, lower, upper),
-                FunCompatibility { lower, upper } => break pair(10, lower, upper),
+                FunCompatibility { lower, upper, .. } => break pair(10, lower, upper),
                 IndexerKeyCompatibility(d) => break pair(11, &d.lower, &d.upper),
                 MappedTypeKeyCompatibility(d) => {
                     break Locs(

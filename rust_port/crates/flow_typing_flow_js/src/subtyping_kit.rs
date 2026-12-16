@@ -81,6 +81,7 @@ use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::FieldData;
+use flow_typing_type::type_::FromCallProp;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::FunParamData;
 use flow_typing_type::type_::FunRestParam;
@@ -831,7 +832,7 @@ fn funt_to_funt_check<'cx>(
     check_this: &dyn Fn(&mut Context<'cx>, &UseOp) -> Result<(), FlowJsException>,
     check_params: &dyn Fn(&mut Context<'cx>, &UseOp) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
-    let inner_use_op = if let VirtualUseOpInner::Frame(
+    let (inner_use_op, from_call_prop) = if let VirtualUseOpInner::Frame(
         VirtualFrameUseOp::PropertyCompatibility(
             deref!(PropertyCompatibilityData {
                 prop: Some(name),
@@ -844,14 +845,15 @@ fn funt_to_funt_check<'cx>(
     {
         // The $call PropertyCompatibility is redundant when we have a
         // FunCompatibility use_op.
-        inner.dupe()
+        (inner.dupe(), true)
     } else {
-        use_op
+        (use_op, false)
     };
     let use_op = VirtualUseOp::frame(
         VirtualFrameUseOp::FunCompatibility {
             lower: lreason.dupe(),
             upper: ureason.dupe(),
+            from_call_prop: FromCallProp(from_call_prop),
         },
         inner_use_op,
     );

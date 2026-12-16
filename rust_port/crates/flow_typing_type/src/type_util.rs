@@ -1156,9 +1156,14 @@ where
                 upper_t,
                 elem_loc: elem_loc.map(f),
             })),
-            FunCompatibility { lower, upper } => FunCompatibility {
+            FunCompatibility {
+                lower,
+                upper,
+                from_call_prop,
+            } => FunCompatibility {
                 lower: mod_reason(lower),
                 upper: mod_reason(upper),
+                from_call_prop,
             },
             StandaloneCallThis(
                 deref!(StandaloneCallThisData {

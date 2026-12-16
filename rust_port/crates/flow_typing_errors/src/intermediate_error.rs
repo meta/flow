@@ -43,6 +43,7 @@ use flow_typing_type::type_::ConstrainedAssignmentData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DroType;
 use flow_typing_type::type_::EvalMappedTypeData;
+use flow_typing_type::type_::FromCallProp;
 use flow_typing_type::type_::FunCallData;
 use flow_typing_type::type_::FunCallMethodCallee;
 use flow_typing_type::type_::FunCallMethodData;
@@ -515,9 +516,14 @@ fn flip_frame<L: Dupe + PartialEq + Eq + PartialOrd + Ord>(
             upper_t: lower_t,
             elem_loc: None,
         })),
-        FunCompatibility { lower, upper } => FunCompatibility {
+        FunCompatibility {
+            lower,
+            upper,
+            from_call_prop: _,
+        } => FunCompatibility {
             lower: upper,
             upper: lower,
+            from_call_prop: FromCallProp(false),
         },
         FunParam(
             deref!(FunParamData {
@@ -1401,6 +1407,7 @@ where
     #[derive(Clone, Copy)]
     enum LowerPropLoc {
         Disallowed,
+        DisallowImmediateProp,
         Allowed { has_inner_frame: bool },
     }
 
@@ -1450,7 +1457,7 @@ where
         fn with_inner_frame(self) -> Self {
             match self {
                 Self::Disallowed => Self::Disallowed,
-                Self::Allowed { .. } => Self::Allowed {
+                Self::DisallowImmediateProp | Self::Allowed { .. } => Self::Allowed {
                     has_inner_frame: true,
                 },
             }
@@ -1471,13 +1478,22 @@ where
             self,
             inner: &VirtualUseOp<L>,
         ) -> Self {
-            let Self::Allowed { has_inner_frame } = self else {
-                return Self::Disallowed;
-            };
-            if unify_flip_allows_lower_prop_loc(inner, has_inner_frame) {
-                self
-            } else {
-                Self::Disallowed
+            match self {
+                Self::Disallowed => Self::Disallowed,
+                Self::DisallowImmediateProp => {
+                    if unify_flip_allows_lower_prop_loc(inner, true) {
+                        Self::DisallowImmediateProp
+                    } else {
+                        Self::Disallowed
+                    }
+                }
+                Self::Allowed { has_inner_frame } => {
+                    if unify_flip_allows_lower_prop_loc(inner, has_inner_frame) {
+                        self
+                    } else {
+                        Self::Disallowed
+                    }
+                }
             }
         }
     }
@@ -2958,7 +2974,7 @@ where
                             loop_to_form_access_chain,
                             opt_incompatibility_pair,
                             speculation,
-                            LowerPropLoc::Disallowed,
+                            allow_lower_prop_loc.with_inner_frame(),
                             None,
                         ),
 
@@ -3082,8 +3098,21 @@ where
                             }
                         }
 
-                        VirtualFrameUseOp::FunMissingArg(..)
-                        | VirtualFrameUseOp::ReactConfigCheck
+                        VirtualFrameUseOp::FunMissingArg(..) => loop_impl(
+                            loc,
+                            frames,
+                            inner.dupe(),
+                            custom_error_message,
+                            loc_of_aloc,
+                            loc_of_prop_compatibility_reason,
+                            loop_to_form_access_chain,
+                            opt_incompatibility_pair,
+                            speculation,
+                            allow_lower_prop_loc.with_inner_frame(),
+                            None,
+                        ),
+
+                        VirtualFrameUseOp::ReactConfigCheck
                         | VirtualFrameUseOp::ReactGetConfig { .. }
                         | VirtualFrameUseOp::RecordConstructor
                         | VirtualFrameUseOp::MappedTypeKeyCompatibility(..)
@@ -3192,7 +3221,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                LowerPropLoc::Disallowed,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3243,7 +3272,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                LowerPropLoc::Disallowed,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3381,12 +3410,29 @@ where
                             )
                         }
 
-                        VirtualFrameUseOp::FunCompatibility { lower, .. } => {
+                        VirtualFrameUseOp::FunCompatibility {
+                            lower,
+                            from_call_prop,
+                            ..
+                        } => {
                             let frame_loc = loc_of_aloc(&lower.loc);
                             let final_loc = if frame_loc.contains(&loc) {
                                 loc
                             } else {
                                 frame_loc
+                            };
+                            let next_allow = match allow_lower_prop_loc {
+                                LowerPropLoc::Disallowed => LowerPropLoc::Disallowed,
+                                LowerPropLoc::DisallowImmediateProp
+                                | LowerPropLoc::Allowed { .. } => {
+                                    if from_call_prop.0 {
+                                        LowerPropLoc::DisallowImmediateProp
+                                    } else {
+                                        LowerPropLoc::Allowed {
+                                            has_inner_frame: true,
+                                        }
+                                    }
+                                }
                             };
                             loop_impl(
                                 final_loc,
@@ -3398,7 +3444,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                LowerPropLoc::Disallowed,
+                                next_allow,
                                 None,
                             )
                         }
@@ -3652,7 +3698,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                LowerPropLoc::Disallowed,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -3707,7 +3753,7 @@ where
                                 loop_to_form_access_chain,
                                 opt_incompatibility_pair,
                                 speculation,
-                                LowerPropLoc::Disallowed,
+                                allow_lower_prop_loc.with_inner_frame(),
                                 None,
                             )
                         }
@@ -4299,7 +4345,16 @@ where
                     | VirtualFrameUseOp::TupleElementCompatibility(..)
                     | VirtualFrameUseOp::IndexerKeyCompatibility(..)
                     | VirtualFrameUseOp::TypeArgCompatibility(..)
-                    | VirtualFrameUseOp::UnionRepresentative(..) => {
+                    | VirtualFrameUseOp::UnionRepresentative(..)
+                    // Speculation errors anchor on the outer object/intersection reason
+                    // (which is repositioned even for callable objects), so `from_call_prop`
+                    // inside a branch does not restrict outer `lower_prop_loc`.
+                    | VirtualFrameUseOp::FunCompatibility { .. }
+                    | VirtualFrameUseOp::FunParam(..)
+                    | VirtualFrameUseOp::FunRestParam { .. }
+                    | VirtualFrameUseOp::FunReturn(..)
+                    | VirtualFrameUseOp::FunMissingArg(..)
+                    | VirtualFrameUseOp::TypeGuardCompatibility => {
                         use_op_allows_lower_prop_loc(inner, state.with_inner_frame(), stop_at)
                     }
                     VirtualFrameUseOp::PropertyCompatibility(
