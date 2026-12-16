@@ -106,6 +106,7 @@ use flow_typing_type::type_::InstanceTInner;
 use flow_typing_type::type_::LazyHintT;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::LookupAction;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupKind;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::MappedTypeHomomorphicFlag;
@@ -345,6 +346,31 @@ impl FlowJs {
         t: &Type,
     ) -> Result<(), FlowJsException> {
         helpers::flow_to_repositioned_upper(cx, env, trace, reason, use_desc, use_op, l, t)
+    }
+
+    /// Looks the property of the lookup `data` up in `obj` and the prototype chains it inherits
+    /// from (see `dispatch::lookup`).
+    pub(super) fn lookup_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        obj: &Type,
+        data: &LookupData,
+    ) -> Result<(), FlowJsException> {
+        dispatch::lookup(cx, env, trace, obj, data)
+    }
+
+    /// Repositions each possible type of `obj` to `reason` and looks the property of the lookup
+    /// `data` up in it (see `dispatch::lookup_repositioned`).
+    pub(super) fn lookup_repositioned_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        reason: &Reason,
+        obj: &Type,
+        data: &LookupData,
+    ) -> Result<(), FlowJsException> {
+        dispatch::lookup_repositioned(cx, env, trace, reason, obj, data)
     }
 
     pub(super) fn continue_with_env<'cx>(

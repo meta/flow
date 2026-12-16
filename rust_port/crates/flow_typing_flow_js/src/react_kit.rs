@@ -47,10 +47,10 @@ use flow_typing_type::type_::FunRestParam;
 use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::JSXCreateElementData;
 use flow_typing_type::type_::LookupAction;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupKind;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodCallType;
 use flow_typing_type::type_::MethodTData;
@@ -342,12 +342,12 @@ fn lookup_defaults<'cx>(
         tout: tout.dupe(),
     }));
     // Lookup the `defaultProps` property.
-    FlowJs::rec_flow_with_env(
+    FlowJs::lookup_with_env(
         cx,
         env,
         trace,
         component,
-        &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
+        &LookupData {
             reason: reason_op.dupe(),
             lookup_kind: Box::new(lookup_kind),
             indexer_fallback: None,
@@ -358,7 +358,7 @@ fn lookup_defaults<'cx>(
             ids: Some(properties::Set::new()),
             chain: Chain::new(),
             ignore_dicts: false,
-        }))),
+        },
     )?;
     Ok(())
 }
@@ -1083,12 +1083,12 @@ pub(super) fn run_with_env<'cx>(
                     lower: normalized_jsx_props.dupe(),
                     upper: type_util::slot_value_t(&key_t, true),
                 }));
-            FlowJs::rec_flow_with_env(
+            FlowJs::lookup_with_env(
                 cx,
                 env,
                 trace,
                 &normalized_jsx_props,
-                &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
+                &LookupData {
                     reason: reason_key,
                     lookup_kind: Box::new(lookup_kind),
                     indexer_fallback: None,
@@ -1099,7 +1099,7 @@ pub(super) fn run_with_env<'cx>(
                     ids: Some(properties::Set::new()),
                     chain: Chain::new(),
                     ignore_dicts: false,
-                }))),
+                },
             )?;
         }
 

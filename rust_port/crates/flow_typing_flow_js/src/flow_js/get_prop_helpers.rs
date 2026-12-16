@@ -15,7 +15,7 @@ use flow_typing_flow_js_env::Reached;
 use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::ChainLink;
 use flow_typing_type::type_::GenericTData;
-use flow_typing_type::type_::LookupTData;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::ReadElemData;
 use flow_typing_type::type_::SetPropData;
@@ -98,29 +98,27 @@ impl flow_js_utils::GetPropHelper for FlowJs {
             access_strictness_kind: _,
         } = args;
         Ok(Box::new(move |cx, tout| {
-            rec_flow(
+            dispatch::lookup(
                 cx,
                 &env,
                 trace,
-                (
-                    &super_t,
-                    &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
-                        reason: reason_op,
-                        lookup_kind: Box::new(lookup_kind),
-                        indexer_fallback,
-                        try_ts_on_failure: Rc::from([]),
-                        propref: Box::new(propref),
-                        lookup_action: Box::new(LookupAction::ReadProp(Box::new(ReadPropData {
-                            use_op,
-                            obj_t,
-                            tout,
-                        }))),
-                        method_accessible,
-                        ids: Some(ids),
-                        chain,
-                        ignore_dicts: false,
+                &super_t,
+                &LookupData {
+                    reason: reason_op,
+                    lookup_kind: Box::new(lookup_kind),
+                    indexer_fallback,
+                    try_ts_on_failure: Rc::from([]),
+                    propref: Box::new(propref),
+                    lookup_action: Box::new(LookupAction::ReadProp(Box::new(ReadPropData {
+                        use_op,
+                        obj_t,
+                        tout,
                     }))),
-                ),
+                    method_accessible,
+                    ids: Some(ids),
+                    chain,
+                    ignore_dicts: false,
+                },
             )
         }))
     }
@@ -1168,25 +1166,23 @@ pub(super) fn write_obj_prop<'cx>(
                         })),
                     )
                 } else {
-                    rec_flow(
+                    dispatch::lookup(
                         cx,
                         env,
                         trace,
-                        (
-                            &o.proto_t,
-                            &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
-                                reason: reason_op.dupe(),
-                                lookup_kind: Box::new(LookupKind::Strict(obj_t.dupe())),
-                                indexer_fallback: None,
-                                try_ts_on_failure: Rc::from([]),
-                                propref: Box::new(propref.clone()),
-                                lookup_action: Box::new(action),
-                                ids: Some([o.props_tmap.dupe()].into_iter().collect()),
-                                chain: [ChainLink::of_object(&o.props_tmap)].into_iter().collect(),
-                                method_accessible: true,
-                                ignore_dicts: false,
-                            }))),
-                        ),
+                        &o.proto_t,
+                        &LookupData {
+                            reason: reason_op.dupe(),
+                            lookup_kind: Box::new(LookupKind::Strict(obj_t.dupe())),
+                            indexer_fallback: None,
+                            try_ts_on_failure: Rc::from([]),
+                            propref: Box::new(propref.clone()),
+                            lookup_action: Box::new(action),
+                            ids: Some([o.props_tmap.dupe()].into_iter().collect()),
+                            chain: [ChainLink::of_object(&o.props_tmap)].into_iter().collect(),
+                            method_accessible: true,
+                            ignore_dicts: false,
+                        },
                     )
                 }
             }

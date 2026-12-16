@@ -2629,8 +2629,10 @@ pub struct Specialization {
     pub strictness_kind: TypeStrictnessKind,
 }
 
+/// A walk up the prototype chains of an object in search of the property `propref`, to do
+/// `lookup_action` with it; `lookup_kind` says what happens when it is not found.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct LookupTData {
+pub struct LookupData {
     pub reason: Reason,
     pub lookup_kind: Box<LookupKind>,
     /// An indexer property that already matched this access, held back until the
@@ -2648,7 +2650,7 @@ pub struct LookupTData {
     pub ignore_dicts: bool,
 }
 
-/// What a walk up a prototype chain ([LookupTData], `check_extends`) moves on to when the chain
+/// What a walk up a prototype chain ([LookupData], `check_extends`) moves on to when the chain
 /// it is on ends without an answer: another member of an intersection it passed, or an interface
 /// that a class it passed implements.
 ///
@@ -3054,9 +3056,6 @@ pub enum UseTInner<CX: ContextFamily = ()> {
     MethodT(Box<MethodTData<CX>>),
     GetPropT(Box<GetPropTData<CX>>),
 
-    // Operation on prototypes
-    LookupT(Box<LookupTData>),
-
     ObjKitT(
         UseOp,
         Reason,
@@ -3075,7 +3074,6 @@ impl<CX: ContextFamily> Clone for UseTInner<CX> {
             UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
             UseTInner::MethodT(a) => UseTInner::MethodT(a.clone()),
             UseTInner::GetPropT(a) => UseTInner::GetPropT(a.clone()),
-            UseTInner::LookupT(a) => UseTInner::LookupT(a.clone()),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 UseTInner::ObjKitT(a.clone(), b.clone(), c.clone(), d.clone(), e.clone())
             }
@@ -3090,7 +3088,6 @@ impl<CX: ContextFamily> PartialEq for UseTInner<CX> {
             (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1 == a2,
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1 == a2,
-            (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1 == a2,
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => {
                 a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && e1 == e2
             }
@@ -3112,7 +3109,6 @@ impl<CX: ContextFamily> std::hash::Hash for UseTInner<CX> {
             }
             UseTInner::MethodT(a) => a.hash(state),
             UseTInner::GetPropT(a) => a.hash(state),
-            UseTInner::LookupT(a) => a.hash(state),
             UseTInner::ObjKitT(a, b, c, d, e) => {
                 a.hash(state);
                 b.hash(state);
@@ -3138,7 +3134,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
                 UseTInner::UseT(..) => 0,
                 UseTInner::MethodT(..) => 4,
                 UseTInner::GetPropT(..) => 9,
-                UseTInner::LookupT(..) => 29,
                 UseTInner::ObjKitT(..) => 40,
                 UseTInner::ConcretizeT(..) => 42,
             }
@@ -3153,7 +3148,6 @@ impl<CX: ContextFamily> Ord for UseTInner<CX> {
             }
             (UseTInner::MethodT(a1), UseTInner::MethodT(a2)) => a1.cmp(a2),
             (UseTInner::GetPropT(a1), UseTInner::GetPropT(a2)) => a1.cmp(a2),
-            (UseTInner::LookupT(a1), UseTInner::LookupT(a2)) => a1.cmp(a2),
             (UseTInner::ObjKitT(a1, b1, c1, d1, e1), UseTInner::ObjKitT(a2, b2, c2, d2, e2)) => a1
                 .cmp(a2)
                 .then_with(|| b1.cmp(b2))
@@ -3172,7 +3166,6 @@ impl<CX: ContextFamily> std::fmt::Debug for UseTInner<CX> {
             UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
             UseTInner::MethodT(a) => f.debug_tuple("MethodT").field(a).finish(),
             UseTInner::GetPropT(a) => f.debug_tuple("GetPropT").field(a).finish(),
-            UseTInner::LookupT(a) => f.debug_tuple("LookupT").field(a).finish(),
             UseTInner::ObjKitT(a, b, c, d, e) => f
                 .debug_tuple("ObjKitT")
                 .field(a)
@@ -5220,7 +5213,7 @@ pub enum DerivedReference {
     Unnamed(Type),
 }
 
-/// LookupT is a general-purpose tool for traversing prototype chains in search
+/// A lookup ([LookupData]) is a general-purpose tool for traversing prototype chains in search
 /// of properties. In all cases, if the property is found somewhere along the
 /// prototype chain, the property type will unify with the output tvar. Lookup
 /// kinds control what happens when a property is not found.
@@ -5246,7 +5239,7 @@ pub struct NonstrictReturningData(
 pub enum LookupDefaultResult {
     Unify(Type),
     Collect(type_collector::TypeCollector),
-    Lookup(Box<LookupTData>),
+    Lookup(Box<LookupData>),
 }
 
 /// Controls how a property lookup terminates after traversing the prototype chain.
@@ -5260,7 +5253,7 @@ pub enum LookupKind {
 }
 
 /// An indexer property that matched a named access, deferred until the lookup reaches
-/// the end of the prototype chain. See [`LookupTData::indexer_fallback`].
+/// the end of the prototype chain. See [`LookupData::indexer_fallback`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IndexerFallbackData {
     pub property: Property,
@@ -6461,6 +6454,10 @@ pub enum ConcretizationKind {
     /// whole, for the write to go through its members, and so are unions of literals of one kind.
     /// The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForSetProp(UseOp),
+    /// For the object of a lookup ([LookupData]): keeps an intersection whole, for the lookup to
+    /// go through its members in turn, and so are unions of literals of one kind. The types are
+    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForLookup,
     ConcretizeForSentinelPropTest,
     ConcretizeForMatchArg {
         /// Unions encountered during concretization, recorded before flattening their members in
@@ -11104,7 +11101,7 @@ pub mod aconstraint {
         pub use_op: UseOp,
         pub prop_ref: PropRef,
         pub type_: Type,
-        /// See [`super::LookupTData::indexer_fallback`]. Annotation inference walks the
+        /// See [`super::LookupData::indexer_fallback`]. Annotation inference walks the
         /// prototype chain by recursion rather than through the constraint graph, but the
         /// candidate still has to reach the end of the chain, so it rides along here too.
         pub indexer_fallback: Option<Box<super::IndexerFallbackData>>,
@@ -12735,10 +12732,14 @@ pub fn primitive_promoting_use_t<CX: ContextFamily>(use_t: &UseT<CX>) -> bool {
             }),
         )
         | UseTInner::MethodT(..) => true,
-        // "internal" use types, which should not be called directly on primitives,
-        // but it's OK if they are in practice. TODO: consider making this an internal
-        // error
-        UseTInner::LookupT(..) => true,
+        // A lookup, which should not be made directly on a primitive, but it's OK if it is in
+        // practice. TODO: consider making this an internal error
+        UseTInner::ConcretizeT(
+            deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForLookup,
+                ..
+            }),
+        ) => true,
         // TODO: enumerate all use types
         _ => false,
     }
@@ -13228,6 +13229,9 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
             ConcretizationKind::ConcretizeForSetProp(_) => {
                 "ConcretizeT ConcretizeForSetProp".to_string()
             }
+            ConcretizationKind::ConcretizeForLookup => {
+                "ConcretizeT ConcretizeForLookup".to_string()
+            }
             ConcretizationKind::ConcretizeForMatchArg {
                 unions,
                 keep_bounded,
@@ -13246,7 +13250,6 @@ pub fn string_of_use_ctor<CX: ContextFamily>(use_t: &UseT<CX>) -> String {
                 )
             }
         },
-        UseTInner::LookupT(..) => "LookupT".to_string(),
         UseTInner::MethodT(..) => "MethodT".to_string(),
         UseTInner::ObjKitT(..) => "ObjKitT".to_string(),
     }

@@ -57,9 +57,9 @@ use flow_typing_type::type_::IndexedTypeAccessData;
 use flow_typing_type::type_::InitFieldData;
 use flow_typing_type::type_::JSXCreateElementData;
 use flow_typing_type::type_::LookupActionMatchPropData;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
@@ -1639,7 +1639,6 @@ pub(super) fn handle_placeholder<'cx>(
         // A restrictive check sees a placeholder as `mixed`. These uses would otherwise be
         // caught by the cases for `any` in __flow.
         UseTInner::MethodT(..)
-            | UseTInner::LookupT(..)
             | UseTInner::GetPropT(..)
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
@@ -1671,7 +1670,8 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForObjRest(_)
                     | ConcretizationKind::ConcretizeForTestProp(_)
                     | ConcretizationKind::ConcretizeForSetProp(_)
-                    | ConcretizationKind::ConcretizeForCall(_),
+                    | ConcretizationKind::ConcretizeForCall(_)
+                    | ConcretizationKind::ConcretizeForLookup,
                 ..
             })) => {
             let bound = env.placeholder_bound(tvar);
@@ -2850,7 +2850,7 @@ pub(super) fn instance_lookup_kind<'cx>(
         _ => {
             let propref = propref.clone();
             let reason_op = reason_op.dupe();
-            let lookup_default_second = LookupDefaultResult::Lookup(Box::new(LookupTData {
+            let lookup_default_second = LookupDefaultResult::Lookup(Box::new(LookupData {
                 reason: reason_op.dupe(),
                 lookup_kind: Box::new(LookupKind::Strict(instance_t.dupe())),
                 indexer_fallback: None,
@@ -3838,17 +3838,6 @@ pub(super) fn add_recursion_limit_error<'cx>(
     flow_js_utils::add_output_with_env(cx, env, msg)
 }
 
-pub(super) fn use_op_of_use_t_for_recursion_limit<CX: ContextFamily>(
-    u: &UseT<CX>,
-) -> Option<UseOp> {
-    match u.deref() {
-        UseTInner::LookupT(data) => {
-            Some(flow_js_utils::use_op_of_lookup_action(&data.lookup_action))
-        }
-        _ => type_util::use_op_of_use_t(u),
-    }
-}
-
 /// Externally visible function for subtyping.
 /// Calls internal entry point and traps runaway recursion.
 pub(super) fn flow<'cx>(
@@ -3860,7 +3849,7 @@ pub(super) fn flow<'cx>(
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
             let rl = reason_of_t(lower).dupe();
-            let use_op = use_op_of_use_t_for_recursion_limit(upper);
+            let use_op = type_util::use_op_of_use_t(upper);
             let ru = match use_op
                 .as_ref()
                 .and_then(flow_js_utils::primary_reason_of_use_op)

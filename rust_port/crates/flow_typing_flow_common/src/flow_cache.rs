@@ -93,13 +93,9 @@ pub mod flow_constraint {
             // Don't cache concretization constraints, since the concretization operation should already
             // have defense against bad cyclic types.
             (_, UseTInner::ConcretizeT(..)) => CacheLookup::Uncached,
-            (
-                _,
-                UseTInner::MethodT(..)
-                | UseTInner::LookupT(..)
-                | UseTInner::GetPropT(..)
-                | UseTInner::ObjKitT { .. },
-            ) => CacheLookup::Uncached,
+            (_, UseTInner::MethodT(..) | UseTInner::GetPropT(..) | UseTInner::ObjKitT { .. }) => {
+                CacheLookup::Uncached
+            }
             _ => {
                 // Use ops are purely for better error messages: they should have no
                 // effect on type checking. However, recursively nested use ops can pose

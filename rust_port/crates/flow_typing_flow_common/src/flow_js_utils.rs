@@ -1758,7 +1758,6 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
     match u.deref() {
         UseTInner::GetPropT(..)
         | UseTInner::MethodT(..)
-        | UseTInner::LookupT(..)
         | UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProto,
@@ -1794,7 +1793,8 @@ pub fn object_like_op<CX: ContextFamily>(u: &UseT<CX>) -> bool {
                 kind: ConcretizationKind::ConcretizeForSetElem(_)
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_),
+                    | ConcretizationKind::ConcretizeForSetProp(_)
+                    | ConcretizationKind::ConcretizeForLookup,
                 ..
             }),
         )
@@ -2193,7 +2193,6 @@ pub fn error_message_loc_of_upper<CX: ContextFamily>(u: &UseT<CX>) -> ALoc {
         UseTInner::UseT(_, t) => loc_of_t(t).dupe(),
         UseTInner::MethodT(data) => data.reason.loc().dupe(),
         UseTInner::GetPropT(data) => data.reason.loc().dupe(),
-        UseTInner::LookupT(data) => data.reason.loc().dupe(),
         UseTInner::ObjKitT(_, reason, _, _, _) => reason.loc().dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
     }

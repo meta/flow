@@ -43,9 +43,6 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::FuncallType;
 use flow_typing_type::type_::HintEvalResult;
 use flow_typing_type::type_::LazyHintT;
-use flow_typing_type::type_::LookupAction;
-use flow_typing_type::type_::LookupActionMatchPropData;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::SpecState;
@@ -721,21 +718,6 @@ where
                             msgs,
                         )
                     }
-                    UseTInner::LookupT(
-                        deref!(LookupTData {
-                            reason,
-                            lookup_action: deref!(LookupAction::MatchProp(deref!(
-                                LookupActionMatchPropData { use_op, .. }
-                            ))),
-                            ..
-                        }),
-                    ) => ErrorMessage::EUnionSpeculationFailed(Box::new(
-                        EUnionSpeculationFailedData {
-                            use_op: use_op.dupe(),
-                            loc: reason.loc().dupe(),
-                            branches: msgs,
-                        },
-                    )),
                     _ => {
                         let use_op = type_util::use_op_of_use_t(upper);
                         let loc = flow_js_utils::error_message_loc_of_upper(upper);

@@ -206,7 +206,6 @@ use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::Literal;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::ObjKind;
@@ -967,10 +966,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
     let kid =
         move |tvars: &mut BTreeSet<i32>, t: &Type| -> String { dump_t_(depth - 1, tvars, cx, t) };
 
-    let normalized_prop = move |tvars: &mut BTreeSet<i32>, p: &PropertyType| -> String {
-        dump_normalized_prop_(depth - 1, tvars, cx, p)
-    };
-
     let call_arg_kid = |tvars: &mut BTreeSet<i32>, arg: &type_::CallArg| -> String {
         match arg.deref() {
             CallArgInner::Arg(t) => kid(tvars, t),
@@ -986,58 +981,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             type_::PropRef::Computed { type_: t, .. } => kid(tvars, t),
             type_::PropRef::Constructor(reason) => {
                 format!("{:?} (constructor)", dump_reason(cx, reason))
-            }
-        }
-    };
-
-    let lookup_kind = |tvars: &mut BTreeSet<i32>, kind: &type_::LookupKind| -> String {
-        match kind {
-            type_::LookupKind::NonstrictReturning(
-                deref!(type_::NonstrictReturningData(default_opt, testid_opt,)),
-            ) => {
-                let default_str = match default_opt {
-                    Some((t, _)) => format!(" returning {}", kid(tvars, t)),
-                    None => String::new(),
-                };
-                let testid_str = match testid_opt {
-                    Some((id, _)) => format!(" for test id {}", id),
-                    None => String::new(),
-                };
-                format!("Nonstrict{}{}", default_str, testid_str)
-            }
-            type_::LookupKind::Strict(t) => {
-                format!("Strict {:?}", dump_reason(cx, reason_of_t(t)))
-            }
-        }
-    };
-
-    let lookup_action = |tvars: &mut BTreeSet<i32>, action: &type_::LookupAction| -> String {
-        match action {
-            type_::LookupAction::ReadProp(_) => "Read".to_string(),
-            type_::LookupAction::WriteProp(deref!(type_::WritePropData { tin, .. })) => {
-                format!("Write {}", kid(tvars, tin))
-            }
-            type_::LookupAction::LookupPropsForSubtyping(
-                deref!(type_::LookupPropsForSubtypingData { use_op, props, .. }),
-            ) => {
-                let props = props
-                    .iter()
-                    .map(|(_, prop)| normalized_prop(tvars, &type_::property::property_type(prop)))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                format!(
-                    "LookupPropsForSubtyping ({}, [{}])",
-                    string_of_use_op(use_op),
-                    props
-                )
-            }
-            type_::LookupAction::SuperProp(deref!((_, p, _, _))) => {
-                format!("Super {}", dump_prop_(depth - 1, tvars, cx, p))
-            }
-            type_::LookupAction::MatchProp(
-                deref!(type_::LookupActionMatchPropData { prop_t, .. }),
-            ) => {
-                format!("Match {}", kid(tvars, prop_t))
             }
         }
     };
@@ -1310,28 +1253,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
             p(cx, use_t, true, &extra)
         }
         UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
-        UseTInner::LookupT(
-            deref!(LookupTData {
-                propref: prop,
-                lookup_kind: kind,
-                lookup_action: action,
-                ids,
-                ..
-            }),
-        ) => {
-            let ids_str = match ids {
-                None => "None".to_string(),
-                Some(_ids) => "Some [...]".to_string(),
-            };
-            let extra = format!(
-                "{:?}, {}, {}, [{}]",
-                propref(tvars, prop),
-                lookup_kind(tvars, kind),
-                lookup_action(tvars, action),
-                ids_str
-            );
-            p(cx, use_t, true, &extra)
-        }
         UseTInner::MethodT(
             deref!(MethodTData {
                 propref: prop,

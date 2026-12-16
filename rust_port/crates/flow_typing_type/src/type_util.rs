@@ -695,7 +695,7 @@ pub fn util_use_op_of_use_t<T, CX: ContextFamily>(
                 })))
             })
         }
-        UseTInner::LookupT(..) | UseTInner::ConcretizeT(..) => nope(u),
+        UseTInner::ConcretizeT(..) => nope(u),
     }
 }
 

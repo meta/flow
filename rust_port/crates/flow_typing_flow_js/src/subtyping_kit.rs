@@ -94,9 +94,9 @@ use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::InstanceTInner;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::LookupAction;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupKind;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
@@ -3245,12 +3245,12 @@ fn flow_obj_to_obj<'cx>(
                                 && obj_type::is_exact(&lflags.obj_kind) =>
                         {
                             let propref = mk_propref();
-                            FlowJs::rec_flow_with_env(
+                            FlowJs::lookup_with_env(
                                 cx,
                                 env,
                                 trace,
                                 lproto,
-                                &UseT::new(LookupT(Box::new(LookupTData {
+                                &LookupData {
                                     reason: ureason.dupe(),
                                     lookup_kind: Box::new(LookupKind::NonstrictReturning(
                                         Box::new(NonstrictReturningData(None, None)),
@@ -3271,7 +3271,7 @@ fn flow_obj_to_obj<'cx>(
                                     ids: None,
                                     chain: [ChainLink::of_object(lflds)].into_iter().collect(),
                                     ignore_dicts: false,
-                                }))),
+                                },
                             )?;
                         }
                         _ => match ldicts.is_empty() {
@@ -3287,12 +3287,12 @@ fn flow_obj_to_obj<'cx>(
                                     ))
                                 };
                                 let propref = mk_propref();
-                                FlowJs::rec_flow_with_env(
+                                FlowJs::lookup_with_env(
                                     cx,
                                     env,
                                     trace,
                                     lproto,
-                                    &UseT::new(LookupT(Box::new(LookupTData {
+                                    &LookupData {
                                         reason: ureason.dupe(),
                                         lookup_kind: Box::new(lookup_kind),
                                         indexer_fallback: None,
@@ -3313,7 +3313,7 @@ fn flow_obj_to_obj<'cx>(
                                         ids: None,
                                         chain: [ChainLink::of_object(lflds)].into_iter().collect(),
                                         ignore_dicts: false,
-                                    }))),
+                                    },
                                 )?;
                             }
                         },
@@ -6716,7 +6716,7 @@ pub fn rec_sub_t<'cx>(
         // This trap is skipped for exact objects, since intersections of inexact objects
         // can never satisfy exact objects, but it might cause spurious errors.
         //
-        // Note: should be able to do this with LookupT rather than
+        // Note: should be able to do this with a lookup rather than
         // slices, but that approach behaves in nonobvious ways. TODO why?
         (IntersectionT(_, _), DefT(r, deref!(ObjT(obj))))
             if cx.find_props(obj.props_tmap.dupe()).len() > 1
@@ -7765,12 +7765,12 @@ pub fn rec_sub_t<'cx>(
                             } else {
                                 LookupKind::Strict(l.dupe())
                             };
-                            FlowJs::flow_repositioned_lower_with_env(
+                            FlowJs::lookup_repositioned_with_env(
                                 cx, env,
                                 trace,
                                 lreason,
                                 super_,
-                                &UseT::new(LookupT(Box::new(LookupTData {
+                                &LookupData {
                                     reason: ureason.dupe(),
                                     lookup_kind: Box::new(lookup_kind),
                                     indexer_fallback: None,
@@ -7791,7 +7791,7 @@ pub fn rec_sub_t<'cx>(
                                     ids: Some([lown.dupe(), lproto.dupe()].into_iter().collect()),
                                     chain: [ChainLink::of_instance(inst)].into_iter().collect(),
                                     ignore_dicts: false,
-                                }))),
+                                },
                             )?;
                         }
                     }
@@ -7800,12 +7800,12 @@ pub fn rec_sub_t<'cx>(
             };
             if let Some((first_propref, _)) = missing_props.first() {
                 let propref = first_propref.clone();
-                FlowJs::flow_repositioned_lower_with_env(
+                FlowJs::lookup_repositioned_with_env(
                     cx, env,
                     trace,
                     lreason,
                     super_,
-                    &UseT::new(LookupT(Box::new(LookupTData {
+                    &LookupData {
                         reason: ureason.dupe(),
                         lookup_kind: Box::new(LookupKind::Strict(l.dupe())),
                         indexer_fallback: None,
@@ -7824,7 +7824,7 @@ pub fn rec_sub_t<'cx>(
                         ids: Some([lown.dupe(), lproto.dupe()].into_iter().collect()),
                         chain: [ChainLink::of_instance(inst)].into_iter().collect(),
                         ignore_dicts: false,
-                    }))),
+                    },
                 )?;
             }
             add_output_prop_polarity_mismatch(

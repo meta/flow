@@ -26,7 +26,6 @@ use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::ElemAction;
 use flow_typing_type::type_::LookupAction;
 use flow_typing_type::type_::LookupActionMatchPropData;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::PrivateMemberAction;
@@ -42,7 +41,6 @@ use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::react;
-use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
 
 /// Records `resolve_callee`, or `any`, as the callee of a call whose outputs are resolved to `any`.
@@ -218,24 +216,6 @@ pub fn default_resolve_touts(
     u: &UseT<Cx>,
 ) -> Result<(), FlowJsException> {
     let any = any_t::at(AnySource::AnyError(None), loc.dupe());
-    let map_opt = |tout: &Option<TypeCollector>| -> Result<(), FlowJsException> {
-        if let Some(tout) = tout {
-            tout.add(any.dupe());
-        }
-        Ok(())
-    };
-    let resolve_lookup_action = |action: &LookupAction| -> Result<(), FlowJsException> {
-        match action {
-            LookupAction::ReadProp(deref!(ReadPropData { tout, .. })) => {
-                tout.add(any.dupe());
-                Ok(())
-            }
-            LookupAction::WriteProp(deref!(WritePropData { prop_tout, .. })) => map_opt(prop_tout),
-            LookupAction::LookupPropsForSubtyping(..)
-            | LookupAction::SuperProp(..)
-            | LookupAction::MatchProp(deref!(LookupActionMatchPropData { .. })) => Ok(()),
-        }
-    };
     match u.deref() {
         UseTInner::UseT(..) => Ok(()),
         UseTInner::MethodT(
@@ -251,14 +231,28 @@ pub fn default_resolve_touts(
             data.tout.add(any.dupe());
             Ok(())
         }
-        UseTInner::LookupT(deref!(LookupTData { lookup_action, .. })) => {
-            resolve_lookup_action(lookup_action)
-        }
         UseTInner::ObjKitT(_, _, _, _, tout) => {
             tout.add(any.dupe());
             Ok(())
         }
         UseTInner::ConcretizeT(..) => Ok(()),
+    }
+}
+
+/// Resolves the outputs of the lookup action `action` to `any`, as `default_resolve_touts` does
+/// for a use.
+pub fn default_resolve_lookup_action(loc: ALoc, action: &LookupAction) {
+    let any = any_t::at(AnySource::AnyError(None), loc);
+    match action {
+        LookupAction::ReadProp(deref!(ReadPropData { tout, .. })) => tout.add(any),
+        LookupAction::WriteProp(deref!(WritePropData { prop_tout, .. })) => {
+            if let Some(prop_tout) = prop_tout {
+                prop_tout.add(any);
+            }
+        }
+        LookupAction::LookupPropsForSubtyping(..)
+        | LookupAction::SuperProp(..)
+        | LookupAction::MatchProp(deref!(LookupActionMatchPropData { .. })) => {}
     }
 }
 

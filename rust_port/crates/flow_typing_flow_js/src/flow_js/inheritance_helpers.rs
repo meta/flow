@@ -25,8 +25,8 @@ use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::DerivedReference;
 use flow_typing_type::type_::DestructorSpreadTypeData;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupDefaultResult;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::PropertyCompatibilityData;
@@ -544,76 +544,72 @@ pub(super) fn inst_structural_subtype<'cx>(
                         }
                     }
                 };
-                rec_flow(
+                dispatch::lookup(
                     cx,
                     env,
                     trace,
-                    (
-                        lower,
-                        &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
-                            reason: reason_struct.dupe(),
-                            lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
-                                NonstrictReturningData(nonstrict_returning, None),
-                            ))),
-                            indexer_fallback: None,
-                            try_ts_on_failure: vec![].into(),
-                            propref: Box::new(propref.clone()),
-                            lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(
-                                Box::new(LookupPropsForSubtypingData {
-                                    use_op: use_op.dupe(),
-                                    props: Rc::from([(
-                                        propref,
-                                        Property::new(PropertyInner::Field(FieldData {
-                                            extra_locs: fd.extra_locs.dupe(),
-                                            key_loc: fd.key_loc.dupe(),
-                                            type_: fd.type_.dupe(),
-                                            polarity,
-                                            optional: true,
-                                        })),
-                                    )]),
-                                    strictness_kind,
-                                    lower: lower.dupe(),
-                                    upper: upper.dupe(),
-                                }),
-                            )),
-                            method_accessible: true,
-                            ids: Some(properties::Set::new()),
-                            chain: Chain::new(),
-                            ignore_dicts: false,
-                        }))),
-                    ),
+                    lower,
+                    &LookupData {
+                        reason: reason_struct.dupe(),
+                        lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
+                            NonstrictReturningData(nonstrict_returning, None),
+                        ))),
+                        indexer_fallback: None,
+                        try_ts_on_failure: vec![].into(),
+                        propref: Box::new(propref.clone()),
+                        lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
+                            LookupPropsForSubtypingData {
+                                use_op: use_op.dupe(),
+                                props: Rc::from([(
+                                    propref,
+                                    Property::new(PropertyInner::Field(FieldData {
+                                        extra_locs: fd.extra_locs.dupe(),
+                                        key_loc: fd.key_loc.dupe(),
+                                        type_: fd.type_.dupe(),
+                                        polarity,
+                                        optional: true,
+                                    })),
+                                )]),
+                                strictness_kind,
+                                lower: lower.dupe(),
+                                upper: upper.dupe(),
+                            },
+                        ))),
+                        method_accessible: true,
+                        ids: Some(properties::Set::new()),
+                        chain: Chain::new(),
+                        ignore_dicts: false,
+                    },
                 )?;
             }
             _ => {
                 let reason = reason_struct.dupe().replace_desc(None);
                 let propref = mk_named_prop(reason.dupe(), false, name.dupe());
-                rec_flow(
+                dispatch::lookup(
                     cx,
                     env,
                     trace,
-                    (
-                        lower,
-                        &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
-                            reason: reason_struct.dupe(),
-                            lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
-                            indexer_fallback: None,
-                            try_ts_on_failure: vec![].into(),
-                            propref: Box::new(propref.clone()),
-                            lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(
-                                Box::new(LookupPropsForSubtypingData {
-                                    use_op: use_op.dupe(),
-                                    props: Rc::from([(propref, read_only_if_lit(p))]),
-                                    strictness_kind,
-                                    lower: lower.dupe(),
-                                    upper: upper.dupe(),
-                                }),
-                            )),
-                            method_accessible: true,
-                            ids: Some(properties::Set::new()),
-                            chain: Chain::new(),
-                            ignore_dicts: false,
-                        }))),
-                    ),
+                    lower,
+                    &LookupData {
+                        reason: reason_struct.dupe(),
+                        lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
+                        indexer_fallback: None,
+                        try_ts_on_failure: vec![].into(),
+                        propref: Box::new(propref.clone()),
+                        lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
+                            LookupPropsForSubtypingData {
+                                use_op: use_op.dupe(),
+                                props: Rc::from([(propref, read_only_if_lit(p))]),
+                                strictness_kind,
+                                lower: lower.dupe(),
+                                upper: upper.dupe(),
+                            },
+                        ))),
+                        method_accessible: true,
+                        ids: Some(properties::Set::new()),
+                        chain: Chain::new(),
+                        ignore_dicts: false,
+                    },
                 )?;
             }
         }
@@ -621,33 +617,31 @@ pub(super) fn inst_structural_subtype<'cx>(
     for (name, p) in proto_props.iter() {
         let reason = reason_struct.dupe().replace_desc(None);
         let propref = mk_named_prop(reason.dupe(), false, name.dupe());
-        rec_flow(
+        dispatch::lookup(
             cx,
             env,
             trace,
-            (
-                lower,
-                &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
-                    reason: reason_struct.dupe(),
-                    lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
-                    indexer_fallback: None,
-                    try_ts_on_failure: vec![].into(),
-                    propref: Box::new(propref.clone()),
-                    lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
-                        LookupPropsForSubtypingData {
-                            use_op: use_op.dupe(),
-                            props: Rc::from([(propref, read_only_if_lit(p))]),
-                            strictness_kind,
-                            lower: lower.dupe(),
-                            upper: upper.dupe(),
-                        },
-                    ))),
-                    method_accessible: true,
-                    ids: Some(properties::Set::new()),
-                    chain: Chain::new(),
-                    ignore_dicts: false,
-                }))),
-            ),
+            lower,
+            &LookupData {
+                reason: reason_struct.dupe(),
+                lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
+                indexer_fallback: None,
+                try_ts_on_failure: vec![].into(),
+                propref: Box::new(propref.clone()),
+                lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
+                    LookupPropsForSubtypingData {
+                        use_op: use_op.dupe(),
+                        props: Rc::from([(propref, read_only_if_lit(p))]),
+                        strictness_kind,
+                        lower: lower.dupe(),
+                        upper: upper.dupe(),
+                    },
+                ))),
+                method_accessible: true,
+                ids: Some(properties::Set::new()),
+                chain: Chain::new(),
+                ignore_dicts: false,
+            },
         )?;
     }
     if let Some(ut) = call_t {
@@ -2006,26 +2000,24 @@ fn check_super<'cx>(
     };
     // Only an inherited indexer whose key overlaps the derived indexer is compared with it.
     let ignore_dicts = matches!(propref, PropRef::Computed { .. });
-    rec_flow(
+    dispatch::lookup(
         cx,
         env,
         trace,
-        (
-            &t,
-            &UseT::new(UseTInner::LookupT(Box::new(LookupTData {
-                reason: lreason.dupe(),
-                lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
-                    NonstrictReturningData(None, None),
-                ))),
-                indexer_fallback: None,
-                try_ts_on_failure: vec![].into(),
-                propref: Box::new(propref),
-                lookup_action: Box::new(action),
-                ids: Some(properties::Set::new()),
-                chain: Chain::new(),
-                method_accessible: true,
-                ignore_dicts,
-            }))),
-        ),
+        &t,
+        &LookupData {
+            reason: lreason.dupe(),
+            lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
+                NonstrictReturningData(None, None),
+            ))),
+            indexer_fallback: None,
+            try_ts_on_failure: vec![].into(),
+            propref: Box::new(propref),
+            lookup_action: Box::new(action),
+            ids: Some(properties::Set::new()),
+            chain: Chain::new(),
+            method_accessible: true,
+            ignore_dicts,
+        },
     )
 }

@@ -2297,7 +2297,7 @@ impl SliceIntersection for ObjectKitIntersection<'_> {
 /// A class or interface merged with its super, like an intersection, except that
 /// an indexer does not type the props declared on the other side: a property
 /// lookup finds a member declared anywhere on the chain before it falls back to
-/// an indexer (see `LookupTData::indexer_fallback`).
+/// an indexer (see `LookupData::indexer_fallback`).
 struct ObjectKitInheritance<'a>(ObjectKitIntersection<'a>);
 
 impl SliceIntersection for ObjectKitInheritance<'_> {

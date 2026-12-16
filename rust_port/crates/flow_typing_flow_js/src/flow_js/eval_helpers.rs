@@ -18,8 +18,8 @@ use flow_typing_type::type_::DestructorMappedTypeData;
 use flow_typing_type::type_::DestructorSpreadTupleTypeData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::GenericTData;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupDefaultResult;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::ReadElemData;
@@ -59,7 +59,7 @@ pub(super) fn eval_selector<'cx>(
     let use_t = match selector {
         Selector::Prop(name_str, has_default) => {
             let name = Name::new(name_str.dupe());
-            let lookup_ub = || -> UseT<Cx> {
+            let lookup = |cx: &mut Context<'cx>| -> Result<(), FlowJsException> {
                 let use_op = unknown_use();
                 let action = LookupAction::ReadProp(Box::new(ReadPropData {
                     use_op: use_op.dupe(),
@@ -75,7 +75,7 @@ pub(super) fn eval_selector<'cx>(
                     )),
                     None,
                 )));
-                UseT::new(UseTInner::LookupT(Box::new(LookupTData {
+                let data = LookupData {
                     reason: reason.dupe(),
                     lookup_kind: Box::new(lookup_kind),
                     indexer_fallback: None,
@@ -86,7 +86,24 @@ pub(super) fn eval_selector<'cx>(
                     ids: Some(FlowOrdSet::new()),
                     chain: Chain::new(),
                     ignore_dicts: false,
-                })))
+                };
+                match trace {
+                    Some(trace) => dispatch::lookup(cx, env, trace, curr_t, &data),
+                    // A lookup of its own reports reaching the recursion limit as a flow of its
+                    // own does.
+                    None => {
+                        match dispatch::lookup(cx, env, DepthTrace::dummy_trace(), curr_t, &data) {
+                            Err(FlowJsException::LimitExceeded) => {
+                                let rl = reason_of_t(curr_t).dupe();
+                                let ru = flow_js_utils::primary_reason_of_use_op(&use_op)
+                                    .unwrap_or_else(|| rl.dupe());
+                                let loc = pick_recursion_limit_loc(cx, &rl, &ru);
+                                add_recursion_limit_error(cx, env, loc, Some(use_op))
+                            }
+                            result => result,
+                        }
+                    }
+                }
             };
             let getprop_ub = || -> UseT<Cx> {
                 UseT::new(UseTInner::GetPropT(Box::new(GetPropTData {
@@ -110,7 +127,7 @@ pub(super) fn eval_selector<'cx>(
                             if matches!(obj.proto_t.deref(), TypeInner::ObjProtoT(_))
                                 && obj_type::is_exact(&obj.flags.obj_kind)
                             {
-                                lookup_ub()
+                                return lookup(cx);
                             } else {
                                 getprop_ub()
                             }

@@ -46,8 +46,8 @@ use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::ImplicitTypeParamLoc;
 use flow_typing_type::type_::IndexerFallbackData;
+use flow_typing_type::type_::LookupData;
 use flow_typing_type::type_::LookupDefaultResult;
-use flow_typing_type::type_::LookupTData;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullSource;
@@ -204,7 +204,7 @@ fn is_extends_use_t_root(t: &TypeInner) -> bool {
     }
 }
 
-/// The properties a `LookupT` has to resolve, each paired with the upper
+/// The properties a lookup ([LookupData]) has to resolve, each paired with the upper
 /// property it must satisfy. Only [`LookupAction::LookupPropsForSubtyping`]
 /// carries more than one: every other action resolves the lookup's own
 /// `propref` and has no upper property of its own.
@@ -1393,10 +1393,10 @@ fn test_prop_at<'cx>(
     };
     match l.deref() {
         DefT(_, deref!(EnumObjectT { .. })) => rec_flow(cx, env, trace, (l, &get_prop(None))),
-        // The wildcard case below forwards the lower bound to LookupT. This is unfortunate,
-        // because LookupT is designed to terminate (successfully) on NullT, but property accesses
-        // on null should be type errors. Ideally, we should prevent LookupT constraints from being
-        // syntax-driven, in order to preserve the delicate invariants that surround it.
+        // The wildcard case below looks the property up. This is unfortunate, because a lookup
+        // is designed to terminate (successfully) on NullT, but property accesses on null should
+        // be type errors. Ideally, we should prevent lookups from being syntax-driven, in order
+        // to preserve the delicate invariants that surround them.
         DefT(_, deref!(NullT(_) | VoidT(_) | TsVoidT)) => {
             rec_flow(cx, env, trace, (l, &get_prop(Some(*id))))
         }
@@ -1448,29 +1448,27 @@ fn test_prop_at<'cx>(
                 DefT(_, deref!(InstanceT(inst_t))) => inst_t.inst.inst_construct_t.is_some(),
                 _ => true,
             };
-            rec_flow(
+            lookup(
                 cx,
                 env,
                 trace,
-                (
-                    l,
-                    &UseT::new(LookupT(Box::new(LookupTData {
-                        reason: reason_op.dupe(),
-                        lookup_kind: Box::new(lookup_kind),
-                        indexer_fallback: None,
-                        try_ts_on_failure: vec![].into(),
-                        propref: propref.clone(),
-                        lookup_action: Box::new(LookupAction::ReadProp(Box::new(ReadPropData {
-                            use_op: use_op.dupe(),
-                            obj_t: l.dupe(),
-                            tout: tout.dupe(),
-                        }))),
-                        method_accessible,
-                        ids: Some(Default::default()),
-                        chain: Chain::new(),
-                        ignore_dicts: false,
+                l,
+                &LookupData {
+                    reason: reason_op.dupe(),
+                    lookup_kind: Box::new(lookup_kind),
+                    indexer_fallback: None,
+                    try_ts_on_failure: vec![].into(),
+                    propref: propref.clone(),
+                    lookup_action: Box::new(LookupAction::ReadProp(Box::new(ReadPropData {
+                        use_op: use_op.dupe(),
+                        obj_t: l.dupe(),
+                        tout: tout.dupe(),
                     }))),
-                ),
+                    method_accessible,
+                    ids: Some(Default::default()),
+                    chain: Chain::new(),
+                    ignore_dicts: false,
+                },
             )
         }
     }
@@ -1595,25 +1593,23 @@ fn set_prop_at<'cx>(
                 propref,
                 lookup_action.clone(),
             );
-            rec_flow(
+            lookup(
                 cx,
                 env,
                 trace,
-                (
-                    l,
-                    &UseT::new(LookupT(Box::new(LookupTData {
-                        reason: reason_op.dupe(),
-                        lookup_kind: Box::new(lookup_kind),
-                        indexer_fallback: None,
-                        try_ts_on_failure: Rc::from([]),
-                        propref: propref.clone(),
-                        lookup_action: Box::new(lookup_action),
-                        ids: None,
-                        chain: Chain::new(),
-                        method_accessible,
-                        ignore_dicts: true,
-                    }))),
-                ),
+                l,
+                &LookupData {
+                    reason: reason_op.dupe(),
+                    lookup_kind: Box::new(lookup_kind),
+                    indexer_fallback: None,
+                    try_ts_on_failure: Rc::from([]),
+                    propref: propref.clone(),
+                    lookup_action: Box::new(lookup_action),
+                    ids: None,
+                    chain: Chain::new(),
+                    method_accessible,
+                    ignore_dicts: true,
+                },
             )
         }
         // o.x = ... has the additional effect of o[_] = ...
@@ -4013,33 +4009,868 @@ fn specialize_constructor<'cx>(
     Ok(())
 }
 
-/// Continues a lookup ([LookupTData]) that has not found its property with the next of the types
+/// Looks the property of the lookup `data` up in `obj` and the prototype chains it inherits from,
+/// and does the action of `data` with it. `obj` is concretized as these lookups took it, and each
+/// of its possible types is searched where it was reached, as a use flowing in its place would be.
+pub(super) fn lookup<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    obj: &Type,
+    data: &LookupData,
+) -> Result<(), FlowJsException> {
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForLookup,
+        cx,
+        env,
+        trace,
+        &data.reason,
+        obj,
+        |cx, reached| lookup_at(cx, &reached.env, reached.trace, &reached.t, data),
+    )
+}
+
+/// Repositions each possible type of `obj` to `reason`, where it is used, and looks the property
+/// of the lookup `data` up in it where it was reached, as `flow_repositioned_lower` flows each into
+/// a use.
+pub(super) fn lookup_repositioned<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    obj: &Type,
+    data: &LookupData,
+) -> Result<(), FlowJsException> {
+    helpers::for_each_reached_concrete_type(
+        ConcretizationKind::ConcretizeForReposLower,
+        cx,
+        env,
+        trace,
+        reason,
+        obj,
+        |cx, Reached { t, env, trace, .. }| match t.deref() {
+            OpenT(tvar) => {
+                let t = cx.resolve_tvar(tvar.id() as i32);
+                lookup_repositioned(cx, &env, trace, reason, &t, data)
+            }
+            _ => {
+                let repos = helpers::reposition_reason(cx, &env, Some(trace), reason, false, &t)?;
+                lookup(cx, &env, trace, &repos, data)
+            }
+        },
+    )
+}
+
+/// `lookup` in `l`, a possible type of the object, under the env where it was reached.
+///
+/// Lookups can be strict or non-strict, as denoted by the presence or absence of strict_obj in
+/// the patterns below. Strictness derives from whether the object is sealed and was created in the
+/// same scope in which the lookup occurs - see mk_strict_lookup_reason. The failure of a strict
+/// lookup to find the desired property causes an error; a non-strict one does not.
+fn lookup_at<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    data: &LookupData,
+) -> Result<(), FlowJsException> {
+    match (l.deref(), data) {
+        // A union here is a union of literals of one kind, which would all fail alike: a single
+        // member is tried first, and if it fails only its error is reported.
+        (UnionT(_, rep), _) => {
+            let representative = match rep.check_enum_with_tag() {
+                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
+                _ => None,
+            };
+            if let Some(representative) = representative {
+                match speculation_kit::try_singleton_custom_throw_on_failure(
+                    cx,
+                    env,
+                    Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        lookup(cx, env, trace, representative, data)
+                    }),
+                ) {
+                    Err(FlowJsException::SpeculationSingletonError) => {
+                        return lookup(cx, env, trace, representative, data);
+                    }
+                    Ok(()) => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            rep.members_iter()
+                .try_for_each(|member| lookup(cx, env, trace, member, data))?;
+        }
+        // An intersection is searched in its members in turn: since the property could be in any
+        // of them, it is looked up in the first, with the rest pushed onto the alternatives the
+        // lookup goes on with when it is not found (see `lookup_in_next_alternative`).
+        (
+            IntersectionT(_, rep),
+            LookupData {
+                reason,
+                lookup_kind,
+                indexer_fallback,
+                try_ts_on_failure,
+                propref,
+                lookup_action,
+                ids,
+                chain,
+                method_accessible,
+                ignore_dicts,
+            },
+        ) => {
+            let ts: Vec<_> = rep.members_iter().duped().collect();
+            assert!(!ts.is_empty());
+            let hd = &ts[0];
+            let mut new_try_ts: Vec<_> = ts[1..]
+                .iter()
+                .map(|t| ChainAlternative {
+                    t: t.dupe(),
+                    chain: chain.dupe(),
+                })
+                .collect();
+            new_try_ts.extend(try_ts_on_failure.iter().cloned());
+            lookup(
+                cx,
+                env,
+                trace,
+                hd,
+                &LookupData {
+                    reason: reason.dupe(),
+                    lookup_kind: lookup_kind.clone(),
+                    indexer_fallback: indexer_fallback.clone(),
+                    try_ts_on_failure: new_try_ts.into(),
+                    propref: propref.clone(),
+                    lookup_action: lookup_action.clone(),
+                    ids: ids.dupe(),
+                    chain: chain.dupe(),
+                    method_accessible: *method_accessible,
+                    ignore_dicts: *ignore_dicts,
+                },
+            )?;
+        }
+        // Instances of classes may have their fields looked up.
+        (
+            DefT(_, deref!(InstanceT(inst_t))),
+            LookupData {
+                reason: reason_op,
+                lookup_kind: kind,
+                indexer_fallback,
+                try_ts_on_failure,
+                propref,
+                lookup_action: action,
+                ids,
+                chain,
+                method_accessible,
+                ignore_dicts,
+            },
+        ) => {
+            let super_ = &inst_t.super_;
+            let inst = &inst_t.inst;
+            let use_op = use_op_of_lookup_action(action);
+            let indexer_fallback_mode = match action.as_ref() {
+                LookupAction::ReadProp(_) | LookupAction::SuperProp(_) => {
+                    IndexerFallbackMode::PropertyAndIndexedAccess
+                }
+                LookupAction::WriteProp(_) => IndexerFallbackMode::PropertyAccess,
+                _ => IndexerFallbackMode::Disabled,
+            };
+            let mut indexer_fallback = indexer_fallback.clone();
+            let mut missing = vec![];
+            for (propref, up) in lookup_targets(propref, action) {
+                let access_strictness_kind = cx.type_strictness_kind();
+                let (property, candidate) =
+                    flow_js_utils::get_prop_t_kit::get_instance_prop_for_lookup::<FlowJs>(
+                        cx,
+                        env,
+                        &trace,
+                        &use_op,
+                        *ignore_dicts || indexer_fallback.is_some(),
+                        indexer_fallback.is_some(),
+                        flow_js_utils::get_prop_t_kit::is_write_lookup_action(action, up),
+                        inst,
+                        propref,
+                        reason_op,
+                        indexer_fallback_mode,
+                        l,
+                        access_strictness_kind,
+                    )?;
+                // Merge indexer candidates across the inheritance chain by key specificity.
+                indexer_fallback = flow_js_utils::get_prop_t_kit::merge_indexer_fallbacks::<FlowJs>(
+                    cx,
+                    env,
+                    reason_op,
+                    indexer_fallback,
+                    candidate,
+                )?;
+                if (property.is_some() || indexer_fallback.is_some())
+                    && let LookupKind::NonstrictReturning(
+                        deref!(NonstrictReturningData(_, Some((id, _)),)),
+                    ) = &**kind
+                {
+                    cx.test_prop_hit(*id);
+                }
+                match property {
+                    Some((p, target_kind)) => {
+                        let p = if !*method_accessible
+                            || matches!(action.as_ref(), LookupAction::ReadProp(_))
+                        {
+                            flow_js_utils::method_property_for_read(*method_accessible, p)
+                        } else {
+                            p
+                        };
+                        let property_type = property::property_type(&p);
+                        perform_lookup_action(
+                            cx,
+                            env,
+                            trace,
+                            propref,
+                            &property_type,
+                            Some((&p, inst_t.inst.strictness_kind)),
+                            target_kind,
+                            l,
+                            reason_op,
+                            action,
+                            up,
+                        )?;
+                    }
+                    None => missing.push((propref, up)),
+                }
+            }
+            if let Some((propref, action)) = remaining_lookup(action, &missing) {
+                let new_ids = ids.as_ref().map(|s| {
+                    if s.contains(&inst.own_props) || s.contains(&inst.proto_props) {
+                        s.dupe()
+                    } else {
+                        let mut new_set = s.dupe();
+                        new_set.insert(inst.own_props.dupe());
+                        new_set.insert(inst.proto_props.dupe());
+                        new_set
+                    }
+                });
+                let alternatives_left = !try_ts_on_failure.is_empty();
+                if let Some((next, chain)) = chain_next(
+                    chain,
+                    ChainLink::of_instance(inst),
+                    reason_op,
+                    super_,
+                    alternatives_left,
+                ) {
+                    lookup(
+                        cx,
+                        env,
+                        trace,
+                        &next,
+                        &LookupData {
+                            reason: reason_op.dupe(),
+                            lookup_kind: kind.clone(),
+                            indexer_fallback,
+                            try_ts_on_failure: try_ts_on_failure.clone(),
+                            propref: Box::new(propref),
+                            lookup_action: Box::new(action),
+                            ids: new_ids,
+                            chain,
+                            method_accessible: *method_accessible,
+                            ignore_dicts: *ignore_dicts,
+                        },
+                    )?;
+                }
+            }
+        }
+        // Objects may have their fields looked up.
+        (
+            DefT(_, deref!(ObjT(o))),
+            LookupData {
+                reason: reason_op,
+                lookup_kind,
+                indexer_fallback,
+                try_ts_on_failure,
+                propref,
+                lookup_action: action,
+                ids,
+                chain,
+                method_accessible,
+                ignore_dicts,
+            },
+        ) => {
+            let mut missing = vec![];
+            for (propref, up) in lookup_targets(propref, action) {
+                match flow_js_utils::get_prop_t_kit::get_obj_prop::<FlowJs>(
+                    cx,
+                    env,
+                    &trace,
+                    &unknown_use(),
+                    false,
+                    true,
+                    flow_js_utils::get_prop_t_kit::is_write_lookup_action(action, up),
+                    o,
+                    propref,
+                    reason_op,
+                )? {
+                    Some((p, target_kind)) => {
+                        if let LookupKind::NonstrictReturning(
+                            deref!(NonstrictReturningData(_, Some((id, _)),)),
+                        ) = &**lookup_kind
+                        {
+                            cx.test_prop_hit(*id);
+                        }
+                        perform_lookup_action(
+                            cx,
+                            env,
+                            trace,
+                            propref,
+                            &property::property_type(&p),
+                            Some((&p, o.strictness_kind)),
+                            target_kind.clone(),
+                            l,
+                            reason_op,
+                            action,
+                            up,
+                        )?;
+                    }
+                    None => missing.push((propref, up)),
+                }
+            }
+            if let Some((propref, action)) = remaining_lookup(action, &missing) {
+                let new_ids = ids.as_ref().map(|s| {
+                    let mut new_set = s.dupe();
+                    new_set.insert(o.props_tmap.dupe());
+                    new_set
+                });
+                if let Some((next, chain)) = chain_next(
+                    chain,
+                    ChainLink::of_object(&o.props_tmap),
+                    reason_op,
+                    &o.proto_t,
+                    !try_ts_on_failure.is_empty(),
+                ) {
+                    lookup(
+                        cx,
+                        env,
+                        trace,
+                        &next,
+                        &LookupData {
+                            reason: reason_op.dupe(),
+                            lookup_kind: lookup_kind.clone(),
+                            indexer_fallback: indexer_fallback.clone(),
+                            try_ts_on_failure: try_ts_on_failure.clone(),
+                            propref: Box::new(propref),
+                            lookup_action: Box::new(action),
+                            method_accessible: *method_accessible,
+                            ids: new_ids,
+                            chain,
+                            ignore_dicts: *ignore_dicts,
+                        },
+                    )?;
+                }
+            }
+        }
+        (
+            AnyT(_, _) | PlaceholderT(_),
+            LookupData {
+                reason: reason_op,
+                lookup_kind,
+                propref,
+                lookup_action: action,
+                ..
+            },
+        ) => {
+            match action {
+                deref!(LookupAction::SuperProp(deref!((_, lp, _, _))))
+                    if property::read_t(lp).is_none() || property::write_t(lp).is_none() =>
+                {
+                    // `any` accepts anything. Without this exception, we will call rec_flow_p
+                    // where only one of `read_t(lp)` and `write_t(lp)` is `Some`, while both
+                    // are `Some` for `up`, which is a polarity mismatch error.
+                }
+                _ => {
+                    let p = PropertyType::OrdinaryField {
+                        type_: flow_js_utils::untyped_any_result(l, reason_op.dupe()),
+                        polarity: Polarity::Neutral,
+                        optional: false,
+                    };
+                    if let LookupKind::NonstrictReturning(
+                        deref!(NonstrictReturningData(_, Some((id, _)),)),
+                    ) = &**lookup_kind
+                    {
+                        cx.test_prop_hit(*id);
+                    }
+                    for (propref, up) in lookup_targets(propref, action) {
+                        perform_lookup_action(
+                            cx,
+                            env,
+                            trace,
+                            propref,
+                            &p,
+                            None,
+                            PropertySource::DynamicProperty,
+                            l,
+                            reason_op,
+                            action,
+                            up,
+                        )?;
+                    }
+                }
+            }
+        }
+        // At the end of a prototype chain, when the property is not found, we always try to look
+        // it up in the next element in the list try_ts_on_failure. (`__proto__` is a getter/setter
+        // on Object.prototype.)
+        (_, lookup_data)
+            if is_extends_use_t_root(l.deref())
+                && !lookup_data.try_ts_on_failure.is_empty()
+                && prop_missing_from_lookup_terminal(
+                    l,
+                    &lookup_data.lookup_kind,
+                    &lookup_data.propref,
+                ) =>
+        {
+            lookup_in_next_alternative(cx, env, trace, lookup_data)?;
+        }
+        // A batched lookup reaches the end of the prototype chain with a mix of
+        // properties the prototype itself provides and properties that are missing
+        // everywhere. Peel the former off into their own lookups so that the arms
+        // below see a batch whose properties are all missing and can report them
+        // together.
+        (
+            _,
+            LookupData {
+                reason,
+                lookup_kind,
+                indexer_fallback,
+                try_ts_on_failure,
+                propref: _,
+                lookup_action:
+                    deref!(LookupAction::LookupPropsForSubtyping(deref!(
+                        lookup_props_data
+                    ))),
+                method_accessible,
+                ids,
+                chain,
+                ignore_dicts,
+            },
+        ) if is_extends_use_t_root(l.deref())
+            && try_ts_on_failure.is_empty()
+            && lookup_props_data.props.len() > 1
+            && lookup_props_data.props.iter().any(|(propref, _)| {
+                !prop_missing_from_lookup_terminal(l, lookup_kind, propref)
+            }) =>
+        {
+            let (missing, provided): (Vec<_>, Vec<_>) =
+                lookup_props_data.props.iter().partition(|(propref, _)| {
+                    prop_missing_from_lookup_terminal(l, lookup_kind, propref)
+                });
+            let mut relookup = |props: Rc<[(PropRef, Property)]>| -> Result<(), FlowJsException> {
+                let Some((propref, _)) = props.first() else {
+                    return Ok(());
+                };
+                lookup(
+                    cx,
+                    env,
+                    trace,
+                    l,
+                    &LookupData {
+                        reason: reason.dupe(),
+                        lookup_kind: lookup_kind.clone(),
+                        indexer_fallback: indexer_fallback.clone(),
+                        try_ts_on_failure: Rc::from([]),
+                        propref: Box::new(propref.clone()),
+                        lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
+                            LookupPropsForSubtypingData {
+                                props: props.dupe(),
+                                ..lookup_props_data.clone()
+                            },
+                        ))),
+                        ids: ids.dupe(),
+                        chain: chain.dupe(),
+                        method_accessible: *method_accessible,
+                        ignore_dicts: *ignore_dicts,
+                    },
+                )
+            };
+            for prop in provided {
+                relookup(Rc::from([prop.clone()]))?;
+            }
+            relookup(missing.into_iter().cloned().collect())?;
+        }
+        (
+            ObjProtoT(_) | FunProtoT(_),
+            LookupData {
+                reason: reason_op,
+                try_ts_on_failure,
+                propref: deref!(PropRef::Named { name, .. }),
+                lookup_action:
+                    deref!(LookupAction::ReadProp(deref!(ReadPropData {
+                        use_op: _,
+                        obj_t: lookup_l,
+                        tout,
+                    }))),
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() && name == &Name::new("__proto__") => {
+            // __proto__ is a getter/setter on Object.prototype
+            let collector = type_collector::TypeCollector::create();
+            helpers::get_proto(cx, env, Some(trace), reason_op, lookup_l, &collector)?;
+            for proto in collector.collect_to_vec() {
+                tout.add(proto);
+            }
+        }
+        (
+            ObjProtoT(_) | FunProtoT(_),
+            LookupData {
+                reason: reason_op,
+                try_ts_on_failure,
+                propref: deref!(PropRef::Named { name, .. }),
+                lookup_action: deref!(LookupAction::WriteProp(_)),
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() && name == &Name::new("__proto__") => {
+            // __proto__ is a getter/setter on Object.prototype
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EUnsupportedSetProto(reason_op.loc().dupe()),
+            )?;
+        }
+        (
+            ObjProtoT(_),
+            LookupData {
+                reason: reason_op,
+                try_ts_on_failure,
+                propref: deref!(PropRef::Named { name, .. }),
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() && flow_js_utils::is_object_prototype_method(name) => {
+            // TODO: These properties should go in Object.prototype. Currently we
+            // model Object.prototype as a ObjProtoT, as an optimization against a
+            // possible deluge of shadow properties on Object.prototype, since it
+            // is shared by every object.
+            let obj = helpers::get_builtin_type(cx, env, Some(trace), reason_op, None, "Object")?;
+            lookup(cx, env, trace, &obj, data)?;
+        }
+        (
+            FunProtoT(_),
+            LookupData {
+                reason: reason_op,
+                propref:
+                    deref!(PropRef::Named {
+                        reason: reason_prop,
+                        name,
+                        ..
+                    }),
+                ..
+            },
+        ) if flow_js_utils::is_function_prototype(name) => {
+            // Reaching here means the access resolved on `Function.prototype`
+            // rather than on the receiver itself. `statement.rs` reads this back
+            // to decide whether its `.call`/`.apply`/`.bind` receiver check applies.
+            if matches!(name.as_str_opt(), Some("apply" | "bind" | "call")) {
+                cx.record_fun_proto_method_lookup(reason_prop.loc().dupe());
+            }
+            // TODO: Ditto above comment for Function.prototype
+            // As in TypeScript, a function's apparent type is `CallableFunction`, which extends
+            // `Function` with the precise signatures of `call`, `apply` and `bind`.
+            let fun = helpers::get_builtin_type(
+                cx,
+                env,
+                Some(trace),
+                reason_op,
+                None,
+                "CallableFunction",
+            )?;
+            lookup(cx, env, trace, &fun, data)?;
+        }
+        (
+            DefT(_, deref!(NullT(_))),
+            LookupData {
+                reason: reason_op,
+                lookup_kind: deref!(LookupKind::Strict(strict_obj)),
+                indexer_fallback,
+                try_ts_on_failure,
+                propref: propref @ deref!((PropRef::Named { .. } | PropRef::Constructor(_))),
+                lookup_action: action,
+                ids,
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() => {
+            strict_lookup_failed(
+                cx,
+                env,
+                trace,
+                l,
+                reason_op,
+                strict_obj,
+                propref,
+                action,
+                ids.as_ref(),
+                indexer_fallback.as_deref(),
+            )?;
+        }
+        (
+            ObjProtoT(_),
+            LookupData {
+                lookup_kind: deref!(LookupKind::Strict(strict_obj)),
+                try_ts_on_failure,
+                propref,
+                lookup_action: action,
+                ..
+            },
+        ) if try_ts_on_failure.is_empty()
+            && is_instance_constructor_member(l, &data.lookup_kind, propref) =>
+        {
+            let propref = PropRef::Constructor(type_util::reason_of_propref(propref).dupe());
+            let action = match &**action {
+                LookupAction::LookupPropsForSubtyping(deref!(props_data)) => {
+                    LookupAction::LookupPropsForSubtyping(Box::new(LookupPropsForSubtypingData {
+                        props: props_data
+                            .props
+                            .iter()
+                            .map(|(_, up)| (propref.clone(), up.dupe()))
+                            .collect(),
+                        ..props_data.clone()
+                    }))
+                }
+                action => action.clone(),
+            };
+            lookup(
+                cx,
+                env,
+                trace,
+                strict_obj,
+                &LookupData {
+                    propref: Box::new(propref),
+                    lookup_action: Box::new(action),
+                    chain: Chain::new(),
+                    ..data.clone()
+                },
+            )?;
+        }
+        (
+            ObjProtoT(_) | FunProtoT(_),
+            LookupData {
+                reason: reason_op,
+                lookup_kind: deref!(LookupKind::Strict(strict_obj)),
+                indexer_fallback,
+                try_ts_on_failure,
+                propref: propref @ deref!((PropRef::Named { .. } | PropRef::Constructor(_))),
+                lookup_action: action,
+                ids,
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() => {
+            strict_lookup_failed(
+                cx,
+                env,
+                trace,
+                l,
+                reason_op,
+                strict_obj,
+                propref,
+                action,
+                ids.as_ref(),
+                indexer_fallback.as_deref(),
+            )?;
+        }
+        // A computed lookup never carries an `indexer_fallback`: an indexer answers a
+        // computed access on the spot, so there is nothing to hold back.
+        (
+            DefT(_, deref!(NullT(_))),
+            LookupData {
+                reason: reason_op,
+                lookup_kind: deref!(LookupKind::Strict(strict_obj)),
+                try_ts_on_failure,
+                propref: propref @ deref!(PropRef::Computed { type_: elem_t, .. }),
+                lookup_action: action,
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() => {
+            strict_computed_lookup_failed(
+                cx, env, trace, l, reason_op, strict_obj, propref, elem_t, action,
+            )?;
+        }
+        (
+            ObjProtoT(_) | FunProtoT(_),
+            LookupData {
+                reason: reason_op,
+                lookup_kind: deref!(LookupKind::Strict(strict_obj)),
+                try_ts_on_failure,
+                propref: propref @ deref!(PropRef::Computed { type_: elem_t, .. }),
+                lookup_action: action,
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() => {
+            strict_computed_lookup_failed(
+                cx, env, trace, l, reason_op, strict_obj, propref, elem_t, action,
+            )?;
+        }
+        (
+            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(NullT(_))),
+            LookupData {
+                reason: reason_op,
+                lookup_kind:
+                    deref!(LookupKind::NonstrictReturning(deref!(
+                        NonstrictReturningData(t_opt, test_opt)
+                    ))),
+                indexer_fallback,
+                try_ts_on_failure,
+                propref,
+                lookup_action: action,
+                ids,
+                ..
+            },
+        ) if try_ts_on_failure.is_empty() => {
+            // An indexer matched the access on the way up, so the lookup did not fail and
+            // the not-found default does not apply.
+            if let Some(fallback) = indexer_fallback {
+                perform_lookup_action(
+                    cx,
+                    env,
+                    trace,
+                    propref,
+                    &property::property_type(&fallback.property),
+                    Some((&fallback.property, fallback.strictness_kind)),
+                    PropertySource::IndexerProperty,
+                    &fallback.obj,
+                    reason_op,
+                    action,
+                    None,
+                )?;
+            } else {
+                // don't fire
+                //
+                //  ...unless a default return value is given. Two examples:
+                //
+                //  1. A failure could arise when an unchecked module was looked up and
+                //  not found declared, in which case we consider that module's exports to
+                //  be `any`.
+                //
+                //  2. A failure could arise also when an object property is looked up in
+                //  a condition, in which case we consider the object's property to be
+                //  `mixed`.
+                let use_op = flow_js_utils::use_op_of_lookup_action(action);
+                if let Some((id, prop_reason_and_object)) = test_opt {
+                    let suggestion: Option<FlowSmolStr> = match &**propref {
+                        PropRef::Named { name, .. } => ids.as_ref().and_then(|ids| {
+                            let ids_vec: Vec<_> = ids.iter().duped().collect();
+                            prop_typo_suggestion_for_name(cx, &ids_vec, name)
+                        }),
+                        _ => None,
+                    };
+                    if !matches!(
+                        *cx.typing_mode(),
+                        flow_typing_context::TypingMode::HintEvaluationMode
+                    ) {
+                        cx.test_prop_miss(
+                            *id,
+                            name_of_propref(propref),
+                            prop_reason_and_object.dupe(),
+                            use_op.dupe(),
+                            suggestion,
+                        );
+                    }
+                }
+                match t_opt {
+                    Some((not_found, LookupDefaultResult::Unify(t))) => {
+                        FlowJs::rec_unify_with_env(
+                            cx,
+                            env,
+                            trace,
+                            use_op,
+                            UnifyCause::Uncategorized,
+                            Some(true),
+                            t,
+                            not_found,
+                        )?;
+                    }
+                    Some((not_found, LookupDefaultResult::Collect(tout))) => {
+                        tout.add(not_found.dupe());
+                    }
+                    Some((not_found, LookupDefaultResult::Lookup(default_lookup))) => {
+                        lookup(cx, env, trace, not_found, default_lookup)?;
+                    }
+                    None => {}
+                }
+            }
+        }
+        // `Object.prototype` and `Function.prototype` otherwise have the properties of the
+        // `Object` and `CallableFunction` classes.
+        (ObjProtoT(reason), _) => {
+            let obj_proto =
+                helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
+            lookup(cx, env, trace, &obj_proto, data)?;
+        }
+        (FunProtoT(reason), _) => {
+            let fun_proto = helpers::get_builtin_type(
+                cx,
+                env,
+                Some(trace),
+                reason,
+                Some(true),
+                "CallableFunction",
+            )?;
+            lookup(cx, env, trace, &fun_proto, data)?;
+        }
+        // A type with no properties to look up does not have the property either, so it is
+        // looked up in the next element of try_ts_on_failure, as at the end of a prototype chain.
+        (_, lookup_data) if !lookup_data.try_ts_on_failure.is_empty() => {
+            lookup_in_next_alternative(cx, env, trace, lookup_data)?;
+        }
+        (
+            _,
+            LookupData {
+                propref,
+                lookup_action,
+                ..
+            },
+        ) => {
+            default_resolve::default_resolve_lookup_action(
+                reason_of_t(l).loc().dupe(),
+                lookup_action,
+            );
+            let use_op = Some(use_op_of_lookup_action(lookup_action));
+            flow_js_utils::add_output_with_env(
+                cx,
+                env,
+                ErrorMessage::EIncompatibleProp(Box::new(EIncompatiblePropData {
+                    prop: name_of_propref(propref),
+                    prop_loc: reason_of_propref(propref).loc().dupe(),
+                    object: flow_js_utils::type_reference_with_reason_for_error(
+                        l,
+                        reason_of_t(l).dupe(),
+                    ),
+                    special: flow_js_utils::error_message_kind_of_lower(l),
+                    use_op,
+                })),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Continues a lookup ([LookupData]) that has not found its property with the next of the types
 /// the property may be in instead, such as the next member of an intersection.
 fn lookup_in_next_alternative<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    lookup: &LookupTData,
+    data: &LookupData,
 ) -> Result<(), FlowJsException> {
-    let Some((next, rest)) = lookup.try_ts_on_failure.split_first() else {
+    let Some((next, rest)) = data.try_ts_on_failure.split_first() else {
         return Ok(());
     };
-    rec_flow(
+    lookup(
         cx,
         env,
         trace,
-        (
-            &next.t,
-            &UseT::new(LookupT(Box::new(LookupTData {
-                try_ts_on_failure: rest.into(),
-                chain: lookup.chain.resume(&next.chain),
-                ..lookup.clone()
-            }))),
-        ),
+        &next.t,
+        &LookupData {
+            try_ts_on_failure: rest.into(),
+            chain: data.chain.resume(&next.chain),
+            ..data.clone()
+        },
     )
 }
 
-/// Where a walk up a prototype chain ([LookupTData], [check_extends]) goes from the instance or
+/// Where a walk up a prototype chain ([LookupData], [check_extends]) goes from the instance or
 /// object `link` it has just searched: up to `next`, with `link` added to the chain. A walk that
 /// has passed `link` before has gone around a cycle, and what lies beyond holds nothing it has
 /// not seen ([ChainAlternative]): it moves on to the alternatives it has left, as at the end of a
@@ -6442,12 +7273,12 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
-        // private member access, of a property read in a conditional test or of a property write,
-        // an index signature key, a conversion to a string, a React tool, a seal of a generic, a
-        // repositioning, the check type of a conditional type, the class of a construction or a
-        // call leaves a union to the rules for unions below: an optional slot is split unless its
-        // values are repositioned, the key sets and evaluations in a union are resolved first, and
-        // the rest of the union is taken as each of these does.
+        // private member access, of a property read in a conditional test, of a property write or
+        // of a lookup, an index signature key, a conversion to a string, a React tool, a seal of a
+        // generic, a repositioning, the check type of a conditional type, the class of a
+        // construction or a call leaves a union to the rules for unions below: an optional slot is
+        // split unless its values are repositioned, the key sets and evaluations in a union are
+        // resolved first, and the rest of the union is taken as each of these does.
         (UnionT(_, urep), ConcretizeT(data))
             if !matches!(
                 data.kind,
@@ -6469,6 +7300,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForTestProp(_)
                     | ConcretizationKind::ConcretizeForSetProp(_)
                     | ConcretizationKind::ConcretizeForCall(_)
+                    | ConcretizationKind::ConcretizeForLookup
             ) =>
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
@@ -6572,11 +7404,11 @@ fn __flow_impl<'cx>(
             )
             | ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForValues,
+                    kind: ConcretizationKind::ConcretizeForValues
+                        | ConcretizationKind::ConcretizeForLookup,
                     ..
                 }),
             )
-            | LookupT(..)
             | GetPropT(..)
             | MethodT(
                 deref!(MethodTData {
@@ -6698,11 +7530,11 @@ fn __flow_impl<'cx>(
             )
             | ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForValues,
+                    kind: ConcretizationKind::ConcretizeForValues
+                        | ConcretizationKind::ConcretizeForLookup,
                     ..
                 }),
             )
-            | LookupT(..)
             | GetPropT(..)
             | MethodT(
                 deref!(MethodTData {
@@ -7560,9 +8392,10 @@ fn __flow_impl<'cx>(
             )?);
         }
         // An index signature key, a conversion to a string, a React tool, the object of an element
-        // access, of a private member access or of a property write, the class of a construction
-        // and a callee take the members of a union of literals of one kind alike, so that a failure
-        // is reported once for the union, and go through the members of any other union.
+        // access, of a private member access, of a property write or of a lookup, the class of a
+        // construction and a callee take the members of a union of literals of one kind alike, so
+        // that a failure is reported once for the union, and go through the members of any other
+        // union.
         (
             UnionT(_, rep),
             ConcretizeT(
@@ -7589,7 +8422,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForConstructor(_)
                         | ConcretizationKind::ConcretizeForSetProp(_)
-                        | ConcretizationKind::ConcretizeForCall(_),
+                        | ConcretizationKind::ConcretizeForCall(_)
+                        | ConcretizationKind::ConcretizeForLookup,
                     collector,
                     ..
                 }),
@@ -7612,7 +8446,8 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)
                         | ConcretizationKind::ConcretizeForConstructor(_)
                         | ConcretizationKind::ConcretizeForSetProp(_)
-                        | ConcretizationKind::ConcretizeForCall(_),
+                        | ConcretizationKind::ConcretizeForCall(_)
+                        | ConcretizationKind::ConcretizeForLookup,
                     ..
                 }),
             ),
@@ -7733,57 +8568,16 @@ fn __flow_impl<'cx>(
 
         // lookup of properties
         (
-            IntersectionT(_, rep),
-            LookupT(
-                deref!(LookupTData {
-                    reason,
-                    lookup_kind,
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref,
-                    lookup_action,
-                    ids,
-                    chain,
-                    method_accessible,
-                    ignore_dicts,
+            IntersectionT(_, _),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForLookup,
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let ts: Vec<_> = rep.members_iter().duped().collect();
-            assert!(!ts.is_empty());
-
-            // Since s could be in any object type in the list ts, we try to look it
-            // up in the first element of ts, pushing the rest into the list
-            // try_ts_on_failure (see below).
-            let hd = &ts[0];
-            let mut new_try_ts: Vec<_> = ts[1..]
-                .iter()
-                .map(|t| ChainAlternative {
-                    t: t.dupe(),
-                    chain: chain.dupe(),
-                })
-                .collect();
-            new_try_ts.extend(try_ts_on_failure.iter().cloned());
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    hd,
-                    &UseT::new(LookupT(Box::new(LookupTData {
-                        reason: reason.dupe(),
-                        lookup_kind: lookup_kind.clone(),
-                        indexer_fallback: indexer_fallback.clone(),
-                        try_ts_on_failure: new_try_ts.into(),
-                        propref: propref.clone(),
-                        lookup_action: lookup_action.clone(),
-                        ids: ids.dupe(),
-                        chain: chain.dupe(),
-                        method_accessible: *method_accessible,
-                        ignore_dicts: *ignore_dicts,
-                    }))),
-                ),
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Cases of an intersection need to produce errors on non-existent
         // properties instead of a default, so that other cases may be tried
@@ -8871,135 +9665,16 @@ fn __flow_impl<'cx>(
         // * instances of classes may have their fields looked up *
         // ********************************************************
         (
-            DefT(_, deref!(InstanceT(inst_t))),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: kind,
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref,
-                    lookup_action: action,
-                    ids,
-                    chain,
-                    method_accessible,
-                    ignore_dicts,
+            DefT(_, deref!(InstanceT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForLookup,
+                    collector,
+                    ..
                 }),
             ),
         ) => {
-            let super_ = &inst_t.super_;
-            let inst = &inst_t.inst;
-            let use_op = use_op_of_lookup_action(action);
-            let indexer_fallback_mode = match action.as_ref() {
-                LookupAction::ReadProp(_) | LookupAction::SuperProp(_) => {
-                    IndexerFallbackMode::PropertyAndIndexedAccess
-                }
-                LookupAction::WriteProp(_) => IndexerFallbackMode::PropertyAccess,
-                _ => IndexerFallbackMode::Disabled,
-            };
-            let mut indexer_fallback = indexer_fallback.clone();
-            let mut missing = vec![];
-            for (propref, up) in lookup_targets(propref, action) {
-                let access_strictness_kind = cx.type_strictness_kind();
-                let (property, candidate) =
-                    flow_js_utils::get_prop_t_kit::get_instance_prop_for_lookup::<FlowJs>(
-                        cx,
-                        env,
-                        &trace,
-                        &use_op,
-                        *ignore_dicts || indexer_fallback.is_some(),
-                        indexer_fallback.is_some(),
-                        flow_js_utils::get_prop_t_kit::is_write_lookup_action(action, up),
-                        inst,
-                        propref,
-                        reason_op,
-                        indexer_fallback_mode,
-                        l,
-                        access_strictness_kind,
-                    )?;
-                // Merge indexer candidates across the inheritance chain by key specificity.
-                indexer_fallback = flow_js_utils::get_prop_t_kit::merge_indexer_fallbacks::<FlowJs>(
-                    cx,
-                    env,
-                    reason_op,
-                    indexer_fallback,
-                    candidate,
-                )?;
-                if (property.is_some() || indexer_fallback.is_some())
-                    && let LookupKind::NonstrictReturning(
-                        deref!(NonstrictReturningData(_, Some((id, _)),)),
-                    ) = &**kind
-                {
-                    cx.test_prop_hit(*id);
-                }
-                match property {
-                    Some((p, target_kind)) => {
-                        let p = if !*method_accessible
-                            || matches!(action.as_ref(), LookupAction::ReadProp(_))
-                        {
-                            flow_js_utils::method_property_for_read(*method_accessible, p)
-                        } else {
-                            p
-                        };
-                        let property_type = property::property_type(&p);
-                        perform_lookup_action(
-                            cx,
-                            env,
-                            trace,
-                            propref,
-                            &property_type,
-                            Some((&p, inst_t.inst.strictness_kind)),
-                            target_kind,
-                            l,
-                            reason_op,
-                            action,
-                            up,
-                        )?;
-                    }
-                    None => missing.push((propref, up)),
-                }
-            }
-            if let Some((propref, action)) = remaining_lookup(action, &missing) {
-                let new_ids = ids.as_ref().map(|s| {
-                    if s.contains(&inst.own_props) || s.contains(&inst.proto_props) {
-                        s.dupe()
-                    } else {
-                        let mut new_set = s.dupe();
-                        new_set.insert(inst.own_props.dupe());
-                        new_set.insert(inst.proto_props.dupe());
-                        new_set
-                    }
-                });
-                let alternatives_left = !try_ts_on_failure.is_empty();
-                if let Some((next, chain)) = chain_next(
-                    chain,
-                    ChainLink::of_instance(inst),
-                    reason_op,
-                    super_,
-                    alternatives_left,
-                ) {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &next,
-                            &UseT::new(LookupT(Box::new(LookupTData {
-                                reason: reason_op.dupe(),
-                                lookup_kind: kind.clone(),
-                                indexer_fallback,
-                                try_ts_on_failure: try_ts_on_failure.clone(),
-                                propref: Box::new(propref),
-                                lookup_action: Box::new(action),
-                                ids: new_ids,
-                                chain,
-                                method_accessible: *method_accessible,
-                                ignore_dicts: *ignore_dicts,
-                            }))),
-                        ),
-                    )?;
-                }
-            }
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // ********************************
         // * ... and their fields written *
@@ -9198,145 +9873,28 @@ fn __flow_impl<'cx>(
         // * objects may have their fields looked up *
         // *******************************************
         (
-            DefT(_, deref!(ObjT(o))),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind,
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref,
-                    lookup_action: action,
-                    ids,
-                    chain,
-                    method_accessible,
-                    ignore_dicts,
-                }),
-            ),
-        ) => {
-            let mut missing = vec![];
-            for (propref, up) in lookup_targets(propref, action) {
-                match flow_js_utils::get_prop_t_kit::get_obj_prop::<FlowJs>(
-                    cx,
-                    env,
-                    &trace,
-                    &unknown_use(),
-                    false,
-                    true,
-                    flow_js_utils::get_prop_t_kit::is_write_lookup_action(action, up),
-                    o,
-                    propref,
-                    reason_op,
-                )? {
-                    Some((p, target_kind)) => {
-                        if let LookupKind::NonstrictReturning(
-                            deref!(NonstrictReturningData(_, Some((id, _)),)),
-                        ) = &**lookup_kind
-                        {
-                            cx.test_prop_hit(*id);
-                        }
-                        perform_lookup_action(
-                            cx,
-                            env,
-                            trace,
-                            propref,
-                            &property::property_type(&p),
-                            Some((&p, o.strictness_kind)),
-                            target_kind.clone(),
-                            l,
-                            reason_op,
-                            action,
-                            up,
-                        )?;
-                    }
-                    None => missing.push((propref, up)),
-                }
-            }
-            if let Some((propref, action)) = remaining_lookup(action, &missing) {
-                let new_ids = ids.as_ref().map(|s| {
-                    let mut new_set = s.dupe();
-                    new_set.insert(o.props_tmap.dupe());
-                    new_set
-                });
-                if let Some((next, chain)) = chain_next(
-                    chain,
-                    ChainLink::of_object(&o.props_tmap),
-                    reason_op,
-                    &o.proto_t,
-                    !try_ts_on_failure.is_empty(),
-                ) {
-                    rec_flow(
-                        cx,
-                        env,
-                        trace,
-                        (
-                            &next,
-                            &UseT::new(LookupT(Box::new(LookupTData {
-                                reason: reason_op.dupe(),
-                                lookup_kind: lookup_kind.clone(),
-                                indexer_fallback: indexer_fallback.clone(),
-                                try_ts_on_failure: try_ts_on_failure.clone(),
-                                propref: Box::new(propref),
-                                lookup_action: Box::new(action),
-                                method_accessible: *method_accessible,
-                                ids: new_ids,
-                                chain,
-                                ignore_dicts: *ignore_dicts,
-                            }))),
-                        ),
-                    )?;
-                }
-            }
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind,
-                    propref,
-                    lookup_action: action,
+            DefT(_, deref!(ObjT(_))),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForLookup,
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            match action {
-                deref!(LookupAction::SuperProp(deref!((_, lp, _, _))))
-                    if property::read_t(lp).is_none() || property::write_t(lp).is_none() =>
-                {
-                    // `any` accepts anything. Without this exception, we will call rec_flow_p
-                    // where only one of `read_t(lp)` and `write_t(lp)` is `Some`, while both
-                    // are `Some` for `up`, which is a polarity mismatch error.
-                }
-                _ => {
-                    let p = PropertyType::OrdinaryField {
-                        type_: flow_js_utils::untyped_any_result(l, reason_op.dupe()),
-                        polarity: Polarity::Neutral,
-                        optional: false,
-                    };
-                    if let LookupKind::NonstrictReturning(
-                        deref!(NonstrictReturningData(_, Some((id, _)),)),
-                    ) = &**lookup_kind
-                    {
-                        cx.test_prop_hit(*id);
-                    }
-                    for (propref, up) in lookup_targets(propref, action) {
-                        perform_lookup_action(
-                            cx,
-                            env,
-                            trace,
-                            propref,
-                            &p,
-                            None,
-                            PropertySource::DynamicProperty,
-                            l,
-                            reason_op,
-                            action,
-                            up,
-                        )?;
-                    }
-                }
-            }
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+        }
+        (
+            AnyT(_, _) | PlaceholderT(_),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForLookup,
+                    collector,
+                    ..
+                }),
+            ),
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
         // *****************************
@@ -10441,441 +10999,18 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // ***************
-        // * unsupported *
-        // ***************
-
-        // Lookups can be strict or non-strict, as denoted by the presence or
-        // absence of strict_obj in the following two pattern matches.
-        // Strictness derives from whether the object is sealed and was
-        // created in the same scope in which the lookup occurs - see
-        // mk_strict_lookup_reason below. The failure of a strict lookup
-        // to find the desired property causes an error; a non-strict one
-        // does not.
-        (_, LookupT(deref!(lookup)))
-            if is_extends_use_t_root(l.deref())
-                && !lookup.try_ts_on_failure.is_empty()
-                && prop_missing_from_lookup_terminal(l, &lookup.lookup_kind, &lookup.propref) =>
-        {
-            // When the property is not found, we always try to look it up in the next
-            // element in the list try_ts_on_failure. (`__proto__` is a getter/setter on
-            // Object.prototype.)
-            lookup_in_next_alternative(cx, env, trace, lookup)?;
-        }
-        // A batched lookup reaches the end of the prototype chain with a mix of
-        // properties the prototype itself provides and properties that are missing
-        // everywhere. Peel the former off into their own lookups so that the arms
-        // below see a batch whose properties are all missing and can report them
-        // together.
-        (
-            _,
-            LookupT(
-                deref!(LookupTData {
-                    reason,
-                    lookup_kind,
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref: _,
-                    lookup_action: deref!(LookupAction::LookupPropsForSubtyping(deref!(
-                        lookup_props_data
-                    ))),
-                    method_accessible,
-                    ids,
-                    chain,
-                    ignore_dicts,
-                }),
-            ),
-        ) if is_extends_use_t_root(l.deref())
-            && try_ts_on_failure.is_empty()
-            && lookup_props_data.props.len() > 1
-            && lookup_props_data.props.iter().any(|(propref, _)| {
-                !prop_missing_from_lookup_terminal(l, lookup_kind, propref)
-            }) =>
-        {
-            let (missing, provided): (Vec<_>, Vec<_>) =
-                lookup_props_data.props.iter().partition(|(propref, _)| {
-                    prop_missing_from_lookup_terminal(l, lookup_kind, propref)
-                });
-            let mut relookup = |props: Rc<[(PropRef, Property)]>| -> Result<(), FlowJsException> {
-                let Some((propref, _)) = props.first() else {
-                    return Ok(());
-                };
-                rec_flow(
-                    cx,
-                    env,
-                    trace,
-                    (
-                        l,
-                        &UseT::new(LookupT(Box::new(LookupTData {
-                            reason: reason.dupe(),
-                            lookup_kind: lookup_kind.clone(),
-                            indexer_fallback: indexer_fallback.clone(),
-                            try_ts_on_failure: Rc::from([]),
-                            propref: Box::new(propref.clone()),
-                            lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(
-                                Box::new(LookupPropsForSubtypingData {
-                                    props: props.dupe(),
-                                    ..lookup_props_data.clone()
-                                }),
-                            )),
-                            ids: ids.dupe(),
-                            chain: chain.dupe(),
-                            method_accessible: *method_accessible,
-                            ignore_dicts: *ignore_dicts,
-                        }))),
-                    ),
-                )
-            };
-            for prop in provided {
-                relookup(Rc::from([prop.clone()]))?;
-            }
-            relookup(missing.into_iter().cloned().collect())?;
-        }
-        (
-            ObjProtoT(_) | FunProtoT(_),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: _,
-                    indexer_fallback: _,
-                    try_ts_on_failure,
-                    propref: deref!(PropRef::Named { name, .. }),
-                    lookup_action: deref!(LookupAction::ReadProp(deref!(ReadPropData {
-                        use_op: _,
-                        obj_t: lookup_l,
-                        tout,
-                    }))),
-                    ids: _,
-                    chain: _,
-                    method_accessible: _,
-                    ignore_dicts: _,
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty() && name == &Name::new("__proto__") => {
-            // __proto__ is a getter/setter on Object.prototype
-            let collector = type_collector::TypeCollector::create();
-            helpers::get_proto(cx, env, Some(trace), reason_op, lookup_l, &collector)?;
-            for proto in collector.collect_to_vec() {
-                tout.add(proto);
-            }
-        }
-        (
-            ObjProtoT(_) | FunProtoT(_),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: _,
-                    indexer_fallback: _,
-                    try_ts_on_failure,
-                    propref: deref!(PropRef::Named { name, .. }),
-                    lookup_action: deref!(LookupAction::WriteProp(_)),
-                    method_accessible: _,
-                    ids: _,
-                    chain: _,
-                    ignore_dicts: _,
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty() && name == &Name::new("__proto__") => {
-            // __proto__ is a getter/setter on Object.prototype
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EUnsupportedSetProto(reason_op.loc().dupe()),
-            )?;
-        }
-        (
-            ObjProtoT(_),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    try_ts_on_failure,
-                    propref: deref!(PropRef::Named { name, .. }),
-                    ..
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty() && flow_js_utils::is_object_prototype_method(name) => {
-            // TODO: These properties should go in Object.prototype. Currently we
-            // model Object.prototype as a ObjProtoT, as an optimization against a
-            // possible deluge of shadow properties on Object.prototype, since it
-            // is shared by every object.
-            let obj = helpers::get_builtin_type(cx, env, Some(trace), reason_op, None, "Object")?;
-            rec_flow(cx, env, trace, (&obj, u))?;
-        }
-        (
-            FunProtoT(_),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    propref: deref!(PropRef::Named {
-                        reason: reason_prop,
-                        name,
-                        ..
-                    }),
-                    ..
-                }),
-            ),
-        ) if flow_js_utils::is_function_prototype(name) => {
-            // Reaching here means the access resolved on `Function.prototype`
-            // rather than on the receiver itself. `statement.rs` reads this back
-            // to decide whether its `.call`/`.apply`/`.bind` receiver check applies.
-            if matches!(name.as_str_opt(), Some("apply" | "bind" | "call")) {
-                cx.record_fun_proto_method_lookup(reason_prop.loc().dupe());
-            }
-            // TODO: Ditto above comment for Function.prototype
-            // As in TypeScript, a function's apparent type is `CallableFunction`, which extends
-            // `Function` with the precise signatures of `call`, `apply` and `bind`.
-            let fun = helpers::get_builtin_type(
-                cx,
-                env,
-                Some(trace),
-                reason_op,
-                None,
-                "CallableFunction",
-            )?;
-            rec_flow(cx, env, trace, (&fun, u))?;
-        }
-        (
-            DefT(_, deref!(NullT(_))),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: deref!(LookupKind::Strict(strict_obj)),
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref: propref @ deref!((PropRef::Named { .. } | PropRef::Constructor(_))),
-                    lookup_action: action,
-                    method_accessible: _,
-                    ids,
-                    chain: _,
-                    ignore_dicts: _,
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty() => {
-            strict_lookup_failed(
-                cx,
-                env,
-                trace,
-                l,
-                reason_op,
-                strict_obj,
-                propref,
-                action,
-                ids.as_ref(),
-                indexer_fallback.as_deref(),
-            )?;
-        }
-
-        (
-            ObjProtoT(_),
-            LookupT(
-                deref!(data @ LookupTData {
-                    lookup_kind: deref!(LookupKind::Strict(strict_obj)),
-                    try_ts_on_failure,
-                    propref,
-                    lookup_action: action,
-                    ..
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty()
-            && is_instance_constructor_member(l, &data.lookup_kind, propref) =>
-        {
-            let propref = PropRef::Constructor(type_util::reason_of_propref(propref).dupe());
-            let action = match &**action {
-                LookupAction::LookupPropsForSubtyping(deref!(props_data)) => {
-                    LookupAction::LookupPropsForSubtyping(Box::new(LookupPropsForSubtypingData {
-                        props: props_data
-                            .props
-                            .iter()
-                            .map(|(_, up)| (propref.clone(), up.dupe()))
-                            .collect(),
-                        ..props_data.clone()
-                    }))
-                }
-                action => action.clone(),
-            };
-            rec_flow(
-                cx,
-                env,
-                trace,
-                (
-                    strict_obj,
-                    &UseT::new(LookupT(Box::new(LookupTData {
-                        propref: Box::new(propref),
-                        lookup_action: Box::new(action),
-                        chain: Chain::new(),
-                        ..data.clone()
-                    }))),
-                ),
-            )?;
-        }
-        (
-            ObjProtoT(_) | FunProtoT(_),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: deref!(LookupKind::Strict(strict_obj)),
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref: propref @ deref!((PropRef::Named { .. } | PropRef::Constructor(_))),
-                    lookup_action: action,
-                    method_accessible: _,
-                    ids,
-                    chain: _,
-                    ignore_dicts: _,
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty() => {
-            strict_lookup_failed(
-                cx,
-                env,
-                trace,
-                l,
-                reason_op,
-                strict_obj,
-                propref,
-                action,
-                ids.as_ref(),
-                indexer_fallback.as_deref(),
-            )?;
-        }
-        // A computed lookup never carries an `indexer_fallback`: an indexer answers a
-        // computed access on the spot, so there is nothing to hold back.
-        (
-            DefT(_, deref!(NullT(_))),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: deref!(LookupKind::Strict(strict_obj)),
-                    try_ts_on_failure,
-                    propref: propref @ deref!(PropRef::Computed { type_: elem_t, .. }),
-                    lookup_action: action,
-                    method_accessible: _,
-                    ids: _,
-                    chain: _,
-                    ignore_dicts: _,
-                    indexer_fallback: _,
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty() => {
-            strict_computed_lookup_failed(
-                cx, env, trace, l, reason_op, strict_obj, propref, elem_t, action,
-            )?;
-        }
-        (
-            ObjProtoT(_) | FunProtoT(_),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: deref!(LookupKind::Strict(strict_obj)),
-                    indexer_fallback: _,
-                    try_ts_on_failure,
-                    propref: propref @ deref!(PropRef::Computed { type_: elem_t, .. }),
-                    lookup_action: action,
-                    method_accessible: _,
-                    ids: _,
-                    chain: _,
-                    ignore_dicts: _,
-                }),
-            ),
-        ) if try_ts_on_failure.is_empty() => {
-            strict_computed_lookup_failed(
-                cx, env, trace, l, reason_op, strict_obj, propref, elem_t, action,
-            )?;
-        }
+        // The ends of prototype chains end lookups (see `lookup_at`).
         (
             ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(NullT(_))),
-            LookupT(
-                deref!(LookupTData {
-                    reason: reason_op,
-                    lookup_kind: deref!(LookupKind::NonstrictReturning(deref!(
-                        NonstrictReturningData(t_opt, test_opt)
-                    ))),
-                    indexer_fallback,
-                    try_ts_on_failure,
-                    propref,
-                    lookup_action: action,
-                    ids,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForLookup,
+                    collector,
                     ..
                 }),
             ),
-        ) if try_ts_on_failure.is_empty() => {
-            // An indexer matched the access on the way up, so the lookup did not fail and
-            // the not-found default does not apply.
-            if let Some(fallback) = indexer_fallback {
-                perform_lookup_action(
-                    cx,
-                    env,
-                    trace,
-                    propref,
-                    &property::property_type(&fallback.property),
-                    Some((&fallback.property, fallback.strictness_kind)),
-                    PropertySource::IndexerProperty,
-                    &fallback.obj,
-                    reason_op,
-                    action,
-                    None,
-                )?;
-            } else {
-                // don't fire
-                //
-                //  ...unless a default return value is given. Two examples:
-                //
-                //  1. A failure could arise when an unchecked module was looked up and
-                //  not found declared, in which case we consider that module's exports to
-                //  be `any`.
-                //
-                //  2. A failure could arise also when an object property is looked up in
-                //  a condition, in which case we consider the object's property to be
-                //  `mixed`.
-                let use_op = flow_js_utils::use_op_of_lookup_action(action);
-                if let Some((id, prop_reason_and_object)) = test_opt {
-                    let suggestion: Option<FlowSmolStr> = match &**propref {
-                        PropRef::Named { name, .. } => ids.as_ref().and_then(|ids| {
-                            let ids_vec: Vec<_> = ids.iter().duped().collect();
-                            prop_typo_suggestion_for_name(cx, &ids_vec, name)
-                        }),
-                        _ => None,
-                    };
-                    if !matches!(
-                        *cx.typing_mode(),
-                        flow_typing_context::TypingMode::HintEvaluationMode
-                    ) {
-                        cx.test_prop_miss(
-                            *id,
-                            name_of_propref(propref),
-                            prop_reason_and_object.dupe(),
-                            use_op.dupe(),
-                            suggestion,
-                        );
-                    }
-                }
-                match t_opt {
-                    Some((not_found, LookupDefaultResult::Unify(t))) => {
-                        FlowJs::rec_unify_with_env(
-                            cx,
-                            env,
-                            trace,
-                            use_op,
-                            UnifyCause::Uncategorized,
-                            Some(true),
-                            t,
-                            not_found,
-                        )?;
-                    }
-                    Some((not_found, LookupDefaultResult::Collect(tout))) => {
-                        tout.add(not_found.dupe());
-                    }
-                    Some((not_found, LookupDefaultResult::Lookup(lookup))) => {
-                        rec_flow(
-                            cx,
-                            env,
-                            trace,
-                            (not_found, &UseT::new(LookupT(lookup.clone()))),
-                        )?;
-                    }
-                    None => {}
-                }
-            }
+        ) => {
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // The super check only involves non-strict lookups, and these end the prototype chains
         // that the extends check goes up.
@@ -11046,7 +11181,12 @@ fn __flow_impl<'cx>(
                 literal,
                 fresh,
             })))))),
-            GetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..)
+            | MethodT(..)
+            | ConcretizeT(deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForLookup,
+                ..
+            })),
         ) => {
             match u.deref() {
                 MethodT(deref!(MethodTData {
@@ -11168,7 +11308,12 @@ fn __flow_impl<'cx>(
             DefT(reason, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
                 elem_t, strictness_kind, ..
             })))))),
-            GetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..)
+            | MethodT(..)
+            | ConcretizeT(deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForLookup,
+                ..
+            })),
         ) => {
             // The members are those of the builtin `Array` instance, with `this` being the array
             // type `T[]` of the receiver.
@@ -11226,7 +11371,12 @@ fn __flow_impl<'cx>(
                     elem_t, react_dro: Some(ReactDro(dro_loc, dro_type)), ..
                 }))
             )))),
-            GetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..)
+            | MethodT(..)
+            | ConcretizeT(deref!(ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForLookup,
+                ..
+            })),
         ) => {
             let u_mod = type_util::mod_use_op_of_use_t(
                 |use_op: &UseOp| {
@@ -11249,7 +11399,14 @@ fn __flow_impl<'cx>(
         }
         (
             DefT(reason, deref!(ArrT(arr @ deref!(TupleAT(..) | ROArrayAT(..))))),
-            GetPropT(..) | MethodT(..) | LookupT(..),
+            GetPropT(..)
+            | MethodT(..)
+            | ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForLookup,
+                    ..
+                }),
+            ),
         ) => {
             let t = elemt_of_arrtype(arr);
             let ro_arr = get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
@@ -11305,10 +11462,10 @@ fn __flow_impl<'cx>(
             DefT(lreason, deref!(MixedT(MixedFlavor::MixedFunction, _))),
             MethodT(..)
             | GetPropT(..)
-            | LookupT(..)
             | ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSetProp(_),
+                    kind: ConcretizationKind::ConcretizeForSetProp(_)
+                        | ConcretizationKind::ConcretizeForLookup,
                     ..
                 }),
             ),
@@ -11329,37 +11486,18 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
-        // A type with no properties to look up does not have the property either, so it is
-        // looked up in the next element of try_ts_on_failure, as at the end of a prototype chain.
-        (_, LookupT(deref!(lookup))) if !lookup.try_ts_on_failure.is_empty() => {
-            lookup_in_next_alternative(cx, env, trace, lookup)?;
-        }
+        // A lookup goes on with every other type where it was reached (see `lookup_at`).
         (
             _,
-            LookupT(
-                deref!(LookupTData {
-                    propref,
-                    lookup_action,
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForLookup,
+                    collector,
                     ..
                 }),
             ),
         ) => {
-            default_resolve::default_resolve_touts(None, env, reason_of_t(l).loc().dupe(), u)?;
-            let use_op = Some(use_op_of_lookup_action(lookup_action));
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EIncompatibleProp(Box::new(EIncompatiblePropData {
-                    prop: name_of_propref(propref),
-                    prop_loc: reason_of_propref(propref).loc().dupe(),
-                    object: flow_js_utils::type_reference_with_reason_for_error(
-                        l,
-                        reason_of_t(l).dupe(),
-                    ),
-                    special: flow_js_utils::error_message_kind_of_lower(l),
-                    use_op,
-                })),
-            )?;
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // Super classes are collected too, so that subclasses of `Promise` are found
         (
