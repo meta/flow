@@ -811,6 +811,9 @@ struct Walker<'e> {
     /// placeholder flows in as `any` does, every member of a union that matches gives evidence, and
     /// a rest parameter receives what the spread of the arguments makes.
     collect_all_bounds: bool,
+    /// Set while `walk_matching_union_member` is speculatively testing later union members after
+    /// an uninformative `unknown` upper bound, to bound lookahead depth to one level.
+    in_vacuous_lookahead: bool,
 }
 
 /// The arguments of a call from its first spread of unknown length on.
@@ -1086,6 +1089,7 @@ impl<'e> Walker<'e> {
             current_loc: None,
             generic_props: Vec::new(),
             collect_all_bounds: false,
+            in_vacuous_lookahead: false,
         }
     }
 
@@ -2099,16 +2103,8 @@ impl<'e> Walker<'e> {
                         return self.walk_to_union(cx, &l, rep.members_iter().duped().collect());
                     }
                 }
-                for m in &members {
-                    if !self.fits_open(cx, &l, m)? {
-                        continue;
-                    }
-                    let snapshot = self.snapshot();
-                    self.walk(cx, &l, m)?;
-                    if self.agrees_with(cx, &snapshot.vars)? {
-                        return Ok(());
-                    }
-                    self.restore(snapshot);
+                if self.walk_matching_union_member(cx, &l, &members, false)? {
+                    return Ok(());
                 }
                 let others: Vec<Type> = rep
                     .members_iter()
@@ -6107,22 +6103,8 @@ impl<'e> Walker<'e> {
         // without markers matches when `l` is a subtype of it, and is skipped otherwise. If no
         // member matches, the speculative match goes on to the bare marker, if there is one.
         if matching.len() > 1 {
-            for m in &matching {
-                if !self.has_props_of(cx, l, m) || !self.fits_open(cx, l, m)? {
-                    continue;
-                }
-                if !self.mentions(cx, m) && !self.mentions(cx, l) {
-                    if self.within_members(cx, l, std::slice::from_ref(m))? {
-                        return Ok(());
-                    }
-                    continue;
-                }
-                let snapshot = self.snapshot();
-                self.walk(cx, l, m)?;
-                if self.agrees_with(cx, &snapshot.vars)? {
-                    return Ok(());
-                }
-                self.restore(snapshot);
+            if self.walk_matching_union_member(cx, l, &matching, true)? {
+                return Ok(());
             }
             if naked.is_empty() {
                 return Ok(());
@@ -6314,6 +6296,274 @@ impl<'e> Walker<'e> {
             true,
             t,
         )
+    }
+
+    /// Whether `t` is an uninformative upper bound (`unknown`, a union containing `unknown`, or a
+    /// type alias expanding to one).
+    fn is_uninformative_upper<'cx>(&self, cx: &mut Context<'cx>, t: &Type, depth: usize) -> bool {
+        if depth >= 4 {
+            return false;
+        }
+        let resolved = self.resolve(cx, t);
+        match resolved.deref() {
+            TypeInner::DefT(_, d) => matches!(
+                d.deref(),
+                DefTInner::MixedT(MixedFlavor::MixedEverything, _)
+            ),
+            TypeInner::UnionT(_, rep) => rep
+                .members_iter()
+                .any(|m| self.is_uninformative_upper(cx, m, depth + 1)),
+            TypeInner::TypeAppT(a) if self.is_alias(cx, &a.type_) => self
+                .expand_typeapp(cx, &resolved)
+                .is_some_and(|e| self.is_uninformative_upper(cx, &e, depth + 1)),
+            _ => false,
+        }
+    }
+
+    /// Whether `t` is empty (`empty`, a union whose members are all empty, or a type alias
+    /// expanding to empty).
+    fn is_empty_bound<'cx>(&self, cx: &mut Context<'cx>, t: &Type, depth: usize) -> bool {
+        if depth >= 4 {
+            return false;
+        }
+        let resolved = self.resolve(cx, t);
+        match resolved.deref() {
+            TypeInner::DefT(_, d) => matches!(d.deref(), DefTInner::EmptyT),
+            TypeInner::UnionT(_, rep) => rep
+                .members_iter()
+                .all(|m| self.is_empty_bound(cx, m, depth + 1)),
+            TypeInner::TypeAppT(a) if self.is_alias(cx, &a.type_) => self
+                .expand_typeapp(cx, &resolved)
+                .is_some_and(|e| self.is_empty_bound(cx, &e, depth + 1)),
+            _ => false,
+        }
+    }
+
+    /// Whether `t` is `any`, a placeholder, a union containing one, or a type alias expanding to
+    /// one.
+    fn has_any_or_placeholder<'cx>(&self, cx: &mut Context<'cx>, t: &Type, depth: usize) -> bool {
+        if depth == 0 && flow_js_utils::tvar_visitors::has_placeholders(cx, t) {
+            return true;
+        }
+        if depth >= 4 {
+            return false;
+        }
+        let resolved = self.resolve(cx, t);
+        match resolved.deref() {
+            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => true,
+            TypeInner::UnionT(_, rep) => rep
+                .members_iter()
+                .any(|m| self.has_any_or_placeholder(cx, m, depth + 1)),
+            TypeInner::TypeAppT(a) if self.is_alias(cx, &a.type_) => self
+                .expand_typeapp(cx, &resolved)
+                .is_some_and(|e| self.has_any_or_placeholder(cx, &e, depth + 1)),
+            _ => false,
+        }
+    }
+
+    /// Whether `t` is a degenerate bound (`any`, `empty`, or a placeholder) that must not replace
+    /// an `unknown` upper bound.
+    fn is_degenerate_bound<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
+        self.has_any_or_placeholder(cx, t, 0) || self.is_empty_bound(cx, t, 0)
+    }
+
+    /// If walking a union member since `snapshot` gave at least one unconstrained marker only
+    /// uninformative `unknown` upper bound(s), and added no other evidence to any marker or
+    /// deferred queue, returns those vacuous markers.
+    fn vacuous_mixed_upper_markers<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        snapshot: &Snapshot,
+    ) -> Option<Vec<SubstName>> {
+        if self.deferred.len() != snapshot.deferred.len()
+            || self.pending_spreads.len() != snapshot.pending_spreads.len()
+            || self.spread_tuple_pairs.len() != snapshot.spread_tuple_pairs.len()
+            || self.generic_props.len() != snapshot.generic_props_len
+        {
+            return None;
+        }
+        let mut vacuous = Vec::new();
+        for (name, now) in &self.vars {
+            let Some(old) = snapshot.vars.get(name) else {
+                continue;
+            };
+            let added_lower = newly_direct(&old.lower, &now.lower).next().is_some()
+                || now.lower.len() > old.lower.len();
+            let added_exact = now.exact.len() > old.exact.len();
+            let added_placeholder = old.placeholder.is_none() && now.placeholder.is_some();
+            let added_upper = newly_direct(&old.upper, &now.upper).next().is_some()
+                || now.upper.len() > old.upper.len();
+            if !added_lower && !added_exact && !added_placeholder && !added_upper {
+                continue;
+            }
+            if !added_lower
+                && !added_exact
+                && !added_placeholder
+                && now.lower.is_empty()
+                && now.exact.is_empty()
+                && now.placeholder.is_none()
+                && now
+                    .upper
+                    .iter()
+                    .all(|(t, _)| self.is_uninformative_upper(cx, t, 0))
+            {
+                vacuous.push(name.dupe());
+            } else {
+                return None;
+            }
+        }
+        (!vacuous.is_empty()).then_some(vacuous)
+    }
+
+    /// Whether walking a candidate member since `before` gave at least one marker in `vacuous` a
+    /// concrete direct upper bound while still upper-bounding every marker in `vacuous` (without
+    /// adding lower/exact bounds on them or degenerate bounds on any marker).
+    fn improves_vacuous_markers<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        before: &BTreeMap<SubstName, Bounds>,
+        vacuous: &[SubstName],
+    ) -> bool {
+        for (name, now) in &self.vars {
+            let Some(old) = before.get(name) else {
+                continue;
+            };
+            if old.placeholder.is_none() && now.placeholder.is_some() {
+                return false;
+            }
+            let any_bad_lower = now.lower[old.lower.len()..]
+                .iter()
+                .map(|(t, _)| t)
+                .chain(newly_direct(&old.lower, &now.lower))
+                .any(|t| self.is_degenerate_bound(cx, t));
+            let any_bad_upper = now.upper[old.upper.len()..]
+                .iter()
+                .map(|(t, _)| t)
+                .chain(newly_direct(&old.upper, &now.upper))
+                .any(|t| self.is_degenerate_bound(cx, t));
+            let any_bad_exact = now.exact[old.exact.len()..]
+                .iter()
+                .any(|t| self.is_degenerate_bound(cx, t));
+            if any_bad_lower || any_bad_upper || any_bad_exact {
+                return false;
+            }
+        }
+        let mut improved = false;
+        for name in vacuous {
+            let (Some(old), Some(now)) = (before.get(name), self.vars.get(name)) else {
+                return false;
+            };
+            if now.lower.len() > old.lower.len() || now.exact.len() > old.exact.len() {
+                return false;
+            }
+            let mut new_uppers = newly_direct(&old.upper, &now.upper).peekable();
+            if new_uppers.peek().is_none() {
+                return false;
+            }
+            if new_uppers.any(|t| !self.is_uninformative_upper(cx, t, 0)) {
+                improved = true;
+            }
+        }
+        improved
+    }
+
+    /// Walks `l` against the first member of `members` that fits it and agrees with the evidence so
+    /// far. When walking a return hint and the first matching concrete member only gives
+    /// unconstrained marker(s) an uninformative `unknown` upper bound, looks ahead for a later
+    /// fitting member that gives a concrete upper bound without introducing degenerate bounds,
+    /// recording those lookahead upper bounds at `Priority::Reversal` so later direct constraints
+    /// still take precedence.
+    fn walk_matching_union_member<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        l: &Type,
+        members: &[Type],
+        check_props: bool,
+    ) -> Result<bool, FlowJsException> {
+        let l_mentions = self.mentions(cx, l);
+        for (idx, m) in members.iter().enumerate() {
+            if check_props && !self.has_props_of(cx, l, m) {
+                continue;
+            }
+            if check_props && !l_mentions && !self.mentions(cx, m) {
+                if self.within_members(cx, l, std::slice::from_ref(m))? {
+                    return Ok(true);
+                }
+                continue;
+            }
+            if !self.fits_open(cx, l, m)? {
+                continue;
+            }
+            let can_lookahead = !self.in_vacuous_lookahead
+                && self.in_hint
+                && !self.collect_all_bounds
+                && l_mentions
+                && !self.mentions(cx, m)
+                && idx + 1 < members.len();
+            let saved_reached =
+                (can_lookahead && self.tracks_reach()).then(|| self.reached.clone());
+            let snapshot = self.snapshot();
+            self.walk(cx, l, m)?;
+            if !self.agrees_with(cx, &snapshot.vars)? {
+                self.restore(snapshot);
+                continue;
+            }
+            if can_lookahead && let Some(vacuous) = self.vacuous_mixed_upper_markers(cx, &snapshot)
+            {
+                let mut snapshot = Some(snapshot);
+                self.in_vacuous_lookahead = true;
+                let lookahead = (|| -> Result<(), FlowJsException> {
+                    let mut improved = false;
+                    for m2 in &members[idx + 1..] {
+                        if self.mentions(cx, m2)
+                            || (check_props && !self.has_props_of(cx, l, m2))
+                            || !self.fits_open(cx, l, m2)?
+                        {
+                            continue;
+                        }
+                        if let Some(snap) = snapshot.take() {
+                            self.restore(snap);
+                            if let Some(ref reached) = saved_reached {
+                                self.reached = reached.clone();
+                            }
+                        }
+                        let cand_snap = self.snapshot();
+                        self.walk(cx, l, m2)?;
+                        if self.improves_vacuous_markers(cx, &cand_snap.vars, &vacuous)
+                            && self.agrees_with(cx, &cand_snap.vars)?
+                            && self.within_bounds(cx, &cand_snap.vars)?
+                            && self.fits_solution_so_far(cx, l, m2)?
+                        {
+                            for name in &vacuous {
+                                if let (Some(old), Some(now)) =
+                                    (cand_snap.vars.get(name), self.vars.get_mut(name))
+                                {
+                                    for (_, p) in &mut now.upper[old.upper.len()..] {
+                                        if *p == Priority::Direct {
+                                            *p = Priority::Reversal;
+                                        }
+                                    }
+                                }
+                            }
+                            improved = true;
+                            break;
+                        }
+                        self.restore(cand_snap);
+                        if let Some(ref reached) = saved_reached {
+                            self.reached = reached.clone();
+                        }
+                    }
+                    if !improved && snapshot.is_none() {
+                        self.walk(cx, l, m)?;
+                    }
+                    Ok(())
+                })();
+                self.in_vacuous_lookahead = false;
+                lookahead?;
+            }
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     /// Whether `l` is a subtype of the union of `members` that mention no marker.
