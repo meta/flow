@@ -15,7 +15,7 @@ flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 hashbrown = "0.17.2"
 logos = "0.16.2"
 regex = "1.13.2"
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 
 [dev-dependencies]

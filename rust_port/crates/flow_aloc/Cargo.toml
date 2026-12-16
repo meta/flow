@@ -9,4 +9,4 @@ edition = "2024"
 dupe = "0.9.1"
 flow_packed_locs = { path = "../flow_packed_locs" }
 flow_parser = { path = "../flow_parser" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }

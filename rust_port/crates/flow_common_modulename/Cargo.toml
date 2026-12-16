@@ -10,5 +10,5 @@ dupe = "0.9.1"
 flow_common = { path = "../flow_common" }
 flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 flow_parser = { path = "../flow_parser" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 starlark_map = "0.14.2"

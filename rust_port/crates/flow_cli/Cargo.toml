@@ -68,7 +68,7 @@ flow_utils_concurrency = { path = "../flow_utils_concurrency" }
 flow_utils_tty = { path = "../flow_utils_tty" }
 libc = "0.2.191"
 lsp-types = "0.97"
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

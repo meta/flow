@@ -12,7 +12,7 @@ flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 flow_parser = { path = "../flow_parser" }
 flow_parser_utils = { path = "../flow_parser_utils" }
 flow_type_sig = { path = "../flow_type_sig" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 
 [dev-dependencies]
 bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }

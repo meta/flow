@@ -14,7 +14,7 @@ flow_common_cycle_hash = { path = "../flow_common_cycle_hash" }
 flow_data_structure_wrapper = { path = "../flow_data_structure_wrapper" }
 flow_parser = { path = "../flow_parser" }
 flow_parser_utils = { path = "../flow_parser_utils" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 vec1 = { version = "1.12.1", features = ["serde"] }
 
 [dev-dependencies]
