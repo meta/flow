@@ -2690,23 +2690,8 @@ impl<'e> Walker<'e> {
             (DefTInner::ObjT(lo), DefTInner::ObjT(uo)) => {
                 self.walk_obj(cx, type_util::reason_of_t(l), lo, uo)
             }
-            (DefTInner::FunT(..), DefTInner::ObjT(uo)) => match uo.call_t {
-                Some(id) => {
-                    let call = cx.find_call(id);
-                    self.walk(cx, l, &call)
-                }
-                None => Ok(()),
-            },
-            // A function against an instance with a call signature, such as a callable interface:
-            // the call signature, as in subtyping.
-            (DefTInner::FunT(..), DefTInner::InstanceT(ui)) => {
-                match (self.ancestors(cx, ui).into_iter()).find_map(|i| i.inst.inst_call_t) {
-                    Some(id) => {
-                        let call = cx.find_call(id);
-                        self.walk(cx, l, &call)
-                    }
-                    None => Ok(()),
-                }
+            (DefTInner::FunT(statics, lf), DefTInner::ObjT(_) | DefTInner::InstanceT(_)) => {
+                self.walk_fun_to_obj_or_inst(cx, l, statics, lf, ud, false)
             }
             (DefTInner::ObjT(lo), DefTInner::FunT(..)) => match lo.call_t {
                 Some(id) => {
@@ -2737,10 +2722,13 @@ impl<'e> Walker<'e> {
                 let depths = (0, self.inst_depth(cx, ui, 0));
                 let (lo, ui) = (lo.dupe(), ui.dupe());
                 self.nested(cx, key, depths, move |this, cx| {
-                    let lp = cx.find_props(lo.props_tmap.dupe());
+                    let mut lp = cx.find_props(lo.props_tmap.dupe());
                     let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
                     let up = this.inst_props(cx, &ui);
                     let ud = this.inst_dicts(cx, &ui);
+                    if ld.is_empty() {
+                        this.fill_proto_props(cx, &lo.proto_t, &up, &mut lp)?;
+                    }
                     this.walk_props(cx, &lp, &ld, &up, &ud, true, lo.literal.is_literal())?;
                     let ucall = this
                         .ancestors(cx, &ui)
@@ -3415,22 +3403,63 @@ impl<'e> Walker<'e> {
         Ok(elem.filter(|t| !flow_js_utils::tvar_visitors::has_placeholders(cx, t)))
     }
 
-    /// The type read from the property `name` of `receiver`, an instance or an object.
+    /// The type read from the property `name` of `receiver`, an instance, an object, or a
+    /// function's statics.
     fn prop_of<'cx>(&self, cx: &mut Context<'cx>, receiver: &Type, name: &str) -> Option<Type> {
-        let name = Name::new(FlowSmolStr::new(name));
-        let receiver = self.resolve(cx, receiver);
-        let TypeInner::DefT(_, d) = receiver.deref() else {
+        self.prop_of_at(cx, receiver, &Name::new(FlowSmolStr::new(name)), 0)
+    }
+
+    fn prop_of_at<'cx>(
+        &self,
+        cx: &mut Context<'cx>,
+        receiver: &Type,
+        name: &Name,
+        depth: u32,
+    ) -> Option<Type> {
+        if depth > MAX_DEPTH {
             return None;
-        };
-        let prop = match d.deref() {
-            DefTInner::InstanceT(i) => self.inst_prop(cx, i, &name)?,
-            DefTInner::ObjT(o) => cx
-                .find_props(o.props_tmap.dupe())
-                .get(&name)
-                .map(|p| p.dupe())?,
-            _ => return None,
-        };
-        property::read_t(&prop)
+        }
+        let receiver = self.resolve(cx, receiver);
+        match receiver.deref() {
+            TypeInner::NamespaceT(ns) => self.prop_of_at(cx, &ns.values_type, name, depth + 1),
+            TypeInner::IntersectionT(_, rep) => rep
+                .members_iter()
+                .find_map(|m| self.prop_of_at(cx, m, name, depth + 1)),
+            TypeInner::DefT(_, d) => {
+                let prop = match d.deref() {
+                    DefTInner::InstanceT(i) => self.inst_prop(cx, i, name)?,
+                    DefTInner::ObjT(o) => cx
+                        .find_props(o.props_tmap.dupe())
+                        .get(name)
+                        .map(|p| p.dupe())?,
+                    DefTInner::FunT(statics, _) => {
+                        let statics = self.resolve(cx, statics);
+                        let TypeInner::DefT(_, sd) = statics.deref() else {
+                            return None;
+                        };
+                        let DefTInner::ObjT(o) = sd.deref() else {
+                            return None;
+                        };
+                        cx.find_props(o.props_tmap.dupe())
+                            .get(name)
+                            .map(|p| p.dupe())?
+                    }
+                    DefTInner::PolyT(p) => {
+                        let body = self.resolve(cx, &p.t_out);
+                        let TypeInner::DefT(_, bd) = body.deref() else {
+                            return None;
+                        };
+                        let DefTInner::FunT(statics, _) = bd.deref() else {
+                            return None;
+                        };
+                        return self.prop_of_at(cx, statics, name, depth + 1);
+                    }
+                    _ => return None,
+                };
+                property::read_t(&prop)
+            }
+            _ => None,
+        }
     }
 
     /// The type of the property that the indexed access `d` of the object type `object` reads, as
@@ -4378,10 +4407,13 @@ impl<'e> Walker<'e> {
         // As with arguments, generic values go after the other props, which they are
         // instantiated against the evidence of: those of an object literal argument after the other
         // arguments and the hint.
-        let (generic_values, others): (Vec<_>, Vec<_>) = up.iter().partition(|(name, _)| {
-            lp.get(name)
-                .and_then(property::read_t)
-                .is_some_and(|t| self.is_generic_value(cx, &t))
+        let (generic_values, others): (Vec<_>, Vec<_>) = up.iter().partition(|(name, uprop)| {
+            !property::read_slot_of_property_type(&property::property_type(uprop))
+                .is_some_and(|(t, _)| self.marker_of(&self.resolve(cx, &t)).is_some())
+                && lp
+                    .get(name)
+                    .and_then(property::read_t)
+                    .is_some_and(|t| self.is_generic_value(cx, &t))
         });
         let generic_values = if self.in_args && lower_is_literal {
             for (name, uprop) in generic_values {
@@ -4597,17 +4629,9 @@ impl<'e> Walker<'e> {
         let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
         let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
         // What `l` does not have, subtyping looks up in its prototype: the statics of a class
-        // inherit those of its superclass.
+        // inherit those of its superclass, and function statics inherit from `CallableFunction`.
         if ld.is_empty() {
-            let missing: Vec<Name> = (up.iter())
-                .filter(|(name, _)| !lp.contains_key(name))
-                .map(|(name, _)| name.dupe())
-                .collect();
-            for name in missing {
-                if let Some(prop) = self.proto_prop(cx, &lo.proto_t, &name)? {
-                    lp.insert(name, prop);
-                }
-            }
+            self.fill_proto_props(cx, &lo.proto_t, &up, &mut lp)?;
         }
         self.walk_props(cx, &lp, &ld, &up, &ud, true, lo.literal.is_literal())?;
         // As subtyping flows `mixed`, the unknown properties of an inexact object, to the indexer of
@@ -4638,6 +4662,31 @@ impl<'e> Walker<'e> {
         Ok(())
     }
 
+    fn fill_proto_props<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        proto: &Type,
+        up: &properties::PropertiesMap,
+        lp: &mut properties::PropertiesMap,
+    ) -> Result<(), FlowJsException> {
+        let proto_mentions = self.mentions(cx, proto);
+        let missing: Vec<Name> = (up.iter())
+            .filter(|(name, uprop)| {
+                !lp.contains_key(name)
+                    && (proto_mentions
+                        || property::read_t(uprop).is_some_and(|t| self.mentions(cx, &t))
+                        || property::write_t(uprop).is_some_and(|t| self.mentions(cx, &t)))
+            })
+            .map(|(name, _)| name.dupe())
+            .collect();
+        for name in missing {
+            if let Some(prop) = self.proto_prop(cx, proto, &name)? {
+                lp.insert(name, prop);
+            }
+        }
+        Ok(())
+    }
+
     /// The property `name` of the prototype `proto`, own or inherited. The prototype of the statics
     /// of a class is its superclass, whose statics have the superclass of that as theirs.
     fn proto_prop<'cx>(
@@ -4650,6 +4699,22 @@ impl<'e> Walker<'e> {
         let mut proto = proto.dupe();
         loop {
             let mut obj = self.resolve(cx, &proto);
+            if let TypeInner::FunProtoT(reason) = obj.deref() {
+                if let Some(fun_proto) = sandbox(cx, self.env, self.preserve, |cx| {
+                    FlowJs::get_builtin_type_with_env(
+                        cx,
+                        self.env,
+                        self.trace,
+                        reason,
+                        Some(true),
+                        "CallableFunction",
+                    )
+                })? && let Some(i) = self.instance_of(cx, &fun_proto)?
+                {
+                    return Ok(self.inst_prop(cx, &i, name));
+                }
+                return Ok(None);
+            }
             if let TypeInner::DefT(_, d) = obj.deref()
                 && let DefTInner::ClassT(instance) = d.deref()
             {
@@ -6087,7 +6152,9 @@ impl<'e> Walker<'e> {
                         return Ok(());
                     }
                     for m in &candidates {
-                        if matches!(self.head(cx, m), Head::Inst(_)) && !self.fits_open(cx, l, m)? {
+                        if matches!(self.head(cx, m), Head::Inst(_) | Head::Obj)
+                            && !self.fits_open(cx, l, m)?
+                        {
                             continue;
                         }
                         let snapshot = self.snapshot();
@@ -9112,11 +9179,126 @@ impl<'e> Walker<'e> {
         let instance = subst(cx, &theta, &p.t_out);
         // A type parameter without evidence stands for the fresh type variable the flow-based
         // solve instantiates it with, which the markers are unified with, so it decides none.
+        // Function statics do not depend on the function's own type parameters, so when `statics`
+        // is untouched by the substitution, walk them without softening exact bounds.
+        if fallback {
+            let orig = self.resolve(cx, &p.t_out);
+            let inst = self.resolve(cx, &instance);
+            if let TypeInner::DefT(_, orig_d) = orig.deref()
+                && let DefTInner::FunT(orig_statics, _) = orig_d.deref()
+                && let TypeInner::DefT(_, inst_d) = inst.deref()
+                && let DefTInner::FunT(inst_statics, inst_lf) = inst_d.deref()
+                && orig_statics.ptr_eq(inst_statics)
+                && let TypeInner::DefT(_, ud) = u.deref()
+                && matches!(ud.deref(), DefTInner::ObjT(_) | DefTInner::InstanceT(_))
+            {
+                return self.walk_fun_to_obj_or_inst(cx, &inst, inst_statics, inst_lf, ud, true);
+            }
+        }
         let soft = self.soft_exact;
         self.soft_exact = soft || fallback;
         let result = self.walk(cx, &instance, u);
         self.soft_exact = soft;
         result
+    }
+
+    /// Walks a function against an object or interface type: its call signature (if any), and
+    /// its static properties directly in the enclosing `walk_pair` frame (mirroring
+    /// `subtyping_kit`'s `FunT ~> ObjT` / `FunT ~> InstanceT` without opening a nested frame that
+    /// would re-reach call-signature markers or reset `own_reach`).
+    fn walk_fun_to_obj_or_inst<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        l: &Type,
+        statics: &Type,
+        lf: &FunType,
+        ud: &DefTInner,
+        soft_call: bool,
+    ) -> Result<(), FlowJsException> {
+        let call = match ud {
+            DefTInner::ObjT(uo) => uo.call_t,
+            DefTInner::InstanceT(ui) => {
+                (self.ancestors(cx, ui).into_iter()).find_map(|i| i.inst.inst_call_t)
+            }
+            _ => None,
+        };
+        if let Some(id) = call {
+            let call = cx.find_call(id);
+            let soft = self.soft_exact;
+            self.soft_exact = soft || soft_call;
+            let res = self.walk(cx, l, &call);
+            self.soft_exact = soft;
+            res?;
+        }
+        let allowed = match ud {
+            DefTInner::ObjT(uo) => {
+                !matches!(uo.flags.obj_kind, ObjKind::Indexed(_))
+                    && (!matches!(uo.flags.obj_kind, ObjKind::Exact)
+                        || lf
+                            .strictness_kind
+                            .join(uo.strictness_kind)
+                            .is_typescript_loose())
+            }
+            DefTInner::InstanceT(ui) => {
+                matches!(ui.inst.inst_kind, InstanceKind::InterfaceKind { .. })
+            }
+            _ => false,
+        };
+        if !allowed {
+            return Ok(());
+        }
+        let statics = self.resolve(cx, statics);
+        let (mut lp, ld, proto_t, is_literal) = match statics.deref() {
+            TypeInner::DefT(_, d) => match d.deref() {
+                DefTInner::ObjT(lo) => (
+                    cx.find_props(lo.props_tmap.dupe()),
+                    obj_type::get_dicts(&lo.flags.obj_kind).to_vec(),
+                    lo.proto_t.dupe(),
+                    lo.literal.is_literal(),
+                ),
+                DefTInner::MixedT(_, _) => (
+                    properties::PropertiesMap::new(),
+                    Vec::new(),
+                    Type::new(TypeInner::FunProtoT(type_util::reason_of_t(l).dupe())),
+                    false,
+                ),
+                _ => return Ok(()),
+            },
+            // Methods carry `dummy_static` (`AnyT`); `quick_error_fun_as_obj` treats it as having
+            // no own properties, so walk an empty property map with `FunProtoT` rather than
+            // propagating `any` or skipping property accounting.
+            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => (
+                properties::PropertiesMap::new(),
+                Vec::new(),
+                Type::new(TypeInner::FunProtoT(type_util::reason_of_t(l).dupe())),
+                false,
+            ),
+            _ => return Ok(()),
+        };
+        match ud {
+            DefTInner::ObjT(uo) => {
+                let up = cx.find_props(uo.props_tmap.dupe());
+                let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
+                if ld.is_empty() {
+                    self.fill_proto_props(cx, &proto_t, &up, &mut lp)?;
+                }
+                self.walk_props(cx, &lp, &ld, &up, &ud, true, is_literal)
+            }
+            DefTInner::InstanceT(ui) => {
+                let key = Nesting::Classes(None, Some(ui.inst.class_id.dupe()));
+                let depths = (0, self.inst_depth(cx, ui, 0));
+                let ui = ui.dupe();
+                self.nested(cx, key, depths, move |this, cx| {
+                    let up = this.inst_props(cx, &ui);
+                    let ud = this.inst_dicts(cx, &ui);
+                    if ld.is_empty() {
+                        this.fill_proto_props(cx, &proto_t, &up, &mut lp)?;
+                    }
+                    this.walk_props(cx, &lp, &ld, &up, &ud, true, is_literal)
+                })
+            }
+            _ => Ok(()),
+        }
     }
 }
 

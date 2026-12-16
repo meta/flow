@@ -308,6 +308,481 @@ References:
                                                     ^^^^^^^^^^^^^ [4]
 
 
+Error ----------------------------------------------------------------------------------------- function_statics.js:27:1
+
+Cannot cast `pExists(...)` to `Promise<string>` because in type argument `T` [1]: `boolean` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   function_statics.js:27:1
+    27| pExists('a') as Promise<string>; // error
+        ^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   node_modules/ts_promisify/index.d.ts:32:49
+    32|   function __promisify__(path: string): Promise<boolean>;
+                                                        ^^^^^^^ [2]
+   function_statics.js:27:25
+    27| pExists('a') as Promise<string>; // error
+                                ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:32:1
+
+Cannot cast `pExec(...)` to `Promise<{stdout: number}>` because in type argument `T` [1] > property `stdout`:
+`string` [2] is incompatible with `number` [3]. [incompatible-type]
+
+   function_statics.js:32:1
+    32| pExec('ls') as Promise<{stdout: number}>; // error
+        ^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   node_modules/ts_promisify/index.d.ts:43:57
+    43|   function __promisify__(cmd: string): Promise<{stdout: string}>;
+                                                                ^^^^^^ [2]
+   function_statics.js:32:33
+    32| pExec('ls') as Promise<{stdout: number}>; // error
+                                        ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:37:1
+
+Cannot cast `pReadFile(...)` to `Promise<number>` because in type argument `T` [1]: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
+
+   function_statics.js:37:1
+    37| pReadFile('a', 'utf8') as Promise<number>; // error
+        ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   node_modules/ts_promisify/index.d.ts:57:63
+    57|   function __promisify__(path: string, opts: 'utf8'): Promise<string>;
+                                                                      ^^^^^^ [2]
+   function_statics.js:37:35
+    37| pReadFile('a', 'utf8') as Promise<number>; // error
+                                          ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:42:15
+
+Cannot cast `pSetImmediate(...)` to `Promise<string>` because in type argument `T` [1]: `42` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   function_statics.js:42:15
+    42| pSetImmediate(42) as Promise<string>; // error
+                      ^^ [2]
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   function_statics.js:42:30
+    42| pSetImmediate(42) as Promise<string>; // error
+                                     ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:46:1
+
+Cannot cast `pWithType(...)` to `Promise<number>` because in type argument `T` [1]: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
+
+   function_statics.js:46:1
+    46| pWithType('a') as Promise<number>; // error
+        ^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   node_modules/ts_promisify/index.d.ts:75:62
+    75|   function __promisify__(path: string, opts?: Opts): Promise<string>;
+                                                                     ^^^^^^ [2]
+   function_statics.js:46:27
+    46| pWithType('a') as Promise<number>; // error
+                                  ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:51:1
+
+Cannot cast `pPlain(...)` to `Promise<string>` because in type argument `T` [1]: `number` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   function_statics.js:51:1
+    51| pPlain('a') as Promise<string>; // error
+        ^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   node_modules/ts_promisify/index.d.ts:98:64
+    98| export declare function plain(arg: string, cb: (err: any, res: number) => void): void;
+                                                                       ^^^^^^ [2]
+   function_statics.js:51:24
+    51| pPlain('a') as Promise<string>; // error
+                               ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:56:1
+
+Cannot cast `r1` to `Promise<number>` because in type argument `T` [1]: `string` [2] is incompatible with `number` [3].
+[incompatible-type]
+
+   function_statics.js:56:1
+    56| r1 as Promise<number>; // error
+        ^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   node_modules/ts_promisify/index.d.ts:57:63
+    57|   function __promisify__(path: string, opts: 'utf8'): Promise<string>;
+                                                                      ^^^^^^ [2]
+   function_statics.js:56:15
+    56| r1 as Promise<number>; // error
+                      ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:60:1
+
+Cannot cast `r2` to `Promise<string>` because in type argument `T` [1]: `number` [2] is incompatible with `string` [3].
+[incompatible-type]
+
+   function_statics.js:60:1
+    60| r2 as Promise<string>; // error
+        ^^
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   function_statics.js:58:48
+    58| const r2 = runPromisified(setImmediate, f => f(42));
+                                                       ^^ [2]
+   function_statics.js:60:15
+    60| r2 as Promise<string>; // error
+                      ^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:65:1
+
+Cannot cast `both` to `[string, number]` because in index `0`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   function_statics.js:65:1
+   65| both as [string, number]; // error
+       ^^^^
+
+References:
+   node_modules/ts_promisify/index.d.ts:78:38
+   78| export declare function fnWithTag(x: number): void;
+                                            ^^^^^^ [1]
+   function_statics.js:65:10
+   65| both as [string, number]; // error
+                ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:65:1
+
+Cannot cast `both` to `[string, number]` because in index `1`: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   function_statics.js:65:1
+   65| both as [string, number]; // error
+       ^^^^
+
+References:
+   node_modules/ts_promisify/index.d.ts:80:14
+   80|   const tag: string;
+                    ^^^^^^ [1]
+   function_statics.js:65:18
+   65| both as [string, number]; // error
+                        ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:69:1
+
+Cannot cast `takeObj(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   function_statics.js:69:1
+   69| takeObj(fnWithTag) as number; // error
+       ^^^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/ts_promisify/index.d.ts:80:14
+   80|   const tag: string;
+                    ^^^^^^ [1]
+   function_statics.js:69:23
+   69| takeObj(fnWithTag) as number; // error
+                             ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:70:13
+
+Cannot call `takeIndexed` with `fnWithTag` bound to `x` because `(x: number) => void` [1] is incompatible with indexed
+`{[k: string]: any}` [2]. [incompatible-function-indexer]
+
+   function_statics.js:70:13
+   70| takeIndexed(fnWithTag); // error
+                   ^^^^^^^^^
+
+References:
+   node_modules/ts_promisify/index.d.ts:78:34
+   78| export declare function fnWithTag(x: number): void;
+                                        ^^^^^^^^^^^^^^^^^ [1]
+   node_modules/ts_promisify/index.d.ts:27:43
+   27| export declare function takeIndexed<T>(x: {[k: string]: T}): T;
+                                                 ^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:73:9
+
+Cannot call `takeObj` with `plain` bound to `x` because `(arg: string, cb: (err: any, res: number) => void) => void` [1]
+is incompatible with `{tag: unknown}` [2]. [incompatible-type]
+
+Functions without statics are not compatible with objects.
+
+   function_statics.js:73:9
+   73| takeObj(plain); // error
+               ^^^^^
+
+References:
+   node_modules/ts_promisify/index.d.ts:98:30
+   98| export declare function plain(arg: string, cb: (err: any, res: number) => void): void;
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   node_modules/ts_promisify/index.d.ts:26:39
+   26| export declare function takeObj<T>(x: {tag: T}): T;
+                                             ^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:75:9
+
+Cannot call `takeObj` with `holder.method` bound to `x` because `(this: Holder, arg: string) => void` [1] is
+incompatible with `{tag: unknown}` [2]. [incompatible-type]
+
+Functions without statics are not compatible with objects.
+
+   function_statics.js:75:9
+    75| takeObj(holder.method); // error
+                ^^^^^^^^^^^^^
+
+References:
+   node_modules/ts_promisify/index.d.ts:101:3
+   101|   method(arg: string): void;
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   node_modules/ts_promisify/index.d.ts:26:39
+    26| export declare function takeObj<T>(x: {tag: T}): T;
+                                              ^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:84:1
+
+Cannot cast `flowTakeInexact(...)` to `number` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   function_statics.js:84:1
+   84| flowTakeInexact(flowFn) as number; // error
+       ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   function_statics.js:79:14
+   79| flowFn.tag = 'hello';
+                    ^^^^^^^ [1]
+   function_statics.js:84:28
+   84| flowTakeInexact(flowFn) as number; // error
+                                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- function_statics.js:86:1
+
+Cannot cast `flowTakeInterface(...)` to `number` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   function_statics.js:86:1
+   86| flowTakeInterface(flowFn) as number; // error
+       ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   function_statics.js:79:14
+   79| flowFn.tag = 'hello';
+                    ^^^^^^^ [1]
+   function_statics.js:86:30
+   86| flowTakeInterface(flowFn) as number; // error
+                                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:87:15
+
+Cannot call `flowTakeExact` with `flowFn` bound to `x` because inexact `(x: number) => void` [1] is incompatible with
+exact `{tag: any}` [2]. [incompatible-exact]
+
+   function_statics.js:87:15
+   87| flowTakeExact(flowFn); // error: exact Flow object rejects function
+                     ^^^^^^
+
+References:
+   function_statics.js:78:1
+   78| function flowFn(x: number): void {}
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   function_statics.js:81:38
+   81| declare function flowTakeExact<T>(x: {tag: T}): T;
+                                            ^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:96:10
+
+Cannot cast `pFlowGen(...)` to `Promise<string>` because in type argument `T` [1]: `42` [2] is incompatible with
+`string` [3]. [incompatible-type]
+
+   function_statics.js:96:10
+    96| pFlowGen(42) as Promise<string>; // error
+                 ^^ [2]
+
+References:
+   <BUILTINS>/misc.js:169:23
+   169| interface Promise<out T = unknown> {}
+                              ^ [1]
+   function_statics.js:96:25
+    96| pFlowGen(42) as Promise<string>; // error
+                                ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------- function_statics.js:100:17
+
+Cannot call `flowTakeInexact` with `plainFlowFn` bound to `x` because `() => void` [1] is incompatible with
+`{tag: any, ...}` [2]. [incompatible-type]
+
+Functions without statics are not compatible with objects.
+
+   function_statics.js:100:17
+   100| flowTakeInexact(plainFlowFn); // error
+                        ^^^^^^^^^^^
+
+References:
+   function_statics.js:99:1
+    99| function plainFlowFn() {}
+        ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   function_statics.js:80:40
+    80| declare function flowTakeInexact<T>(x: {tag: T, ...}): T;
+                                               ^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- function_statics.js:101:19
+
+Cannot call `flowTakeInterface` with `plainFlowFn` bound to `x` because `() => void` [1] is incompatible with
+`interface {tag: any}` [2]. [incompatible-type]
+
+Functions without statics are not compatible with objects.
+
+   function_statics.js:101:19
+   101| flowTakeInterface(plainFlowFn); // error
+                          ^^^^^^^^^^^
+
+References:
+   function_statics.js:99:1
+    99| function plainFlowFn() {}
+        ^^^^^^^^^^^^^^^^^^^^^^ [1]
+   function_statics.js:82:42
+    82| declare function flowTakeInterface<T>(x: interface {tag: T}): T;
+                                                 ^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:106:1
+
+Cannot call `flowTakeOpt` because `T` [1] is underconstrained by call of `flowTakeOpt` [2]. Either add explicit type
+arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   function_statics.js:106:1
+   106| flowTakeOpt(plainFlowFn); // error: underconstrained
+        ^^^^^^^^^^^
+
+References:
+   function_statics.js:105:30
+   105| declare function flowTakeOpt<T>(x: {tag?: T, ...}): T;
+                                     ^ [1]
+   function_statics.js:106:1
+   106| flowTakeOpt(plainFlowFn); // error: underconstrained
+        ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:107:1
+
+Cannot call `flowTakeOpt` because `T` [1] is underconstrained by call of `flowTakeOpt` [2]. Either add explicit type
+arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   function_statics.js:107:1
+   107| flowTakeOpt(holder.method); // error: underconstrained
+        ^^^^^^^^^^^
+
+References:
+   function_statics.js:105:30
+   105| declare function flowTakeOpt<T>(x: {tag?: T, ...}): T;
+                                     ^ [1]
+   function_statics.js:107:1
+   107| flowTakeOpt(holder.method); // error: underconstrained
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:115:1
+
+Cannot cast `takeUnionObj(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   function_statics.js:115:1
+   115| takeUnionObj(fnWithTag) as string; // error
+        ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   node_modules/ts_promisify/index.d.ts:81:16
+    81|   const other: number;
+                       ^^^^^^ [1]
+   function_statics.js:115:28
+   115| takeUnionObj(fnWithTag) as string; // error
+                                   ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:119:1
+
+Cannot cast `getFnName(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   function_statics.js:119:1
+   119| getFnName(fnWithTag) as number; // error
+        ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.core.js:98:20
+    98|     readonly name: string;
+                           ^^^^^^ [1]
+   function_statics.js:119:25
+   119| getFnName(fnWithTag) as number; // error
+                                ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- function_statics.js:121:1
+
+Cannot cast `getFnNameI(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   function_statics.js:121:1
+   121| getFnNameI(fnWithTag) as number; // error
+        ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/lib.es2015.core.js:98:20
+    98|     readonly name: string;
+                           ^^^^^^ [1]
+   function_statics.js:121:26
+   121| getFnNameI(fnWithTag) as number; // error
+                                 ^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------- generic_alias_application.js:13:3
 
 Cannot cast `valFromOption(...)` to `empty` because `unknown` [1] is incompatible with `empty` [2]. [incompatible-type]
@@ -1804,4 +2279,4 @@ References:
 
 
 
-Found 99 errors
+Found 124 errors
