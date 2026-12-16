@@ -26,6 +26,7 @@ use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use dupe::Dupe;
@@ -33,17 +34,23 @@ use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
 use flow_aloc::ALocSet;
+use flow_typing_context::Cx;
+use flow_typing_context::Narrowing;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::ImplicitTypeParam;
+use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::SpecState;
 use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::UseT;
+use flow_typing_type::type_::eval;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::type_collector::TypeCollector;
+use flow_typing_type::type_::union_rep::UnionRep;
 
 #[derive(Debug, Clone)]
 pub enum InformationForSynthesisLogging {
@@ -187,6 +194,30 @@ pub struct Reached {
     pub use_op: Option<UseOp>,
 }
 
+/// A union that a concretization met, whose members its caller flows into the concretization
+/// `u` one at a time, each gone on with before the next, as a use flowing in its place goes
+/// through the members of a union. Each member flows under the env and at the depth of the flow
+/// that met the union, in the windows open there: the flows into the bounds of stuck conditional
+/// types and running evaluations, and the type applications the concretization was expanding.
+#[derive(Debug, Clone)]
+pub struct DeferredUnion {
+    pub rep: UnionRep,
+    pub u: UseT<Cx>,
+    pub env: FlowJsEnv,
+    pub trace: DepthTrace,
+    pub stuck_bound_flows: Vec<(Rc<NominalType>, Narrowing)>,
+    pub running_bound_flows: HashMap<eval::Id, usize>,
+    pub expanding_type_apps: Vec<Type>,
+}
+
+/// What a concretization reached, in the order reached: a type, or a union whose members are
+/// still to flow into it.
+#[derive(Debug, Clone)]
+pub enum ReachedItem {
+    Type(Reached),
+    Union(Box<DeferredUnion>),
+}
+
 /// The types reached so far by the concretization whose results go to `collector`, holding the
 /// concretizations it is nested in, and the speculation branch it runs in.
 #[derive(Debug)]
@@ -195,29 +226,41 @@ struct ReachedTypes {
     reached: RefCell<ReachedList>,
     enclosing: Option<Rc<ReachedTypes>>,
     speculation: Option<Rc<SpeculationFrame>>,
+    /// Whether the concretization leaves the unions it meets to its caller (see
+    /// [`FlowJsEnv::defer_union`]).
+    defers_unions: bool,
 }
 
-/// The types a concretization reached, in the order reached. Most concretizations reach a single
+/// What a concretization reached, in the order reached. Most concretizations reach a single
 /// type, which is kept without a list of its own.
 #[derive(Debug, Default)]
 pub struct ReachedList {
-    first: Option<Reached>,
-    rest: Vec<Reached>,
+    first: Option<ReachedItem>,
+    rest: Vec<ReachedItem>,
 }
 
 impl ReachedList {
-    fn push(&mut self, reached: Reached) {
+    fn push(&mut self, reached: ReachedItem) {
         if self.first.is_none() {
             self.first = Some(reached);
         } else {
             self.rest.push(reached);
         }
     }
+
+    fn for_each_union(&mut self, mut f: impl FnMut(&mut DeferredUnion)) {
+        for item in self.first.iter_mut().chain(self.rest.iter_mut()) {
+            if let ReachedItem::Union(deferred) = item {
+                f(deferred);
+            }
+        }
+    }
 }
 
 impl IntoIterator for ReachedList {
-    type Item = Reached;
-    type IntoIter = std::iter::Chain<std::option::IntoIter<Reached>, std::vec::IntoIter<Reached>>;
+    type Item = ReachedItem;
+    type IntoIter =
+        std::iter::Chain<std::option::IntoIter<ReachedItem>, std::vec::IntoIter<ReachedItem>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.first.into_iter().chain(self.rest)
@@ -697,14 +740,17 @@ impl FlowJsEnv {
     /// Derive the env of a concretization whose results go to `collector` and are recorded with
     /// the env and the depth trace of the flow that reached each, for a caller that goes on with
     /// each result there, as a use flowing in its place would: under the type application
-    /// expansions that produced it, which cut off a type that expands back into itself.
-    pub fn reaching_types(&self, collector: &TypeCollector) -> Self {
+    /// expansions that produced it, which cut off a type that expands back into itself. With
+    /// `defers_unions`, the concretization leaves the unions it meets to its caller (see
+    /// [`FlowJsEnv::defer_union`]); without, it flows their members at once.
+    pub fn reaching_types(&self, collector: &TypeCollector, defers_unions: bool) -> Self {
         Self {
             reached_types: Some(Rc::new(ReachedTypes {
                 collector: collector.dupe(),
                 reached: RefCell::new(ReachedList::default()),
                 enclosing: self.reached_types.dupe(),
                 speculation: self.speculation.dupe(),
+                defers_unions,
             })),
             ..self.dupe()
         }
@@ -725,7 +771,7 @@ impl FlowJsEnv {
         let mut reached_types = &self.reached_types;
         while let Some(frame) = reached_types {
             if frame.collector == *collector {
-                frame.reached.borrow_mut().push(Reached {
+                frame.reached.borrow_mut().push(ReachedItem::Type(Reached {
                     t,
                     env: Self {
                         reached_types: frame.enclosing.dupe(),
@@ -734,20 +780,60 @@ impl FlowJsEnv {
                     },
                     trace,
                     use_op,
-                });
+                }));
                 return;
             }
             reached_types = &frame.enclosing;
         }
     }
 
-    /// The types recorded under the env derived by `reaching_types`, in the order reached.
+    /// Record that the concretization whose results go to `collector` met a union under this env,
+    /// whose members its caller flows into it (see [`DeferredUnion`]), with `deferred` given this
+    /// env. The env records in the concretization's record only once the union is taken from it
+    /// (see [`FlowJsEnv::take_reached_types`]), so that the record never holds itself. Records
+    /// nothing, and returns false, outside a concretization that defers unions, or within a
+    /// speculation branch entered within it, which has ended by the time the caller goes on: the
+    /// members flow at once there.
+    pub fn defer_union(
+        &self,
+        collector: &TypeCollector,
+        deferred: impl FnOnce(Self) -> DeferredUnion,
+    ) -> bool {
+        let mut reached_types = &self.reached_types;
+        while let Some(frame) = reached_types {
+            if frame.collector == *collector {
+                let same_branch = match (&frame.speculation, &self.speculation) {
+                    (None, None) => true,
+                    (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                    _ => false,
+                };
+                if !frame.defers_unions || !same_branch {
+                    return false;
+                }
+                let env = Self {
+                    reached_types: frame.enclosing.dupe(),
+                    ..self.dupe()
+                };
+                frame
+                    .reached
+                    .borrow_mut()
+                    .push(ReachedItem::Union(Box::new(deferred(env))));
+                return true;
+            }
+            reached_types = &frame.enclosing;
+        }
+        false
+    }
+
+    /// The types recorded under the env derived by `reaching_types`, in the order reached. The
+    /// members of a deferred union taken with them record what they reach in the same record.
     pub fn take_reached_types(&self) -> ReachedList {
-        self.reached_types
-            .as_ref()
-            .map_or_else(ReachedList::default, |reached_types| {
-                std::mem::take(&mut *reached_types.reached.borrow_mut())
-            })
+        let Some(reached_types) = &self.reached_types else {
+            return ReachedList::default();
+        };
+        let mut reached = std::mem::take(&mut *reached_types.reached.borrow_mut());
+        reached.for_each_union(|deferred| deferred.env.reached_types = self.reached_types.dupe());
+        reached
     }
 }
 
@@ -792,25 +878,29 @@ mod tests {
     use super::Case;
     use super::FlowJsEnv;
     use super::InformationForSynthesisLogging;
+    use super::ReachedItem;
 
     #[test]
     fn reached_type_handed_back_to_enclosing_concretization() {
         let outer = TypeCollector::create();
         let inner = TypeCollector::create();
-        let outer_env = FlowJsEnv::entry().reaching_types(&outer);
-        let inner_env = outer_env.reaching_types(&inner);
+        let outer_env = FlowJsEnv::entry().reaching_types(&outer, true);
+        let inner_env = outer_env.reaching_types(&inner, true);
         inner_env.add_reached_type(
             &inner,
             locationless::mixed_t::t(),
             DepthTrace::dummy_trace(),
             None,
         );
-        let [reached] = inner_env
-            .take_reached_types()
-            .into_iter()
-            .collect::<Vec<_>>()
-            .try_into()
-            .expect("the inner concretization should have reached one type");
+        let [ReachedItem::Type(reached)] = <[ReachedItem; 1]>::try_from(
+            inner_env
+                .take_reached_types()
+                .into_iter()
+                .collect::<Vec<_>>(),
+        )
+        .expect("the inner concretization should have reached one type") else {
+            panic!("the inner concretization should have reached a type");
+        };
         // The caller of the inner concretization goes on inside the outer one.
         reached
             .env
@@ -825,7 +915,7 @@ mod tests {
     #[test]
     fn reached_type_goes_on_outside_branch_entered_in_concretization() {
         let collector = TypeCollector::create();
-        let env = FlowJsEnv::entry().reaching_types(&collector);
+        let env = FlowJsEnv::entry().reaching_types(&collector, true);
         env.with_branch(Branch {
             speculation_id: 1,
             case: Case {
@@ -841,12 +931,12 @@ mod tests {
             DepthTrace::dummy_trace(),
             None,
         );
-        let [reached] = env
-            .take_reached_types()
-            .into_iter()
-            .collect::<Vec<_>>()
-            .try_into()
-            .expect("the concretization should have reached one type");
+        let [ReachedItem::Type(reached)] =
+            <[ReachedItem; 1]>::try_from(env.take_reached_types().into_iter().collect::<Vec<_>>())
+                .expect("the concretization should have reached one type")
+        else {
+            panic!("the concretization should have reached a type");
+        };
         assert!(
             !reached.env.speculating(),
             "the branch has ended by the time the caller goes on with the type"

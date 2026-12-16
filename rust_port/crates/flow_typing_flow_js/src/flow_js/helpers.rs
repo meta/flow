@@ -27,8 +27,10 @@ use flow_typing_errors::intermediate_error_types::NamedReferenceData;
 use flow_typing_errors::intermediate_error_types::PropPolarityMismatchObject;
 use flow_typing_flow_common::flow_cache;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
+use flow_typing_flow_js_env::DeferredUnion;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::Reached;
+use flow_typing_flow_js_env::ReachedItem;
 use flow_typing_flow_js_env::ReachedList;
 use flow_typing_type::type_::AssertionFunctionConsistencyData;
 use flow_typing_type::type_::AssignVarInit;
@@ -3335,6 +3337,9 @@ pub(super) fn exit_renders<'cx>(
     Ok(())
 }
 
+/// Flows each member of the union `rep` into `u`. A concretization whose caller goes on with the
+/// types it reaches leaves the members to its caller instead, where the union stands among them
+/// (see `DeferredUnion`).
 pub(super) fn flow_all_in_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3342,6 +3347,19 @@ pub(super) fn flow_all_in_union<'cx>(
     rep: &union_rep::UnionRep,
     u: &UseT<Cx>,
 ) -> Result<(), FlowJsException> {
+    if let UseTInner::ConcretizeT(data) = u.deref()
+        && env.defer_union(&data.collector, |env| DeferredUnion {
+            rep: rep.dupe(),
+            u: u.dupe(),
+            env,
+            trace,
+            stuck_bound_flows: cx.stuck_bound_flows().to_vec(),
+            running_bound_flows: cx.running_bound_flows().clone(),
+            expanding_type_apps: data.seen.expanding_type_apps(),
+        })
+    {
+        return Ok(());
+    }
     flow_js_utils::iter_union(
         |cx, trace, (t, u)| rec_flow(cx, env, *trace, (t, u)),
         (),
@@ -4086,7 +4104,13 @@ pub(super) fn possible_concrete_types<'cx>(
 
 /// Goes on with `f` from each possible type of `t` for `kind`, in the order reached, under the env
 /// and at the depth of the flow that reached it, as a use flowing in its place would have. When the
-/// concretization fails, the types it reached before failing are gone on with first.
+/// concretization fails, the types it reached before failing are gone on with first. A union the
+/// concretization met is gone through one member at a time, each member gone on with before the
+/// next flows into the concretization, as a use flowing in its place goes through a union and
+/// stops at the first member it fails on in speculation. Once going on fails a speculation branch,
+/// nothing more is concretized. After any other failure, the members left are still concretized
+/// for the errors they report, but not gone on with, as when every type was reached before any was
+/// gone on with.
 pub(super) fn for_each_reached_concrete_type<'cx>(
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,
@@ -4097,10 +4121,90 @@ pub(super) fn for_each_reached_concrete_type<'cx>(
     mut f: impl FnMut(&mut Context<'cx>, Reached) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     let (reached, result) = reach_concrete_types(kind, cx, env, trace, reason, t);
-    for reached in reached {
-        f(cx, reached)?;
+    let mut items = reached.into_iter();
+    let mut deferred = vec![];
+    let mut gone_on = Ok(());
+    loop {
+        let reached = if deferred.is_empty() {
+            match items.next() {
+                Some(ReachedItem::Type(reached)) => reached,
+                Some(ReachedItem::Union(union)) => {
+                    deferred.push(DeferredLevel::Members(union, 0));
+                    continue;
+                }
+                None => return gone_on.and(result),
+            }
+        } else {
+            match next_deferred(cx, &mut deferred) {
+                Some(Ok(reached)) => reached,
+                Some(Err(e)) => return gone_on.and(Err(e)),
+                None => continue,
+            }
+        };
+        if gone_on.is_ok() {
+            gone_on = f(cx, reached);
+            if matches!(
+                gone_on,
+                Err(FlowJsException::Speculative(_) | FlowJsException::SpeculationSingletonError)
+            ) {
+                return gone_on;
+            }
+        }
     }
-    result
+}
+
+/// A union deferred by the concretization `for_each_reached_concrete_type` goes on from, or by the
+/// flow of one of its members, with the index of its next member to flow; or what a member flowed
+/// so far reached and is yet to be gone on with, with how its flow ended.
+enum DeferredLevel {
+    Members(Box<DeferredUnion>, usize),
+    Items(
+        <ReachedList as IntoIterator>::IntoIter,
+        Result<(), FlowJsException>,
+    ),
+}
+
+/// The next type reached by the members of the deferred unions in `deferred`, innermost last,
+/// flowing them into their concretization as needed; the failure of a member's flow, which ends
+/// the concretization; or `None` once they are all gone through. The unions a member reaches are
+/// gone through on `deferred` rather than on the native stack, and this returns before the type is
+/// gone on with, so that going on from deferred unions takes no more native stack than going on
+/// from the types reached at once. Kept out of line, as the common walk defers no union.
+#[cold]
+#[inline(never)]
+fn next_deferred<'cx>(
+    cx: &mut Context<'cx>,
+    deferred: &mut Vec<DeferredLevel>,
+) -> Option<Result<Reached, FlowJsException>> {
+    loop {
+        let next = match deferred.last_mut()? {
+            DeferredLevel::Members(union, next) => {
+                let member = union.rep.members_iter().nth(*next).duped();
+                match member {
+                    Some(member) => {
+                        *next += 1;
+                        let (reached, result) = reach_deferred_member(cx, union, &member);
+                        DeferredLevel::Items(reached.into_iter(), result)
+                    }
+                    None => {
+                        deferred.pop();
+                        continue;
+                    }
+                }
+            }
+            DeferredLevel::Items(items, _) => match items.next() {
+                Some(ReachedItem::Type(reached)) => return Some(Ok(reached)),
+                Some(ReachedItem::Union(union)) => DeferredLevel::Members(union, 0),
+                None => {
+                    if let Some(DeferredLevel::Items(_, Err(e))) = deferred.pop() {
+                        return Some(Err(e));
+                    }
+                    continue;
+                }
+            },
+        };
+        deferred.push(next);
+    }
 }
 
 /// The possible types of `t` for `kind` that `for_each_reached_concrete_type` goes on from, and
@@ -4122,8 +4226,51 @@ fn reach_concrete_types<'cx>(
         seen: concretize_seen::ConcretizeSeen::new(),
         collector: collector.dupe(),
     })));
-    let env = env.reaching_types(&collector);
+    let env = env.reaching_types(&collector, true);
     let result = rec_flow(cx, &env, trace, (t, &u));
+    (env.take_reached_types(), result)
+}
+
+/// What `member` of the union `deferred` reaches, flowing into the concretization that deferred it
+/// in the windows open where the union was met, and whether its flow succeeded. Kept out of line,
+/// as `reach_concrete_types` is.
+#[inline(never)]
+fn reach_deferred_member<'cx>(
+    cx: &mut Context<'cx>,
+    deferred: &DeferredUnion,
+    member: &Type,
+) -> (ReachedList, Result<(), FlowJsException>) {
+    let env = &deferred.env;
+    let seen = match deferred.u.deref() {
+        UseTInner::ConcretizeT(data) => Some(&data.seen),
+        _ => None,
+    };
+    let stuck_depth = cx.stuck_bound_flows().len();
+    if let Some(entered) = deferred.stuck_bound_flows.get(stuck_depth..) {
+        cx.stuck_bound_flows_mut().extend(entered.iter().cloned());
+    }
+    let running = std::mem::replace(
+        cx.running_bound_flows_mut(),
+        deferred.running_bound_flows.clone(),
+    );
+    let expanding_depth = seen.map_or(0, |seen| seen.expanding_type_app_depth());
+    let expanding = deferred
+        .expanding_type_apps
+        .get(expanding_depth..)
+        .unwrap_or_default();
+    if let Some(seen) = seen {
+        for app in expanding {
+            seen.push_expanding_type_app(app.dupe());
+        }
+    }
+    let result = rec_flow(cx, env, deferred.trace, (member, &deferred.u));
+    if let Some(seen) = seen {
+        for _ in expanding {
+            seen.pop_expanding_type_app();
+        }
+    }
+    *cx.running_bound_flows_mut() = running;
+    cx.stuck_bound_flows_mut().truncate(stuck_depth);
     (env.take_reached_types(), result)
 }
 

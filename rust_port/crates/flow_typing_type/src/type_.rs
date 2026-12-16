@@ -10395,6 +10395,15 @@ pub mod concretize_seen {
             }
         }
 
+        /// The type applications being expanded, outermost first.
+        pub fn expanding_type_apps(&self) -> Vec<Type> {
+            self.expanding_type_apps.borrow().clone()
+        }
+
+        pub fn expanding_type_app_depth(&self) -> usize {
+            self.expanding_type_apps.borrow().len()
+        }
+
         /// For the members of a kept intersection: the type applications being expanded, without
         /// the type variables, unions and annotations seen elsewhere in this concretization.
         pub fn for_members(&self) -> Self {

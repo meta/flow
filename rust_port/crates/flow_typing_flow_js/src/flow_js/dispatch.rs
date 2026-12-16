@@ -28,6 +28,7 @@ use flow_typing_flow_common::flow_js_utils::get_prop_t_kit::IndexerFallbackMode;
 use flow_typing_flow_common::flow_js_utils::instantiation_kit::TypeArgCheck;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::Reached;
+use flow_typing_flow_js_env::ReachedItem;
 use flow_typing_implicit_instantiation_check::ImplicitInstantiationCheck;
 use flow_typing_implicit_instantiation_check::MethodOptionalChain;
 use flow_typing_implicit_instantiation_check::Operation;
@@ -3335,13 +3336,17 @@ fn concretize_where_it_stands<'cx>(
         seen: data.seen.for_members(),
         collector: collector.dupe(),
     })));
-    let env = env.reaching_types(&collector);
+    let env = env.reaching_types(&collector, false);
     rec_flow(cx, &env, trace, (t, &u))?;
     let mut ts = collector.collect_to_vec();
     ts.extend(
         env.take_reached_types()
             .into_iter()
-            .map(|reached| reached.t),
+            .filter_map(|item| match item {
+                ReachedItem::Type(reached) => Some(reached.t),
+                // A concretization whose types are collected defers no union.
+                ReachedItem::Union(_) => None,
+            }),
     );
     Ok(ts)
 }

@@ -2226,6 +2226,7 @@ version = "0.0.0"
 dependencies = [
  "dupe",
  "flow_aloc",
+ "flow_typing_context",
  "flow_typing_errors",
  "flow_typing_type",
 ]
