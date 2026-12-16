@@ -754,13 +754,7 @@ fn funt_to_funt_check_this_contravariant<'cx>(
         // ThisMethod is turned into ThisFunction.
         (lower, upper) if lower.is_method() && upper.is_method() => {}
         _ => {
-            FlowJs::rec_flow_with_env(
-                cx,
-                env,
-                trace,
-                this_param2,
-                &UseT::new(UseT(use_op, this_param1.dupe())),
-            )?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, this_param2, this_param1)?;
         }
     }
     Ok(())
@@ -973,13 +967,7 @@ fn funt_to_funt_check<'cx>(
             })),
             use_op.dupe(),
         );
-        FlowJs::rec_flow_with_env(
-            cx,
-            env,
-            trace,
-            &ft1.return_t,
-            &UseT::new(UseT(ret_use_op, ft2.return_t.dupe())),
-        )?;
+        FlowJs::rec_flow_t_with_env(cx, env, trace, ret_use_op, &ft1.return_t, &ft2.return_t)?;
     }
     match (&ft1.type_guard, &ft2.type_guard) {
         (None, Some(_)) => {
@@ -1090,7 +1078,7 @@ fn bivariant_param_flow<'cx>(
         (upper, upper_optional): (&Type, bool),
     ) -> Result<(), FlowJsException> {
         let lower_value = type_util::slot_value_t(lower, lower_optional);
-        let upper_use = type_util::slot_use_t(use_op.dupe(), upper.dupe(), upper_optional);
+        let upper_value = type_util::slot_value_t(upper, upper_optional);
         let lower_resolved = cx.find_resolved(lower);
         let upper_resolved = cx.find_resolved(upper);
         if !lower_optional
@@ -1117,7 +1105,7 @@ fn bivariant_param_flow<'cx>(
                 },
             )
         } else {
-            FlowJs::rec_flow_with_env(cx, env, trace, &lower_value, &upper_use)
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &lower_value, &upper_value)
         }
     }
 
@@ -1411,12 +1399,13 @@ fn funt_to_funt_check_params_bivariant<'cx>(
                             use_op.dupe(),
                         );
                         let void = void::make(ureason.dupe());
-                        FlowJs::rec_flow_with_env(
+                        FlowJs::rec_flow_t_with_env(
                             cx,
                             env,
                             trace,
+                            inner_use_op,
                             &void,
-                            &type_util::slot_use_t(inner_use_op, p1.t.dupe(), p1.optional),
+                            &type_util::slot_value_t(&p1.t, p1.optional),
                         )?;
                         n += 1;
                         params1 = rest1;
@@ -1640,12 +1629,13 @@ fn try_method_bivariant<'cx>(
                         &map2,
                         p2.bound.dupe(),
                     );
-                    FlowJs::rec_flow_with_env(
+                    FlowJs::rec_flow_t_with_env(
                         cx,
                         env,
                         trace,
+                        use_op.dupe(),
                         &bound2,
-                        &UseT::new(UseT(use_op.dupe(), bound1.dupe())),
+                        &bound1,
                     )?;
                     if p1.is_const != p2.is_const {
                         flow_js_utils::add_output_with_env(
@@ -1837,12 +1827,13 @@ fn recover_missing_props<'cx>(
             } if strictness_kind.is_typescript_loose() => {
                 // This no-op flow intentionally avoids the invariant constraint used for Flow
                 // object subtyping while preserving the missing-property recovery path.
-                FlowJs::flow_opt_with_env(
+                FlowJs::rec_flow_t_with_env(
                     cx,
                     env,
-                    Some(trace),
+                    trace,
+                    use_op.dupe(),
                     &any,
-                    &type_util::slot_use_t(use_op.dupe(), ut, optional),
+                    &type_util::slot_value_t(&ut, optional),
                 )?;
             }
             PropertyType::OrdinaryField {
@@ -1862,22 +1853,17 @@ fn recover_missing_props<'cx>(
             }
             up_pt => {
                 if let Some((ut, optional)) = property::read_slot_of_property_type(&up_pt) {
-                    FlowJs::flow_opt_with_env(
+                    FlowJs::rec_flow_t_with_env(
                         cx,
                         env,
-                        Some(trace),
+                        trace,
+                        use_op.dupe(),
                         &any,
-                        &type_util::slot_use_t(use_op.dupe(), ut, optional),
+                        &type_util::slot_value_t(&ut, optional),
                     )?;
                 }
                 if let Some(ut) = property::write_t_of_property_type(&up_pt, None) {
-                    FlowJs::flow_opt_with_env(
-                        cx,
-                        env,
-                        Some(trace),
-                        &ut,
-                        &UseT::new(UseT(use_op.dupe(), any.dupe())),
-                    )?;
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &ut, &any)?;
                 }
             }
         }
@@ -2048,13 +2034,7 @@ impl PropsToIndexerContext<'_> {
                     property::read_t_of_property_type(&up_type),
                 ) {
                     (Some(lt), Some(ut)) => {
-                        FlowJs::rec_flow_with_env(
-                            cx,
-                            env,
-                            trace,
-                            &lt,
-                            &UseT::new(UseT(use_op.dupe(), ut)),
-                        )?;
+                        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &lt, &ut)?;
                     }
                     _ => {}
                 }
@@ -2190,25 +2170,23 @@ impl PropsToIndexerContext<'_> {
             }
             let keys = type_util::union_of_ts(lreason.dupe(), keys_list, None);
             let target_key = flow_js_utils::union_of_dict_keys(ureason.dupe(), upper_dicts);
-            FlowJs::rec_flow_with_env(
+            FlowJs::rec_flow_t_with_env(
                 cx,
                 env,
                 trace,
+                VirtualUseOp::frame(
+                    VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                        IndexerKeyCompatibilityData {
+                            lower: lreason.dupe(),
+                            upper: ureason.dupe(),
+                            lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
+                            upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
+                        },
+                    )),
+                    use_op.dupe(),
+                ),
                 &keys,
-                &UseT::new(UseT(
-                    VirtualUseOp::frame(
-                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                            IndexerKeyCompatibilityData {
-                                lower: lreason.dupe(),
-                                upper: ureason.dupe(),
-                                lower_t: flow_js_utils::type_or_type_desc_for_error(&self.lower),
-                                upper_t: flow_js_utils::type_or_type_desc_for_error(&self.upper),
-                            },
-                        )),
-                        use_op.dupe(),
-                    ),
-                    target_key,
-                )),
+                &target_key,
             )?;
         }
         Ok(())
@@ -2742,12 +2720,13 @@ fn flow_obj_to_obj<'cx>(
             match lcall {
                 Some(lcall_id) => {
                     let call_use_op = type_util::strip_top_call_results(use_op.dupe());
-                    FlowJs::rec_flow_with_env(
+                    FlowJs::rec_flow_t_with_env(
                         cx,
                         env,
                         trace,
+                        call_use_op,
                         &cx.find_call(*lcall_id),
-                        &UseT::new(UseT(call_use_op, cx.find_call(*ucall_id))),
+                        &cx.find_call(*ucall_id),
                     )?;
                 }
                 None => {
@@ -3090,12 +3069,13 @@ fn flow_obj_to_obj<'cx>(
                                     property::read_t_of_property_type(lp_for_idx),
                                     property::read_t_of_property_type(&up_for_idx),
                                 ) {
-                                    FlowJs::rec_flow_with_env(
+                                    FlowJs::rec_flow_t_with_env(
                                         cx,
                                         env,
                                         trace,
+                                        mk_use_op_with_loc(lower_prop_loc),
                                         &lt,
-                                        &UseT::new(UseT(mk_use_op_with_loc(lower_prop_loc), ut)),
+                                        &ut,
                                     )?;
                                 }
                             } else {
@@ -3167,29 +3147,23 @@ fn flow_obj_to_obj<'cx>(
                                 subtype_against_indexer(cx, dict, &mut polarity_mismatch_errs)?;
                             }
                         } else {
-                            FlowJs::rec_flow_with_env(
+                            FlowJs::rec_flow_t_with_env(
                                 cx,
                                 env,
                                 trace,
+                                VirtualUseOp::frame(
+                                    VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                                        IndexerKeyCompatibilityData {
+                                            lower: lreason.dupe(),
+                                            upper: ureason.dupe(),
+                                            lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                                            upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                                        },
+                                    )),
+                                    use_op.dupe(),
+                                ),
                                 &key_type,
-                                &UseT::new(UseT(
-                                    VirtualUseOp::frame(
-                                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                                            IndexerKeyCompatibilityData {
-                                                lower: lreason.dupe(),
-                                                upper: ureason.dupe(),
-                                                lower_t: flow_js_utils::type_or_type_desc_for_error(
-                                                    l,
-                                                ),
-                                                upper_t: flow_js_utils::type_or_type_desc_for_error(
-                                                    u,
-                                                ),
-                                            },
-                                        )),
-                                        use_op.dupe(),
-                                    ),
-                                    dict.key.dupe(),
-                                )),
+                                &dict.key,
                             )?;
                             subtype_against_indexer(cx, dict, &mut polarity_mismatch_errs)?;
                         }
@@ -3237,29 +3211,23 @@ fn flow_obj_to_obj<'cx>(
                         } else if !is_optional_readonly {
                             let expected =
                                 flow_js_utils::union_of_dict_keys(lreason.dupe(), ldicts);
-                            FlowJs::rec_flow_with_env(
+                            FlowJs::rec_flow_t_with_env(
                                 cx,
                                 env,
                                 trace,
+                                VirtualUseOp::frame(
+                                    VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
+                                        IndexerKeyCompatibilityData {
+                                            lower: lreason.dupe(),
+                                            upper: ureason.dupe(),
+                                            lower_t: flow_js_utils::type_or_type_desc_for_error(l),
+                                            upper_t: flow_js_utils::type_or_type_desc_for_error(u),
+                                        },
+                                    )),
+                                    use_op.dupe(),
+                                ),
                                 &key_type,
-                                &UseT::new(UseT(
-                                    VirtualUseOp::frame(
-                                        VirtualFrameUseOp::IndexerKeyCompatibility(Box::new(
-                                            IndexerKeyCompatibilityData {
-                                                lower: lreason.dupe(),
-                                                upper: ureason.dupe(),
-                                                lower_t: flow_js_utils::type_or_type_desc_for_error(
-                                                    l,
-                                                ),
-                                                upper_t: flow_js_utils::type_or_type_desc_for_error(
-                                                    u,
-                                                ),
-                                            },
-                                        )),
-                                        use_op.dupe(),
-                                    ),
-                                    expected,
-                                )),
+                                &expected,
                             )?;
                         }
                     }
@@ -3709,13 +3677,7 @@ fn flow_obj_to_obj<'cx>(
                         property::read_t_of_property_type(&up_type),
                     ) {
                         (Some(lt), Some(ut)) => {
-                            FlowJs::rec_flow_with_env(
-                                cx,
-                                env,
-                                trace,
-                                &lt,
-                                &UseT::new(UseT(use_op, ut)),
-                            )?;
+                            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &lt, &ut)?;
                         }
                         _ => {}
                     }
@@ -3781,7 +3743,7 @@ fn flow_to_mutable_child<'cx>(
     t2: &Type,
 ) -> Result<(), FlowJsException> {
     if fresh {
-        FlowJs::rec_flow_with_env(cx, env, trace, t1, &UseT::new(UseT(use_op, t2.dupe())))?;
+        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, t1, t2)?;
     } else {
         FlowJs::rec_unify_with_env(cx, env, trace, use_op, unify_cause, None, t1, t2)?;
     }
@@ -5123,13 +5085,7 @@ fn flow_union_with_enum_representative<'cx>(
                             use_op,
                             rep.branch_locs().and_then(|l| l.first()),
                         );
-                        FlowJs::rec_flow_with_env(
-                            cx,
-                            env,
-                            trace,
-                            &representative,
-                            &UseT::new(UseT(use_op, u.dupe())),
-                        )?;
+                        FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &representative, u)?;
                     }
                     Ok(()) => {
                         let singleton_check =
@@ -5289,7 +5245,7 @@ pub fn rec_sub_t<'cx>(
                 *this,
                 this_name.dupe(),
             );
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, fixed)))
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &fixed)
         }
         (
             ThisInstanceT(deref!(ThisInstanceTData {
@@ -6488,12 +6444,7 @@ pub fn rec_sub_t<'cx>(
                 eprintln!("UnionT ~> IntersectionT slow case");
             }
             for t in rep.members_iter() {
-                FlowJs::rec_flow_with_env(
-                    cx, env,
-                    trace,
-                    l,
-                    &UseT::new(UseT(use_op.dupe(), t.dupe())),
-                )?;
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), l, t)?;
             }
             Ok(())
         }
@@ -6516,12 +6467,7 @@ pub fn rec_sub_t<'cx>(
                 }
             }
             for t in rep.members_iter() {
-                FlowJs::rec_flow_with_env(
-                    cx, env,
-                    trace,
-                    l,
-                    &UseT::new(UseT(use_op.dupe(), t.dupe())),
-                )?;
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), l, t)?;
             }
             Ok(())
         }
@@ -6813,25 +6759,18 @@ pub fn rec_sub_t<'cx>(
                     strictness_kind: obj.strictness_kind,
                     literal: obj.literal,
                 };
-                FlowJs::rec_flow_with_env(
+                FlowJs::rec_flow_t_with_env(
                     cx, env,
                     trace,
+                    use_op.dupe(),
                     l,
-                    &UseT::new(UseT(
-                        use_op.dupe(),
-                        Type::new(DefT(
-                            r.dupe(),
-                            DefT::new(ObjT(Rc::new(new_obj))),
-                        )),
+                    &Type::new(DefT(
+                        r.dupe(),
+                        DefT::new(ObjT(Rc::new(new_obj))),
                     )),
                 )?;
             }
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                l,
-                &UseT::new(UseT(use_op, obj.proto_t.dupe())),
-            )
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &obj.proto_t)
         }
 
         // Mirror TypeScript's `structuredTypeRelatedToWorker` (`relater.go:3385, 3816, 3861`):
@@ -6872,13 +6811,7 @@ pub fn rec_sub_t<'cx>(
                             else {
                                 return Err(FlowJsException::SpeculationSingletonError);
                             };
-                            FlowJs::rec_flow_with_env(
-                                cx,
-                                env,
-                                trace,
-                                &merged,
-                                &UseT::new(UseT(use_op.dupe(), u.dupe())),
-                            )
+                            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &merged, u)
                         }),
                     ) {
                         Ok(()) => Ok(()),
@@ -7185,12 +7118,7 @@ pub fn rec_sub_t<'cx>(
                         &map2,
                         param2.bound.dupe(),
                     );
-                    FlowJs::rec_flow_with_env(
-                        cx, env,
-                        trace,
-                        &bound2,
-                        &UseT::new(UseT(use_op.dupe(), bound1.dupe())),
-                    )?;
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), &bound2, &bound1)?;
                 }
                 if param1.is_const != param2.is_const {
                     flow_js_utils::add_output_with_env(
@@ -7237,7 +7165,7 @@ pub fn rec_sub_t<'cx>(
         }
         // general case
         (_, DefT(_, deref!(PolyT(deref!(PolyTData { t_out: t, .. }))))) => {
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, t.dupe())))
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, t)
         }
         // TODO: ideally we'd do the same when lower bounds flow to a
         // this-abstracted class, but fixing the class is easier; might need to
@@ -7262,7 +7190,7 @@ pub fn rec_sub_t<'cx>(
                 class_r.dupe(),
                 DefT::new(ClassT(fixed)),
             ));
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, class_t)))
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &class_t)
         }
         // This rule is hit when a polymorphic type appears outside a
         // type application expression - i.e. not followed by a type argument list
@@ -7740,11 +7668,12 @@ pub fn rec_sub_t<'cx>(
                 let prop_name = Some(Name::new("$call"));
                 match lcall {
                     Some(lcall) => {
-                        FlowJs::rec_flow_with_env(
+                        FlowJs::rec_flow_t_with_env(
                             cx, env,
                             trace,
+                            use_op.dupe(),
                             &cx.find_call(lcall),
-                            &UseT::new(UseT(use_op.dupe(), cx.find_call(ucall))),
+                            &cx.find_call(ucall),
                         )?;
                     }
                     None => {
@@ -7914,12 +7843,7 @@ pub fn rec_sub_t<'cx>(
             if matches!(uproto.deref(), FunProtoT(_)) {
                 return Ok(());
             }
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                l,
-                &UseT::new(UseT(use_op, uproto.dupe())),
-            )
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, uproto)
         }
         // If passing in an object literal where a record is expected,
         // provide an additional explanation.
@@ -8342,7 +8266,7 @@ pub fn rec_sub_t<'cx>(
             DefT(r2, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData { elem_t, .. })))))),
         ) => {
             let arrt = FlowJs::get_builtin_typeapp_with_env(cx, env, r2, None, "Array", vec![elem_t.dupe()]);
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, arrt)))
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &arrt)
         }
         (
             DefT(_, deref!(InstanceT(_))),
@@ -8356,7 +8280,7 @@ pub fn rec_sub_t<'cx>(
                 "ReadonlyArray",
                 vec![elemt.dupe()],
             );
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, arrt)))
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &arrt)
         }
         // An instance of the builtin `Array` (`ReadonlyArray`) class is the array type `T[]`
         // (`readonly T[]`), so an array is checked against it as one.
@@ -8378,7 +8302,7 @@ pub fn rec_sub_t<'cx>(
                     fresh: false,
                 }))))),
             ));
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, arrt)))
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &arrt)
         }
         #[rustfmt::skip]
         (
@@ -8395,7 +8319,7 @@ pub fn rec_sub_t<'cx>(
                     literal: ArrLiteral::NonLiteral,
                 }))))),
             ));
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op, arrt)))
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l, &arrt)
         }
 
         // **************************************************
@@ -8417,12 +8341,7 @@ pub fn rec_sub_t<'cx>(
                 None,
                 l_inner.dupe(),
             )?;
-            FlowJs::rec_flow_with_env(
-                cx, env,
-                trace,
-                &repositioned,
-                &UseT::new(UseT(use_op, u_inner.dupe())),
-            )
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &repositioned, u_inner)
         }
 
         (DefT(reason_l, deref!(InstanceT(instance))), DefT(reason_u, deref!(ClassT(class_instance))))
@@ -8488,7 +8407,7 @@ pub fn rec_sub_t<'cx>(
             DefT(reason, deref!(ObjT(o @ deref!(ObjType { call_t: Some(call_t), .. })))),
         ) => {
             let t = cx.find_call(*call_t);
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op.dupe(), t)))?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), l, &t)?;
             let new_obj = ObjType {
                 flags: o.flags.clone(),
                 props_tmap: o.props_tmap.dupe(),
@@ -8508,7 +8427,7 @@ pub fn rec_sub_t<'cx>(
             if let Some(call_t) = &inst_t.inst.inst_call_t =>
         {
             let t = cx.find_call(*call_t);
-            FlowJs::rec_flow_with_env(cx, env, trace, l, &UseT::new(UseT(use_op.dupe(), t)))?;
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op.dupe(), l, &t)?;
             let inst_type = {
                 let mut new_inst_inner: InstTypeInner = inst_t.inst.deref().clone();
                 new_inst_inner.inst_call_t = None;

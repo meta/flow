@@ -258,16 +258,6 @@ impl FlowJs {
         helpers::flow(cx, env, (t, use_t))
     }
 
-    pub(super) fn flow_opt_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        t: &Type,
-        use_t: &UseT,
-    ) -> Result<(), FlowJsException> {
-        helpers::flow_opt(cx, env, trace, (t, use_t))
-    }
-
     /// Flows the values of one slot into another. An optional slot holds `undefined` anyway, so
     /// only the type of the first slot is checked against it, and a slot of the same type fits.
     pub(super) fn flow_slot_with_env<'cx>(
