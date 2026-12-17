@@ -6,6 +6,7 @@
  */
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use flow_typing_errors::error_message::EnumInvalidObjectUtilTypeData;
@@ -471,6 +472,7 @@ pub(super) fn mk_type_destructor<'cx>(
     if let Some(cached_t) = cx.get_evaluated(&id) {
         return Ok(cached_t);
     }
+    recursion_check::check(cx, trace)?;
     // The config of a component with only a rest parameter that is the config of a component is
     // that config.
     if let Destructor::ReactCheckComponentConfig { props } = d
@@ -619,7 +621,9 @@ pub(super) fn mk_type_destructor<'cx>(
                 && is_fully_resolved_t(cx, &result)
                 && !is_self_running_eval_ref(cx, &result, &id)
                 && !matches!(
-                    unwrap_without_forcing(cx, &result).deref(),
+                    cx.find_resolved_without_forcing(&result)
+                        .into_type()
+                        .deref(),
                     TypeInner::AnyT(_, AnySource::AnyError(_))
                 );
             if can_cache {
@@ -679,28 +683,8 @@ fn is_lazy_property_destructor(d: &Destructor) -> bool {
     )
 }
 
-fn unwrap_without_forcing(cx: &Context<'_>, t: &Type) -> Type {
-    let mut cur = t.dupe();
-    let mut depth = 0;
-    while depth < 16 {
-        depth += 1;
-        match cur.deref() {
-            TypeInner::AnnotT(_, inner, _) => cur = inner.dupe(),
-            TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
-                constraint::Constraints::Resolved(inner) => cur = inner.dupe(),
-                constraint::Constraints::FullyResolved(s) => match s.forced() {
-                    Some(inner) => cur = inner,
-                    None => return cur,
-                },
-            },
-            _ => return cur,
-        }
-    }
-    cur
-}
-
 fn is_self_running_eval_ref(cx: &Context<'_>, t: &Type, id: &eval::Id) -> bool {
-    let unwrapped = unwrap_without_forcing(cx, t);
+    let unwrapped = cx.find_resolved_without_forcing(t).into_type();
     matches!(
         unwrapped.deref(),
         TypeInner::NominalT { nominal_type, .. }
@@ -730,9 +714,8 @@ fn is_running_eval_in_cx(cx: &Context<'_>, id: &eval::Id) -> bool {
 
 fn is_chained_running_eval_in_cx(cx: &Context<'_>, nominal_type: &NominalType) -> bool {
     let mut cur = nominal_type;
-    let mut depth = 0;
-    while depth < 256 {
-        depth += 1;
+    let mut seen_evals = FlowJsEnv::entry();
+    loop {
         let nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(ev)) =
             &cur.nominal_id
         else {
@@ -745,6 +728,10 @@ fn is_chained_running_eval_in_cx(cx: &Context<'_>, nominal_type: &NominalType) -
         if is_running_eval_in_cx(cx, inner_id) {
             return true;
         }
+        let Some(next_seen) = seen_evals.push_eval_unless_loop(inner_id) else {
+            return false;
+        };
+        seen_evals = next_seen;
         let Some((_, _, arg_t, _)) = cur.nominal_type_args.first() else {
             return false;
         };
@@ -753,7 +740,6 @@ fn is_chained_running_eval_in_cx(cx: &Context<'_>, nominal_type: &NominalType) -
         };
         cur = nominal_type;
     }
-    false
 }
 
 fn is_fully_resolved_t(cx: &Context<'_>, t: &Type) -> bool {
@@ -770,11 +756,11 @@ fn same_opt_spread_target(
     cx: &Context<'_>,
     a: &Option<Type>,
     b: &Option<Type>,
-    depth: usize,
+    visited: &mut HashSet<(usize, usize)>,
 ) -> bool {
     match (a, b) {
         (None, None) => true,
-        (Some(t1), Some(t2)) => same_spread_target(cx, t1, t2, depth),
+        (Some(t1), Some(t2)) => same_spread_target_rec(cx, t1, t2, visited),
         _ => false,
     }
 }
@@ -783,29 +769,49 @@ fn same_underlying_t(
     cx: &Context<'_>,
     a: &nominal::UnderlyingT,
     b: &nominal::UnderlyingT,
-    depth: usize,
+    visited: &mut HashSet<(usize, usize)>,
 ) -> bool {
     match (a, b) {
         (nominal::UnderlyingT::FullyOpaque, nominal::UnderlyingT::FullyOpaque) => true,
         (
             nominal::UnderlyingT::OpaqueWithLocal { t: t1 },
             nominal::UnderlyingT::OpaqueWithLocal { t: t2 },
-        ) => same_spread_target(cx, t1, t2, depth),
+        ) => same_spread_target_rec(cx, t1, t2, visited),
         (nominal::UnderlyingT::CustomError(c1), nominal::UnderlyingT::CustomError(c2)) => {
             c1.custom_error_loc == c2.custom_error_loc
-                && same_spread_target(cx, &c1.t, &c2.t, depth)
+                && same_spread_target_rec(cx, &c1.t, &c2.t, visited)
         }
         _ => false,
     }
 }
 
-fn same_spread_target(cx: &Context<'_>, a: &Type, b: &Type, depth: usize) -> bool {
-    if depth >= 8 {
-        return false;
-    }
-    let a = unwrap_without_forcing(cx, a);
-    let b = unwrap_without_forcing(cx, b);
+fn same_spread_target(cx: &Context<'_>, a: &Type, b: &Type) -> bool {
+    let mut visited = HashSet::new();
+    same_spread_target_rec(cx, a, b, &mut visited)
+}
+
+fn same_spread_target_rec(
+    cx: &Context<'_>,
+    a: &Type,
+    b: &Type,
+    visited: &mut HashSet<(usize, usize)>,
+) -> bool {
+    let a = cx.find_resolved_without_forcing(a).into_type();
+    let b = cx.find_resolved_without_forcing(b).into_type();
     if a.ptr_eq(&b) {
+        return true;
+    }
+    if let (TypeInner::OpenT(t1), TypeInner::OpenT(t2)) = (a.deref(), b.deref()) {
+        return t1.id() == t2.id();
+    }
+    let pair = (
+        std::ptr::from_ref(a.deref()) as usize,
+        std::ptr::from_ref(b.deref()) as usize,
+    );
+    // Coinductive bisimulation: this check is a single top-level conjunction (`&&`), so any
+    // previously visited pair either already matched or is an active ancestor whose remaining
+    // obligations will still be checked before returning `true`.
+    if !visited.insert(pair) {
         return true;
     }
     match (a.deref(), b.deref()) {
@@ -825,41 +831,41 @@ fn same_spread_target(cx: &Context<'_>, a: &Type, b: &Type, depth: usize) -> boo
                         .iter()
                         .zip(n2.nominal_type_args.iter())
                         .all(|((s1, _, t1, p1), (s2, _, t2, p2))| {
-                            s1 == s2 && p1 == p2 && same_spread_target(cx, t1, t2, depth + 1)
+                            s1 == s2 && p1 == p2 && same_spread_target_rec(cx, t1, t2, visited)
                         })
-                    && same_underlying_t(cx, &n1.underlying_t, &n2.underlying_t, depth + 1)
-                    && same_opt_spread_target(cx, &n1.lower_t, &n2.lower_t, depth + 1)
-                    && same_opt_spread_target(cx, &n1.upper_t, &n2.upper_t, depth + 1))
+                    && same_underlying_t(cx, &n1.underlying_t, &n2.underlying_t, visited)
+                    && same_opt_spread_target(cx, &n1.lower_t, &n2.lower_t, visited)
+                    && same_opt_spread_target(cx, &n1.upper_t, &n2.upper_t, visited))
         }
         (TypeInner::GenericT(g1), TypeInner::GenericT(g2)) => {
             g1.id == g2.id
                 && g1.name == g2.name
                 && g1.no_infer == g2.no_infer
-                && same_spread_target(cx, &g1.bound, &g2.bound, depth + 1)
+                && same_spread_target_rec(cx, &g1.bound, &g2.bound, visited)
         }
         (TypeInner::TypeAppT(d1), TypeInner::TypeAppT(d2)) => {
             d1.from_value == d2.from_value
                 && d1.strictness_kind == d2.strictness_kind
                 && d1.targs.len() == d2.targs.len()
-                && same_spread_target(cx, &d1.type_, &d2.type_, depth + 1)
+                && same_spread_target_rec(cx, &d1.type_, &d2.type_, visited)
                 && d1
                     .targs
                     .iter()
                     .zip(d2.targs.iter())
-                    .all(|(t1, t2)| same_spread_target(cx, t1, t2, depth + 1))
+                    .all(|(t1, t2)| same_spread_target_rec(cx, t1, t2, visited))
         }
         (TypeInner::OpenT(t1), TypeInner::OpenT(t2)) => t1.id() == t2.id(),
         (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2)) => {
             d1.ptr_eq(d2)
                 || match (d1.deref(), d2.deref()) {
                     (DefTInner::TypeT(k1, t1), DefTInner::TypeT(k2, t2)) => {
-                        k1 == k2 && same_spread_target(cx, t1, t2, depth + 1)
+                        k1 == k2 && same_spread_target_rec(cx, t1, t2, visited)
                     }
                     (DefTInner::ArrT(a1), DefTInner::ArrT(a2)) => match (a1.deref(), a2.deref()) {
                         (ArrType::ROArrayAT(r1), ArrType::ROArrayAT(r2)) => {
                             r1.react_dro == r2.react_dro
                                 && r1.literal == r2.literal
-                                && same_spread_target(cx, &r1.elem_t, &r2.elem_t, depth + 1)
+                                && same_spread_target_rec(cx, &r1.elem_t, &r2.elem_t, visited)
                         }
                         _ => false,
                     },
@@ -874,15 +880,15 @@ fn same_spread_target(cx: &Context<'_>, a: &Type, b: &Type, depth: usize) -> boo
                                     && tp1.polarity == tp2.polarity
                                     && tp1.is_this == tp2.is_this
                                     && tp1.is_const == tp2.is_const
-                                    && same_spread_target(cx, &tp1.bound, &tp2.bound, depth + 1)
+                                    && same_spread_target_rec(cx, &tp1.bound, &tp2.bound, visited)
                                     && same_opt_spread_target(
                                         cx,
                                         &tp1.default,
                                         &tp2.default,
-                                        depth + 1,
+                                        visited,
                                     )
                             })
-                            && same_spread_target(cx, &p1.t_out, &p2.t_out, depth + 1)
+                            && same_spread_target_rec(cx, &p1.t_out, &p2.t_out, visited)
                     }
                     _ => false,
                 }
@@ -897,26 +903,25 @@ fn eval_operand_matches_lazy_prop(
     op_t: &Type,
     prop_d: &Destructor,
 ) -> bool {
-    let mut cur = unwrap_without_forcing(cx, t);
-    let mut depth = 0;
-    while depth < 8 {
-        depth += 1;
-        match cur.deref() {
-            TypeInner::EvalT {
-                type_,
-                defer_use_t,
-                id,
-            } => {
-                if defer_use_t.2.deref() == prop_d && same_spread_target(cx, type_, op_t, 0) {
-                    return true;
-                }
-                let Some(ev) = cx.get_evaluated(id) else {
-                    return false;
-                };
-                cur = unwrap_without_forcing(cx, &ev);
-            }
-            _ => return false,
+    let mut cur = cx.find_resolved_without_forcing(t).into_type();
+    let mut seen_evals = FlowJsEnv::entry();
+    while let TypeInner::EvalT {
+        type_,
+        defer_use_t,
+        id,
+    } = cur.deref()
+    {
+        if defer_use_t.2.deref() == prop_d && same_spread_target(cx, type_, op_t) {
+            return true;
         }
+        let Some(next_seen) = seen_evals.push_eval_unless_loop(id) else {
+            return false;
+        };
+        seen_evals = next_seen;
+        let Some(ev) = cx.get_evaluated(id) else {
+            return false;
+        };
+        cur = cx.find_resolved_without_forcing(&ev).into_type();
     }
     false
 }
@@ -992,17 +997,17 @@ pub(super) fn find_recursive_spread_operand<'cx>(
     t: &Type,
     current_spread_id: Option<&eval::Id>,
 ) -> Option<(eval::Id, Type, Type)> {
-    let mut cur = unwrap_without_forcing(cx, t);
+    let mut cur = cx.find_resolved_without_forcing(t).into_type();
     let mut last_prop_eval: Option<(eval::Id, Type, TypeDestructorT)> = None;
-    let mut depth = 0;
-    while depth < 16 {
-        depth += 1;
+    let mut seen_evals = FlowJsEnv::entry();
+    loop {
         match cur.deref() {
             TypeInner::EvalT {
                 type_,
                 defer_use_t,
                 id,
             } => {
+                seen_evals = seen_evals.push_eval_unless_loop(id)?;
                 let ev = cx.get_evaluated(id)?;
                 if is_lazy_property_destructor(&defer_use_t.2) {
                     if !is_fully_resolved_t(cx, &ev) {
@@ -1010,14 +1015,14 @@ pub(super) fn find_recursive_spread_operand<'cx>(
                     }
                     last_prop_eval = Some((id.dupe(), type_.dupe(), defer_use_t.dupe()));
                 }
-                cur = unwrap_without_forcing(cx, &ev);
+                cur = cx.find_resolved_without_forcing(&ev).into_type();
             }
             TypeInner::UnionT(union_r, rep) => {
                 let (op_id, op_t, op_defer) = last_prop_eval?;
                 let mut has_enclosing_spread = false;
                 let mut preserved_members = Vec::new();
                 for m in rep.members_iter() {
-                    let unwrapped = unwrap_without_forcing(cx, m);
+                    let unwrapped = cx.find_resolved_without_forcing(m).into_type();
                     if let TypeInner::EvalT {
                         type_: m_type,
                         id: mid,
@@ -1077,7 +1082,6 @@ pub(super) fn find_recursive_spread_operand<'cx>(
             _ => return None,
         }
     }
-    None
 }
 
 #[cold]

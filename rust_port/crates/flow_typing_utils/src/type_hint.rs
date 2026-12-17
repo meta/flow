@@ -476,31 +476,14 @@ fn subst_explicit_targs<'cx>(
 }
 
 fn get_t<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
-    fn get_t_with_depth<'cx>(cx: &mut Context<'cx>, mut depth: i32, mut t: Type) -> Type {
-        loop {
-            match t.deref() {
-                TypeInner::AnnotT(_, inner_t, _) if depth >= 0 => {
-                    depth -= 1;
-                    t = inner_t.dupe();
-                }
-                TypeInner::OpenT(tvar) if depth >= 0 => {
-                    let merged = flow_js_utils::merge_tvar(
-                        cx,
-                        |_cx, r| Type::new(TypeInner::DefT(r.dupe(), DefT::new(DefTInner::EmptyT))),
-                        tvar.reason(),
-                        tvar.id() as i32,
-                    );
-                    depth -= 1;
-                    t = merged;
-                }
-                _ => return t.dupe(),
-            }
-        }
+    match cx.find_resolved_result(&t) {
+        flow_typing_context::FindResolved::Type(resolved) => resolved,
+        flow_typing_context::FindResolved::Cycle(t)
+        | flow_typing_context::FindResolved::Stopped(t) => Type::new(TypeInner::DefT(
+            type_util::reason_of_t(&t).dupe(),
+            DefT::new(DefTInner::EmptyT),
+        )),
     }
-
-    // We choose a depth of 3 because it's sufficient to unwrap OpenT(AnnotT(OpenT)), which is the most
-    // complicated case known. If we run into issues in the future, we can increase the depth limit.
-    get_t_with_depth(cx, 3, t)
 }
 
 /// The type of a callee at a call, and, without implicit instantiation, the types the return hint

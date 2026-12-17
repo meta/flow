@@ -27,6 +27,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
+use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
@@ -44,6 +45,7 @@ use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::SpecState;
 use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::eval;
@@ -148,6 +150,16 @@ enum StackEntry {
     /// Where the search of a prototype chain went on from an instance of the class with this
     /// id, whose type arguments have these roots.
     Instance(ALocId, Vec<RootSet>),
+    /// Where evaluating the destructor with this id started, to prevent re-entering a cached
+    /// cyclic `EvalT`.
+    Eval(eval::Id),
+    /// Where resolving the type variable with this id started during an inspection walk, to
+    /// prevent re-entering a self-referential alias (`OpenT -> UnionT/TemplateLiteralT -> OpenT`).
+    Tvar(i32),
+    /// Where inspecting a `TemplateLiteralT` started, to cut cycles even when distinct use-site
+    /// lazy tvars or repositioned copies expand to the same `TemplateLiteralT` (e.g.
+    /// `type K = 'a' | `${Id<K>}${Id<K>}``).
+    TemplateLiteral(Type),
 }
 
 /// One check of a generic value against a type (`PolyT ~> u`), holding the checks it is nested in.
@@ -683,6 +695,96 @@ impl FlowJsEnv {
         })
     }
 
+    /// Whether the destructor `id` is already being evaluated on the active expansion stack.
+    pub fn is_eval_active(&self, id: &eval::Id) -> bool {
+        std::iter::successors(self.instantiation_stack.as_deref(), |frame| {
+            frame.enclosing.as_deref()
+        })
+        .any(|frame| matches!(&frame.entry, StackEntry::Eval(prev_id) if prev_id == id))
+    }
+
+    /// Detect whether evaluating the destructor `id` again would loop on a cached cyclic `EvalT`.
+    /// Returns the env to evaluate under, or [`None`] if `id` is already on the stack.
+    pub fn push_eval_unless_loop(&self, id: &eval::Id) -> Option<Self> {
+        if self.is_eval_active(id) {
+            return None;
+        }
+        Some(Self {
+            instantiation_stack: Some(Rc::new(TypeAppFrame {
+                entry: StackEntry::Eval(id.dupe()),
+                enclosing: self.instantiation_stack.dupe(),
+            })),
+            ..self.dupe()
+        })
+    }
+
+    /// Whether the type variable `id` is already being resolved on the active expansion stack.
+    pub fn is_tvar_active(&self, id: i32) -> bool {
+        std::iter::successors(self.instantiation_stack.as_deref(), |frame| {
+            frame.enclosing.as_deref()
+        })
+        .any(|frame| matches!(frame.entry, StackEntry::Tvar(prev_id) if prev_id == id))
+    }
+
+    /// Detect whether resolving the type variable `id` again would loop through a self-referential
+    /// alias. Returns the env to continue under, or [`None`] if `id` is already on the stack.
+    pub fn push_tvar_unless_loop(&self, id: i32) -> Option<Self> {
+        if self.is_tvar_active(id) {
+            return None;
+        }
+        Some(Self {
+            instantiation_stack: Some(Rc::new(TypeAppFrame {
+                entry: StackEntry::Tvar(id),
+                enclosing: self.instantiation_stack.dupe(),
+            })),
+            ..self.dupe()
+        })
+    }
+
+    /// Detect whether inspecting `t` (`TemplateLiteralT`) again would loop through a
+    /// self-referential template literal type, including repositioned copies with identical
+    /// quasis and placeholder pointers.
+    pub fn push_template_literal_unless_loop(&self, t: &Type) -> Option<Self> {
+        let same_template = |a: &Type, b: &Type| {
+            if a.ptr_eq(b) {
+                return true;
+            }
+            match (a.deref(), b.deref()) {
+                (
+                    TypeInner::TemplateLiteralT {
+                        quasis: qa,
+                        types: ta,
+                        ..
+                    },
+                    TypeInner::TemplateLiteralT {
+                        quasis: qb,
+                        types: tb,
+                        ..
+                    },
+                ) => {
+                    qa == qb
+                        && ta.len() == tb.len()
+                        && ta.iter().zip(tb.iter()).all(|(x, y)| x.ptr_eq(y))
+                }
+                _ => false,
+            }
+        };
+        let active = std::iter::successors(self.instantiation_stack.as_deref(), |frame| {
+            frame.enclosing.as_deref()
+        })
+        .any(|frame| matches!(&frame.entry, StackEntry::TemplateLiteral(prev) if same_template(prev, t)));
+        if active {
+            return None;
+        }
+        Some(Self {
+            instantiation_stack: Some(Rc::new(TypeAppFrame {
+                entry: StackEntry::TemplateLiteral(t.dupe()),
+                enclosing: self.instantiation_stack.dupe(),
+            })),
+            ..self.dupe()
+        })
+    }
+
     /// Detect whether checking the generic value declared at `tparams_loc` against a type would
     /// loop. Returns the env to check under, or [`None`] if `limit` checks of a generic value
     /// declared there are already on the stack. With
@@ -735,6 +837,12 @@ impl FlowJsEnv {
     }
 
     // ---- reached types ----
+
+    pub fn is_reaching_collector(&self, collector: &TypeCollector) -> bool {
+        self.reached_types
+            .as_ref()
+            .is_some_and(|frame| frame.collector == *collector)
+    }
 
     /// Derive the env of a concretization whose results go to `collector` and are recorded with
     /// the env and the depth trace of the flow that reached each, for a caller that goes on with

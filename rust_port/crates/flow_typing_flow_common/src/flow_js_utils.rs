@@ -1381,6 +1381,29 @@ where
     }
 }
 
+/// Resolves `OpenT` and `AnnotT` chains like `Context::find_resolved`, pushing each traversed
+/// `OpenT` id onto `env` via `StackEntry::Tvar`. Returns `None` if an `OpenT` id is already
+/// active on `env` (cycle through a self-referential alias such as `type U = number | U`).
+pub fn find_resolved_with_env<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Option<(Type, FlowJsEnv)> {
+    let mut cur = t.dupe();
+    let mut env = env.dupe();
+    loop {
+        match cur.deref() {
+            TypeInner::AnnotT(_, inner, _) => cur = inner.dupe(),
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                env = env.push_tvar_unless_loop(id)?;
+                cur = cx.resolve_tvar(id);
+            }
+            _ => return Some((cur, env)),
+        }
+    }
+}
+
 pub mod invalid_cyclic_type_validation {
     use std::collections::BTreeSet;
     use std::ops::Deref;

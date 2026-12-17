@@ -92,7 +92,6 @@ use super::*;
 use crate::check_polarity;
 use crate::flow_js::multi_arg_helpers::is_generic_tuple_type;
 use crate::flow_js::multi_arg_helpers::pack_spread_tuple_from_items;
-use crate::flow_js::recursion_check;
 use crate::subtyping_kit::arr_tuple_elements;
 use crate::subtyping_kit::collapse_generic_tuple_rests;
 use crate::subtyping_kit::generic_tuple_elements;
@@ -220,65 +219,10 @@ fn newly_direct<'a>(
 /// The type that `t` stands for through the tvars it is resolved to, or `None` if it is a tvar not
 /// resolved yet, or resolved only to itself, which says nothing about a marker.
 fn through_tvars<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
-    let mut seen = BTreeSet::new();
-    let mut t = t.dupe();
-    while let TypeInner::OpenT(tvar) = t.deref() {
-        let id = tvar.id() as i32;
-        if !seen.insert(id) {
-            return None;
-        }
-        t = cx.resolve_tvar(id);
-    }
-    Some(t)
-}
-
-/// Cycle guard for tvar chains: stores the first few ids inline on the stack and spills to a
-/// `BTreeSet` only for longer chains.
-struct TvarCycleGuard {
-    inline: [i32; 8],
-    len: usize,
-    overflow: BTreeSet<i32>,
-}
-
-impl TvarCycleGuard {
-    fn new() -> Self {
-        Self {
-            inline: [0; 8],
-            len: 0,
-            overflow: BTreeSet::new(),
-        }
-    }
-
-    fn insert(&mut self, id: i32) -> bool {
-        if self.inline[..self.len].contains(&id) {
-            return false;
-        }
-        if self.len < self.inline.len() {
-            self.inline[self.len] = id;
-            self.len += 1;
-            true
-        } else {
-            self.overflow.insert(id)
-        }
-    }
-}
-
-/// Follows tvars and annotations to the type they stand for, stopping on any tvar cycle.
-fn resolve_tvar_or_annot<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
-    let mut t = t.dupe();
-    let mut seen = TvarCycleGuard::new();
-    loop {
-        t = match t.deref() {
-            TypeInner::AnnotT(_, inner, _) => inner.dupe(),
-            TypeInner::OpenT(tvar) => {
-                let id = tvar.id() as i32;
-                if !seen.insert(id) {
-                    return t;
-                }
-                cx.resolve_tvar(id)
-            }
-            _ => return t,
-        };
+    match cx.find_resolved_open_t(t) {
+        flow_typing_context::FindResolved::Type(resolved) => Some(resolved),
+        flow_typing_context::FindResolved::Cycle(_)
+        | flow_typing_context::FindResolved::Stopped(_) => None,
     }
 }
 
@@ -286,28 +230,11 @@ fn resolve_tvar_or_annot<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
 /// Such bounds cannot fail a type-parameter bound or computed-property check and therefore
 /// should not clobber the sole constraining argument location.
 fn is_unconstraining_targ_loc_bound(cx: &Context<'_>, t: &Type) -> bool {
-    let mut t = t.dupe();
-    let mut seen = TvarCycleGuard::new();
-    loop {
-        t = match t.deref() {
-            TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => return true,
-            TypeInner::AnnotT(_, inner, _) => inner.dupe(),
-            TypeInner::OpenT(tvar) => {
-                let id = tvar.id() as i32;
-                if !seen.insert(id) {
-                    return false;
-                }
-                match cx.find_constraints(id) {
-                    constraint::Constraints::Resolved(inner) => inner.dupe(),
-                    constraint::Constraints::FullyResolved(s) if let Some(inner) = s.forced() => {
-                        inner
-                    }
-                    constraint::Constraints::FullyResolved(_) => return false,
-                }
-            }
-            _ => return false,
-        };
-    }
+    matches!(
+        cx.find_resolved_without_forcing(t),
+        flow_typing_context::FindResolved::Type(t)
+            if matches!(t.deref(), TypeInner::AnyT(..) | TypeInner::PlaceholderT(_))
+    )
 }
 
 /// Adds `t` to `bounds` with `priority`, or raises the priority of `t` if it is there.
@@ -1500,34 +1427,17 @@ impl<'e> Walker<'e> {
 
     /// Follows tvars and annotations to the type they stand for.
     fn resolve<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
-        resolve_tvar_or_annot(cx, t)
+        cx.find_resolved(t)
     }
 
     /// `t` resolved as a lower bound: as in subtyping, an annotation repositions the object,
     /// function, class or other definition it stands for, which flows out of the annotated site.
     fn resolve_lower<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
-        let mut annot = None;
-        let mut t = t.dupe();
-        let mut seen = TvarCycleGuard::new();
-        loop {
-            t = match t.deref() {
-                TypeInner::AnnotT(r, inner, use_desc) => {
-                    annot.get_or_insert((r.dupe(), *use_desc));
-                    inner.dupe()
-                }
-                TypeInner::OpenT(tvar) => {
-                    let id = tvar.id() as i32;
-                    if !seen.insert(id) {
-                        break;
-                    }
-                    cx.resolve_tvar(id)
-                }
-                _ => break,
-            };
-        }
-        let Some((r, use_desc)) = annot else {
-            return t;
+        let first = cx.find_resolved_open_t(t).into_type();
+        let TypeInner::AnnotT(r, inner, use_desc) = first.deref() else {
+            return first;
         };
+        let t = cx.find_resolved(inner);
         let repositioned = match t.deref() {
             TypeInner::DefT(..) => true,
             // `typeof f<T>`, which instantiation then repositions at the application.
@@ -1539,7 +1449,7 @@ impl<'e> Walker<'e> {
         }
         let loc = r.loc().dupe();
         let annot_loc = r.annot_loc().map(|l| l.dupe());
-        let desc = use_desc.then(|| r.desc(false).cloned());
+        let desc = (*use_desc).then(|| r.desc(false).cloned());
         type_util::mod_reason_of_t(
             &|reason: Reason| match &desc {
                 Some(desc) => Reason::new(desc.clone(), loc.dupe()),
@@ -2533,10 +2443,12 @@ impl<'e> Walker<'e> {
                 if let DefTInner::SingletonStrT { value, .. } = ld.deref() =>
             {
                 let env = self.env;
+                let trace = self.trace.unwrap_or_else(DepthTrace::dummy_trace);
                 let types = crate::template_literal_type::concretize_placeholders(
-                    Some(&mut |cx, _, _, t| self.concretize(cx, t)),
+                    Some(&mut |cx, env, trace, _, t| self.concretize_reached(cx, env, trace, t)),
                     cx,
                     env,
+                    trace,
                     &u,
                     types,
                 )?;
@@ -4037,6 +3949,30 @@ impl<'e> Walker<'e> {
         Ok(instantiation_solver::sandboxed(result)?.unwrap_or_default())
     }
 
+    fn concretize_reached<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        t: &Type,
+    ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+        let markers = Arc::new(self.vars.keys().duped().collect::<BTreeSet<_>>());
+        let reason = type_util::reason_of_t(t).dupe();
+        let errors = cx.errors();
+        let result = run_keeping_clean_flows(cx, env, self.preserve, |cx| {
+            FlowJs::reached_concrete_types_for_walk_with_env(
+                cx,
+                env,
+                Some(trace),
+                &reason,
+                t,
+                markers,
+            )
+        });
+        cx.reset_errors(errors);
+        Ok(instantiation_solver::sandboxed(result)?.unwrap_or_default())
+    }
+
     /// Whether `t` is a generic value: a polymorphic type, or an object or an instance whose call
     /// signature is one, which the walk instantiates where it takes it to a function type.
     fn is_generic_value<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
@@ -5516,18 +5452,27 @@ impl<'e> Walker<'e> {
     /// (possibly wrapped in `ReadOnlyType` / `PartialType` / `RequiredType`).
     fn is_spread_or_generic_tuple<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
         let mut cur = self.resolve(cx, t);
-        for _ in 0..8 {
+        let mut env: Option<FlowJsEnv> = None;
+        loop {
             if is_generic_tuple_type(&cur) {
                 return true;
             }
             match cur.deref() {
                 TypeInner::EvalT {
-                    type_, defer_use_t, ..
+                    type_,
+                    defer_use_t,
+                    id,
                 } => match defer_use_t.2.deref() {
                     Destructor::SpreadTupleType(_) => return true,
                     Destructor::ReadOnlyType
                     | Destructor::PartialType
                     | Destructor::RequiredType => {
+                        let Some(next_env) =
+                            env.as_ref().unwrap_or(self.env).push_eval_unless_loop(id)
+                        else {
+                            return false;
+                        };
+                        env = Some(next_env);
                         cur = self.resolve(cx, type_);
                     }
                     _ => return false,
@@ -5535,7 +5480,6 @@ impl<'e> Walker<'e> {
                 _ => return false,
             }
         }
-        false
     }
 
     /// Expands leading fixed-length tuple spreads up to `fixed_count` and returns the remaining
@@ -7567,6 +7511,8 @@ impl<'e> Walker<'e> {
     fn eval_sandboxed<'cx>(
         &self,
         cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
         use_op: &UseOp,
         reason: &Reason,
         type_: &Type,
@@ -7574,11 +7520,11 @@ impl<'e> Walker<'e> {
         id: &eval::Id,
     ) -> Result<Option<Type>, FlowJsException> {
         let errors = cx.errors();
-        let result = run_keeping_clean_flows(cx, self.env, self.preserve, |cx| {
+        let result = run_keeping_clean_flows(cx, env, self.preserve, |cx| {
             FlowJs::mk_type_destructor_with_env(
                 cx,
-                self.env,
-                DepthTrace::dummy_trace(),
+                env,
+                trace,
                 use_op.dupe(),
                 reason,
                 type_,
@@ -7606,7 +7552,8 @@ impl<'e> Walker<'e> {
     ) -> Result<Option<Type>, FlowJsException> {
         let mut raw = t.dupe();
         let mut resolved = self.resolve(cx, &raw);
-        let mut path = Vec::new();
+        let mut env: Option<FlowJsEnv> = None;
+        let mut trace = DepthTrace::dummy_trace();
         while let TypeInner::EvalT {
             type_,
             defer_use_t,
@@ -7614,22 +7561,26 @@ impl<'e> Walker<'e> {
         } = resolved.deref()
             && !self.mentions(cx, &resolved)
         {
-            if path.len() >= cx.recursion_limit() as usize || path.contains(id) {
+            trace = DepthTrace::rec_trace(trace);
+            let Some(next_env) = env.as_ref().unwrap_or(self.env).push_eval_unless_loop(id) else {
                 return Ok(None);
-            }
-            path.push(id.dupe());
+            };
             let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
             if unwrap_rest_config
                 && let Destructor::ReactCheckComponentConfig { props } = d.deref()
                 && props.is_empty()
             {
+                env = Some(next_env);
                 raw = type_.dupe();
                 resolved = self.resolve(cx, &raw);
                 continue;
             }
-            let Some(result) = self.eval_sandboxed(cx, use_op, reason, type_, d, id)? else {
+            let Some(result) =
+                self.eval_sandboxed(cx, &next_env, trace, use_op, reason, type_, d, id)?
+            else {
                 return Ok(None);
             };
+            env = Some(next_env);
             raw = result;
             resolved = self.resolve(cx, &raw);
         }
@@ -7669,8 +7620,16 @@ impl<'e> Walker<'e> {
                     self.resolve(cx, type_).deref(),
                     TypeInner::DefT(_, d)
                         if matches!(d.deref(), DefTInner::ObjT(_) | DefTInner::ArrT(_))
-                ) && let Some(result) =
-                    self.eval_sandboxed(cx, use_op, reason, type_, d, id)? =>
+                ) && let Some(result) = self.eval_sandboxed(
+                    cx,
+                    self.env,
+                    DepthTrace::dummy_trace(),
+                    use_op,
+                    reason,
+                    type_,
+                    d,
+                    id,
+                )? =>
             {
                 let result = self.resolve(cx, &result);
                 self.walk(cx, l, &result)
@@ -8553,7 +8512,8 @@ impl<'e> Walker<'e> {
     /// `t` evaluated if it is a destructor without markers, following chained destructors.
     fn evaluated<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Result<Type, FlowJsException> {
         let mut t = self.resolve(cx, t);
-        let mut path = Vec::new();
+        let mut env: Option<FlowJsEnv> = None;
+        let mut trace = DepthTrace::dummy_trace();
         while let TypeInner::EvalT {
             type_,
             defer_use_t,
@@ -8561,13 +8521,16 @@ impl<'e> Walker<'e> {
         } = t.deref()
             && !self.mentions(cx, &t)
         {
-            if path.len() >= cx.recursion_limit() as usize || path.contains(id) {
+            trace = DepthTrace::rec_trace(trace);
+            let Some(next_env) = env.as_ref().unwrap_or(self.env).push_eval_unless_loop(id) else {
                 break;
-            }
-            path.push(id.dupe());
+            };
             let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
-            match self.eval_sandboxed(cx, use_op, reason, type_, d, id)? {
-                Some(result) => t = self.resolve(cx, &result),
+            match self.eval_sandboxed(cx, &next_env, trace, use_op, reason, type_, d, id)? {
+                Some(result) => {
+                    env = Some(next_env);
+                    t = self.resolve(cx, &result);
+                }
                 None => break,
             }
         }
@@ -9008,6 +8971,7 @@ impl<'e> Walker<'e> {
     fn eval_speculated<'cx>(
         &self,
         cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
         trace: DepthTrace,
         use_op: &UseOp,
         reason: &Reason,
@@ -9016,7 +8980,6 @@ impl<'e> Walker<'e> {
         id: &eval::Id,
     ) -> Result<Option<Type>, FlowJsException> {
         let errors = cx.errors();
-        let env = self.env;
         let mut evaluated = None;
         let result = run_keeping_clean_flows(cx, env, self.preserve, |cx| {
             speculation_kit::try_singleton_custom_throw_on_failure(
@@ -9050,37 +9013,39 @@ impl<'e> Walker<'e> {
     fn resolve_and_eval_members<'cx>(
         &self,
         cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
         t: &Type,
         mut trace: DepthTrace,
         union_depth: u32,
         steps: &mut u32,
-        path: &mut Vec<eval::Id>,
     ) -> Result<Option<Type>, FlowJsException> {
         let mut t = self.resolve(cx, t);
+        let mut cur_env: Option<FlowJsEnv> = None;
+        let mut stepped = false;
         while let TypeInner::EvalT {
             type_,
             defer_use_t,
             id,
         } = t.deref()
         {
-            if !path.is_empty() {
+            if union_depth > 0 || stepped {
                 trace = DepthTrace::rec_trace(trace);
-                match recursion_check::check(cx, trace) {
-                    Ok(()) => {}
-                    Err(FlowJsException::LimitExceeded) => return Ok(None),
-                    Err(e) => return Err(e),
-                }
             }
-            if *steps >= cx.recursion_limit() as u32 || path.contains(id) {
+            if *steps >= cx.recursion_limit() as u32 {
                 return Ok(None);
             }
+            let Some(next_env) = cur_env.as_ref().unwrap_or(env).push_eval_unless_loop(id) else {
+                return Ok(None);
+            };
             *steps += 1;
-            path.push(id.dupe());
+            stepped = true;
             let TypeDestructorTInner(use_op, reason, d) = defer_use_t.deref();
-            let Some(evaluated) = self.eval_speculated(cx, trace, use_op, reason, type_, d, id)?
+            let Some(evaluated) =
+                self.eval_speculated(cx, &next_env, trace, use_op, reason, type_, d, id)?
             else {
                 return Ok(None);
             };
+            cur_env = Some(next_env);
             t = self.resolve(cx, &evaluated);
         }
         let TypeInner::UnionT(reason, rep) = t.deref() else {
@@ -9090,13 +9055,12 @@ impl<'e> Walker<'e> {
             return Ok(Some(t));
         }
         *steps += 1;
+        let active_env = cur_env.as_ref().unwrap_or(env);
         let members: Vec<Type> = rep.members_iter().duped().collect();
         let mut resolved = Vec::with_capacity(members.len());
-        let mark = path.len();
         for m in &members {
             let member =
-                self.resolve_and_eval_members(cx, m, trace, union_depth + 1, steps, path)?;
-            path.truncate(mark);
+                self.resolve_and_eval_members(cx, active_env, m, trace, union_depth + 1, steps)?;
             let Some(member) = member else {
                 return Ok(None);
             };
@@ -9128,15 +9092,14 @@ impl<'e> Walker<'e> {
             return Ok(None);
         }
         let mut steps = 0;
-        let mut path = Vec::new();
         // A spread of a union makes a union of type variables, which stand for its members.
         let Some(result) = self.resolve_and_eval_members(
             cx,
+            self.env,
             &evalt,
             DepthTrace::dummy_trace(),
             0,
             &mut steps,
-            &mut path,
         )?
         else {
             return Ok(None);
@@ -9660,7 +9623,7 @@ fn key_markers_seen<'cx>(
                     _ => {}
                 },
                 TypeInner::TypeAppT(a) => {
-                    let resolved = resolve_tvar_or_annot(cx, &a.type_);
+                    let resolved = cx.find_resolved(&a.type_);
                     if let TypeInner::DefT(_, d) = resolved.deref()
                         && let DefTInner::PolyT(p) = d.deref()
                         && self.seen.insert(p.id.dupe())

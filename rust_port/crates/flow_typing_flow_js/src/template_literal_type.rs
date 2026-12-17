@@ -24,6 +24,7 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_common::string_case_transform;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
 use flow_typing_type::type_::BigIntLiteral;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
@@ -691,65 +692,74 @@ fn finalize_to_strings(
 /// than imported directly so this module stays free of Flow_js dependencies
 /// (it is also called from annotation-time code paths that deliberately block
 /// Flow_js).
-fn extract_strings_concretized_aux<'cx>(
-    possible_concrete_types_for_inspection: &mut dyn FnMut(
+pub fn extract_strings_concretized<'cx>(
+    reached_concrete_types_for_inspection: &mut dyn FnMut(
         &mut Context<'cx>,
         &FlowJsEnv,
+        DepthTrace,
         &reason::Reason,
         &Type,
     )
-        -> Result<Vec<Type>, FlowJsException>,
+        -> Result<Vec<Reached>, FlowJsException>,
     expand_generics: bool,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    seen_templates: &mut Vec<Type>,
+    trace: DepthTrace,
     t: &Type,
 ) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
-    let ts = possible_concrete_types_for_inspection(cx, env, type_util::reason_of_t(t), t)?;
+    let ts =
+        match reached_concrete_types_for_inspection(cx, env, trace, type_util::reason_of_t(t), t) {
+            Ok(ts) => ts,
+            Err(FlowJsException::LimitExceeded) => return Ok(None),
+            Err(e) => return Err(e),
+        };
     let mut out = Vec::new();
-    for ct in &ts {
+    for reached in &ts {
+        let ct = &reached.t;
+        let ct_env = &reached.env;
+        let ct_trace = reached.trace;
         if let Some(ss) = extract_strings_aux(false, ct) {
             out.extend(ss);
         } else if expand_generics
             && let Some((_, bound, bounded_id)) = flow_js_utils::as_bounded(cx, ct)
         {
+            let next_trace = DepthTrace::rec_trace(ct_trace);
             let Some(bound_env) = instantiation_utils::type_app_expansion::push_bound_unless_loop(
                 cx,
-                env,
+                ct_env,
                 &bounded_id,
             ) else {
                 return Ok(None);
             };
-            match extract_strings_concretized_aux(
-                possible_concrete_types_for_inspection,
+            match extract_strings_concretized(
+                reached_concrete_types_for_inspection,
                 expand_generics,
                 cx,
                 &bound_env,
-                seen_templates,
+                next_trace,
                 &bound,
             )? {
                 Some(ss) => out.extend(ss),
                 None => return Ok(None),
             }
         } else if let TypeInner::TemplateLiteralT { quasis, types, .. } = ct.deref() {
-            if seen_templates.iter().any(|s| Type::ptr_eq(s, ct)) {
+            let Some(tmpl_env) = ct_env.push_template_literal_unless_loop(ct) else {
                 return Ok(None);
-            }
-            seen_templates.push(ct.dupe());
+            };
+            let next_trace = DepthTrace::rec_trace(ct_trace);
             let nested = types
                 .iter()
                 .map(|p| {
-                    extract_strings_concretized_aux(
-                        possible_concrete_types_for_inspection,
+                    extract_strings_concretized(
+                        reached_concrete_types_for_inspection,
                         expand_generics,
                         cx,
-                        env,
-                        seen_templates,
+                        &tmpl_env,
+                        next_trace,
                         p,
                     )
                 })
                 .collect::<Result<Option<Vec<_>>, _>>();
-            seen_templates.pop();
             match finalize_to_strings(quasis, nested?) {
                 Some(ss) => out.extend(ss),
                 None => return Ok(None),
@@ -761,50 +771,30 @@ fn extract_strings_concretized_aux<'cx>(
     Ok(Some(out))
 }
 
-pub fn extract_strings_concretized<'cx>(
-    possible_concrete_types_for_inspection: &mut dyn FnMut(
-        &mut Context<'cx>,
-        &FlowJsEnv,
-        &reason::Reason,
-        &Type,
-    )
-        -> Result<Vec<Type>, FlowJsException>,
-    expand_generics: bool,
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    t: &Type,
-) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
-    extract_strings_concretized_aux(
-        possible_concrete_types_for_inspection,
-        expand_generics,
-        cx,
-        env,
-        &mut Vec::new(),
-        t,
-    )
-}
-
 pub fn try_resolve_concretized<'cx>(
-    possible_concrete_types_for_inspection: &mut dyn FnMut(
+    reached_concrete_types_for_inspection: &mut dyn FnMut(
         &mut Context<'cx>,
         &FlowJsEnv,
+        DepthTrace,
         &reason::Reason,
         &Type,
     )
-        -> Result<Vec<Type>, FlowJsException>,
+        -> Result<Vec<Reached>, FlowJsException>,
     expand_generics: bool,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     types: &[Type],
 ) -> Result<Option<Vec<Vec<FlowSmolStr>>>, FlowJsException> {
     types
         .iter()
         .map(|t| {
             extract_strings_concretized(
-                possible_concrete_types_for_inspection,
+                reached_concrete_types_for_inspection,
                 expand_generics,
                 cx,
                 env,
+                trace,
                 t,
             )
         })
@@ -851,24 +841,27 @@ pub fn string_literals_of_template_literal(
 /// template literal, returning `None` if any placeholder isn't literal, any
 /// union is empty, or the cross product exceeds `MAX_CROSS_PRODUCT_SIZE`.
 pub fn try_resolve_to_strings_concretized<'cx>(
-    possible_concrete_types_for_inspection: &mut dyn FnMut(
+    reached_concrete_types_for_inspection: &mut dyn FnMut(
         &mut Context<'cx>,
         &FlowJsEnv,
+        DepthTrace,
         &reason::Reason,
         &Type,
     )
-        -> Result<Vec<Type>, FlowJsException>,
+        -> Result<Vec<Reached>, FlowJsException>,
     expand_generics: bool,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     quasis: &[FlowSmolStr],
     types: &[Type],
 ) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
     let resolved = try_resolve_concretized(
-        possible_concrete_types_for_inspection,
+        reached_concrete_types_for_inspection,
         expand_generics,
         cx,
         env,
+        trace,
         types,
     )?;
     Ok(finalize_to_strings(quasis, resolved))
@@ -1157,20 +1150,22 @@ pub fn resolve_for_value<'cx>(
 /// Generic placeholders are NOT expanded — keeping them as-is preserves
 /// inference for APIs like `<T extends 'a'|'b'>(x: \`get${T}\`): T`.
 pub fn concretize_placeholders<'cx>(
-    possible_concrete_types_for_inspection: Option<
+    reached_concrete_types_for_inspection: Option<
         &mut dyn FnMut(
             &mut Context<'cx>,
             &FlowJsEnv,
+            DepthTrace,
             &reason::Reason,
             &Type,
-        ) -> Result<Vec<Type>, FlowJsException>,
+        ) -> Result<Vec<Reached>, FlowJsException>,
     >,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     upper: &Type,
     types: &[Type],
 ) -> Result<Vec<Type>, FlowJsException> {
-    let Some(concretize) = possible_concrete_types_for_inspection else {
+    let Some(concretize) = reached_concrete_types_for_inspection else {
         return Ok(types.to_vec());
     };
     let union_reason = type_util::reason_of_t(upper).dupe();
@@ -1191,7 +1186,7 @@ pub fn concretize_placeholders<'cx>(
             out.push(t.dupe());
             continue;
         }
-        match extract_strings_concretized(concretize, false, cx, env, t)? {
+        match extract_strings_concretized(concretize, false, cx, env, trace, t)? {
             Some(ss) => {
                 match mk_singleton_or_union(&union_reason, union_aloc.dupe(), mk_str, &ss) {
                     Some(t2) => out.push(t2),
@@ -1214,13 +1209,14 @@ pub fn concretize_placeholders<'cx>(
 /// placeholder types (e.g. `T[0]` as an EvalT) are concretized and replaced
 /// with their stringified singleton/union form before matching.
 pub fn subtype_str_lit_into_template<'cx>(
-    possible_concrete_types_for_inspection: Option<
+    reached_concrete_types_for_inspection: Option<
         &mut dyn FnMut(
             &mut Context<'cx>,
             &FlowJsEnv,
+            DepthTrace,
             &reason::Reason,
             &Type,
-        ) -> Result<Vec<Type>, FlowJsException>,
+        ) -> Result<Vec<Reached>, FlowJsException>,
     >,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1233,9 +1229,10 @@ pub fn subtype_str_lit_into_template<'cx>(
     types: &[Type],
 ) -> Result<(), FlowJsException> {
     let types = concretize_placeholders(
-        possible_concrete_types_for_inspection,
+        reached_concrete_types_for_inspection,
         cx,
         env,
+        trace,
         upper,
         types,
     )?;
@@ -1386,10 +1383,11 @@ pub fn try_resolve_template_for_union<'cx>(
     types: &[Type],
 ) -> Result<Option<Vec<FlowSmolStr>>, FlowJsException> {
     try_resolve_to_strings_concretized(
-        &mut |cx, env, r, t| concrete_types_of_placeholder(cx, env, Some(trace), r, t),
+        &mut |cx, env, trace, r, t| reached_types_of_placeholder(cx, env, trace, r, t),
         expand_generics,
         cx,
         env,
+        trace,
         quasis,
         types,
     )
@@ -1573,6 +1571,31 @@ fn concrete_types_of_placeholder<'cx>(
     } else {
         crate::flow_js::FlowJs::possible_concrete_types_for_inspection_with_env(
             cx, env, trace, reason, t,
+        )
+    }
+}
+
+fn reached_types_of_placeholder<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &reason::Reason,
+    t: &Type,
+) -> Result<Vec<Reached>, FlowJsException> {
+    if matches!(t.deref(), TypeInner::PlaceholderT(_)) {
+        Ok(vec![Reached {
+            t: t.dupe(),
+            env: env.dupe(),
+            trace,
+            use_op: None,
+        }])
+    } else {
+        crate::flow_js::FlowJs::reached_concrete_types_for_inspection_with_env(
+            cx,
+            env,
+            Some(trace),
+            reason,
+            t,
         )
     }
 }
@@ -1900,10 +1923,11 @@ pub fn subtype_template_to_other<'cx>(
     types: &[Type],
 ) -> Result<(), FlowJsException> {
     match try_resolve_to_strings_concretized(
-        &mut |cx, env, r, t| concrete_types_of_placeholder(cx, env, Some(trace), r, t),
+        &mut |cx, env, trace, r, t| reached_types_of_placeholder(cx, env, trace, r, t),
         true,
         cx,
         env,
+        trace,
         quasis,
         types,
     )? {

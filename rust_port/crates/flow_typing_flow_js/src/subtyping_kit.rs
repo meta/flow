@@ -3854,36 +3854,17 @@ fn flow_array_elems_to_elem_t<'cx>(
     if let [(_, elem_loc)] = items.as_slice() {
         return FlowJs::rec_flow_t_with_env(cx, env, trace, mk_use_op(elem_loc.dupe()), e1, e2);
     }
-    fn unwrap_tvar<'cx>(cx: &mut Context<'cx>, t: &Type) -> Option<Type> {
-        match t.deref() {
-            OpenT(tvar) => flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32),
-            _ => Some(t.dupe()),
-        }
-    }
-    fn is_typeapp_or_nominal<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-        let Some(mut cur) = unwrap_tvar(cx, t) else {
-            return false;
-        };
-        let mut seen_ids = Vec::new();
-        while let AnnotT(_, inner, _) = cur.deref() {
-            if let OpenT(tvar) = inner.deref() {
-                let id = tvar.id() as i32;
-                if seen_ids.contains(&id) {
-                    return false;
-                }
-                seen_ids.push(id);
-            }
-            match unwrap_tvar(cx, inner) {
-                Some(next) => cur = next,
-                None => return false,
-            }
-        }
-        matches!(cur.deref(), TypeAppT(_) | NominalT { .. })
-    }
+    let is_typeapp_or_nominal = |cx: &mut Context<'cx>, t: &Type| {
+        matches!(cx.find_resolved(t).deref(), TypeAppT(_) | NominalT { .. })
+    };
     if is_typeapp_or_nominal(cx, e2) && items.iter().any(|(t, _)| is_typeapp_or_nominal(cx, t)) {
         return FlowJs::rec_flow_t_with_env(cx, env, trace, mk_use_op(None), e1, e2);
     }
-    if let Some(e1_resolved) = unwrap_tvar(cx, e1)
+    let e1_resolved = match e1.deref() {
+        OpenT(tvar) => flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32),
+        _ => Some(e1.dupe()),
+    };
+    if let Some(e1_resolved) = e1_resolved
         && let UnionT(_, rep) = e1_resolved.deref()
     {
         if !rep.is_optimized_finally() {
@@ -6852,7 +6833,15 @@ pub fn rec_sub_t<'cx>(
             TemplateLiteralT { quasis, types, .. },
         ) => {
             template_literal_type::subtype_str_lit_into_template(
-                Some(&mut |cx, env: &FlowJsEnv, r, t| FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, Some(trace), r, t)),
+                Some(&mut |cx, env: &FlowJsEnv, trace, r, t| {
+                    FlowJs::reached_concrete_types_for_inspection_with_env(
+                        cx,
+                        env,
+                        Some(trace),
+                        r,
+                        t,
+                    )
+                }),
                 cx,
                 env,
                 trace,

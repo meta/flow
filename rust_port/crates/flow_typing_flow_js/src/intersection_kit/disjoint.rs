@@ -259,9 +259,18 @@ fn tag_of_t_rec<'cx>(
                 return Ok(None);
             }
             state.active.push(t.dupe());
-            let result = match FlowJs::try_eval_destructor(cx, state.env, root, defer_use_t, id) {
-                Ok(Some(evaluated)) => tag_of_t_rec(cx, &evaluated, state),
-                Ok(None) => Ok(None),
+            let result = match FlowJs::try_eval_destructor(
+                cx,
+                state.env,
+                flow_typing_type::type_::DepthTrace::dummy_trace(),
+                root,
+                defer_use_t,
+                id,
+            ) {
+                Ok(crate::flow_js::TryEvalDestructor::Evaluated(evaluated, _)) => {
+                    tag_of_t_rec(cx, &evaluated, state)
+                }
+                Ok(_) => Ok(None),
                 Err(e) => Err(e),
             };
             state.active.pop();
@@ -415,11 +424,18 @@ fn contains_any_or_placeholder<'cx>(
                 return Ok(true);
             }
             active.push(t.dupe());
-            let found = match FlowJs::try_eval_destructor(cx, env, root, defer_use_t, id) {
-                Ok(Some(evaluated)) => {
+            let found = match FlowJs::try_eval_destructor(
+                cx,
+                env,
+                flow_typing_type::type_::DepthTrace::dummy_trace(),
+                root,
+                defer_use_t,
+                id,
+            ) {
+                Ok(crate::flow_js::TryEvalDestructor::Evaluated(evaluated, _)) => {
                     contains_any_or_placeholder(cx, env, &evaluated, active, budget)
                 }
-                Ok(None) => Ok(true),
+                Ok(_) => Ok(true),
                 Err(e) => Err(e),
             };
             active.pop();
@@ -520,17 +536,26 @@ fn flatten_intersection_members<'cx>(
                 return Ok(false);
             }
             active.push(t.dupe());
-            let ok = match FlowJs::try_eval_destructor(cx, env, root, defer_use_t, id) {
-                Ok(Some(evaluated)) => flatten_intersection_members(
-                    cx,
-                    env,
-                    &evaluated,
-                    out,
-                    has_intersection,
-                    active,
-                    budget,
-                ),
-                Ok(None) => Ok(false),
+            let ok = match FlowJs::try_eval_destructor(
+                cx,
+                env,
+                flow_typing_type::type_::DepthTrace::dummy_trace(),
+                root,
+                defer_use_t,
+                id,
+            ) {
+                Ok(crate::flow_js::TryEvalDestructor::Evaluated(evaluated, _)) => {
+                    flatten_intersection_members(
+                        cx,
+                        env,
+                        &evaluated,
+                        out,
+                        has_intersection,
+                        active,
+                        budget,
+                    )
+                }
+                Ok(_) => Ok(false),
                 Err(e) => Err(e),
             };
             active.pop();

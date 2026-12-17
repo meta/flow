@@ -134,13 +134,20 @@ fn resolved<'cx>(
                 if fenv.depth >= MAX_FILTER_DEPTH || fenv.active_evals.contains(id) {
                     break;
                 }
-                match FlowJs::try_eval_destructor(cx, fenv.env, root, defer_use_t, id)? {
-                    Some(evaluated) => {
+                match FlowJs::try_eval_destructor(
+                    cx,
+                    fenv.env,
+                    flow_typing_type::type_::DepthTrace::dummy_trace(),
+                    root,
+                    defer_use_t,
+                    id,
+                )? {
+                    flow_typing_flow_js::flow_js::TryEvalDestructor::Evaluated(evaluated, _) => {
                         fenv.active_evals.push(id.dupe());
                         fenv.depth += 1;
                         evaluated
                     }
-                    None => break,
+                    _ => break,
                 }
             }
             TypeInner::OpenT(tvar) if seen_tvars.insert(tvar.id()) => {

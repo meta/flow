@@ -49,6 +49,7 @@ use flow_typing_debug;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_ty_normalizer::env::EvaluateTypeDestructorsMode;
 use flow_typing_ty_normalizer::env::Options;
 use flow_typing_ty_normalizer::normalizer::Error;
@@ -61,8 +62,6 @@ use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::constraint::Constraints;
-use flow_typing_type::type_::eval;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_util;
 use flow_typing_utils::convert_types;
@@ -540,49 +539,13 @@ pub fn dump_type_at_pos(
     )
 }
 
-fn try_resolve_tvar<'cx>(cx: &mut Context<'cx>, id: i32) -> Result<Type, JobError> {
-    match cx.find_constraints(id) {
-        Constraints::Resolved(t) => Ok(t.dupe()),
-        Constraints::FullyResolved(s) => {
-            let s = s.clone();
-            cx.try_force_fully_resolved_tvar(&s)
-        }
-    }
-}
-
-fn peek_open_t<'cx>(
-    cx: &mut Context<'cx>,
-    t: &Type,
-    seen_tvars: &[i32],
-) -> Result<Option<(Type, Vec<i32>)>, JobError> {
-    let mut current = t.dupe();
-    let mut visited = Vec::new();
-    while let TypeInner::OpenT(tvar) = current.deref() {
-        let id = tvar.id() as i32;
-        if seen_tvars.contains(&id) || visited.contains(&id) {
-            return Ok(None);
-        }
-        visited.push(id);
-        current = try_resolve_tvar(cx, id)?;
-    }
-    Ok(Some((current, visited)))
-}
-
 fn operand_is_instance<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
-    let mut current = t.dupe();
-    let mut seen_tvars = Vec::new();
-    let mut seen_evals = Vec::new();
+    let flow_typing_context::FindResolved::Type(mut current) = cx.try_find_resolved(t)? else {
+        return Ok(false);
+    };
+    let mut env = FlowJsEnv::entry();
     loop {
         match current.deref() {
-            TypeInner::OpenT(tvar) => {
-                let id = tvar.id() as i32;
-                if seen_tvars.contains(&id) {
-                    return Ok(false);
-                }
-                seen_tvars.push(id);
-                current = try_resolve_tvar(cx, id)?;
-            }
-            TypeInner::AnnotT(_, inner_t, _) => current = inner_t.dupe(),
             TypeInner::EvalT {
                 type_: inner_t,
                 defer_use_t,
@@ -592,11 +555,16 @@ fn operand_is_instance<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, Job
                 Destructor::ReadOnlyType | Destructor::PartialType | Destructor::RequiredType
             ) =>
             {
-                if seen_evals.contains(eval_id) {
+                let Some(next_env) = env.push_eval_unless_loop(eval_id) else {
                     return Ok(false);
-                }
-                seen_evals.push(eval_id.dupe());
-                current = inner_t.dupe();
+                };
+                env = next_env;
+                let flow_typing_context::FindResolved::Type(next) =
+                    cx.try_find_resolved(inner_t)?
+                else {
+                    return Ok(false);
+                };
+                current = next;
             }
             TypeInner::DefT(_, def_t) => {
                 return Ok(matches!(def_t.deref(), DefTInner::InstanceT(_)));
@@ -624,13 +592,12 @@ fn evaluate_toplevel_eval_t<'cx>(
     max_depth: u32,
 ) -> Result<Type, JobError> {
     let mut last_result = t.dupe();
-    let mut seen_tvars: Vec<i32> = Vec::new();
-    let mut seen_evals: Vec<eval::Id> = Vec::new();
-    let mut eval_steps: u32 = 0;
-    let Some((mut current, visited)) = peek_open_t(cx, t, &seen_tvars)? else {
+    let flow_typing_context::FindResolved::Type(mut current) = cx.try_find_resolved_open_t(t)?
+    else {
         return Ok(last_result);
     };
-    seen_tvars.extend(visited);
+    let mut env = FlowJsEnv::entry();
+    let mut depth = 0u32;
     loop {
         let TypeInner::EvalT {
             type_: root,
@@ -644,16 +611,19 @@ fn evaluate_toplevel_eval_t<'cx>(
         if matches!(
             reason.desc(false),
             Some(VirtualReasonDesc::RTypeAlias(data)) if data.1.is_some()
-        ) || seen_evals.contains(eval_id)
-        {
+        ) {
             return Ok(last_result);
         }
-        seen_evals.push(eval_id.dupe());
+        let Some(next_env) = env.push_eval_unless_loop(eval_id) else {
+            return Ok(last_result);
+        };
+        env = next_env;
         if matches!(d.deref(), Destructor::ReactDRO(_)) {
-            let Some((next, visited)) = peek_open_t(cx, root, &seen_tvars)? else {
+            let flow_typing_context::FindResolved::Type(next) =
+                cx.try_find_resolved_open_t(root)?
+            else {
                 return Ok(last_result);
             };
-            seen_tvars.extend(visited);
             current = next;
             continue;
         }
@@ -664,10 +634,10 @@ fn evaluate_toplevel_eval_t<'cx>(
             Destructor::ExactType | Destructor::SpreadType(..) => true,
             _ => false,
         };
-        if !should_eval || eval_steps >= max_depth {
+        if !should_eval || depth >= max_depth {
             return Ok(last_result);
         }
-        eval_steps += 1;
+        depth += 1;
         let errors_before = cx.errors().len();
         let evaluated =
             match flow_js::mk_type_destructor(cx, use_op.dupe(), reason, root, d, eval_id.dupe()) {
@@ -679,8 +649,10 @@ fn evaluate_toplevel_eval_t<'cx>(
                 }
                 Err(_) => return Ok(last_result),
             };
-        let Some((resolved, visited)) = peek_open_t(cx, &evaluated, &seen_tvars)? else {
-            return Ok(last_result);
+        let resolved = match cx.try_find_resolved_open_t(&evaluated)? {
+            flow_typing_context::FindResolved::Type(t) => t,
+            flow_typing_context::FindResolved::Cycle(_)
+            | flow_typing_context::FindResolved::Stopped(_) => return Ok(last_result),
         };
         let is_failed = matches!(resolved.deref(), TypeInner::AnyT(_, AnySource::AnyError(_)))
             || (cx.errors().len() > errors_before
@@ -690,13 +662,12 @@ fn evaluate_toplevel_eval_t<'cx>(
                 ))
             || matches!(
                 resolved.deref(),
-                TypeInner::EvalT { id, .. } if seen_evals.contains(id)
+                TypeInner::EvalT { id, .. } if env.is_eval_active(id)
             );
         if is_failed {
             return Ok(last_result);
         }
         last_result = evaluated;
-        seen_tvars.extend(visited);
         current = resolved;
     }
 }

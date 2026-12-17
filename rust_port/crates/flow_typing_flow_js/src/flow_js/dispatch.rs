@@ -7824,7 +7824,9 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if acts_on_marker(t, &defer_use_t.2, markers) => {
-            collector.add(l.dupe());
+            if collector.add_if_new(l.dupe()) {
+                env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            }
         }
         (
             EvalT {
@@ -7834,6 +7836,46 @@ fn __flow_impl<'cx>(
             },
             _,
         ) => {
+            if let ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForInspection
+                        | ConcretizationKind::ConcretizeForWalk(_),
+                    collector,
+                    ..
+                }),
+            ) = u.deref()
+                && env.is_reaching_collector(collector)
+            {
+                let Some(next_env) = env.push_eval_unless_loop(id) else {
+                    if collector.add_if_new(l.dupe()) {
+                        env.add_reached_type(
+                            collector,
+                            l.dupe(),
+                            trace,
+                            type_util::use_op_of_use_t(u),
+                        );
+                    }
+                    return Ok(None);
+                };
+                let TypeDestructorTInner(use_op_prime, reason, d) = defer_use_t.deref();
+                let result = eval_helpers::mk_type_destructor(
+                    cx,
+                    &next_env,
+                    trace,
+                    use_op_prime.dupe(),
+                    reason,
+                    t,
+                    d,
+                    id.dupe(),
+                )?;
+                return Ok(Some(TailCall::RecFlowInEnv {
+                    env: next_env,
+                    l: result,
+                    u: u.dupe(),
+                    trace: DepthTrace::rec_trace(trace),
+                    expanding_type_app: None,
+                }));
+            }
             let TypeDestructorTInner(use_op_prime, reason, d) = defer_use_t.deref();
             let result = eval_helpers::mk_type_destructor(
                 cx,
@@ -7988,6 +8030,54 @@ fn __flow_impl<'cx>(
         }
         (OpenT(tvar), _) => {
             let tvar_id = tvar.id() as i32;
+            if let ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForInspection
+                        | ConcretizationKind::ConcretizeForWalk(_),
+                    seen,
+                    collector,
+                    ..
+                }),
+            ) = u.deref()
+                && env.is_reaching_collector(collector)
+            {
+                let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
+                    if collector.add_if_new(l.dupe()) {
+                        env.add_reached_type(
+                            collector,
+                            l.dupe(),
+                            trace,
+                            type_util::use_op_of_use_t(u),
+                        );
+                    }
+                    return Ok(None);
+                };
+                if seen.contains(&tvar_id) {
+                    return Ok(None);
+                }
+                seen.insert(tvar_id);
+                let u = if tvar.implicit_type_param().is_some() {
+                    type_util::mod_use_op_of_use_t(
+                        |op| {
+                            UseOp::frame(
+                                VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
+                                op.dupe(),
+                            )
+                        },
+                        u,
+                    )
+                } else {
+                    u.dupe()
+                };
+                let (l, u) = flow_constraint_node_to_use(cx, tvar_id, &u);
+                return Ok(Some(TailCall::RecFlowInEnv {
+                    env: next_env,
+                    l,
+                    u,
+                    trace: DepthTrace::rec_trace(trace),
+                    expanding_type_app: None,
+                }));
+            }
             if !match u.deref() {
                 // We have some simple tvar id based concretization. Bad cyclic types can only
                 // come from indirections through OpenT, most of them are already defended with
@@ -8387,6 +8477,61 @@ fn __flow_impl<'cx>(
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
         (AnnotT(r, t, use_desc), ConcretizeT(data)) => {
+            if matches!(
+                data.kind,
+                ConcretizationKind::ConcretizeForInspection
+                    | ConcretizationKind::ConcretizeForWalk(_)
+            ) && env.is_reaching_collector(&data.collector)
+            {
+                let mut inner = t;
+                while let AnnotT(_, next, _) = inner.deref() {
+                    inner = next;
+                }
+                if let OpenT(tvar) = inner.deref() {
+                    let tvar_id = tvar.id() as i32;
+                    let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
+                        if data.collector.add_if_new(l.dupe()) {
+                            env.add_reached_type(
+                                &data.collector,
+                                l.dupe(),
+                                trace,
+                                type_util::use_op_of_use_t(u),
+                            );
+                        }
+                        return Ok(None);
+                    };
+                    let loc = r.loc().dupe();
+                    let desc = if *use_desc { Some(r.desc(true)) } else { None };
+                    let annot_loc = r.annot_loc().map(|l| l.dupe());
+                    let repos_t = helpers::reposition_for_flow(
+                        cx,
+                        &next_env,
+                        Some(trace),
+                        loc,
+                        desc,
+                        annot_loc,
+                        t.dupe(),
+                    )?;
+                    let repos_t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
+                        repos_t
+                    } else {
+                        helpers::eval_top_level_eval_t(
+                            cx,
+                            &next_env,
+                            trace,
+                            Some(&data.seen),
+                            repos_t,
+                        )?
+                    };
+                    return Ok(Some(TailCall::RecFlowInEnv {
+                        env: next_env,
+                        l: repos_t,
+                        u: u.dupe(),
+                        trace: DepthTrace::rec_trace(trace),
+                        expanding_type_app: None,
+                    }));
+                }
+            }
             // TODO: directly derive loc and desc from the reason of tvar
             let loc = r.loc().dupe();
             let desc = if *use_desc { Some(r.desc(true)) } else { None };
@@ -8955,6 +9100,18 @@ fn __flow_impl<'cx>(
                     trace: DepthTrace::rec_trace(trace),
                     expanding_type_app: seen.map(|_| l.dupe()),
                 }));
+            } else if let ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForInspection
+                        | ConcretizationKind::ConcretizeForWalk(_),
+                    collector,
+                    ..
+                }),
+            ) = u.deref()
+                && env.is_reaching_collector(collector)
+                && collector.add_if_new(l.dupe())
+            {
+                env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             }
         }
         // Concretize types for type inspection purpose up to this point. The rest are
@@ -9008,7 +9165,9 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol) => {
-            collector.add(l.dupe());
+            if collector.add_if_new(l.dupe()) {
+                env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            }
         }
         // unwrap namespace type into object type, drop all information about types in the namespace
         (NamespaceT(ns), _) => {
@@ -9218,7 +9377,9 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            collector.add(l.dupe());
+            if collector.add_if_new(l.dupe()) {
+                env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            }
         }
 
         // In general, typechecking is monotonic in the sense that more constraints

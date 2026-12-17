@@ -14,7 +14,6 @@ use std::sync::Arc;
 use dupe::OptionDupedExt;
 use flow_common::reason::Name;
 use flow_common_utils::option_utils;
-use flow_data_structure_wrapper::int_map::IntHashSet;
 use flow_typing_context::Narrowing;
 use flow_typing_context::TypingMode;
 use flow_typing_errors::error_message::EPropNotReadableData;
@@ -2150,58 +2149,104 @@ fn eval_top_level_eval_t_slow<'cx>(
     concretize_seen: Option<&ConcretizeSeen>,
     t: Type,
 ) -> Result<Type, FlowJsException> {
-    let orig = t.dupe();
-    let mut t = t;
-    let mut evaluated = false;
-    let mut eval_trace = trace;
     let mut inline_seen = [0i32; 8];
     let mut inline_len = 0usize;
-    let mut overflow_seen: Option<IntHashSet<i32>> = None;
-    loop {
-        match t.deref() {
-            TypeInner::EvalT {
-                type_: root,
-                defer_use_t,
-                id: eval_id,
-            } => {
-                let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
-                eval_trace = DepthTrace::rec_trace(eval_trace);
-                recursion_check::check(cx, eval_trace)?;
-                t = eval_helpers::mk_type_destructor(
-                    cx,
-                    env,
-                    eval_trace,
-                    use_op_prime.dupe(),
-                    orig_reason,
-                    root,
-                    d,
-                    eval_id.dupe(),
-                )?;
-                evaluated = true;
-            }
-            TypeInner::OpenT(tvar) if tvar.implicit_type_param().is_none() => {
+    let mut overflow_seen: Option<flow_data_structure_wrapper::int_map::IntHashSet<i32>> = None;
+    let unwrap_non_implicit =
+        |cx: &mut Context<'cx>,
+         t: &Type,
+         inline_seen: &mut [i32; 8],
+         inline_len: &mut usize,
+         overflow_seen: &mut Option<flow_data_structure_wrapper::int_map::IntHashSet<i32>>|
+         -> Type {
+            let Some(seen) = concretize_seen else {
+                return cx.find_resolved_non_implicit(t).into_type();
+            };
+            let mut cur = t.dupe();
+            while let TypeInner::OpenT(tvar) = cur.deref()
+                && tvar.implicit_type_param().is_none()
+            {
                 let id = tvar.id() as i32;
-                if concretize_seen.is_some_and(|s| s.contains(&id)) {
+                if seen.contains(&id) {
                     break;
                 }
-                if let Some(set) = &mut overflow_seen {
+                if let Some(set) = overflow_seen {
                     if !set.insert(id) {
                         break;
                     }
-                } else if inline_seen[..inline_len].contains(&id) {
+                } else if inline_seen[..*inline_len].contains(&id) {
                     break;
-                } else if inline_len < inline_seen.len() {
-                    inline_seen[inline_len] = id;
-                    inline_len += 1;
+                } else if *inline_len < inline_seen.len() {
+                    inline_seen[*inline_len] = id;
+                    *inline_len += 1;
                 } else {
-                    let mut set: IntHashSet<i32> = inline_seen.into_iter().collect();
+                    let mut set: flow_data_structure_wrapper::int_map::IntHashSet<i32> =
+                        inline_seen[..*inline_len].iter().copied().collect();
                     set.insert(id);
-                    overflow_seen = Some(set);
+                    *overflow_seen = Some(set);
                 }
-                t = cx.resolve_tvar(id);
+                cur = cx.resolve_tvar(id);
             }
-            _ => break,
-        }
+            cur
+        };
+
+    let mut cur = unwrap_non_implicit(
+        cx,
+        &t,
+        &mut inline_seen,
+        &mut inline_len,
+        &mut overflow_seen,
+    );
+    if !matches!(cur.deref(), TypeInner::EvalT { .. }) {
+        return Ok(t);
+    }
+    let orig = t;
+    let mut evaluated = false;
+    let mut eval_env = env.dupe();
+    let mut eval_trace = trace;
+    while let TypeInner::EvalT {
+        type_: root,
+        defer_use_t,
+        id: eval_id,
+    } = cur.deref()
+    {
+        let Some(next_env) = eval_env.push_eval_unless_loop(eval_id) else {
+            if !evaluated && let Some(cached) = cx.get_evaluated(eval_id) {
+                let unwrapped = unwrap_non_implicit(
+                    cx,
+                    &cached,
+                    &mut inline_seen,
+                    &mut inline_len,
+                    &mut overflow_seen,
+                );
+                if !matches!(unwrapped.deref(), TypeInner::EvalT { .. }) {
+                    cur = unwrapped;
+                    evaluated = true;
+                }
+            }
+            break;
+        };
+        eval_env = next_env;
+        let TypeDestructorTInner(use_op_prime, orig_reason, d) = defer_use_t.deref();
+        eval_trace = DepthTrace::rec_trace(eval_trace);
+        let next = eval_helpers::mk_type_destructor(
+            cx,
+            &eval_env,
+            eval_trace,
+            use_op_prime.dupe(),
+            orig_reason,
+            root,
+            d,
+            eval_id.dupe(),
+        )?;
+        evaluated = true;
+        cur = unwrap_non_implicit(
+            cx,
+            &next,
+            &mut inline_seen,
+            &mut inline_len,
+            &mut overflow_seen,
+        );
     }
     if evaluated {
         if let Some(seen) = concretize_seen {
@@ -2215,7 +2260,7 @@ fn eval_top_level_eval_t_slow<'cx>(
                 }
             }
         }
-        Ok(t)
+        Ok(cur)
     } else {
         Ok(orig)
     }
@@ -4416,6 +4461,53 @@ pub(super) fn possible_concrete_types_for_inspection<'cx>(
     )
 }
 
+pub(super) fn reached_concrete_types_for_inspection<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+    reached_concrete_types(
+        ConcretizationKind::ConcretizeForInspection,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+fn reached_concrete_types<'cx>(
+    kind: ConcretizationKind,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
+    let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+        reason: reason.dupe(),
+        kind,
+        seen: concretize_seen::ConcretizeSeen::new(),
+        collector: collector.dupe(),
+    })));
+    let env = env.reaching_types(&collector, false);
+    match trace {
+        Some(trace) => rec_flow(cx, &env, trace, (t, &u))?,
+        None => flow(cx, &env, (t, &u))?,
+    }
+    Ok(env
+        .take_reached_types()
+        .into_iter()
+        .filter_map(|item| match item {
+            ReachedItem::Type(reached) => Some(reached),
+            ReachedItem::Union(_) => None,
+        })
+        .collect())
+}
+
 pub(super) fn possible_concrete_types_for_walk<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -4425,6 +4517,24 @@ pub(super) fn possible_concrete_types_for_walk<'cx>(
     markers: Arc<BTreeSet<SubstName>>,
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
+        ConcretizationKind::ConcretizeForWalk(markers),
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn reached_concrete_types_for_walk<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    markers: Arc<BTreeSet<SubstName>>,
+) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+    reached_concrete_types(
         ConcretizationKind::ConcretizeForWalk(markers),
         cx,
         env,

@@ -10266,11 +10266,18 @@ pub mod type_collector {
         }
 
         pub fn add(&self, t: Type) {
+            let _ = self.add_if_new(t);
+        }
+
+        pub fn add_if_new(&self, t: Type) -> bool {
             let is_empty =
                 matches!(&*t, TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT));
-            if !is_empty {
-                self.add_including_empty(t);
+            if is_empty {
+                return false;
             }
+            let mut inner = self.inner.borrow_mut();
+            inner.has_non_call_result = true;
+            inner.types.insert(t)
         }
 
         pub fn add_call_result(&self, t: Type) {

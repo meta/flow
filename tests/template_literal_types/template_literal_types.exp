@@ -2754,6 +2754,84 @@ References:
                              ^^^ [3]
 
 
+Error --------------------------------------------------------------------------------- recursive_concretization.js:3:18
+
+Cannot instantiate `C` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   3| declare const c: C<1>;
+                       ^^^^
+
+
+Error ---------------------------------------------------------------------------------- recursive_concretization.js:5:1
+
+Cannot cast `c` to `"0"` because `string` [1] is incompatible with `"0"` [2]. [incompatible-type]
+
+   recursive_concretization.js:5:1
+   5| c as '0'; // ERROR
+      ^
+
+References:
+   recursive_concretization.js:3:18
+   3| declare const c: C<1>;
+                       ^^^^ [1]
+   recursive_concretization.js:5:6
+   5| c as '0'; // ERROR
+           ^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- recursive_concretization.js:8:13
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   8| type T = `${T}${T}`;
+                  ^
+
+
+Error --------------------------------------------------------------------------------- recursive_concretization.js:8:17
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   8| type T = `${T}${T}`;
+                      ^
+
+
+Error --------------------------------------------------------------------------------- recursive_concretization.js:17:1
+
+Cannot cast `loop2` to `""` because `Loop2` [1] is incompatible with `""` [2]. [incompatible-type]
+
+   recursive_concretization.js:17:1
+   17| loop2 as ''; // ERROR
+       ^^^^^
+
+References:
+   recursive_concretization.js:15:22
+   15| declare const loop2: Loop2;
+                            ^^^^^ [1]
+   recursive_concretization.js:17:10
+   17| loop2 as ''; // ERROR
+                ^^ [2]
+
+
+Error --------------------------------------------------------------------------------- recursive_concretization.js:22:1
+
+Cannot cast `t3` to `"ax"` because `T3` [1] is incompatible with `"ax"` [2]. [incompatible-type]
+
+   recursive_concretization.js:22:1
+   22| t3 as 'ax'; // ERROR
+       ^^
+
+References:
+   recursive_concretization.js:21:19
+   21| declare const t3: T3;
+                         ^^ [1]
+   recursive_concretization.js:22:7
+   22| t3 as 'ax'; // ERROR
+             ^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------- recursive_path.js:25:5
 
 Cannot get `x.foo` because property `foo` is missing in `unknown` [1]. [incompatible-use]
@@ -2891,4 +2969,4 @@ References:
 
 
 
-Found 185 errors
+Found 191 errors

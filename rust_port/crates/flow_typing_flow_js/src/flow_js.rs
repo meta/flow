@@ -237,13 +237,21 @@ mod inheritance_helpers;
 mod instantiation_helpers;
 pub(crate) mod multi_arg_helpers;
 mod object_kit_helpers;
-pub mod recursion_check;
+mod recursion_check;
 mod unification_helpers;
 
 /// How many times one stuck evaluation may be flowing its upper bound at once, counting the
 /// innermost: TypeScript's depth for a type it relates through its constraint
 /// (`isDeeplyNestedType`).
 const MAX_STUCK_BOUND_NESTING: usize = 10;
+
+/// Outcome of [`FlowJs::try_eval_destructor`].
+pub enum TryEvalDestructor {
+    Evaluated(Type, FlowJsEnv),
+    Cycle,
+    LimitExceeded,
+    Failed,
+}
 
 pub struct FlowJs;
 
@@ -760,6 +768,16 @@ impl FlowJs {
         helpers::possible_concrete_types_for_inspection(cx, env, trace, reason, t)
     }
 
+    pub fn reached_concrete_types_for_inspection_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+        helpers::reached_concrete_types_for_inspection(cx, env, trace, reason, t)
+    }
+
     pub(super) fn resolve_union_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -779,6 +797,17 @@ impl FlowJs {
         markers: Arc<BTreeSet<SubstName>>,
     ) -> Result<Vec<Type>, FlowJsException> {
         helpers::possible_concrete_types_for_walk(cx, env, trace, reason, t, markers)
+    }
+
+    pub fn reached_concrete_types_for_walk_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason: &Reason,
+        t: &Type,
+        markers: Arc<BTreeSet<SubstName>>,
+    ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+        helpers::reached_concrete_types_for_walk(cx, env, trace, reason, t, markers)
     }
 
     pub fn possible_concrete_types_for_enum_exhaustive_check_with_env<'cx>(
@@ -1337,27 +1366,35 @@ impl FlowJs {
     /// cache mutations inside a singleton speculation so heuristic probes
     /// (such as `type_filter` and `intersection_kit::disjoint`) neither emit
     /// errors, corrupt an enclosing speculation, nor propagate `LimitExceeded`.
+    /// Pushes `id` onto `FlowJsEnv` so cached cyclic `EvalT`s terminate on re-entry,
+    /// and threads `trace` so cache misses enforce `cx.recursion_limit()` inside
+    /// `mk_type_destructor`.
     pub fn try_eval_destructor<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: DepthTrace,
         root: &Type,
         defer_use_t: &TypeDestructorT,
         id: &eval::Id,
-    ) -> Result<Option<Type>, JobError> {
+    ) -> Result<TryEvalDestructor, JobError> {
+        let Some(next_env) = env.push_eval_unless_loop(id) else {
+            return Ok(TryEvalDestructor::Cycle);
+        };
         if let Some(evaluated) = cx.get_evaluated(id) {
-            return Ok(Some(evaluated));
+            return Ok(TryEvalDestructor::Evaluated(evaluated, next_env));
         }
+        let trace = DepthTrace::rec_trace(trace);
         let TypeDestructorTInner(use_op, orig_reason, d) = defer_use_t.deref();
         let mut evaluated = None;
         let eval_slot = &mut evaluated;
         let spec_result = crate::speculation_kit::try_singleton_custom_with_error(
             cx,
-            env,
+            &next_env,
             Box::new(move |cx, trial_env| {
                 let res = FlowJs::mk_type_destructor_with_env(
                     cx,
                     trial_env,
-                    DepthTrace::unit_trace(),
+                    trace,
                     use_op.dupe(),
                     orig_reason,
                     root,
@@ -1369,13 +1406,15 @@ impl FlowJs {
             }),
         );
         match spec_result {
-            Ok(None) => Ok(evaluated),
+            Ok(None) => Ok(match evaluated {
+                Some(t) => TryEvalDestructor::Evaluated(t, next_env),
+                None => TryEvalDestructor::Failed,
+            }),
+            Err(FlowJsException::LimitExceeded) => Ok(TryEvalDestructor::LimitExceeded),
             Ok(Some(_))
-            | Err(
-                FlowJsException::LimitExceeded
-                | FlowJsException::SpeculationSingletonError
-                | FlowJsException::Speculative(_),
-            ) => Ok(None),
+            | Err(FlowJsException::SpeculationSingletonError | FlowJsException::Speculative(_)) => {
+                Ok(TryEvalDestructor::Failed)
+            }
             Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
             Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
             Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
