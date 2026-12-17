@@ -16,6 +16,11 @@ static malloc_conf: &str = "metadata_thp:always\0";
 #[global_allocator]
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
+// On Windows, `fbcode.default_allocator` does not replace the CRT heap allocator.
+#[cfg(target_os = "windows")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() {
     #[cfg(windows)]
     {

@@ -74,5 +74,8 @@ serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw
 [target.'cfg(target_os = "linux")'.dependencies]
 tikv-jemallocator = { version = "0.8.0", features = ["background_threads"] }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+mimalloc = { version = "0.1.52", default-features = false }
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fbcode_build)"]}
