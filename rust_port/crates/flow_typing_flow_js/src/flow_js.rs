@@ -2032,6 +2032,20 @@ impl FlowJs {
         )
     }
 
+    pub fn singleton_concrete_type_for_operators_checking<'cx>(
+        cx: &mut Context<'cx>,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Type, FlowJsException> {
+        helpers::singleton_concrete_type_for_operators_checking(
+            cx,
+            &FlowJsEnv::entry(),
+            None,
+            reason,
+            t,
+        )
+    }
+
     pub fn possible_concrete_types_for_destructuring<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,

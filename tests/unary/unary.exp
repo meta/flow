@@ -110,6 +110,20 @@ References:
                ^^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- unary.js:92:10
+
+Cannot return `!y` because `boolean` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   unary.js:92:10
+   92|   return !y; // error, boolean ~> false
+                ^^ [1]
+
+References:
+   unary.js:91:40
+   91| function x20<T extends ?string>(y: T): false {
+                                              ^^^^^ [2]
+
+
 Error --------------------------------------------------------------------------------------------------- update.js:10:5
 
 Cannot perform arithmetic operation because `string` [1] is not a number or bigint. [unsafe-arithmetic]
@@ -269,4 +283,4 @@ References:
 
 
 
-Found 21 errors
+Found 22 errors

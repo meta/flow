@@ -319,3 +319,7 @@
   declare const y: {a: 1} & null;
   if (y) {} // error, falsy
 }
+
+function generic<T extends ?string>(x: T) {
+  x === null; // ok, the bound contains null
+}

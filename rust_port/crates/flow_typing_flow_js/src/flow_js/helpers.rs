@@ -5527,6 +5527,23 @@ pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
     )
 }
 
+pub(super) fn singleton_concrete_type_for_operators_checking<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Type, FlowJsException> {
+    singleton_concrete_type(
+        ConcretizationKind::ConcretizeForOperatorsChecking,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
 pub(super) fn possible_concrete_types_for_spread<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

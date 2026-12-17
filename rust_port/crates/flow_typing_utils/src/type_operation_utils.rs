@@ -1119,7 +1119,9 @@ pub mod operators {
                     env,
                     None,
                     &|cx, r, t| {
-                        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, t)
+                        FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                            cx, env, r, t,
+                        )
                     },
                     &|_, r| r.loc().dupe(),
                     &|_, _, t| {

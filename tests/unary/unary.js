@@ -87,3 +87,7 @@ function x19(y: empty) {
   -y as empty;
   ~y as empty;
 }
+
+function x20<T extends ?string>(y: T): false {
+  return !y; // error, boolean ~> false
+}

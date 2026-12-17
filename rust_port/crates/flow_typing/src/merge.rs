@@ -1079,6 +1079,20 @@ fn check_strict_comparison<'cx>(
             // the reason after concretization will contain more information.
             let l_singleton_reason = reason_of_t(&left_conc_t);
             let r_singleton_reason = reason_of_t(&right_conc_t);
+            let Ok(left_op_t) = FlowJs::singleton_concrete_type_for_operators_checking(
+                cx,
+                l_singleton_reason,
+                &left_conc_t,
+            ) else {
+                return Ok(None);
+            };
+            let Ok(right_op_t) = FlowJs::singleton_concrete_type_for_operators_checking(
+                cx,
+                r_singleton_reason,
+                &right_conc_t,
+            ) else {
+                return Ok(None);
+            };
 
             fn has_null_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
                 match type_filter::not_null(cx, &FlowJsEnv::entry(), t.dupe())? {
@@ -1115,7 +1129,7 @@ fn check_strict_comparison<'cx>(
                 primary_loc: loc.dupe(),
                 info,
             };
-            Ok(match (left_conc_t.deref(), right_conc_t.deref()) {
+            Ok(match (left_op_t.deref(), right_op_t.deref()) {
                 (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _)
                 | (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => None,
                 (TypeInner::DefT(_, d), _)
@@ -1152,7 +1166,7 @@ fn check_strict_comparison<'cx>(
                 }
                 (_, TypeInner::DefT(_, d))
                     if matches!(d.deref(), DefTInner::NullT(_))
-                        && !has_null_type(cx, &left_conc_t)? =>
+                        && !has_null_type(cx, &left_op_t)? =>
                 {
                     Some(banned(StrictComparisonInfo::Null {
                         null_loc: r_singleton_reason.loc().dupe(),
@@ -1164,7 +1178,7 @@ fn check_strict_comparison<'cx>(
                 }
                 (TypeInner::DefT(_, d), _)
                     if matches!(d.deref(), DefTInner::NullT(_))
-                        && !has_null_type(cx, &right_conc_t)? =>
+                        && !has_null_type(cx, &right_op_t)? =>
                 {
                     Some(banned(StrictComparisonInfo::Null {
                         null_loc: l_singleton_reason.loc().dupe(),
