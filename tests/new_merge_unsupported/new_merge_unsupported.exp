@@ -42,21 +42,6 @@ References:
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:14:19
-
-Cannot use spread on `T` [1] in an export position. Please provide an (alternative) annotation for spread [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:14:19
-   14| export const x4 = { ...t };
-                         ^^^^^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:17:19
 
 Cannot use exact on `T` [1] in an export position. Please provide an (alternative) annotation for exact [2].
@@ -278,21 +263,6 @@ References:
                                  ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:19:19
-
-Cannot use spread on `T` [1] in an export position. Please provide an (alternative) annotation for spread [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:19:19
-   19| export const x4 = { ...t };
-                         ^^^^^^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:22:19
 
 Cannot use exact on `T` [1] in an export position. Please provide an (alternative) annotation for exact [2].
@@ -428,4 +398,4 @@ References:
 
 
 
-Found 28 errors
+Found 26 errors

@@ -6,12 +6,12 @@ The Flow server is currently in lazy mode and is only checking 1/5 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Warm up cyclic dependencies
-Error ---------------------------------------------------------------------------------------------------- mixed.js:3:15
+Error ---------------------------------------------------------------------------------------------------- types.js:4:13
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   3| import type { Bar } from './types';
-                    ^^^
+   4| export type Bar = Foo;
+                  ^^^
 
 
 
@@ -21,12 +21,12 @@ The Flow server is currently in lazy mode and is only checking 3/5 files.
 To learn more, visit flow.org/en/docs/lang/lazy-modes
 
 Editing a file should cause dependents to pull in dependencies in the same cycle
-Error ---------------------------------------------------------------------------------------------------- mixed.js:3:15
+Error ---------------------------------------------------------------------------------------------------- types.js:4:13
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   3| import type { Bar } from './types';
-                    ^^^
+   4| export type Bar = Foo;
+                  ^^^
 
 
 

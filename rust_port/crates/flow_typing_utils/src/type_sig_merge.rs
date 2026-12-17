@@ -624,6 +624,88 @@ fn eval_arr_rest<'cx>(
     })
 }
 
+fn eval_assert_export_is_type<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    name: &str,
+    t: Type,
+) -> Type {
+    let loc = reason.loc().dupe();
+    let name = Name::new(name);
+    flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
+        type_operation_utils::type_assertions::assert_export_is_type(cx, loc, &name, &t)
+    })
+}
+
+fn eval_mk_non_generic_render_type<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    renders_variant: type_::RendersVariant,
+    t: Type,
+) -> Type {
+    fn concretize_fn<'cx>(
+        cx: &mut Context<'cx>,
+        t: &Type,
+    ) -> Result<Vec<Type>, flow_utils_concurrency::job_error::JobError> {
+        let r = type_util::reason_of_t(t).dupe();
+        flow_js_utils::flow_js_result_to_job_error(
+            flow_typing_flow_js::flow_js::FlowJs::possible_concrete_types_for_inspection(cx, &r, t),
+        )
+    }
+    fn is_iterable_fn<'cx>(
+        cx: &mut Context<'cx>,
+        t: &Type,
+    ) -> Result<bool, flow_utils_concurrency::job_error::JobError> {
+        let r = type_util::reason_of_t(t).dupe();
+        let error_r = type_::any_t::error(r.dupe());
+        let iterable_t = flow_typing_flow_js::flow_js::FlowJs::get_builtin_typeapp(
+            cx,
+            &r,
+            None,
+            "Iterable",
+            vec![error_r.dupe(), error_r.dupe(), error_r],
+        );
+        flow_typing_flow_js::flow_js::FlowJs::speculative_subtyping_succeeds(cx, t, &iterable_t)
+    }
+    flow_js_utils::render_types::mk_non_generic_render_type(
+        cx,
+        reason,
+        renders_variant,
+        false,
+        concretize_fn,
+        is_iterable_fn,
+        t,
+    )
+}
+
+fn eval_object_spread<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: type_::UseOp,
+    reason: Reason,
+    target: type_::object::spread::Target,
+    state: type_::object::spread::State,
+    t: Type,
+) -> Type {
+    let reason_inner = reason.dupe();
+    flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
+        let collector = type_::type_collector::TypeCollector::create();
+        flow_typing_flow_js::flow_js::object_spread_non_speculating(
+            cx,
+            use_op,
+            &reason_inner,
+            &target,
+            state,
+            &t,
+            &collector,
+        )?;
+        Ok(flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+            cx,
+            &reason_inner,
+            collector.collect_to_vec(),
+        ))
+    })
+}
+
 fn eval<'cx>(
     cx: &mut Context<'cx>,
     loc: ALoc,
@@ -1642,7 +1724,7 @@ pub fn merge_type_export<'cx>(
                 let (def_loc, name, _t, t_for_extends, t_for_type) = entry;
                 let t = t_for_type.get_forced(cx).dupe();
                 let t = reposition_sig_tvar(cx, ref_loc.dupe(), t);
-                let type_ = annotation_inference::assert_export_is_type(
+                let type_ = eval_assert_export_is_type(
                     cx,
                     reason::mk_reason(None, ref_loc.dupe()),
                     name.as_str(),
@@ -1659,7 +1741,7 @@ pub fn merge_type_export<'cx>(
                 cx,
                 file,
                 |cx, t, ref_loc, def_loc, name| {
-                    let type_ = annotation_inference::assert_export_is_type(
+                    let type_ = eval_assert_export_is_type(
                         cx,
                         reason::mk_reason(None, ref_loc),
                         name.as_str(),
@@ -1676,7 +1758,7 @@ pub fn merge_type_export<'cx>(
             let entry = __rc.get_forced(cx);
             let (loc, name, t_general, _t_const) = entry;
             let t = t_general.get_forced(cx).dupe();
-            let type_ = annotation_inference::assert_export_is_type(
+            let type_ = eval_assert_export_is_type(
                 cx,
                 reason::mk_reason(None, loc.dupe()),
                 name.as_str(),
@@ -3514,7 +3596,7 @@ fn merge_annot<'cx>(
                             type_::RendersVariant::RendersStar
                         }
                     };
-                    annotation_inference::mk_non_generic_render_type(cx, reason, renders_variant, t)
+                    eval_mk_non_generic_render_type(cx, reason, renders_variant, t)
                 }
             }
         }
@@ -4498,7 +4580,7 @@ fn merge_obj_spread_lit<'cx>(
         curr_resolve_idx: 0,
         curr_operand_loc: None,
     };
-    annotation_inference::object_spread(cx, use_op, reason, target, state, t)
+    eval_object_spread(cx, use_op, reason, target, state, t)
 }
 
 fn merge_accessor<'cx>(
