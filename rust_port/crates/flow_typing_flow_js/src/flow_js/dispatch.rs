@@ -3116,6 +3116,20 @@ pub(super) fn conditional_type<'cx>(
     conditional: &DestructorConditionalTypeData,
     tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
+    conditional_type_impl(cx, env, trace, use_op, reason, t, conditional, tout, false)
+}
+
+fn conditional_type_impl<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    t: &Type,
+    conditional: &DestructorConditionalTypeData,
+    tout: &type_collector::TypeCollector,
+    for_constraint: bool,
+) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
         ConcretizationKind::ConcretizeForConditional {
             use_op: use_op.dupe(),
@@ -3134,9 +3148,89 @@ pub(super) fn conditional_type<'cx>(
              use_op: reached_use_op,
          }| {
             let use_op = reached_use_op.as_ref().unwrap_or(use_op);
-            conditional_type_of_concrete(cx, &env, trace, use_op, reason, &l, conditional, tout)
+            conditional_type_of_concrete(
+                cx,
+                &env,
+                trace,
+                use_op,
+                reason,
+                &l,
+                conditional,
+                tout,
+                for_constraint,
+            )
         },
     )
+}
+
+/// Evaluates `conditional` on `g_bound` in a rolled-back probe with `for_constraint = true` to
+/// compute the distributive constraint of a deferred conditional type. Returns `None` if evaluation
+/// errors, hits the recursion limit, or yields only `empty`, an `AnyError`, or a stuck conditional.
+pub(crate) fn compute_distributive_conditional_constraint<'cx>(
+    cx: &mut Context<'cx>,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    reason: &Reason,
+    g_bound: &Type,
+    conditional: &DestructorConditionalTypeData,
+) -> Result<Option<Type>, FlowJsException> {
+    let probe_env = FlowJsEnv::entry();
+    let errors = cx.errors();
+    let error_version = cx.error_version();
+    let (inspect_res, non_empty, had_errors) = cx.run_and_rolled_back_cache(|cx| {
+        let dist_tout = type_collector::TypeCollector::create();
+        let dist_res = conditional_type_impl(
+            cx,
+            &probe_env,
+            DepthTrace::rec_trace(trace),
+            use_op,
+            reason,
+            g_bound,
+            conditional,
+            &dist_tout,
+            true,
+        );
+        let mut non_empty = Vec::new();
+        let mut invalid = false;
+        let inspect_res: Result<(), FlowJsException> = dist_res.and_then(|()| {
+            for t in dist_tout.collect_to_vec() {
+                for m in helpers::possible_concrete_types_for_inspection(
+                    cx,
+                    &probe_env,
+                    Some(trace),
+                    type_util::reason_of_t(&t),
+                    &t,
+                )? {
+                    match m.deref() {
+                        DefT(_, deref!(EmptyT)) => {}
+                        AnyT(_, AnySource::AnyError(_)) => {
+                            invalid = true;
+                        }
+                        NominalT { nominal_type, .. }
+                            if matches!(
+                                nominal_type.nominal_id,
+                                nominal::Id::StuckEval(
+                                    nominal::StuckEvalKind::StuckEvalForConditionalType { .. }
+                                )
+                            ) =>
+                        {
+                            invalid = true;
+                        }
+                        _ => non_empty.push(m),
+                    }
+                }
+            }
+            Ok(())
+        });
+        let had_errors = invalid || cx.error_version() != error_version;
+        (inspect_res, non_empty, had_errors)
+    });
+    cx.reset_errors(errors);
+    match inspect_res {
+        Ok(()) if !had_errors => Ok(type_util::union_of_ts_opt(reason.dupe(), non_empty, None)),
+        Ok(()) | Err(FlowJsException::LimitExceeded) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// Adds to `tout` what the conditional type `conditional` gives for `l`, which the concretization
@@ -3154,6 +3248,7 @@ fn conditional_type_of_concrete<'cx>(
     l: &Type,
     conditional: &DestructorConditionalTypeData,
     tout: &type_collector::TypeCollector,
+    for_constraint: bool,
 ) -> Result<(), FlowJsException> {
     match l.deref() {
         DefT(_, deref!(EmptyT)) => {
@@ -3172,7 +3267,17 @@ fn conditional_type_of_concrete<'cx>(
                     .expect("should have type parameters: a PolyT has at least one"),
                 t_out,
             )?;
-            return conditional_type(cx, env, trace, use_op, reason, &t, conditional, tout);
+            return conditional_type_impl(
+                cx,
+                env,
+                trace,
+                use_op,
+                reason,
+                &t,
+                conditional,
+                tout,
+                for_constraint,
+            );
         }
         // Of a union of literals that would all fail alike, a single member is tried first, and if
         // it fails only its error is reported.
@@ -3186,7 +3291,7 @@ fn conditional_type_of_concrete<'cx>(
                 cx,
                 env,
                 Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                    conditional_type(
+                    conditional_type_impl(
                         cx,
                         env,
                         trace,
@@ -3195,6 +3300,7 @@ fn conditional_type_of_concrete<'cx>(
                         representative,
                         conditional,
                         tout,
+                        for_constraint,
                     )
                 }),
             ) {
@@ -3205,7 +3311,7 @@ fn conditional_type_of_concrete<'cx>(
                         representative,
                         use_op.dupe(),
                     );
-                    conditional_type(
+                    conditional_type_impl(
                         cx,
                         env,
                         trace,
@@ -3214,10 +3320,21 @@ fn conditional_type_of_concrete<'cx>(
                         representative,
                         conditional,
                         tout,
+                        for_constraint,
                     )
                 }
                 Ok(()) => rep.members_iter().try_for_each(|member| {
-                    conditional_type(cx, env, trace, use_op, reason, member, conditional, tout)
+                    conditional_type_impl(
+                        cx,
+                        env,
+                        trace,
+                        use_op,
+                        reason,
+                        member,
+                        conditional,
+                        tout,
+                        for_constraint,
+                    )
                 }),
                 Err(e) => Err(e),
             };
@@ -3292,6 +3409,17 @@ fn conditional_type_of_concrete<'cx>(
     };
     let check_t = monomorphize_intersection_members(cx, env, trace, use_op, reason, l)?
         .unwrap_or_else(|| l.dupe());
+    let distributive_constraint_input = if !for_constraint
+        && conditional.distributive_tparam_name.is_some()
+        && let GenericT(g) = check_t.deref()
+        && !matches!(
+            g.bound.deref(),
+            DefT(_, deref!(MixedT(MixedFlavor::MixedEverything, _))) | AnyT(..)
+        ) {
+        Some((g.bound.dupe(), conditional.clone()))
+    } else {
+        None
+    };
     let result = implicit_instantiation::kit::run_conditional(
         cx,
         env,
@@ -3304,6 +3432,8 @@ fn conditional_type_of_concrete<'cx>(
         &true_t,
         narrowed_true_t.as_ref(),
         &false_t,
+        for_constraint,
+        distributive_constraint_input,
     )?;
     tout.add(result);
     Ok(())

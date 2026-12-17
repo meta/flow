@@ -1762,6 +1762,24 @@ impl FlowJs {
         Self::speculative_subtyping_succeeds_with_env(cx, &FlowJsEnv::entry(), t1, t2)
     }
 
+    pub(crate) fn compute_distributive_conditional_constraint<'cx>(
+        cx: &mut Context<'cx>,
+        trace: DepthTrace,
+        use_op: &UseOp,
+        reason: &Reason,
+        g_bound: &Type,
+        conditional: &flow_typing_type::type_::DestructorConditionalTypeData,
+    ) -> Result<Option<Type>, FlowJsException> {
+        dispatch::compute_distributive_conditional_constraint(
+            cx,
+            trace,
+            use_op,
+            reason,
+            g_bound,
+            conditional,
+        )
+    }
+
     pub fn possible_concrete_types_for_inspection<'cx>(
         cx: &mut Context<'cx>,
         reason: &Reason,

@@ -40,7 +40,13 @@ type Shift<T, U, P extends string> = P extends `${infer H}.${infer R}`
   : T;
 
 function j<P extends string>(x: Shift<any, any, P>) {
-  x as string; // ERROR
+  x as string; // ok (matches TypeScript: `infer R` resolves to `string` in the default constraint)
+}
+
+type ShiftNoInfer<T, U, P> = P extends {a: P} ? ShiftNoInfer<U, number, P> : T;
+
+function j2<P>(x: ShiftNoInfer<any, any, P>) {
+  x as string; // ERROR: `number` ~> `string`
 }
 
 type GuardedPathValue<T, P extends string> = T extends any

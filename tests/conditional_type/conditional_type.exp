@@ -75,6 +75,394 @@ References:
                                                   ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:32:94
+
+Cannot instantiate `Transform` because in type argument `S`: [incompatible-type]
+ - Either 
+    - `Iter<unknown>` [1] is incompatible with `Iter<string | number>` [1]
+       - in the first parameter > type argument `O` [2]: `unknown` [3] is incompatible with `string` [4]
+ - Or 
+    - `Iter<unknown>` [1] is incompatible with `Iter<string | number>` [1]
+       - in the first parameter > type argument `O` [2]: `unknown` [3] is incompatible with `number` [5]
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   deferred_infer_constraint.js:32:94
+   32|   declare function badConcrete<T extends Transform<Iter<string | number>, any>>(): Transform<T, any>; // ERROR
+                                                                                                    ^
+
+References:
+   deferred_infer_constraint.js:17:29
+   17|   type Gen<I, O> = (source: Iter<I>) => Iter<O>;
+                                   ^^^^^^^ [1]
+   deferred_infer_constraint.js:10:22
+   10|   interface Iter<out O> {
+                            ^ [2]
+   deferred_infer_constraint.js:19:20
+   19|     | Source<infer I>
+                          ^ [3]
+   deferred_infer_constraint.js:32:57
+   32|   declare function badConcrete<T extends Transform<Iter<string | number>, any>>(): Transform<T, any>; // ERROR
+                                                               ^^^^^^ [4]
+   deferred_infer_constraint.js:32:66
+   32|   declare function badConcrete<T extends Transform<Iter<string | number>, any>>(): Transform<T, any>; // ERROR
+                                                                        ^^^^^^ [5]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:42:12
+
+Cannot return `fn` because in the first parameter: `string` [1] is incompatible with `unknown` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:42:12
+   42|     return fn; // ERROR: dist_bound is ((x: string) => void) | ((x: number) => void)
+                  ^^
+
+References:
+   deferred_infer_constraint.js:41:36
+   41|   function toUnknown<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: unknown) => void {
+                                          ^^^^^^ [1]
+   deferred_infer_constraint.js:41:80
+   41|   function toUnknown<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: unknown) => void {
+                                                                                      ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:42:12
+
+Cannot return `fn` because in the first parameter: `number` [1] is incompatible with `unknown` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:42:12
+   42|     return fn; // ERROR: dist_bound is ((x: string) => void) | ((x: number) => void)
+                  ^^
+
+References:
+   deferred_infer_constraint.js:41:50
+   41|   function toUnknown<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: unknown) => void {
+                                                        ^^^^^^ [1]
+   deferred_infer_constraint.js:41:80
+   41|   function toUnknown<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: unknown) => void {
+                                                                                      ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:45:12
+
+Cannot return `fn` because in the first parameter: `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:45:12
+   45|     return fn; // ERROR: contravariant parameter cannot be widened to string | number
+                  ^^
+
+References:
+   deferred_infer_constraint.js:44:35
+   44|   function toStrNum<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: string | number) => void {
+                                         ^^^^^^ [1]
+   deferred_infer_constraint.js:44:88
+   44|   function toStrNum<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: string | number) => void {
+                                                                                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:45:12
+
+Cannot return `fn` because in the first parameter: `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:45:12
+   45|     return fn; // ERROR: contravariant parameter cannot be widened to string | number
+                  ^^
+
+References:
+   deferred_infer_constraint.js:44:49
+   44|   function toStrNum<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: string | number) => void {
+                                                       ^^^^^^ [1]
+   deferred_infer_constraint.js:44:79
+   44|   function toStrNum<S extends Box<string> | Box<number>>(fn: UnboxFn<S>): (x: string | number) => void {
+                                                                                     ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:56:12
+
+Cannot return `x` because in the first parameter: `string` [1] is incompatible with `unknown` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:56:12
+   56|     return x; // ERROR: string ~> unknown
+                  ^
+
+References:
+   deferred_infer_constraint.js:51:58
+   51|   type WithInferBound<T> = T extends {a: infer I extends string, ...} ? (x: I) => void : empty;
+                                                                ^^^^^^ [1]
+   deferred_infer_constraint.js:55:51
+   55|   function boundUnk<T>(x: WithInferBound<T>): (x: unknown) => void {
+                                                         ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:76:12
+
+Cannot return `x` because: [incompatible-type]
+ - Either `unknown` [1] is incompatible with `string` [2].
+ - Or `unknown` [1] is incompatible with `number` [3].
+
+   deferred_infer_constraint.js:76:12
+   76|     return x; // ERROR: unknown ~> string | number (not distributive)
+                  ^
+
+References:
+   deferred_infer_constraint.js:74:8
+   74|     x: NonDistCov<S>,
+              ^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:75:6
+   75|   ): string | number {
+            ^^^^^^ [2]
+   deferred_infer_constraint.js:75:15
+   75|   ): string | number {
+                     ^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:85:12
+
+Cannot return `'hi'` because `"hi"` [1] is incompatible with `T extends {a: infer I, ...} ? I : empty` [2].
+[incompatible-type]
+
+   deferred_infer_constraint.js:85:12
+   85|     return 'hi'; // ERROR: deferred
+                  ^^^^ [1]
+
+References:
+   deferred_infer_constraint.js:84:73
+   84|   function upperInfer<T extends {a: string, ...} | {a: number, ...}>(): WithInfer<T> {
+                                                                               ^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:92:12
+
+Cannot return `x` because: [incompatible-type]
+ - Either `{a: number, ...}` [1] is incompatible with `boolean` [2].
+ - Or `{b: unknown, ...}` [3] is incompatible with `boolean` [2].
+
+   deferred_infer_constraint.js:92:12
+   92|     return x; // ERROR: distributive constraint is `empty` and must be discarded
+                  ^
+
+References:
+   deferred_infer_constraint.js:89:41
+   89|   function emptyDistDiscarded<T extends {a: number, ...} | {c: boolean, ...}>(
+                                               ^^^^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:91:6
+   91|   ): boolean {
+            ^^^^^^^ [2]
+   deferred_infer_constraint.js:88:29
+   88|   type WithB<T> = T extends {b: infer _B, ...} ? T : empty;
+                                   ^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:97:12
+
+Cannot return `x` because `"yes"` [1] is incompatible with `"no"` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:97:12
+   97|     return x; // ERROR: `{a: _}` overlaps `{a?: string}`
+                  ^
+
+References:
+   deferred_infer_constraint.js:96:65
+   96|   function forConstraintOverlap<T extends {a?: string, ...}>(x: HasA<T>): 'no' {
+                                                                       ^^^^^^^ [1]
+   deferred_infer_constraint.js:96:75
+   96|   function forConstraintOverlap<T extends {a?: string, ...}>(x: HasA<T>): 'no' {
+                                                                                 ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:114:5
+
+Cannot cast `n` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:114:5
+   114|     n as string; // ERROR: number ~> string
+            ^
+
+References:
+   deferred_infer_constraint.js:110:24
+   110|     C extends ((p: {a: number, ...}) => unknown) | ((p: {a: number, b: string, ...}) => unknown),
+                               ^^^^^^ [1]
+   deferred_infer_constraint.js:114:10
+   114|     n as string; // ERROR: number ~> string
+                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:124:5
+
+Cannot cast `n` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:124:5
+   124|     n as string; // ERROR: number ~> string
+            ^
+
+References:
+   deferred_infer_constraint.js:120:30
+   120|     C extends ((p: OpaqueBox<number>) => string) | ((p: OpaqueBox<number>) => boolean),
+                                     ^^^^^^ [1]
+   deferred_infer_constraint.js:124:10
+   124|     n as string; // ERROR: number ~> string
+                 ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:136:5
+
+Cannot cast `elem` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:136:5
+   136|     elem as string; // ERROR: number ~> string
+            ^^^^
+
+References:
+   deferred_infer_constraint.js:131:36
+   131|     Tail extends Readonly<[string, number]> | Readonly<[boolean, number]>,
+                                           ^^^^^^ [1]
+   deferred_infer_constraint.js:136:13
+   136|     elem as string; // ERROR: number ~> string
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- deferred_infer_constraint.js:136:5
+
+Cannot cast `elem` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:136:5
+   136|     elem as string; // ERROR: number ~> string
+            ^^^^
+
+References:
+   deferred_infer_constraint.js:131:66
+   131|     Tail extends Readonly<[string, number]> | Readonly<[boolean, number]>,
+                                                                         ^^^^^^ [1]
+   deferred_infer_constraint.js:136:13
+   136|     elem as string; // ERROR: number ~> string
+                    ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:144:11
+
+Cannot call `takeC` with `x` bound to `x` because: [incompatible-type]
+ - Either property `c` is missing in `{a: number, ...}` [1] but exists in `{c: any, ...}` [2].
+ - Or property `c` is missing in `{b: unknown, ...}` [3] but exists in `{c: any, ...}` [2].
+
+   deferred_infer_constraint.js:144:11
+   144|     takeC(x); // ERROR: empty distributive constraint is discarded
+                  ^
+
+References:
+   deferred_infer_constraint.js:141:49
+   141|   function emptyDistributiveNotWalked<T extends {a: number, ...} | {d: string, ...}>(
+                                                        ^^^^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:140:32
+   140|   declare function takeC<U>(x: {c: U, ...}): U;
+                                       ^^^^^^^^^^^ [2]
+   deferred_infer_constraint.js:139:30
+   139|   type WithB2<T> = T extends {b: infer _B, ...} ? T : empty;
+                                     ^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:216:12
+
+Cannot return `x` because `string` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:216:12
+   216|     return x; // ERROR: must not become AnyError (`string` ~> `boolean`)
+                   ^
+
+References:
+   deferred_infer_constraint.js:215:50
+   215|   function recCutoffNotAny<T extends RecNode>(x: RecReal<T>): boolean {
+                                                         ^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:215:63
+   215|   function recCutoffNotAny<T extends RecNode>(x: RecReal<T>): boolean {
+                                                                      ^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:222:12
+
+Cannot return `x` because `[T, T]` [1] is incompatible with `T extends infer U ? [U, U] : empty` [2].
+[incompatible-type]
+
+   deferred_infer_constraint.js:222:12
+   222|     return x; // ERROR: deferred
+                   ^
+
+References:
+   deferred_infer_constraint.js:221:58
+   221|   function distPairUnsound<T extends string | number>(x: [T, T]): DistPair<T> {
+                                                                 ^^^^^^ [1]
+   deferred_infer_constraint.js:221:67
+   221|   function distPairUnsound<T extends string | number>(x: [T, T]): DistPair<T> {
+                                                                          ^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:232:12
+
+Cannot return `x` because `(x: unknown) => void` [1] is incompatible with
+`U extends {a: infer I, ...} ? (x: I) => void : empty` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:232:12
+   232|     return x; // ERROR: must not relate via dist_bound
+                   ^
+
+References:
+   deferred_infer_constraint.js:231:66
+   231|   function noCrossCondDist<U, T extends U | {b: number, ...}>(x: Id<HasAFn<T>>): HasAFn<U> {
+                                                                         ^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:231:82
+   231|   function noCrossCondDist<U, T extends U | {b: number, ...}>(x: Id<HasAFn<T>>): HasAFn<U> {
+                                                                                         ^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:238:12
+
+Cannot return `x` because in at least one member of `"yes" | "no"` [1]: `"yes"` [1] is incompatible with `"no"` [2].
+[incompatible-type]
+
+   deferred_infer_constraint.js:238:12
+   238|     return x; // ERROR: overlaps Readonly<[string, ...]>
+                   ^
+
+References:
+   deferred_infer_constraint.js:237:69
+   237|   function restOverlap<T extends ReadonlyArray<string> | number>(x: RestCheck<T>): 'no' {
+                                                                            ^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:237:84
+   237|   function restOverlap<T extends ReadonlyArray<string> | number>(x: RestCheck<T>): 'no' {
+                                                                                           ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:248:12
+
+Cannot return `x` because `"no" | "yes"` [1] is incompatible with `"no"` [2]. [incompatible-type]
+
+   deferred_infer_constraint.js:248:12
+   248|     return x; // ERROR: overlaps DepPair
+                   ^
+
+References:
+   deferred_infer_constraint.js:247:8
+   247|   >(x: HasDepPair<T>): 'no' {
+               ^^^^^^^^^^^^^ [1]
+   deferred_infer_constraint.js:247:24
+   247|   >(x: HasDepPair<T>): 'no' {
+                               ^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ deferred_infer_constraint.js:258:19
+
+Cannot instantiate `BadIndexed` because property `missing` is missing in `{x: number}` [1]. [prop-missing]
+
+   deferred_infer_constraint.js:258:19
+   258|   type BadLocal = BadIndexed<{x: number}>;
+                          ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   deferred_infer_constraint.js:258:30
+   258|   type BadLocal = BadIndexed<{x: number}>;
+                                     ^^^^^^^^^^^ [1]
+
+
 Error ---------------------------------------------------------------------------------------------- distributive.js:9:3
 
 Cannot cast `unionArr` to `ToArray<string | number>` because: [incompatible-type]
@@ -1113,16 +1501,17 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ generic.js:155:10
 
-Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `keyof T` [2]. [incompatible-type]
+Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `keyof T extends infer U ? U : empty` [2].
+[incompatible-type]
 
    generic.js:155:10
    155|   return 'zzz'; // error: `U` is `keyof T`
                  ^^^^^ [1]
 
 References:
-   generic.js:154:72
+   generic.js:154:46
    154| function keysOfUnboundedTypeParamInfer<T>(): keyof T extends infer U ? U : empty {
-                                                                               ^ [2]
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ generic.js:164:10
@@ -1195,16 +1584,17 @@ References:
 
 Error ------------------------------------------------------------------------------------------------ generic.js:167:10
 
-Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `keyof T` [2]. [incompatible-type]
+Cannot return `'zzz'` because `"zzz"` [1] is incompatible with `keyof T extends (?infer U) ? U : empty` [2].
+[incompatible-type]
 
    generic.js:167:10
    167|   return 'zzz'; // error: `U` is `keyof T`
                  ^^^^^ [1]
 
 References:
-   generic.js:166:83
+   generic.js:166:56
    166| function keysOfUnboundedTypeParamInferUnderMaybe<T>(): keyof T extends ?infer U ? U : empty {
-                                                                                          ^ [2]
+                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:26:1
@@ -2833,4 +3223,4 @@ References:
 
 
 
-Found 172 errors
+Found 193 errors

@@ -1629,11 +1629,19 @@ fn eval_destructor_inner<'cx>(
         }
     };
 
-    // A distributive conditional type distributes over the union that the bound of a type
-    // parameter evaluates to, such as an indexed access, as over a union written as its bound.
+    // A distributive conditional type without `infer` types distributes over the union that the
+    // bound of a type parameter evaluates to, such as an indexed access, as over a union written
+    // as its bound. When `infer` types are present, a type parameter check type is kept deferred
+    // so its upper bound is computed lazily (preferring the distributive constraint when available,
+    // and falling back to the default constraint with `infer` types substituted by their bounds).
+    let is_conditional_with_infer = matches!(
+        d,
+        Destructor::ConditionalType(c) if !c.infer_tparams.is_empty()
+    );
     let t = &match (t.deref(), d) {
         (TypeInner::GenericT(g), Destructor::ConditionalType(c))
             if c.distributive_tparam_name.is_some()
+                && c.infer_tparams.is_empty()
                 && matches!(g.bound.deref(), TypeInner::EvalT { .. }) =>
         {
             match possible_concrete_types_for_inspection(cx, env, Some(trace), reason, &g.bound)?
@@ -1886,7 +1894,8 @@ fn eval_destructor_inner<'cx>(
                 }),
             ),
             _,
-        ) if let TypeInner::UnionT(_, rep) = bound.deref()
+        ) if !is_conditional_with_infer
+            && let TypeInner::UnionT(_, rep) = bound.deref()
             && should_destruct_union(cx) =>
         {
             let g_id = g_id.clone();

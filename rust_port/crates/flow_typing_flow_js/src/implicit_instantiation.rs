@@ -71,6 +71,7 @@ use flow_typing_type::type_::LazyHintT;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodCallType;
 use flow_typing_type::type_::MethodTData;
+use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::ObjKind;
@@ -1291,6 +1292,97 @@ pub mod instantiation_solver {
         }
     }
 
+    fn is_stuck_conditional_type(t: &Type) -> bool {
+        matches!(
+            t.deref(),
+            TypeInner::NominalT { nominal_type, .. }
+                if matches!(
+                    nominal_type.nominal_id,
+                    nominal::Id::StuckEval(
+                        nominal::StuckEvalKind::StuckEvalForConditionalType { .. }
+                    )
+                )
+        )
+    }
+
+    /// Returns `true` when `t` is a `GenericT` whose bound resolves to a union (2+ concrete
+    /// members) or a stuck conditional type. Keeping such check types deferred avoids eagerly
+    /// inferring `infer` parameters from a union bound (which is unsound when `infer` appears in
+    /// contravariant/invariant positions, as in `@types/node/stream.d.ts`'s `ComposeTransform`, or
+    /// when a distributive conditional would lose distributivity as in `T extends infer U ? [U, U] : empty`),
+    /// while preserving Flow's existing evaluation of single-bounded generics such as
+    /// `React.ComponentProps<C>`, `Parameters<F>`, and `ReturnType<F>`.
+    pub(super) fn is_deferrable_generic<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        t: &Type,
+    ) -> Result<bool, FlowJsException> {
+        let TypeInner::GenericT(g) = t.deref() else {
+            return Ok(false);
+        };
+        match g.bound.deref() {
+            TypeInner::UnionT(_, _) => Ok(true),
+            TypeInner::AnyT(_, _) => Ok(false),
+            TypeInner::DefT(_, d)
+                if matches!(
+                    d.deref(),
+                    DefTInner::MixedT(MixedFlavor::MixedEverything, _)
+                ) =>
+            {
+                Ok(false)
+            }
+            _ if is_stuck_conditional_type(&g.bound) => Ok(true),
+            TypeInner::EvalT { .. }
+            | TypeInner::TypeAppT(_)
+            | TypeInner::AnnotT(..)
+            | TypeInner::GenericT(_)
+            | TypeInner::OpenT(_) => {
+                let members = FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    type_util::reason_of_t(&g.bound),
+                    &g.bound,
+                )?;
+                Ok(members.len() >= 2 || members.iter().any(is_stuck_conditional_type))
+            }
+            _ => Ok(false),
+        }
+    }
+
+    pub(super) fn should_defer_conditional_check<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        check_t: &Type,
+        extends_t: &Type,
+    ) -> Result<bool, FlowJsException> {
+        if is_deferrable_generic(cx, env, trace, check_t)? {
+            return Ok(true);
+        }
+        if let (TypeInner::DefT(_, cd), TypeInner::DefT(_, ed)) =
+            (check_t.deref(), extends_t.deref())
+            && let (
+                DefTInner::ArrT(deref!(ArrType::TupleAT(check_tup))),
+                DefTInner::ArrT(deref!(ArrType::TupleAT(ext_tup))),
+            ) = (cd.deref(), ed.deref())
+            && !check_tup.inexact
+            && !ext_tup.inexact
+            && !check_tup.elements.is_empty()
+            && check_tup.elements.len() == ext_tup.elements.len()
+            && check_tup.elements.iter().all(|el| !el.optional)
+            && ext_tup.elements.iter().all(|el| !el.optional)
+        {
+            for el in check_tup.elements.iter() {
+                if is_deferrable_generic(cx, env, trace, &el.t)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
     pub(crate) fn solve_conditional_type_targs<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -1464,6 +1556,7 @@ pub mod instantiation_solver {
 }
 
 pub mod kit {
+    use super::instantiation_solver::should_defer_conditional_check;
     use super::instantiation_solver::solve_conditional_type_targs;
     use super::instantiation_solver::solve_targs;
     use super::*;
@@ -2259,6 +2352,59 @@ pub mod kit {
         )
     }
 
+    fn compute_default_true_t<'cx>(
+        cx: &mut Context<'cx>,
+        use_op: &UseOp,
+        tparams: &[TypeParam],
+        extends_t: &Type,
+        base_true: &Type,
+    ) -> Result<Type, FlowJsException> {
+        if tparams.is_empty() {
+            return Ok(base_true.dupe());
+        }
+        let mut infer_map: FlowOrdMap<SubstName, Type> = FlowOrdMap::new();
+        for tp in tparams {
+            let bound = if FlowJs::is_infer_type_implied_bound(tp) {
+                FlowJs::infer_type_implied_bound(cx, Some(use_op), &tp.reason, &tp.name, extends_t)?
+            } else {
+                tp.bound.dupe()
+            };
+            infer_map.insert(tp.name.dupe(), bound);
+        }
+        for _ in 0..tparams.len() {
+            let mut next_map = FlowOrdMap::new();
+            let mut changed = false;
+            for (name, bound) in infer_map.iter() {
+                let next = type_subst::subst(
+                    cx,
+                    Some(use_op.dupe()),
+                    true,
+                    false,
+                    type_subst::Purpose::Normal,
+                    &infer_map,
+                    bound.dupe(),
+                );
+                if !next.ptr_eq(bound) && !next.eq(bound) {
+                    changed = true;
+                }
+                next_map.insert(name.dupe(), next);
+            }
+            infer_map = next_map;
+            if !changed {
+                break;
+            }
+        }
+        Ok(type_subst::subst(
+            cx,
+            Some(use_op.dupe()),
+            true,
+            false,
+            type_subst::Purpose::Normal,
+            &infer_map,
+            base_true.dupe(),
+        ))
+    }
+
     pub fn run_conditional<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -2271,6 +2417,8 @@ pub mod kit {
         true_t: &Type,
         narrowed_true_t: Option<&Type>,
         false_t: &Type,
+        for_constraint: bool,
+        distributive_constraint_input: Option<(Type, DestructorConditionalTypeData)>,
     ) -> Result<Type, FlowJsException> {
         // A conditional type that a solve can't decide is deferred, as in TypeScript: a new
         // placeholder, for a type parameter that something reaches if the condition has a
@@ -2280,23 +2428,92 @@ pub mod kit {
                 || flow_js_utils::tvar_visitors::has_reached_placeholders(cx, extends_t);
             cx.mk_placeholder(reason.dupe(), mixed_t::why(reason.dupe()), reached)
         };
+        let default_true_t = |cx: &mut Context<'cx>| -> Result<Type, FlowJsException> {
+            compute_default_true_t(
+                cx,
+                &use_op,
+                tparams,
+                extends_t,
+                narrowed_true_t.unwrap_or(true_t),
+            )
+        };
+        // When evaluating a distributive constraint (`for_constraint = true`), include the default
+        // true branch alongside the false branch if some member of the extends type is assignable
+        // to the check type (matching TypeScript's `getConditionalType` `checker.go:24291`).
+        let false_or_constraint = |cx: &mut Context<'cx>,
+                                   perm_check: &Type,
+                                   perm_extends: &Type|
+         -> Result<Type, FlowJsException> {
+            if for_constraint
+                && !matches!(
+                    extends_t.deref(),
+                    TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)
+                )
+            {
+                let perm_env = env.without_restrictive_placeholders();
+                let extends_members = FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx,
+                    &perm_env,
+                    Some(trace),
+                    type_util::reason_of_t(perm_extends),
+                    perm_extends,
+                )?;
+                let mut overlaps = false;
+                for member in &extends_members {
+                    if !matches!(
+                        member.deref(),
+                        TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::EmptyT)
+                    ) && speculative_subtyping_succeeds(
+                        cx,
+                        &perm_env,
+                        trace,
+                        use_op.dupe(),
+                        member,
+                        perm_check,
+                    )? {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if overlaps {
+                    let true_bound = default_true_t(cx)?;
+                    return Ok(Type::new(TypeInner::UnionT(
+                        reason.dupe(),
+                        union_rep::make(
+                            None,
+                            union_rep::UnionKind::UnknownKind,
+                            true_bound,
+                            false_t.dupe(),
+                            Rc::from([]),
+                        ),
+                    )));
+                }
+            }
+            Ok(false_t.dupe())
+        };
         let owns_scope = env.primitive_literal_checks_id() == 0;
         let nested_env = env.solving_implicit_instantiation();
+        let is_deferred_generic_check = !tparams.is_empty()
+            && should_defer_conditional_check(cx, &nested_env, trace, check_t, extends_t)?;
         let t = {
-            let result = with_scoped_constraint_cache(cx, owns_scope, |cx| {
-                solve_conditional_type_targs(
-                    cx,
-                    &nested_env,
-                    trace,
-                    &use_op,
-                    reason,
-                    tparams,
-                    check_t,
-                    extends_t,
-                    true_t,
-                    true,
-                )
-            })?;
+            let result = if is_deferred_generic_check {
+                None
+            } else {
+                with_scoped_constraint_cache(cx, owns_scope, |cx| {
+                    solve_conditional_type_targs(
+                        cx,
+                        &nested_env,
+                        trace,
+                        &use_op,
+                        reason,
+                        tparams,
+                        check_t,
+                        extends_t,
+                        true_t,
+                        true,
+                    )
+                })?
+            };
             match result {
                 // If the subtyping can succeed even when the GenericTs are still abstract, then it must
                 // succeed under every possible instantiation, so we can take the true branch.
@@ -2338,7 +2555,32 @@ pub mod kit {
                             None,
                             vec!["Conditional type evaluates to the false branch.".to_string()],
                         );
-                        false_t.dupe()
+                        if for_constraint && !tparams.is_empty() {
+                            let rev_map: FlowOrdMap<SubstName, Type> = tparams
+                                .iter()
+                                .map(|tp| {
+                                    (
+                                        tp.name.dupe(),
+                                        placeholder_t::why(
+                                            reason.dupe(),
+                                            mixed_t::why(reason.dupe()),
+                                        ),
+                                    )
+                                })
+                                .collect();
+                            let rev_extends = type_subst::subst(
+                                cx,
+                                Some(unknown_use()),
+                                true,
+                                false,
+                                type_subst::Purpose::ConditionalTypeAnySubst,
+                                &rev_map,
+                                extends_t.dupe(),
+                            );
+                            false_or_constraint(cx, check_t, &rev_extends)?
+                        } else {
+                            false_or_constraint(cx, check_t, extends_t)?
+                        }
                     } else {
                         let mut any_subst_map: FlowOrdMap<SubstName, Type> = free_vars
                             .iter()
@@ -2378,9 +2620,9 @@ pub mod kit {
                             cx,
                             &env.without_restrictive_placeholders(),
                             trace,
-                            any_check,
+                            any_check.dupe(),
                             use_op.dupe(),
-                            any_extends,
+                            any_extends.dupe(),
                         ) {
                             Err(FlowJsException::SpeculationSingletonError) => {
                                 // When all the GenericT and infer types are replaced with any, and subtyping
@@ -2393,7 +2635,7 @@ pub mod kit {
                                     None,
                                     vec!["Conditional type evaluates to the false branch because we will always enter the false branch.".to_string()],
                                 );
-                                false_t.dupe()
+                                false_or_constraint(cx, &any_check, &any_extends)?
                             }
                             Ok(()) => {
                                 if condition_has_placeholder {
@@ -2409,16 +2651,72 @@ pub mod kit {
                                     // A conditional type with GenericTs in check type and extends type is tricky.
                                     // We cannot conservatively decide which branch we will take. To maintain
                                     // soundness in this general case, we make the type abstract.
-                                    let bound = Type::new(TypeInner::UnionT(
-                                        reason.dupe(),
-                                        union_rep::make(
-                                            None,
-                                            union_rep::UnionKind::UnknownKind,
-                                            narrowed_true_t.unwrap_or(true_t).dupe(),
-                                            false_t.dupe(),
-                                            Rc::from([]),
-                                        ),
-                                    ));
+                                    // Match TypeScript's `getConstraintFromConditionalType` (`checker.go:17168`):
+                                    // compute the upper bound lazily, preferring the distributive constraint when
+                                    // available and falling back to the default constraint (`true_bound | false_t`).
+                                    let bound = if !for_constraint && is_deferred_generic_check {
+                                        let lazy_reason = reason.dupe();
+                                        let lazy_use_op = use_op.dupe();
+                                        let lazy_tparams: Rc<[TypeParam]> = tparams.into();
+                                        let lazy_extends_t = extends_t.dupe();
+                                        let lazy_base_true =
+                                            narrowed_true_t.unwrap_or(true_t).dupe();
+                                        let lazy_false_t = false_t.dupe();
+                                        flow_typing_tvar::mk_fully_resolved_lazy(
+                                            cx,
+                                            reason.dupe(),
+                                            false,
+                                            move |cx| {
+                                                let res: Result<Type, FlowJsException> = (|| {
+                                                    if let Some((g_bound, conditional)) =
+                                                        distributive_constraint_input
+                                                        && let Some(dist_t) =
+                                                            FlowJs::compute_distributive_conditional_constraint(
+                                                                cx,
+                                                                trace,
+                                                                &lazy_use_op,
+                                                                &lazy_reason,
+                                                                &g_bound,
+                                                                &conditional,
+                                                            )?
+                                                    {
+                                                        return Ok(dist_t);
+                                                    }
+                                                    let true_bound = compute_default_true_t(
+                                                        cx,
+                                                        &lazy_use_op,
+                                                        &lazy_tparams,
+                                                        &lazy_extends_t,
+                                                        &lazy_base_true,
+                                                    )?;
+                                                    Ok(Type::new(TypeInner::UnionT(
+                                                        lazy_reason,
+                                                        union_rep::make(
+                                                            None,
+                                                            union_rep::UnionKind::UnknownKind,
+                                                            true_bound,
+                                                            lazy_false_t,
+                                                            Rc::from([]),
+                                                        ),
+                                                    )))
+                                                })(
+                                                );
+                                                flow_js_utils::flow_js_result_to_job_error(res)
+                                            },
+                                        )
+                                    } else {
+                                        let true_bound = default_true_t(cx)?;
+                                        Type::new(TypeInner::UnionT(
+                                            reason.dupe(),
+                                            union_rep::make(
+                                                None,
+                                                union_rep::UnionKind::UnknownKind,
+                                                true_bound,
+                                                false_t.dupe(),
+                                                Rc::from([]),
+                                            ),
+                                        ))
+                                    };
                                     let nominal_type_args: Rc<[_]> =
                                         [check_t, extends_t, true_t, false_t]
                                             .iter()

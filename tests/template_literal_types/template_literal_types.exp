@@ -2863,20 +2863,20 @@ References:
               ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------- recursive_path.js:43:3
+Error ------------------------------------------------------------------------------------------- recursive_path.js:49:3
 
 Cannot cast `x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   recursive_path.js:43:3
-   43|   x as string; // ERROR
+   recursive_path.js:49:3
+   49|   x as string; // ERROR: `number` ~> `string`
          ^
 
 References:
-   recursive_path.js:42:33
-   42| function j<P extends string>(x: Shift<any, any, P>) {
-                                       ^^^^^^^^^^^^^^^^^^ [1]
-   recursive_path.js:43:8
-   43|   x as string; // ERROR
+   recursive_path.js:48:19
+   48| function j2<P>(x: ShiftNoInfer<any, any, P>) {
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   recursive_path.js:49:8
+   49|   x as string; // ERROR: `number` ~> `string`
               ^^^^^^ [2]
 
 
