@@ -1225,20 +1225,25 @@ fn detect_unnecessary_optional_chains<'cx>(cx: &mut Context<'cx>) {
 }
 
 fn detect_unused_promises<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
+    // A member of an intersection that concretizes to several types, such as a subclass of
+    // `Promise` and its supers, comes back as a union of them.
+    fn is_promise<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
+        match t.deref() {
+            TypeInner::DefT(_, def_t) if let DefTInner::InstanceT(inst_t) = def_t.deref() => {
+                flow_js_utils::is_builtin_class_id("Promise", inst_t.inst.class_id.dupe(), cx)
+            }
+            TypeInner::IntersectionT(_, rep) => rep.members_iter().any(|t| is_promise(cx, t)),
+            TypeInner::UnionT(_, rep) => rep.members_iter().any(|t| is_promise(cx, t)),
+            _ => false,
+        }
+    }
+
     for (loc, t, async_) in cx.maybe_unused_promises().iter() {
         let reason = flow_common::reason::mk_reason(None, loc.dupe());
         let concrete_types = flow_js_utils::flow_js_result_to_job_error(
             FlowJs::possible_concrete_types_for_unused_promise_check(cx, &reason, t),
         )?;
-        if concrete_types.iter().any(|t| {
-            if let TypeInner::DefT(_, def_t) = t.deref()
-                && let DefTInner::InstanceT(inst_t) = def_t.deref()
-            {
-                flow_js_utils::is_builtin_class_id("Promise", inst_t.inst.class_id.dupe(), cx)
-            } else {
-                false
-            }
-        }) {
+        if concrete_types.iter().any(|t| is_promise(cx, t)) {
             flow_js::add_output_non_speculating(
                 cx,
                 ErrorMessage::EUnusedPromise {

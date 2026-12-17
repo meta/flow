@@ -7,14 +7,16 @@ declare function anyF(): any;
 class MyPromise extends Promise<void> {}
 class MyPromise2 extends MyPromise {}
 declare function sub(): MyPromise2;
+declare function subMember(): {foo: number} & MyPromise2;
 
 async function edge() {
   promiseFirst(); // error
-  objectFirst(); // no error: only the first intersection member is checked
+  objectFirst(); // error
   promises(); // error
   union(); // error
   anyF(); // ok
   sub(); // error
+  subMember(); // error
 }
 
 function generic<T extends Promise<void>>(x: () => T) {

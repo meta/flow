@@ -1,8 +1,8 @@
-Error ----------------------------------------------------------------------------------------------------- edge.js:12:3
+Error ----------------------------------------------------------------------------------------------------- edge.js:13:3
 
 `Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
 
-   12|   promiseFirst(); // error
+   13|   promiseFirst(); // error
          ^^^^^^^^^^^^^^^
 
 
@@ -10,49 +10,65 @@ Error --------------------------------------------------------------------------
 
 `Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
 
-   14|   promises(); // error
-         ^^^^^^^^^^^
+   14|   objectFirst(); // error
+         ^^^^^^^^^^^^^^
 
 
 Error ----------------------------------------------------------------------------------------------------- edge.js:15:3
 
 `Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
 
-   15|   union(); // error
+   15|   promises(); // error
+         ^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- edge.js:16:3
+
+`Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
+
+   16|   union(); // error
          ^^^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- edge.js:17:3
+Error ----------------------------------------------------------------------------------------------------- edge.js:18:3
 
 `Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
 
-   17|   sub(); // error
+   18|   sub(); // error
          ^^^^^^
 
 
-Error ----------------------------------------------------------------------------------------------------- edge.js:21:3
-
-`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
-.finally. [unused-promise]
-
-   21|   x(); // error
-         ^^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- edge.js:27:3
-
-`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
-.finally. [unused-promise]
-
-   27|   op(); // error
-         ^^^^^
-
-
-Error ----------------------------------------------------------------------------------------------------- edge.js:35:3
+Error ----------------------------------------------------------------------------------------------------- edge.js:19:3
 
 `Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
 
-   35|   both(); // error
+   19|   subMember(); // error
+         ^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- edge.js:23:3
+
+`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
+.finally. [unused-promise]
+
+   23|   x(); // error
+         ^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- edge.js:29:3
+
+`Promise` in sync scope is unused. Promises must be handled by calling .then with a rejection handler, .catch, or
+.finally. [unused-promise]
+
+   29|   op(); // error
+         ^^^^^
+
+
+Error ----------------------------------------------------------------------------------------------------- edge.js:37:3
+
+`Promise` in async scope is unused. Did you mean to `await` it? [unused-promise]
+
+   37|   both(); // error
          ^^^^^^^
 
 
@@ -259,4 +275,4 @@ Error --------------------------------------------------------------------------
 
 
 
-Found 27 errors
+Found 29 errors

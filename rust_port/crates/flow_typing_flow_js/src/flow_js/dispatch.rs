@@ -9903,6 +9903,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForValues
                         | ConcretizationKind::ConcretizeForObjectValues(_)
                         | ConcretizationKind::ConcretizeForDestructuring
+                        | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                         | ConcretizationKind::ConcretizeForArrRest
                         | ConcretizationKind::ConcretizeForStatics
                         | ConcretizationKind::ConcretizeAll
