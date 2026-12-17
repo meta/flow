@@ -27,3 +27,9 @@ x1 != y1; // error
 const x2 = 1 as ?number || "";
 const y2 = 1 as ?number || "";
 x2 != y2; // errors
+
+declare class C {}
+declare const c_and_str: C & string;
+declare const str_or_obj: 's' | {};
+c_and_str == str_or_obj; // ok
+str_or_obj == c_and_str; // ok
