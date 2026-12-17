@@ -31,6 +31,7 @@ use flow_typing_errors::error_message::EnumMemberUsedAsTypeData;
 use flow_typing_errors::error_message::EnumReferenceData;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_errors::error_message::IncompatibleUpperData;
+use flow_typing_flow_common::dict_key;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::CgLookupArgs;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
@@ -41,6 +42,7 @@ use flow_typing_flow_js::object_kit::slice_of_keys;
 use flow_typing_flow_js::object_kit::split_mapped_type_keys;
 use flow_typing_flow_js::slice_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
 use flow_typing_type::type_;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::DepthTrace;
@@ -853,7 +855,7 @@ pub fn elab_t<'cx>(
                     let TypeInner::IntersectionT(_, _) = inner_t.deref() else {
                         return elab_t(cx, None, inner_t.dupe(), op);
                     };
-                    if !cx.enter_annot_normalize_intersection(id.dupe()) {
+                    if !cx.enter_annot_evaluation(id.dupe()) {
                         return elab_t(cx, Some(seen), inner_t.dupe(), op);
                     }
                     let result = Normalizer::new(&FlowJsEnv::entry(), &reason).normalize(
@@ -873,7 +875,7 @@ pub fn elab_t<'cx>(
                             Ok::<Vec<Type>, Infallible>(collector.collect_to_vec())
                         },
                     );
-                    cx.leave_annot_normalize_intersection(id);
+                    cx.leave_annot_evaluation(id);
                     let result = match result {
                         Ok(result) => result,
                         Err(never) => match never {},
@@ -907,6 +909,25 @@ pub fn elab_t<'cx>(
                         Normalization::Unchanged => inner_t.dupe(),
                     };
                     elab_t(cx, Some(seen), normalized, op)
+                }
+                // The sig merge counterpart of `IgnoreLiteralIndexerKeys` in `eval_destructor`,
+                // with the keys concretized by `AnnotConcretizeForInspection`.
+                Destructor::IgnoreLiteralIndexerKeys(data) => {
+                    // While its keys are examined, the type reads without the index signatures
+                    // they belong to, as in `mk_type_destructor`.
+                    if !cx.enter_annot_evaluation(id.dupe()) {
+                        let t = dict_key::without_undecided_indexers(&reason, data, inner_t);
+                        return elab_t(cx, Some(seen), t, op);
+                    }
+                    let Ok(t) = dict_key::ignore_literal_indexer_keys(
+                        cx,
+                        &reason,
+                        data,
+                        inner_t.dupe(),
+                        annot_key_members,
+                    );
+                    cx.leave_annot_evaluation(id);
+                    elab_t(cx, Some(seen), t, op)
                 }
                 Destructor::ReadOnlyType => {
                     let t = make_readonly(cx, use_op, reason, inner_t.dupe());
@@ -1109,7 +1130,20 @@ pub fn elab_t<'cx>(
             OpInner::AnnotConcretizeForInspection { .. }
             | OpInner::AnnotConcretizeForClassExtends { .. },
         ) => {
-            let t = elab_open(cx, &seen, tvar.reason().dupe(), tvar.id() as i32, op);
+            let id = tvar.id() as i32;
+            // A concretization forces the type variables it meets at once, within its own walk:
+            // one that it meets again on the way adds nothing to what it collects, as in
+            // `possible_concrete_types`.
+            if cx.find_avar_opt(id).is_none() {
+                if seen.contains(&id) {
+                    return t;
+                }
+                let resolved = get_fully_resolved_type(cx, id);
+                let mut seen = seen;
+                seen.insert(id);
+                return elab_t(cx, Some(seen), resolved, op);
+            }
+            let t = elab_open(cx, &seen, tvar.reason().dupe(), id, op);
             if let TypeInner::OpenT(tvar2) = t.deref() {
                 // Force the type so that the concretized results are eagarly added to the collector
                 ensure_annot_resolved(cx, tvar2.reason().dupe(), tvar2.id() as i32);
@@ -4707,6 +4741,42 @@ fn object_kit<'cx>(
             tool,
         }))),
     )
+}
+
+/// The members of the dictionary key `t`, concretized by `AnnotConcretizeForInspection` as
+/// `NormalizeIntersection` concretizes its members.
+fn annot_key_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t: &Type,
+) -> Result<Option<Vec<Reached>>, Infallible> {
+    let reached = |t: Type| Reached {
+        t,
+        env: env.dupe(),
+        trace,
+        use_op: None,
+    };
+    if let TypeInner::DefT(..) | TypeInner::AnyT(..) = t.deref() {
+        return Ok(Some(vec![reached(t.dupe())]));
+    }
+    let collector = TypeCollector::create();
+    elab_t(
+        cx,
+        None,
+        t.dupe(),
+        Op::new(OpInner::AnnotConcretizeForInspection {
+            reason: type_util::reason_of_t(t).dupe(),
+            collector: collector.clone(),
+        }),
+    );
+    Ok(Some(
+        collector
+            .collect_to_vec()
+            .into_iter()
+            .map(reached)
+            .collect(),
+    ))
 }
 
 pub fn object_spread<'cx>(

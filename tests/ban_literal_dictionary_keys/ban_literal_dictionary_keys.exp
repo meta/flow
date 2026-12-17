@@ -227,6 +227,161 @@ Unexpected use of `this` type. [illegal-this]
                    ^^^^
 
 
+Error --------------------------------------------------------------------------------------- resolved_keys_defs.js:7:39
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   7| export type ExportedAliasKey = {[key: LocalUnion]: number}; // error
+                                            ^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- resolved_keys_defs.js:8:41
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   8| export type ExportedAliasMulti = {[key: LocalLit]: number, [key: string]: string}; // error
+                                              ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------- resolved_keys_defs.js:9:44
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   9| export type ExportedAliasLitOrNum = {[key: LocalLitOrNum]: string}; // error
+                                                 ^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------- resolved_keys_defs.js:10:39
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   10| export type ExportedKeyofKey = {[key: keyof LocalKeyed]: number}; // error
+                                             ^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------- resolved_keys_defs.js:11:46
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   11| export type ExportedAliasGeneric<V> = {[key: LocalLit]: V}; // error
+                                                    ^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------- resolved_keys_defs.js:17:43
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   17| export type ExportedIndexedKeyed = {[key: LocalLitSource['a'] | number]: number}; // error
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error -------------------------------------------------------------------------------------- resolved_keys_defs.js:22:62
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   22| export type ExportedSelfTyped = {[key: typeof selfTypedValue.q]: number, q: string}; // error: recursive-definition
+                                                                    ^
+
+
+Error ------------------------------------------------------------------------------------ resolved_keys_imports.js:4:13
+
+Cannot get `expAliasKey['a']` because property `a` is missing in `Defs.ExportedAliasKey` [1]. [prop-missing]
+
+   resolved_keys_imports.js:4:13
+   4| expAliasKey['a']; // error: prop-missing
+                  ^^^
+
+References:
+   resolved_keys_imports.js:3:28
+   3| declare const expAliasKey: Defs.ExportedAliasKey;
+                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------ resolved_keys_imports.js:9:18
+
+Cannot get `expAliasLitOrNum['a']` because property `a` is missing in `Defs.ExportedAliasLitOrNum` [1]. [prop-missing]
+
+   resolved_keys_imports.js:9:18
+   9| expAliasLitOrNum['a']; // error: prop-missing
+                       ^^^
+
+References:
+   resolved_keys_imports.js:7:33
+   7| declare const expAliasLitOrNum: Defs.ExportedAliasLitOrNum;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:11:13
+
+Cannot get `expKeyofKey['a']` because property `a` is missing in `Defs.ExportedKeyofKey` [1]. [prop-missing]
+
+   resolved_keys_imports.js:11:13
+   11| expKeyofKey['a']; // error: prop-missing
+                   ^^^
+
+References:
+   resolved_keys_imports.js:10:28
+   10| declare const expKeyofKey: Defs.ExportedKeyofKey;
+                                  ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:13:17
+
+Cannot get `expAliasGeneric['a']` because property `a` is missing in `{}` [1]. [prop-missing]
+
+   resolved_keys_imports.js:13:17
+   13| expAliasGeneric['a']; // error: prop-missing
+                       ^^^
+
+References:
+   resolved_keys_imports.js:12:32
+   12| declare const expAliasGeneric: Defs.ExportedAliasGeneric<boolean>;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:18:17
+
+Cannot get `expIndexedKeyed.lit` because property `lit` is missing in `Defs.ExportedIndexedKeyed` [1]. [prop-missing]
+
+   resolved_keys_imports.js:18:17
+   18| expIndexedKeyed.lit; // error: prop-missing
+                       ^^^
+
+References:
+   resolved_keys_imports.js:16:32
+   16| declare const expIndexedKeyed: Defs.ExportedIndexedKeyed;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:19:32
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   19| type IndexedKeyedHere = {[key: Defs.ExportedIndexedKey]: number}; // error
+                                      ^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:22:18
+
+Cannot get `indexedKeyedHere.lit` because property `lit` is missing in `IndexedKeyedHere` [1]. [prop-missing]
+
+   resolved_keys_imports.js:22:18
+   22| indexedKeyedHere.lit; // error: prop-missing
+                        ^^^
+
+References:
+   resolved_keys_imports.js:20:33
+   20| declare const indexedKeyedHere: IndexedKeyedHere;
+                                       ^^^^^^^^^^^^^^^^ [1]
+
+
 Error ---------------------------------------------------------------------------------------------------- test.js:29:22
 
 An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
@@ -1693,4 +1848,4 @@ instead. [literal-dictionary-key]
 
 
 
-Found 157 errors
+Found 171 errors

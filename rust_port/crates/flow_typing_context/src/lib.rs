@@ -514,7 +514,7 @@ pub struct ComponentT {
     delayed_forcing_tvars: FlowOrdSet<i32>,
     post_component_tvar_forcing_states: FlowVector<ForcingState<Cx>>,
     active_tvar_forcing_states: Vec<ForcingState<Cx>>,
-    active_annot_normalize_intersections: HashSet<type_::eval::Id>,
+    active_annot_evaluations: HashSet<type_::eval::Id>,
     /// The this-specializations under way: a class, the `this` it is specialized with, and what
     /// goes on with the instance. Ordered, as the constraint cache is, so that a lookup compares
     /// keys only until they differ.
@@ -1236,7 +1236,7 @@ fn make_ccx() -> ComponentT {
         delayed_forcing_tvars: CACHED_ORD_SET.with(|c| c.clone()),
         post_component_tvar_forcing_states: FlowVector::new(),
         active_tvar_forcing_states: Vec::new(),
-        active_annot_normalize_intersections: HashSet::new(),
+        active_annot_evaluations: HashSet::new(),
         active_this_specializations: BTreeSet::new(),
         fully_forced_tvars: IntHashSet::default(),
         post_inference_polarity_checks: Vec::new(),
@@ -3755,16 +3755,14 @@ impl<'a> Context<'a> {
         t
     }
 
-    pub fn enter_annot_normalize_intersection(&mut self, id: type_::eval::Id) -> bool {
-        self.ccx_mut()
-            .active_annot_normalize_intersections
-            .insert(id)
+    /// Records that the signature evaluation of the destructor `id` is under way. Returns whether
+    /// it was not already, so that an evaluation that needs its own result stops.
+    pub fn enter_annot_evaluation(&mut self, id: type_::eval::Id) -> bool {
+        self.ccx_mut().active_annot_evaluations.insert(id)
     }
 
-    pub fn leave_annot_normalize_intersection(&mut self, id: &type_::eval::Id) {
-        self.ccx_mut()
-            .active_annot_normalize_intersections
-            .remove(id);
+    pub fn leave_annot_evaluation(&mut self, id: &type_::eval::Id) {
+        self.ccx_mut().active_annot_evaluations.remove(id);
     }
 
     /// Records that `c` is being this-specialized with `this` for the continuation `k`. Returns

@@ -3385,23 +3385,45 @@ fn merge_annot<'cx>(
                 strictness_kind,
             } = inner.as_ref();
             let reason = reason::mk_annot_reason(None, loc.dupe());
-            let obj_kind = match obj_kind {
-                type_sig::ObjKind::ExactObj => type_::ObjKind::Exact,
-                type_sig::ObjKind::InexactObj => type_::ObjKind::Inexact,
+            let exact = matches!(
+                obj_kind,
+                type_sig::ObjKind::ExactObj | type_sig::ObjKind::IndexedObj { exact: true, .. }
+            );
+            let (obj_kind, undecided) = match obj_kind {
+                type_sig::ObjKind::ExactObj => (type_::ObjKind::Exact, vec![]),
+                type_sig::ObjKind::InexactObj => (type_::ObjKind::Inexact, vec![]),
                 type_sig::ObjKind::IndexedObj { dicts, exact } => {
-                    let dicts: Vec<_> = dicts
+                    let (dicts, undecided): (Vec<_>, Vec<_>) = dicts
                         .iter()
                         .filter_map(|dict| merge_dict_opt(env, cx, file, dict, false))
-                        .collect();
-                    type_::ObjKind::from_dicts(
+                        .unzip();
+                    let obj_kind = type_::ObjKind::from_dicts(
                         dicts,
                         if *exact {
                             type_::ObjKind::Exact
                         } else {
                             type_::ObjKind::Inexact
                         },
-                    )
+                    );
+                    (obj_kind, undecided)
                 }
+            };
+            // Ignores the literal members of the keys that are only known once they are resolved,
+            // as `convert_object` does.
+            let ignore_literal_indexer_keys = |t: Type| {
+                if undecided.iter().all(Option::is_none) {
+                    return t;
+                }
+                let data = type_::DestructorIgnoreLiteralIndexerKeysData {
+                    keys: undecided.iter().cloned().collect(),
+                    exact,
+                };
+                flow_typing_flow_js::indexer_key_kit::make_eval(
+                    type_util::reason_of_t(&t).dupe(),
+                    t,
+                    data,
+                    type_::eval::Id::generate_id(),
+                )
             };
             let props_map = merge_obj_annot_props(
                 env,
@@ -3438,18 +3460,22 @@ fn merge_annot<'cx>(
                 }
             };
             match proto {
-                ObjAnnotProto::ObjAnnotImplicitProto => mk_object(
-                    cx,
-                    None,
-                    Type::new(type_::TypeInner::ObjProtoT(reason.dupe())),
-                ),
+                ObjAnnotProto::ObjAnnotImplicitProto => {
+                    let t = mk_object(
+                        cx,
+                        None,
+                        Type::new(type_::TypeInner::ObjProtoT(reason.dupe())),
+                    );
+                    ignore_literal_indexer_keys(t)
+                }
                 ObjAnnotProto::ObjAnnotExplicitProto(deref!((proto_loc, t))) => {
                     let proto_reason = reason::mk_reason(None, proto_loc.dupe());
                     let proto_t = merge_impl(env, cx, file, t, false, false);
                     let proto =
                         annotation_inference::obj_test_proto(cx, proto_reason.dupe(), proto_t);
                     let proto = type_util::typeof_annotation(proto_reason, proto, None);
-                    mk_object(cx, None, proto)
+                    let t = mk_object(cx, None, proto);
+                    ignore_literal_indexer_keys(t)
                 }
                 ObjAnnotProto::ObjAnnotCallable(deref!(ts)) => {
                     let proto = Type::new(type_::TypeInner::FunProtoT(reason.dupe()));
@@ -3457,7 +3483,8 @@ fn merge_annot<'cx>(
                         .iter()
                         .map(|t| {
                             let t = merge_impl(env, cx, file, t, false, false);
-                            mk_object(cx, Some(t), proto.dupe())
+                            let t = mk_object(cx, Some(t), proto.dupe());
+                            ignore_literal_indexer_keys(t)
                         })
                         .collect();
                     match ts_vec.len() {
@@ -3502,6 +3529,7 @@ fn merge_annot<'cx>(
                 let dicts: Rc<[_]> = dicts
                     .iter()
                     .filter_map(|d| merge_dict_opt(env, cx, file, d, false))
+                    .map(|(d, _)| d)
                     .collect();
                 let prop_map = merge_obj_annot_props(
                     env,
@@ -4602,24 +4630,35 @@ fn merge_interface_prop<'cx>(
     }
 }
 
+/// The index signature of `dict`, if its key keeps any member, and its key as declared if it is
+/// only known once it is resolved; see `type_annotation::check_literal_dictionary_key`.
 fn merge_dict_opt<'cx>(
     env: &MergeEnv,
     cx: &mut Context<'cx>,
     file: &SigFile,
     dict: &ObjAnnotDict<Pack::Packed<ALoc>>,
     as_const: bool,
-) -> Option<type_::DictType> {
+) -> Option<(type_::DictType, Option<Type>)> {
+    use flow_typing_flow_common::dict_key;
+
     let key = merge_impl(env, cx, file, &dict.key, false, false);
-    let key = flow_typing_flow_common::dict_key::syntactic_index_key(&key)?;
+    let (key, undecided) = match dict_key::syntactic_literal_dict_key(&key) {
+        Some(false) => (key, None),
+        Some(true) => (dict_key::syntactic_index_key(&key)?, None),
+        None => (key.dupe(), Some(key)),
+    };
     let value = merge_impl(env, cx, file, &dict.value, false, false);
     let polarity = Polarity::apply_const(as_const, dict.polarity);
-    Some(type_::DictType {
-        dict_name: dict.name.dupe(),
-        dict_polarity: polarity,
-        key,
-        value,
-        entry_loc: None,
-    })
+    Some((
+        type_::DictType {
+            dict_name: dict.name.dupe(),
+            dict_polarity: polarity,
+            key,
+            value,
+            entry_loc: None,
+        },
+        undecided,
+    ))
 }
 
 fn merge_tparams_targs<'cx>(
@@ -5068,6 +5107,7 @@ fn merge_interface<'cx>(
         let inst_dicts: Rc<[_]> = dicts
             .iter()
             .filter_map(|d| merge_dict_opt(env, cx, file, d, false))
+            .map(|(d, _)| d)
             .collect();
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id,
@@ -5499,6 +5539,7 @@ fn merge_this_class_t<'cx>(
             inst_dicts: dicts
                 .iter()
                 .filter_map(|d| merge_dict_opt(&env, cx, file, d, false))
+                .map(|(d, _)| d)
                 .collect(),
             class_private_fields: cx.generate_property_map(type_::properties::PropertiesMap::new()),
             class_private_methods: cx
@@ -6304,6 +6345,7 @@ fn merge_declare_class<'cx>(
         let inst_dicts: Rc<[_]> = dicts
             .iter()
             .filter_map(|d| merge_dict_opt(&env, cx, file, d, false))
+            .map(|(d, _)| d)
             .collect();
         let inst = type_::InstType::new(type_::InstTypeInner {
             class_id: id_owned.dupe(),
