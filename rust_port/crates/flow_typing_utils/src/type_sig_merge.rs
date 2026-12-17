@@ -425,6 +425,357 @@ fn reposition_sig_tvar<'cx>(cx: &mut Context<'cx>, loc: ALoc, t: Type) -> Type {
     annotation_inference::mk_sig_tvar(cx, reason, Rc::new(flow_lazy::Lazy::new_forced(t)))
 }
 
+fn unwrap_open_t_head<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
+    match &**t {
+        type_::TypeInner::OpenT(tvar) => {
+            let id = tvar.id() as i32;
+            match cx.find_constraints(id) {
+                type_::constraint::Constraints::FullyResolved(s) => {
+                    let s = s.clone();
+                    cx.try_force_fully_resolved_tvar(&s)
+                }
+                type_::constraint::Constraints::Resolved(resolved_t) => Ok(resolved_t.dupe()),
+            }
+        }
+        _ => Ok(t.dupe()),
+    }
+}
+
+fn mk_sig_lazy_tvar_result<'cx, F>(cx: &mut Context<'cx>, reason: Reason, f: F) -> Type
+where
+    F: FnOnce(&mut Context<'_>) -> Result<Type, flow_utils_concurrency::job_error::JobError>
+        + 'static,
+{
+    let src_id = cx.id();
+    flow_typing_tvar::mk_fully_resolved_lazy_with_post_force(
+        cx,
+        reason,
+        false,
+        move |cx: &mut Context<'_>| {
+            let mut src_cx = cx.switch_to(src_id);
+            src_cx.run_in_signature_tvar_env(|cx| {
+                let t = f(cx)?;
+                unwrap_open_t_head(cx, &t)
+            })
+        },
+        |cx: &mut Context<'_>, t: &Type| {
+            cx.run_in_signature_tvar_env(|cx| {
+                flow_js_utils::invalid_cyclic_type_validation::validate_type(cx, t, true)
+            })
+        },
+    )
+}
+
+pub fn force_module_type_thunk(
+    src_id: flow_typing_context::ContextId,
+    s: type_::constraint::forcing_state::ModuleTypeForcingState<Cx>,
+) -> ModuleTypeThunk {
+    Rc::new(move |cx: &mut Context<'_>| {
+        let mut src_cx = cx.switch_to(src_id);
+        s.try_force(&mut src_cx, |src_cx, r| {
+            Err(src_cx.on_cyclic_tvar_error(r.dupe()))
+        })
+    })
+}
+
+fn resolve_module_type_or_any_src<'cx>(
+    cx: &mut Context<'cx>,
+    resolved_require: &ResolvedRequire,
+) -> Result<Result<ModuleType, type_::AnySource>, flow_utils_concurrency::job_error::JobError> {
+    match resolved_require {
+        ResolvedRequire::TypedModule(f, _) => match f(cx)? {
+            Ok(module_type) => Ok(Ok(module_type)),
+            Err(_) => Ok(Err(type_::AnySource::AnyError(None))),
+        },
+        ResolvedRequire::UncheckedModule(_) => Ok(Err(type_::AnySource::Untyped)),
+        ResolvedRequire::MissingModule | ResolvedRequire::GlobalLibdefModule(_) => Ok(Err(
+            type_::AnySource::AnyError(Some(type_::AnyErrorKind::UnresolvedName)),
+        )),
+    }
+}
+
+fn with_concretized_type<'cx>(
+    cx: &mut Context<'cx>,
+    r: Reason,
+    f: type_::aconstraint::AnnotConcretizeForImportsExportsFn<Cx>,
+    t: Type,
+) -> Type {
+    let r_inner = r.dupe();
+    flow_js_utils::map_on_resolved_type(cx, r, false, t, move |cx, t| {
+        let t = flow_js_utils::flow_js_result_to_job_error(
+            flow_typing_flow_js::flow_js::FlowJs::singleton_concretize_type_for_imports_exports(
+                cx, &r_inner, &t,
+            ),
+        )?;
+        Ok(f(cx, t))
+    })
+}
+
+fn sig_cjs_require<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    namespace_symbol: Symbol,
+    is_strict: bool,
+    strictness_kind: TypeStrictnessKind,
+    standard_cjs_esm_interop: bool,
+    resolved_require: ResolvedRequire,
+) -> Type {
+    let reason2 = reason.dupe();
+    mk_sig_lazy_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        match resolve_module_type_or_any_src(cx, &resolved_require)? {
+            Ok(module_type) => {
+                let (t, _) = flow_js_utils::flow_js_result_to_job_error(
+                    flow_js_utils::cjs_require_t_kit::on_module_t(
+                        cx,
+                        |_cx, _loc, t| Ok(t),
+                        reason2.dupe(),
+                        namespace_symbol,
+                        is_strict,
+                        strictness_kind,
+                        standard_cjs_esm_interop,
+                        &module_type,
+                    ),
+                )?;
+                Ok(t)
+            }
+            Err(src) => Ok(type_::any_t::why(src, reason2)),
+        }
+    })
+}
+
+fn sig_import_default<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    import_kind: type_::ImportKind,
+    export_name: &str,
+    module_name: Userland,
+    is_strict: bool,
+    resolved_require: ResolvedRequire,
+) -> Type {
+    let reason2 = reason.dupe();
+    let export_name = export_name.to_owned();
+    mk_sig_lazy_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        match resolve_module_type_or_any_src(cx, &resolved_require)? {
+            Ok(m) => {
+                let (_name_loc_opt, t) = flow_js_utils::flow_js_result_to_job_error(
+                    flow_js_utils::import_default_t_kit::on_module_t(
+                        cx,
+                        &with_concretized_type,
+                        reason2,
+                        import_kind,
+                        &export_name,
+                        module_name,
+                        is_strict,
+                        &m,
+                    ),
+                )?;
+                Ok(t)
+            }
+            Err(src) => Ok(type_::any_t::why(src, reason2)),
+        }
+    })
+}
+
+fn sig_import_named<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    import_kind: type_::ImportKind,
+    export_name: &str,
+    module_name: Userland,
+    is_strict: bool,
+    strictness_kind: TypeStrictnessKind,
+    resolved_require: ResolvedRequire,
+) -> Type {
+    let reason2 = reason.dupe();
+    let export_name: FlowSmolStr = export_name.into();
+    mk_sig_lazy_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        match resolve_module_type_or_any_src(cx, &resolved_require)? {
+            Ok(m) => {
+                let (_name_loc_opt, t) = flow_js_utils::flow_js_result_to_job_error(
+                    flow_js_utils::import_named_t_kit::on_module_t(
+                        cx,
+                        &with_concretized_type,
+                        reason2,
+                        import_kind,
+                        &export_name,
+                        module_name,
+                        is_strict,
+                        strictness_kind,
+                        &m,
+                    ),
+                )?;
+                Ok(t)
+            }
+            Err(src) => Ok(type_::any_t::why(src, reason2)),
+        }
+    })
+}
+
+fn sig_import_default_for_extends<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    import_kind: type_::ImportKind,
+    local_name: &FlowSmolStr,
+    module_name: Userland,
+    is_strict: bool,
+    resolved_require: ResolvedRequire,
+) -> Type {
+    let reason2 = reason.dupe();
+    let local_name = local_name.dupe();
+    mk_sig_lazy_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        match resolve_module_type_or_any_src(cx, &resolved_require)? {
+            Ok(m) => {
+                let (_name_loc_opt, t) = flow_js_utils::flow_js_result_to_job_error(
+                    flow_js_utils::import_default_t_kit::on_module_t_for_extends(
+                        cx,
+                        reason2,
+                        import_kind,
+                        local_name.as_str(),
+                        module_name,
+                        is_strict,
+                        &m,
+                    ),
+                )?;
+                Ok(t)
+            }
+            Err(src) => Ok(type_::any_t::why(src, reason2)),
+        }
+    })
+}
+
+fn sig_import_named_for_extends<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    import_kind: type_::ImportKind,
+    export_name: &FlowSmolStr,
+    module_name: Userland,
+    is_strict: bool,
+    strictness_kind: TypeStrictnessKind,
+    resolved_require: ResolvedRequire,
+) -> Type {
+    let reason2 = reason.dupe();
+    let export_name = export_name.dupe();
+    mk_sig_lazy_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        match resolve_module_type_or_any_src(cx, &resolved_require)? {
+            Ok(m) => {
+                let (_name_loc_opt, t) = flow_js_utils::flow_js_result_to_job_error(
+                    flow_js_utils::import_named_t_kit::on_module_t_for_extends(
+                        cx,
+                        reason2,
+                        import_kind,
+                        &export_name,
+                        module_name,
+                        is_strict,
+                        strictness_kind,
+                        &m,
+                    ),
+                )?;
+                Ok(t)
+            }
+            Err(src) => Ok(type_::any_t::why(src, reason2)),
+        }
+    })
+}
+
+fn sig_import_ns<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    namespace_symbol: Symbol,
+    is_strict: bool,
+    strictness_kind: TypeStrictnessKind,
+    resolved_require: ResolvedRequire,
+) -> Type {
+    let reason2 = reason.dupe();
+    mk_sig_lazy_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        match resolve_module_type_or_any_src(cx, &resolved_require)? {
+            Ok(m) => {
+                let flow_js_utils::import_module_ns_t_kit::ModuleNamespaceParts {
+                    values_type,
+                    types_tmap,
+                    type_only_values_tmap,
+                } = flow_js_utils::flow_js_result_to_job_error(
+                    flow_js_utils::import_module_ns_t_kit::on_module_t(
+                        cx,
+                        false,
+                        reason2,
+                        is_strict,
+                        strictness_kind,
+                        &m,
+                    ),
+                )?;
+                Ok(Type::new(type_::TypeInner::NamespaceT(Rc::new(
+                    type_::NamespaceType {
+                        namespace_symbol,
+                        values_type,
+                        types_tmap,
+                        type_only_values_tmap,
+                    },
+                ))))
+            }
+            Err(src) => Ok(type_::any_t::why(src, reason2)),
+        }
+    })
+}
+
+fn sig_import_typeof<'cx>(cx: &mut Context<'cx>, reason: Reason, name: &str, t: Type) -> Type {
+    let reason_inner = reason.dupe();
+    let name: FlowSmolStr = name.into();
+    flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
+        let t = flow_js_utils::flow_js_result_to_job_error(
+            flow_typing_flow_js::flow_js::FlowJs::singleton_concretize_type_for_imports_exports(
+                cx,
+                &reason_inner,
+                &t,
+            ),
+        )?;
+        Ok(flow_js_utils::import_typeof_t_kit::on_concrete_type(
+            cx,
+            reason_inner,
+            name.as_str(),
+            &t,
+        ))
+    })
+}
+
+fn lazy_cjs_extract_named_exports(
+    reason: Reason,
+    local_module: ModuleType,
+    t: Type,
+) -> LazyModuleType {
+    let reason2 = reason.dupe();
+    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+        cx.run_in_signature_tvar_env(|cx| {
+            let reason3 = reason2.dupe();
+            let concretize = |cx: &mut Context<'_>,
+                              t: Type|
+             -> Result<
+                Type,
+                flow_utils_concurrency::job_error::JobError,
+            > {
+                let t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)?;
+                let t = flow_js_utils::flow_js_result_to_job_error(
+                    flow_typing_flow_js::flow_js::FlowJs::singleton_concrete_type_for_cjs_extract_named_exports_and_type_exports(
+                        cx,
+                        &reason3,
+                        &t,
+                    ),
+                )?;
+                flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)
+            };
+            flow_js_utils::cjs_extract_named_exports_t_kit::on_type(
+                cx,
+                &concretize,
+                reason2.dupe(),
+                local_module.clone(),
+                t.dupe(),
+            )
+        })
+    }))
+}
+
 fn eval_arith<'cx>(
     cx: &mut Context<'cx>,
     loc: ALoc,
@@ -916,7 +1267,7 @@ fn require<'cx>(
     let resolved_require = lazy_resolved.get_forced(cx).dupe();
     let reason = reason::mk_reason(None, loc.dupe());
     let symbol = Symbol::mk_module_symbol(mref.dupe().into_inner(), loc.dupe());
-    annotation_inference::cjs_require(
+    sig_cjs_require(
         cx,
         reason,
         symbol,
@@ -944,7 +1295,7 @@ fn import<'cx>(
     };
     let resolved_require = lazy_resolved.get_forced(cx).dupe();
     if remote.as_str() == "default" {
-        annotation_inference::import_default(
+        sig_import_default(
             cx,
             reason,
             kind,
@@ -954,7 +1305,7 @@ fn import<'cx>(
             resolved_require,
         )
     } else {
-        annotation_inference::import_named(
+        sig_import_named(
             cx,
             reason,
             kind,
@@ -984,7 +1335,7 @@ fn import_for_extends<'cx>(
     };
     let resolved_require = lazy_resolved.get_forced(cx).dupe();
     if remote.as_str() == "default" {
-        annotation_inference::import_default_for_extends(
+        sig_import_default_for_extends(
             cx,
             reason,
             kind,
@@ -994,7 +1345,7 @@ fn import_for_extends<'cx>(
             resolved_require,
         )
     } else {
-        annotation_inference::import_named_for_extends(
+        sig_import_named_for_extends(
             cx,
             reason,
             kind,
@@ -1022,7 +1373,7 @@ fn import_ns<'cx>(
         Userland::from_smol_str(name.dupe()).into_inner(),
         id_loc.dupe(),
     );
-    annotation_inference::import_ns(
+    sig_import_ns(
         cx,
         reason,
         namespace_symbol,
@@ -1044,7 +1395,7 @@ fn import_typeof_ns<'cx>(
     let lazy_resolved = file.dependencies.get(index).1.dupe();
     let resolved_require = lazy_resolved.get_forced(cx).dupe();
     let namespace_symbol = Symbol::mk_namespace_symbol(name.dupe(), id_loc.dupe());
-    let ns_t = annotation_inference::import_ns(
+    let ns_t = sig_import_ns(
         cx,
         reason.dupe(),
         namespace_symbol,
@@ -1052,7 +1403,7 @@ fn import_typeof_ns<'cx>(
         strictness_kind,
         resolved_require,
     );
-    annotation_inference::import_typeof(cx, reason, "*", ns_t)
+    sig_import_typeof(cx, reason, "*", ns_t)
 }
 
 // A TS enum (from a .ts/.d.ts signature) is modeled as a NamespaceT tagged with
@@ -1529,7 +1880,7 @@ pub fn merge_remote_ref_for_type<'cx>(
                 } else {
                     type_::ImportKind::ImportValue
                 };
-                let t = annotation_inference::import_named(
+                let t = sig_import_named(
                     cx,
                     reason2,
                     import_kind,
@@ -1803,7 +2154,7 @@ fn mk_commonjs_module_t<'cx>(
         module_is_strict,
         module_available_platforms,
     });
-    annotation_inference::lazy_cjs_extract_named_exports(module_reason, local_module, t)
+    lazy_cjs_extract_named_exports(module_reason, local_module, t)
 }
 
 pub fn merge_exports<'cx>(
@@ -1931,13 +2282,14 @@ pub fn merge_exports<'cx>(
         match from_ns {
             None => Ok(()),
             Some(f) => {
-                let source = f(cx)?;
-                annotation_inference::copy_named_exports(
-                    cx,
-                    source,
-                    target_module_type,
-                    exclude_default,
-                );
+                if let Ok(m) = f(cx)? {
+                    flow_js_utils::copy_named_exports_t_kit::mod_module_t(
+                        cx,
+                        target_module_type,
+                        &m,
+                        exclude_default,
+                    );
+                }
                 Ok(())
             }
         }
@@ -1952,13 +2304,14 @@ pub fn merge_exports<'cx>(
         match from_ns {
             None => Ok(()),
             Some(f) => {
-                let source = f(cx)?;
-                annotation_inference::copy_type_exports(
-                    cx,
-                    source,
-                    target_module_type,
-                    exclude_default,
-                );
+                if let Ok(m) = f(cx)? {
+                    flow_js_utils::copy_type_exports_t_kit::mod_module_t(
+                        cx,
+                        target_module_type,
+                        &m,
+                        exclude_default,
+                    );
+                }
                 Ok(())
             }
         }
@@ -3485,7 +3838,7 @@ fn merge_annot<'cx>(
                     )
                 }
             };
-            annotation_inference::cjs_require(cx, reason, symbol, false, *strictness_kind, false, f)
+            sig_cjs_require(cx, reason, symbol, false, *strictness_kind, false, f)
         }
         Annot::Conditional(inner) => {
             let AnnotConditional {
@@ -7405,7 +7758,7 @@ pub fn force_builtin_module<'cx>(
 ) -> (Reason, Result<ModuleType, Type>) {
     let module = forcing_state.force(
         cx,
-        |cx, r| Err(annotation_inference::error_recursive(cx, r)),
+        |cx, r| Err(cx.on_cyclic_tvar_error(r.dupe())),
         |r| Err(type_::any_t::error(r.dupe())),
     );
     (reason.dupe(), module)
@@ -7829,10 +8182,7 @@ pub fn merge_builtins(
                     let forcing_state = forcing_state.clone();
                     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                         ResolvedRequire::TypedModule(
-                            annotation_inference::force_module_type_thunk(
-                                cx.id(),
-                                forcing_state.clone(),
-                            ),
+                            force_module_type_thunk(cx.id(), forcing_state.clone()),
                             None,
                         )
                     }))
@@ -7908,10 +8258,7 @@ pub fn merge_builtins(
                             move |cx: &mut Context<'_>| {
                                 let (_, s) = lazy_module;
                                 let resolved_require = ResolvedRequire::TypedModule(
-                                    annotation_inference::force_module_type_thunk(
-                                        cx.id(),
-                                        s.clone(),
-                                    ),
+                                    force_module_type_thunk(cx.id(), s.clone()),
                                     None,
                                 );
                                 let reason = reason::mk_reason(
@@ -7920,7 +8267,7 @@ pub fn merge_builtins(
                                 );
                                 let module_name = Userland::from_smol_str(name.dupe());
                                 let t = if export_assignment {
-                                    annotation_inference::import_default(
+                                    sig_import_default(
                                         cx,
                                         reason,
                                         type_::ImportKind::ImportValue,
@@ -7930,7 +8277,7 @@ pub fn merge_builtins(
                                         resolved_require,
                                     )
                                 } else {
-                                    annotation_inference::import_ns(
+                                    sig_import_ns(
                                         cx,
                                         reason,
                                         Symbol::mk_module_symbol(

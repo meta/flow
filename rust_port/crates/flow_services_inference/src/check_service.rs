@@ -321,7 +321,7 @@ pub fn mk_check_file(
                                     dep_file_key.dupe(),
                                     &dep_file_key.to_absolute(),
                                 );
-                                let thunk = annotation_inference::force_module_type_thunk(
+                                let thunk = type_sig_merge::force_module_type_thunk(
                                     cx.id(),
                                     type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
                                         reason,
@@ -703,7 +703,7 @@ pub fn mk_check_file(
                 reason_for_forcing,
                 lazy_module,
             );
-            let exports = annotation_inference::force_module_type_thunk(cx_id, s);
+            let exports = type_sig_merge::force_module_type_thunk(cx_id, s);
 
             let local_def = |def: &Pack::PackedDef<Index<Loc>>| {
                 let aloc = aloc.dupe();

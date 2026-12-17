@@ -68,11 +68,11 @@ References:
             ^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------ recursive_module.js:1:9
+Error ------------------------------------------------------------------------------------------ recursive_module.js:2:9
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
-   1| import {p} from './recursive_module';
+   2| export {p};
               ^
 
 
