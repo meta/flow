@@ -1912,9 +1912,9 @@ fn set_prop_on_members<'cx>(
 
 /// Does `action` on the element of `obj` at `key`: a read `o[k]`, a write `o[k] = v` or a call
 /// `o[k](...)`. `obj` is concretized as these accesses took it, and each of its possible types is
-/// accessed as the rules for the access did. Under `trace` the access is part of the flow that
-/// runs it; without one it is a flow of its own, which reports reaching the recursion limit at
-/// the access.
+/// accessed where it was reached, as a use flowing in its place would be. Under `trace` the access
+/// is part of the flow that runs it; without one it is a flow of its own, which reports reaching
+/// the recursion limit at the access.
 pub(super) fn elem_access<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1986,15 +1986,31 @@ fn elem_access_in_trace<'cx>(
             (ConcretizationKind::ConcretizeForCallElem, reason_call)
         }
     };
-    for l in
-        helpers::possible_concrete_types(kind, cx, env, Some(trace), concretization_reason, obj)?
-    {
-        elem_access_at(cx, env, trace, use_op, reason, key_loc, key, &l, action)?;
-    }
-    Ok(())
+    helpers::for_each_reached_concrete_type(
+        kind,
+        cx,
+        env,
+        trace,
+        concretization_reason,
+        obj,
+        |cx, reached| {
+            let use_op = reached.use_op.as_ref().unwrap_or(use_op);
+            elem_access_at(
+                cx,
+                &reached.env,
+                reached.trace,
+                use_op,
+                reason,
+                key_loc,
+                key,
+                &reached.t,
+                action,
+            )
+        },
+    )
 }
 
-/// `elem_access` on `l`, a possible type of the object.
+/// `elem_access` on `l`, a possible type of the object, under the env where it was reached.
 fn elem_access_at<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -9658,8 +9674,19 @@ fn __flow_impl<'cx>(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForDictKey { .. }
                         | ConcretizationKind::ConcretizeForToString(_)
-                        | ConcretizationKind::ConcretizeForReactKit
-                        | ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForReactKit,
+                    collector,
+                    ..
+                }),
+            ),
+        ) if rep.is_direct_enum_with_tag() => {
+            collector.add(l.dupe());
+        }
+        (
+            UnionT(_, rep),
+            ConcretizeT(
+                deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForGetElem(_)
                         | ConcretizationKind::ConcretizeForSetElem(_)
                         | ConcretizationKind::ConcretizeForCallElem,
                     collector,
@@ -9667,7 +9694,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) if rep.is_direct_enum_with_tag() => {
-            collector.add(l.dupe());
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         (
             UnionT(_, rep),
@@ -9871,9 +9898,6 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeForHasOwnProp(_)
                         | ConcretizationKind::ConcretizeForElem { .. }
-                        | ConcretizationKind::ConcretizeForGetElem(_)
-                        | ConcretizationKind::ConcretizeForSetElem(_)
-                        | ConcretizationKind::ConcretizeForCallElem
                         | ConcretizationKind::ConcretizeForDictKey { .. }
                         | ConcretizationKind::ConcretizeForToString(_)
                         | ConcretizationKind::ConcretizeForValues
@@ -9895,6 +9919,23 @@ fn __flow_impl<'cx>(
         ) => {
             if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
                 data.collector.add(t);
+            }
+        }
+        // An element access keeps an intersection whole too, and goes on from it where it was
+        // reached.
+        (
+            IntersectionT(r, rep),
+            ConcretizeT(
+                data @ deref!(ConcretizeTData {
+                    kind: ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForSetElem(_)
+                        | ConcretizationKind::ConcretizeForCallElem,
+                    ..
+                }),
+            ),
+        ) => {
+            if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
+                env.add_reached_type(&data.collector, t, trace, type_util::use_op_of_use_t(u));
             }
         }
         (
@@ -10709,10 +10750,10 @@ fn __flow_impl<'cx>(
         // **********************************************************************
         // * objects/arrays may have their properties/elements written and read *
         // **********************************************************************
-        // `elem_access` takes the object of an element access from here on, and does with it what
-        // the rules for each access did: strings have their characters read, and objects, arrays,
-        // instances and `any`, and classes whose elements are called, have their elements
-        // accessed.
+        // `elem_access` takes the object of an element access from here on, where it was reached,
+        // and does with it what the rules for each access did: strings have their characters read,
+        // and objects, arrays, instances and `any`, and classes whose elements are called, have
+        // their elements accessed.
         (
             DefT(
                 _,
@@ -10759,7 +10800,7 @@ fn __flow_impl<'cx>(
                 }),
             ),
         ) => {
-            collector.add(l.dupe());
+            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // An element access takes the concrete key from here on: the rules above are the rules
         // that also applied to the key, and `elem` dispatches on the object.
@@ -11609,9 +11650,6 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForSuperCheck(_)
                         | ConcretizationKind::ConcretizeForKeys { .. }
                         | ConcretizationKind::ConcretizeForHasOwnProp(_)
-                        | ConcretizationKind::ConcretizeForGetElem(_)
-                        | ConcretizationKind::ConcretizeForSetElem(_)
-                        | ConcretizationKind::ConcretizeForCallElem
                         | ConcretizationKind::ConcretizeForExtends
                         | ConcretizationKind::ConcretizeAll,
                     seen: _,
@@ -11628,6 +11666,9 @@ fn __flow_impl<'cx>(
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForObjRest(_)
+                        | ConcretizationKind::ConcretizeForGetElem(_)
+                        | ConcretizationKind::ConcretizeForSetElem(_)
+                        | ConcretizationKind::ConcretizeForCallElem
                         | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForSetPrivateProp(_)
                         | ConcretizationKind::ConcretizeForPrivateMethod(_)

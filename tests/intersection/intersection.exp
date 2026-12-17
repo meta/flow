@@ -143,5 +143,27 @@ References:
               ^ [5]
 
 
+Error ------------------------------------------------------------------------------------------------- test_obj.js:38:1
 
-Found 9 errors
+Cannot assign `'x'` to `strFirst['a']` because: [incompatible-use]
+ - Either property `a` is missing in `Str` [1].
+ - Or `"x"` [2] is incompatible with `boolean` [3].
+
+   test_obj.js:38:1
+   38| strFirst['a'] = 'x'; // error, `a` is missing in `Str` as for `strFirst.a = 'x'`
+       ^^^^^^^^^^^^^
+
+References:
+   test_obj.js:37:26
+   37| declare const strFirst: (Str | Num) & Bool;
+                                ^^^ [1]
+   test_obj.js:38:17
+   38| strFirst['a'] = 'x'; // error, `a` is missing in `Str` as for `strFirst.a = 'x'`
+                       ^^^ [2]
+   test_obj.js:34:17
+   34| class Bool { a: boolean }
+                       ^^^^^^^ [3]
+
+
+
+Found 10 errors

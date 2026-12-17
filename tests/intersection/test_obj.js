@@ -34,3 +34,5 @@ class Str { b: string }
 class Bool { a: boolean }
 declare const firstFails: (Num | Str) & Bool;
 firstFails['a'] as boolean; // ok
+declare const strFirst: (Str | Num) & Bool;
+strFirst['a'] = 'x'; // error, `a` is missing in `Str` as for `strFirst.a = 'x'`

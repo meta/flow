@@ -1528,7 +1528,7 @@ pub(super) fn handle_bounded<'cx>(
             Ok(true)
         }
         // Reading one of the keys of a generic bounded by `mixed` gives a value of it, which can be
-        // anything: an element read takes the generic itself.
+        // anything: an element read takes the generic itself, where it was reached.
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetElem(_),
@@ -1540,7 +1540,12 @@ pub(super) fn handle_bounded<'cx>(
             && keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
                 .is_some() =>
         {
-            collector.add(make_generic(bound.dupe()));
+            env.add_reached_type(
+                collector,
+                make_generic(bound.dupe()),
+                trace,
+                type_util::use_op_of_use_t(u),
+            );
             Ok(true)
         }
         UseTInner::ConcretizeT(
