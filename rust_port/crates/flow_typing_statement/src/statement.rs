@@ -4547,6 +4547,19 @@ fn statement_<'a>(
             })
         }
         StatementInner::ImportDeclaration { inner, .. } => {
+            if cx.ban_combined_default_and_named_type_imports()
+                && inner.import_kind == statement::ImportKind::ImportType
+                && inner.default.is_some()
+                && inner.specifiers.is_some()
+            {
+                flow_js::add_output_non_speculating(
+                    cx,
+                    ErrorMessage::EUnsupportedSyntax(Box::new((
+                        loc.dupe(),
+                        UnsupportedSyntax::CombinedDefaultAndNamedTypeImport,
+                    ))),
+                );
+            }
             let (ref source_loc, ref source_literal) = inner.source;
             let module_name_str = &source_literal.value;
             let (perform_platform_validation, import_kind_for_untyped_import_validation) =

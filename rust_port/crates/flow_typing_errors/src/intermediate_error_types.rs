@@ -282,6 +282,7 @@ pub enum UnsupportedSyntax {
     NamespaceExportDeclaration(NamespaceExportDeclarationKind),
     ExportTypeSpecifierInExportType,
     ExportDefaultInterface,
+    CombinedDefaultAndNamedTypeImport,
     UniqueSymbolPosition,
     UniqueSymbolNotConst,
     UniqueSymbolNotReadOnly,

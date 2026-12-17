@@ -11627,6 +11627,13 @@ where
                         code("export default interface"),
                         text(" declarations."),
                     ]),
+                    CombinedDefaultAndNamedTypeImport => friendly::Message(vec![
+                        text("An "),
+                        code("import type"),
+                        text(
+                            " declaration can specify a default import or named bindings, but not both.",
+                        ),
+                    ]),
                     WithStatement => friendly::Message(vec![
                         text("Flow doesn't support "),
                         code("with"),

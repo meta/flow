@@ -205,5 +205,21 @@ References:
                  ^ [2]
 
 
+Error --------------------------------------------------------------------------------------------- import_type.js:122:1
 
-Found 13 errors
+An `import type` declaration can specify a default import or named bindings, but not both. [unsupported-syntax]
+
+   122| import type ClassFoo7, {default as ClassFoo8} from './ExportDefault_Class'; // error
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------- import_type.js:123:1
+
+An `import type` declaration can specify a default import or named bindings, but not both. [unsupported-syntax]
+
+   123| import type ClassFoo9, * as DefaultClassNS from './ExportDefault_Class'; // error
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 15 errors
