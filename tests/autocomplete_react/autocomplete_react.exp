@@ -202,7 +202,7 @@ Flags: --pretty
       "type":"type AriaAttributes = {readonly [property: string]: any}"
     },
     {"name":"AriaRole","type":"type AriaRole = string"},
-    {"name":"Attributes","type":"type Attributes = {key?: React$Key, ...}"},
+    {"name":"Attributes","type":"type Attributes = {key?: ?React$Key, ...}"},
     {
       "name":"AudioHTMLAttributes",
       "type":"type AudioHTMLAttributes<T> = React.HTMLAttributes<T>"

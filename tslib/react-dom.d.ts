@@ -491,7 +491,7 @@ declare namespace React {
         onTransitionStartCapture?: TransitionEventHandler<T> | undefined;
     }
 
-    type CSSProperties = React$CSS.Properties<string | number>;
+    interface CSSProperties extends React$CSS.Properties<string | number> {}
 
     // All the WAI-ARIA 1.1 attributes from https://www.w3.org/TR/wai-aria-1.1/
     interface AriaAttributes {

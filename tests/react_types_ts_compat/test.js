@@ -68,3 +68,17 @@ type ExoticSuspense = React.ExoticComponent<React.SuspenseProps>; // ok
 type ProviderExotic = React.ProviderExoticComponent<React.ProviderProps<number>>; // ok
 React.forwardRef((props: {a: number}, ref: React.ForwardedRef<HTMLDivElement>) => <div ref={ref} />); // ok
 ({current: null}) as React.ForwardedRef<HTMLDivElement>; // ok
+
+// CSSProperties interface & nullable Attributes.key
+({key: null}) as React.Attributes; // ok
+interface CustomCSS extends React.CSSProperties {
+  '--brand'?: string;
+}
+declare const customCss: CustomCSS;
+customCss as React.CSSProperties; // ok
+declare const cssProps: React.CSSProperties;
+cssProps as {[key: string]: any, ...}; // ok: TypeScriptLoose interface flows to object
+declare const mr: React.MutableRefObject<HTMLDivElement | null>;
+mr as React.RefSetter<HTMLDivElement>; // ok: object type flows to RefSetter
+declare const errInfo: React.ErrorInfo;
+errInfo as {componentStack?: ?string, ...}; // ok: object type flows to object
