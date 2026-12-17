@@ -21,7 +21,7 @@ For example, an inline Flow interface becomes a TypeScript object type:
 const {parse} = require('flow-parser');
 const {translateFlowTypeToTSType} = require('flow-api-translator');
 
-const program = parse('type T = interface { foo: number };');
+const program = parse('type T = interface { foo: number };', {flow: 'all'});
 const tsType = translateFlowTypeToTSType(program.body[0].right);
 // tsType.type === 'TSTypeLiteral', representing { foo: number }
 ```

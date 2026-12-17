@@ -191,7 +191,8 @@ describe.each([undefined, 'test.js', 'test.ts.js'])(
       }); // OK
     });
 
-    // Require-pragma mode rejects all Flow syntax without a Flow pragma.
+    // Require-pragma mode, the default, rejects all Flow syntax without a Flow
+    // pragma.
     test.each([
       'const value: number = 1;',
       "import type {T} from 'm';",
@@ -200,6 +201,7 @@ describe.each([undefined, 'test.js', 'test.ts.js'])(
       expect(() =>
         parse(source, {sourceFilename, flow: 'require-pragma'}),
       ).toThrow(); // ERROR
+      expect(() => parse(source, {sourceFilename})).toThrow(); // ERROR
       expect(
         parse(`// @flow\n${source}`, {sourceFilename, flow: 'require-pragma'})
           .body,

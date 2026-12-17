@@ -23,8 +23,8 @@ import * as TransformRecordSyntax from './estree/TransformRecordSyntax';
 import * as StripFlowTypesForBabel from './estree/StripFlowTypesForBabel';
 import * as StripFlowTypes from './estree/StripFlowTypes';
 
-const DEFAULTS: {flow: 'detect'} = {
-  flow: 'detect',
+const DEFAULTS: {flow: 'require-pragma'} = {
+  flow: 'require-pragma',
 };
 
 function getOptions(opts?: ParserOptions): ParserOptions {

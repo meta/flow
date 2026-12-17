@@ -16,7 +16,7 @@ import {translateFlowDefToTSDef, translateFlowTypeToTSType} from '../src';
 import {flowDefToTSDef} from '../src/flowDefToTSDef';
 
 function parseType(source: string): TypeAnnotationType {
-  const ast = parser.parse(`type T = ${source};`);
+  const ast = parser.parse(`type T = ${source};`, {flow: 'all'});
   const declaration = ast.body[0];
   if (declaration.type !== 'TypeAlias') {
     throw new Error('Expected a type alias');

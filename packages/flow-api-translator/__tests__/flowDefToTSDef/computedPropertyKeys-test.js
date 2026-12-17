@@ -217,7 +217,7 @@ describe('computed property keys', () => {
     expect(result).toContain("['foo']: string;");
     expect(result).toContain('[1_000](): void;');
     expect(result).not.toContain('@@');
-    expect(() => parseFlow(result)).not.toThrow();
+    expect(() => parseFlow(result, {flow: 'all'})).not.toThrow();
   });
 
   test('TSDefToFlowDef rejects computed getters in object type literals', async () => {
