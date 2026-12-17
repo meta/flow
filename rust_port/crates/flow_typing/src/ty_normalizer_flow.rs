@@ -95,10 +95,6 @@ impl NormalizerInput for FlowInput {
     ) -> Result<A, Error> {
         if should_evaluate {
             let collector = TypeCollector::create();
-            let tout = flow_typing_type::type_util::collect_lower_bounds_use_t(
-                reason.dupe(),
-                collector.dupe(),
-            );
             flow_js_utils::flow_js_result_to_job_error(flow_js::FlowJs::get_keys_with_env(
                 env.cx,
                 &FlowJsEnv::entry(),
@@ -106,7 +102,11 @@ impl NormalizerInput for FlowInput {
                 &reason,
                 &unknown_use(),
                 &t,
-                &tout,
+                None,
+                &|_, _, _, _, key| {
+                    collector.add_including_empty(key.dupe());
+                    Ok(())
+                },
                 true,
             ))?;
             match lookahead::peek_types(env.cx, &collector.collect_to_vec()) {

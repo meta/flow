@@ -227,6 +227,7 @@ mod any_helpers;
 pub(crate) mod const_fold_expansion;
 mod constraint_helpers;
 mod dispatch;
+pub use dispatch::FlowOut;
 mod enum_helpers;
 mod eval_helpers;
 mod get_prop_helpers;
@@ -952,6 +953,10 @@ impl FlowJs {
         helpers::get_statics(cx, env, trace, use_op, reason_op, instance)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the parts of a key set operation and of the use its keys go into"
+    )]
     pub fn get_keys_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -959,10 +964,21 @@ impl FlowJs {
         reason_op: &Reason,
         use_op: &UseOp,
         t: &Type,
-        keys: &UseT,
+        keys_use_op: Option<&UseOp>,
+        keys: &FlowOut<'_, 'cx>,
         include_symbols: bool,
     ) -> Result<(), FlowJsException> {
-        dispatch::get_keys(cx, env, trace, reason_op, use_op, t, keys, include_symbols)
+        dispatch::get_keys(
+            cx,
+            env,
+            trace,
+            reason_op,
+            use_op,
+            t,
+            keys_use_op,
+            keys,
+            include_symbols,
+        )
     }
 
     pub(crate) fn has_own_prop_with_env<'cx>(

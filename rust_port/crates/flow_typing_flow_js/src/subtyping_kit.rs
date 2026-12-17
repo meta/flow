@@ -6247,7 +6247,17 @@ pub fn rec_sub_t<'cx>(
                 reason1,
                 &use_op,
                 o1,
-                &UseT::new(UseT(use_op.dupe(), u.dupe())),
+                Some(&use_op),
+                &|cx, env, key_trace, key_use_op, key| {
+                    FlowJs::rec_flow_t_with_env(
+                        cx,
+                        env,
+                        key_trace.unwrap_or(trace),
+                        key_use_op.unwrap_or(&use_op).dupe(),
+                        key,
+                        u,
+                    )
+                },
                 true,
             )
         }

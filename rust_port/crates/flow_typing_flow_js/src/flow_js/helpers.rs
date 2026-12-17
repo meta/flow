@@ -1276,10 +1276,11 @@ pub(super) fn handle_bounded<'cx>(
                         to_string_reason,
                         orig_t.as_ref(),
                         &repos_bound,
-                        &type_util::collect_lower_bounds_use_t(
-                            to_string_reason.dupe(),
-                            narrowed.dupe(),
-                        ),
+                        None,
+                        &|_, _, _, _, t| {
+                            narrowed.add_including_empty(t.dupe());
+                            Ok(())
+                        },
                     )
                 },
                 Cont::Collect(collector.dupe()),
@@ -1313,7 +1314,11 @@ pub(super) fn handle_bounded<'cx>(
                         Some(trace),
                         &repos_bound,
                         keys_reason,
-                        &type_util::collect_lower_bounds_use_t(keys_reason.dupe(), narrowed.dupe()),
+                        None,
+                        &|_, _, _, _, t| {
+                            narrowed.add_including_empty(t.dupe());
+                            Ok(())
+                        },
                         *include_symbols,
                     )
                 },

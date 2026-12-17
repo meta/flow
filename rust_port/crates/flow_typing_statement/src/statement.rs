@@ -15613,7 +15613,11 @@ fn static_method_call_object<'a>(
                 &keys_reason,
                 &use_op_clone,
                 obj_t,
-                &collect_lower_bounds_use_t(keys_reason.dupe(), tout.dupe()),
+                None,
+                &|_, _, _, _, key| {
+                    tout.add_including_empty(key.dupe());
+                    Ok(())
+                },
                 false,
             ))
         })

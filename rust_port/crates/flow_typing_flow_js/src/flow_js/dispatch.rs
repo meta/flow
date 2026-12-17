@@ -463,18 +463,31 @@ pub(super) fn flow_in_trace<'cx>(
     }
 }
 
-/// Flows to `keys` what the index signature key `dict_key` adds to the key set of `get_keys`. A
-/// string key or a template literal joins it as it is, and so does a symbol key or a key set
-/// where it includes symbols. A key set gives its keys where it does not, and a symbol key gives
-/// none. Every other key is converted to a string. Runs as a flow from `trace` does: what the key
-/// adds flows from inside it.
+/// Where `get_keys`, `to_string` and `flow_dict_key_to_keys` send each type they produce: it goes
+/// on from the env and the trace it is produced under, with the use op of the use it goes into
+/// (`None` for a use without one), as a flow of the type into that use would.
+pub type FlowOut<'a, 'cx> = dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        Option<DepthTrace>,
+        Option<&UseOp>,
+        &Type,
+    ) -> Result<(), FlowJsException>
+    + 'a;
+
+/// Sends to `keys`, as into a use with the use op `use_op`, what the index signature key
+/// `dict_key` adds to the key set of `get_keys`. A string key or a template literal joins it as it
+/// is, and so does a symbol key or a key set where it includes symbols. A key set gives its keys
+/// where it does not, and a symbol key gives none. Every other key is converted to a string. Runs
+/// as a flow from `trace` does: what the key adds goes to `keys` from inside it.
 pub(super) fn flow_dict_key_to_keys<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     dict_key: &Type,
     reason_op: &Reason,
-    keys: &UseT,
+    use_op: Option<&UseOp>,
+    keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
     let ts = helpers::possible_concrete_types_for_dict_key(
@@ -486,7 +499,16 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
         dict_key,
     )?;
     for key in &ts {
-        flow_concrete_dict_key_to_keys(cx, env, trace, key, reason_op, keys, include_symbols)?;
+        flow_concrete_dict_key_to_keys(
+            cx,
+            env,
+            trace,
+            key,
+            reason_op,
+            use_op,
+            keys,
+            include_symbols,
+        )?;
     }
     Ok(())
 }
@@ -498,51 +520,53 @@ fn flow_concrete_dict_key_to_keys<'cx>(
     trace: Option<DepthTrace>,
     key: &Type,
     reason_op: &Reason,
-    keys: &UseT,
+    use_op: Option<&UseOp>,
+    keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
     let inner_trace = trace.map(DepthTrace::rec_trace);
-    let member_keys = |cx: &mut Context<'cx>, env: &FlowJsEnv, member: &Type, keys: &UseT| {
-        flow_concrete_dict_key_to_keys(
-            cx,
-            env,
-            inner_trace,
-            member,
-            reason_op,
-            keys,
-            include_symbols,
-        )
-    };
+    let member_keys =
+        |cx: &mut Context<'cx>, env: &FlowJsEnv, member: &Type, use_op: Option<&UseOp>| {
+            flow_concrete_dict_key_to_keys(
+                cx,
+                env,
+                inner_trace,
+                member,
+                reason_op,
+                use_op,
+                keys,
+                include_symbols,
+            )
+        };
     match key.deref() {
         DefT(_, deref!(UniqueSymbolT(_) | SymbolT)) => {
             if include_symbols {
                 let key = dict_key_at_key_set(reason_op, key);
-                flow_in_trace(cx, env, inner_trace, (&key, keys))?;
+                keys(cx, env, inner_trace, use_op, &key)?;
             }
             Ok(())
         }
         DefT(_, deref!(StrGeneralT(_) | SingletonStrT { .. })) | TemplateLiteralT { .. } => {
             let key = dict_key_at_key_set(reason_op, key);
-            flow_in_trace(cx, env, inner_trace, (&key, keys))
+            keys(cx, env, inner_trace, use_op, &key)
         }
-        KeysT(_, _) => flow_in_trace(cx, env, inner_trace, (key, keys)),
-        UnionT(_, rep) => flow_union_members(cx, env, key, rep, keys, &member_keys),
+        KeysT(_, _) => keys(cx, env, inner_trace, use_op, key),
+        UnionT(_, rep) => flow_union_members(cx, env, key, rep, use_op, &member_keys),
         IntersectionT(_, rep) => {
-            flow_intersection_members(cx, env, key, rep, reason_op, keys, &member_keys)
+            flow_intersection_members(cx, env, rep, reason_op, use_op, &member_keys)
         }
         // A generic or opaque key comes back with the keys its bound adds.
-        _ if helpers::is_narrowed_bounded(cx, key) => {
-            flow_in_trace(cx, env, inner_trace, (key, keys))
-        }
-        _ => to_string(cx, env, inner_trace, reason_op, None, key, keys),
+        _ if helpers::is_narrowed_bounded(cx, key) => keys(cx, env, inner_trace, use_op, key),
+        _ => to_string(cx, env, inner_trace, reason_op, None, key, use_op, keys),
     }
 }
 
-/// Flows to `out` the type `t` converted to a string: a string as it is, or as the opaque type
-/// `orig_t` whose underlying type or supertype it is, a key set as it is, and `string` for
-/// anything else. An opaque type whose underlying type or supertype is known is converted
-/// through it, and a type known only through its bound keeps its identity, with its bound
-/// converted. Runs as a flow from `trace` does: the string flows from inside it.
+/// Sends to `out`, as into a use with the use op `use_op`, the type `t` converted to a string: a
+/// string as it is, or as the opaque type `orig_t` whose underlying type or supertype it is, a key
+/// set as it is, and `string` for anything else. An opaque type whose underlying type or supertype
+/// is known is converted through it, and a type known only through its bound keeps its identity,
+/// with its bound converted. Runs as a flow from `trace` does: the string goes to `out` from inside
+/// it.
 pub(super) fn to_string<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -550,11 +574,12 @@ pub(super) fn to_string<'cx>(
     reason: &Reason,
     orig_t: Option<&Type>,
     t: &Type,
-    out: &UseT,
+    use_op: Option<&UseOp>,
+    out: &FlowOut<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
     let ts = helpers::possible_concrete_types_for_to_string(cx, env, trace, orig_t, reason, t)?;
     for l in &ts {
-        concrete_to_string(cx, env, trace, reason, orig_t, l, out)?;
+        concrete_to_string(cx, env, trace, reason, orig_t, l, use_op, out)?;
     }
     Ok(())
 }
@@ -567,26 +592,28 @@ fn concrete_to_string<'cx>(
     reason: &Reason,
     orig_t: Option<&Type>,
     l: &Type,
-    out: &UseT,
+    use_op: Option<&UseOp>,
+    out: &FlowOut<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
     let inner_trace = trace.map(DepthTrace::rec_trace);
-    let member_to_string = |cx: &mut Context<'cx>, env: &FlowJsEnv, member: &Type, out: &UseT| {
-        concrete_to_string(cx, env, inner_trace, reason, orig_t, member, out)
-    };
+    let member_to_string =
+        |cx: &mut Context<'cx>, env: &FlowJsEnv, member: &Type, use_op: Option<&UseOp>| {
+            concrete_to_string(cx, env, inner_trace, reason, orig_t, member, use_op, out)
+        };
     match l.deref() {
         DefT(_, deref!(StrGeneralT(_) | SingletonStrT { .. })) => {
-            flow_in_trace(cx, env, inner_trace, (orig_t.unwrap_or(l), out))
+            out(cx, env, inner_trace, use_op, orig_t.unwrap_or(l))
         }
-        KeysT(_, _) => flow_in_trace(cx, env, inner_trace, (l, out)),
-        UnionT(_, rep) => flow_union_members(cx, env, l, rep, out, &member_to_string),
+        KeysT(_, _) => out(cx, env, inner_trace, use_op, l),
+        UnionT(_, rep) => flow_union_members(cx, env, l, rep, use_op, &member_to_string),
         IntersectionT(_, rep) => {
-            flow_intersection_members(cx, env, l, rep, reason, out, &member_to_string)
+            flow_intersection_members(cx, env, rep, reason, use_op, &member_to_string)
         }
-        _ if helpers::is_narrowed_bounded(cx, l) => flow_in_trace(cx, env, inner_trace, (l, out)),
+        _ if helpers::is_narrowed_bounded(cx, l) => out(cx, env, inner_trace, use_op, l),
         NominalT { nominal_type, .. }
             if let Some(t) = flow_js_utils::visible_underlying_t(cx, nominal_type) =>
         {
-            to_string(cx, env, inner_trace, reason, Some(l), t, out)
+            to_string(cx, env, inner_trace, reason, Some(l), t, use_op, out)
         }
         NominalT { nominal_type, .. } if let Some(t) = nominal_type.upper_t.as_ref() => {
             FlowJs::flow_upper_bound_unless_cycle(
@@ -594,30 +621,30 @@ fn concrete_to_string<'cx>(
                 env,
                 l,
                 || Narrowing::ToString(reason.dupe(), None),
-                |cx| to_string(cx, env, inner_trace, reason, Some(l), t, out),
+                |cx| to_string(cx, env, inner_trace, reason, Some(l), t, use_op, out),
             )
         }
         _ => {
             let str_t = str_module_t::why(reason.dupe());
-            flow_in_trace(cx, env, inner_trace, (&str_t, out))
+            out(cx, env, inner_trace, use_op, &str_t)
         }
     }
 }
 
-/// Runs `flow_member` with each member of the union `l`, as a union flowing into a use does. The
-/// members of a union of literals of one kind are taken alike: one member goes first, and where
-/// it fails, only that failure is reported, at the union.
+/// Runs `flow_member` with each member of the union `l`, as a union flowing into a use with the use
+/// op `use_op` does. The members of a union of literals of one kind are taken alike: one member
+/// goes first, and where it fails, only that failure is reported, at the union.
 fn flow_union_members<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     l: &Type,
     rep: &union_rep::UnionRep,
-    out: &UseT,
+    use_op: Option<&UseOp>,
     flow_member: &dyn Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
         &Type,
-        &UseT,
+        Option<&UseOp>,
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     let representative = match rep.check_enum_with_tag() {
@@ -629,81 +656,71 @@ fn flow_union_members<'cx>(
             cx,
             env,
             Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                flow_member(cx, env, representative, out)
+                flow_member(cx, env, representative, use_op)
             }),
         ) {
             Err(FlowJsException::SpeculationSingletonError) => {
-                let out = match type_util::use_op_of_use_t(out) {
-                    None => out.dupe(),
-                    Some(use_op) => {
-                        let use_op = flow_js_utils::union_representative_use_op(
-                            cx,
-                            l,
-                            representative,
-                            use_op,
-                        );
-                        type_util::mod_use_op_of_use_t(|_| use_op.dupe(), out)
-                    }
-                };
-                return flow_member(cx, env, representative, &out);
+                let use_op = use_op.map(|use_op| {
+                    flow_js_utils::union_representative_use_op(cx, l, representative, use_op.dupe())
+                });
+                return flow_member(cx, env, representative, use_op.as_ref());
             }
             Ok(()) => {}
             Err(e) => return Err(e),
         }
     }
     for member in rep.members_iter() {
-        flow_member(cx, env, member, out)?;
+        flow_member(cx, env, member, use_op)?;
     }
     Ok(())
 }
 
-/// Runs `flow_member` with the members of the intersection `l` in turn, until it succeeds for
-/// one, as an intersection flowing into a use does. Where it fails for all of them, `out` gets
-/// `any`.
+/// Runs `flow_member` with the members of the intersection `rep` in turn, until it succeeds for
+/// one, as an intersection flowing into a use with the use op `use_op` does.
 fn flow_intersection_members<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    l: &Type,
     rep: &InterRep,
     reason_op: &Reason,
-    out: &UseT,
+    use_op: Option<&UseOp>,
     flow_member: &dyn Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
         &Type,
-        &UseT,
+        Option<&UseOp>,
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
-    let spec_out = type_util::mod_use_op_of_use_t(
-        |use_op| UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))),
-        out,
-    );
+    let spec_use_op =
+        use_op.map(|use_op| UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))));
     let cases: Vec<
         Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException> + '_>,
     > = rep
         .members_iter()
         .map(|member| {
-            let spec_out = spec_out.dupe();
+            let spec_use_op = spec_use_op.dupe();
             Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                flow_member(cx, env, member, &spec_out)
+                flow_member(cx, env, member, spec_use_op.as_ref())
             }) as _
         })
         .collect();
     speculation_kit::try_custom(
         cx,
         env,
-        type_util::use_op_of_use_t(out),
+        use_op.duped(),
         None,
-        Some(Box::new(move |_: &mut Context<'cx>, _: &FlowJsEnv| {
-            default_resolve::default_resolve_touts(reason_of_t(l).loc().dupe(), out)
-        })),
+        None,
         reason_op.loc().dupe(),
         cases,
     )
 }
 
-/// Flows the keys of `t` to `keys`. Type-level `keyof` includes symbol keys, while runtime key
-/// enumeration (`Object.keys`) omits them, matching JavaScript.
+/// Sends the keys of `t` to `keys`, as into a use with the use op `keys_use_op`. Type-level `keyof`
+/// includes symbol keys, while runtime key enumeration (`Object.keys`) omits them, matching
+/// JavaScript.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the parts of a key set operation and of the use its keys go into"
+)]
 pub(super) fn get_keys<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -711,7 +728,8 @@ pub(super) fn get_keys<'cx>(
     reason_op: &Reason,
     use_op: &UseOp,
     t: &Type,
-    keys: &UseT,
+    keys_use_op: Option<&UseOp>,
+    keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
     let ts = helpers::possible_concrete_types_for_keys(
@@ -736,7 +754,7 @@ pub(super) fn get_keys<'cx>(
         )? {
             flow_js_utils::ConcreteKeys::Sources { keylist, dict_keys } => {
                 let union_t = type_util::union_of_ts(reason_op.dupe(), keylist, None);
-                flow_in_trace(cx, env, trace, (&union_t, keys))?;
+                keys(cx, env, trace, keys_use_op, &union_t)?;
                 for dict_key in dict_keys {
                     flow_dict_key_to_keys(
                         cx,
@@ -744,13 +762,14 @@ pub(super) fn get_keys<'cx>(
                         trace,
                         &dict_key,
                         reason_op,
+                        keys_use_op,
                         keys,
                         include_symbols,
                     )?;
                 }
             }
             flow_js_utils::ConcreteKeys::Type(keys_t) => {
-                flow_in_trace(cx, env, trace, (&keys_t, keys))?;
+                keys(cx, env, trace, keys_use_op, &keys_t)?;
             }
             flow_js_utils::ConcreteKeys::Single(single) => {
                 get_keys(
@@ -760,6 +779,7 @@ pub(super) fn get_keys<'cx>(
                     reason_op,
                     use_op,
                     &single,
+                    keys_use_op,
                     keys,
                     include_symbols,
                 )?;
@@ -769,22 +789,34 @@ pub(super) fn get_keys<'cx>(
                 // member that a `keyof` upper bound of the whole union accepts.
                 UnionT(_, rep) if include_symbols => {
                     let first = rep.members_iter().next().unwrap();
-                    let first_keys = Type::new(KeysT(reason_op.dupe(), first.dupe()));
-                    let union_keys = Type::new(KeysT(reason_op.dupe(), l.dupe()));
-                    let mut shared_keys = vec![];
-                    for key in helpers::possible_concrete_types_for_inspection(
+                    let first_keys = type_collector::TypeCollector::create();
+                    get_keys(
                         cx,
                         env,
                         trace,
                         reason_op,
-                        &first_keys,
-                    )? {
+                        &unknown_use(),
+                        first,
+                        None,
+                        &|cx, env, trace, _, key| {
+                            for key in helpers::possible_concrete_types_for_inspection(
+                                cx, env, trace, reason_op, key,
+                            )? {
+                                first_keys.add(key);
+                            }
+                            Ok(())
+                        },
+                        true,
+                    )?;
+                    let union_keys = Type::new(KeysT(reason_op.dupe(), l.dupe()));
+                    let mut shared_keys = vec![];
+                    for key in first_keys.collect_to_vec() {
                         if speculative_subtyping_succeeds(cx, env, &key, &union_keys)? {
                             shared_keys.push(key);
                         }
                     }
                     let union_t = type_util::union_of_ts(reason_op.dupe(), shared_keys, None);
-                    flow_in_trace(cx, env, trace, (&union_t, keys))?;
+                    keys(cx, env, trace, keys_use_op, &union_t)?;
                 }
                 // The runtime keys of a union are the keys of each of its members. Of a union of
                 // literals that would all fail alike, a single member is tried first, and if it
@@ -808,6 +840,7 @@ pub(super) fn get_keys<'cx>(
                                         reason_op,
                                         use_op,
                                         representative,
+                                        keys_use_op,
                                         keys,
                                         include_symbols,
                                     )
@@ -827,6 +860,7 @@ pub(super) fn get_keys<'cx>(
                                         reason_op,
                                         &use_op,
                                         representative,
+                                        keys_use_op,
                                         keys,
                                         include_symbols,
                                     )?;
@@ -846,6 +880,7 @@ pub(super) fn get_keys<'cx>(
                                 reason_op,
                                 use_op,
                                 member,
+                                keys_use_op,
                                 keys,
                                 include_symbols,
                             )?;
@@ -874,24 +909,25 @@ pub(super) fn get_keys<'cx>(
                                     &reason,
                                     use_op,
                                     &t,
-                                    &type_util::collect_lower_bounds_use_t(
-                                        reason.dupe(),
-                                        tout.dupe(),
-                                    ),
+                                    None,
+                                    &|_, _, _, _, key| {
+                                        tout.add_including_empty(key.dupe());
+                                        Ok(())
+                                    },
                                     include_symbols,
                                 )
                             },
                         )?);
                     }
                     let union_t = type_util::union_of_ts(reason_op.dupe(), member_keys, None);
-                    flow_in_trace(cx, env, trace, (&union_t, keys))?;
+                    keys(cx, env, trace, keys_use_op, &union_t)?;
                 }
                 GenericT(_) | NominalT { .. }
                     if include_symbols
                         && let Some(generic_keys) =
                             helpers::keys_of_type_param(cx, env, trace, reason_op, l)? =>
                 {
-                    flow_in_trace(cx, env, trace, (&generic_keys, keys))?;
+                    keys(cx, env, trace, keys_use_op, &generic_keys)?;
                 }
                 _ => {
                     flow_js_utils::add_output_with_env(
@@ -906,7 +942,6 @@ pub(super) fn get_keys<'cx>(
                             Some(use_op.dupe()),
                         ),
                     )?;
-                    default_resolve::default_resolve_touts(reason_of_t(l).loc().dupe(), keys)?;
                 }
             },
         }
@@ -1232,6 +1267,40 @@ fn unless_keys_flowing<'cx>(
         }
     }
     result
+}
+
+/// Flows the keys of `o`, the object of the key set `l`, to `u`, unless they are already flowing
+/// there. Kept out of line, so that its frame is not on the stack of every flow.
+#[inline(never)]
+fn flow_keys_to_use<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    reason: &Reason,
+    o: &Type,
+    u: &UseT,
+) -> Result<(), FlowJsException> {
+    let use_op = type_util::use_op_of_use_t(u);
+    unless_keys_flowing(cx, l, u, |cx| {
+        get_keys(
+            cx,
+            env,
+            Some(trace),
+            reason,
+            &use_op.dupe().unwrap_or_else(unknown_use),
+            o,
+            use_op.as_ref(),
+            &|cx, env, trace, use_op, key| {
+                let u = match use_op {
+                    Some(use_op) => type_util::mod_use_op_of_use_t(|_| use_op.dupe(), u),
+                    None => u.dupe(),
+                };
+                flow_in_trace(cx, env, trace, (key, &u))
+            },
+            true,
+        )
+    })
 }
 
 /// An indexer key in the key set, positioned at the key set like the named keys
@@ -9455,19 +9524,7 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
         (KeysT(reason1, o1), _) => {
-            // flow all keys of o1 to u
-            unless_keys_flowing(cx, l, u, |cx| {
-                get_keys(
-                    cx,
-                    env,
-                    Some(trace),
-                    reason1,
-                    &type_util::use_op_of_use_t(u).unwrap_or_else(unknown_use),
-                    o1,
-                    u,
-                    true,
-                )
-            })?;
+            flow_keys_to_use(cx, env, trace, l, reason1, o1, u)?;
         }
         (
             _,
