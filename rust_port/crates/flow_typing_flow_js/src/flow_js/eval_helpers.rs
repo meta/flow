@@ -2089,7 +2089,7 @@ fn eval_object_key_mirror<'cx>(
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let mirrors = TypeCollector::create();
-    for t in possible_concrete_types_for_object_key_mirror(cx, env, Some(trace), reason, t)? {
+    for t in all_possible_concrete_types(cx, env, Some(trace), reason, t)? {
         match t.deref() {
             TypeInner::AnyT(..) | TypeInner::PlaceholderT(_) => {
                 mirrors.add(flow_js_utils::untyped_any_result(&t, reason.dupe()));

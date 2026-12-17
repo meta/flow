@@ -1493,7 +1493,7 @@ pub(super) fn handle_placeholder<'cx>(
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
                     | ConcretizationKind::ConcretizeForOptionalChain
                     | ConcretizationKind::ConcretizeForStatics
-                    | ConcretizationKind::ConcretizeForObjectKeyMirror
+                    | ConcretizationKind::ConcretizeAll
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForThisSpecialize
                     | ConcretizationKind::ConcretizeForValues
@@ -4837,23 +4837,6 @@ pub(super) fn possible_concrete_types_for_constructor_return<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForConstructorReturn,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_object_key_mirror<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        ConcretizationKind::ConcretizeForObjectKeyMirror,
         cx,
         env,
         trace,

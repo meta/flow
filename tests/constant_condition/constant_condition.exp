@@ -1733,6 +1733,40 @@ References:
                         ^ [2]
 
 
+Error --------------------------------------------------------------------------------------------- typed_check.js:318:7
+
+This condition is likely falsy.
+[WARNING]: Flow's type inference may be incorrect that it could be null at runtime (due to `any` annotations,
+out-of-bounds array accesses, etc.). If the check is valid, you might want to make [1] nullable (`T` -> `?T`).
+[constant-condition]
+
+   typed_check.js:318:7
+   318|   if (x) {} // error, falsy
+              ^
+
+References:
+   typed_check.js:317:20
+   317|   declare const x: null & {a: 1};
+                           ^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------- typed_check.js:320:7
+
+This condition is likely falsy.
+[WARNING]: Flow's type inference may be incorrect that it could be null at runtime (due to `any` annotations,
+out-of-bounds array accesses, etc.). If the check is valid, you might want to make [1] nullable (`T` -> `?T`).
+[constant-condition]
+
+   typed_check.js:320:7
+   320|   if (y) {} // error, falsy
+              ^
+
+References:
+   typed_check.js:319:29
+   319|   declare const y: {a: 1} & null;
+                                    ^^^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------------- unary_not.js:2:8
 
 This condition is falsy. [constant-condition]
@@ -1878,4 +1912,4 @@ This condition is falsy. [constant-condition]
 
 
 
-Found 173 errors
+Found 175 errors

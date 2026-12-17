@@ -597,7 +597,33 @@ fn try_eval_concrete_type_truthyness<'cx>(cx: &mut Context<'cx>, t: &Type) -> Tr
         TypeInner::ObjProtoT(_) => TruthynessResult::ConstCondUnknown,
         TypeInner::FunProtoT(_) => TruthynessResult::ConstCondUnknown,
         TypeInner::NullProtoT(_) => TruthynessResult::ConstCondUnknown,
-        TypeInner::IntersectionT(_, _) => TruthynessResult::ConstCondUnknown,
+        // A value of an intersection has the type of each member, so a member that is always
+        // truthy or always falsy decides, unless another one decides the other way. A TypeScript
+        // `void` member decides nothing, as `void` is only checked alone.
+        TypeInner::IntersectionT(_, rep) => {
+            let mut truthy = None;
+            let mut falsy = None;
+            for member in rep.members_iter() {
+                match try_eval_concrete_type_truthyness(cx, member) {
+                    result @ TruthynessResult::ConstCondTruthy { .. } => {
+                        truthy.get_or_insert(result);
+                    }
+                    TruthynessResult::ConstCondFalsy {
+                        constant_condition_kind: ConstantConditionKind::TsVoid,
+                        ..
+                    } => {}
+                    result @ TruthynessResult::ConstCondFalsy { .. } => {
+                        falsy.get_or_insert(result);
+                    }
+                    TruthynessResult::ConstCondUnknown
+                    | TruthynessResult::ConstCondUnconcretized => {}
+                }
+            }
+            match (truthy, falsy) {
+                (Some(result), None) | (None, Some(result)) => result,
+                _ => TruthynessResult::ConstCondUnknown,
+            }
+        }
         TypeInner::KeysT(_, _) => TruthynessResult::ConstCondUnknown,
         TypeInner::TemplateLiteralT { .. } => TruthynessResult::ConstCondUnknown,
         TypeInner::StringMappingT { .. } => TruthynessResult::ConstCondUnknown,

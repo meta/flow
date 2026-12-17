@@ -6599,7 +6599,6 @@ pub enum ConcretizationKind {
         keep_opaque: bool,
     },
     ConcretizeForStatics,
-    ConcretizeForObjectKeyMirror,
     ConcretizeForMixin,
     ConcretizeForGetProto,
     /// Specializing `this` in a class keeps an intersection whole, with its members concretized
@@ -13412,9 +13411,6 @@ pub fn string_of_use_ctor(use_t: &UseT) -> String {
             }
             ConcretizationKind::ConcretizeForStatics => {
                 "ConcretizeT ConcretizeForStatics".to_string()
-            }
-            ConcretizationKind::ConcretizeForObjectKeyMirror => {
-                "ConcretizeT ConcretizeForObjectKeyMirror".to_string()
             }
             ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),
             ConcretizationKind::ConcretizeForGetProto => {

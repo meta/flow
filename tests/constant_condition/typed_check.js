@@ -312,3 +312,10 @@
   a === c; // error
   a !== c; // error
 }
+
+{
+  declare const x: null & {a: 1};
+  if (x) {} // error, falsy
+  declare const y: {a: 1} & null;
+  if (y) {} // error, falsy
+}

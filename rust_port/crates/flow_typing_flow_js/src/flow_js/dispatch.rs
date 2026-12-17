@@ -9762,7 +9762,7 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForDestructuring
                         | ConcretizationKind::ConcretizeForArrRest
                         | ConcretizationKind::ConcretizeForStatics
-                        | ConcretizationKind::ConcretizeForObjectKeyMirror
+                        | ConcretizationKind::ConcretizeAll
                         | ConcretizationKind::ConcretizeForMixin
                         | ConcretizationKind::ConcretizeForGetProto
                         | ConcretizationKind::ConcretizeForDeepReadOnly(_)
@@ -11595,7 +11595,6 @@ fn __flow_impl<'cx>(
                     reason: _,
                     kind: ConcretizationKind::ConcretizeForUnusedPromiseCheck
                         | ConcretizationKind::ConcretizeForStatics
-                        | ConcretizationKind::ConcretizeForObjectKeyMirror
                         | ConcretizationKind::ConcretizeForMixin
                         | ConcretizationKind::ConcretizeForGetProto
                         | ConcretizationKind::ConcretizeForThisSpecialize
