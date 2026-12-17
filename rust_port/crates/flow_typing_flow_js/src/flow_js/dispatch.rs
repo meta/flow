@@ -6823,7 +6823,7 @@ pub(super) fn call<'cx>(
              use_op,
          }| match use_op {
             // A frame the concretization put on the call's use, such as that of an opaque type's
-            // upper bound.
+            // upper bound or of an implicitly instantiated type argument.
             Some(use_op) if !use_op.ptr_eq(&call.use_op) => call_concrete(
                 cx,
                 &env,
@@ -6852,15 +6852,6 @@ fn call_concrete<'cx>(
         ..call.clone()
     };
     match (l.deref(), call.call_action.as_ref()) {
-        // The call of an implicitly instantiated type argument is under its frame.
-        (OpenT(tvar), _) => {
-            let call = with_use_op(UseOp::frame(
-                VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
-                call.use_op.dupe(),
-            ));
-            let t = cx.resolve_tvar(tvar.id() as i32);
-            self::call(cx, env, Some(trace), &call, &t)?;
-        }
         // A deep read-only map or set is called as a read-only one, under the frame of its deep
         // read-only.
         (DefT(r, deref!(InstanceT(instance))), _)
@@ -8419,14 +8410,13 @@ fn __flow_impl<'cx>(
         ) if tvar.implicit_type_param().is_some() => {
             collector.add(l.dupe());
         }
-        // So is a use of it repositioned where it is used, or a call of it.
+        // So is a use of it repositioned where it is used.
         (
             OpenT(tvar),
             ConcretizeT(
                 deref!(ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForReposLower
-                        | ConcretizationKind::ConcretizeForReposUse
-                        | ConcretizationKind::ConcretizeForCall(_),
+                        | ConcretizationKind::ConcretizeForReposUse,
                     collector,
                     ..
                 }),
