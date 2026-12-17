@@ -8849,55 +8849,51 @@ fn __flow_impl<'cx>(
                 ConcretizationKind::ConcretizeForInspection
                     | ConcretizationKind::ConcretizeForWalk(_)
             ) && env.is_reaching_collector(&data.collector)
+                && let OpenT(tvar) = t.deref()
             {
-                let mut inner = t;
-                while let AnnotT(_, next, _) = inner.deref() {
-                    inner = next;
-                }
-                if let OpenT(tvar) = inner.deref() {
-                    let tvar_id = tvar.id() as i32;
-                    let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
-                        if data.collector.add_if_new(l.dupe()) {
-                            env.add_reached_type(
-                                &data.collector,
-                                l.dupe(),
-                                trace,
-                                type_util::use_op_of_use_t(u),
-                            );
-                        }
-                        return Ok(None);
-                    };
-                    let loc = r.loc().dupe();
-                    let desc = if *use_desc { Some(r.desc(true)) } else { None };
-                    let annot_loc = r.annot_loc().map(|l| l.dupe());
-                    let repos_t = helpers::reposition_for_flow(
-                        cx,
-                        &next_env,
-                        Some(trace),
-                        loc,
-                        desc,
-                        annot_loc,
-                        t.dupe(),
-                    )?;
-                    let repos_t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
-                        repos_t
-                    } else {
-                        helpers::eval_top_level_eval_t(
-                            cx,
-                            &next_env,
+                let tvar_id = tvar.id() as i32;
+                let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
+                    if data.collector.add_if_new(l.dupe()) {
+                        env.add_reached_type(
+                            &data.collector,
+                            l.dupe(),
                             trace,
-                            Some(&data.seen),
-                            repos_t,
-                        )?
-                    };
-                    return Ok(Some(TailCall::RecFlowInEnv {
-                        env: next_env,
-                        l: repos_t,
-                        u: u.dupe(),
-                        trace: DepthTrace::rec_trace(trace),
-                        expanding_type_app: None,
-                    }));
+                            type_util::use_op_of_use_t(u),
+                        );
+                    }
+                    return Ok(None);
+                };
+                let loc = r.loc().dupe();
+                let desc = if *use_desc { Some(r.desc(true)) } else { None };
+                let annot_loc = r.annot_loc().map(|l| l.dupe());
+                let repos_t = helpers::reposition_for_flow(
+                    cx,
+                    &next_env,
+                    Some(trace),
+                    loc,
+                    desc,
+                    annot_loc,
+                    t.dupe(),
+                )?;
+                if matches!(repos_t.deref(), OpenT(t2) if t2.id() as i32 == tvar_id) {
+                    return Ok(Some(TailCall::RecFlow(
+                        repos_t,
+                        u.dupe(),
+                        DepthTrace::rec_trace(trace),
+                    )));
                 }
+                let repos_t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
+                    repos_t
+                } else {
+                    helpers::eval_top_level_eval_t(cx, &next_env, trace, Some(&data.seen), repos_t)?
+                };
+                return Ok(Some(TailCall::RecFlowInEnv {
+                    env: next_env,
+                    l: repos_t,
+                    u: u.dupe(),
+                    trace: DepthTrace::rec_trace(trace),
+                    expanding_type_app: None,
+                }));
             }
             // TODO: directly derive loc and desc from the reason of tvar
             let loc = r.loc().dupe();
