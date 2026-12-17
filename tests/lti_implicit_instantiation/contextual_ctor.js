@@ -110,4 +110,48 @@ let y: C<number> = new C(); // No error
   declare function id<A>(a: A): A;
   declare function fromGeneric<T>(g: (x: number) => T): Array<T>;
   const fromGenericRes: ReadonlyArray<unknown> | Array<string> = fromGeneric(id); // ok
+
+  // Look past `empty` upper bounds in union return hints regardless of order
+  const promisesSwapped = [
+    Promise.reject(new Error()),
+    Promise.resolve('hello'),
+  ];
+  promisesSwapped.push(new Promise(resolve => resolve('world'))); // ok
+
+  const promisesEmptyUnknown = [
+    Promise.reject(new Error()),
+    new Promise(() => {}),
+  ];
+  promisesEmptyUnknown.push(new Promise(resolve => resolve('world'))); // ok
+
+  declare function mkBoxCb<T>(cb: (set: (v: T) => void) => void): Box<T>;
+  const emptyUnknownString: Box<empty> | Box<unknown> | Box<string> = mkBoxCb(
+    set => set('world'),
+  ); // ok
+
+  // Must not let lookahead escape a type-parameter bound that `empty` satisfied
+  declare function mkBoundedBox<T extends number>(): Readonly<[T, Box<T>]>;
+  const boundedEmptyStr: Readonly<[unknown, Box<empty> | Box<string>]> =
+    mkBoundedBox(); // ok
+  const boundedEmptyUnk: Readonly<[unknown, Box<empty> | Box<unknown>]> =
+    mkBoundedBox(); // ok
+
+  // Must not let lookahead constrain unrelated markers and clobber later siblings
+  declare function mkObjSibling<A, B>(): Readonly<[{a: A, b: B}, B]>;
+  const siblingNoClobber1: Readonly<
+    [
+      {readonly a: empty, ...} | {readonly a: unknown, readonly b: string, ...},
+      number,
+    ],
+  > = mkObjSibling(); // ok
+  const siblingNoClobber2: Readonly<
+    [
+      {readonly a: empty, ...} | {readonly a: string, readonly b: string, ...},
+      number,
+    ],
+  > = mkObjSibling(); // ok
+  declare function mkFnSibling<A, B>(): Readonly<[(b?: B) => A, B]>;
+  const fnSiblingNoClobber: Readonly<
+    [(() => empty) | ((b: string) => unknown), number],
+  > = mkFnSibling(); // ok
 }

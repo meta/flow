@@ -135,6 +135,12 @@ enum Priority {
     Soft,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum VacuousImprovement {
+    Concrete,
+    UnknownFallback,
+}
+
 /// AST location of the sole constraining call argument for an inferred type parameter.
 #[derive(Default, Clone)]
 enum SingleLoc {
@@ -766,7 +772,7 @@ struct Walker<'e> {
     /// a rest parameter receives what the spread of the arguments makes.
     collect_all_bounds: bool,
     /// Set while `walk_matching_union_member` is speculatively testing later union members after
-    /// an uninformative `unknown` upper bound, to bound lookahead depth to one level.
+    /// an uninformative `unknown` or `empty` upper bound, to bound lookahead depth to one level.
     in_vacuous_lookahead: bool,
 }
 
@@ -6439,13 +6445,14 @@ impl<'e> Walker<'e> {
     }
 
     /// If walking a union member since `snapshot` gave at least one unconstrained marker only
-    /// uninformative `unknown` upper bound(s), and added no other evidence to any marker or
-    /// deferred queue, returns those vacuous markers.
-    fn vacuous_mixed_upper_markers<'cx>(
+    /// uninformative (`unknown` or `empty`) upper bound(s), and added no other evidence to any
+    /// marker or deferred queue, returns each vacuous marker paired with whether it received
+    /// `empty`.
+    fn vacuous_upper_markers<'cx>(
         &self,
         cx: &mut Context<'cx>,
         snapshot: &Snapshot,
-    ) -> Option<Vec<SubstName>> {
+    ) -> Option<Vec<(SubstName, bool)>> {
         if self.deferred.len() != snapshot.deferred.len()
             || self.pending_spreads.len() != snapshot.pending_spreads.len()
             || self.spread_tuple_pairs.len() != snapshot.spread_tuple_pairs.len()
@@ -6467,40 +6474,67 @@ impl<'e> Walker<'e> {
             if !added_lower && !added_exact && !added_placeholder && !added_upper {
                 continue;
             }
-            if !added_lower
-                && !added_exact
-                && !added_placeholder
-                && now.lower.is_empty()
-                && now.exact.is_empty()
-                && now.placeholder.is_none()
-                && now
+            if added_lower
+                || added_exact
+                || added_placeholder
+                || !now.lower.is_empty()
+                || !now.exact.is_empty()
+                || now.placeholder.is_some()
+                || !old
                     .upper
                     .iter()
                     .all(|(t, _)| self.is_uninformative_upper(cx, t, 0))
             {
-                vacuous.push(name.dupe());
-            } else {
                 return None;
             }
+            let mut marker_has_empty = false;
+            for (t, _) in &now.upper[old.upper.len()..] {
+                if self.is_empty_bound(cx, t, 0) {
+                    marker_has_empty = true;
+                } else if !self.is_uninformative_upper(cx, t, 0) {
+                    return None;
+                }
+            }
+            vacuous.push((name.dupe(), marker_has_empty));
         }
         (!vacuous.is_empty()).then_some(vacuous)
     }
 
-    /// Whether walking a candidate member since `before` gave at least one marker in `vacuous` a
-    /// concrete direct upper bound while still upper-bounding every marker in `vacuous` (without
-    /// adding lower/exact bounds on them or degenerate bounds on any marker).
+    /// Whether walking a candidate member since `before` improves `vacuous` without touching any
+    /// non-vacuous marker or deferred queue, without adding lower/exact bounds on `vacuous`, and
+    /// without adding degenerate bounds on any marker.
     fn improves_vacuous_markers<'cx>(
         &self,
         cx: &mut Context<'cx>,
-        before: &BTreeMap<SubstName, Bounds>,
-        vacuous: &[SubstName],
-    ) -> bool {
+        before: &Snapshot,
+        vacuous: &[(SubstName, bool)],
+        allow_unknown_fallback: bool,
+    ) -> Option<VacuousImprovement> {
+        if self.deferred.len() != before.deferred.len()
+            || self.pending_spreads.len() != before.pending_spreads.len()
+            || self.spread_tuple_pairs.len() != before.spread_tuple_pairs.len()
+            || self.generic_props.len() != before.generic_props_len
+        {
+            return None;
+        }
         for (name, now) in &self.vars {
-            let Some(old) = before.get(name) else {
+            let Some(old) = before.vars.get(name) else {
                 continue;
             };
             if old.placeholder.is_none() && now.placeholder.is_some() {
-                return false;
+                return None;
+            }
+            let is_vacuous = vacuous.iter().any(|(v, _)| v == name);
+            if !is_vacuous {
+                if now.lower.len() > old.lower.len()
+                    || newly_direct(&old.lower, &now.lower).next().is_some()
+                    || now.upper.len() > old.upper.len()
+                    || newly_direct(&old.upper, &now.upper).next().is_some()
+                    || now.exact.len() > old.exact.len()
+                {
+                    return None;
+                }
+                continue;
             }
             let any_bad_lower = now.lower[old.lower.len()..]
                 .iter()
@@ -6516,34 +6550,106 @@ impl<'e> Walker<'e> {
                 .iter()
                 .any(|t| self.is_degenerate_bound(cx, t));
             if any_bad_lower || any_bad_upper || any_bad_exact {
-                return false;
+                return None;
             }
         }
-        let mut improved = false;
-        for name in vacuous {
-            let (Some(old), Some(now)) = (before.get(name), self.vars.get(name)) else {
-                return false;
+        let mut concrete = false;
+        for (name, _) in vacuous {
+            let (Some(old), Some(now)) = (before.vars.get(name), self.vars.get(name)) else {
+                return None;
             };
-            if now.lower.len() > old.lower.len() || now.exact.len() > old.exact.len() {
-                return false;
+            if now.lower.len() > old.lower.len()
+                || newly_direct(&old.lower, &now.lower).next().is_some()
+                || now.exact.len() > old.exact.len()
+            {
+                return None;
             }
             let mut new_uppers = newly_direct(&old.upper, &now.upper).peekable();
-            if new_uppers.peek().is_none() {
-                return false;
+            if new_uppers.peek().is_none() && direct(&old.upper).next().is_none() {
+                return None;
             }
             if new_uppers.any(|t| !self.is_uninformative_upper(cx, t, 0)) {
-                improved = true;
+                concrete = true;
             }
         }
-        improved
+        if concrete {
+            Some(VacuousImprovement::Concrete)
+        } else if allow_unknown_fallback {
+            Some(VacuousImprovement::UnknownFallback)
+        } else {
+            None
+        }
+    }
+
+    /// Whether every marker in `vacuous` that had an `empty` upper bound from the first member
+    /// still pins within its type-parameter bound after walking a candidate member. Unlike
+    /// `within_bounds` against the pre-union snapshot, `empty` always satisfies the bound, so a
+    /// candidate must not escape through `was_outside` when the pre-union snapshot pinned to
+    /// `unknown`.
+    fn empty_markers_within_bounds<'cx>(
+        &mut self,
+        cx: &mut Context<'cx>,
+        vacuous: &[(SubstName, bool)],
+    ) -> Result<bool, FlowJsException> {
+        let env = self.env;
+        let checks: Vec<(Bounds, TypeParam, Type)> = vacuous
+            .iter()
+            .filter_map(|(name, had_empty)| {
+                if !*had_empty {
+                    return None;
+                }
+                let bound = self.bounds.get(name)?.dupe();
+                let now = self.vars.get(name)?;
+                if now.placeholder().is_some() {
+                    return None;
+                }
+                let tparam = self.tparams.get(name)?.dupe();
+                Some((now.clone(), tparam, bound))
+            })
+            .collect();
+        let solved = FlowOrdMap::new();
+        for (now, tparam, bound) in checks {
+            let Some((t, _)) = pin_bounds(cx, env, &now, &tparam, None, &tparam.reason, &solved)?
+            else {
+                continue;
+            };
+            if !self.fits_solution_so_far(cx, &t, &bound)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Demotes upper bounds on `vacuous` that became `Priority::Direct` since `before` (appended
+    /// bounds to `Priority::Reversal`, in-place promoted bounds back to their prior priority) so
+    /// later direct constraints still take precedence.
+    fn demote_lookahead_uppers(
+        &mut self,
+        before: &BTreeMap<SubstName, Bounds>,
+        vacuous: &[(SubstName, bool)],
+    ) {
+        for (name, _) in vacuous {
+            if let (Some(old), Some(now)) = (before.get(name), self.vars.get_mut(name)) {
+                for (i, (_, p)) in now.upper.iter_mut().enumerate() {
+                    if *p == Priority::Direct {
+                        match old.upper.get(i) {
+                            None => *p = Priority::Reversal,
+                            Some((_, old_p)) if *old_p > Priority::Direct => *p = *old_p,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Walks `l` against the first member of `members` that fits it and agrees with the evidence so
     /// far. When walking a return hint and the first matching concrete member only gives
-    /// unconstrained marker(s) an uninformative `unknown` upper bound, looks ahead for a later
-    /// fitting member that gives a concrete upper bound without introducing degenerate bounds,
-    /// recording those lookahead upper bounds at `Priority::Reversal` so later direct constraints
-    /// still take precedence.
+    /// unconstrained marker(s) uninformative `unknown` or `empty` upper bound(s), looks ahead for
+    /// a later fitting member that gives a concrete upper bound (or, when replacing `empty`, a
+    /// non-degenerate `unknown` fallback if no concrete member matches) without introducing
+    /// degenerate bounds or constraining other markers, recording lookahead upper bounds at
+    /// `Priority::Reversal` so later direct constraints still take precedence.
     fn walk_matching_union_member<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
@@ -6579,12 +6685,13 @@ impl<'e> Walker<'e> {
                 self.restore(snapshot);
                 continue;
             }
-            if can_lookahead && let Some(vacuous) = self.vacuous_mixed_upper_markers(cx, &snapshot)
-            {
+            if can_lookahead && let Some(vacuous) = self.vacuous_upper_markers(cx, &snapshot) {
+                let has_empty = vacuous.iter().any(|(_, e)| *e);
                 let mut snapshot = Some(snapshot);
                 self.in_vacuous_lookahead = true;
                 let lookahead = (|| -> Result<(), FlowJsException> {
                     let mut improved = false;
+                    let mut unknown_fallback: Option<&Type> = None;
                     for m2 in &members[idx + 1..] {
                         if self.mentions(cx, m2)
                             || (check_props && !self.has_props_of(cx, l, m2))
@@ -6600,32 +6707,39 @@ impl<'e> Walker<'e> {
                         }
                         let cand_snap = self.snapshot();
                         self.walk(cx, l, m2)?;
-                        if self.improves_vacuous_markers(cx, &cand_snap.vars, &vacuous)
+                        if let Some(kind) =
+                            self.improves_vacuous_markers(cx, &cand_snap, &vacuous, has_empty)
                             && self.agrees_with(cx, &cand_snap.vars)?
                             && self.within_bounds(cx, &cand_snap.vars)?
+                            && self.empty_markers_within_bounds(cx, &vacuous)?
                             && self.fits_solution_so_far(cx, l, m2)?
                         {
-                            for name in &vacuous {
-                                if let (Some(old), Some(now)) =
-                                    (cand_snap.vars.get(name), self.vars.get_mut(name))
-                                {
-                                    for (_, p) in &mut now.upper[old.upper.len()..] {
-                                        if *p == Priority::Direct {
-                                            *p = Priority::Reversal;
-                                        }
+                            match kind {
+                                VacuousImprovement::Concrete => {
+                                    self.demote_lookahead_uppers(&cand_snap.vars, &vacuous);
+                                    improved = true;
+                                    break;
+                                }
+                                VacuousImprovement::UnknownFallback => {
+                                    if unknown_fallback.is_none() {
+                                        unknown_fallback = Some(m2);
                                     }
                                 }
                             }
-                            improved = true;
-                            break;
                         }
                         self.restore(cand_snap);
                         if let Some(ref reached) = saved_reached {
                             self.reached = reached.clone();
                         }
                     }
-                    if !improved && snapshot.is_none() {
-                        self.walk(cx, l, m)?;
+                    if !improved {
+                        if let Some(fb) = unknown_fallback {
+                            let fb_snap = self.snapshot();
+                            self.walk(cx, l, fb)?;
+                            self.demote_lookahead_uppers(&fb_snap.vars, &vacuous);
+                        } else if snapshot.is_none() {
+                            self.walk(cx, l, m)?;
+                        }
                     }
                     Ok(())
                 })();
