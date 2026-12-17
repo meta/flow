@@ -689,9 +689,9 @@ pub(super) fn seal_generic<'cx>(
 }
 
 /// Narrows the bound `bound` of the type with the identity `bounded_id`, known only through that
-/// bound, by `narrow`, which collects the narrowing of the bound under the env that records it.
-/// The narrowing is sealed with the type's identity and goes on to `cont`. `narrowing` is what
-/// narrows the bound, for the narrowing cache.
+/// bound, by `narrow`, which collects the narrowing of the bound repositioned to `reason` under
+/// the env that records it. The narrowing is sealed with the type's identity and goes on to
+/// `cont`. `narrowing` is what narrows the bound, for the narrowing cache.
 pub(super) fn narrow_bound<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -703,6 +703,7 @@ pub(super) fn narrow_bound<'cx>(
     narrow: &dyn Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
+        &Type,
         &type_collector::TypeCollector,
     ) -> Result<(), FlowJsException>,
     cont: Cont,
@@ -727,7 +728,8 @@ pub(super) fn narrow_bound<'cx>(
         Some(t) => reposition_reason(cx, env, Some(trace), reason, false, &t)?,
         None => {
             let narrowed = type_collector::TypeCollector::create();
-            narrow(cx, &bound_env, &narrowed)?;
+            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+            narrow(cx, &bound_env, &repos_bound, &narrowed)?;
             let t = tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &narrowed);
             if let Some(key) = cache_key {
                 flow_cache::narrowing::add(cx, bounded_id.clone(), bound.dupe(), key, t.dupe());
@@ -855,7 +857,7 @@ type BoundedCont<'cx, 'a> =
 
 /// The type with the identity `bounded_id` whose bound, once concrete, goes on to `cont`, under
 /// the type application expansions that produced it.
-fn wait_for_concrete_bound<'cx>(
+pub(super) fn wait_for_concrete_bound<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -895,6 +897,29 @@ fn distribute_union<'cx>(
         }
         None => Ok(false),
     }
+}
+
+/// Runs an operation on the type with the identity `bounded_id`, known only through its bound
+/// `bound`, by `op` on the bound: distributed over a union bound, or over the union an
+/// intersection bound is (`distribute_bound`), or the bound itself. A bound that is not concrete
+/// yet is waited for (`wait_for_concrete_bound`): `op` starts the operation over on the type
+/// sealed with each possible type of the bound.
+pub(super) fn on_distributed_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+    op: &BoundedCont<'cx, '_>,
+) -> Result<(), FlowJsException> {
+    if !is_concrete(bound) {
+        wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, op)?;
+    } else if !distribute_union(cx, env, trace, reason, bound, bounded_id, op)? {
+        let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+        op(cx, env, trace, &repos_bound)?;
+    }
+    Ok(())
 }
 
 /// The cases of `handle_bounded` that the bound decides on its own: a bound that is itself a
@@ -997,14 +1022,13 @@ pub(super) fn handle_bounded_sub_t<'cx>(
             bound,
             bounded_id,
             &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
-            &|cx, bound_env, narrowed| {
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+            &|cx, bound_env, repos_bound, narrowed| {
                 filter_nullish(
                     cx,
                     bound_env,
                     Some(DepthTrace::rec_trace(trace)),
                     filter_reason,
-                    &repos_bound,
+                    repos_bound,
                     filter,
                     narrowed,
                 )
@@ -1155,14 +1179,13 @@ pub(super) fn handle_bounded<'cx>(
             bound,
             bounded_id,
             &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
-            &|cx, bound_env, narrowed| {
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+            &|cx, bound_env, repos_bound, narrowed| {
                 filter_nullish(
                     cx,
                     bound_env,
                     Some(DepthTrace::rec_trace(trace)),
                     filter_reason,
-                    &repos_bound,
+                    repos_bound,
                     filter,
                     narrowed,
                 )
@@ -1266,16 +1289,14 @@ pub(super) fn handle_bounded<'cx>(
                 bound,
                 bounded_id,
                 &|| Narrowing::ToString(to_string_reason.dupe(), orig_t.dupe()),
-                &|cx, bound_env, narrowed| {
-                    let repos_bound =
-                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                &|cx, bound_env, repos_bound, narrowed| {
                     dispatch::to_string(
                         cx,
                         bound_env,
                         Some(trace),
                         to_string_reason,
                         orig_t.as_ref(),
-                        &repos_bound,
+                        repos_bound,
                         None,
                         &|_, _, _, _, t| {
                             narrowed.add_including_empty(t.dupe());
@@ -1305,14 +1326,12 @@ pub(super) fn handle_bounded<'cx>(
                 bound,
                 bounded_id,
                 &|| Narrowing::DictKey(keys_reason.dupe(), *include_symbols),
-                &|cx, bound_env, narrowed| {
-                    let repos_bound =
-                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                &|cx, bound_env, repos_bound, narrowed| {
                     dispatch::flow_dict_key_to_keys(
                         cx,
                         bound_env,
                         Some(trace),
-                        &repos_bound,
+                        repos_bound,
                         keys_reason,
                         None,
                         &|_, _, _, _, t| {
@@ -1342,18 +1361,8 @@ pub(super) fn handle_bounded<'cx>(
                 bound,
                 bounded_id,
                 &|| Narrowing::DeepReadOnly(dro_reason.dupe(), dro.dupe()),
-                &|cx, bound_env, narrowed| {
-                    let repos_bound =
-                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-                    deep_read_only(
-                        cx,
-                        bound_env,
-                        trace,
-                        dro_reason,
-                        &repos_bound,
-                        dro,
-                        narrowed,
-                    )
+                &|cx, bound_env, repos_bound, narrowed| {
+                    deep_read_only(cx, bound_env, trace, dro_reason, repos_bound, dro, narrowed)
                 },
                 Cont::Collect(collector.dupe()),
             )?;
@@ -1375,15 +1384,13 @@ pub(super) fn handle_bounded<'cx>(
                 bound,
                 bounded_id,
                 &|| Narrowing::Hooklike(hooklike_reason.dupe()),
-                &|cx, bound_env, narrowed| {
-                    let repos_bound =
-                        reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                &|cx, bound_env, repos_bound, narrowed| {
                     make_hooklike(
                         cx,
                         bound_env,
                         Some(trace),
                         hooklike_reason,
-                        &repos_bound,
+                        repos_bound,
                         narrowed,
                     )
                 },
@@ -5279,15 +5286,13 @@ fn obj_rest_of_concrete<'cx>(
                 &bound,
                 &bounded_id,
                 &|| Narrowing::ObjRest(reason_op.dupe(), rest.dupe()),
-                &|cx, bound_env, narrowed| {
-                    let repos_bound =
-                        reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
+                &|cx, bound_env, repos_bound, narrowed| {
                     obj_rest(
                         cx,
                         bound_env,
                         Some(trace),
                         reason_op,
-                        &repos_bound,
+                        repos_bound,
                         &ObjRest {
                             props: rest.props.dupe(),
                             id: flow_common::reason::mk_id() as i32,

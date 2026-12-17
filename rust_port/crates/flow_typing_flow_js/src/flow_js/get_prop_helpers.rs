@@ -675,25 +675,15 @@ fn private_member_access_of_concrete<'cx>(
                 },
                 ..access.clone()
             };
-            if !helpers::is_concrete(&bound) {
-                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
-                return seal_generic(
-                    cx,
-                    env,
-                    trace,
-                    reason,
-                    &bounded_id,
-                    &repos_bound,
-                    |cx, env, trace, sealed| {
-                        private_member_access(cx, env, Some(trace), sealed, &access)
-                    },
-                );
-            }
-            let t = match distribute_bound(cx, env, trace, reason, &bound, &bounded_id)? {
-                Some(t) => t,
-                None => reposition_reason(cx, env, Some(trace), reason, false, &bound)?,
-            };
-            private_member_access(cx, env, Some(trace), &t, &access)
+            on_distributed_bound(
+                cx,
+                env,
+                trace,
+                reason,
+                &bound,
+                &bounded_id,
+                &|cx, env, trace, t| private_member_access(cx, env, Some(trace), t, &access),
+            )
         }
         (TypeInner::IntersectionT(_, rep), _) => {
             private_member_access_on_members(cx, env, trace, l, rep, access)

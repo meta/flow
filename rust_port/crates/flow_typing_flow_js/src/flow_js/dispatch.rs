@@ -5240,24 +5240,15 @@ fn method_at<'cx>(
                 method_action: Box::new(helpers::with_meth_generic_this(generic_this, action)),
                 ..data.clone()
             };
-            if !helpers::is_concrete(&bound) {
-                let repos_bound =
-                    helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
-                return helpers::seal_generic(
-                    cx,
-                    env,
-                    trace,
-                    reason,
-                    &bounded_id,
-                    &repos_bound,
-                    |cx, env, trace, sealed| method(cx, env, Some(trace), sealed, &data),
-                );
-            }
-            let t = match helpers::distribute_bound(cx, env, trace, reason, &bound, &bounded_id)? {
-                Some(t) => t,
-                None => helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?,
-            };
-            method(cx, env, Some(trace), &t, &data)?;
+            helpers::on_distributed_bound(
+                cx,
+                env,
+                trace,
+                reason,
+                &bound,
+                &bounded_id,
+                &|cx, env, trace, t| method(cx, env, Some(trace), t, &data),
+            )?;
         }
         // ******************************
         // * functions statics - part A *
@@ -5882,17 +5873,16 @@ fn get_prop_at<'cx>(
                 || matches!(bound.deref(), DefT(_, deref!(InstanceT(_))))) =>
         {
             if !helpers::is_concrete(&bound) {
-                let repos_bound =
-                    helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
-                return helpers::seal_generic(
+                helpers::wait_for_concrete_bound(
                     cx,
                     env,
                     trace,
                     reason,
+                    &bound,
                     &bounded_id,
-                    &repos_bound,
-                    |cx, env, trace, sealed| get_prop(cx, env, Some(trace), sealed, data),
-                );
+                    &|cx, env, trace, sealed| get_prop(cx, env, Some(trace), sealed, data),
+                )?;
+                return Ok(());
             }
             let with_tout = |tout: type_collector::TypeCollector| GetPropTData {
                 propref: Box::new(type_util::mk_named_prop(
@@ -5914,14 +5904,12 @@ fn get_prop_at<'cx>(
                     helpers::NARROWING_KEY_COLLECTOR
                         .with(|collector| Narrowing::GetProp(Rc::new(with_tout(collector.dupe()))))
                 },
-                &|cx, bound_env, narrowed| {
-                    let repos_bound =
-                        helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
+                &|cx, bound_env, repos_bound, narrowed| {
                     get_prop(
                         cx,
                         bound_env,
                         Some(trace),
-                        &repos_bound,
+                        repos_bound,
                         &with_tout(narrowed.dupe()),
                     )
                 },
@@ -7459,14 +7447,12 @@ fn construct_concrete<'cx>(
                         }))
                     })
                 },
-                &|cx, bound_env, narrowed| {
-                    let repos_bound =
-                        helpers::reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
+                &|cx, bound_env, repos_bound, narrowed| {
                     construct(
                         cx,
                         bound_env,
                         Some(trace),
-                        &repos_bound,
+                        repos_bound,
                         &Construct {
                             tout: narrowed.dupe(),
                             ..ctor.clone()
