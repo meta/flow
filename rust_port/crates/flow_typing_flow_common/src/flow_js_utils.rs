@@ -1882,16 +1882,6 @@ pub fn object_like_op(u: &UseT) -> bool {
     }
 }
 
-pub fn function_like_op(u: &UseT) -> bool {
-    match u.deref() {
-        UseTInner::UseT(_, t) => matches!(
-            t.deref(),
-            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
-        ),
-        _ => object_like_op(u),
-    }
-}
-
 pub fn is_union_resolvable(t: &Type) -> bool {
     matches!(t.deref(), TypeInner::EvalT { .. } | TypeInner::KeysT(_, _))
 }

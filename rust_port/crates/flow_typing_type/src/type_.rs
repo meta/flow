@@ -13012,7 +13012,6 @@ pub fn primitive_promoting_use_t(use_t: &UseT) -> bool {
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_)
                     | ConcretizationKind::ConcretizeForMethod { .. }
                     | ConcretizationKind::ConcretizeForGetProp { .. },
                 ..

@@ -8155,7 +8155,6 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForValueToTypeReference
                 | ConcretizationKind::ConcretizeForTypeDestructor
-                | ConcretizationKind::ConcretizeForReposLower
                 | ConcretizationKind::ConcretizeForConditional { .. }
                 | ConcretizationKind::ConcretizeForReposUse
         ) =>
@@ -8699,19 +8698,6 @@ fn __flow_impl<'cx>(
         // ********************
         // * DRO and hooklike *
         // ********************
-        // Making a type hook-like keeps intersections as they are.
-        (
-            IntersectionT(_, _),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForHooklike,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
-        }
         // Deep read-only and hook-like keep opaque and polymorphic types as they are.
         (
             NominalT { .. } | DefT(_, deref!(PolyT(deref!(_)))),
@@ -9484,18 +9470,6 @@ fn __flow_impl<'cx>(
             })?;
         }
         (
-            GenericT(deref!(GenericTData { reason, bound, .. })),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForEnumExhaustiveCheck,
-                    ..
-                }),
-            ),
-        ) => {
-            let repos = helpers::reposition_reason(cx, env, None, reason, false, bound)?;
-            rec_flow(cx, env, trace, (&repos, u))?;
-        }
-        (
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
@@ -9742,27 +9716,33 @@ fn __flow_impl<'cx>(
         // be resolved against intersection LBs as a whole, instead of
         // by decomposing the intersection into its parts.
 
-        // lookup of properties
+        // These kinds take an intersection whole, from where it was reached. Cases of an
+        // intersection need to produce errors on non-existent properties instead of a default,
+        // so that other cases may be tried instead and succeed (see `get_prop`). A method call
+        // and a call go through the members of an intersection one at a time (see `method` and
+        // `call`). A conditional type checks the whole intersection against its extends type: it
+        // distributes over unions only. An intersection is repositioned and specialized as a
+        // whole (see `specialize_concrete`).
         (
             IntersectionT(_, _),
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForLookup,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
-        // Cases of an intersection need to produce errors on non-existent
-        // properties instead of a default, so that other cases may be tried
-        // instead and succeed (see `get_prop`).
-        (
-            IntersectionT(_, _),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForGetProp { .. },
+                    kind: ConcretizationKind::ConcretizeForLookup
+                        | ConcretizationKind::ConcretizeForGetProp { .. }
+                        | ConcretizationKind::ConcretizeForReposLower
+                        | ConcretizationKind::ConcretizeForSealGeneric
+                        | ConcretizationKind::ConcretizeForObjRest(_)
+                        | ConcretizationKind::ConcretizeForObjectKit
+                        | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForSetPrivateProp(_)
+                        | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                        | ConcretizationKind::ConcretizeForConditional { .. }
+                        | ConcretizationKind::ConcretizeForConstructor(_)
+                        | ConcretizationKind::ConcretizeForTestProp(_)
+                        | ConcretizationKind::ConcretizeForSetProp(_)
+                        | ConcretizationKind::ConcretizeForMethod { .. }
+                        | ConcretizationKind::ConcretizeForCall(_)
+                        | ConcretizationKind::ConcretizeForSpecialize(_),
                     collector,
                     ..
                 }),
@@ -9800,74 +9780,26 @@ fn __flow_impl<'cx>(
                 walked?;
             }
         }
-        // predicates: prevent a predicate upper bound from prematurely decomposing
-        // an intersection lower bound
+        // Making a type hook-like keeps an intersection as it is, and so do predicates, so that a
+        // predicate upper bound does not prematurely decompose an intersection lower bound. A
+        // `match` argument keeps an intersection as written too: the exhaustiveness check
+        // concretizes the whole intersection again, recording its other members as they are.
         (
             IntersectionT(_, _),
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    reason: _,
-                    kind: ConcretizationKind::ConcretizeForPredicate(_),
-                    seen: _,
+                    kind: ConcretizationKind::ConcretizeForHooklike
+                        | ConcretizationKind::ConcretizeForPredicate(_)
+                        | ConcretizationKind::ConcretizeForMatchArg {
+                            intersections: MatchArgIntersections::Keep,
+                            ..
+                        },
                     collector,
+                    ..
                 }),
             ),
         ) => {
             collector.add(l.dupe());
-        }
-        // This duplicates the repositioning arm near the end of this match but
-        // has to appear here to preempt the `IntersectionT` arm in between so
-        // that we reposition the entire intersection.
-        (
-            IntersectionT(_, _),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForReposLower,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
-        // A conditional type checks the whole intersection against its extends type: it
-        // distributes over unions only. A method call goes through the members of an intersection
-        // one at a time (see `method`).
-        (
-            IntersectionT(_, _),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSealGeneric
-                        | ConcretizationKind::ConcretizeForObjRest(_)
-                        | ConcretizationKind::ConcretizeForObjectKit
-                        | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                        | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                        | ConcretizationKind::ConcretizeForConditional { .. }
-                        | ConcretizationKind::ConcretizeForConstructor(_)
-                        | ConcretizationKind::ConcretizeForTestProp(_)
-                        | ConcretizationKind::ConcretizeForSetProp(_)
-                        | ConcretizationKind::ConcretizeForMethod { .. },
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
-        // A call goes through the members of an intersection one at a time, from where the
-        // intersection was reached.
-        (
-            IntersectionT(_, _),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForCall(_),
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
         // These kinds keep an intersection whole, and their callers go through its members.
         (
@@ -9907,23 +9839,6 @@ fn __flow_impl<'cx>(
             if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
                 data.collector.add(t);
             }
-        }
-        // A `match` argument keeps an intersection as written: the exhaustiveness check
-        // concretizes the whole intersection again, recording its other members as they are.
-        (
-            IntersectionT(_, _),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForMatchArg {
-                        intersections: MatchArgIntersections::Keep,
-                        ..
-                    },
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
         }
         (
             IntersectionT(_, rep),
@@ -10004,19 +9919,6 @@ fn __flow_impl<'cx>(
                 rec_flow(cx, env, trace, (l, &fallback_u))?;
             }
         }
-        // An intersection is specialized as a whole: see `specialize_concrete`.
-        (
-            IntersectionT(..),
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSpecialize(_),
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
         // Give each intersection branch its own `ConcretizeSeen` and staging collectors so a
         // failed speculative branch cannot poison `seen` or leak types into the outer collector.
         (IntersectionT(_, rep), ConcretizeT(data)) => {
@@ -10078,26 +9980,14 @@ fn __flow_impl<'cx>(
                 cases,
             )?;
         }
+        // An optional chain takes the type from here on, and so does a spread element, which
+        // `resolve_spread` resolves.
         (
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    reason: _,
-                    kind: ConcretizationKind::ConcretizeForOptionalChain,
-                    seen: _,
-                    collector,
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
-        }
-
-        // A spread element is resolved by `resolve_spread`.
-        (
-            _,
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSpread,
+                    kind: ConcretizationKind::ConcretizeForOptionalChain
+                        | ConcretizationKind::ConcretizeForSpread,
                     collector,
                     ..
                 }),
@@ -10531,24 +10421,14 @@ fn __flow_impl<'cx>(
             )?;
             rec_flow(cx, env, trace, (&statics, u))?;
         }
-        // The react kit runs its tool on the component from here on.
+        // The react kit runs its tool on the component from here on, and the return of a
+        // constructor is taken as it is.
         (
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForReactKit,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
-        }
-        (
-            _,
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForConstructorReturn,
+                    kind: ConcretizationKind::ConcretizeForReactKit
+                        | ConcretizationKind::ConcretizeForConstructorReturn,
                     collector,
                     ..
                 }),
@@ -10680,19 +10560,8 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForObjectAssign,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
-        }
-        (
-            _,
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForDestructuring,
+                    kind: ConcretizationKind::ConcretizeForObjectAssign
+                        | ConcretizationKind::ConcretizeForDestructuring,
                     collector,
                     ..
                 }),
@@ -11000,33 +10869,18 @@ fn __flow_impl<'cx>(
                 |cx| rec_flow(cx, env, trace, (t, &u_mod)),
             )?;
         }
-        // Concretize types for type operation purpose up to this point. The rest are
-        // recorded as lower bound to the target tvar.
+        // ***************************************************************************************
+        // * final shared concretization point for operators, predicates and sentinel prop tests *
+        // ***************************************************************************************
         (
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    reason: _,
-                    kind: ConcretizationKind::ConcretizeForOperatorsChecking,
-                    seen: _,
-                    collector,
-                }),
-            ),
-        ) => {
-            collector.add(l.dupe());
-        }
-        // **************************************************************************
-        // * final shared concretization point for predicate and sentinel prop test *
-        // **************************************************************************
-        (
-            _,
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    reason: _,
-                    kind: ConcretizationKind::ConcretizeForPredicate(_)
+                    kind: ConcretizationKind::ConcretizeForOperatorsChecking
+                        | ConcretizationKind::ConcretizeForPredicate(_)
                         | ConcretizationKind::ConcretizeForSentinelPropTest,
-                    seen: _,
                     collector,
+                    ..
                 }),
             ),
         ) => {
@@ -11142,12 +10996,14 @@ fn __flow_impl<'cx>(
 
         // A lower bound is repositioned to where it is used, usually the location of the use,
         // once it is concrete; the lower bound's location (which is being overwritten) is where
-        // it was defined (`flow_repositioned_lower`).
+        // it was defined (`flow_repositioned_lower`). The type that `seal_generic` gives the
+        // identity of a generic is taken where it was reached too.
         (
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForReposLower,
+                    kind: ConcretizationKind::ConcretizeForReposLower
+                        | ConcretizationKind::ConcretizeForSealGeneric,
                     collector,
                     ..
                 }),
@@ -11159,18 +11015,6 @@ fn __flow_impl<'cx>(
         // ***********************************************************
         // * generics                                                *
         // ***********************************************************
-        (
-            _,
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForSealGeneric,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
         (GenericT(deref!(GenericTData { reason, bound, .. })), _) => {
             let repos = helpers::reposition_reason(cx, env, None, reason, false, bound)?;
             rec_flow(cx, env, trace, (&repos, u))?;
@@ -11676,32 +11520,6 @@ fn __flow_impl<'cx>(
             let fun_proto = Type::new(FunProtoT(lreason.dupe()));
             rec_flow(cx, env, trace, (&fun_proto, u))?;
         }
-        // A call goes on with the rest of its callees where they were reached (`call`).
-        (
-            _,
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForCall(_),
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
-        // A lookup goes on with every other type where it was reached (see `lookup_at`).
-        (
-            _,
-            ConcretizeT(
-                deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForLookup,
-                    collector,
-                    ..
-                }),
-            ),
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
-        }
         // Super classes are collected too, so that subclasses of `Promise` are found
         (
             DefT(_, deref!(InstanceT(inst_t))),
@@ -11746,6 +11564,8 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
+        // A call goes on with the rest of its callees where they were reached (`call`), and a
+        // lookup with every other type where it was reached (see `lookup_at`).
         (
             _,
             ConcretizeT(
@@ -11758,7 +11578,9 @@ fn __flow_impl<'cx>(
                         | ConcretizationKind::ConcretizeForTypeApps
                         | ConcretizationKind::ConcretizeForSpecialize(_)
                         | ConcretizationKind::ConcretizeForMethod { .. }
-                        | ConcretizationKind::ConcretizeForGetProp { .. },
+                        | ConcretizationKind::ConcretizeForGetProp { .. }
+                        | ConcretizationKind::ConcretizeForCall(_)
+                        | ConcretizationKind::ConcretizeForLookup,
                     collector,
                     ..
                 }),
