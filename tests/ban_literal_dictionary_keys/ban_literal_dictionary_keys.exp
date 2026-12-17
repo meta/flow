@@ -289,6 +289,15 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                                                                     ^
 
 
+Error -------------------------------------------------------------------------------------- resolved_keys_defs.js:24:61
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   24| export type ExportedAliasSpread = {...{foo: boolean}, [key: LocalLitOrNum]: string}; // error
+                                                                   ^^^^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------ resolved_keys_imports.js:4:13
 
 Cannot get `expAliasKey['a']` because property `a` is missing in `Defs.ExportedAliasKey` [1]. [prop-missing]
@@ -380,6 +389,21 @@ References:
    resolved_keys_imports.js:20:33
    20| declare const indexedKeyedHere: IndexedKeyedHere;
                                        ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:29:16
+
+Cannot get `expAliasSpread['a']` because property `a` is missing in `{[key: number]: string, foo: boolean}` [1].
+[prop-missing]
+
+   resolved_keys_imports.js:29:16
+   29| expAliasSpread['a']; // error: prop-missing
+                      ^^^
+
+References:
+   resolved_keys_imports.js:26:31
+   26| declare const expAliasSpread: Defs.ExportedAliasSpread;
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:29:22
@@ -1847,5 +1871,23 @@ instead. [literal-dictionary-key]
                                      ^^^^^^^^^^^^^^^^^^^^^^^^
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:503:48
 
-Found 171 errors
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   503|   type AliasSpread = {...{foo: boolean}, [key: AliasLit]: number}; // error
+                                                       ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:509:33
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   509|   type AliasHeadSpread = {[key: AliasHeadLitOrNum]: string, ...{foo: boolean}}; // error
+                                        ^^^^^^^^^^^^^^^^^
+
+
+
+Found 175 errors

@@ -1697,6 +1697,7 @@ pub fn object_kit_spread_operand_slice_default<'cx, A, M: TypeMapper<'cx, A> + ?
             prop_map: prop_map_prime,
             dicts: dicts_prime,
             generics: slice.generics.clone(),
+            undecided: slice.undecided.dupe(),
         })
     }
 }

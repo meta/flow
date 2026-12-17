@@ -4799,6 +4799,8 @@ fn convert_object<'a>(
         Spread(Type, ALoc),
         Slice {
             dicts: Vec<DictType>,
+            /// For each of `dicts`, its key as declared if it is only known once it is resolved.
+            undecided: Vec<Option<Type>>,
             pmap: type_::properties::PropertiesMap,
         },
     }
@@ -4832,6 +4834,7 @@ fn convert_object<'a>(
             } else {
                 Some(AccElement::Slice {
                     dicts: self.dicts.clone(),
+                    undecided: self.undecided.clone(),
                     pmap: self.pmap.dupe(),
                 })
             }
@@ -4891,6 +4894,7 @@ fn convert_object<'a>(
                         Vec::new(),
                         AccElement::Slice {
                             dicts: Vec::new(),
+                            undecided: Vec::new(),
                             pmap: type_::properties::PropertiesMap::new(),
                         },
                     ),
@@ -5861,14 +5865,13 @@ fn convert_object<'a>(
     // ========================================
     let proto = acc.get_proto(&obj_proto_t, &fun_proto_t);
     let calls: Vec<Type> = acc.calls.clone();
-    let undecided = acc.undecided.clone();
     // Ignores the literal members of the keys that are only known once they are resolved.
-    let ignore_literal_indexer_keys = |t: Type| -> Type {
+    let ignore_literal_indexer_keys = |undecided: &[Option<Type>], t: Type| -> Type {
         if undecided.iter().all(Option::is_none) {
             return t;
         }
         let data = type_::DestructorIgnoreLiteralIndexerKeysData {
-            keys: undecided.iter().cloned().collect(),
+            keys: undecided.into(),
             exact,
         };
         let reason = type_util::reason_of_t(&t).dupe();
@@ -5877,18 +5880,25 @@ fn convert_object<'a>(
 
     let (tail, head) = acc.elements_rev();
     let t = match (&head, tail.len()) {
-        (AccElement::Slice { dicts, pmap }, 0) => {
+        (
+            AccElement::Slice {
+                dicts,
+                undecided,
+                pmap,
+            },
+            0,
+        ) => {
             let ts: Vec<Type> = calls
                 .into_iter()
                 .map(|call| {
                     let t = mk_object_annot(cx, loc.dupe(), exact, Some(call), dicts, pmap, &proto);
-                    ignore_literal_indexer_keys(t)
+                    ignore_literal_indexer_keys(undecided, t)
                 })
                 .collect();
             match ts.len() {
                 0 => {
                     let t = mk_object_annot(cx, loc.dupe(), exact, None, dicts, pmap, &proto);
-                    ignore_literal_indexer_keys(t)
+                    ignore_literal_indexer_keys(undecided, t)
                 }
                 1 => ts.into_iter().next().unwrap(),
                 _ => {
@@ -5914,14 +5924,19 @@ fn convert_object<'a>(
                     AccElement::Spread(t, loc) => {
                         object::spread::Operand::Type(t.dupe(), Some(loc.dupe()))
                     }
-                    AccElement::Slice { dicts, pmap } => object::spread::Operand::Slice(
-                        object::spread::OperandSlice::new(object::spread::OperandSliceInner {
+                    AccElement::Slice {
+                        dicts,
+                        undecided,
+                        pmap,
+                    } => object::spread::Operand::Slice(object::spread::OperandSlice::new(
+                        object::spread::OperandSliceInner {
                             reason: reason.dupe(),
                             prop_map: pmap.dupe(),
                             dicts: dicts.clone().into(),
                             generics: flow_typing_generics::spread_empty(),
-                        }),
-                    ),
+                            undecided: undecided.as_slice().into(),
+                        },
+                    )),
                 }
             }
 
@@ -5951,6 +5966,7 @@ fn convert_object<'a>(
                 (
                     AccElement::Slice {
                         dicts: head_dicts,
+                        undecided: head_undecided,
                         pmap: head_pmap,
                     },
                     rest,
@@ -5964,6 +5980,7 @@ fn convert_object<'a>(
                             prop_map: head_pmap.dupe(),
                             dicts: head_dicts.clone().into(),
                             generics: flow_typing_generics::spread_empty(),
+                            undecided: head_undecided.as_slice().into(),
                         });
                     let operands: flow_data_structure_wrapper::list::FlowOcamlList<
                         object::spread::Operand,

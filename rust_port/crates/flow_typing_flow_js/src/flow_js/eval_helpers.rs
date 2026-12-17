@@ -1856,16 +1856,21 @@ fn eval_destructor_inner<'cx>(
                     )),
                 ) => {
                     use flow_typing_type::type_::object;
+                    let (head_slice, todo_rev) = crate::indexer_key_kit::decide_spread_slices(
+                        cx,
+                        head_slice.as_ref(),
+                        todo_rev,
+                    )?;
                     let acc: flow_data_structure_wrapper::list::FlowOcamlList<
                         object::spread::AccElement,
                     > = match head_slice {
                         Some(x) => flow_data_structure_wrapper::list::FlowOcamlList::unit(
-                            object::spread::AccElement::InlineSlice(x.clone()),
+                            object::spread::AccElement::InlineSlice(x),
                         ),
                         None => flow_data_structure_wrapper::list::FlowOcamlList::new(),
                     };
                     let state = object::spread::State {
-                        todo_rev: todo_rev.dupe(),
+                        todo_rev,
                         acc,
                         spread_id: flow_common::reason::mk_id() as i32,
                         union_t: None,

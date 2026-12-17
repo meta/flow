@@ -58,6 +58,7 @@ use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DestructorConditionalTypeData;
+use flow_typing_type::type_::DestructorIgnoreLiteralIndexerKeysData;
 use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::FunRestParam;
@@ -124,6 +125,7 @@ use flow_typing_visitors::type_visitor::TypeVisitor;
 use vec1::Vec1;
 
 use crate::flow_js::FlowJs;
+use crate::indexer_key_kit;
 use crate::marked::Marked;
 use crate::natural_inference;
 use crate::speculation_kit;
@@ -422,7 +424,7 @@ fn spread_reversal_rests<'cx>(
 ) -> Vec<Type> {
     let inline_slice_to_t = |cx: &mut Context<'cx>, s: &object::spread::OperandSlice| -> Type {
         let obj_kind = obj_type::obj_kind_from_dicts(s.dicts.to_vec(), ObjKind::Exact);
-        obj_type::mk_with_proto(
+        let t = obj_type::mk_with_proto(
             cx,
             r.dupe(),
             obj_kind,
@@ -431,7 +433,16 @@ fn spread_reversal_rests<'cx>(
             None,
             Type::new(TypeInner::ObjProtoT(r.dupe())),
             literal,
-        )
+        );
+        if s.undecided.iter().all(Option::is_none) {
+            return t;
+        }
+        // The spread decides the undecided keys of the slice before it reads it.
+        let data = DestructorIgnoreLiteralIndexerKeysData {
+            keys: s.undecided.dupe(),
+            exact: true,
+        };
+        indexer_key_kit::make_eval(r.dupe(), t, data, eval::Id::generate_id())
     };
 
     let slice_to_t = |cx: &mut Context<'cx>, s: &object::Slice| -> Type {

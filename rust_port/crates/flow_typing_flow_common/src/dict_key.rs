@@ -964,16 +964,14 @@ pub fn syntactic_index_key(t: &Type) -> Option<Type> {
 }
 
 /// `t` without the literal members of the keys that `data` holds as declared (see
-/// `Destructor::IgnoreLiteralIndexerKeys`), described by `reason`. A declared key that has no
-/// literal member keeps its index signature as is; otherwise the index signature keeps the members
-/// of its key that are not literal, if any. `concretize` gives the members of a type, or `None`
-/// when they are not known. A type that has no index signatures is kept as is.
+/// `Destructor::IgnoreLiteralIndexerKeys`), described by `reason`. A type that has no index
+/// signatures is kept as is; see `ignore_literal_dicts`.
 pub fn ignore_literal_indexer_keys<'cx, E>(
     cx: &mut Context<'cx>,
     reason: &Reason,
     data: &type_::DestructorIgnoreLiteralIndexerKeysData,
     t: Type,
-    mut concretize: impl FnMut(
+    concretize: impl FnMut(
         &mut Context<'cx>,
         &FlowJsEnv,
         DepthTrace,
@@ -986,24 +984,73 @@ pub fn ignore_literal_indexer_keys<'cx, E>(
     let type_::DefTInner::ObjT(o) = def_t.deref() else {
         return Ok(t);
     };
-    let mut dicts = Vec::new();
-    for (i, dict) in obj_type::get_dicts(&o.flags.obj_kind).iter().enumerate() {
-        match data.keys.get(i) {
+    let dicts = ignore_literal_dicts(
+        cx,
+        obj_type::get_dicts(&o.flags.obj_kind),
+        &data.keys,
+        concretize,
+    )?;
+    Ok(with_dicts(reason, data, o, dicts))
+}
+
+/// `slice` with the literal members of the keys it holds as declared ignored, as
+/// `ignore_literal_indexer_keys` ignores those of an object type.
+pub fn ignore_literal_slice_keys<'cx, E>(
+    cx: &mut Context<'cx>,
+    slice: &type_::object::spread::OperandSlice,
+    concretize: impl FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<Option<Vec<Reached>>, E>,
+) -> Result<type_::object::spread::OperandSlice, E> {
+    if slice.undecided.iter().all(Option::is_none) {
+        return Ok(slice.dupe());
+    }
+    let dicts = ignore_literal_dicts(cx, &slice.dicts, &slice.undecided, concretize)?;
+    Ok(type_::object::spread::OperandSlice::new(
+        type_::object::spread::OperandSliceInner {
+            dicts: dicts.into(),
+            undecided: Rc::from([]),
+            ..(**slice).clone()
+        },
+    ))
+}
+
+/// `dicts`, whose keys `keys` holds as declared when they are only known once they are resolved.
+/// A declared key that has no literal member keeps its index signature as is; otherwise the index
+/// signature keeps the members of its key that are not literal, if any. `concretize` gives the
+/// members of a type, or `None` when they are not known.
+fn ignore_literal_dicts<'cx, E>(
+    cx: &mut Context<'cx>,
+    dicts: &[type_::DictType],
+    keys: &[Option<Type>],
+    mut concretize: impl FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<Option<Vec<Reached>>, E>,
+) -> Result<Vec<type_::DictType>, E> {
+    let mut kept = Vec::new();
+    for (i, dict) in dicts.iter().enumerate() {
+        match keys.get(i) {
             Some(Some(declared)) => {
                 if let Some(key) =
                     instantiated_index_key(&mut *cx, declared, &dict.key, &mut concretize)?
                 {
                     if key.ptr_eq(&dict.key) {
-                        dicts.push(dict.dupe());
+                        kept.push(dict.dupe());
                     } else {
-                        dicts.push(type_::DictType { key, ..dict.dupe() });
+                        kept.push(type_::DictType { key, ..dict.dupe() });
                     }
                 }
             }
-            _ => dicts.push(dict.dupe()),
+            _ => kept.push(dict.dupe()),
         }
     }
-    Ok(with_dicts(reason, data, o, dicts))
+    Ok(kept)
 }
 
 /// `t` without the index signatures whose keys `data` holds as declared: what a reference to the

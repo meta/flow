@@ -19,6 +19,7 @@ use std::rc::Rc;
 use dupe::Dupe;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
+use flow_data_structure_wrapper::list::FlowOcamlList;
 use flow_typing_context::Context;
 use flow_typing_flow_common::dict_key;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
@@ -34,6 +35,7 @@ use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::eval;
+use flow_typing_type::type_::object::spread;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util::reason_of_t;
@@ -175,4 +177,33 @@ fn force_key<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     };
     forcer.type_(cx, Polarity::Positive, (), t);
     !forcer.under_way
+}
+
+/// The operands of a spread, with the literal members of the keys their slices hold as declared
+/// ignored, as `eval` ignores those of an object type.
+pub(crate) fn decide_spread_slices<'cx>(
+    cx: &mut Context<'cx>,
+    head_slice: Option<&spread::OperandSlice>,
+    todo_rev: &FlowOcamlList<spread::Operand>,
+) -> Result<(Option<spread::OperandSlice>, FlowOcamlList<spread::Operand>), FlowJsException> {
+    let has_undecided = |slice: &spread::OperandSlice| slice.undecided.iter().any(Option::is_some);
+    if !head_slice.is_some_and(has_undecided)
+        && !todo_rev
+            .iter()
+            .any(|operand| matches!(operand, spread::Operand::Slice(slice) if has_undecided(slice)))
+    {
+        return Ok((head_slice.cloned(), todo_rev.dupe()));
+    }
+    let mut decide = |slice: &spread::OperandSlice| {
+        dict_key::ignore_literal_slice_keys(&mut *cx, slice, key_members)
+    };
+    let head_slice = head_slice.map(&mut decide).transpose()?;
+    let todo_rev = todo_rev
+        .iter()
+        .map(|operand| match operand {
+            spread::Operand::Slice(slice) => Ok(spread::Operand::Slice(decide(slice)?)),
+            spread::Operand::Type(..) => Ok(operand.clone()),
+        })
+        .collect::<Result<_, JobError>>()?;
+    Ok((head_slice, todo_rev))
 }

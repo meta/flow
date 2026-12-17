@@ -1171,6 +1171,7 @@ pub fn object_kit_spread_operand_slice_default<'cx, Acc, V: TypeVisitor<Acc> + ?
         prop_map,
         generics: _,
         dicts,
+        undecided: _,
     } = &**slice;
     let acc = prop_map.values().fold(acc, |acc, prop| {
         use flow_typing_type::type_::PropertyInner;

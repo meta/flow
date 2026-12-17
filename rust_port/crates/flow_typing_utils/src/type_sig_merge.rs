@@ -3526,11 +3526,10 @@ fn merge_annot<'cx>(
                 Pack::Packed<ALoc>,
                 ObjAnnotProp<ALoc, Pack::Packed<ALoc>>,
             )]| {
-                let dicts: Rc<[_]> = dicts
+                let (dicts, undecided): (Vec<_>, Vec<_>) = dicts
                     .iter()
                     .filter_map(|d| merge_dict_opt(env, cx, file, d, false))
-                    .map(|(d, _)| d)
-                    .collect();
+                    .unzip();
                 let prop_map = merge_obj_annot_props(
                     env,
                     cx,
@@ -3543,7 +3542,8 @@ fn merge_annot<'cx>(
                     reason: reason.dupe(),
                     prop_map,
                     generics: flow_typing_generics::spread_empty(),
-                    dicts,
+                    dicts: dicts.into(),
+                    undecided: undecided.into(),
                 })
             };
             let merge_elem =
@@ -4230,6 +4230,7 @@ fn merge_obj_spread_lit<'cx>(
                 prop_map: prop_map.into_iter().collect(),
                 generics: flow_typing_generics::spread_empty(),
                 dicts: Rc::from([]),
+                undecided: Rc::from([]),
             })
         };
     let merge_elem = |elem: &ObjValueSpreadElem<ALoc, Pack::Packed<ALoc>>| match elem {

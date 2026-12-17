@@ -20,3 +20,5 @@ export type ExportedIndexedKeyed = {[key: LocalLitSource['a'] | number]: number}
 // cycle (TypeScript reports `q` as missing at the same place, TS2339).
 declare export const selfTypedValue: ExportedSelfTyped;
 export type ExportedSelfTyped = {[key: typeof selfTypedValue.q]: number, q: string}; // error: recursive-definition
+
+export type ExportedAliasSpread = {...{foo: boolean}, [key: LocalLitOrNum]: string}; // error

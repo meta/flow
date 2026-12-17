@@ -817,6 +817,7 @@ pub mod object_expression_acc {
                                                     .collect::<Vec<_>>()
                                                     .into(),
                                                 generics: flow_typing_generics::spread_empty(),
+                                                undecided: Rc::from([]),
                                             },
                                         )),
                                     })
@@ -842,6 +843,7 @@ pub mod object_expression_acc {
                                                     .collect::<Vec<_>>()
                                                     .into(),
                                                 generics: flow_typing_generics::spread_empty(),
+                                                undecided: Rc::from([]),
                                             });
                                         let ts: flow_data_structure_wrapper::list::FlowOcamlList<
                                             spread::Operand,
@@ -865,6 +867,7 @@ pub mod object_expression_acc {
                                                             generics:
                                                                 flow_typing_generics::spread_empty(
                                                                 ),
+                                                            undecided: Rc::from([]),
                                                         },
                                                     ),
                                                 ),

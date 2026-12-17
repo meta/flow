@@ -497,3 +497,23 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
   declare const expanding: Expanding<string>;
   expanding[1] as string; // ok
 }
+
+// --- Keys known once resolved, written beside a spread ---
+{
+  type AliasSpread = {...{foo: boolean}, [key: AliasLit]: number}; // error
+  declare const aliasSpread: AliasSpread;
+  aliasSpread.foo as boolean; // ok
+  aliasSpread['a']; // error: prop-missing
+
+  type AliasHeadLitOrNum = 'a' | number;
+  type AliasHeadSpread = {[key: AliasHeadLitOrNum]: string, ...{foo: boolean}}; // error
+  declare const aliasHeadSpread: AliasHeadSpread;
+  aliasHeadSpread.foo as boolean; // ok
+  aliasHeadSpread[1] as string; // ok: `[key: number]` is kept
+  aliasHeadSpread['a']; // error: prop-missing
+
+  type SpreadStrAlias = string;
+  type StrAliasSpread = {...{foo: boolean}, [key: SpreadStrAlias]: number}; // ok
+  declare const strAliasSpread: StrAliasSpread;
+  strAliasSpread['a'] as number; // ok (indexer NOT dropped)
+}

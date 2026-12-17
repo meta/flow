@@ -968,18 +968,33 @@ pub fn elab_t<'cx>(
                         first_operand_loc,
                     )),
                 ) => {
+                    // The undecided keys of the slices are decided as
+                    // `IgnoreLiteralIndexerKeys` decides those of an object type.
+                    let mut decide = |slice: &type_::object::spread::OperandSlice| {
+                        let Ok(slice) =
+                            dict_key::ignore_literal_slice_keys(&mut *cx, slice, annot_key_members);
+                        slice
+                    };
+                    let head_slice = head_slice.as_ref().map(&mut decide);
+                    let todo_rev: flow_data_structure_wrapper::list::FlowOcamlList<_> = todo_rev
+                        .iter()
+                        .map(|operand| match operand {
+                            type_::object::spread::Operand::Slice(slice) => {
+                                type_::object::spread::Operand::Slice(decide(slice))
+                            }
+                            type_::object::spread::Operand::Type(..) => operand.clone(),
+                        })
+                        .collect();
                     let acc: flow_data_structure_wrapper::list::FlowOcamlList<
                         flow_typing_type::type_::object::spread::AccElement,
                     > = match head_slice {
                         Some(x) => flow_data_structure_wrapper::list::FlowOcamlList::unit(
-                            flow_typing_type::type_::object::spread::AccElement::InlineSlice(
-                                x.clone(),
-                            ),
+                            flow_typing_type::type_::object::spread::AccElement::InlineSlice(x),
                         ),
                         None => flow_data_structure_wrapper::list::FlowOcamlList::new(),
                     };
                     let state = type_::object::spread::State {
-                        todo_rev: todo_rev.dupe(),
+                        todo_rev,
                         acc,
                         spread_id: flow_common::reason::mk_id() as i32,
                         union_t: None,

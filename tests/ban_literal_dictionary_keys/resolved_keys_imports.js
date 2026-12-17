@@ -22,3 +22,8 @@ indexedKeyedHere[1] as number; // ok: `[key: number]` is kept
 indexedKeyedHere.lit; // error: prop-missing
 declare const expSelfTyped: Defs.ExportedSelfTyped;
 expSelfTyped.foo as number; // ok: the cycle makes the key `any`
+
+declare const expAliasSpread: Defs.ExportedAliasSpread;
+expAliasSpread.foo as boolean; // ok
+expAliasSpread[1] as string; // ok: `[key: number]` is kept
+expAliasSpread['a']; // error: prop-missing

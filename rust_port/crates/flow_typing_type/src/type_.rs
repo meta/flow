@@ -9691,6 +9691,10 @@ pub mod object {
             pub prop_map: properties::PropertiesMap,
             pub generics: GenericSpreadId,
             pub dicts: Dicts,
+            /// For each of `dicts`, its key as declared if it is only known once it is resolved, as
+            /// in `DestructorIgnoreLiteralIndexerKeysData`. The spread decides these keys before
+            /// it reads the slice.
+            pub undecided: Rc<[Option<Type>]>,
         }
 
         #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord, Hash)]
