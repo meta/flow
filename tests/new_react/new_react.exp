@@ -44,8 +44,8 @@ Cannot use `React.Component` [1] with fewer than 1 type argument. [missing-type-
 
 References:
    <BUILTINS>/react.js:1465:28
-   1465|     declare class Component<Props, State = void> {
-                                    ^^^^^^^^^^^^^^^^^^^^^ [1]
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------- bad_default_props.js:20:18
@@ -58,8 +58,8 @@ Cannot use `React.Component` [1] with fewer than 1 type argument. [missing-type-
 
 References:
    <BUILTINS>/react.js:1465:28
-   1465|     declare class Component<Props, State = void> {
-                                    ^^^^^^^^^^^^^^^^^^^^^ [1]
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- classes.js:23:3
@@ -459,7 +459,7 @@ Cannot get `this.state.x` because property `x` is missing in `void` [1]. [incomp
 
 References:
    <BUILTINS>/react.js:1465:44
-   1465|     declare class Component<Props, State = void> {
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
                                                     ^^^^ [1]
 
 

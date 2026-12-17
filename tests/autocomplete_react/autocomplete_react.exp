@@ -294,7 +294,7 @@ Flags: --pretty
     },
     {
       "name":"ComponentPropsWithoutRef",
-      "type":"type ComponentPropsWithoutRef<T extends React$ElementType> = Omit<React.ComponentProps<T>, \"ref\">"
+      "type":"type ComponentPropsWithoutRef<T extends React$ElementType> = React.PropsWithoutRef<React.ComponentProps<T>>"
     },
     {
       "name":"ComponentRef",
@@ -663,7 +663,7 @@ Flags: --pretty
     {"name":"PropsWithRef","type":"type PropsWithRef<P> = P"},
     {
       "name":"PropsWithoutRef",
-      "type":"type PropsWithoutRef<P extends interface {}> = Omit<P, \"ref\">"
+      "type":"type PropsWithoutRef<P> = P extends interface {} ? \"ref\" extends keyof P ? Omit<P, \"ref\"> : P : P"
     },
     {
       "name":"Provider",

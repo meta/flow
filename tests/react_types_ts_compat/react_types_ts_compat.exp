@@ -53,8 +53,8 @@ Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-fu
          ^^^
 
 References:
-   <BUILTINS>/react.js:2202:29
-   2202|   declare export const jsx: React$CreateElement;
+   <BUILTINS>/react.js:2207:29
+   2207|   declare export const jsx: React$CreateElement;
                                      ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -67,8 +67,8 @@ Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:2236:32
-   2236|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:2241:32
+   2241|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -175,8 +175,8 @@ Cannot create `React.Activity` element because in property `name`: `123` [1] is 
                                ^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1631:14
-   1631|       name?: string,
+   <BUILTINS>/react.js:1636:14
+   1636|       name?: string,
                       ^^^^^^ [2]
 
 
@@ -193,13 +193,13 @@ References:
    test.js:42:1
      42| <React.Activity />; // error: missing children
          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1628:78
+   <BUILTINS>/react.js:1633:78
                                                                                       v
-   1628|     declare const Activity: component<Renders extends React.Node = undefined>(
-   1629|       children: React.Node,
-   1630|       mode?: 'visible' | 'hidden',
-   1631|       name?: string,
-   1632|     ) renders Renders;
+   1633|     declare const Activity: component<Renders extends React.Node = undefined>(
+   1634|       children: React.Node,
+   1635|       mode?: 'visible' | 'hidden',
+   1636|       name?: string,
+   1637|     ) renders Renders;
              ^ [2]
 
 
@@ -249,5 +249,88 @@ References:
               ^^^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------------- test.js:98:76
 
-Found 14 errors
+Cannot extend `React.Component<{a: number}, {b: string}, number>` [1] with `BadSnapshotComp` [2] because in the return
+value of property `getSnapshotBeforeUpdate`: [incompatible-type]
+ - Either `string` [3] is incompatible with `number` [4].
+ - Or `string` [3] is incompatible with `null` [5].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   test.js:98:76
+     98|   getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
+                                                                                    ^^^^^^ [3]
+
+References:
+   test.js:97:31
+     97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:97:1
+         v--------------------------------------------------------------------------------
+     97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+     98|   getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
+     99|     return prevState.b;
+    100|   } // error: string incompatible with number | null
+    101|   componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, snapshot: string): void {} // error: number incompatible with string
+    102|   render(): React.Node {
+    103|     return null;
+    104|   }
+    105| }
+         ^ [2]
+   test.js:97:73
+     97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+                                                                                 ^^^^^^ [4]
+   <BUILTINS>/react.js:1513:21
+   1513|       ): Snapshot | null;
+                             ^^^^ [5]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:101:80
+
+Cannot extend `React.Component<{a: number}, {b: string}, number>` [1] with `BadSnapshotComp` [2] because in property
+`componentDidUpdate` > the third parameter: `string` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   test.js:101:80
+   101|   componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, snapshot: string): void {} // error: number incompatible with string
+                                                                                       ^^^^^^ [3]
+
+References:
+   test.js:97:31
+    97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:97:1
+        v--------------------------------------------------------------------------------
+    97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+    98|   getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
+    99|     return prevState.b;
+   100|   } // error: string incompatible with number | null
+   101|   componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, snapshot: string): void {} // error: number incompatible with string
+   102|   render(): React.Node {
+   103|     return null;
+   104|   }
+   105| }
+        ^ [2]
+   test.js:97:73
+    97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+                                                                                ^^^^^^ [4]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:119:47
+
+Cannot call `React.useImperativeHandle` because in type argument `R`: property `a` is missing in `{b: string}` [1] but
+exists in `{a: number, ...}` [2]. [incompatible-type]
+
+   test.js:119:47
+   119|   React.useImperativeHandle<{a: number, ...}, {b: string}>(ref, () => ({b: 'x'}), []); // error: R does not extend T
+                                                      ^^^^^^^^^^^ [1]
+
+References:
+   test.js:119:29
+   119|   React.useImperativeHandle<{a: number, ...}, {b: string}>(ref, () => ({b: 'x'}), []); // error: R does not extend T
+                                    ^^^^^^^^^^^^^^^^ [2]
+
+
+
+Found 17 errors

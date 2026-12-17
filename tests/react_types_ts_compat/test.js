@@ -82,3 +82,40 @@ declare const mr: React.MutableRefObject<HTMLDivElement | null>;
 mr as React.RefSetter<HTMLDivElement>; // ok: object type flows to RefSetter
 declare const errInfo: React.ErrorInfo;
 errInfo as {componentStack?: ?string, ...}; // ok: object type flows to object
+
+// Component 3rd type param + contextType + getSnapshotBeforeUpdate + componentDidUpdate, PropsWithoutRef, useImperativeHandle<T, R>
+class SnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+  static contextType: React.Context<number> = ctx;
+  getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): number | null {
+    return prevProps.a;
+  }
+  componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, snapshot?: number): void {}
+  render(): React.Node {
+    return null;
+  }
+}
+class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
+  getSnapshotBeforeUpdate(prevProps: {a: number}, prevState: {b: string}): string {
+    return prevState.b;
+  } // error: string incompatible with number | null
+  componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, snapshot: string): void {} // error: number incompatible with string
+  render(): React.Node {
+    return null;
+  }
+}
+class TwoArgSnapshotDefaultComp extends React.Component<{a: number}, {b: string}> {
+  componentDidUpdate(prevProps: {a: number}, prevState: {b: string}, prevContext: {x: number}): void {} // ok: Snapshot defaults to any
+  render(): React.Node {
+    return null;
+  }
+}
+type GenericPropsWithoutRef<P> = React.PropsWithoutRef<P>; // ok: unbounded P
+type UnionPropsWithoutRef = React.PropsWithoutRef<{a: number, ref?: React.Ref<HTMLDivElement>} | {b: string}>;
+({a: 1}) as UnionPropsWithoutRef; // ok
+({b: 'x'}) as UnionPropsWithoutRef; // ok
+component ImpTest(ref: React.RefSetter<{a: number, ...}>) {
+  React.useImperativeHandle<{a: number, ...}, {a: number, b: string}>(ref, () => ({a: 1, b: 'x'}), []); // ok
+  React.useImperativeHandle<{a: number, ...}>(ref, () => ({a: 1}), []); // ok
+  React.useImperativeHandle<{a: number, ...}, {b: string}>(ref, () => ({b: 'x'}), []); // error: R does not extend T
+  return null;
+}

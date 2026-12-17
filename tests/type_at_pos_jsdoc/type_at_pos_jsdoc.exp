@@ -705,7 +705,7 @@ Flags: --strip-root
   ...
 }
 
-'React.ChildrenArray' defined at (lib) react.js:1887:9
+'React.ChildrenArray' defined at (lib) react.js:1892:9
 
 react_api.js:3:7,3:14
 
@@ -731,7 +731,7 @@ Flags: --strip-root
  [See how to migrate](https://react.dev/reference/react/PureComponent#alternatives).
 
 **@see**  https://react.dev/reference/react/Component
-class Component<Props, State = void>
+class Component<Props, State = void, Snapshot = any>
 
 'Component' defined at (lib) react.js:1465:18
 
@@ -753,7 +753,7 @@ Flags: --strip-root
   calculateChangedBits: ?(a: T, b: T) => number
 ) => React.Context<T>
 
-'React.Context' defined at (lib) react.js:1883:9
+'React.Context' defined at (lib) react.js:1888:9
 
 react_api.js:11:7,11:19
 
@@ -803,7 +803,7 @@ Flags: --strip-root
 ) renders Renders
 
 'React$Node' defined at (lib) react.js:15:13
-'React.RefSetter' defined at (lib) react.js:1880:9
+'React.RefSetter' defined at (lib) react.js:1885:9
 
 react_api.js:17:7,17:16
 
@@ -820,7 +820,7 @@ Flags: --strip-root
   React.ReactSetStateFunction<S>
 ]
 
-'React.ReactSetStateFunction' defined at (lib) react.js:1888:9
+'React.ReactSetStateFunction' defined at (lib) react.js:1893:9
 
 react_api.js:19:7,19:14
 
@@ -848,7 +848,7 @@ Flags: --strip-root
       init: (initialArg: I) => S
     ) => [S, React.Dispatch<A>])
 
-'React.Dispatch' defined at (lib) react.js:2091:9
+'React.Dispatch' defined at (lib) react.js:2096:9
 
 react_api.js:21:7,21:16
 

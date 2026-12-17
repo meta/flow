@@ -6309,8 +6309,44 @@ b.te
                       'member',
                       {
                         ac_type: 'Acmem',
-                        completion: 'contextTypes',
+                        completion: 'contextType',
                         index: 1,
+                        session_requests: 1,
+                        token: 'AUTO332',
+                        typed_length: 0,
+                      },
+                    ],
+                    command: 'log:org.flow:<PLACEHOLDER_PROJECT_URL>',
+                    title: '',
+                  },
+                  detail: 'React.Context<any> | undefined',
+                  insertTextFormat: 1,
+                  kind: 13,
+                  label: 'contextType',
+                  sortText: '00000000000000000001',
+                  textEdit: {
+                    newText: 'contextType',
+                    range: {
+                      end: {
+                        character: 3,
+                        line: 14,
+                      },
+                      start: {
+                        character: 3,
+                        line: 14,
+                      },
+                    },
+                  },
+                },
+                {
+                  command: {
+                    arguments: [
+                      'textDocument/completion',
+                      'member',
+                      {
+                        ac_type: 'Acmem',
+                        completion: 'contextTypes',
+                        index: 2,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6323,7 +6359,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'contextTypes',
-                  sortText: '00000000000000000001',
+                  sortText: '00000000000000000002',
                   textEdit: {
                     newText: 'contextTypes',
                     range: {
@@ -6346,7 +6382,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'displayName',
-                        index: 2,
+                        index: 3,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6359,7 +6395,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 13,
                   label: 'displayName',
-                  sortText: '00000000000000000002',
+                  sortText: '00000000000000000003',
                   textEdit: {
                     newText: 'displayName',
                     range: {
@@ -6382,7 +6418,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'propTypes',
-                        index: 3,
+                        index: 4,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6395,7 +6431,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'propTypes',
-                  sortText: '00000000000000000003',
+                  sortText: '00000000000000000004',
                   textEdit: {
                     newText: 'propTypes',
                     range: {
@@ -6418,7 +6454,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'apply',
-                        index: 4,
+                        index: 5,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6437,7 +6473,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'apply',
-                  sortText: '00000000000000000004',
+                  sortText: '00000000000000000005',
                   textEdit: {
                     newText: 'apply',
                     range: {
@@ -6460,7 +6496,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'arguments',
-                        index: 5,
+                        index: 6,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6473,7 +6509,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'arguments',
-                  sortText: '00000000000000000005',
+                  sortText: '00000000000000000006',
                   textEdit: {
                     newText: 'arguments',
                     range: {
@@ -6496,7 +6532,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'bind',
-                        index: 6,
+                        index: 7,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6515,7 +6551,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'bind',
-                  sortText: '00000000000000000006',
+                  sortText: '00000000000000000007',
                   textEdit: {
                     newText: 'bind',
                     range: {
@@ -6538,7 +6574,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'call',
-                        index: 7,
+                        index: 8,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6557,7 +6593,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'call',
-                  sortText: '00000000000000000007',
+                  sortText: '00000000000000000008',
                   textEdit: {
                     newText: 'call',
                     range: {
@@ -6580,7 +6616,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'caller',
-                        index: 8,
+                        index: 9,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6593,7 +6629,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'caller',
-                  sortText: '00000000000000000008',
+                  sortText: '00000000000000000009',
                   textEdit: {
                     newText: 'caller',
                     range: {
@@ -6616,7 +6652,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'length',
-                        index: 9,
+                        index: 10,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6629,7 +6665,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'length',
-                  sortText: '00000000000000000009',
+                  sortText: '00000000000000000010',
                   textEdit: {
                     newText: 'length',
                     range: {
@@ -6652,7 +6688,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'name',
-                        index: 10,
+                        index: 11,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6670,7 +6706,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'name',
-                  sortText: '00000000000000000010',
+                  sortText: '00000000000000000011',
                   textEdit: {
                     newText: 'name',
                     range: {
@@ -6693,7 +6729,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'prototype',
-                        index: 11,
+                        index: 12,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6706,7 +6742,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'prototype',
-                  sortText: '00000000000000000011',
+                  sortText: '00000000000000000012',
                   textEdit: {
                     newText: 'prototype',
                     range: {
@@ -6729,7 +6765,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'toString',
-                        index: 12,
+                        index: 13,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6746,7 +6782,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'toString',
-                  sortText: '00000000000000000012',
+                  sortText: '00000000000000000013',
                   textEdit: {
                     newText: 'toString',
                     range: {
@@ -6829,8 +6865,44 @@ b.te
                       'member',
                       {
                         ac_type: 'Acmem',
-                        completion: 'contextTypes',
+                        completion: 'contextType',
                         index: 1,
+                        session_requests: 1,
+                        token: 'AUTO332',
+                        typed_length: 0,
+                      },
+                    ],
+                    command: 'log:org.flow:<PLACEHOLDER_PROJECT_URL>',
+                    title: '',
+                  },
+                  detail: 'React.Context<any> | undefined',
+                  insertTextFormat: 1,
+                  kind: 13,
+                  label: 'contextType',
+                  sortText: '00000000000000000001',
+                  textEdit: {
+                    newText: 'contextType',
+                    range: {
+                      end: {
+                        character: 2,
+                        line: 15,
+                      },
+                      start: {
+                        character: 2,
+                        line: 15,
+                      },
+                    },
+                  },
+                },
+                {
+                  command: {
+                    arguments: [
+                      'textDocument/completion',
+                      'member',
+                      {
+                        ac_type: 'Acmem',
+                        completion: 'contextTypes',
+                        index: 2,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6843,7 +6915,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'contextTypes',
-                  sortText: '00000000000000000001',
+                  sortText: '00000000000000000002',
                   textEdit: {
                     newText: 'contextTypes',
                     range: {
@@ -6866,7 +6938,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'displayName',
-                        index: 2,
+                        index: 3,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6879,7 +6951,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 13,
                   label: 'displayName',
-                  sortText: '00000000000000000002',
+                  sortText: '00000000000000000003',
                   textEdit: {
                     newText: 'displayName',
                     range: {
@@ -6902,7 +6974,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'propTypes',
-                        index: 3,
+                        index: 4,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6915,7 +6987,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'propTypes',
-                  sortText: '00000000000000000003',
+                  sortText: '00000000000000000004',
                   textEdit: {
                     newText: 'propTypes',
                     range: {
@@ -6938,7 +7010,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'apply',
-                        index: 4,
+                        index: 5,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6957,7 +7029,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'apply',
-                  sortText: '00000000000000000004',
+                  sortText: '00000000000000000005',
                   textEdit: {
                     newText: 'apply',
                     range: {
@@ -6980,7 +7052,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'arguments',
-                        index: 5,
+                        index: 6,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -6993,7 +7065,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'arguments',
-                  sortText: '00000000000000000005',
+                  sortText: '00000000000000000006',
                   textEdit: {
                     newText: 'arguments',
                     range: {
@@ -7016,7 +7088,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'bind',
-                        index: 6,
+                        index: 7,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -7035,7 +7107,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'bind',
-                  sortText: '00000000000000000006',
+                  sortText: '00000000000000000007',
                   textEdit: {
                     newText: 'bind',
                     range: {
@@ -7058,7 +7130,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'call',
-                        index: 7,
+                        index: 8,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -7077,7 +7149,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'call',
-                  sortText: '00000000000000000007',
+                  sortText: '00000000000000000008',
                   textEdit: {
                     newText: 'call',
                     range: {
@@ -7100,7 +7172,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'caller',
-                        index: 8,
+                        index: 9,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -7113,7 +7185,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'caller',
-                  sortText: '00000000000000000008',
+                  sortText: '00000000000000000009',
                   textEdit: {
                     newText: 'caller',
                     range: {
@@ -7136,7 +7208,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'length',
-                        index: 9,
+                        index: 10,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -7149,7 +7221,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'length',
-                  sortText: '00000000000000000009',
+                  sortText: '00000000000000000010',
                   textEdit: {
                     newText: 'length',
                     range: {
@@ -7172,7 +7244,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'name',
-                        index: 10,
+                        index: 11,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -7190,7 +7262,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'name',
-                  sortText: '00000000000000000010',
+                  sortText: '00000000000000000011',
                   textEdit: {
                     newText: 'name',
                     range: {
@@ -7213,7 +7285,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'prototype',
-                        index: 11,
+                        index: 12,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -7226,7 +7298,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 6,
                   label: 'prototype',
-                  sortText: '00000000000000000011',
+                  sortText: '00000000000000000012',
                   textEdit: {
                     newText: 'prototype',
                     range: {
@@ -7249,7 +7321,7 @@ b.te
                       {
                         ac_type: 'Acmem',
                         completion: 'toString',
-                        index: 12,
+                        index: 13,
                         session_requests: 1,
                         token: 'AUTO332',
                         typed_length: 0,
@@ -7266,7 +7338,7 @@ b.te
                   insertTextFormat: 1,
                   kind: 3,
                   label: 'toString',
-                  sortText: '00000000000000000012',
+                  sortText: '00000000000000000013',
                   textEdit: {
                     newText: 'toString',
                     range: {

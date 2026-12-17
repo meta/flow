@@ -71,8 +71,8 @@ References:
    test.js:10:19
      10| class Foo extends React.Component<{}> {
                            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1526:28
-   1526|       static displayName?: ?string;
+   <BUILTINS>/react.js:1531:28
+   1531|       static displayName?: ?string;
                                     ^^^^^^^ [3]
    test.js:11:23
      11|   static displayName: string = 'Foo';
@@ -98,8 +98,8 @@ References:
    test.js:10:19
      10| class Foo extends React.Component<{}> {
                            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1526:28
-   1526|       static displayName?: ?string;
+   <BUILTINS>/react.js:1531:28
+   1531|       static displayName?: ?string;
                                     ^^^^^^^ [3]
    test.js:11:23
      11|   static displayName: string = 'Foo';
@@ -113,7 +113,7 @@ Cannot cast `React.Component` to `{displayName?: ?string | number, ...}` because
 
 The above-mentioned two types must be the same because property `displayName` is invariantly typed. To fix the error,
 - Either make
-`{childContextTypes: empty, contextTypes: empty, displayName?: ?string, name: string, propTypes: any,...` [3] and
+`{childContextTypes: empty, readonly contextType?: React.Context<any>, contextTypes: empty, displayNa...` [3] and
 `{displayName?: ?string | number, ...}` [4] exactly the same
 - Or make property `displayName` in `{displayName?: ?string | number, ...}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
@@ -123,14 +123,14 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1526:28
-   1526|       static displayName?: ?string;
+   <BUILTINS>/react.js:1531:28
+   1531|       static displayName?: ?string;
                                     ^^^^^^^ [1]
    test.js:14:35
      14| React.Component as {displayName?: ?string | number, ...}; // ERROR: the field is invariant.
                                            ^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/react.js:1465:19
-   1465|     declare class Component<Props, State = void> {
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [3]
    test.js:14:20
      14| React.Component as {displayName?: ?string | number, ...}; // ERROR: the field is invariant.

@@ -109,7 +109,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------- subclassComponent.js:29:2
 
-Cannot create `D` element because `D` [1] is incompatible with `React.Component<Props2, any>` [2]. [incompatible-type]
+Cannot create `D` element because `D` [1] is incompatible with `React.Component<Props2, any, any>` [2].
+[incompatible-type]
 
    subclassComponent.js:29:2
      29| <D></D>; // error
@@ -120,13 +121,14 @@ References:
      21| declare class D extends React$Component2<Props2, void> {}
                        ^ [1]
    <BUILTINS>/react.js:1465:19
-   1465|     declare class Component<Props, State = void> {
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- subclassComponent.js:30:2
 
-Cannot create `E` element because `E` [1] is incompatible with `React.Component<Props2, any>` [2]. [incompatible-type]
+Cannot create `E` element because `E` [1] is incompatible with `React.Component<Props2, any, any>` [2].
+[incompatible-type]
 
    subclassComponent.js:30:2
      30| <E></E>; // error
@@ -137,13 +139,13 @@ References:
      23| declare class E extends D {}
                        ^ [1]
    <BUILTINS>/react.js:1465:19
-   1465|     declare class Component<Props, State = void> {
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------- subclassComponent.js:31:2
 
-Cannot create `F` element because `F` [1] is incompatible with `React.Component<{}, any>` [2]. [incompatible-type]
+Cannot create `F` element because `F` [1] is incompatible with `React.Component<{}, any, any>` [2]. [incompatible-type]
 
    subclassComponent.js:31:2
      31| <F></F>; // error
@@ -154,7 +156,7 @@ References:
      25| declare class F {
                        ^ [1]
    <BUILTINS>/react.js:1465:19
-   1465|     declare class Component<Props, State = void> {
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [2]
 
 

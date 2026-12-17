@@ -1494,7 +1494,7 @@ incompatible with `P` [3]. [incompatible-type]
 
 References:
    <BUILTINS>/react.js:1465:29
-   1465|     declare class Component<Props, State = void> {
+   1465|     declare class Component<Props, State = void, Snapshot = any> {
                                      ^^^^^ [1]
    react.js:12:36
      12|   declare const b: React.Component<{readonly a: number, ...}>;
