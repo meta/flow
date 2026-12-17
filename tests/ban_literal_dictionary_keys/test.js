@@ -480,3 +480,20 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
   declare const writable: {filters: {[key: UnifiedKey]: number}};
   takesReadonly(writable); // ok
 }
+
+// --- An instantiated key keeps what its declaration keeps, as in TypeScript ---
+{
+  declare const genAlias: BadGenericAliasBounded<'a'>;
+  genAlias['a']; // error: prop-missing
+
+  type LitOrParam<T extends number> = {[key: AliasLit | T]: number}; // error
+  declare const litOrParam: LitOrParam<number>;
+  litOrParam[1] as number; // ok: `[key: number]` is kept
+  litOrParam.a; // error: prop-missing
+
+  // The key is decided as declared: its instantiation, which would instantiate `Expanding`
+  // without end, is not resolved
+  type Expanding<X> = {[key: Expanding<Array<X>>['a']]: X, a: 'x' | number}; // error
+  declare const expanding: Expanding<string>;
+  expanding[1] as string; // ok
+}

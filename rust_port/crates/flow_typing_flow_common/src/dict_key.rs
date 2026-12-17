@@ -911,6 +911,51 @@ fn union_of(reason: &Reason, members: Vec<Type>) -> Option<Type> {
     }
 }
 
+/// The key an index signature keeps once its key, declared as `declared`, is instantiated as
+/// `key`. TypeScript decides the index signatures of a declaration and instantiates the ones it
+/// keeps, so the members are decided on the declaration: a key that substitution left as declared
+/// keeps the members `index_key` gives, a key declared without literal members is kept, and
+/// otherwise each member of the declared union decides its instantiation, which is dropped when the
+/// member keeps nothing, and kept as a whole otherwise. The instantiated key is never resolved,
+/// which could instantiate the type without end.
+fn instantiated_index_key<'cx, E>(
+    cx: &mut Context<'cx>,
+    declared: &Type,
+    key: &Type,
+    concretize: &mut impl FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<Option<Vec<Reached>>, E>,
+) -> Result<Option<Type>, E> {
+    if key.ptr_eq(declared) {
+        return index_key(Some(cx), key, |cx, env, trace, t| {
+            let cx = cx.expect("instantiated_index_key always passes Some(cx)");
+            concretize(cx, env, trace, t)
+        });
+    }
+    if !has_literal_dictionary_key_with(cx, declared, &mut *concretize)? {
+        return Ok(Some(key.dupe()));
+    }
+    let declared_members = union_members(declared);
+    let members = union_members(key);
+    if declared_members.len() != members.len() {
+        return Ok(Some(key.dupe()));
+    }
+    let mut kept = Vec::with_capacity(members.len());
+    for (declared_member, member) in declared_members.iter().zip(members) {
+        let declared_key = index_key(Some(&mut *cx), declared_member, |cx, env, trace, t| {
+            let cx = cx.expect("instantiated_index_key always passes Some(cx)");
+            concretize(cx, env, trace, t)
+        })?;
+        if declared_key.is_some() {
+            kept.push(member);
+        }
+    }
+    Ok(union_of(type_util::reason_of_t(key), kept))
+}
+
 /// The key an index signature written with the key `t` keeps, as `index_key` gives it, for a key
 /// whose members are decided as written.
 pub fn syntactic_index_key(t: &Type) -> Option<Type> {
@@ -919,11 +964,10 @@ pub fn syntactic_index_key(t: &Type) -> Option<Type> {
 }
 
 /// `t` without the literal members of the keys that `data` holds as declared (see
-/// `Destructor::IgnoreLiteralIndexerKeys`), described by `reason`: an index signature whose key is
-/// still the declared one keeps the members of its key that `index_key` gives, if any. A key that
-/// substitution changed is kept, as it is never resolved, which could instantiate the type without
-/// end. `concretize` gives the members of a type, or `None` when they are not known. A type that has
-/// no index signatures is kept as is.
+/// `Destructor::IgnoreLiteralIndexerKeys`), described by `reason`. A declared key that has no
+/// literal member keeps its index signature as is; otherwise the index signature keeps the members
+/// of its key that are not literal, if any. `concretize` gives the members of a type, or `None`
+/// when they are not known. A type that has no index signatures is kept as is.
 pub fn ignore_literal_indexer_keys<'cx, E>(
     cx: &mut Context<'cx>,
     reason: &Reason,
@@ -945,11 +989,10 @@ pub fn ignore_literal_indexer_keys<'cx, E>(
     let mut dicts = Vec::new();
     for (i, dict) in obj_type::get_dicts(&o.flags.obj_kind).iter().enumerate() {
         match data.keys.get(i) {
-            Some(Some(declared)) if dict.key.ptr_eq(declared) => {
-                if let Some(key) = index_key(Some(&mut *cx), &dict.key, |cx, env, trace, t| {
-                    let cx = cx.expect("ignore_literal_indexer_keys always passes Some(cx)");
-                    concretize(cx, env, trace, t)
-                })? {
+            Some(Some(declared)) => {
+                if let Some(key) =
+                    instantiated_index_key(&mut *cx, declared, &dict.key, &mut concretize)?
+                {
                     if key.ptr_eq(&dict.key) {
                         dicts.push(dict.dupe());
                     } else {

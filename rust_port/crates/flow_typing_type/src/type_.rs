@@ -6315,7 +6315,8 @@ pub struct DestructorMappedTypeData {
 pub struct DestructorIgnoreLiteralIndexerKeysData {
     /// For each index signature of the type, in order, its key as declared if it could not be
     /// decided as written. Only those keys are examined. Substitution leaves them as declared, so
-    /// that an index signature whose key it changed is told apart.
+    /// instantiating the type does not change what it keeps: TypeScript too decides the index
+    /// signatures of a declaration and instantiates the ones it keeps.
     pub keys: Rc<[Option<Type>]>,
     /// Whether an object type is exact once it has no index signatures left.
     pub exact: bool,

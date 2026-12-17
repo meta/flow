@@ -1646,5 +1646,51 @@ References:
                                   ^ [1]
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:487:12
 
-Found 153 errors
+Cannot get `genAlias['a']` because property `a` is missing in `{}` [1]. [prop-missing]
+
+   test.js:487:12
+   487|   genAlias['a']; // error: prop-missing
+                   ^^^
+
+References:
+   test.js:486:27
+   486|   declare const genAlias: BadGenericAliasBounded<'a'>;
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:489:46
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   489|   type LitOrParam<T extends number> = {[key: AliasLit | T]: number}; // error
+                                                     ^^^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:492:14
+
+Cannot get `litOrParam.a` because property `a` is missing in `{[key: number]: number}` [1]. [prop-missing]
+
+   test.js:492:14
+   492|   litOrParam.a; // error: prop-missing
+                     ^
+
+References:
+   test.js:490:29
+   490|   declare const litOrParam: LitOrParam<number>;
+                                    ^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:496:30
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   496|   type Expanding<X> = {[key: Expanding<Array<X>>['a']]: X, a: 'x' | number}; // error
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+
+Found 157 errors
