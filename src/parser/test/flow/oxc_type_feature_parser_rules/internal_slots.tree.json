@@ -1,0 +1,728 @@
+{
+  "body": [
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 1
+          }
+        },
+        "name": "A",
+        "optional": false,
+        "range": [
+          5,
+          6
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 37,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        37
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [],
+        "inexact": false,
+        "internalSlots": [
+          {
+            "id": {
+              "loc": {
+                "end": {
+                  "column": 16,
+                  "line": 1
+                },
+                "source": null,
+                "start": {
+                  "column": 12,
+                  "line": 1
+                }
+              },
+              "name": "call",
+              "optional": false,
+              "range": [
+                12,
+                16
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "loc": {
+              "end": {
+                "column": 35,
+                "line": 1
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 1
+              }
+            },
+            "method": true,
+            "optional": false,
+            "range": [
+              10,
+              35
+            ],
+            "static": false,
+            "type": "ObjectTypeInternalSlot",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 35,
+                  "line": 1
+                },
+                "source": null,
+                "start": {
+                  "column": 10,
+                  "line": 1
+                }
+              },
+              "params": [
+                {
+                  "loc": {
+                    "end": {
+                      "column": 28,
+                      "line": 1
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 19,
+                      "line": 1
+                    }
+                  },
+                  "name": {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 1
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 19,
+                        "line": 1
+                      }
+                    },
+                    "name": "x",
+                    "optional": false,
+                    "range": [
+                      19,
+                      20
+                    ],
+                    "type": "Identifier",
+                    "typeAnnotation": null
+                  },
+                  "optional": false,
+                  "range": [
+                    19,
+                    28
+                  ],
+                  "type": "FunctionTypeParam",
+                  "typeAnnotation": {
+                    "loc": {
+                      "end": {
+                        "column": 28,
+                        "line": 1
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 22,
+                        "line": 1
+                      }
+                    },
+                    "range": [
+                      22,
+                      28
+                    ],
+                    "type": "StringTypeAnnotation"
+                  }
+                }
+              ],
+              "range": [
+                10,
+                35
+              ],
+              "rest": null,
+              "returnType": {
+                "loc": {
+                  "end": {
+                    "column": 35,
+                    "line": 1
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 31,
+                    "line": 1
+                  }
+                },
+                "range": [
+                  31,
+                  35
+                ],
+                "type": "VoidTypeAnnotation"
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            }
+          }
+        ],
+        "loc": {
+          "end": {
+            "column": 36,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 1
+          }
+        },
+        "properties": [],
+        "range": [
+          9,
+          36
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 2
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 2
+          }
+        },
+        "name": "B",
+        "optional": false,
+        "range": [
+          43,
+          44
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 27,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 2
+        }
+      },
+      "range": [
+        38,
+        65
+      ],
+      "right": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [],
+        "inexact": false,
+        "internalSlots": [
+          {
+            "id": {
+              "loc": {
+                "end": {
+                  "column": 15,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 12,
+                  "line": 2
+                }
+              },
+              "name": "foo",
+              "optional": false,
+              "range": [
+                50,
+                53
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "loc": {
+              "end": {
+                "column": 25,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 2
+              }
+            },
+            "method": false,
+            "optional": false,
+            "range": [
+              48,
+              63
+            ],
+            "static": false,
+            "type": "ObjectTypeInternalSlot",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 25,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 19,
+                  "line": 2
+                }
+              },
+              "range": [
+                57,
+                63
+              ],
+              "type": "StringTypeAnnotation"
+            }
+          }
+        ],
+        "loc": {
+          "end": {
+            "column": 26,
+            "line": 2
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 2
+          }
+        },
+        "properties": [],
+        "range": [
+          47,
+          64
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    },
+    {
+      "body": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [],
+        "internalSlots": [
+          {
+            "id": {
+              "loc": {
+                "end": {
+                  "column": 15,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 11,
+                  "line": 4
+                }
+              },
+              "name": "call",
+              "optional": false,
+              "range": [
+                95,
+                99
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "loc": {
+              "end": {
+                "column": 25,
+                "line": 4
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 4
+              }
+            },
+            "method": true,
+            "optional": false,
+            "range": [
+              86,
+              109
+            ],
+            "static": true,
+            "type": "ObjectTypeInternalSlot",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 25,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 4
+                }
+              },
+              "params": [],
+              "range": [
+                86,
+                109
+              ],
+              "rest": null,
+              "returnType": {
+                "loc": {
+                  "end": {
+                    "column": 25,
+                    "line": 4
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 21,
+                    "line": 4
+                  }
+                },
+                "range": [
+                  105,
+                  109
+                ],
+                "type": "VoidTypeAnnotation"
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            }
+          }
+        ],
+        "loc": {
+          "end": {
+            "column": 1,
+            "line": 5
+          },
+          "source": null,
+          "start": {
+            "column": 16,
+            "line": 3
+          }
+        },
+        "properties": [],
+        "range": [
+          82,
+          112
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "extends": [],
+      "id": {
+        "loc": {
+          "end": {
+            "column": 15,
+            "line": 3
+          },
+          "source": null,
+          "start": {
+            "column": 14,
+            "line": 3
+          }
+        },
+        "name": "C",
+        "optional": false,
+        "range": [
+          80,
+          81
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "implements": [],
+      "loc": {
+        "end": {
+          "column": 1,
+          "line": 5
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 3
+        }
+      },
+      "mixins": [],
+      "range": [
+        66,
+        112
+      ],
+      "type": "DeclareClass",
+      "typeParameters": null
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 6
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 6
+          }
+        },
+        "name": "D",
+        "optional": false,
+        "range": [
+          118,
+          119
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 29,
+          "line": 6
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 6
+        }
+      },
+      "range": [
+        113,
+        142
+      ],
+      "right": {
+        "callProperties": [
+          {
+            "loc": {
+              "end": {
+                "column": 27,
+                "line": 6
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 6
+              }
+            },
+            "range": [
+              123,
+              140
+            ],
+            "static": false,
+            "type": "ObjectTypeCallProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 27,
+                  "line": 6
+                },
+                "source": null,
+                "start": {
+                  "column": 10,
+                  "line": 6
+                }
+              },
+              "params": [
+                {
+                  "loc": {
+                    "end": {
+                      "column": 20,
+                      "line": 6
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 11,
+                      "line": 6
+                    }
+                  },
+                  "name": {
+                    "loc": {
+                      "end": {
+                        "column": 12,
+                        "line": 6
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 11,
+                        "line": 6
+                      }
+                    },
+                    "name": "x",
+                    "optional": false,
+                    "range": [
+                      124,
+                      125
+                    ],
+                    "type": "Identifier",
+                    "typeAnnotation": null
+                  },
+                  "optional": false,
+                  "range": [
+                    124,
+                    133
+                  ],
+                  "type": "FunctionTypeParam",
+                  "typeAnnotation": {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 6
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 14,
+                        "line": 6
+                      }
+                    },
+                    "range": [
+                      127,
+                      133
+                    ],
+                    "type": "StringTypeAnnotation"
+                  }
+                }
+              ],
+              "range": [
+                123,
+                140
+              ],
+              "rest": null,
+              "returnType": {
+                "loc": {
+                  "end": {
+                    "column": 27,
+                    "line": 6
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 23,
+                    "line": 6
+                  }
+                },
+                "range": [
+                  136,
+                  140
+                ],
+                "type": "VoidTypeAnnotation"
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            }
+          }
+        ],
+        "exact": false,
+        "indexers": [],
+        "inexact": false,
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 28,
+            "line": 6
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 6
+          }
+        },
+        "properties": [],
+        "range": [
+          122,
+          141
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "type": "TypeAlias",
+      "typeParameters": null
+    }
+  ],
+  "comments": [],
+  "errors": [
+    {
+      "loc": {
+        "end": {
+          "column": 35,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 10,
+          "line": 1
+        }
+      },
+      "message": "Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 25,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 10,
+          "line": 2
+        }
+      },
+      "message": "Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 25,
+          "line": 4
+        },
+        "source": null,
+        "start": {
+          "column": 2,
+          "line": 4
+        }
+      },
+      "message": "Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`."
+    }
+  ],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 7
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    143
+  ],
+  "type": "Program"
+}

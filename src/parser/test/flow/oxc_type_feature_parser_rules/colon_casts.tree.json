@@ -1,0 +1,603 @@
+{
+  "body": [
+    {
+      "directive": null,
+      "expression": {
+        "expression": {
+          "loc": {
+            "end": {
+              "column": 2,
+              "line": 1
+            },
+            "source": null,
+            "start": {
+              "column": 1,
+              "line": 1
+            }
+          },
+          "name": "x",
+          "optional": false,
+          "range": [
+            1,
+            2
+          ],
+          "type": "Identifier",
+          "typeAnnotation": null
+        },
+        "loc": {
+          "end": {
+            "column": 11,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 0,
+            "line": 1
+          }
+        },
+        "range": [
+          0,
+          11
+        ],
+        "type": "TypeCastExpression",
+        "typeAnnotation": {
+          "loc": {
+            "end": {
+              "column": 10,
+              "line": 1
+            },
+            "source": null,
+            "start": {
+              "column": 2,
+              "line": 1
+            }
+          },
+          "range": [
+            2,
+            10
+          ],
+          "type": "TypeAnnotation",
+          "typeAnnotation": {
+            "loc": {
+              "end": {
+                "column": 10,
+                "line": 1
+              },
+              "source": null,
+              "start": {
+                "column": 4,
+                "line": 1
+              }
+            },
+            "range": [
+              4,
+              10
+            ],
+            "type": "NumberTypeAnnotation"
+          }
+        }
+      },
+      "loc": {
+        "end": {
+          "column": 12,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        12
+      ],
+      "type": "ExpressionStatement"
+    },
+    {
+      "declarations": [
+        {
+          "id": {
+            "loc": {
+              "end": {
+                "column": 7,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 6,
+                "line": 2
+              }
+            },
+            "name": "f",
+            "optional": false,
+            "range": [
+              19,
+              20
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "init": {
+            "async": false,
+            "body": {
+              "expression": {
+                "loc": {
+                  "end": {
+                    "column": 27,
+                    "line": 2
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 26,
+                    "line": 2
+                  }
+                },
+                "name": "x",
+                "optional": false,
+                "range": [
+                  39,
+                  40
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "loc": {
+                "end": {
+                  "column": 36,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 25,
+                  "line": 2
+                }
+              },
+              "range": [
+                38,
+                49
+              ],
+              "type": "TypeCastExpression",
+              "typeAnnotation": {
+                "loc": {
+                  "end": {
+                    "column": 35,
+                    "line": 2
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 27,
+                    "line": 2
+                  }
+                },
+                "range": [
+                  40,
+                  48
+                ],
+                "type": "TypeAnnotation",
+                "typeAnnotation": {
+                  "loc": {
+                    "end": {
+                      "column": 35,
+                      "line": 2
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 29,
+                      "line": 2
+                    }
+                  },
+                  "range": [
+                    42,
+                    48
+                  ],
+                  "type": "NumberTypeAnnotation"
+                }
+              }
+            },
+            "expression": true,
+            "generator": false,
+            "id": null,
+            "loc": {
+              "end": {
+                "column": 36,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 2
+              }
+            },
+            "params": [
+              {
+                "loc": {
+                  "end": {
+                    "column": 20,
+                    "line": 2
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 11,
+                    "line": 2
+                  }
+                },
+                "name": "x",
+                "optional": false,
+                "range": [
+                  24,
+                  33
+                ],
+                "type": "Identifier",
+                "typeAnnotation": {
+                  "loc": {
+                    "end": {
+                      "column": 20,
+                      "line": 2
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 12,
+                      "line": 2
+                    }
+                  },
+                  "range": [
+                    25,
+                    33
+                  ],
+                  "type": "TypeAnnotation",
+                  "typeAnnotation": {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 2
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 14,
+                        "line": 2
+                      }
+                    },
+                    "range": [
+                      27,
+                      33
+                    ],
+                    "type": "NumberTypeAnnotation"
+                  }
+                }
+              }
+            ],
+            "predicate": null,
+            "range": [
+              23,
+              49
+            ],
+            "returnType": null,
+            "type": "ArrowFunctionExpression",
+            "typeParameters": null
+          },
+          "loc": {
+            "end": {
+              "column": 36,
+              "line": 2
+            },
+            "source": null,
+            "start": {
+              "column": 6,
+              "line": 2
+            }
+          },
+          "range": [
+            19,
+            49
+          ],
+          "type": "VariableDeclarator"
+        }
+      ],
+      "kind": "const",
+      "loc": {
+        "end": {
+          "column": 37,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 2
+        }
+      },
+      "range": [
+        13,
+        50
+      ],
+      "type": "VariableDeclaration"
+    },
+    {
+      "declarations": [
+        {
+          "id": {
+            "loc": {
+              "end": {
+                "column": 7,
+                "line": 3
+              },
+              "source": null,
+              "start": {
+                "column": 6,
+                "line": 3
+              }
+            },
+            "name": "g",
+            "optional": false,
+            "range": [
+              57,
+              58
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "init": {
+            "async": true,
+            "body": {
+              "loc": {
+                "end": {
+                  "column": 32,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 31,
+                  "line": 3
+                }
+              },
+              "name": "x",
+              "optional": false,
+              "range": [
+                82,
+                83
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "expression": true,
+            "generator": false,
+            "id": null,
+            "loc": {
+              "end": {
+                "column": 32,
+                "line": 3
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 3
+              }
+            },
+            "params": [
+              {
+                "loc": {
+                  "end": {
+                    "column": 26,
+                    "line": 3
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 17,
+                    "line": 3
+                  }
+                },
+                "name": "x",
+                "optional": false,
+                "range": [
+                  68,
+                  77
+                ],
+                "type": "Identifier",
+                "typeAnnotation": {
+                  "loc": {
+                    "end": {
+                      "column": 26,
+                      "line": 3
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 18,
+                      "line": 3
+                    }
+                  },
+                  "range": [
+                    69,
+                    77
+                  ],
+                  "type": "TypeAnnotation",
+                  "typeAnnotation": {
+                    "loc": {
+                      "end": {
+                        "column": 26,
+                        "line": 3
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 20,
+                        "line": 3
+                      }
+                    },
+                    "range": [
+                      71,
+                      77
+                    ],
+                    "type": "NumberTypeAnnotation"
+                  }
+                }
+              }
+            ],
+            "predicate": null,
+            "range": [
+              61,
+              83
+            ],
+            "returnType": null,
+            "type": "ArrowFunctionExpression",
+            "typeParameters": null
+          },
+          "loc": {
+            "end": {
+              "column": 32,
+              "line": 3
+            },
+            "source": null,
+            "start": {
+              "column": 6,
+              "line": 3
+            }
+          },
+          "range": [
+            57,
+            83
+          ],
+          "type": "VariableDeclarator"
+        }
+      ],
+      "kind": "const",
+      "loc": {
+        "end": {
+          "column": 33,
+          "line": 3
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 3
+        }
+      },
+      "range": [
+        51,
+        84
+      ],
+      "type": "VariableDeclaration"
+    },
+    {
+      "directive": null,
+      "expression": {
+        "expression": {
+          "loc": {
+            "end": {
+              "column": 1,
+              "line": 4
+            },
+            "source": null,
+            "start": {
+              "column": 0,
+              "line": 4
+            }
+          },
+          "name": "x",
+          "optional": false,
+          "range": [
+            85,
+            86
+          ],
+          "type": "Identifier",
+          "typeAnnotation": null
+        },
+        "loc": {
+          "end": {
+            "column": 11,
+            "line": 4
+          },
+          "source": null,
+          "start": {
+            "column": 0,
+            "line": 4
+          }
+        },
+        "range": [
+          85,
+          96
+        ],
+        "type": "AsExpression",
+        "typeAnnotation": {
+          "loc": {
+            "end": {
+              "column": 11,
+              "line": 4
+            },
+            "source": null,
+            "start": {
+              "column": 5,
+              "line": 4
+            }
+          },
+          "range": [
+            90,
+            96
+          ],
+          "type": "NumberTypeAnnotation"
+        }
+      },
+      "loc": {
+        "end": {
+          "column": 12,
+          "line": 4
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 4
+        }
+      },
+      "range": [
+        85,
+        97
+      ],
+      "type": "ExpressionStatement"
+    }
+  ],
+  "comments": [],
+  "errors": [
+    {
+      "loc": {
+        "end": {
+          "column": 10,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 2,
+          "line": 1
+        }
+      },
+      "message": "Unexpected `(expr: Type)` type cast. Write it as `expr as Type`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 35,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 27,
+          "line": 2
+        }
+      },
+      "message": "Unexpected `(expr: Type)` type cast. Write it as `expr as Type`."
+    }
+  ],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 5
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    98
+  ],
+  "type": "Program"
+}

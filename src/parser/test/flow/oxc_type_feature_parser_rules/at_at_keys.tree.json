@@ -1,0 +1,1213 @@
+{
+  "body": [
+    {
+      "body": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [],
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 1,
+            "line": 8
+          },
+          "source": null,
+          "start": {
+            "column": 12,
+            "line": 1
+          }
+        },
+        "properties": [
+          {
+            "abstract": false,
+            "init": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 12,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 2
+                }
+              },
+              "name": "@@iterator",
+              "optional": false,
+              "range": [
+                16,
+                26
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 32,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 2
+              }
+            },
+            "method": true,
+            "optional": false,
+            "proto": false,
+            "range": [
+              16,
+              46
+            ],
+            "static": false,
+            "type": "ObjectTypeProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 32,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 2
+                }
+              },
+              "params": [],
+              "range": [
+                16,
+                46
+              ],
+              "rest": null,
+              "returnType": {
+                "id": {
+                  "loc": {
+                    "end": {
+                      "column": 24,
+                      "line": 2
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 16,
+                      "line": 2
+                    }
+                  },
+                  "name": "Iterator",
+                  "optional": false,
+                  "range": [
+                    30,
+                    38
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "loc": {
+                  "end": {
+                    "column": 32,
+                    "line": 2
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 16,
+                    "line": 2
+                  }
+                },
+                "range": [
+                  30,
+                  46
+                ],
+                "type": "GenericTypeAnnotation",
+                "typeArguments": {
+                  "loc": {
+                    "end": {
+                      "column": 32,
+                      "line": 2
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 24,
+                      "line": 2
+                    }
+                  },
+                  "params": [
+                    {
+                      "loc": {
+                        "end": {
+                          "column": 31,
+                          "line": 2
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 25,
+                          "line": 2
+                        }
+                      },
+                      "range": [
+                        39,
+                        45
+                      ],
+                      "type": "StringTypeAnnotation"
+                    }
+                  ],
+                  "range": [
+                    38,
+                    46
+                  ],
+                  "type": "TypeParameterInstantiation"
+                }
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            },
+            "variance": null
+          },
+          {
+            "abstract": false,
+            "init": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 17,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 3
+                }
+              },
+              "name": "@@asyncIterator",
+              "optional": false,
+              "range": [
+                50,
+                65
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 42,
+                "line": 3
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 3
+              }
+            },
+            "method": true,
+            "optional": false,
+            "proto": false,
+            "range": [
+              50,
+              90
+            ],
+            "static": false,
+            "type": "ObjectTypeProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 42,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 3
+                }
+              },
+              "params": [],
+              "range": [
+                50,
+                90
+              ],
+              "rest": null,
+              "returnType": {
+                "id": {
+                  "loc": {
+                    "end": {
+                      "column": 34,
+                      "line": 3
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 21,
+                      "line": 3
+                    }
+                  },
+                  "name": "AsyncIterator",
+                  "optional": false,
+                  "range": [
+                    69,
+                    82
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "loc": {
+                  "end": {
+                    "column": 42,
+                    "line": 3
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 21,
+                    "line": 3
+                  }
+                },
+                "range": [
+                  69,
+                  90
+                ],
+                "type": "GenericTypeAnnotation",
+                "typeArguments": {
+                  "loc": {
+                    "end": {
+                      "column": 42,
+                      "line": 3
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 34,
+                      "line": 3
+                    }
+                  },
+                  "params": [
+                    {
+                      "loc": {
+                        "end": {
+                          "column": 41,
+                          "line": 3
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 35,
+                          "line": 3
+                        }
+                      },
+                      "range": [
+                        83,
+                        89
+                      ],
+                      "type": "StringTypeAnnotation"
+                    }
+                  ],
+                  "range": [
+                    82,
+                    90
+                  ],
+                  "type": "TypeParameterInstantiation"
+                }
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            },
+            "variance": null
+          },
+          {
+            "abstract": false,
+            "init": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 11,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 4
+                }
+              },
+              "name": "@@dispose",
+              "optional": false,
+              "range": [
+                94,
+                103
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 19,
+                "line": 4
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 4
+              }
+            },
+            "method": true,
+            "optional": false,
+            "proto": false,
+            "range": [
+              94,
+              111
+            ],
+            "static": false,
+            "type": "ObjectTypeProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 19,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 4
+                }
+              },
+              "params": [],
+              "range": [
+                94,
+                111
+              ],
+              "rest": null,
+              "returnType": {
+                "loc": {
+                  "end": {
+                    "column": 19,
+                    "line": 4
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 15,
+                    "line": 4
+                  }
+                },
+                "range": [
+                  107,
+                  111
+                ],
+                "type": "VoidTypeAnnotation"
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            },
+            "variance": null
+          },
+          {
+            "abstract": false,
+            "init": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 16,
+                  "line": 5
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 5
+                }
+              },
+              "name": "@@asyncDispose",
+              "optional": false,
+              "range": [
+                115,
+                129
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 33,
+                "line": 5
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 5
+              }
+            },
+            "method": true,
+            "optional": false,
+            "proto": false,
+            "range": [
+              115,
+              146
+            ],
+            "static": false,
+            "type": "ObjectTypeProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 33,
+                  "line": 5
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 5
+                }
+              },
+              "params": [],
+              "range": [
+                115,
+                146
+              ],
+              "rest": null,
+              "returnType": {
+                "id": {
+                  "loc": {
+                    "end": {
+                      "column": 27,
+                      "line": 5
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 20,
+                      "line": 5
+                    }
+                  },
+                  "name": "Promise",
+                  "optional": false,
+                  "range": [
+                    133,
+                    140
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "loc": {
+                  "end": {
+                    "column": 33,
+                    "line": 5
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 20,
+                    "line": 5
+                  }
+                },
+                "range": [
+                  133,
+                  146
+                ],
+                "type": "GenericTypeAnnotation",
+                "typeArguments": {
+                  "loc": {
+                    "end": {
+                      "column": 33,
+                      "line": 5
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 27,
+                      "line": 5
+                    }
+                  },
+                  "params": [
+                    {
+                      "loc": {
+                        "end": {
+                          "column": 32,
+                          "line": 5
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 28,
+                          "line": 5
+                        }
+                      },
+                      "range": [
+                        141,
+                        145
+                      ],
+                      "type": "VoidTypeAnnotation"
+                    }
+                  ],
+                  "range": [
+                    140,
+                    146
+                  ],
+                  "type": "TypeParameterInstantiation"
+                }
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            },
+            "variance": null
+          },
+          {
+            "abstract": false,
+            "computed": true,
+            "init": null,
+            "key": {
+              "computed": false,
+              "loc": {
+                "end": {
+                  "column": 18,
+                  "line": 6
+                },
+                "source": null,
+                "start": {
+                  "column": 3,
+                  "line": 6
+                }
+              },
+              "object": {
+                "loc": {
+                  "end": {
+                    "column": 9,
+                    "line": 6
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 3,
+                    "line": 6
+                  }
+                },
+                "name": "Symbol",
+                "optional": false,
+                "range": [
+                  151,
+                  157
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "optional": false,
+              "property": {
+                "loc": {
+                  "end": {
+                    "column": 18,
+                    "line": 6
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 10,
+                    "line": 6
+                  }
+                },
+                "name": "iterator",
+                "optional": false,
+                "range": [
+                  158,
+                  166
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "range": [
+                151,
+                166
+              ],
+              "type": "MemberExpression"
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 39,
+                "line": 6
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 6
+              }
+            },
+            "method": true,
+            "optional": false,
+            "proto": false,
+            "range": [
+              150,
+              187
+            ],
+            "static": false,
+            "type": "ObjectTypeProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 39,
+                  "line": 6
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 6
+                }
+              },
+              "params": [],
+              "range": [
+                150,
+                187
+              ],
+              "rest": null,
+              "returnType": {
+                "id": {
+                  "loc": {
+                    "end": {
+                      "column": 31,
+                      "line": 6
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 23,
+                      "line": 6
+                    }
+                  },
+                  "name": "Iterator",
+                  "optional": false,
+                  "range": [
+                    171,
+                    179
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "loc": {
+                  "end": {
+                    "column": 39,
+                    "line": 6
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 23,
+                    "line": 6
+                  }
+                },
+                "range": [
+                  171,
+                  187
+                ],
+                "type": "GenericTypeAnnotation",
+                "typeArguments": {
+                  "loc": {
+                    "end": {
+                      "column": 39,
+                      "line": 6
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 31,
+                      "line": 6
+                    }
+                  },
+                  "params": [
+                    {
+                      "loc": {
+                        "end": {
+                          "column": 38,
+                          "line": 6
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 32,
+                          "line": 6
+                        }
+                      },
+                      "range": [
+                        180,
+                        186
+                      ],
+                      "type": "StringTypeAnnotation"
+                    }
+                  ],
+                  "range": [
+                    179,
+                    187
+                  ],
+                  "type": "TypeParameterInstantiation"
+                }
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            },
+            "variance": null
+          },
+          {
+            "abstract": false,
+            "computed": true,
+            "init": null,
+            "key": {
+              "computed": false,
+              "loc": {
+                "end": {
+                  "column": 17,
+                  "line": 7
+                },
+                "source": null,
+                "start": {
+                  "column": 3,
+                  "line": 7
+                }
+              },
+              "object": {
+                "loc": {
+                  "end": {
+                    "column": 9,
+                    "line": 7
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 3,
+                    "line": 7
+                  }
+                },
+                "name": "Symbol",
+                "optional": false,
+                "range": [
+                  192,
+                  198
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "optional": false,
+              "property": {
+                "loc": {
+                  "end": {
+                    "column": 17,
+                    "line": 7
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 10,
+                    "line": 7
+                  }
+                },
+                "name": "dispose",
+                "optional": false,
+                "range": [
+                  199,
+                  206
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "range": [
+                192,
+                206
+              ],
+              "type": "MemberExpression"
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 26,
+                "line": 7
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 7
+              }
+            },
+            "method": true,
+            "optional": false,
+            "proto": false,
+            "range": [
+              191,
+              215
+            ],
+            "static": false,
+            "type": "ObjectTypeProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 26,
+                  "line": 7
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 7
+                }
+              },
+              "params": [],
+              "range": [
+                191,
+                215
+              ],
+              "rest": null,
+              "returnType": {
+                "loc": {
+                  "end": {
+                    "column": 26,
+                    "line": 7
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 22,
+                    "line": 7
+                  }
+                },
+                "range": [
+                  211,
+                  215
+                ],
+                "type": "VoidTypeAnnotation"
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            },
+            "variance": null
+          }
+        ],
+        "range": [
+          12,
+          218
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "extends": [],
+      "id": {
+        "loc": {
+          "end": {
+            "column": 11,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 10,
+            "line": 1
+          }
+        },
+        "name": "I",
+        "optional": false,
+        "range": [
+          10,
+          11
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 1,
+          "line": 8
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        218
+      ],
+      "type": "InterfaceDeclaration",
+      "typeParameters": null
+    },
+    {
+      "body": {
+        "callProperties": [],
+        "exact": false,
+        "indexers": [],
+        "internalSlots": [],
+        "loc": {
+          "end": {
+            "column": 1,
+            "line": 11
+          },
+          "source": null,
+          "start": {
+            "column": 16,
+            "line": 9
+          }
+        },
+        "properties": [
+          {
+            "abstract": false,
+            "init": null,
+            "key": {
+              "loc": {
+                "end": {
+                  "column": 19,
+                  "line": 10
+                },
+                "source": null,
+                "start": {
+                  "column": 9,
+                  "line": 10
+                }
+              },
+              "name": "@@iterator",
+              "optional": false,
+              "range": [
+                246,
+                256
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "kind": "init",
+            "loc": {
+              "end": {
+                "column": 39,
+                "line": 10
+              },
+              "source": null,
+              "start": {
+                "column": 2,
+                "line": 10
+              }
+            },
+            "method": true,
+            "optional": false,
+            "proto": false,
+            "range": [
+              239,
+              276
+            ],
+            "static": true,
+            "type": "ObjectTypeProperty",
+            "value": {
+              "loc": {
+                "end": {
+                  "column": 39,
+                  "line": 10
+                },
+                "source": null,
+                "start": {
+                  "column": 2,
+                  "line": 10
+                }
+              },
+              "params": [],
+              "range": [
+                239,
+                276
+              ],
+              "rest": null,
+              "returnType": {
+                "id": {
+                  "loc": {
+                    "end": {
+                      "column": 31,
+                      "line": 10
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 23,
+                      "line": 10
+                    }
+                  },
+                  "name": "Iterator",
+                  "optional": false,
+                  "range": [
+                    260,
+                    268
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "loc": {
+                  "end": {
+                    "column": 39,
+                    "line": 10
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 23,
+                    "line": 10
+                  }
+                },
+                "range": [
+                  260,
+                  276
+                ],
+                "type": "GenericTypeAnnotation",
+                "typeArguments": {
+                  "loc": {
+                    "end": {
+                      "column": 39,
+                      "line": 10
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 31,
+                      "line": 10
+                    }
+                  },
+                  "params": [
+                    {
+                      "loc": {
+                        "end": {
+                          "column": 38,
+                          "line": 10
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 32,
+                          "line": 10
+                        }
+                      },
+                      "range": [
+                        269,
+                        275
+                      ],
+                      "type": "StringTypeAnnotation"
+                    }
+                  ],
+                  "range": [
+                    268,
+                    276
+                  ],
+                  "type": "TypeParameterInstantiation"
+                }
+              },
+              "this": null,
+              "type": "FunctionTypeAnnotation",
+              "typeParameters": null
+            },
+            "variance": null
+          }
+        ],
+        "range": [
+          235,
+          279
+        ],
+        "type": "ObjectTypeAnnotation"
+      },
+      "extends": [],
+      "id": {
+        "loc": {
+          "end": {
+            "column": 15,
+            "line": 9
+          },
+          "source": null,
+          "start": {
+            "column": 14,
+            "line": 9
+          }
+        },
+        "name": "C",
+        "optional": false,
+        "range": [
+          233,
+          234
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "implements": [],
+      "loc": {
+        "end": {
+          "column": 1,
+          "line": 11
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 9
+        }
+      },
+      "mixins": [],
+      "range": [
+        219,
+        279
+      ],
+      "type": "DeclareClass",
+      "typeParameters": null
+    }
+  ],
+  "comments": [],
+  "errors": [
+    {
+      "loc": {
+        "end": {
+          "column": 12,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 2,
+          "line": 2
+        }
+      },
+      "message": "Unexpected `@@iterator` key. Write it as `[Symbol.iterator]`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 17,
+          "line": 3
+        },
+        "source": null,
+        "start": {
+          "column": 2,
+          "line": 3
+        }
+      },
+      "message": "Unexpected `@@asyncIterator` key. Write it as `[Symbol.asyncIterator]`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 11,
+          "line": 4
+        },
+        "source": null,
+        "start": {
+          "column": 2,
+          "line": 4
+        }
+      },
+      "message": "Unexpected `@@dispose` key. Write it as `[Symbol.dispose]`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 16,
+          "line": 5
+        },
+        "source": null,
+        "start": {
+          "column": 2,
+          "line": 5
+        }
+      },
+      "message": "Unexpected `@@asyncDispose` key. Write it as `[Symbol.asyncDispose]`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 19,
+          "line": 10
+        },
+        "source": null,
+        "start": {
+          "column": 9,
+          "line": 10
+        }
+      },
+      "message": "Unexpected `@@iterator` key. Write it as `[Symbol.iterator]`."
+    }
+  ],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 12
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    280
+  ],
+  "type": "Program"
+}

@@ -81,14 +81,21 @@ const EXPECTED_PACKAGE_ERRORS = new Map([
   // boundary, so these fixtures parse there under the default rules.
   ...[
     'arrow_function_annotations',
+    'at_at_keys',
+    'checks_predicates',
+    'colon_casts',
     'declare_class_separator',
     'declare_function_param_names',
+    'exact_objects',
+    'existential_type',
     'function_type_in_union',
     'function_type_param_names',
     'indexer_key_names',
+    'internal_slots',
     'mapped_type_separator',
     'method_param_names',
     'setters',
+    'type_param_colon_bounds',
     'typescript_file',
   ].map(name => [`oxc_type_feature_parser_rules/${name}`, []]),
   [

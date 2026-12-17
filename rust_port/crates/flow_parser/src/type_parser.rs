@@ -767,6 +767,9 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
     let loc = peek::loc(env).dupe();
     match peek::token(env).clone() {
         TokenKind::TMult => {
+            if env.oxc_type_feature_parser_rules() {
+                env.error_at_without_rollback(loc.dupe(), ParseError::UnexpectedExistentialType);
+            }
             let leading = peek::comments(env);
             eat::token(env)?;
             let trailing = eat::trailing_comments(env);
@@ -3273,6 +3276,9 @@ fn object_type(
             })
         })?;
         slot.loc = loc;
+        if env.oxc_type_feature_parser_rules() {
+            env.error_at_without_rollback(slot.loc.dupe(), ParseError::UnexpectedInternalSlot);
+        }
 
         Ok(types::object::Property::InternalSlot(slot))
     }
@@ -4081,6 +4087,15 @@ fn object_type(
                 eat::push_lex_mode(env, LexMode::Normal);
                 let key = object_parser::key(env, false)?;
                 eat::pop_lex_mode(env);
+                if env.oxc_type_feature_parser_rules()
+                    && let (_, expression::object::Key::Identifier(id)) = &key
+                    && let Some(symbol) = id.name.as_str().strip_prefix("@@")
+                {
+                    env.error_at_without_rollback(
+                        id.loc.dupe(),
+                        ParseError::UnexpectedAtAtKey(symbol.to_owned()),
+                    );
+                }
                 Ok(key)
             }
 
@@ -4232,6 +4247,10 @@ fn object_type(
     // Main object_type implementation
     let exact = _allow_exact && peek::token(env) == &TokenKind::TLcurlybar;
     let allow_inexact = _allow_exact && !exact;
+    if exact && env.oxc_type_feature_parser_rules() {
+        let loc = peek::loc(env).dupe();
+        env.error_at_without_rollback(loc, ParseError::UnexpectedExplicitExactObject);
+    }
 
     with_loc(None, env, |env| {
         let leading = peek::comments(env);
@@ -4346,10 +4365,19 @@ fn bounded_type(
     let (loc, (name, bound, bound_kind)) = with_loc(None, env, |env| {
         let name = type_identifier(env)?;
         let (bound, bound_kind) = match peek::token(env) {
-            TokenKind::TColon => (
-                types::AnnotationOrHint::Available(annotation(env)?),
-                types::type_param::BoundKind::Colon,
-            ),
+            TokenKind::TColon => {
+                let bound = annotation(env)?;
+                if env.oxc_type_feature_parser_rules() {
+                    env.error_at_without_rollback(
+                        bound.loc.dupe(),
+                        ParseError::UnexpectedTypeParamColonBound,
+                    );
+                }
+                (
+                    types::AnnotationOrHint::Available(bound),
+                    types::type_param::BoundKind::Colon,
+                )
+            }
             TokenKind::TExtends => {
                 let (loc, bound_type) = with_loc(None, env, |env| {
                     eat::token(env)?;
@@ -5121,9 +5149,17 @@ fn predicate_checks_contents(
     }
 }
 
+fn error_on_checks_predicate(env: &mut ParserEnv) {
+    if env.oxc_type_feature_parser_rules() {
+        let loc = peek::loc(env).dupe();
+        env.error_at_without_rollback(loc, ParseError::UnexpectedChecksPredicate);
+    }
+}
+
 fn predicate(env: &mut ParserEnv) -> Result<types::Predicate<Loc, Loc>, Rollback> {
     let (loc, mut predicate) = with_loc(None, env, |env| {
         let leading = peek::comments(env);
+        error_on_checks_predicate(env);
         expect::token(env, TokenKind::TChecks)?;
         predicate_checks_contents(env, leading)
     })?;
@@ -5147,6 +5183,7 @@ fn no_annot_predicate(
     env.with_no_anon_function_type(false, |env| {
         let (loc, mut predicate) = with_loc(Some(start_loc), env, |env| {
             let leading = peek::comments(env);
+            error_on_checks_predicate(env);
             expect::token(env, TokenKind::TChecks)?;
             predicate_checks_contents(env, leading)
         })?;

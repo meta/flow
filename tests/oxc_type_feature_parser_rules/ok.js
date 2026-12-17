@@ -12,5 +12,13 @@ declare class C {
   b: number;
 }
 const f = (cb: (x: string) => void): void => {};
+const cast = 1 as number;
+type Exact = {a: string};
+type Bounded<T extends string> = T;
+interface Iter {
+  [Symbol.iterator](): Iterator<string>;
+}
+type Callable = {(): void};
+declare function isString(x: unknown): x is string;
 
 libNamed('');

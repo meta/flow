@@ -1,0 +1,906 @@
+{
+  "body": [
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 1
+          }
+        },
+        "name": "A",
+        "optional": false,
+        "range": [
+          5,
+          6
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 22,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 1
+        }
+      },
+      "range": [
+        0,
+        22
+      ],
+      "right": {
+        "id": {
+          "loc": {
+            "end": {
+              "column": 21,
+              "line": 1
+            },
+            "source": null,
+            "start": {
+              "column": 20,
+              "line": 1
+            }
+          },
+          "name": "T",
+          "optional": false,
+          "range": [
+            20,
+            21
+          ],
+          "type": "Identifier",
+          "typeAnnotation": null
+        },
+        "loc": {
+          "end": {
+            "column": 21,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 20,
+            "line": 1
+          }
+        },
+        "range": [
+          20,
+          21
+        ],
+        "type": "GenericTypeAnnotation",
+        "typeArguments": null
+      },
+      "type": "TypeAlias",
+      "typeParameters": {
+        "loc": {
+          "end": {
+            "column": 17,
+            "line": 1
+          },
+          "source": null,
+          "start": {
+            "column": 6,
+            "line": 1
+          }
+        },
+        "params": [
+          {
+            "bound": {
+              "loc": {
+                "end": {
+                  "column": 16,
+                  "line": 1
+                },
+                "source": null,
+                "start": {
+                  "column": 10,
+                  "line": 1
+                }
+              },
+              "range": [
+                10,
+                16
+              ],
+              "type": "StringTypeAnnotation"
+            },
+            "const": false,
+            "default": null,
+            "loc": {
+              "end": {
+                "column": 16,
+                "line": 1
+              },
+              "source": null,
+              "start": {
+                "column": 7,
+                "line": 1
+              }
+            },
+            "name": "T",
+            "range": [
+              7,
+              16
+            ],
+            "type": "TypeParameter",
+            "variance": null
+          }
+        ],
+        "range": [
+          6,
+          17
+        ],
+        "type": "TypeParameterDeclaration"
+      }
+    },
+    {
+      "async": false,
+      "body": {
+        "body": [],
+        "loc": {
+          "end": {
+            "column": 33,
+            "line": 2
+          },
+          "source": null,
+          "start": {
+            "column": 31,
+            "line": 2
+          }
+        },
+        "range": [
+          54,
+          56
+        ],
+        "type": "BlockStatement"
+      },
+      "expression": false,
+      "generator": false,
+      "id": {
+        "loc": {
+          "end": {
+            "column": 10,
+            "line": 2
+          },
+          "source": null,
+          "start": {
+            "column": 9,
+            "line": 2
+          }
+        },
+        "name": "f",
+        "optional": false,
+        "range": [
+          32,
+          33
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 33,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 2
+        }
+      },
+      "params": [
+        {
+          "loc": {
+            "end": {
+              "column": 26,
+              "line": 2
+            },
+            "source": null,
+            "start": {
+              "column": 22,
+              "line": 2
+            }
+          },
+          "name": "x",
+          "optional": false,
+          "range": [
+            45,
+            49
+          ],
+          "type": "Identifier",
+          "typeAnnotation": {
+            "loc": {
+              "end": {
+                "column": 26,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 23,
+                "line": 2
+              }
+            },
+            "range": [
+              46,
+              49
+            ],
+            "type": "TypeAnnotation",
+            "typeAnnotation": {
+              "id": {
+                "loc": {
+                  "end": {
+                    "column": 26,
+                    "line": 2
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 25,
+                    "line": 2
+                  }
+                },
+                "name": "T",
+                "optional": false,
+                "range": [
+                  48,
+                  49
+                ],
+                "type": "Identifier",
+                "typeAnnotation": null
+              },
+              "loc": {
+                "end": {
+                  "column": 26,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 25,
+                  "line": 2
+                }
+              },
+              "range": [
+                48,
+                49
+              ],
+              "type": "GenericTypeAnnotation",
+              "typeArguments": null
+            }
+          }
+        }
+      ],
+      "predicate": null,
+      "range": [
+        23,
+        56
+      ],
+      "returnType": {
+        "loc": {
+          "end": {
+            "column": 30,
+            "line": 2
+          },
+          "source": null,
+          "start": {
+            "column": 27,
+            "line": 2
+          }
+        },
+        "range": [
+          50,
+          53
+        ],
+        "type": "TypeAnnotation",
+        "typeAnnotation": {
+          "id": {
+            "loc": {
+              "end": {
+                "column": 30,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 29,
+                "line": 2
+              }
+            },
+            "name": "T",
+            "optional": false,
+            "range": [
+              52,
+              53
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "loc": {
+            "end": {
+              "column": 30,
+              "line": 2
+            },
+            "source": null,
+            "start": {
+              "column": 29,
+              "line": 2
+            }
+          },
+          "range": [
+            52,
+            53
+          ],
+          "type": "GenericTypeAnnotation",
+          "typeArguments": null
+        }
+      },
+      "type": "FunctionDeclaration",
+      "typeParameters": {
+        "loc": {
+          "end": {
+            "column": 21,
+            "line": 2
+          },
+          "source": null,
+          "start": {
+            "column": 10,
+            "line": 2
+          }
+        },
+        "params": [
+          {
+            "bound": {
+              "loc": {
+                "end": {
+                  "column": 20,
+                  "line": 2
+                },
+                "source": null,
+                "start": {
+                  "column": 14,
+                  "line": 2
+                }
+              },
+              "range": [
+                37,
+                43
+              ],
+              "type": "StringTypeAnnotation"
+            },
+            "const": false,
+            "default": null,
+            "loc": {
+              "end": {
+                "column": 20,
+                "line": 2
+              },
+              "source": null,
+              "start": {
+                "column": 11,
+                "line": 2
+              }
+            },
+            "name": "T",
+            "range": [
+              34,
+              43
+            ],
+            "type": "TypeParameter",
+            "variance": null
+          }
+        ],
+        "range": [
+          33,
+          44
+        ],
+        "type": "TypeParameterDeclaration"
+      }
+    },
+    {
+      "declarations": [
+        {
+          "id": {
+            "loc": {
+              "end": {
+                "column": 7,
+                "line": 3
+              },
+              "source": null,
+              "start": {
+                "column": 6,
+                "line": 3
+              }
+            },
+            "name": "g",
+            "optional": false,
+            "range": [
+              63,
+              64
+            ],
+            "type": "Identifier",
+            "typeAnnotation": null
+          },
+          "init": {
+            "async": false,
+            "body": {
+              "loc": {
+                "end": {
+                  "column": 35,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 34,
+                  "line": 3
+                }
+              },
+              "name": "x",
+              "optional": false,
+              "range": [
+                91,
+                92
+              ],
+              "type": "Identifier",
+              "typeAnnotation": null
+            },
+            "expression": true,
+            "generator": false,
+            "id": null,
+            "loc": {
+              "end": {
+                "column": 35,
+                "line": 3
+              },
+              "source": null,
+              "start": {
+                "column": 10,
+                "line": 3
+              }
+            },
+            "params": [
+              {
+                "loc": {
+                  "end": {
+                    "column": 26,
+                    "line": 3
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 22,
+                    "line": 3
+                  }
+                },
+                "name": "x",
+                "optional": false,
+                "range": [
+                  79,
+                  83
+                ],
+                "type": "Identifier",
+                "typeAnnotation": {
+                  "loc": {
+                    "end": {
+                      "column": 26,
+                      "line": 3
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 23,
+                      "line": 3
+                    }
+                  },
+                  "range": [
+                    80,
+                    83
+                  ],
+                  "type": "TypeAnnotation",
+                  "typeAnnotation": {
+                    "id": {
+                      "loc": {
+                        "end": {
+                          "column": 26,
+                          "line": 3
+                        },
+                        "source": null,
+                        "start": {
+                          "column": 25,
+                          "line": 3
+                        }
+                      },
+                      "name": "T",
+                      "optional": false,
+                      "range": [
+                        82,
+                        83
+                      ],
+                      "type": "Identifier",
+                      "typeAnnotation": null
+                    },
+                    "loc": {
+                      "end": {
+                        "column": 26,
+                        "line": 3
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 25,
+                        "line": 3
+                      }
+                    },
+                    "range": [
+                      82,
+                      83
+                    ],
+                    "type": "GenericTypeAnnotation",
+                    "typeArguments": null
+                  }
+                }
+              }
+            ],
+            "predicate": null,
+            "range": [
+              67,
+              92
+            ],
+            "returnType": {
+              "loc": {
+                "end": {
+                  "column": 30,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 27,
+                  "line": 3
+                }
+              },
+              "range": [
+                84,
+                87
+              ],
+              "type": "TypeAnnotation",
+              "typeAnnotation": {
+                "id": {
+                  "loc": {
+                    "end": {
+                      "column": 30,
+                      "line": 3
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 29,
+                      "line": 3
+                    }
+                  },
+                  "name": "T",
+                  "optional": false,
+                  "range": [
+                    86,
+                    87
+                  ],
+                  "type": "Identifier",
+                  "typeAnnotation": null
+                },
+                "loc": {
+                  "end": {
+                    "column": 30,
+                    "line": 3
+                  },
+                  "source": null,
+                  "start": {
+                    "column": 29,
+                    "line": 3
+                  }
+                },
+                "range": [
+                  86,
+                  87
+                ],
+                "type": "GenericTypeAnnotation",
+                "typeArguments": null
+              }
+            },
+            "type": "ArrowFunctionExpression",
+            "typeParameters": {
+              "loc": {
+                "end": {
+                  "column": 21,
+                  "line": 3
+                },
+                "source": null,
+                "start": {
+                  "column": 10,
+                  "line": 3
+                }
+              },
+              "params": [
+                {
+                  "bound": {
+                    "loc": {
+                      "end": {
+                        "column": 20,
+                        "line": 3
+                      },
+                      "source": null,
+                      "start": {
+                        "column": 14,
+                        "line": 3
+                      }
+                    },
+                    "range": [
+                      71,
+                      77
+                    ],
+                    "type": "StringTypeAnnotation"
+                  },
+                  "const": false,
+                  "default": null,
+                  "loc": {
+                    "end": {
+                      "column": 20,
+                      "line": 3
+                    },
+                    "source": null,
+                    "start": {
+                      "column": 11,
+                      "line": 3
+                    }
+                  },
+                  "name": "T",
+                  "range": [
+                    68,
+                    77
+                  ],
+                  "type": "TypeParameter",
+                  "variance": null
+                }
+              ],
+              "range": [
+                67,
+                78
+              ],
+              "type": "TypeParameterDeclaration"
+            }
+          },
+          "loc": {
+            "end": {
+              "column": 35,
+              "line": 3
+            },
+            "source": null,
+            "start": {
+              "column": 6,
+              "line": 3
+            }
+          },
+          "range": [
+            63,
+            92
+          ],
+          "type": "VariableDeclarator"
+        }
+      ],
+      "kind": "const",
+      "loc": {
+        "end": {
+          "column": 36,
+          "line": 3
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 3
+        }
+      },
+      "range": [
+        57,
+        93
+      ],
+      "type": "VariableDeclaration"
+    },
+    {
+      "id": {
+        "loc": {
+          "end": {
+            "column": 6,
+            "line": 4
+          },
+          "source": null,
+          "start": {
+            "column": 5,
+            "line": 4
+          }
+        },
+        "name": "B",
+        "optional": false,
+        "range": [
+          99,
+          100
+        ],
+        "type": "Identifier",
+        "typeAnnotation": null
+      },
+      "loc": {
+        "end": {
+          "column": 29,
+          "line": 4
+        },
+        "source": null,
+        "start": {
+          "column": 0,
+          "line": 4
+        }
+      },
+      "range": [
+        94,
+        123
+      ],
+      "right": {
+        "id": {
+          "loc": {
+            "end": {
+              "column": 28,
+              "line": 4
+            },
+            "source": null,
+            "start": {
+              "column": 27,
+              "line": 4
+            }
+          },
+          "name": "T",
+          "optional": false,
+          "range": [
+            121,
+            122
+          ],
+          "type": "Identifier",
+          "typeAnnotation": null
+        },
+        "loc": {
+          "end": {
+            "column": 28,
+            "line": 4
+          },
+          "source": null,
+          "start": {
+            "column": 27,
+            "line": 4
+          }
+        },
+        "range": [
+          121,
+          122
+        ],
+        "type": "GenericTypeAnnotation",
+        "typeArguments": null
+      },
+      "type": "TypeAlias",
+      "typeParameters": {
+        "loc": {
+          "end": {
+            "column": 24,
+            "line": 4
+          },
+          "source": null,
+          "start": {
+            "column": 6,
+            "line": 4
+          }
+        },
+        "params": [
+          {
+            "bound": {
+              "loc": {
+                "end": {
+                  "column": 23,
+                  "line": 4
+                },
+                "source": null,
+                "start": {
+                  "column": 17,
+                  "line": 4
+                }
+              },
+              "range": [
+                111,
+                117
+              ],
+              "type": "StringTypeAnnotation"
+            },
+            "const": false,
+            "default": null,
+            "loc": {
+              "end": {
+                "column": 23,
+                "line": 4
+              },
+              "source": null,
+              "start": {
+                "column": 7,
+                "line": 4
+              }
+            },
+            "name": "T",
+            "range": [
+              101,
+              117
+            ],
+            "type": "TypeParameter",
+            "usesExtendsBound": true,
+            "variance": null
+          }
+        ],
+        "range": [
+          100,
+          118
+        ],
+        "type": "TypeParameterDeclaration"
+      }
+    }
+  ],
+  "comments": [],
+  "errors": [
+    {
+      "loc": {
+        "end": {
+          "column": 16,
+          "line": 1
+        },
+        "source": null,
+        "start": {
+          "column": 8,
+          "line": 1
+        }
+      },
+      "message": "Type parameter bounds must use `extends`. Write `T: Bound` as `T extends Bound`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 20,
+          "line": 2
+        },
+        "source": null,
+        "start": {
+          "column": 12,
+          "line": 2
+        }
+      },
+      "message": "Type parameter bounds must use `extends`. Write `T: Bound` as `T extends Bound`."
+    },
+    {
+      "loc": {
+        "end": {
+          "column": 20,
+          "line": 3
+        },
+        "source": null,
+        "start": {
+          "column": 12,
+          "line": 3
+        }
+      },
+      "message": "Type parameter bounds must use `extends`. Write `T: Bound` as `T extends Bound`."
+    }
+  ],
+  "loc": {
+    "end": {
+      "column": 0,
+      "line": 5
+    },
+    "source": null,
+    "start": {
+      "column": 0,
+      "line": 1
+    }
+  },
+  "range": [
+    0,
+    124
+  ],
+  "type": "Program"
+}

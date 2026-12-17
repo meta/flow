@@ -268,10 +268,16 @@ pub enum ParseError {
     UnboundPrivate(String),
     Unexpected(String),
     UnexpectedTokenIllegal,
+    UnexpectedAtAtKey(String),
+    UnexpectedChecksPredicate,
+    UnexpectedColonTypeCast,
     UnexpectedCommaAfterMappedType,
     UnexpectedCommaBetweenClassMembers,
     UnexpectedEOS,
+    UnexpectedExistentialType,
+    UnexpectedExplicitExactObject,
     UnexpectedExplicitInexactInObject,
+    UnexpectedInternalSlot,
     UnexpectedOpaqueTypeAlias,
     UnexpectedProto,
     UnexpectedReserved,
@@ -292,6 +298,7 @@ pub enum ParseError {
     UnexpectedTypeInterface,
     UnexpectedTypeModifier,
     UnexpectedTypeOperator,
+    UnexpectedTypeParamColonBound,
     UnexpectedVariance,
     UnexpectedWithExpected(String, String),
     UnknownLabel(String),
@@ -1085,6 +1092,25 @@ impl fmt::Display for ParseError {
             Self::UnexpectedTokenIllegal => {
                 write!(f, "Unexpected token ILLEGAL")
             }
+            Self::UnexpectedAtAtKey(symbol) => {
+                write!(
+                    f,
+                    "Unexpected `@@{}` key. Write it as `[Symbol.{}]`.",
+                    symbol, symbol
+                )
+            }
+            Self::UnexpectedChecksPredicate => {
+                write!(
+                    f,
+                    "Unexpected `%checks` predicate. Write a type guard such as `x is T` as the return type instead."
+                )
+            }
+            Self::UnexpectedColonTypeCast => {
+                write!(
+                    f,
+                    "Unexpected `(expr: Type)` type cast. Write it as `expr as Type`."
+                )
+            }
             Self::UnexpectedCommaAfterMappedType => {
                 write!(
                     f,
@@ -1100,10 +1126,28 @@ impl fmt::Display for ParseError {
             Self::UnexpectedEOS => {
                 write!(f, "Unexpected end of input")
             }
+            Self::UnexpectedExistentialType => {
+                write!(
+                    f,
+                    "Unexpected existential type `*`. Write the type out instead."
+                )
+            }
+            Self::UnexpectedExplicitExactObject => {
+                write!(
+                    f,
+                    "Unexpected explicit exact object type. Object types are exact by default, so write `{{| ... |}}` as `{{ ... }}`."
+                )
+            }
             Self::UnexpectedExplicitInexactInObject => {
                 write!(
                     f,
                     "Explicit inexact syntax must come at the end of an object type"
+                )
+            }
+            Self::UnexpectedInternalSlot => {
+                write!(
+                    f,
+                    "Unexpected internal slot property. Write a `[[call]]` slot as a call property such as `(x: T): R`."
                 )
             }
             Self::UnexpectedOpaqueTypeAlias => {
@@ -1172,6 +1216,12 @@ impl fmt::Display for ParseError {
             }
             Self::UnexpectedTypeOperator => {
                 write!(f, "Type operators are not allowed in untyped mode")
+            }
+            Self::UnexpectedTypeParamColonBound => {
+                write!(
+                    f,
+                    "Type parameter bounds must use `extends`. Write `T: Bound` as `T extends Bound`."
+                )
             }
             Self::UnexpectedVariance => {
                 write!(f, "Unexpected variance sigil")

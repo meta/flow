@@ -1,0 +1,1 @@
+type Exists = Array<*>; // error

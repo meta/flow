@@ -351,7 +351,8 @@ pub struct ParseOptions {
     /// statements; matches hermes-parser [allowReturnOutsideFunction]
     pub allow_return_outside_function: bool,
     /// parse type syntax shared by Flow and TypeScript by the rules of the oxc
-    /// TypeScript parser, reporting Flow-only spellings of that syntax
+    /// TypeScript parser, reporting Flow-only spellings of that syntax and
+    /// legacy Flow-only syntax such as `(x: T)` casts, `{| |}`, `*` and `%checks`
     pub oxc_type_feature_parser_rules: bool,
     /// enable TypeScript-only syntax handled by `tsrs_checker` (untyped TS signatures,
     /// non-ambient namespaces, `using`, `<T>expr`, etc.); must only be enabled when
