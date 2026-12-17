@@ -517,3 +517,62 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
   declare const strAliasSpread: StrAliasSpread;
   strAliasSpread['a'] as number; // ok (indexer NOT dropped)
 }
+
+// --- Keys known once resolved, in interfaces and declare classes ---
+{
+  type IfaceLitOrNum = 'a' | number;
+  interface AliasIface {
+    [key: IfaceLitOrNum]: string; // error
+  }
+  declare const aliasIface: AliasIface;
+  aliasIface[1] as string; // ok: `[key: number]` is kept
+  aliasIface['a']; // error: prop-missing
+
+  interface AliasMultiIface {
+    [key: AliasLit]: number; // error
+    [key: string]: string;
+  }
+  declare const aliasMultiIface: AliasMultiIface;
+  aliasMultiIface['a'] as string; // ok: [key: AliasLit] ignored, falls through to [key: string]
+
+  // A polymorphic interface is the constructor of its type applications, so it is not wrapped,
+  // and keeps its index signatures as declared.
+  interface AliasGenericIface<V> {
+    [key: AliasLit]: V; // error
+  }
+  declare const aliasGenericIface: AliasGenericIface<number>;
+  aliasGenericIface['a'] as number; // ok
+
+  declare class AliasDeclClass {
+    [key: AliasLit]: number; // error
+    m(): void;
+  }
+  declare const aliasDeclClass: AliasDeclClass;
+  aliasDeclClass.m(); // ok
+  aliasDeclClass['a']; // error: prop-missing
+
+  type AliasInlineIface = interface {[key: AliasLit]: number}; // error
+  declare const aliasInlineIface: AliasInlineIface;
+  aliasInlineIface['a']; // error: prop-missing
+
+  type IfaceStrAlias = string;
+  interface StrAliasIface {
+    [key: IfaceStrAlias]: number; // ok
+  }
+  declare const strAliasIface: StrAliasIface;
+  strAliasIface['a'] as number; // ok (indexer NOT dropped)
+
+  declare class KeyofThisDecl {
+    k: string;
+    [key: keyof this]: number; // error: keyof this is 'k'
+  }
+  declare const keyofThisDecl: KeyofThisDecl;
+  keyofThisDecl.k as string; // ok
+  keyofThisDecl['x']; // error: prop-missing, the index signature is ignored
+  declare class IndexedThisDecl {
+    k: string;
+    [key: this['k']]: number; // ok: this['k'] is string
+  }
+  declare const indexedThisDecl: IndexedThisDecl;
+  indexedThisDecl['x'] as number; // ok (indexer NOT dropped)
+}

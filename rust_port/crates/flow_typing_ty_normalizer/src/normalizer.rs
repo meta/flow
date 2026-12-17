@@ -4832,6 +4832,18 @@ pub mod element_converter {
             use flow_typing_type::type_::TypeTKind;
 
             match t.deref() {
+                // An interface or class type whose index signature keys are examined once they
+                // are resolved reads as the declaration it wraps, as `type_destructor_unevaluated`
+                // shows the type it wraps.
+                TypeInner::EvalT {
+                    type_, defer_use_t, ..
+                } if matches!(
+                    defer_use_t.2.deref(),
+                    Destructor::IgnoreLiteralIndexerKeys(_)
+                ) =>
+                {
+                    singleton::<I>(env, state, orig_t, type_)
+                }
                 // Namespaces
                 TypeInner::NamespaceT(ns) => {
                     use flow_common::flow_symbol::SymbolKind;

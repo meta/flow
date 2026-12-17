@@ -1889,5 +1889,115 @@ instead. [literal-dictionary-key]
                                         ^^^^^^^^^^^^^^^^^
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:525:11
 
-Found 175 errors
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   525|     [key: IfaceLitOrNum]: string; // error
+                  ^^^^^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:529:3
+
+Cannot get `aliasIface['a']` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:529:3
+   529|   aliasIface['a']; // error: prop-missing
+          ^^^^^^^^^^^^^^^ [1]
+
+References:
+   test.js:525:11
+   525|     [key: IfaceLitOrNum]: string; // error
+                  ^^^^^^^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:532:11
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   532|     [key: AliasLit]: number; // error
+                  ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:541:11
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   541|     [key: AliasLit]: V; // error
+                  ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:547:11
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   547|     [key: AliasLit]: number; // error
+                  ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:552:18
+
+Cannot get `aliasDeclClass['a']` because property `a` is missing in `AliasDeclClass` [1]. [prop-missing]
+
+   test.js:552:18
+   552|   aliasDeclClass['a']; // error: prop-missing
+                         ^^^
+
+References:
+   test.js:550:33
+   550|   declare const aliasDeclClass: AliasDeclClass;
+                                        ^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:554:44
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   554|   type AliasInlineIface = interface {[key: AliasLit]: number}; // error
+                                                   ^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:556:20
+
+Cannot get `aliasInlineIface['a']` because property `a` is missing in `interface {}` [1]. [prop-missing]
+
+   test.js:556:20
+   556|   aliasInlineIface['a']; // error: prop-missing
+                           ^^^
+
+References:
+   test.js:555:35
+   555|   declare const aliasInlineIface: AliasInlineIface;
+                                          ^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:567:11
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   567|     [key: keyof this]: number; // error: keyof this is 'k'
+                  ^^^^^^^^^^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:571:17
+
+Cannot get `keyofThisDecl['x']` because property `x` is missing in `KeyofThisDecl` [1]. [prop-missing]
+
+   test.js:571:17
+   571|   keyofThisDecl['x']; // error: prop-missing, the index signature is ignored
+                        ^^^
+
+References:
+   test.js:569:32
+   569|   declare const keyofThisDecl: KeyofThisDecl;
+                                       ^^^^^^^^^^^^^ [1]
+
+
+
+Found 185 errors

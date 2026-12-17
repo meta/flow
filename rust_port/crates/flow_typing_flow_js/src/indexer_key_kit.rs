@@ -44,6 +44,23 @@ use flow_utils_concurrency::job_error::JobError;
 
 use crate::flow_js::FlowJs;
 
+/// The interface or class type `t`, described by `reason`, made to ignore the literal members of
+/// the keys of the index signatures of its instance that are only known once they are resolved,
+/// as an object type does.
+pub fn ignore_literal_instance_indexer_keys(reason: Reason, t: Type) -> Type {
+    let keys = dict_key::instance_dicts(&t)
+        .map(dict_key::undecided_keys)
+        .unwrap_or_default();
+    if keys.iter().all(Option::is_none) {
+        return t;
+    }
+    let data = DestructorIgnoreLiteralIndexerKeysData {
+        keys: keys.into(),
+        exact: false,
+    };
+    make_eval(reason, t, data, eval::Id::generate_id())
+}
+
 /// The type `t`, described by `reason`, whose keys that `data` holds as declared are examined once
 /// they are resolved. The `EvalT` is evaluated where it is used, so that the result has the reason
 /// of the type alias that names it, if any.

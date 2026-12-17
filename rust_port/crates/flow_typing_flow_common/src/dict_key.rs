@@ -963,9 +963,37 @@ pub fn syntactic_index_key(t: &Type) -> Option<Type> {
     key
 }
 
+/// For each of `dicts`, its key if it is only known once it is resolved: the keys that
+/// `syntactic_literal_dict_key` cannot decide, which an index signature keeps as declared.
+pub fn undecided_keys(dicts: &[type_::DictType]) -> Vec<Option<Type>> {
+    dicts
+        .iter()
+        .map(|dict| {
+            syntactic_literal_dict_key(&dict.key)
+                .is_none()
+                .then(|| dict.key.dupe())
+        })
+        .collect()
+}
+
+/// The index signatures of the instance of the interface or class type `t`, also within the class
+/// that holds it. A polymorphic type has none: wrapping it would make the evaluation the
+/// constructor of its type applications, which are related by the identity of that constructor.
+pub fn instance_dicts(t: &Type) -> Option<&[type_::DictType]> {
+    match t.deref() {
+        TypeInner::ThisInstanceT(this) => Some(&this.instance.inst.inst_dicts),
+        TypeInner::DefT(_, def_t) => match def_t.deref() {
+            type_::DefTInner::InstanceT(instance) => Some(&instance.inst.inst_dicts),
+            type_::DefTInner::ClassT(inner) => instance_dicts(inner),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// `t` without the literal members of the keys that `data` holds as declared (see
 /// `Destructor::IgnoreLiteralIndexerKeys`), described by `reason`. A type that has no index
-/// signatures is kept as is; see `ignore_literal_dicts`.
+/// signatures is kept as is; see `ignore_literal_dicts` and `map_indexers`.
 pub fn ignore_literal_indexer_keys<'cx, E>(
     cx: &mut Context<'cx>,
     reason: &Reason,
@@ -978,19 +1006,9 @@ pub fn ignore_literal_indexer_keys<'cx, E>(
         &Type,
     ) -> Result<Option<Vec<Reached>>, E>,
 ) -> Result<Type, E> {
-    let TypeInner::DefT(_, def_t) = t.deref() else {
-        return Ok(t);
-    };
-    let type_::DefTInner::ObjT(o) = def_t.deref() else {
-        return Ok(t);
-    };
-    let dicts = ignore_literal_dicts(
-        cx,
-        obj_type::get_dicts(&o.flags.obj_kind),
-        &data.keys,
-        concretize,
-    )?;
-    Ok(with_dicts(reason, data, o, dicts))
+    map_indexers(reason, data, t, |dicts| {
+        ignore_literal_dicts(cx, dicts, &data.keys, concretize)
+    })
 }
 
 /// `slice` with the literal members of the keys it holds as declared ignored, as
@@ -1061,19 +1079,85 @@ pub fn without_undecided_indexers(
     data: &type_::DestructorIgnoreLiteralIndexerKeysData,
     t: &Type,
 ) -> Type {
-    let TypeInner::DefT(_, def_t) = t.deref() else {
-        return t.dupe();
-    };
-    let type_::DefTInner::ObjT(o) = def_t.deref() else {
-        return t.dupe();
-    };
-    let dicts = obj_type::get_dicts(&o.flags.obj_kind)
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| !matches!(data.keys.get(*i), Some(Some(_))))
-        .map(|(_, dict)| dict.dupe())
-        .collect();
-    with_dicts(reason, data, o, dicts)
+    let Ok(t) = map_indexers(reason, data, t.dupe(), |dicts| {
+        Ok::<_, std::convert::Infallible>(
+            dicts
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !matches!(data.keys.get(*i), Some(Some(_))))
+                .map(|(_, dict)| dict.dupe())
+                .collect(),
+        )
+    });
+    t
+}
+
+/// `t` with the index signatures `f` makes of its own: those of an object type, which then has
+/// `reason`, or those of the instance of an interface or a class, also within the class that holds
+/// it. Other types are kept as is.
+fn map_indexers<E>(
+    reason: &Reason,
+    data: &type_::DestructorIgnoreLiteralIndexerKeysData,
+    t: Type,
+    f: impl FnOnce(&[type_::DictType]) -> Result<Vec<type_::DictType>, E>,
+) -> Result<Type, E> {
+    let mut f = Some(f);
+    map_indexers_with(reason, data, t, &mut |dicts| match f.take() {
+        Some(f) => f(dicts),
+        None => Ok(dicts.to_vec()),
+    })
+}
+
+fn map_indexers_with<E>(
+    reason: &Reason,
+    data: &type_::DestructorIgnoreLiteralIndexerKeysData,
+    t: Type,
+    f: &mut dyn FnMut(&[type_::DictType]) -> Result<Vec<type_::DictType>, E>,
+) -> Result<Type, E> {
+    fn instance<E>(
+        instance: &type_::InstanceT,
+        f: &mut dyn FnMut(&[type_::DictType]) -> Result<Vec<type_::DictType>, E>,
+    ) -> Result<type_::InstanceT, E> {
+        let inst = type_::InstType::new(type_::InstTypeInner {
+            inst_dicts: f(&instance.inst.inst_dicts)?.into(),
+            ..(*instance.inst).clone()
+        });
+        Ok(type_::InstanceT::new(type_::InstanceTInner {
+            inst,
+            ..(**instance).clone()
+        }))
+    }
+    match t.deref() {
+        TypeInner::ThisInstanceT(this) => Ok(Type::new(TypeInner::ThisInstanceT(Box::new(
+            type_::ThisInstanceTData {
+                instance: instance(&this.instance, f)?,
+                ..(**this).clone()
+            },
+        )))),
+        TypeInner::DefT(r, def_t) => match def_t.deref() {
+            type_::DefTInner::ObjT(o) => Ok(with_dicts(
+                reason,
+                data,
+                o,
+                f(obj_type::get_dicts(&o.flags.obj_kind))?,
+            )),
+            type_::DefTInner::InstanceT(i) => Ok(Type::new(TypeInner::DefT(
+                r.dupe(),
+                type_::DefT::new(type_::DefTInner::InstanceT(Rc::new(instance(i, f)?))),
+            ))),
+            type_::DefTInner::ClassT(inner) => Ok(Type::new(TypeInner::DefT(
+                r.dupe(),
+                type_::DefT::new(type_::DefTInner::ClassT(map_indexers_with(
+                    reason,
+                    data,
+                    inner.dupe(),
+                    f,
+                )?)),
+            ))),
+            _ => Ok(t),
+        },
+        _ => Ok(t),
+    }
 }
 
 fn with_dicts(

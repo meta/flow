@@ -7405,6 +7405,19 @@ fn is_function_like(properties: &[ast::types::object::Property<ALoc, ALoc>]) -> 
     })
 }
 
+/// The interface or class type `t` of `sig`, made to ignore the literal members of the keys of the
+/// index signatures of its instance that are only known once they are resolved, as
+/// `convert_object` does for an object type.
+fn ignore_literal_instance_indexer_keys(
+    sig: &func_class_sig_types::class::Class<FuncTypeParamsConfig>,
+    t: Type,
+) -> Type {
+    flow_typing_flow_js::indexer_key_kit::ignore_literal_instance_indexer_keys(
+        sig.instance.reason.dupe(),
+        t,
+    )
+}
+
 /// Lower an inline `interface { ... }` body to its [InstanceT]. Also used for
 /// object types that carry a construct signature: [ObjT] has no slot to hold one
 /// (only [class_types::Class] builds [inst_construct_t]), so those are lowered
@@ -7462,7 +7475,11 @@ fn mk_inline_interface_type<'a>(
         iface_sig,
     )?;
     class_sig::check_signature_compatibility(cx, reason, &iface_sig);
-    Ok((class_sig::thistype(cx, &iface_sig), property_asts))
+    let t = class_sig::thistype(cx, &iface_sig);
+    Ok((
+        ignore_literal_instance_indexer_keys(&iface_sig, t),
+        property_asts,
+    ))
 }
 
 /// The declared value type of a bracketed member of an interface or a `declare class`
@@ -9513,6 +9530,7 @@ pub fn mk_interface_sig<'a>(
         },
         &iface_sig,
     );
+    let t = ignore_literal_instance_indexer_keys(&iface_sig, t);
     cx.add_interface_prop_ids(id_loc.dupe(), own_props, proto_props);
     Ok((
         t.dupe(),
@@ -10215,6 +10233,7 @@ pub fn mk_declare_class_sig<'a>(
 
         let (t_internal, t, (own_props, proto_props)) =
             class_sig::classtype(cx, true, type_::InstanceKind::ClassKind, &iface_sig);
+        let t = ignore_literal_instance_indexer_keys(&iface_sig, t);
         cx.add_interface_prop_ids(id_loc.dupe(), own_props, proto_props);
 
         let tast = ast::statement::DeclareClass {
