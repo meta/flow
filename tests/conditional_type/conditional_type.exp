@@ -2064,8 +2064,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                     ^^^^^^
 
 References:
-   <BUILTINS>/react.js:602:38
-   602|   declare export type MixedElement = React.MixedElement;
+   <BUILTINS>/react.js:718:38
+   718|   declare export type MixedElement = React.MixedElement;
                                              ^^^^^^^^^^^^^^^^^^ [1]
    indexed_access_narrowing_defs.js:259:27
    259| type NeedsNever<X extends empty> = X;

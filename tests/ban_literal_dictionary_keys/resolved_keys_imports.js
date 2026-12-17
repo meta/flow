@@ -40,8 +40,7 @@ expAliasDeclClass.m(); // ok
 expAliasDeclClass['a']; // error: prop-missing
 declare const expAliasInlineIface: Defs.ExportedAliasInlineIface;
 expAliasInlineIface['a']; // error: prop-missing
-// Across modules, `keyof this` reads the index signature it keys through the signature evaluation
-// of `keyof`, whose cycle makes it `any`, so the index signature is kept.
+// Across modules, `keyof this` is 'k' as it is locally, so the index signature is ignored.
 declare const expKeyofThis: Defs.ExportedKeyofThis;
 expKeyofThis.k as string; // ok
-expKeyofThis['x']; // ok
+expKeyofThis['x']; // error: prop-missing, the index signature is ignored

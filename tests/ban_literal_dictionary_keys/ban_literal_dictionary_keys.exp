@@ -460,9 +460,9 @@ Cannot get `expAliasIface['a']` because `"a"` [1] is incompatible with `number` 
        ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   resolved_keys_defs.js:5:28
-    5| type LocalLitOrNum = 'a' | number;
-                                  ^^^^^^ [2]
+   resolved_keys_defs.js:27:9
+   27|   [key: LocalLitOrNum]: string; // error
+               ^^^^^^^^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:40:19
@@ -491,6 +491,20 @@ References:
    resolved_keys_imports.js:41:36
    41| declare const expAliasInlineIface: Defs.ExportedAliasInlineIface;
                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------- resolved_keys_imports.js:46:14
+
+Cannot get `expKeyofThis['x']` because property `x` is missing in `Defs.ExportedKeyofThis` [1]. [prop-missing]
+
+   resolved_keys_imports.js:46:14
+   46| expKeyofThis['x']; // error: prop-missing, the index signature is ignored
+                    ^^^
+
+References:
+   resolved_keys_imports.js:44:29
+   44| declare const expKeyofThis: Defs.ExportedKeyofThis;
+                                   ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:29:22
@@ -2087,4 +2101,4 @@ References:
 
 
 
-Found 193 errors
+Found 194 errors
