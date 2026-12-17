@@ -2145,6 +2145,36 @@ pub fn maybe_inner(t: &Type) -> Option<Type> {
 }
 
 /// The members of `t` other than `null` and `void`, when `t` is a union with `null` and `void`
+/// members, as `?T` is (`maybe_t`), together with the arm AST location if a single non-maybe
+/// member remains from a union carrying `BranchLocs`.
+pub fn non_maybe_members_with_branch_locs(t: &Type) -> Option<(Type, Option<ALoc>)> {
+    if !is_maybe_union(t) {
+        return None;
+    }
+    let TypeInner::UnionT(reason, rep) = t.deref() else {
+        return None;
+    };
+    if rep.branch_locs().is_some() {
+        let rest: Vec<(Type, ALoc)> = rep
+            .members_with_branch_locs()
+            .filter(|(t, _)| !is_null_or_void(t))
+            .map(|(t, bloc)| (t.dupe(), bloc.unwrap_or_else(|| reason.loc()).dupe()))
+            .collect();
+        return union_of_ts_with_branch_locs(
+            reason.dupe(),
+            rest,
+            crate::type_::union_rep::UnionKind::UnknownKind,
+        );
+    }
+    let rest: Vec<Type> = rep
+        .members_iter()
+        .filter(|t| !is_null_or_void(t))
+        .map(|t| t.dupe())
+        .collect();
+    Some((union_of_ts(reason.dupe(), rest, None), None))
+}
+
+/// The members of `t` other than `null` and `void`, when `t` is a union with `null` and `void`
 /// members, as `?T` is (`maybe_t`). A value fits `t` when the rest of it, without its own `null`
 /// and `void`, fits these members.
 pub fn non_maybe_members(t: &Type) -> Option<Type> {

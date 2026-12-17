@@ -6334,11 +6334,11 @@ pub fn rec_sub_t<'cx>(
         {
             Ok(())
         }
-        (UnionT(_, rep), UnionT(..))
-            if rep.branch_locs().is_none()
-                && type_util::is_maybe_union(u)
-                && let Some(rest) = type_util::non_maybe_members(l) =>
+        (UnionT(..), UnionT(..))
+            if type_util::is_maybe_union(u)
+                && let Some((rest, bloc)) = type_util::non_maybe_members_with_branch_locs(l) =>
         {
+            let use_op = type_util::with_branch_loc(use_op, bloc.as_ref());
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &rest, u)
         }
         (UnionT(reason, rep), UnionT(..)) if let Some(rest) = type_util::non_maybe_members(u) => {

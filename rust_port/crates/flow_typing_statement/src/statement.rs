@@ -7666,7 +7666,7 @@ fn expression_<'a>(
                     inner.match_keyword_loc.dupe(),
                 )?;
                 let mut cases = Vec::new();
-                let mut ts = Vec::new();
+                let mut items = Vec::new();
                 let mut all_throws = true;
                 let mut invalid_syntax_list = Vec::new();
                 for case in inner.cases.iter() {
@@ -7699,7 +7699,9 @@ fn expression_<'a>(
                                 &case.body,
                             )
                         })?;
-                    let t = body.loc().1.dupe();
+                    let (body_loc, t) = body.loc();
+                    let body_loc = body_loc.dupe();
+                    let t = t.dupe();
                     let case_ast = ast::match_::Case {
                         loc: case_loc.dupe(),
                         pattern,
@@ -7712,7 +7714,7 @@ fn expression_<'a>(
                     let throws = guard_throws || body_throws;
                     all_throws = all_throws && throws;
                     if !throws {
-                        ts.push(t);
+                        items.push((t, body_loc));
                     }
                     cases.push(case_ast);
                     invalid_syntax_list.push(case.invalid_syntax.clone());
@@ -7729,7 +7731,13 @@ fn expression_<'a>(
                     &FlowSmolStr::new_inline(flow_parser::ast_utils::MATCH_ROOT_NAME),
                     inner.match_keyword_loc.dupe(),
                 )?;
-                let match_t = union_of_ts(reason, ts, None);
+                let match_t = union_of_ts_with_branch_locs(
+                    reason.dupe(),
+                    items,
+                    type_::union_rep::UnionKind::UnknownKind,
+                )
+                .map(|(t, _)| t)
+                .unwrap_or_else(|| empty_t::why(reason));
                 let ast = expression::Expression::new(ExpressionInner::Match {
                     loc: (loc.dupe(), match_t),
                     inner: (expression::MatchExpression {
