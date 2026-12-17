@@ -2926,16 +2926,14 @@ pub(super) fn get_statics<'cx>(
     for l in &instances {
         match l.deref() {
             TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst_t))) => {
-                let static_ = reposition_reason(cx, env, trace, reason_op, false, &inst_t.static_)?;
-                let mut lowers = Vec::new();
-                flow_js_utils::collect_lowers(
-                    true,
+                statics.add(reposition_reason(
                     cx,
-                    &mut BTreeSet::new(),
-                    &mut lowers,
-                    vec![static_],
-                );
-                lowers.into_iter().for_each(|t| statics.add(t));
+                    env,
+                    trace,
+                    reason_op,
+                    false,
+                    &inst_t.static_,
+                )?);
             }
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                 statics.add(flow_js_utils::any_result(l, reason_op.dupe()));
@@ -5364,7 +5362,7 @@ pub(super) fn get_proto<'cx>(
     protos: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
     let add_repositioned = |cx: &mut Context<'cx>, proto_t: &Type| -> Result<(), FlowJsException> {
-        let proto = reposition(
+        protos.add(reposition_for_flow(
             cx,
             env,
             trace,
@@ -5372,10 +5370,7 @@ pub(super) fn get_proto<'cx>(
             None,
             None,
             proto_t.dupe(),
-        )?;
-        let mut lowers = Vec::new();
-        flow_js_utils::collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, vec![proto]);
-        lowers.into_iter().for_each(|proto| protos.add(proto));
+        )?);
         Ok(())
     };
     for l in possible_concrete_types_for_get_proto(cx, env, trace, reason_op, t)? {

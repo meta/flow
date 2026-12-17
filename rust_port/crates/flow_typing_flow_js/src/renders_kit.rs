@@ -13,7 +13,6 @@ use dupe::Dupe;
 use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
-use flow_data_structure_wrapper::int_map::IntHashSet;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::EIncompatibleTypesWithUseOpData;
 use flow_typing_errors::error_message::ErrorMessage;
@@ -72,27 +71,29 @@ fn frame_renders_super(reasonl: &Reason, use_op: UseOp) -> UseOp {
     )
 }
 
-fn is_default_renders<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
-    let mut cur = t.dupe();
-    let mut seen = IntHashSet::default();
-    loop {
-        match cur.deref() {
-            TypeInner::OpenT(tvar) => {
-                let id = tvar.id() as i32;
-                if !seen.insert(id) {
-                    return false;
-                }
-                cur = cx.resolve_tvar(id);
-            }
-            TypeInner::DefT(_, def_t) => {
-                return matches!(
-                    def_t.deref(),
-                    DefTInner::RendersT(deref!(CanonicalRendersForm::DefaultRenders), _)
-                );
-            }
-            _ => return false,
-        }
-    }
+fn is_default_renders<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t: &Type,
+) -> Result<bool, FlowJsException> {
+    let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
+        cx,
+        env,
+        Some(trace),
+        type_util::reason_of_t(t),
+        t,
+    )?;
+    Ok(matches!(
+        ts.as_slice(),
+        [t] if matches!(
+            t.deref(),
+            TypeInner::DefT(
+                _,
+                deref!(DefTInner::RendersT(deref!(CanonicalRendersForm::DefaultRenders), _))
+            )
+        )
+    ))
 }
 
 fn incompatible_renders_error(lower: &Type, upper: &Type, use_op: UseOp) -> ErrorMessage<ALoc> {
@@ -198,7 +199,7 @@ pub fn rec_renders_to_renders<'cx>(
             {
                 Ok(())
             } else {
-                let (use_op, super_t) = if is_default_renders(cx, renders_super) {
+                let (use_op, super_t) = if is_default_renders(cx, env, trace, renders_super)? {
                     (
                         frame_renders_compat(use_op),
                         reconstruct_render_type(
@@ -242,7 +243,7 @@ pub fn rec_renders_to_renders<'cx>(
                 t,
             )? {
                 let u_type = reconstruct_render_type(reasonu, u, elem_u);
-                let (use_op, super_t) = if is_default_renders(cx, renders_super) {
+                let (use_op, super_t) = if is_default_renders(cx, env, trace, renders_super)? {
                     (
                         frame_renders_compat(use_op),
                         reconstruct_render_type(

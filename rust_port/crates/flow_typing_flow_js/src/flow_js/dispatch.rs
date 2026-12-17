@@ -7430,37 +7430,34 @@ fn construct_concrete<'cx>(
                 )?;
             }
             // call this.constructor(args)
-            let ret = tvar_resolver::collect_and_fully_resolve_where(
+            let ret = type_collector::TypeCollector::create();
+            let funtype = MethodCallType {
+                meth_generic_this: None,
+                meth_targs: None,
+                meth_args_tlist: args.dupe(),
+                meth_tout: ret.dupe(),
+                meth_strict_arity: true,
+            };
+            method(
                 cx,
-                reason_op.dupe(),
-                |cx, tout| {
-                    let funtype = MethodCallType {
-                        meth_generic_this: None,
-                        meth_targs: None,
-                        meth_args_tlist: args.dupe(),
-                        meth_tout: tout.dupe(),
-                        meth_strict_arity: true,
-                    };
-                    method(
-                        cx,
-                        env,
-                        Some(trace),
-                        this,
-                        &MethodTData {
-                            use_op: use_op.dupe(),
-                            reason: reason_op.dupe(),
-                            prop_reason: reason_o.dupe(),
-                            propref: Box::new(PropRef::Constructor(reason_o.dupe())),
-                            method_action: Box::new(MethodAction::CallM(Box::new(CallMData {
-                                methodcalltype: funtype,
-                                return_hint: return_hint.clone(),
-                                specialized_callee: specialized_ctor.clone(),
-                            }))),
-                        },
-                    )?;
-                    Ok::<(), FlowJsException>(())
+                env,
+                Some(trace),
+                this,
+                &MethodTData {
+                    use_op: use_op.dupe(),
+                    reason: reason_op.dupe(),
+                    prop_reason: reason_o.dupe(),
+                    propref: Box::new(PropRef::Constructor(reason_o.dupe())),
+                    method_action: Box::new(MethodAction::CallM(Box::new(CallMData {
+                        methodcalltype: funtype,
+                        return_hint: return_hint.clone(),
+                        specialized_callee: specialized_ctor.clone(),
+                    }))),
                 },
             )?;
+            let ret = ret
+                .union_opt(reason_op.dupe())
+                .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason_op));
             let annot_r = reason_op.dupe().reposition_and_annotate(annot_loc);
             // return this
             for ret_t in helpers::possible_concrete_types_for_constructor_return(

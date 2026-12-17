@@ -2301,30 +2301,19 @@ pub(super) fn eagerly_eval_destructor_if_resolved<'cx>(
 ) -> Result<Type, FlowJsException> {
     let tout = TypeCollector::create();
     eval_destructor(cx, env, trace, use_op.dupe(), reason, t, d, &tout)?;
+    let result = tout
+        .union_opt(reason.dupe())
+        .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
     if !type_subst::free_var_finder(cx, None, t).is_empty()
         || !type_subst::free_var_finder_in_destructor(cx, None, d).is_empty()
     {
-        let t = tout
-            .union_opt(reason.dupe())
-            .unwrap_or_else(|| crate::tvar_resolver::default_no_lowers(reason));
         Ok(crate::tvar_resolver::mk_fully_resolved_of_type(
             cx,
             reason.dupe(),
-            t,
+            result,
         ))
     } else {
-        let result = crate::tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &tout);
-        let t = singleton_concrete_type_for_inspection(cx, env, Some(trace), reason, &result)?;
-        Ok(match t.deref() {
-            TypeInner::OpenT(tvar) => match cx.find_constraints(tvar.id() as i32) {
-                constraint::Constraints::FullyResolved(s) => {
-                    let s = s.clone();
-                    cx.force_fully_resolved_tvar(&s)
-                }
-                _ => t,
-            },
-            _ => t,
-        })
+        singleton_concrete_type_for_inspection(cx, env, Some(trace), reason, &result)
     }
 }
 
