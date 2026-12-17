@@ -1781,6 +1781,11 @@ pub(super) fn filter_nullish<'cx>(
                     type_util::quick_subtype(None::<&mut fn(&Type)>, t, &void_t)
                         || type_util::quick_subtype(None::<&mut fn(&Type)>, t, &null_t)
                 };
+                if !rep.is_optimized_finally() {
+                    rep.optimize_enum_only(cx, |cx, ts| {
+                        flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
+                    });
+                }
                 match rep.check_enum() {
                     Some(_) => tout.add(
                         flow_js_utils::remove_predicate_from_union(
