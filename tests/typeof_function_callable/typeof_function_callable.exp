@@ -7,8 +7,8 @@ Cannot cast `M` to `false` because `MapConstructor` [1] is incompatible with `fa
        ^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:53:18
-   53| declare var Map: MapConstructor;
+   <BUILTINS>/lib.es2015.collection.js:54:18
+   54| declare var Map: MapConstructor;
                         ^^^^^^^^^^^^^^ [1]
    test.js:5:6
     5| M as false; // error: `MapConstructor` ~> `false`
@@ -24,8 +24,8 @@ Cannot cast `S` to `false` because `SymbolConstructor` [1] is incompatible with 
        ^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
    test.js:7:6
     7| S as false; // error: `SymbolConstructor` ~> `false`
@@ -41,8 +41,8 @@ Cannot cast `P` to `false` because `PromiseConstructor` [1] is incompatible with
        ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:73:22
-   73| declare var Promise: PromiseConstructor;
+   <BUILTINS>/lib.es2015.promise.js:71:22
+   71| declare var Promise: PromiseConstructor;
                             ^^^^^^^^^^^^^^^^^^ [1]
    test.js:9:6
     9| P as false; // error: `PromiseConstructor` ~> `false`

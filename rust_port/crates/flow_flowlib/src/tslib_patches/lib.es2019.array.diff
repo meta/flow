@@ -1,6 +1,6 @@
 --- tslib/lib.es2019.array.d.ts
 +++ rust_port/crates/flow_flowlib/src/tslib_patches/lib.es2019.array.d.ts
-@@ -35,7 +35,7 @@
+@@ -33,7 +33,7 @@
       * thisArg is omitted, undefined is used as the this value.
       */
      flatMap<U, This = undefined>(
@@ -9,7 +9,7 @@
          thisArg?: This,
      ): U[];
  
-@@ -63,7 +63,7 @@
+@@ -61,7 +61,7 @@
       * thisArg is omitted, undefined is used as the this value.
       */
      flatMap<U, This = undefined>(

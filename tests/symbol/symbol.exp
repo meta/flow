@@ -13,8 +13,8 @@ References:
    class_iterator.js:35:25
     35|   *[Symbol.iterator](): IteratorObject<string, undefined> {
                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
@@ -37,8 +37,8 @@ Cannot cast `map[Symbol.toStringTag]` to `"Set"` because `string` [1] is incompa
         ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:138:36
-   138|     readonly [Symbol.toStringTag]: string;
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:136:36
+   136|     readonly [Symbol.toStringTag]: string;
                                            ^^^^^^ [1]
    collection_to_string_tag.js:11:28
     11| map[Symbol.toStringTag] as 'Set'; // ERROR
@@ -164,11 +164,11 @@ parameter: property `clear` is missing in `ReadonlyMap<string, number>` [1] but 
        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:56:67
-   56|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:57:67
+   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:29:67
-   29|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:30:67
+   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^ [2]
 
 
@@ -183,11 +183,11 @@ parameter: property `delete` is missing in `ReadonlyMap<string, number>` [1] but
        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:56:67
-   56|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:57:67
+   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:29:67
-   29|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:30:67
+   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^ [2]
 
 
@@ -202,11 +202,11 @@ parameter: property `getOrInsert` is missing in `ReadonlyMap<string, number>` [1
        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:56:67
-   56|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:57:67
+   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:29:67
-   29|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:30:67
+   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^ [2]
 
 
@@ -221,11 +221,11 @@ parameter: property `getOrInsertComputed` is missing in `ReadonlyMap<string, num
        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:56:67
-   56|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:57:67
+   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:29:67
-   29|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:30:67
+   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^ [2]
 
 
@@ -240,11 +240,11 @@ parameter: property `set` (did you mean `get`?) is missing in `ReadonlyMap<strin
        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:56:67
-   56|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:57:67
+   57|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: ReadonlyMap<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:29:67
-   29|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:30:67
+   30|     forEach<This>(callbackfn: (this: This, value: V, key: K, map: Map<K, V>) => unknown, thisArg: This): void;
                                                                          ^^^^^^^^^ [2]
 
 
@@ -312,11 +312,11 @@ parameter: property `add` is missing in `ReadonlySet<string>` [1] but exists in 
         ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:122:70
-   122|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:128:70
+   128|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
                                                                              ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:104:70
-   104|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:107:70
+   107|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
                                                                              ^^^^^^ [2]
 
 
@@ -330,11 +330,11 @@ parameter: property `clear` is missing in `ReadonlySet<string>` [1] but exists i
         ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:122:70
-   122|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:128:70
+   128|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
                                                                              ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:104:70
-   104|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:107:70
+   107|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
                                                                              ^^^^^^ [2]
 
 
@@ -349,11 +349,11 @@ parameter: property `delete` is missing in `ReadonlySet<string>` [1] but exists 
         ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.collection.js:122:70
-   122|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:128:70
+   128|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
                                                                              ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.collection.js:104:70
-   104|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
+   <BUILTINS>/lib.es2015.collection.js:107:70
+   107|     forEach<This>(callbackfn: (this: This, value: T, value2: T, set: Set<T>) => unknown, thisArg: This): void;
                                                                              ^^^^^^ [2]
 
 
@@ -367,8 +367,8 @@ Cannot cast `map` to `TaggedMap` because in property `[toStringTag]`: `string` [
         ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:138:36
-   138|     readonly [Symbol.toStringTag]: string;
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:136:36
+   136|     readonly [Symbol.toStringTag]: string;
                                            ^^^^^^ [1]
    collection_to_string_tag.js:17:54
     17| interface TaggedMap { readonly [Symbol.toStringTag]: 'Map' }
@@ -403,8 +403,8 @@ Cannot cast `set` to `TaggedMap` because in property `[toStringTag]`: `string` [
         ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:146:36
-   146|     readonly [Symbol.toStringTag]: string;
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:144:36
+   144|     readonly [Symbol.toStringTag]: string;
                                            ^^^^^^ [1]
    collection_to_string_tag.js:17:54
     17| interface TaggedMap { readonly [Symbol.toStringTag]: 'Map' }
@@ -421,8 +421,8 @@ Cannot use `new` on `SymbolConstructor` [1]. Only classes and interfaces with a 
            ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -436,8 +436,8 @@ missing in `SymbolConstructor` [1] but exists in `Class<Symbol>` [2]. [incompati
                                       ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
    constructor.js:3:16
     3| const asClass: Class<Symbol> = Symbol; // Error: no construct signature
@@ -502,8 +502,8 @@ Cannot call `Symbol` because no more than 1 argument is expected by function typ
                        ^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:5
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:5
+   28|     (description?: string | number): symbol;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -551,8 +551,8 @@ Cannot assign `Symbol.toPrimitive` to `y` because unique symbol [1] is incompati
                                         ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:69:27
-   69|     readonly toPrimitive: unique symbol;
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:67:27
+   67|     readonly toPrimitive: unique symbol;
                                  ^^^^^^^^^^^^^ [1]
    symbol.js:46:12
    46|   const y: typeof Symbol.match = Symbol.toPrimitive; // Error
@@ -645,8 +645,8 @@ References:
    type_well_known_symbol.js:16:35
     16| type Bad = { [Symbol.iterator](): Iterator<string> };
                                           ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
@@ -691,8 +691,8 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                    ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -713,8 +713,8 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                    ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -735,8 +735,8 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                       ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -757,8 +757,8 @@ Cannot get `Symbol.xxx` because property `xxx` is missing in `SymbolConstructor`
                                           ^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
 
 

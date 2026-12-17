@@ -7,8 +7,8 @@ Cannot assign `patt.test(...)` to `match` because `boolean` [1] is incompatible 
                            ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:988:27
-   988|     test(string: string): boolean;
+   <BUILTINS>/lib.es5.js:986:27
+   986|     test(string: string): boolean;
                                   ^^^^^^^ [1]
    regexp.js:2:11
      2| var match:number = patt.test("Hello world!");
@@ -25,9 +25,57 @@ parameter: `RegExp` [1] is incompatible with `unknown`. [incompatible-type]
        ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2024.regexp.js:20:11
-   20| interface RegExp {
+   <BUILTINS>/lib.es2024.regexp.js:18:11
+   18| interface RegExp {
                  ^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- regexp.js:5:1
+
+Cannot cast `regExp[Symbol.matchAll]` to `(str: string) => Iterator<RegExp$matchResult>` because in the return value >
+type argument `T` [1] > property `index`: `undefined` [2] is incompatible with `number` [3]. [incompatible-type]
+
+This property is invariantly typed. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   regexp.js:5:1
+     5| regExp[Symbol.matchAll] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp`
+        ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:242:24
+   242| interface Iterator<out T, out TReturn, in TNext> {}
+                               ^ [1]
+   <BUILTINS>/lib.es5.js:949:13
+   949|     index?: number;
+                    ^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:964:12
+   964|     index: number;
+                   ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- regexp.js:5:1
+
+Cannot cast `regExp[Symbol.matchAll]` to `(str: string) => Iterator<RegExp$matchResult>` because in the return value >
+type argument `T` [1] > property `input`: `undefined` [2] is incompatible with `string` [3]. [incompatible-type]
+
+This property is invariantly typed. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   regexp.js:5:1
+     5| regExp[Symbol.matchAll] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp`
+        ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/misc.js:242:24
+   242| interface Iterator<out T, out TReturn, in TNext> {}
+                               ^ [1]
+   <BUILTINS>/lib.es5.js:953:13
+   953|     input?: string;
+                    ^^^^^^ [2]
+   <BUILTINS>/lib.es5.js:968:12
+   968|     input: string;
+                   ^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------------- regexp.js:6:1
@@ -40,8 +88,8 @@ Cannot cast `regExp[Symbol.match]` to `(str: string) => Iterator<RegExp$matchRes
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2024.regexp.js:20:11
-   20| interface RegExp {
+   <BUILTINS>/lib.es2024.regexp.js:18:11
+   18| interface RegExp {
                  ^^^^^^ [1]
 
 
@@ -55,8 +103,8 @@ Cannot cast `regExp[Symbol.match]` to `(str: string) => Iterator<RegExp$matchRes
         ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:190:56
-   190|     [Symbol.match](string: string): RegExpMatchArray | null;
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:188:56
+   188|     [Symbol.match](string: string): RegExpMatchArray | null;
                                                                ^^^^ [1]
    regexp.js:6:42
      6| regExp[Symbol.match] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp` and it returns `RegExpMatchArray | null`
@@ -74,8 +122,8 @@ property `next` is missing in `RegExpMatchArray` [1] but exists in `Iterator<Reg
         ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:190:37
-   190|     [Symbol.match](string: string): RegExpMatchArray | null;
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:188:37
+   188|     [Symbol.match](string: string): RegExpMatchArray | null;
                                             ^^^^^^^^^^^^^^^^ [1]
    regexp.js:6:42
      6| regExp[Symbol.match] as (str: string) => Iterator<RegExp$matchResult>; // error: the method's `this` is `RegExp` and it returns `RegExpMatchArray | null`
@@ -93,8 +141,8 @@ interface. [incompatible-type]
                       ^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2020.string.js:30:22
-   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
+   <BUILTINS>/lib.es2020.string.js:28:22
+   28|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
                             ^^^^^^ [2]
 
 
@@ -112,8 +160,8 @@ References:
    regexp.js:18:24
    18| declare const pattern: string | RegExp;
                               ^^^^^^ [1]
-   <BUILTINS>/lib.es2020.string.js:30:22
-   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
+   <BUILTINS>/lib.es2020.string.js:28:22
+   28|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
                             ^^^^^^ [2]
 
 
@@ -128,12 +176,12 @@ interface. [incompatible-type]
                       ^ [1]
 
 References:
-   <BUILTINS>/lib.es2020.string.js:30:22
-   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
+   <BUILTINS>/lib.es2020.string.js:28:22
+   28|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
                             ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- regexp.js:26:5
+Error --------------------------------------------------------------------------------------------------- regexp.js:28:5
 
 Cannot call `"a".toLocaleLowerCase` because: [incompatible-type]
  - Either `1` [1], a primitive, cannot be used as a subtype of `Intl.Locale` [2]. You can wrap it in `new Number(...))`
@@ -143,21 +191,21 @@ Cannot call `"a".toLocaleLowerCase` because: [incompatible-type]
 Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
 not shown. To see all branches, re-run Flow with --show-all-branches.
 
-   regexp.js:26:5
-    26| "a".toLocaleLowerCase(1); // error
+   regexp.js:28:5
+    28| "a".toLocaleLowerCase(1); // error
             ^^^^^^^^^^^^^^^^^
 
 References:
-   regexp.js:26:23
-    26| "a".toLocaleLowerCase(1); // error
+   regexp.js:28:23
+    28| "a".toLocaleLowerCase(1); // error
                               ^ [1]
-   <BUILTINS>/lib.es2020.intl.js:99:59
-    99|     type LocalesArgument = UnicodeBCP47LocaleIdentifier | Locale | readonly (UnicodeBCP47LocaleIdentifier | Locale)[] | undefined;
+   <BUILTINS>/lib.es2020.intl.js:97:59
+    97|     type LocalesArgument = UnicodeBCP47LocaleIdentifier | Locale | readonly (UnicodeBCP47LocaleIdentifier | Locale)[] | undefined;
                                                                   ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:494:33
-   494|     toLocaleLowerCase(locales?: string | string[]): string;
+   <BUILTINS>/lib.es5.js:492:33
+   492|     toLocaleLowerCase(locales?: string | string[]): string;
                                         ^^^^^^ [3]
 
 
 
-Found 9 errors
+Found 11 errors

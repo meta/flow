@@ -157,8 +157,8 @@ Cannot cast array literal to `Array<number>` because in array element: `string` 
         ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:272:41
-   272|     [Symbol.iterator](): StringIterator<string>;
+   <BUILTINS>/lib.es2015.iterable.js:270:41
+   270|     [Symbol.iterator](): StringIterator<string>;
                                                 ^^^^^^ [1]
    test.js:63:23
     63| [..."hello"] as Array<number>; // ERROR

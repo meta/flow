@@ -7,8 +7,8 @@ Cannot get `Default.T` because property `T` is missing in `Number` [1]. [prop-mi
                     ^
 
 References:
-   <BUILTINS>/lib.es2020.number.js:22:11
-   22| interface Number {
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
                  ^^^^^^ [1]
 
 

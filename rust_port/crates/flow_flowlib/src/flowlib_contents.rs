@@ -58,10 +58,10 @@ tslib_patched_file!(LIB_ES5_D_TS, "lib.es5");
 /// The embedded flowlib file contents as (filename, contents) pairs, in the order the libraries are
 /// merged: the TypeScript libraries in TypeScript's order. A library
 /// merged later overrides the ones before it, and its overloads of a method come first. The
-/// TypeScript module `lib.esnext.iterator.js` is merged with the global augmentations instead.
+/// TypeScript module `lib.es2025.iterator.js` is merged with the global augmentations instead.
 ///
 /// Files taken from `tslib/`, verbatim or patched, generally keep a `.js` name so their new
-/// declarations are checked as Flow libdefs. `lib.esnext.collection.d.ts` keeps its `.d.ts` name
+/// declarations are checked as Flow libdefs. `lib.es2025.collection.d.ts` keeps its `.d.ts` name
 /// so `ReadonlySetLike#has` uses TypeScript's bivariant method checking; interfaces it augments
 /// (`Set`, `ReadonlySet`) keep Flow strictness from their primary declaration in
 /// `lib.es2015.collection.js`.
@@ -232,36 +232,54 @@ pub(super) static COMMON_CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|
             "lib.es2024.string.js",
             tslib_contents::LIB_ES2024_STRING_D_TS,
         ),
+        (
+            "lib.es2025.collection.d.ts",
+            tslib_contents::LIB_ES2025_COLLECTION_D_TS,
+        ),
+        (
+            "lib.es2025.float16.js",
+            tslib_contents::LIB_ES2025_FLOAT16_D_TS,
+        ),
+        ("lib.es2025.intl.js", tslib_contents::LIB_ES2025_INTL_D_TS),
+        (
+            "lib.es2025.iterator.js",
+            tslib_contents::LIB_ES2025_ITERATOR_D_TS,
+        ),
+        (
+            "lib.es2025.promise.js",
+            tslib_contents::LIB_ES2025_PROMISE_D_TS,
+        ),
+        (
+            "lib.es2025.regexp.js",
+            tslib_contents::LIB_ES2025_REGEXP_D_TS,
+        ),
         ("lib.esnext.array.js", tslib_contents::LIB_ESNEXT_ARRAY_D_TS),
         (
-            "lib.esnext.collection.d.ts",
+            "lib.esnext.collection.js",
             tslib_contents::LIB_ESNEXT_COLLECTION_D_TS,
         ),
-        ("lib.esnext.intl.js", tslib_contents::LIB_ESNEXT_INTL_D_TS),
-        (
-            "lib.esnext.disposable.js",
-            tslib_contents::LIB_ESNEXT_DISPOSABLE_D_TS,
-        ),
-        (
-            "lib.esnext.promise.js",
-            tslib_contents::LIB_ESNEXT_PROMISE_D_TS,
-        ),
+        ("lib.esnext.date.js", tslib_contents::LIB_ESNEXT_DATE_D_TS),
         (
             "lib.esnext.decorators.js",
             tslib_contents::LIB_ESNEXT_DECORATORS_D_TS,
         ),
         (
-            "lib.esnext.iterator.js",
-            tslib_contents::LIB_ESNEXT_ITERATOR_D_TS,
-        ),
-        (
-            "lib.esnext.float16.js",
-            tslib_contents::LIB_ESNEXT_FLOAT16_D_TS,
+            "lib.esnext.disposable.js",
+            tslib_contents::LIB_ESNEXT_DISPOSABLE_D_TS,
         ),
         ("lib.esnext.error.js", tslib_contents::LIB_ESNEXT_ERROR_D_TS),
+        ("lib.esnext.intl.js", tslib_contents::LIB_ESNEXT_INTL_D_TS),
         (
             "lib.esnext.sharedmemory.js",
             tslib_contents::LIB_ESNEXT_SHAREDMEMORY_D_TS,
+        ),
+        (
+            "lib.esnext.temporal.js",
+            tslib_contents::LIB_ESNEXT_TEMPORAL_D_TS,
+        ),
+        (
+            "lib.esnext.typedarrays.js",
+            tslib_contents::LIB_ESNEXT_TYPEDARRAYS_D_TS,
         ),
         ("lib.decorators.js", tslib_contents::LIB_DECORATORS_D_TS),
         (

@@ -9,8 +9,8 @@ declaring the expected parameter / return type is missing in `Number` [1] but ex
                                   ^
 
 References:
-   <BUILTINS>/lib.es2020.number.js:22:11
-   22| interface Number {
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
                  ^^^^^^ [1]
    test.ts:18:14
    18| const badFn: test.TestFn = 1; // ERROR
@@ -52,8 +52,8 @@ References:
    test.ts:4:29
      4| declare function test(name: string, fn?: test.TestFn): void;
                                     ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:535:15
-   535| declare class Boolean {
+   <BUILTINS>/lib.es5.js:533:15
+   533| declare class Boolean {
                       ^^^^^^^ [3]
    test.ts:5:27
      5| declare function test(fn: test.TestFn): void;

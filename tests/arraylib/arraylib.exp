@@ -53,8 +53,8 @@ References:
    array_lib.js:13:14
      13| var e: Array<string> = a.reverse();
                       ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1338:16
-   1338|     reverse(): T[];
+   <BUILTINS>/lib.es5.js:1336:16
+   1336|     reverse(): T[];
                         ^^^ [3]
    array_lib.js:13:8
      13| var e: Array<string> = a.reverse();
@@ -76,14 +76,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                 ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1328:65
-   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+   <BUILTINS>/lib.es5.js:1326:65
+   1326|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
                                                                          ^^^^^ [1]
    array_lib.js:26:14
      26| var n: Array<number> = h.concat('a', 'b', 'c'); // Error
                       ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1328:59
-   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+   <BUILTINS>/lib.es5.js:1326:59
+   1326|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
                                                                    ^^^^^^^^^^^^ [3]
    array_lib.js:26:8
      26| var n: Array<number> = h.concat('a', 'b', 'c'); // Error
@@ -102,8 +102,8 @@ References:
    array_lib.js:58:4
     58|   [''].reduce((acc, str) => acc * str.length); // error, string ~> number
            ^^ [1]
-   <BUILTINS>/lib.es5.js:506:22
-   506|     readonly length: number;
+   <BUILTINS>/lib.es5.js:504:22
+   504|     readonly length: number;
                              ^^^^^^ [2]
 
 
@@ -119,8 +119,8 @@ References:
    array_lib.js:59:4
     59|   [''].reduceRight((acc, str) => acc * str.length); // error, string ~> number
            ^^ [1]
-   <BUILTINS>/lib.es5.js:506:22
-   506|     readonly length: number;
+   <BUILTINS>/lib.es5.js:504:22
+   504|     readonly length: number;
                              ^^^^^^ [2]
 
 
@@ -139,14 +139,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
            ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1509:37
-   1509|     static from(str: string): Array<string>;
+   <BUILTINS>/lib.es5.js:1507:37
+   1507|     static from(str: string): Array<string>;
                                              ^^^^^^ [1]
    array_lib.js:71:31
      71|   Array.from('abcd') as Array<empty>; // ERROR
                                        ^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1509:31
-   1509|     static from(str: string): Array<string>;
+   <BUILTINS>/lib.es5.js:1507:31
+   1507|     static from(str: string): Array<string>;
                                        ^^^^^^^^^^^^^ [3]
    array_lib.js:71:25
      71|   Array.from('abcd') as Array<empty>; // ERROR
@@ -174,8 +174,8 @@ References:
    array_lib.js:79:34
      79|   Array.from(arrayLike) as Array<number>; // ERROR
                                           ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1490:59
-   1490|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
+   <BUILTINS>/lib.es5.js:1488:59
+   1488|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
                                                                    ^^^^^^^^ [3]
    array_lib.js:79:28
      79|   Array.from(arrayLike) as Array<number>; // ERROR
@@ -327,8 +327,8 @@ Cannot call `arr.at` because `(index: number) => string | undefined` [1] require
            ^^
 
 References:
-   <BUILTINS>/lib.es2022.array.js:25:5
-   25|     at(index: number): T | undefined;
+   <BUILTINS>/lib.es2022.array.js:23:5
+   23|     at(index: number): T | undefined;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -342,8 +342,8 @@ Cannot call `arr.at` with `"1"` bound to `index` because `"1"` [1] is incompatib
               ^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2022.array.js:25:15
-   25|     at(index: number): T | undefined;
+   <BUILTINS>/lib.es2022.array.js:23:15
+   23|     at(index: number): T | undefined;
                      ^^^^^^ [2]
 
 
@@ -357,8 +357,8 @@ Cannot call `roArr.at` because `(index: number) => string | undefined` [1] requi
              ^^
 
 References:
-   <BUILTINS>/lib.es2022.array.js:33:5
-   33|     at(index: number): T | undefined;
+   <BUILTINS>/lib.es2022.array.js:31:5
+   31|     at(index: number): T | undefined;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -372,8 +372,8 @@ Cannot call `roArr.at` with `"1"` bound to `index` because `"1"` [1] is incompat
                 ^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2022.array.js:33:15
-   33|     at(index: number): T | undefined;
+   <BUILTINS>/lib.es2022.array.js:31:15
+   31|     at(index: number): T | undefined;
                      ^^^^^^ [2]
 
 
@@ -412,8 +412,8 @@ References:
    filter_error_msg_quality_test.js:3:40
       3| str_arr.filter(s => s.length) as Array<boolean>;
                                                 ^^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1447:107
-   1447|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
+   <BUILTINS>/lib.es5.js:1445:107
+   1445|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
                                                                                                                    ^^^ [3]
    filter_error_msg_quality_test.js:3:34
       3| str_arr.filter(s => s.length) as Array<boolean>;
@@ -441,8 +441,8 @@ References:
    filter_error_msg_quality_test.js:7:44
       7| nullable_str_arr.filter(s => !!s) as Array<string>;
                                                     ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1447:107
-   1447|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
+   <BUILTINS>/lib.es5.js:1445:107
+   1445|     filter<This>(predicate: (this: This, value: T, index: number, array: T[]) => unknown, thisArg: This): T[];
                                                                                                                    ^^^ [3]
    filter_error_msg_quality_test.js:7:38
       7| nullable_str_arr.filter(s => !!s) as Array<string>;
@@ -464,14 +464,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                         ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:3:24
     3| const result1_1: Array<string> = arr1.flat(); // Error
                               ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:3:18
     3| const result1_1: Array<string> = arr1.flat(); // Error
@@ -488,8 +488,8 @@ Cannot assign `arr1.flat()` to `result1_3` because in array element: `number` [1
                                                 ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:5:32
     5| const result1_3: ReadonlyArray<string> = arr1.flat(); // Error
@@ -511,14 +511,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                         ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:9:24
     9| const result2_1: Array<string> = arr2.flat(); // Error
                               ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:9:18
     9| const result2_1: Array<string> = arr2.flat(); // Error
@@ -540,14 +540,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                         ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:11:24
    11| const result2_3: Array<number> = arr2.flat(0); // Error
                               ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:11:18
    11| const result2_3: Array<number> = arr2.flat(0); // Error
@@ -569,14 +569,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                         ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:13:24
    13| const result2_5: Array<string> = arr2.flat(1); // Error
                               ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:13:18
    13| const result2_5: Array<string> = arr2.flat(1); // Error
@@ -598,14 +598,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                         ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:17:24
    17| const result3_1: Array<number> = arr3.flat(); // Error
                               ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:17:18
    17| const result3_1: Array<number> = arr3.flat(); // Error
@@ -627,14 +627,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                         ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:24:24
    24| const result2_6: Array<number> = arr2.flat(x); // Error - don't support this
                               ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:24:18
    24| const result2_6: Array<number> = arr2.flat(x); // Error - don't support this
@@ -656,14 +656,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                          ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:25:24
    25| const result2_7: Array<unknown> = arr2.flat(x); // Error
                               ^^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:25:18
    25| const result2_7: Array<unknown> = arr2.flat(x); // Error
@@ -685,14 +685,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
                                                ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    flat.js:29:24
    29| const result4_1: Array<Array<number>> = arr4.flat(); // Error - should be flattened to Array<number>
                               ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    flat.js:29:18
    29| const result4_1: Array<Array<number>> = arr4.flat(); // Error - should be flattened to Array<number>
@@ -908,8 +908,8 @@ References:
    stored_flatmap.js:4:14
     4| flattened as string[]; // ERROR
                     ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:68:8
-   68|     ): U[];
+   <BUILTINS>/lib.es2019.array.js:66:8
+   66|     ): U[];
               ^^^ [3]
    stored_flatmap.js:4:14
     4| flattened as string[]; // ERROR
@@ -952,8 +952,8 @@ References:
    stored_flatmap.js:11:22
    11| readonlyFlattened as string[]; // ERROR
                             ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:40:8
-   40|     ): U[];
+   <BUILTINS>/lib.es2019.array.js:38:8
+   38|     ): U[];
               ^^^ [3]
    stored_flatmap.js:11:22
    11| readonlyFlattened as string[]; // ERROR
@@ -981,8 +981,8 @@ References:
    stored_flatmap.js:15:13
    15| filtered as string[]; // ERROR
                    ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:68:8
-   68|     ): U[];
+   <BUILTINS>/lib.es2019.array.js:66:8
+   66|     ): U[];
               ^^^ [3]
    stored_flatmap.js:15:13
    15| filtered as string[]; // ERROR
@@ -1010,8 +1010,8 @@ References:
    stored_flatmap.js:19:10
    19| mixed as string[]; // ERROR
                 ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:68:8
-   68|     ): U[];
+   <BUILTINS>/lib.es2019.array.js:66:8
+   66|     ): U[];
               ^^^ [3]
    stored_flatmap.js:19:10
    19| mixed as string[]; // ERROR
@@ -1033,14 +1033,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    typescript_flat.js:4:9
     4| flat as string[]; // ERROR
                ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    typescript_flat.js:4:9
     4| flat as string[]; // ERROR
@@ -1056,8 +1056,8 @@ Cannot call `flat.push` because in array element: `"wrong"` [1] is incompatible 
                  ^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [2]
 
 
@@ -1076,14 +1076,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    typescript_flat.js:10:11
    10| depth0 as number[]; // ERROR
                  ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    typescript_flat.js:10:11
    10| depth0 as number[]; // ERROR
@@ -1105,14 +1105,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    typescript_flat.js:13:11
    13| depth1 as number[][]; // ERROR
                  ^^^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    typescript_flat.js:13:11
    13| depth1 as number[][]; // ERROR
@@ -1134,14 +1134,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    typescript_flat.js:17:17
    17| deep.flat(2) as string[]; // ERROR
                        ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:79:8
-   79|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:77:8
+   77|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    typescript_flat.js:17:17
    17| deep.flat(2) as string[]; // ERROR
@@ -1163,14 +1163,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
        ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2019.array.js:51:8
-   51|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:49:8
+   49|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^ [1]
    typescript_flat.js:23:27
    23| readonlyNested.flat(1) as string[]; // ERROR
                                  ^^^^^^ [2]
-   <BUILTINS>/lib.es2019.array.js:51:8
-   51|     ): FlatArray<A, D>[];
+   <BUILTINS>/lib.es2019.array.js:49:8
+   49|     ): FlatArray<A, D>[];
               ^^^^^^^^^^^^^^^^^ [3]
    typescript_flat.js:23:27
    23| readonlyNested.flat(1) as string[]; // ERROR

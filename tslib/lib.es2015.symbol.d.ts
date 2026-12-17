@@ -7,15 +7,13 @@ License at http://www.apache.org/licenses/LICENSE-2.0
 THIS CODE IS PROVIDED ON AN *AS IS* BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
 KIND, EITHER EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY IMPLIED
 WARRANTIES OR CONDITIONS OF TITLE, FITNESS FOR A PARTICULAR PURPOSE,
-MERCHANTABLITY OR NON-INFRINGEMENT.
+MERCHANTABILITY OR NON-INFRINGEMENT.
 
 See the Apache Version 2.0 License for specific language governing permissions
 and limitations under the License.
 ***************************************************************************** */
 // @lint-ignore-every LICENSELINT
 
-
-/// <reference no-default-lib="true"/>
 
 interface SymbolConstructor {
     /**
@@ -38,7 +36,7 @@ interface SymbolConstructor {
 
     /**
      * Returns a key from the global symbol registry matching the given Symbol if found.
-     * Otherwise, returns a undefined.
+     * Otherwise, returns undefined.
      * @param sym Symbol to find the key for.
      */
     keyFor(sym: symbol): string | undefined;

@@ -155,8 +155,8 @@ References:
    class.js:100:23
    100| var infer_stmt_next = examples.infer_stmt().next(0).value; // error: number ~> void
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-    24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+    22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                              ^^ [4]
 
 
@@ -200,8 +200,8 @@ References:
    class.js:107:1
    107| examples.widen_next().next(0) // err number -> void
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-    24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+    22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                              ^^ [4]
 
 
@@ -228,8 +228,8 @@ References:
    class.js:108:1
    108| examples.widen_next().next("") // err number -> void
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-    24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+    22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                              ^^ [4]
 
 
@@ -256,8 +256,8 @@ References:
    class.js:109:1
    109| examples.widen_next().next(true) // err number -> void
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-    24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+    22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                              ^^ [4]
 
 
@@ -352,8 +352,8 @@ References:
    class_failure.js:14:23
    14| var infer_stmt_next = examples.infer_stmt().next(0).value; // error: number ~> void
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+   22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                             ^^ [4]
 
 
@@ -463,8 +463,8 @@ References:
    generators.js:31:23
    31| var infer_stmt_next = infer_stmt().next(0).value; // error: number ~> boolean
                              ^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+   22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                             ^^ [4]
 
 
@@ -508,8 +508,8 @@ References:
    generators.js:69:1
    69| delegate_next_generator().next(""); // err string -> number
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+   22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                             ^^ [4]
 
 
@@ -651,8 +651,8 @@ References:
    infer_next.js:9:1
     9| hinted().next(1); // error: number ~> string
        ^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+   22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                             ^^ [4]
 
 
@@ -696,8 +696,8 @@ References:
    infer_next.js:25:1
    25| delegating().next('a'); // error: string ~> void
        ^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.generator.js:24:22
-   24|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
+   <BUILTINS>/lib.es2015.generator.js:22:22
+   22|     next(...[value]: [] | [TNext]): IteratorResult<T, TReturn>;
                             ^^ [4]
 
 
@@ -724,8 +724,8 @@ References:
    infer_next.js:58:1
    58| asyncHinted().next(1); // error: number ~> string
        ^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:24:22
-   24|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asyncgenerator.js:22:22
+   22|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
                             ^^ [4]
 
 

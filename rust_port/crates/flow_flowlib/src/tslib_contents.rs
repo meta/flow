@@ -103,18 +103,24 @@ pub(super) const LIB_ES2024_SHAREDMEMORY_JS: &str = concat!(
     include_tslib!("lib.es2024.sharedmemory.d.ts"),
 );
 pub(super) const LIB_ES2024_STRING_D_TS: &str = include_tslib!("lib.es2024.string.d.ts");
+pub(super) const LIB_ES2025_COLLECTION_D_TS: &str = include_tslib!("lib.es2025.collection.d.ts");
+pub(super) const LIB_ES2025_FLOAT16_D_TS: &str = include_tslib!("lib.es2025.float16.d.ts");
+pub(super) const LIB_ES2025_INTL_D_TS: &str = include_tslib!("lib.es2025.intl.d.ts");
+pub(super) const LIB_ES2025_ITERATOR_D_TS: &str = include_tslib!("lib.es2025.iterator.d.ts");
+pub(super) const LIB_ES2025_PROMISE_D_TS: &str = include_tslib!("lib.es2025.promise.d.ts");
+pub(super) const LIB_ES2025_REGEXP_D_TS: &str = include_tslib!("lib.es2025.regexp.d.ts");
 pub(super) const LIB_ES5_D_TS: &str = include_tslib!("lib.es5.d.ts");
 pub(super) const LIB_ESNEXT_ARRAY_D_TS: &str = include_tslib!("lib.esnext.array.d.ts");
 pub(super) const LIB_ESNEXT_COLLECTION_D_TS: &str = include_tslib!("lib.esnext.collection.d.ts");
+pub(super) const LIB_ESNEXT_DATE_D_TS: &str = include_tslib!("lib.esnext.date.d.ts");
 pub(super) const LIB_ESNEXT_DECORATORS_D_TS: &str = include_tslib!("lib.esnext.decorators.d.ts");
 pub(super) const LIB_ESNEXT_DISPOSABLE_D_TS: &str = include_tslib!("lib.esnext.disposable.d.ts");
-pub(super) const LIB_ESNEXT_FLOAT16_D_TS: &str = include_tslib!("lib.esnext.float16.d.ts");
 pub(super) const LIB_ESNEXT_ERROR_D_TS: &str = include_tslib!("lib.esnext.error.d.ts");
 pub(super) const LIB_ESNEXT_INTL_D_TS: &str = include_tslib!("lib.esnext.intl.d.ts");
-pub(super) const LIB_ESNEXT_ITERATOR_D_TS: &str = include_tslib!("lib.esnext.iterator.d.ts");
-pub(super) const LIB_ESNEXT_PROMISE_D_TS: &str = include_tslib!("lib.esnext.promise.d.ts");
 pub(super) const LIB_ESNEXT_SHAREDMEMORY_D_TS: &str =
     include_tslib!("lib.esnext.sharedmemory.d.ts");
+pub(super) const LIB_ESNEXT_TEMPORAL_D_TS: &str = include_tslib!("lib.esnext.temporal.d.ts");
+pub(super) const LIB_ESNEXT_TYPEDARRAYS_D_TS: &str = include_tslib!("lib.esnext.typedarrays.d.ts");
 
 pub static CONTENTS: &[(&str, &str)] = &[
     ("lib.d.ts", include_tslib!("lib.d.ts")),
@@ -240,23 +246,34 @@ pub static CONTENTS: &[(&str, &str)] = &[
     ("lib.es2024.regexp.d.ts", LIB_ES2024_REGEXP_D_TS),
     ("lib.es2024.sharedmemory.d.ts", LIB_ES2024_SHAREDMEMORY_D_TS),
     ("lib.es2024.string.d.ts", LIB_ES2024_STRING_D_TS),
+    ("lib.es2025.collection.d.ts", LIB_ES2025_COLLECTION_D_TS),
+    ("lib.es2025.d.ts", include_tslib!("lib.es2025.d.ts")),
+    ("lib.es2025.float16.d.ts", LIB_ES2025_FLOAT16_D_TS),
+    (
+        "lib.es2025.full.d.ts",
+        include_tslib!("lib.es2025.full.d.ts"),
+    ),
+    ("lib.es2025.intl.d.ts", LIB_ES2025_INTL_D_TS),
+    ("lib.es2025.iterator.d.ts", LIB_ES2025_ITERATOR_D_TS),
+    ("lib.es2025.promise.d.ts", LIB_ES2025_PROMISE_D_TS),
+    ("lib.es2025.regexp.d.ts", LIB_ES2025_REGEXP_D_TS),
     ("lib.es5.d.ts", LIB_ES5_D_TS),
     ("lib.es6.d.ts", include_tslib!("lib.es6.d.ts")),
     ("lib.esnext.array.d.ts", LIB_ESNEXT_ARRAY_D_TS),
     ("lib.esnext.collection.d.ts", LIB_ESNEXT_COLLECTION_D_TS),
     ("lib.esnext.d.ts", include_tslib!("lib.esnext.d.ts")),
+    ("lib.esnext.date.d.ts", LIB_ESNEXT_DATE_D_TS),
     ("lib.esnext.decorators.d.ts", LIB_ESNEXT_DECORATORS_D_TS),
     ("lib.esnext.disposable.d.ts", LIB_ESNEXT_DISPOSABLE_D_TS),
     ("lib.esnext.error.d.ts", LIB_ESNEXT_ERROR_D_TS),
-    ("lib.esnext.float16.d.ts", LIB_ESNEXT_FLOAT16_D_TS),
     (
         "lib.esnext.full.d.ts",
         include_tslib!("lib.esnext.full.d.ts"),
     ),
     ("lib.esnext.intl.d.ts", LIB_ESNEXT_INTL_D_TS),
-    ("lib.esnext.iterator.d.ts", LIB_ESNEXT_ITERATOR_D_TS),
-    ("lib.esnext.promise.d.ts", LIB_ESNEXT_PROMISE_D_TS),
     ("lib.esnext.sharedmemory.d.ts", LIB_ESNEXT_SHAREDMEMORY_D_TS),
+    ("lib.esnext.temporal.d.ts", LIB_ESNEXT_TEMPORAL_D_TS),
+    ("lib.esnext.typedarrays.d.ts", LIB_ESNEXT_TYPEDARRAYS_D_TS),
     ("lib.scripthost.d.ts", include_tslib!("lib.scripthost.d.ts")),
 ];
 

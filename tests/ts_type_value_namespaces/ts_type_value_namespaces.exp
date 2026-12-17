@@ -97,8 +97,8 @@ Cannot cast `1` to `T` because property `r` is missing in `Number` [1] but exist
        ^
 
 References:
-   <BUILTINS>/lib.es2020.number.js:22:11
-   22| interface Number {
+   <BUILTINS>/lib.es2020.number.js:20:11
+   20| interface Number {
                  ^^^^^^ [1]
    test.js:9:6
     9| 1 as M.T; // error

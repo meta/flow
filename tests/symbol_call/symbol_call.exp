@@ -179,8 +179,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                          ^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -195,8 +195,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                          ^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -227,8 +227,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                             ^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -243,8 +243,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                            ^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -259,8 +259,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                              ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -275,8 +275,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                            ^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -291,8 +291,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                               ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -322,8 +322,8 @@ Cannot use `new` on `SymbolConstructor` [1]. Only classes and interfaces with a 
                                ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:47:21
-   47| declare var Symbol: SymbolConstructor;
+   <BUILTINS>/lib.es2015.symbol.js:45:21
+   45| declare var Symbol: SymbolConstructor;
                            ^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -338,8 +338,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                               ^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 
@@ -354,8 +354,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                                ^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:37:23
-   37|     for(key: string): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:35:23
+   35|     for(key: string): symbol;
                              ^^^^^^ [2]
 
 
@@ -370,8 +370,8 @@ https://flow.org/en/docs/types/literals/ for more information on literal types. 
                             ^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:44:35
-   44|     keyFor(sym: symbol): string | undefined;
+   <BUILTINS>/lib.es2015.symbol.js:42:35
+   42|     keyFor(sym: symbol): string | undefined;
                                          ^^^^^^^^^ [2]
 
 

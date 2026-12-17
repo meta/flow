@@ -213,8 +213,8 @@ Cannot yield `await Promise.all(...)` because `"a"` [1] is incompatible with `nu
                   ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:92
-   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:92
+   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
                                                                                                   ^^^^^^^^^^^^^ [1]
    generator.js:21:45
    21| async function *genError1(): AsyncGenerator<number, void, void> {

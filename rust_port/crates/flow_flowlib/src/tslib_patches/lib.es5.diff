@@ -1,6 +1,6 @@
 --- tslib/lib.es5.d.ts
 +++ rust_port/crates/flow_flowlib/src/tslib_patches/lib.es5.d.ts
-@@ -122,9 +122,6 @@
+@@ -120,9 +120,6 @@
  }
  
  interface Object {
@@ -10,7 +10,7 @@
      /** Returns a string representation of an object. */
      toString(): string;
  
-@@ -155,8 +152,11 @@
+@@ -153,8 +150,11 @@
  
  interface ObjectConstructor {
      new (value?: any): Object;
@@ -24,7 +24,7 @@
  
      /** A reference to the prototype for a class of objects. */
      readonly prototype: Object;
-@@ -226,12 +226,6 @@
+@@ -224,12 +224,6 @@
       * Prevents the modification of existing property attributes and values, and prevents the addition of new properties.
       * @param o Object on which to lock the attributes.
       */
@@ -37,7 +37,7 @@
      freeze<T>(o: T): Readonly<T>;
  
      /**
-@@ -327,28 +321,22 @@
+@@ -325,28 +319,22 @@
  /**
   * Removes the 'this' parameter from a function type.
   */
@@ -69,7 +69,7 @@
  
      /**
       * For a given function, creates a bound function that has the same body as the original function.
-@@ -363,7 +351,7 @@
+@@ -361,7 +349,7 @@
       * @param thisArg The object to be used as the this object.
       * @param args Arguments to bind to the parameters of the function.
       */
@@ -78,7 +78,7 @@
  }
  
  interface NewableFunction extends Function {
-@@ -544,19 +532,14 @@
+@@ -542,19 +530,14 @@
   */
  declare var String: StringConstructor;
  
@@ -101,7 +101,7 @@
  interface Number {
      /**
       * Returns a string representation of an object.
-@@ -1161,23 +1144,23 @@
+@@ -1159,23 +1142,23 @@
       * If a member contains nested objects, the nested objects are transformed before the parent object is.
       * @throws {SyntaxError} If `text` is not valid JSON.
       */
@@ -136,7 +136,7 @@
  }
  
  /**
-@@ -1189,7 +1172,7 @@
+@@ -1187,7 +1170,7 @@
  /// ECMAScript Array API (specially handled by compiler)
  /////////////////////////////
  
@@ -145,7 +145,7 @@
      /**
       * Gets the length of the array. This is a number one higher than the highest element defined in an array.
       */
-@@ -1206,12 +1189,7 @@
+@@ -1204,12 +1187,7 @@
       * Combines two or more arrays.
       * @param items Additional items to add to the end of array1.
       */
@@ -159,7 +159,7 @@
      /**
       * Adds all the elements of an array separated by the specified separator string.
       * @param separator A string used to separate one element of an array from the next in the resulting String. If omitted, the array elements are separated with a comma.
-@@ -1243,16 +1221,7 @@
+@@ -1241,16 +1219,7 @@
       * @param thisArg An object to which the this keyword can refer in the predicate function.
       * If thisArg is omitted, undefined is used as the this value.
       */
@@ -177,7 +177,7 @@
      /**
       * Determines whether the specified callback function returns true for any element of an array.
       * @param predicate A function that accepts up to three arguments. The some method calls
-@@ -1261,31 +1230,36 @@
+@@ -1259,31 +1228,36 @@
       * @param thisArg An object to which the this keyword can refer in the predicate function.
       * If thisArg is omitted, undefined is used as the this value.
       */
@@ -219,7 +219,7 @@
      /**
       * Calls the specified callback function for all the elements in an array. The return value of the callback function is the accumulated result, and is provided as an argument in the next call to the callback function.
       * @param callbackfn A function that accepts up to four arguments. The reduce method calls the callbackfn function one time for each element in the array.
-@@ -1323,7 +1297,7 @@
+@@ -1321,7 +1295,7 @@
      slice(start?: number, end?: number): T[];
  }
  
@@ -228,7 +228,7 @@
      /**
       * Gets or sets the length of the array. This is a number one higher than the highest index in the array.
       */
-@@ -1351,13 +1325,7 @@
+@@ -1349,13 +1323,7 @@
       * This method returns a new array without modifying any existing arrays.
       * @param items Additional arrays and/or items to add to the end of the array.
       */
@@ -243,7 +243,7 @@
      /**
       * Adds all the elements of an array into a string, separated by the specified separator string.
       * @param separator A string used to separate one element of the array from the next in the resulting string. If omitted, the array elements are separated with a comma.
-@@ -1438,16 +1406,7 @@
+@@ -1436,16 +1404,7 @@
       * @param thisArg An object to which the this keyword can refer in the predicate function.
       * If thisArg is omitted, undefined is used as the this value.
       */
@@ -261,7 +261,7 @@
      /**
       * Determines whether the specified callback function returns true for any element of an array.
       * @param predicate A function that accepts up to three arguments. The some method calls
-@@ -1456,31 +1415,36 @@
+@@ -1454,31 +1413,36 @@
       * @param thisArg An object to which the this keyword can refer in the predicate function.
       * If thisArg is omitted, undefined is used as the this value.
       */
@@ -303,7 +303,7 @@
      /**
       * Calls the specified callback function for all the elements in an array. The return value of the callback function is the accumulated result, and is provided as an argument in the next call to the callback function.
       * @param callbackfn A function that accepts up to four arguments. The reduce method calls the callbackfn function one time for each element in the array.
-@@ -1509,21 +1473,48 @@
+@@ -1507,21 +1471,48 @@
      reduceRight<U>(callbackfn: (previousValue: U, currentValue: T, currentIndex: number, array: T[]) => U, initialValue: U): U;
  
      [n: number]: T;
@@ -365,7 +365,7 @@
  interface TypedPropertyDescriptor<T> {
      enumerable?: boolean;
      configurable?: boolean;
-@@ -1555,25 +1546,17 @@
+@@ -1553,25 +1544,17 @@
       * @param onrejected The callback to execute when the Promise is rejected.
       * @returns A Promise for the completion of which ever callback is executed.
       */
@@ -394,7 +394,7 @@
  
  interface ArrayLike<T> {
      readonly length: number;
-@@ -1611,7 +1594,7 @@
+@@ -1609,7 +1592,7 @@
  /**
   * Construct a type with a set of properties K of type T
   */
@@ -403,7 +403,7 @@
      [P in K]: T;
  };
  
-@@ -1631,54 +1614,30 @@
+@@ -1629,54 +1612,30 @@
  type Omit<T, K extends keyof any> = Pick<T, Exclude<keyof T, K>>;
  
  /**
@@ -468,7 +468,7 @@
  
  /**
   * Marker for contextual 'this' type
-@@ -1873,7 +1832,7 @@
+@@ -1871,7 +1830,7 @@
  }
  interface DataViewConstructor {
      readonly prototype: DataView<ArrayBufferLike>;

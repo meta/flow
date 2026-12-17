@@ -849,11 +849,11 @@ Flags: --pretty
     {"name":"normalize","type":"(this: String, form?: string) => string"},
     {
       "name":"padEnd",
-      "type":"(this: String, maxLength: number, fillString?: string) => string"
+      "type":"(this: String, targetLength: number, padString?: string) => string"
     },
     {
       "name":"padStart",
-      "type":"(this: String, maxLength: number, fillString?: string) => string"
+      "type":"(this: String, targetLength: number, padString?: string) => string"
     },
     {"name":"repeat","type":"(this: String, count: number) => string"},
     {

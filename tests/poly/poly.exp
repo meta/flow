@@ -130,14 +130,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1328:65
-   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+   <BUILTINS>/lib.es5.js:1326:65
+   1326|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
                                                                          ^^^^^ [1]
    implicit_bounded_instantiation.js:29:43
      29| Array.prototype.concat([1], [2]) as Array<number>; // Error: Array<unknown> ~> Array<number>
                                                    ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1328:59
-   1328|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
+   <BUILTINS>/lib.es5.js:1326:59
+   1326|     concat<S = T>(...items: Array<ReadonlyArray<S> | S>): Array<T | S>;
                                                                    ^^^^^^^^^^^^ [3]
    implicit_bounded_instantiation.js:29:37
      29| Array.prototype.concat([1], [2]) as Array<number>; // Error: Array<unknown> ~> Array<number>

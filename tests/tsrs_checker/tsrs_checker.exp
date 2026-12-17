@@ -16,7 +16,7 @@ TS2322: Type 'string' is not assignable to type 'number'. [ts-error]
 
 Error ----------------------------------------------------------------------------------------------------- app.ts:26:32
 
-TS2339: Property 'missing' does not exist on type '__sig_d_2880'. [ts-error]
+TS2339: Property 'missing' does not exist on type '__sig_d_2967'. [ts-error]
 
    26| const badProp: number = okUser.missing; // error: TS2339
                                       ^^^^^^^

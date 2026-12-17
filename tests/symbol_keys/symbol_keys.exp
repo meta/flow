@@ -21,8 +21,8 @@ Cannot assign `Symbol()` to `viaTypeof` because `symbol` [1] is incompatible wit
                                           ^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [1]
    call.js:42:18
    42| const viaTypeof: typeof declared = Symbol(); // ERROR
@@ -93,8 +93,8 @@ Cannot assign object literal to `inObject` because in property `a`: `symbol` [1]
                                                          ^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [1]
    call.js:62:30
    62| const inObject: {readonly a: unique symbol} = {a: Symbol()}; // ERROR
@@ -1071,8 +1071,8 @@ Property `m` is missing in `Symbol` [1]. [prop-missing]
               ^
 
 References:
-   <BUILTINS>/lib.es2019.symbol.js:20:11
-   20| interface Symbol {
+   <BUILTINS>/lib.es2019.symbol.js:18:11
+   18| interface Symbol {
                  ^^^^^^ [1]
 
 
@@ -1096,8 +1096,8 @@ Property `0` is missing in `Symbol` [1]. [prop-missing]
               ^
 
 References:
-   <BUILTINS>/lib.es2019.symbol.js:20:11
-   20| interface Symbol {
+   <BUILTINS>/lib.es2019.symbol.js:18:11
+   18| interface Symbol {
                  ^^^^^^ [1]
 
 

@@ -21,8 +21,8 @@ References:
    delegate_yield.js:7:1
     7| delegate_next().next(0); // err number ~> void
        ^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:24:22
-   24|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asyncgenerator.js:22:22
+   22|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
                             ^^ [4]
 
 
@@ -113,8 +113,8 @@ References:
    return.js:1:40
     1| declare const gen: AsyncGenerator<void,string,void>;
                                               ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:25:29
-   25|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
+   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
                                    ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -150,8 +150,8 @@ References:
    return.js:15:12
    15|     return 0;
                   ^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:25:29
-   25|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
+   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
                                    ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -215,8 +215,8 @@ Cannot call `constructor` because in array element: `1` [1] is incompatible with
                    ^ [1]
 
 References:
-   <BUILTINS>/lib.es2018.asyncgenerator.js:65:15
-   65|     (...args: string[]): AsyncGeneratorFunction;
+   <BUILTINS>/lib.es2018.asyncgenerator.js:63:15
+   63|     (...args: string[]): AsyncGeneratorFunction;
                      ^^^^^^ [2]
 
 
@@ -229,8 +229,8 @@ Cannot cast `result.value` to `string` because `unknown` [1] is incompatible wit
            ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2018.asyncgenerator.js:22:30
-   22| interface AsyncGenerator<T = unknown, TReturn = any, TNext = any> extends AsyncIteratorObject<T, TReturn, TNext> {
+   <BUILTINS>/lib.es2018.asyncgenerator.js:20:30
+   20| interface AsyncGenerator<T = unknown, TReturn = any, TNext = any> extends AsyncIteratorObject<T, TReturn, TNext> {
                                     ^^^^^^^ [1]
    typescript_generator.js:20:21
    20|     result.value as string; // ERROR: unknown default yield
@@ -254,8 +254,8 @@ References:
    typescript_generator.js:24:45
    24| declare const typed: AsyncGenerator<number, string, boolean>;
                                                    ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:25:29
-   25|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
+   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
                                    ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -274,8 +274,8 @@ References:
    typescript_generator.js:24:45
    24| declare const typed: AsyncGenerator<number, string, boolean>;
                                                    ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asyncgenerator.js:25:29
-   25|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asyncgenerator.js:23:29
+   23|     return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
                                    ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -302,8 +302,8 @@ References:
    typescript_iterator.js:5:1
     5| iterator.next(1); // ERROR
        ^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2018.asynciterable.js:33:22
-   33|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asynciterable.js:31:22
+   31|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
                             ^^ [4]
 
 
@@ -321,11 +321,11 @@ References:
    typescript_iterator.js:6:1
     6| iterator.next(true, false); // ERROR
        ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2018.asynciterable.js:33:22
-   33|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asynciterable.js:31:22
+   31|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
                             ^^ [2]
-   <BUILTINS>/lib.es2018.asynciterable.js:33:27
-   33|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asynciterable.js:31:27
+   31|     next(...[value]: [] | [TNext]): Promise<IteratorResult<T, TReturn>>;
                                  ^^^^^^^ [3]
 
 
@@ -363,8 +363,8 @@ References:
    typescript_iterator.js:2:39
     2| const iterator: AsyncIterator<number, string, boolean> = {next};
                                              ^^^^^^ [2]
-   <BUILTINS>/lib.es2018.asynciterable.js:34:31
-   34|     return?(value?: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
+   <BUILTINS>/lib.es2018.asynciterable.js:32:31
+   32|     return?(value?: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
                                      ^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -394,8 +394,8 @@ Cannot cast `result.value` to `string` because `unknown` [1] is incompatible wit
            ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2018.asynciterable.js:52:44
-   52| interface AsyncIteratorObject<T, TReturn = unknown, TNext = unknown> extends AsyncIterator<T, TReturn, TNext> {
+   <BUILTINS>/lib.es2018.asynciterable.js:50:44
+   50| interface AsyncIteratorObject<T, TReturn = unknown, TNext = unknown> extends AsyncIterator<T, TReturn, TNext> {
                                                   ^^^^^^^ [1]
    typescript_iterator.js:44:21
    44|     result.value as string; // ERROR: unknown default return

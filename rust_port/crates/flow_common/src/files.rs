@@ -879,7 +879,7 @@ pub fn ordered_and_unordered_lib_paths(options: &FileOptions) -> Vec<String> {
 
 /// The bundled TypeScript libraries that are modules. Their `.js` names keep their declarations
 /// Flow-strict, but like the bundled `.d.ts` files they are TypeScript source files.
-const BUILTIN_TS_MODULES: &[&str] = &["lib.esnext.iterator.js"];
+const BUILTIN_TS_MODULES: &[&str] = &["lib.es2025.iterator.js"];
 
 pub fn has_builtin_ts_module_name(path: &str) -> bool {
     Path::new(path)
@@ -2093,7 +2093,7 @@ mod tests {
         ));
         assert!(!super::is_configured_lib_file(
             &opts_empty_libs,
-            "/flow_test_flowlib/lib.esnext.iterator.js"
+            "/flow_test_flowlib/lib.es2025.iterator.js"
         ));
         assert!(!super::is_configured_lib_file(
             &opts_empty_libs,
@@ -2117,7 +2117,7 @@ mod tests {
         ));
         assert!(super::is_configured_lib_file(
             &opts_with_libs,
-            "/project/libs/lib.esnext.iterator.js"
+            "/project/libs/lib.es2025.iterator.js"
         ));
         assert!(super::is_configured_lib_file(
             &opts_with_libs,
@@ -2227,8 +2227,8 @@ mod tests {
             FileKey::source_file_of_absolute("/flow_test_flowlib/lib.dom.d.ts")
         );
         assert_eq!(
-            super::filename_from_string(&opts, "/flow_test_flowlib/lib.esnext.iterator.js"),
-            FileKey::source_file_of_absolute("/flow_test_flowlib/lib.esnext.iterator.js")
+            super::filename_from_string(&opts, "/flow_test_flowlib/lib.es2025.iterator.js"),
+            FileKey::source_file_of_absolute("/flow_test_flowlib/lib.es2025.iterator.js")
         );
         assert_eq!(
             super::filename_from_string(&opts, "/project/src/index.js"),

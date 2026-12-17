@@ -10,10 +10,13 @@ Flags: --pretty
       "type":"<This>(this: M, callbackfn: (this: This, value: number, key: string, map: Map<string, number>) => unknown, thisArg: This) => void"
     },
     {"name":"get","type":"(this: M, key: string) => number | undefined"},
-    {"name":"getOrInsert","type":"(this: M, key: string, value: number) => number"},
+    {
+      "name":"getOrInsert",
+      "type":"(this: M, key: string, defaultValue: number) => number"
+    },
     {
       "name":"getOrInsertComputed",
-      "type":"(this: M, key: string, callbackfn: (key: string) => number) => number"
+      "type":"(this: M, key: string, callback: (key: string) => number) => number"
     },
     {"name":"has","type":"(this: M, key: string) => boolean"},
     {"name":"keys","type":"(this: M) => MapIterator<string>"},
@@ -473,6 +476,7 @@ Flags: --pretty
     {"name":"SuppressedError","type":"SuppressedErrorConstructor"},
     {"name":"Symbol","type":"SymbolConstructor"},
     {"name":"SyntaxError","type":"SyntaxErrorConstructor"},
+    {"name":"Temporal","type":"typeof Temporal"},
     {"name":"TypeError","type":"TypeErrorConstructor"},
     {"name":"Uint16Array","type":"Uint16ArrayConstructor"},
     {"name":"Uint32Array","type":"Uint32ArrayConstructor"},

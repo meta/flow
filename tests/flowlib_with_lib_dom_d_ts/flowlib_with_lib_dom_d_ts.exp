@@ -109,8 +109,8 @@ References:
    test.js:42:27
      42| Array.from(form) as Array<number>; // ERROR
                                    ^^^^^^ [2]
-   <BUILTINS>/lib.es5.js:1490:59
-   1490|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
+   <BUILTINS>/lib.es5.js:1488:59
+   1488|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
                                                                    ^^^^^^^^ [3]
    test.js:42:21
      42| Array.from(form) as Array<number>; // ERROR

@@ -28,17 +28,17 @@ Cannot call `BigInt` with `null` bound to `value` because: [incompatible-type]
                ^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2020.bigint.js:125:13
-   125|     (value: bigint | boolean | number | string): bigint;
+   <BUILTINS>/lib.es2020.bigint.js:123:13
+   123|     (value: bigint | boolean | number | string): bigint;
                     ^^^^^^ [2]
-   <BUILTINS>/lib.es2020.bigint.js:125:22
-   125|     (value: bigint | boolean | number | string): bigint;
+   <BUILTINS>/lib.es2020.bigint.js:123:22
+   123|     (value: bigint | boolean | number | string): bigint;
                              ^^^^^^^ [3]
-   <BUILTINS>/lib.es2020.bigint.js:125:32
-   125|     (value: bigint | boolean | number | string): bigint;
+   <BUILTINS>/lib.es2020.bigint.js:123:32
+   123|     (value: bigint | boolean | number | string): bigint;
                                        ^^^^^^ [4]
-   <BUILTINS>/lib.es2020.bigint.js:125:41
-   125|     (value: bigint | boolean | number | string): bigint;
+   <BUILTINS>/lib.es2020.bigint.js:123:41
+   123|     (value: bigint | boolean | number | string): bigint;
                                                 ^^^^^^ [5]
 
 

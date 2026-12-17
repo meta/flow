@@ -1,6 +1,6 @@
 --- tslib/lib.es2016.array.include.d.ts
 +++ rust_port/crates/flow_flowlib/src/tslib_patches/lib.es2016.array.include.d.ts
-@@ -23,7 +23,7 @@
+@@ -21,7 +21,7 @@
       * @param searchElement The element to search for.
       * @param fromIndex The position in this array at which to begin searching for searchElement.
       */
@@ -9,7 +9,7 @@
  }
  
  interface ReadonlyArray<T> {
-@@ -32,7 +32,7 @@
+@@ -30,7 +30,7 @@
       * @param searchElement The element to search for.
       * @param fromIndex The position in this array at which to begin searching for searchElement.
       */

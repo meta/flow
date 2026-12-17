@@ -71,11 +71,11 @@ incompatible with `"SharedArrayBuffer"` [2]. [incompatible-type]
         ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:273:36
-   273|     readonly [Symbol.toStringTag]: "ArrayBuffer";
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:271:36
+   271|     readonly [Symbol.toStringTag]: "ArrayBuffer";
                                            ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2017.sharedmemory.js:33:36
-    33|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
+   <BUILTINS>/lib.es2017.sharedmemory.js:31:36
+    31|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
                                            ^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -89,11 +89,11 @@ is missing in `ArrayBuffer` [1] but exists in `SharedArrayBuffer` [2]. [incompat
          ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -107,11 +107,11 @@ Cannot cast `arrayBacked.buffer` to `SharedArrayBuffer` because in property `sli
          ^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -215,11 +215,11 @@ incompatible with `"ArrayBuffer"` [2]. [incompatible-type]
         ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:33:36
-    33|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
+   <BUILTINS>/lib.es2017.sharedmemory.js:31:36
+    31|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
                                            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:273:36
-   273|     readonly [Symbol.toStringTag]: "ArrayBuffer";
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:271:36
+   271|     readonly [Symbol.toStringTag]: "ArrayBuffer";
                                            ^^^^^^^^^^^^^ [2]
 
 
@@ -233,11 +233,11 @@ is missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompat
          ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [2]
 
 
@@ -251,11 +251,11 @@ is missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompat
          ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [2]
 
 
@@ -269,11 +269,11 @@ missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompatibl
          ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [2]
 
 
@@ -287,11 +287,11 @@ is missing in `SharedArrayBuffer` [1] but exists in `ArrayBuffer` [2]. [incompat
          ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [2]
 
 
@@ -305,11 +305,11 @@ Cannot cast `sharedBacked.buffer` to `ArrayBuffer` because in property `slice` >
          ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [2]
 
 
@@ -334,11 +334,11 @@ References:
    test.js:111:34
     111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
                                           ^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [5]
 
 
@@ -363,11 +363,11 @@ References:
    test.js:111:34
     111| arrayOnlyView as ArrayBufferView<SharedArrayBuffer>; // ERROR
                                           ^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [5]
 
 
@@ -426,11 +426,11 @@ References:
    <BUILTINS>/misc.js:292:31
    292| interface ArrayBufferView<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                       ^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:273:36
-   273|     readonly [Symbol.toStringTag]: "ArrayBuffer";
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:271:36
+   271|     readonly [Symbol.toStringTag]: "ArrayBuffer";
                                            ^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2017.sharedmemory.js:33:36
-    33|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
+   <BUILTINS>/lib.es2017.sharedmemory.js:31:36
+    31|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
                                            ^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -455,11 +455,11 @@ References:
    test.js:137:31
     137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
                                        ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [5]
 
 
@@ -484,11 +484,11 @@ References:
    test.js:137:31
     137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
                                        ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [5]
 
 
@@ -513,11 +513,11 @@ References:
    test.js:137:31
     137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
                                        ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [5]
 
 
@@ -542,11 +542,11 @@ References:
    test.js:137:31
     137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
                                        ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [5]
 
 
@@ -571,11 +571,11 @@ References:
    test.js:137:31
     137| sharedFloat16 as Float16Array<ArrayBuffer>; // ERROR
                                        ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2017.sharedmemory.js:32:42
-     32|     slice(begin?: number, end?: number): SharedArrayBuffer;
+   <BUILTINS>/lib.es2017.sharedmemory.js:30:42
+     30|     slice(begin?: number, end?: number): SharedArrayBuffer;
                                                   ^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/lib.es5.js:1671:42
-   1671|     slice(begin?: number, end?: number): ArrayBuffer;
+   <BUILTINS>/lib.es5.js:1669:42
+   1669|     slice(begin?: number, end?: number): ArrayBuffer;
                                                   ^^^^^^^^^^^ [5]
 
 
@@ -697,11 +697,11 @@ References:
    <BUILTINS>/misc.js:171:28
    171| interface Float16Array<out TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {}
                                    ^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2017.sharedmemory.js:33:36
-    33|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
+   <BUILTINS>/lib.es2017.sharedmemory.js:31:36
+    31|     readonly [Symbol.toStringTag]: "SharedArrayBuffer";
                                            ^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.symbol.wellknown.js:273:36
-   273|     readonly [Symbol.toStringTag]: "ArrayBuffer";
+   <BUILTINS>/lib.es2015.symbol.wellknown.js:271:36
+   271|     readonly [Symbol.toStringTag]: "ArrayBuffer";
                                            ^^^^^^^^^^^^^ [3]
 
 
@@ -722,11 +722,11 @@ References:
    test.js:145:20
    145| Float16Array.from(['1'], value => value); // ERROR
                            ^^^ [1]
-   <BUILTINS>/lib.esnext.float16.js:404:66
-   404|     from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
+   <BUILTINS>/lib.es2025.float16.js:402:66
+   402|     from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
                                                                          ^^^^^^ [2]
-   <BUILTINS>/lib.esnext.float16.js:418:65
-   418|     from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
+   <BUILTINS>/lib.es2025.float16.js:416:65
+   416|     from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
                                                                         ^^^^^^ [3]
 
 

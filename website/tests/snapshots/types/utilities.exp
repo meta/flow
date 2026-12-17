@@ -26,8 +26,8 @@ Cannot cast `Symbol()` to `Keys` because `symbol` [1] is incompatible with `keyo
        ^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [1]
    -:8:13
     8| Symbol() as Keys; // Error!

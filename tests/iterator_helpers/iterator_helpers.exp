@@ -8,8 +8,8 @@ Cannot cast `(new Counter()).next()` to `IteratorResult<string, undefined>` beca
        ^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:40:21
-   40| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+   <BUILTINS>/lib.es2015.iterable.js:38:21
+   38| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
                            ^ [1]
    constructor.js:4:26
     4|   next(): IteratorResult<number, undefined> {
@@ -40,7 +40,7 @@ References:
    constructor.js:13:34
    13| new Counter().toArray() as Array<string>; // ERROR
                                         ^^^^^^ [2]
-   <BUILTINS>/lib.esnext.iterator.js:99:20
+   <BUILTINS>/lib.es2025.iterator.js:99:20
    99|         toArray(): T[];
                           ^^^ [3]
    constructor.js:13:28

@@ -1,6 +1,6 @@
 --- tslib/lib.es2015.collection.d.ts
 +++ rust_port/crates/flow_flowlib/src/tslib_patches/lib.es2015.collection.d.ts
-@@ -26,7 +26,7 @@
+@@ -27,7 +27,7 @@
      /**
       * Executes a provided function once per each key/value pair in the Map, in insertion order.
       */
@@ -9,7 +9,7 @@
      /**
       * Returns a specified element from the Map object. If the value that is associated to the provided key is an object, then you will get a reference to that object and any change made to that object will effectively modify it inside the Map.
       * @returns Returns the element associated with the specified key. If no element is associated with the specified key, undefined is returned.
-@@ -47,14 +47,13 @@
+@@ -48,14 +48,13 @@
  }
  
  interface MapConstructor {
@@ -25,7 +25,7 @@
      get(key: K): V | undefined;
      has(key: K): boolean;
      readonly size: number;
-@@ -82,7 +81,7 @@
+@@ -83,7 +82,7 @@
  }
  
  interface WeakMapConstructor {
@@ -34,7 +34,7 @@
      readonly prototype: WeakMap<WeakKey, any>;
  }
  declare var WeakMap: WeakMapConstructor;
-@@ -102,7 +101,7 @@
+@@ -105,7 +104,7 @@
      /**
       * Executes a provided function once per each value in the Set object, in insertion order.
       */
@@ -43,7 +43,7 @@
      /**
       * @returns a boolean indicating whether an element with the specified value exists in the Set or not.
       */
-@@ -114,13 +113,13 @@
+@@ -117,7 +116,7 @@
  }
  
  interface SetConstructor {
@@ -52,10 +52,12 @@
      readonly prototype: Set<any>;
  }
  declare var Set: SetConstructor;
- 
- interface ReadonlySet<T> {
+@@ -126,7 +125,7 @@
+     /**
+      * Executes a provided function once per each value in the ReadonlySet object, in insertion order.
+      */
 -    forEach(callbackfn: (value: T, value2: T, set: ReadonlySet<T>) => void, thisArg?: any): void;
 +    forEach<This>(callbackfn: (this: This, value: T, value2: T, set: ReadonlySet<T>) => unknown, thisArg: This): void;
-     has(value: T): boolean;
-     readonly size: number;
- }
+     /**
+      * @returns a boolean indicating whether an element with the specified value exists in the Set or not.
+      */

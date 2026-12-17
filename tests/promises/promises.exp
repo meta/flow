@@ -7,8 +7,8 @@ Cannot cast `a` to `number` because `string` [1] is incompatible with `number` [
          ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:92
-   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:92
+   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
                                                                                                   ^^^^^^^^^^^^^ [1]
    all.js:11:8
    11|   a as number;  // Error: string ~> number
@@ -24,8 +24,8 @@ Cannot cast `b` to `boolean` because `number` [1] is incompatible with `boolean`
          ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:92
-   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:92
+   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
                                                                                                   ^^^^^^^^^^^^^ [1]
    all.js:12:8
    12|   b as boolean; // Error: number ~> boolean
@@ -41,8 +41,8 @@ Cannot cast `c` to `string` because `boolean` [1] is incompatible with `string` 
          ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:92
-   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:92
+   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
                                                                                                   ^^^^^^^^^^^^^ [1]
    all.js:13:8
    13|   c as string;  // Error: boolean ~> string
@@ -58,8 +58,8 @@ Cannot cast `x` to `void` because `boolean` [1] is incompatible with `void` [2].
            ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:92
-   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:92
+   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
                                                                                                   ^^^^^^^^^^^^^ [1]
    all.js:17:10
    17|     x as void;  // Errors: string ~> void, number ~> void, boolean ~> void
@@ -75,8 +75,8 @@ Cannot cast `x` to `void` because `number` [1] is incompatible with `void` [2]. 
            ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:92
-   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:92
+   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
                                                                                                   ^^^^^^^^^^^^^ [1]
    all.js:17:10
    17|     x as void;  // Errors: string ~> void, number ~> void, boolean ~> void
@@ -92,8 +92,8 @@ Cannot cast `x` to `void` because `string` [1] is incompatible with `void` [2]. 
            ^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:92
-   40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:92
+   38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
                                                                                                   ^^^^^^^^^^^^^ [1]
    all.js:17:10
    17|     x as void;  // Errors: string ~> void, number ~> void, boolean ~> void
@@ -113,14 +113,14 @@ Cannot call `Promise.all` because: [incompatible-type]
                 ^^^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:40:5
-    40|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
+   <BUILTINS>/lib.es2015.promise.js:38:5
+    38|     all<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: Awaited<T[P]>; }>;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    all.js:22:1
     22| Promise.all<Array<unknown>>(); // Error: expected array instead of undefined (too few arguments)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:255:5
-   255|     all<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>[]>;
+   <BUILTINS>/lib.es2015.iterable.js:253:5
+   253|     all<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>[]>;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -143,8 +143,8 @@ References:
    all.js:25:29
     25| Promise.all<Array<unknown>>(0); // Error: expected array instead of number
                                     ^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:255:20
-   255|     all<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>[]>;
+   <BUILTINS>/lib.es2015.iterable.js:253:20
+   253|     all<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>[]>;
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    all.js:25:13
     25| Promise.all<Array<unknown>>(0); // Error: expected array instead of number
@@ -164,14 +164,14 @@ Cannot call `Promise.allSettled` because: [incompatible-type]
                ^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2020.promise.js:43:5
-   43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:5
+   41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    allSettled.js:2:1
     2| Promise.allSettled<Array<unknown>>(); // Error: expected $Iterable instead of undefined (too few arguments)
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2020.promise.js:51:5
-   51|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
+   <BUILTINS>/lib.es2020.promise.js:49:5
+   49|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -194,8 +194,8 @@ References:
    allSettled.js:5:36
     5| Promise.allSettled<Array<unknown>>(0); // Error: expected $Iterable instead of number
                                           ^ [1]
-   <BUILTINS>/lib.es2020.promise.js:51:27
-   51|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
+   <BUILTINS>/lib.es2020.promise.js:49:27
+   49|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    allSettled.js:5:20
     5| Promise.allSettled<Array<unknown>>(0); // Error: expected $Iterable instead of number
@@ -211,8 +211,8 @@ Cannot cast `first.status` to `empty` because `"rejected"` [1] is incompatible w
              ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2020.promise.js:26:13
-   26|     status: "rejected";
+   <BUILTINS>/lib.es2020.promise.js:24:13
+   24|     status: "rejected";
                    ^^^^^^^^^^ [1]
    allSettled.js:31:23
    31|       first.status as empty // Error: 'rejected' case was not covered
@@ -228,8 +228,8 @@ Cannot call `second.value.foo` because property `foo` is missing in `Bar` [1]. [
                                     ^^^
 
 References:
-   <BUILTINS>/lib.es2020.promise.js:43:120
-   43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:120
+   41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -246,14 +246,14 @@ Cannot call `Promise.any` because: [incompatible-type]
                ^^^
 
 References:
-   <BUILTINS>/lib.es2021.promise.js:41:5
-   41|     any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
+   <BUILTINS>/lib.es2021.promise.js:39:5
+   39|     any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    any.js:2:1
     2| Promise.any<Array<unknown>>(); // Error: expected array instead of undefined (too few arguments)
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2021.promise.js:48:5
-   48|     any<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>>;
+   <BUILTINS>/lib.es2021.promise.js:46:5
+   46|     any<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>>;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -276,8 +276,8 @@ References:
    any.js:5:29
     5| Promise.any<Array<unknown>>(0); // Error: expected array instead of number
                                    ^ [1]
-   <BUILTINS>/lib.es2021.promise.js:48:20
-   48|     any<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>>;
+   <BUILTINS>/lib.es2021.promise.js:46:20
+   46|     any<T>(values: Iterable<T | PromiseLike<T>>): Promise<Awaited<T>>;
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    any.js:5:13
     5| Promise.any<Array<unknown>>(0); // Error: expected array instead of number
@@ -297,8 +297,8 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2021.promise.js:41:64
-    41|     any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
+   <BUILTINS>/lib.es2021.promise.js:39:64
+    39|     any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
                                                                        ^^^^^^^^^^^^^^^^^^ [2]
    any.js:23:34
     23|   Promise.any([a, b]) as Promise<number>; // Error: string is incompatible with number
@@ -319,11 +319,11 @@ References:
    any.js:29:26
    29|   new AggregateError([], 1); // Error: the message must be a string
                                 ^ [1]
-   <BUILTINS>/lib.es2022.error.js:68:19
-   68|         message?: string,
+   <BUILTINS>/lib.es2022.error.js:66:19
+   66|         message?: string,
                          ^^^^^^ [2]
-   <BUILTINS>/lib.es2021.promise.js:25:43
-   25|     new (errors: Iterable<any>, message?: string): AggregateError;
+   <BUILTINS>/lib.es2021.promise.js:23:43
+   23|     new (errors: Iterable<any>, message?: string): AggregateError;
                                                  ^^^^^^ [3]
 
 
@@ -340,8 +340,8 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2021.promise.js:41:64
-    41|     any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
+   <BUILTINS>/lib.es2021.promise.js:39:64
+    39|     any<T extends readonly unknown[] | []>(values: T): Promise<Awaited<T[number]>>;
                                                                        ^^^^^^^^^^^^^^^^^^ [2]
    any.js:33:41
     33| function test6<X>(a: Array<X>): Promise<X> {
@@ -379,8 +379,8 @@ Cannot call `p.finally` with `1` bound to `onfinally` because `1` [1] is incompa
                  ^ [1]
 
 References:
-   <BUILTINS>/lib.es2018.promise.js:30:26
-   30|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
+   <BUILTINS>/lib.es2018.promise.js:28:26
+   28|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
                                 ^^^^^^^^^^ [2]
 
 
@@ -403,8 +403,8 @@ References:
    18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
    19| }
        ^ [2]
-   <BUILTINS>/lib.es2018.promise.js:30:25
-   30|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
+   <BUILTINS>/lib.es2018.promise.js:28:25
+   28|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -427,8 +427,8 @@ References:
    18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
    19| }
        ^ [2]
-   <BUILTINS>/lib.es2018.promise.js:30:40
-   30|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
+   <BUILTINS>/lib.es2018.promise.js:28:40
+   28|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
                                               ^^^^^^^^^ [4]
 
 
@@ -451,8 +451,8 @@ References:
    18|   finally(onFinally: () => unknown): NarrowFinally<R>; // Error: `null` and `undefined` are not functions
    19| }
        ^ [2]
-   <BUILTINS>/lib.es2018.promise.js:30:52
-   30|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
+   <BUILTINS>/lib.es2018.promise.js:28:52
+   28|     finally(onfinally?: (() => void) | undefined | null): Promise<T>;
                                                           ^^^^ [4]
 
 
@@ -872,8 +872,8 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2015.promise.js:64:24
-    64|     resolve(): Promise<void>;
+   <BUILTINS>/lib.es2015.promise.js:62:24
+    62|     resolve(): Promise<void>;
                                ^^^^ [2]
    resolve_void.js:1:30
      1| Promise.resolve() as Promise<number>; // error
@@ -918,20 +918,20 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2020.promise.js:20:34
-    20| interface PromiseFulfilledResult<T> {
+   <BUILTINS>/lib.es2020.promise.js:18:34
+    18| interface PromiseFulfilledResult<T> {
                                          ^ [2]
-   <BUILTINS>/lib.es2020.promise.js:43:120
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:120
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    typescript_allSettled.js:4:46
      4| tupleResult as Promise<[PromiseSettledResult<string>, PromiseSettledResult<number>]>; // ERROR
                                                      ^^^^^^ [4]
-   <BUILTINS>/lib.es2020.promise.js:43:99
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:99
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
-   <BUILTINS>/lib.es2020.promise.js:30:60
-    30| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
+   <BUILTINS>/lib.es2020.promise.js:28:60
+    28| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
                                                                    ^^^^^^^^^^^^^^^^^^^^^ [6]
 
 
@@ -953,20 +953,20 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2020.promise.js:20:34
-    20| interface PromiseFulfilledResult<T> {
+   <BUILTINS>/lib.es2020.promise.js:18:34
+    18| interface PromiseFulfilledResult<T> {
                                          ^ [2]
    typescript_allSettled.js:4:46
      4| tupleResult as Promise<[PromiseSettledResult<string>, PromiseSettledResult<number>]>; // ERROR
                                                      ^^^^^^ [3]
-   <BUILTINS>/lib.es2020.promise.js:43:120
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:120
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    typescript_allSettled.js:4:25
      4| tupleResult as Promise<[PromiseSettledResult<string>, PromiseSettledResult<number>]>; // ERROR
                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
-   <BUILTINS>/lib.es2020.promise.js:30:60
-    30| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
+   <BUILTINS>/lib.es2020.promise.js:28:60
+    28| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
                                                                    ^^^^^^^^^^^^^^^^^^^^^ [6]
 
 
@@ -990,20 +990,20 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2020.promise.js:20:34
-    20| interface PromiseFulfilledResult<T> {
+   <BUILTINS>/lib.es2020.promise.js:18:34
+    18| interface PromiseFulfilledResult<T> {
                                          ^ [2]
-   <BUILTINS>/lib.es2020.promise.js:43:120
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:120
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^ [3]
    typescript_allSettled.js:4:76
      4| tupleResult as Promise<[PromiseSettledResult<string>, PromiseSettledResult<number>]>; // ERROR
                                                                                    ^^^^^^ [4]
-   <BUILTINS>/lib.es2020.promise.js:43:99
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:99
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
-   <BUILTINS>/lib.es2020.promise.js:30:60
-    30| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
+   <BUILTINS>/lib.es2020.promise.js:28:60
+    28| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
                                                                    ^^^^^^^^^^^^^^^^^^^^^ [6]
 
 
@@ -1025,20 +1025,20 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2020.promise.js:20:34
-    20| interface PromiseFulfilledResult<T> {
+   <BUILTINS>/lib.es2020.promise.js:18:34
+    18| interface PromiseFulfilledResult<T> {
                                          ^ [2]
    typescript_allSettled.js:4:76
      4| tupleResult as Promise<[PromiseSettledResult<string>, PromiseSettledResult<number>]>; // ERROR
                                                                                    ^^^^^^ [3]
-   <BUILTINS>/lib.es2020.promise.js:43:120
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:120
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    typescript_allSettled.js:4:55
      4| tupleResult as Promise<[PromiseSettledResult<string>, PromiseSettledResult<number>]>; // ERROR
                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
-   <BUILTINS>/lib.es2020.promise.js:30:60
-    30| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
+   <BUILTINS>/lib.es2020.promise.js:28:60
+    28| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
                                                                    ^^^^^^^^^^^^^^^^^^^^^ [6]
 
 
@@ -1062,14 +1062,14 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2020.promise.js:43:99
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:99
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    typescript_allSettled.js:9:30
      9| arrayResult as Promise<Array<PromiseSettledResult<string>>>; // ERROR
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2020.promise.js:43:73
-    43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:73
+    41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    typescript_allSettled.js:9:24
      9| arrayResult as Promise<Array<PromiseSettledResult<string>>>; // ERROR
@@ -1096,14 +1096,14 @@ References:
    <BUILTINS>/misc.js:169:23
    169| interface Promise<out T = unknown> {}
                               ^ [1]
-   <BUILTINS>/lib.es2020.promise.js:51:66
-    51|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
+   <BUILTINS>/lib.es2020.promise.js:49:66
+    49|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    typescript_allSettled.js:13:33
     13| iterableResult as Promise<Array<PromiseSettledResult<string>>>; // ERROR
                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2020.promise.js:51:66
-    51|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
+   <BUILTINS>/lib.es2020.promise.js:49:66
+    49|     allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<$AllSettledAwaited<T>>[]>;
                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    typescript_allSettled.js:13:27
     13| iterableResult as Promise<Array<PromiseSettledResult<string>>>; // ERROR
@@ -1141,14 +1141,14 @@ References:
    typescript_allSettled.js:30:45
    30|   settled[0] = {status: 'fulfilled', value: 'wrong'}; // ERROR
                                                    ^^^^^^^ [1]
-   <BUILTINS>/lib.es2020.promise.js:43:120
-   43|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
+   <BUILTINS>/lib.es2020.promise.js:41:120
+   41|     allSettled<T extends readonly unknown[] | []>(values: T): Promise<{ -readonly [P in keyof T]: PromiseSettledResult<$AllSettledAwaited<T[P]>>; }>;
                                                                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    typescript_allSettled.js:30:25
    30|   settled[0] = {status: 'fulfilled', value: 'wrong'}; // ERROR
                                ^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2020.promise.js:26:13
-   26|     status: "rejected";
+   <BUILTINS>/lib.es2020.promise.js:24:13
+   24|     status: "rejected";
                    ^^^^^^^^^^ [4]
 
 
@@ -1177,8 +1177,8 @@ Cannot assign `'rejected'` to `fulfilled.status` because `"rejected"` [1] is inc
                           ^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/lib.es2020.promise.js:21:13
-   21|     status: "fulfilled";
+   <BUILTINS>/lib.es2020.promise.js:19:13
+   19|     status: "fulfilled";
                    ^^^^^^^^^^^ [2]
 
 
@@ -1192,8 +1192,8 @@ incompatible with `number` [3]. [incompatible-type]
        ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2020.promise.js:30:27
-   30| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
+   <BUILTINS>/lib.es2020.promise.js:28:27
+   28| type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
                                  ^ [1]
    typescript_allSettled.js:44:42
    44| settled as PromiseSettledResult<number | string>; // ERROR
@@ -1218,8 +1218,8 @@ References:
    withResolvers.js:1:58
     1| const {promise, resolve, reject} = Promise.withResolvers<number>();
                                                                 ^^^^^^ [2]
-   <BUILTINS>/lib.es2024.promise.js:22:26
-   22|     resolve: (value: T | PromiseLike<T>) => void;
+   <BUILTINS>/lib.es2024.promise.js:20:26
+   20|     resolve: (value: T | PromiseLike<T>) => void;
                                 ^^^^^^^^^^^^^^ [3]
 
 
@@ -1253,8 +1253,8 @@ Cannot call `Promise.withResolvers` because no arguments are expected by functio
                                      ^
 
 References:
-   <BUILTINS>/lib.es2024.promise.js:35:5
-   35|     withResolvers<T>(): PromiseWithResolvers<T>;
+   <BUILTINS>/lib.es2024.promise.js:33:5
+   33|     withResolvers<T>(): PromiseWithResolvers<T>;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 

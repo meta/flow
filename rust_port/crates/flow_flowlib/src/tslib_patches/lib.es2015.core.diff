@@ -1,6 +1,6 @@
 --- tslib/lib.es2015.core.d.ts
 +++ rust_port/crates/flow_flowlib/src/tslib_patches/lib.es2015.core.d.ts
-@@ -27,8 +27,8 @@
+@@ -25,8 +25,8 @@
       * @param thisArg If provided, it will be used as the this value for each invocation of
       * predicate. If it is not provided, undefined is used instead.
       */
@@ -11,7 +11,7 @@
  
      /**
       * Returns the index of the first element in the array where predicate is true, and -1
-@@ -39,7 +39,7 @@
+@@ -37,7 +37,7 @@
       * @param thisArg If provided, it will be used as the this value for each invocation of
       * predicate. If it is not provided, undefined is used instead.
       */
@@ -20,7 +20,7 @@
  
      /**
       * Changes all array elements from `start` to `end` index to a static `value` and returns the modified array
-@@ -223,29 +223,29 @@
+@@ -221,29 +221,29 @@
       * Returns true if passed value is finite.
       * Unlike the global isFinite, Number.isFinite doesn't forcibly convert the parameter to a
       * number. Only finite values of the type number, result in true.
@@ -58,7 +58,7 @@
  
      /**
       * The value of the largest integer n such that n and n + 1 are both exactly representable as
-@@ -350,8 +350,8 @@
+@@ -348,8 +348,8 @@
       * @param thisArg If provided, it will be used as the this value for each invocation of
       * predicate. If it is not provided, undefined is used instead.
       */
@@ -69,10 +69,7 @@
  
      /**
       * Returns the index of the first element in the array where predicate is true, and -1
-      * otherwise.
-      * @param predicate find calls predicate once for each element of the array, in ascending
-      * order, until it finds one where predicate returns true. If such an element is found,
-      * findIndex immediately returns that element index. Otherwise, findIndex returns -1.
+@@ -360,7 +360,7 @@
       * @param thisArg If provided, it will be used as the this value for each invocation of
       * predicate. If it is not provided, undefined is used instead.
       */
@@ -81,8 +78,7 @@
  
      toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions & Intl.DateTimeFormatOptions): string;
  }
- 
-@@ -558,7 +558,7 @@
+@@ -556,7 +556,7 @@
       * @param template A well-formed template string call site representation.
       * @param substitutions A set of substitution values.
       */

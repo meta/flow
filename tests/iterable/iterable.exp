@@ -9,11 +9,11 @@ Cannot cast array literal to `Iterable<number>` because: [incompatible-type]
         ^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:79:26
-    79|     [Symbol.iterator](): ArrayIterator<T>;
+   <BUILTINS>/lib.es2015.iterable.js:77:26
+    77|     [Symbol.iterator](): ArrayIterator<T>;
                                  ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
@@ -37,11 +37,11 @@ Cannot cast array literal to `Iterable<string>` because: [incompatible-type]
         ^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:79:26
-    79|     [Symbol.iterator](): ArrayIterator<T>;
+   <BUILTINS>/lib.es2015.iterable.js:77:26
+    77|     [Symbol.iterator](): ArrayIterator<T>;
                                  ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
@@ -73,11 +73,11 @@ References:
    caching_bug.js:21:53
     21| function miss_the_cache(x: Array<string | number>): Iterable<string> { return x; }
                                                             ^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:79:26
-    79|     [Symbol.iterator](): ArrayIterator<T>;
+   <BUILTINS>/lib.es2015.iterable.js:77:26
+    77|     [Symbol.iterator](): ArrayIterator<T>;
                                  ^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
@@ -100,8 +100,8 @@ Cannot cast `iteratorObject.next().value` to `number` because `unknown` [1] is i
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:63:39
-   63| interface IteratorObject<T, TReturn = unknown, TNext = unknown> extends Iterator<T, TReturn, TNext> {
+   <BUILTINS>/lib.es2015.iterable.js:61:39
+   61| interface IteratorObject<T, TReturn = unknown, TNext = unknown> extends Iterator<T, TReturn, TNext> {
                                              ^^^^^^^ [1]
    defaults.js:5:32
     5| iteratorObject.next().value as number; // error: `TReturn` defaults to `unknown`
@@ -118,8 +118,8 @@ Cannot cast `[...].values().next().value` to `number` because `undefined` [1] is
        ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:73:54
-   73| interface ArrayIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
+   <BUILTINS>/lib.es2015.iterable.js:71:54
+   71| interface ArrayIterator<T> extends IteratorObject<T, BuiltinIteratorReturn, unknown> {
                                                             ^^^^^^^^^^^^^^^^^^^^^ [1]
    defaults.js:7:30
     7| [1].values().next().value as number; // error: built-in iterators return `undefined` when done
@@ -143,11 +143,11 @@ References:
    iterator_result.js:3:41
     3| function makeIterator1(coin_flip: () => boolean ): $IteratorProtocol<string> {
                                                ^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:31:12
-   31|     done?: false;
+   <BUILTINS>/lib.es2015.iterable.js:29:12
+   29|     done?: false;
                   ^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:40:66
-   40| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+   <BUILTINS>/lib.es2015.iterable.js:38:66
+   38| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -168,8 +168,8 @@ References:
    iterator_result.js:17:41
    17| function makeIterator2(coin_flip: () => boolean ): $IteratorProtocol<string> {
                                                ^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:31:12
-   31|     done?: false;
+   <BUILTINS>/lib.es2015.iterable.js:29:12
+   29|     done?: false;
                   ^^^^^ [2]
    iterator_result.js:23:31
    23|         return { done, value: "still going..." }; // Error string ~> void
@@ -196,11 +196,11 @@ References:
    iterator_result.js:17:41
    17| function makeIterator2(coin_flip: () => boolean ): $IteratorProtocol<string> {
                                                ^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:36:11
-   36|     done: true;
+   <BUILTINS>/lib.es2015.iterable.js:34:11
+   34|     done: true;
                  ^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:40:41
-   40| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+   <BUILTINS>/lib.es2015.iterable.js:38:41
+   38| type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
                                                ^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -223,17 +223,17 @@ References:
    map.js:13:46
     13| function mapTest4(map: Map<number, string>): Iterable<string> {
                                                      ^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:144:26
-   144|     [Symbol.iterator](): MapIterator<[K, V]>;
+   <BUILTINS>/lib.es2015.iterable.js:142:26
+   142|     [Symbol.iterator](): MapIterator<[K, V]>;
                                  ^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
-   <BUILTINS>/lib.es2015.iterable.js:144:38
-   144|     [Symbol.iterator](): MapIterator<[K, V]>;
+   <BUILTINS>/lib.es2015.iterable.js:142:38
+   142|     [Symbol.iterator](): MapIterator<[K, V]>;
                                              ^^^^^^ [6]
    map.js:13:55
     13| function mapTest4(map: Map<number, string>): Iterable<string> {
@@ -258,11 +258,11 @@ References:
    set.js:13:38
     13| function setTest4(set: Set<string>): Iterable<number> {
                                              ^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/lib.es2015.iterable.js:198:26
-   198|     [Symbol.iterator](): SetIterator<T>;
+   <BUILTINS>/lib.es2015.iterable.js:196:26
+   196|     [Symbol.iterator](): SetIterator<T>;
                                  ^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
@@ -286,17 +286,17 @@ Cannot cast `new String(...)` to `Iterable<number>` because: [incompatible-type]
         ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:272:26
-   272|     [Symbol.iterator](): StringIterator<string>;
+   <BUILTINS>/lib.es2015.iterable.js:270:26
+   270|     [Symbol.iterator](): StringIterator<string>;
                                  ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:50:26
-    50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:26
+    48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/misc.js:242:24
    242| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
-   <BUILTINS>/lib.es2015.iterable.js:272:41
-   272|     [Symbol.iterator](): StringIterator<string>;
+   <BUILTINS>/lib.es2015.iterable.js:270:41
+   270|     [Symbol.iterator](): StringIterator<string>;
                                                 ^^^^^^ [4]
    string.js:3:30
      3| new String("hi") as Iterable<number>; // Error - string is a Iterable<string>

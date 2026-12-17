@@ -1821,8 +1821,8 @@ Cannot assign `gb.map(...)` to `gbBad` because `string` [1] is incompatible with
                               ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:525:20
-   525|     (value?: any): string;
+   <BUILTINS>/lib.es5.js:523:20
+   523|     (value?: any): string;
                            ^^^^^^ [1]
    generators_this_and_closure.js:182:14
    182| const gbBad: number = gb.map((n) => String(n)); // ERROR

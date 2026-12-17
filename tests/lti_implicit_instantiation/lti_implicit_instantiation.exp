@@ -664,8 +664,8 @@ expression to your expected type. [underconstrained-implicit-instantiation]
                      ^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:237:10
-   237|     new <T>(iterable?: Iterable<T> | null): Set<T>;
+   <BUILTINS>/lib.es2015.iterable.js:235:10
+   235|     new <T>(iterable?: Iterable<T> | null): Set<T>;
                  ^ [1]
    partial_return_hint.js:34:10
     34| useState(new Set()); // ERROR: T is underconstrained
@@ -777,8 +777,8 @@ the expression to your expected type. [underconstrained-implicit-instantiation]
              ^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1300:21
-   1300| declare class Array<T> extends ReadonlyArray<T> {
+   <BUILTINS>/lib.es5.js:1298:21
+   1298| declare class Array<T> extends ReadonlyArray<T> {
                              ^ [1]
    underconstrained_class_constructor.js:18:1
      18| new Array(1); // Error
@@ -1334,8 +1334,8 @@ Cannot get `r2.bad` because property `bad` is missing in `Array<1 | 2>` [1]. [pr
               ^^^
 
 References:
-   <BUILTINS>/lib.es5.js:1300:15
-   1300| declare class Array<T> extends ReadonlyArray<T> {
+   <BUILTINS>/lib.es5.js:1298:15
+   1298| declare class Array<T> extends ReadonlyArray<T> {
                        ^^^^^ [1]
 
 

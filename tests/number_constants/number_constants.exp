@@ -8,8 +8,8 @@ Cannot assign `Number.MAX_SAFE_INTEGER` to `b` because `number` [1] is incompati
                         ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:255:32
-   255|     readonly MAX_SAFE_INTEGER: number;
+   <BUILTINS>/lib.es2015.core.js:253:32
+   253|     readonly MAX_SAFE_INTEGER: number;
                                        ^^^^^^ [1]
    number_constants.js:2:8
      2| var b: string = Number.MAX_SAFE_INTEGER;
@@ -26,8 +26,8 @@ Cannot assign `Number.MIN_SAFE_INTEGER` to `d` because `number` [1] is incompati
                         ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:262:32
-   262|     readonly MIN_SAFE_INTEGER: number;
+   <BUILTINS>/lib.es2015.core.js:260:32
+   260|     readonly MIN_SAFE_INTEGER: number;
                                        ^^^^^^ [1]
    number_constants.js:4:8
      4| var d: string = Number.MIN_SAFE_INTEGER;
@@ -43,8 +43,8 @@ Cannot assign `Number.MAX_VALUE` to `f` because `number` [1] is incompatible wit
                         ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:578:25
-   578|     readonly MAX_VALUE: number;
+   <BUILTINS>/lib.es5.js:576:25
+   576|     readonly MAX_VALUE: number;
                                 ^^^^^^ [1]
    number_constants.js:6:8
      6| var f: string = Number.MAX_VALUE;
@@ -60,8 +60,8 @@ Cannot assign `Number.MIN_VALUE` to `h` because `number` [1] is incompatible wit
                         ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:581:25
-   581|     readonly MIN_VALUE: number;
+   <BUILTINS>/lib.es5.js:579:25
+   579|     readonly MIN_VALUE: number;
                                 ^^^^^^ [1]
    number_constants.js:8:8
      8| var h: string = Number.MIN_VALUE;
@@ -77,8 +77,8 @@ Cannot assign `Number.NaN` to `j` because `number` [1] is incompatible with `str
                         ^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:587:19
-   587|     readonly NaN: number;
+   <BUILTINS>/lib.es5.js:585:19
+   585|     readonly NaN: number;
                           ^^^^^^ [1]
    number_constants.js:10:8
     10| var j: string = Number.NaN;
@@ -94,8 +94,8 @@ Cannot assign `Number.EPSILON` to `l` because `number` [1] is incompatible with 
                         ^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.core.js:220:23
-   220|     readonly EPSILON: number;
+   <BUILTINS>/lib.es2015.core.js:218:23
+   218|     readonly EPSILON: number;
                               ^^^^^^ [1]
    number_constants.js:12:8
     12| var l: string = Number.EPSILON;

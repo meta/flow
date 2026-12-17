@@ -8,8 +8,8 @@ surprising behaviors. [libdef-override]
                      ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2015.promise.js:73:13
-   73| declare var Promise: PromiseConstructor;
+   <BUILTINS>/lib.es2015.promise.js:71:13
+   71| declare var Promise: PromiseConstructor;
                    ^^^^^^^ [1]
 
 

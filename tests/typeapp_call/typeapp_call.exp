@@ -22,8 +22,8 @@ Cannot call `Array` with `m.index` bound to the first parameter because `undefin
               ^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:951:13
-   951|     index?: number;
+   <BUILTINS>/lib.es5.js:949:13
+   949|     index?: number;
                     ^^^^^^ [1]
    array.js:7:5
             v-----------------

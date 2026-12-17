@@ -59,8 +59,8 @@ Cannot cast `elem` to `number` because `[string, number]` [1] is incompatible wi
             ^^^^
 
 References:
-   <BUILTINS>/lib.es2015.iterable.js:144:38
-   144|     [Symbol.iterator](): MapIterator<[K, V]>;
+   <BUILTINS>/lib.es2015.iterable.js:142:38
+   142|     [Symbol.iterator](): MapIterator<[K, V]>;
                                              ^^^^^^ [1]
    forof.js:32:13
     32|     elem as number; // Error - tuple ~> number

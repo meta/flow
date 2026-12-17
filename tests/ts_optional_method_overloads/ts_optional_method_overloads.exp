@@ -137,8 +137,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:535:15
-   535| declare class Boolean {
+   <BUILTINS>/lib.es5.js:533:15
+   533| declare class Boolean {
                       ^^^^^^^ [1]
    lib/a_process.d.ts:17:20
     17|       sendHandle?: SendHandle,
@@ -162,8 +162,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
           ^^^^
 
 References:
-   <BUILTINS>/lib.es5.js:535:15
-   535| declare class Boolean {
+   <BUILTINS>/lib.es5.js:533:15
+   533| declare class Boolean {
                       ^^^^^^^ [1]
    lib/a_process.d.ts:17:20
     17|       sendHandle?: SendHandle,

@@ -49,8 +49,8 @@ References:
    -:7:21
     7| declare const meta: Meta;
                            ^^^^ [1]
-   <BUILTINS>/lib.es2015.symbol.js:30:38
-   30|     (description?: string | number): symbol;
+   <BUILTINS>/lib.es2015.symbol.js:28:38
+   28|     (description?: string | number): symbol;
                                             ^^^^^^ [2]
 
 

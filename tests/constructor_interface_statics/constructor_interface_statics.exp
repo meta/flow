@@ -23,8 +23,8 @@ Cannot assign `super.getTime` to `getTime` because in the `this` parameter: `Dat
                                          ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.es2020.date.js:22:11
-   22| interface Date {
+   <BUILTINS>/lib.esnext.date.js:20:11
+   20| interface Date {
                  ^^^^ [1]
 
 

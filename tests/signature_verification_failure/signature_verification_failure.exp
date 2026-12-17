@@ -187,8 +187,8 @@ References:
    misc.js:5:32
     5| export const c = {['a' + 'b']: 42};
                                       ^^ [1]
-   <BUILTINS>/lib.es2015.iterable.js:50:5
-   50|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+   <BUILTINS>/lib.es2015.iterable.js:48:5
+   48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 

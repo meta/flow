@@ -1,6 +1,6 @@
 --- tslib/lib.es2015.promise.d.ts
 +++ rust_port/crates/flow_flowlib/src/tslib_patches/lib.es2015.promise.d.ts
-@@ -29,7 +29,7 @@
+@@ -27,7 +27,7 @@
       * a resolve callback used to resolve the promise with a value or the result of another promise,
       * and a reject callback used to reject the promise with a provided reason or error.
       */
@@ -9,7 +9,7 @@
  
      /**
       * Creates a Promise that is resolved with an array of results when all of the provided Promises
-@@ -48,10 +48,7 @@
+@@ -46,10 +46,7 @@
       * @param values An array of Promises.
       * @returns A new Promise.
       */
@@ -21,7 +21,7 @@
  
      /**
       * Creates a new rejected promise for the provided reason.
-@@ -70,13 +67,7 @@
+@@ -68,13 +65,7 @@
       * @param value A promise.
       * @returns A promise whose internal state matches the provided promise.
       */

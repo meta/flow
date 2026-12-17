@@ -179,8 +179,87 @@ const SPLIT_FLOWLIB_FILES_346: ReadonlyArray<string> =
     file === 'lib.esnext.collection.js' ? 'lib.esnext.collection.d.ts' : file,
   );
 
-const SPLIT_FLOWLIB_FILES_348: ReadonlyArray<string> =
-  SPLIT_FLOWLIB_FILES_346.filter(file => file !== 'fallbacks.js');
+// Since 0.348: no `fallbacks.js`, and the libraries of TypeScript 7.
+const SPLIT_FLOWLIB_FILES_348: ReadonlyArray<string> = [
+  'lib.es5.js',
+  'lib.es2015.core.js',
+  'lib.es2015.collection.js',
+  'lib.es2015.generator.js',
+  'lib.es2015.iterable.js',
+  'lib.es2015.promise.js',
+  'lib.es2015.proxy.js',
+  'lib.es2015.reflect.js',
+  'lib.es2015.symbol.js',
+  'lib.es2015.symbol.wellknown.js',
+  'lib.es2016.array.include.js',
+  'lib.es2016.intl.js',
+  'lib.es2017.arraybuffer.js',
+  'lib.es2017.date.js',
+  'lib.es2017.object.js',
+  'lib.es2017.sharedmemory.js',
+  'lib.es2017.string.js',
+  'lib.es2017.intl.js',
+  'lib.es2017.typedarrays.js',
+  'lib.es2018.asyncgenerator.js',
+  'lib.es2018.asynciterable.js',
+  'lib.es2018.intl.js',
+  'lib.es2018.promise.js',
+  'lib.es2018.regexp.js',
+  'lib.es2019.array.js',
+  'lib.es2019.object.js',
+  'lib.es2019.string.js',
+  'lib.es2019.symbol.js',
+  'lib.es2019.intl.js',
+  'lib.es2020.bigint.js',
+  'lib.es2020.date.js',
+  'lib.es2020.promise.js',
+  'lib.es2020.sharedmemory.js',
+  'lib.es2020.string.js',
+  'lib.es2020.symbol.wellknown.js',
+  'lib.es2020.intl.js',
+  'lib.es2020.number.js',
+  'lib.es2021.promise.js',
+  'lib.es2021.string.js',
+  'lib.es2021.weakref.js',
+  'lib.es2021.intl.js',
+  'lib.es2022.array.js',
+  'lib.es2022.error.js',
+  'lib.es2022.intl.js',
+  'lib.es2022.object.js',
+  'lib.es2022.string.js',
+  'lib.es2022.regexp.js',
+  'lib.es2023.array.js',
+  'lib.es2023.collection.js',
+  'lib.es2023.intl.js',
+  'lib.es2024.arraybuffer.js',
+  'lib.es2024.collection.js',
+  'lib.es2024.object.js',
+  'lib.es2024.promise.js',
+  'lib.es2024.regexp.js',
+  'lib.es2024.sharedmemory.js',
+  'lib.es2024.string.js',
+  'lib.es2025.collection.d.ts',
+  'lib.es2025.float16.js',
+  'lib.es2025.intl.js',
+  'lib.es2025.iterator.js',
+  'lib.es2025.promise.js',
+  'lib.es2025.regexp.js',
+  'lib.esnext.array.js',
+  'lib.esnext.collection.js',
+  'lib.esnext.date.js',
+  'lib.esnext.decorators.js',
+  'lib.esnext.disposable.js',
+  'lib.esnext.error.js',
+  'lib.esnext.intl.js',
+  'lib.esnext.sharedmemory.js',
+  'lib.esnext.temporal.js',
+  'lib.esnext.typedarrays.js',
+  'lib.decorators.js',
+  'lib.decorators.legacy.js',
+  'react.js',
+  'misc.js',
+  'dom_extra_to_be_removed.js',
+];
 
 // Flowlib files taken verbatim from `tslib/`. They keep their `.js` name so they are checked as
 // Flow libdefs, but their contents are fetched from the `.d.ts` file.
@@ -258,6 +337,23 @@ const TSLIB_SOURCED_FLOWLIB_FILES_344: ReadonlyArray<string> = [
 const TSLIB_SOURCED_FLOWLIB_FILES_346: ReadonlyArray<string> = [
   ...TSLIB_SOURCED_FLOWLIB_FILES_344,
   'lib.esnext.collection.d.ts',
+];
+
+const TSLIB_SOURCED_FLOWLIB_FILES_348: ReadonlyArray<string> = [
+  ...TSLIB_SOURCED_FLOWLIB_FILES_338.filter(
+    file =>
+      file !== 'lib.esnext.float16.js' && file !== 'lib.esnext.promise.js',
+  ),
+  'lib.es2025.collection.d.ts',
+  'lib.es2025.float16.js',
+  'lib.es2025.intl.js',
+  'lib.es2025.iterator.js',
+  'lib.es2025.promise.js',
+  'lib.es2025.regexp.js',
+  'lib.esnext.collection.js',
+  'lib.esnext.date.js',
+  'lib.esnext.temporal.js',
+  'lib.esnext.typedarrays.js',
 ];
 
 // Flowlib files taken from `tslib/` with Flow-specific changes. Their contents are fetched from the
@@ -464,7 +560,7 @@ export function load(
     return Promise.resolve(cached);
   }
   const masterBasePath = masterVersionBasePath(version);
-  let tslibSourcedFiles = TSLIB_SOURCED_FLOWLIB_FILES_346;
+  let tslibSourcedFiles = TSLIB_SOURCED_FLOWLIB_FILES_348;
   let tslibPatchedFiles = TSLIB_PATCHED_FLOWLIB_FILES_346;
   let flowPath: string;
   let libs: Array<string>;
@@ -484,13 +580,15 @@ export function load(
     const versionedBaseUrl = versionedUnpkgComUrl(releaseVersion);
     const minorVersion = parseInt(releaseVersion.split('.')[1], 10);
     tslibSourcedFiles =
-      minorVersion >= 346
-        ? TSLIB_SOURCED_FLOWLIB_FILES_346
-        : minorVersion >= 344
-          ? TSLIB_SOURCED_FLOWLIB_FILES_344
-          : minorVersion >= 338
-            ? TSLIB_SOURCED_FLOWLIB_FILES_338
-            : TSLIB_SOURCED_FLOWLIB_FILES;
+      minorVersion >= 348
+        ? TSLIB_SOURCED_FLOWLIB_FILES_348
+        : minorVersion >= 346
+          ? TSLIB_SOURCED_FLOWLIB_FILES_346
+          : minorVersion >= 344
+            ? TSLIB_SOURCED_FLOWLIB_FILES_344
+            : minorVersion >= 338
+              ? TSLIB_SOURCED_FLOWLIB_FILES_338
+              : TSLIB_SOURCED_FLOWLIB_FILES;
     tslibPatchedFiles =
       minorVersion >= 346
         ? TSLIB_PATCHED_FLOWLIB_FILES_346
