@@ -7096,9 +7096,11 @@ pub fn force_builtin_module<'cx>(
     cx: &mut Context<'cx>,
     (reason, forcing_state): &flow_typing_builtins::LazyModule<Cx>,
 ) -> (Reason, Result<ModuleType, Type>) {
-    let module = forcing_state.force(cx, |cx, r| {
-        Err(annotation_inference::error_recursive(cx, r))
-    });
+    let module = forcing_state.force(
+        cx,
+        |cx, r| Err(annotation_inference::error_recursive(cx, r)),
+        |r| Err(type_::any_t::error(r.dupe())),
+    );
     (reason.dupe(), module)
 }
 

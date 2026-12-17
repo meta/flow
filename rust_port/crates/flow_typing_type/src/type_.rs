@@ -10875,13 +10875,22 @@ pub mod constraint {
 
         use super::*;
 
+        pub type PostForceFn<CX, A> = fn(
+            &mut <CX as ContextFamily>::Context<'_>,
+            &A,
+        )
+            -> Result<(), flow_utils_concurrency::job_error::JobError>;
+
         enum ForcingStateInner<CX: ContextFamily, A> {
             Lazy(Thunk<CX, A>),
-            LazyResult(Thunk<CX, Result<A, flow_utils_concurrency::job_error::JobError>>),
+            LazyResult(
+                Thunk<CX, Result<A, flow_utils_concurrency::job_error::JobError>>,
+                Option<PostForceFn<CX, A>>,
+            ),
             Forcing,
             Forced(A),
             ForcedWithCyclicError(A),
-            ForcedWithJobError(A, flow_utils_concurrency::job_error::JobError),
+            ForcedWithJobError(Option<A>, flow_utils_concurrency::job_error::JobError),
         }
 
         enum StateInner<CX: ContextFamily, A> {
@@ -10923,7 +10932,7 @@ pub mod constraint {
                         // SAFETY: single-threaded, just reading for debug
                         let status_str = match unsafe { &*cell.status.get() } {
                             ForcingStateInner::Lazy(_) => "Lazy",
-                            ForcingStateInner::LazyResult(_) => "LazyResult",
+                            ForcingStateInner::LazyResult(_, _) => "LazyResult",
                             ForcingStateInner::Forcing => "Forcing",
                             ForcingStateInner::Forced(_) => "Forced",
                             ForcingStateInner::ForcedWithCyclicError(_) => "ForcedWithCyclicError",
@@ -10958,7 +10967,25 @@ pub mod constraint {
                     + 'static,
             {
                 State::new(
-                    ForcingStateInner::LazyResult(Box::new(f)),
+                    ForcingStateInner::LazyResult(Box::new(f), None),
+                    Some(error_reason),
+                )
+            }
+
+            pub fn try_of_lazy_t_with_post_force<F>(
+                error_reason: Reason,
+                f: F,
+                post_force: PostForceFn<CX, A>,
+            ) -> Self
+            where
+                F: for<'a> FnOnce(
+                        &mut CX::Context<'a>,
+                    )
+                        -> Result<A, flow_utils_concurrency::job_error::JobError>
+                    + 'static,
+            {
+                State::new(
+                    ForcingStateInner::LazyResult(Box::new(f), Some(post_force)),
                     Some(error_reason),
                 )
             }
@@ -10976,9 +11003,15 @@ pub mod constraint {
                 }
             }
 
-            pub fn force<'c, F>(&self, cx: &mut CX::Context<'c>, on_error: F) -> A
+            pub fn force<'c, F, G>(
+                &self,
+                cx: &mut CX::Context<'c>,
+                on_cyclic_error: F,
+                on_job_error: G,
+            ) -> A
             where
                 F: FnOnce(&mut CX::Context<'c>, &Reason) -> A,
+                G: FnOnce(&Reason) -> A,
             {
                 let cell = match &self.inner {
                     StateInner::Forced(t) => return t.dupe(),
@@ -11005,39 +11038,64 @@ pub mod constraint {
                             _ => panic!("Invalid state after forcing"),
                         }
                     }
-                    ForcingStateInner::LazyResult(_) => {
+                    ForcingStateInner::LazyResult(_, _) => {
                         let old = std::mem::replace(inner, ForcingStateInner::Forcing);
-                        let ForcingStateInner::LazyResult(f) = old else {
+                        let ForcingStateInner::LazyResult(f, post_force) = old else {
                             unreachable!()
                         };
 
-                        match f(cx) {
+                        let (t, run_post) = match f(cx) {
                             Ok(t) => match inner {
                                 ForcingStateInner::Forcing => {
                                     *inner = ForcingStateInner::Forced(t.dupe());
-                                    t
+                                    (t, post_force)
                                 }
-                                ForcingStateInner::ForcedWithCyclicError(err_val) => err_val.dupe(),
+                                ForcingStateInner::ForcedWithCyclicError(err_val) => {
+                                    return err_val.dupe();
+                                }
                                 _ => panic!("Invalid state after forcing"),
                             },
                             Err(e) => {
-                                let fallback = on_error(
-                                    cx,
+                                let fallback = on_job_error(
                                     cell.error_reason.as_ref().expect("No error reason"),
                                 );
-                                *inner = ForcingStateInner::ForcedWithJobError(fallback.dupe(), e);
-                                fallback
+                                *inner =
+                                    ForcingStateInner::ForcedWithJobError(Some(fallback.dupe()), e);
+                                return fallback;
                             }
+                        };
+                        if let Some(post_force) = run_post
+                            && let Err(e) = post_force(cx, &t)
+                        {
+                            let fallback =
+                                on_job_error(cell.error_reason.as_ref().expect("No error reason"));
+                            // SAFETY: single-threaded, `inner` is no longer borrowed
+                            let inner = unsafe { &mut *cell.status.get() };
+                            *inner =
+                                ForcingStateInner::ForcedWithJobError(Some(fallback.dupe()), e);
+                            return fallback;
                         }
+                        t
                     }
                     ForcingStateInner::Forcing => {
-                        let t = on_error(cx, cell.error_reason.as_ref().expect("No error reason"));
+                        let t = on_cyclic_error(
+                            cx,
+                            cell.error_reason.as_ref().expect("No error reason"),
+                        );
                         *inner = ForcingStateInner::ForcedWithCyclicError(t.dupe());
                         t
                     }
                     ForcingStateInner::Forced(t) => t.dupe(),
                     ForcingStateInner::ForcedWithCyclicError(t) => t.dupe(),
-                    ForcingStateInner::ForcedWithJobError(t, _) => t.dupe(),
+                    ForcingStateInner::ForcedWithJobError(fallback_opt, _) => match fallback_opt {
+                        Some(t) => t.dupe(),
+                        None => {
+                            let fallback =
+                                on_job_error(cell.error_reason.as_ref().expect("No error reason"));
+                            *fallback_opt = Some(fallback.dupe());
+                            fallback
+                        }
+                    },
                 }
             }
 
@@ -11074,32 +11132,37 @@ pub mod constraint {
                             _ => panic!("Invalid state after forcing"),
                         }
                     }
-                    ForcingStateInner::LazyResult(_) => {
+                    ForcingStateInner::LazyResult(_, _) => {
                         let old = std::mem::replace(inner, ForcingStateInner::Forcing);
-                        let ForcingStateInner::LazyResult(f) = old else {
+                        let ForcingStateInner::LazyResult(f, post_force) = old else {
                             unreachable!()
                         };
 
-                        match f(cx) {
+                        let (t, run_post) = match f(cx) {
                             Ok(t) => match inner {
                                 ForcingStateInner::Forcing => {
                                     *inner = ForcingStateInner::Forced(t.dupe());
-                                    Ok(t)
+                                    (t, post_force)
                                 }
                                 ForcingStateInner::ForcedWithCyclicError(err_val) => {
-                                    Ok(err_val.dupe())
+                                    return Ok(err_val.dupe());
                                 }
                                 _ => panic!("Invalid state after forcing"),
                             },
                             Err(e) => {
-                                let fallback = on_error(
-                                    cx,
-                                    cell.error_reason.as_ref().expect("No error reason"),
-                                );
-                                *inner = ForcingStateInner::ForcedWithJobError(fallback, e.dupe());
-                                Err(e)
+                                *inner = ForcingStateInner::ForcedWithJobError(None, e.dupe());
+                                return Err(e);
                             }
+                        };
+                        if let Some(post_force) = run_post
+                            && let Err(e) = post_force(cx, &t)
+                        {
+                            // SAFETY: single-threaded, `inner` is no longer borrowed
+                            let inner = unsafe { &mut *cell.status.get() };
+                            *inner = ForcingStateInner::ForcedWithJobError(None, e.dupe());
+                            return Err(e);
                         }
+                        Ok(t)
                     }
                     ForcingStateInner::Forcing => {
                         let t = on_error(cx, cell.error_reason.as_ref().expect("No error reason"));
@@ -11135,11 +11198,11 @@ pub mod constraint {
                     StateInner::Forced(t) => Some(t.dupe()),
                     StateInner::Cell(cell) => match unsafe { &*cell.status.get() } {
                         ForcingStateInner::Lazy(_)
-                        | ForcingStateInner::LazyResult(_)
+                        | ForcingStateInner::LazyResult(_, _)
                         | ForcingStateInner::Forcing => None,
                         ForcingStateInner::Forced(t) => Some(t.dupe()),
                         ForcingStateInner::ForcedWithCyclicError(t) => Some(t.dupe()),
-                        ForcingStateInner::ForcedWithJobError(t, _) => Some(t.dupe()),
+                        ForcingStateInner::ForcedWithJobError(t, _) => t.as_ref().map(Dupe::dupe),
                     },
                 }
             }
@@ -11181,7 +11244,11 @@ pub mod constraint {
             use crate::type_::any_t;
 
             fn assert_forced_to_any(s: &ForcingState) {
-                match &*s.force(&mut (), |_, r| any_t::error(r.dupe())) {
+                match &*s.force(
+                    &mut (),
+                    |_, r| any_t::error(r.dupe()),
+                    |r| any_t::error(r.dupe()),
+                ) {
                     TypeInner::AnyT(_, _) => {}
                     _ => panic!("Invalid type"),
                 }
@@ -11194,7 +11261,11 @@ pub mod constraint {
                 let state = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
                     let s_ref = s_clone.borrow();
                     let inner_state = s_ref.as_ref().unwrap();
-                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                    inner_state.force(
+                        &mut (),
+                        |_, r| any_t::error(r.dupe()),
+                        |r| any_t::error(r.dupe()),
+                    )
                 });
                 *s.borrow_mut() = Some(state);
                 let s_ref = s.borrow();
@@ -11211,14 +11282,22 @@ pub mod constraint {
                 let state1 = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
                     let s2_ref = s2_for_s1.borrow();
                     let inner_state = s2_ref.as_ref().unwrap();
-                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                    inner_state.force(
+                        &mut (),
+                        |_, r| any_t::error(r.dupe()),
+                        |r| any_t::error(r.dupe()),
+                    )
                 });
 
                 let s1_for_s2 = s1.clone();
                 let state2 = ForcingState::of_lazy_t(locationless_reason(None), move |_cx| {
                     let s1_ref = s1_for_s2.borrow();
                     let inner_state = s1_ref.as_ref().unwrap();
-                    inner_state.force(&mut (), |_, r| any_t::error(r.dupe()))
+                    inner_state.force(
+                        &mut (),
+                        |_, r| any_t::error(r.dupe()),
+                        |r| any_t::error(r.dupe()),
+                    )
                 });
 
                 *s1.borrow_mut() = Some(state1);
@@ -11267,14 +11346,20 @@ pub mod constraint {
                     ForcingState::try_of_lazy_t(locationless_reason(None), move |_cx| {
                         Err(JobError::Canceled(WorkerCanceled))
                     });
-                // Old API: caller observes only the fallback A.
-                let fallback = state.force(&mut (), |_, r| any_t::error(r.dupe()));
+                // Old API: caller observes only the fallback A without running on_cyclic_error.
+                let fallback = state.force(
+                    &mut (),
+                    |_, _| panic!("on_cyclic_error must not be called on JobError"),
+                    |r| any_t::error(r.dupe()),
+                );
                 match &*fallback {
                     TypeInner::AnyT(_, _) => {}
                     _ => panic!("Invalid type"),
                 }
                 // New API on the same state still surfaces the JobError.
-                let r = state.try_force(&mut (), |_, r| any_t::error(r.dupe()));
+                let r = state.try_force(&mut (), |_, _| {
+                    panic!("on_error must not be called on JobError")
+                });
                 assert!(matches!(r, Err(JobError::Canceled(_))));
             }
         }

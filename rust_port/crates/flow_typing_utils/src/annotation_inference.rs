@@ -231,7 +231,11 @@ pub fn force_module_type_thunk(
 ) -> flow_typing_context::ModuleTypeThunk {
     Rc::new(move |cx: &mut Context<'_>| {
         let mut src_cx = cx.switch_to(src_id);
-        s.force(&mut src_cx, |src_cx, r| Err(error_recursive(src_cx, r)))
+        s.force(
+            &mut src_cx,
+            |src_cx, r| Err(error_recursive(src_cx, r)),
+            |r| Err(type_::any_t::error(r.dupe())),
+        )
     })
 }
 

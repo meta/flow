@@ -822,9 +822,11 @@ impl Checker {
         match self.check_file(file.dupe(), finish) {
             Ok(opt) => CheckJobOutcome::Ok(opt),
             Err(flow_utils_concurrency::job_error::JobError::Canceled(c)) => {
+                self.clear_cache();
                 CheckJobOutcome::Canceled(c)
             }
             Err(flow_utils_concurrency::job_error::JobError::TimedOut(t)) => {
+                self.clear_cache();
                 let file_loc = ALoc::of_loc(Loc {
                     source: Some(file),
                     ..LOC_NONE
@@ -832,6 +834,7 @@ impl Checker {
                 CheckJobOutcome::PerFileError((file_loc, InternalError::check_timeout(t.elapsed)))
             }
             Err(flow_utils_concurrency::job_error::JobError::DebugThrow { loc }) => {
+                self.clear_cache();
                 CheckJobOutcome::PerFileError((loc, InternalError::DebugThrow))
             }
         }
@@ -997,6 +1000,7 @@ impl Checker {
                     )
                 });
             let typed_ast = typed_ast_result?;
+            cx.check_budget()?;
             let find_refs_result = match &find_ref_request.def_info {
                 flow_services_get_def::get_def_types::DefInfo::NoDefinition(_) => Ok(Vec::new()),
                 _ => {

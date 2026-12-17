@@ -205,7 +205,11 @@ impl<CX: ContextFamily> Builtins<CX> {
             }),
             Rc::new(
                 |cx: &mut CX::Context<'_>, (reason, forcing_state): &LazyModule<CX>| {
-                    let module = forcing_state.force(cx, |_cx, r| Err(any_t::error(r.dupe())));
+                    let module = forcing_state.force(
+                        cx,
+                        |_cx, r| Err(any_t::error(r.dupe())),
+                        |r| Err(any_t::error(r.dupe())),
+                    );
                     (reason.dupe(), module)
                 },
             ),

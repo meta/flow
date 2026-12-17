@@ -49,6 +49,38 @@ pub fn mk_fully_resolved_lazy<'cx>(
     Type::new(TypeInner::OpenT(Tvar::new(reason, id as u32)))
 }
 
+pub fn mk_fully_resolved_lazy_with_post_force<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    force_post_component: bool,
+    f: impl for<'a> FnOnce(
+        &mut Context<'a>,
+    ) -> Result<Type, flow_utils_concurrency::job_error::JobError>
+    + 'static,
+    post_force: flow_typing_type::type_::constraint::forcing_state::PostForceFn<Cx, Type>,
+) -> Type {
+    let cx_id = cx.id();
+    let state = ForcingState::<Cx>::try_of_lazy_t_with_post_force(
+        reason.dupe(),
+        move |forcing_cx| {
+            if forcing_cx.id() == cx_id {
+                f(forcing_cx)
+            } else {
+                f(&mut forcing_cx.switch_to(cx_id))
+            }
+        },
+        post_force,
+    );
+    let id = mk_fully_resolved_helper(cx, state.clone());
+    if force_post_component {
+        cx.add_post_component_tvar_forcing_state(id, state);
+    }
+    if cx.is_verbose() {
+        eprintln!("Lazy TVAR {} ({}): {:?}", id, cx.graph().len(), reason);
+    }
+    Type::new(TypeInner::OpenT(Tvar::new(reason, id as u32)))
+}
+
 pub fn mk_fully_resolved_no_wrap<'cx>(cx: &mut Context<'cx>, t: Type) -> i32 {
     mk_fully_resolved_helper(cx, ForcingState::of_non_lazy_t(t))
 }

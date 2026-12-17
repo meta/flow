@@ -1604,11 +1604,15 @@ pub mod invalid_cyclic_type_validation {
                     let s = get_fully_resolved_state(cx, r, id);
                     if !seen.contains(&id) {
                         seen.insert(id);
-                        let forced_t = s.force(cx, |cx, reason| {
-                            let msg = flow_typing_errors::error_message::ErrorMessage::ETrivialRecursiveDefinition(reason.loc().dupe());
-                            super::add_annot_inference_error(cx, msg);
-                            flow_typing_type::type_::any_t::error(reason.dupe())
-                        });
+                        let forced_t = s.force(
+                            cx,
+                            |cx, reason| {
+                                let msg = flow_typing_errors::error_message::ErrorMessage::ETrivialRecursiveDefinition(reason.loc().dupe());
+                                super::add_annot_inference_error(cx, msg);
+                                flow_typing_type::type_::any_t::error(reason.dupe())
+                            },
+                            |reason| flow_typing_type::type_::any_t::error(reason.dupe()),
+                        );
                         self.type_(cx, pole, (seen, in_lazy_tvar), &forced_t)
                     } else {
                         (seen, in_lazy_tvar)

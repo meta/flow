@@ -3750,7 +3750,11 @@ impl<'a> Context<'a> {
         }
         let len = self.ccx().active_tvar_forcing_states.len();
         self.ccx_mut().active_tvar_forcing_states.push(s.clone());
-        let t = s.force(self, |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()));
+        let t = s.force(
+            self,
+            |cx, reason| cx.on_cyclic_tvar_error(reason.dupe()),
+            |reason| type_::any_t::error(reason.dupe()),
+        );
         self.ccx_mut().active_tvar_forcing_states.truncate(len);
         t
     }
