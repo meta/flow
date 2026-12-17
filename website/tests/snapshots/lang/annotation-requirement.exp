@@ -170,8 +170,8 @@ References:
    -:7:30
       7|   declare const maybeString: ?string;
                                       ^^^^^^^ [1]
-   <BUILTINS>/react.js:1893:46
-   1893|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+   <BUILTINS>/react.js:1900:46
+   1900|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
                                                       ^^^^^^^^^^^^^^^^^^^ [2]
    -:5:34
       5|   const [str, setStr] = useState("");
@@ -191,8 +191,8 @@ References:
    -:7:30
       7|   declare const maybeString: ?string;
                                       ^^^^^^^ [1]
-   <BUILTINS>/react.js:1893:46
-   1893|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+   <BUILTINS>/react.js:1900:46
+   1900|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
                                                       ^^^^^^^^^^^^^^^^^^^ [2]
    -:5:34
       5|   const [str, setStr] = useState("");

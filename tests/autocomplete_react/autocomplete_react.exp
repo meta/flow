@@ -645,6 +645,14 @@ Flags: --pretty
     },
     {"name":"Portal","type":"type Portal = React$Portal"},
     {
+      "name":"ProfilerOnRenderCallback",
+      "type":"type ProfilerOnRenderCallback = (id: string, phase: \"mount\" | \"update\" | \"nested-update\", actualDuration: number, baseDuration: number, startTime: number, commitTime: number) => void"
+    },
+    {
+      "name":"ProfilerProps",
+      "type":"type ProfilerProps = {children?: React$Node | undefined, id: string, onRender: React.ProfilerOnRenderCallback, ...}"
+    },
+    {
       "name":"ProgressHTMLAttributes",
       "type":"type ProgressHTMLAttributes<T> = React.HTMLAttributes<T>"
     },

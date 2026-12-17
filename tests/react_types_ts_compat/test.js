@@ -119,3 +119,8 @@ component ImpTest(ref: React.RefSetter<{a: number, ...}>) {
   React.useImperativeHandle<{a: number, ...}, {b: string}>(ref, () => ({b: 'x'}), []); // error: R does not extend T
   return null;
 }
+
+// ProfilerProps & ProfilerOnRenderCallback
+declare const onProf: React.ProfilerOnRenderCallback;
+({id: 'p', onRender: onProf, children: <div />}) as React.ProfilerProps; // ok
+type ExoticProfiler = React.ExoticComponent<React.ProfilerProps>; // ok: object type, no EClassToObject

@@ -18,17 +18,17 @@ References:
    test.js:19:1
     19| React.cloneElement(); // Error: Needs a minimum of two arguments.
         ^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:484:61
-   484|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
+   <BUILTINS>/react.js:498:61
+   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:489:24
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:503:24
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:493:24
-   493|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:507:24
+   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:498:24
-   498|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:512:24
+   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 
@@ -52,17 +52,17 @@ References:
    test.js:20:20
     20| React.cloneElement('nope'); // Error: Not a valid element type.
                            ^^^^^^ [1]
-   <BUILTINS>/react.js:484:61
-   484|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
+   <BUILTINS>/react.js:498:61
+   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:489:24
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:503:24
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:493:24
-   493|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:507:24
+   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:498:24
-   498|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:512:24
+   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 
@@ -86,17 +86,17 @@ References:
    test.js:21:20
     21| React.cloneElement({ type: any }); // Error: Not a valid element type.
                            ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:484:61
-   484|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
+   <BUILTINS>/react.js:498:61
+   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:489:24
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:503:24
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:493:24
-   493|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:507:24
+   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:498:24
-   498|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:512:24
+   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 
@@ -219,11 +219,11 @@ References:
    test.js:31:23
     31| React.cloneElement(a, {foo: 1, bar: 2}); // Error: `bar` is extra
                               ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:491:31
-   491|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:505:31
+   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:495:30
-   495|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:509:30
+   509|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -331,12 +331,12 @@ References:
    <BUILTINS>/dom_extra_to_be_removed.js:213:18
    213|       [elemName: string]: any;
                          ^^^^^^ [2]
-   <BUILTINS>/react.js:489:6
+   <BUILTINS>/react.js:503:6
              v------------------------------------------------------------------------------------
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-   490|     element: E,
-   491|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
-   492|   ) => E)
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   504|     element: E,
+   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   506|   ) => E)
           -----^ [3]
 
 
@@ -360,12 +360,12 @@ References:
    <BUILTINS>/dom_extra_to_be_removed.js:213:18
    213|       [elemName: string]: any;
                          ^^^^^^ [2]
-   <BUILTINS>/react.js:489:6
+   <BUILTINS>/react.js:503:6
              v------------------------------------------------------------------------------------
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-   490|     element: E,
-   491|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
-   492|   ) => E)
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   504|     element: E,
+   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   506|   ) => E)
           -----^ [3]
 
 
@@ -389,12 +389,12 @@ References:
    <BUILTINS>/dom_extra_to_be_removed.js:213:18
    213|       [elemName: string]: any;
                          ^^^^^^ [2]
-   <BUILTINS>/react.js:489:6
+   <BUILTINS>/react.js:503:6
              v------------------------------------------------------------------------------------
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-   490|     element: E,
-   491|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
-   492|   ) => E)
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   504|     element: E,
+   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   506|   ) => E)
           -----^ [3]
 
 
@@ -529,11 +529,11 @@ References:
    test.js:76:27
     76| React.cloneElement(exact, {foo: 1, bar: 2}); // ERROR
                                   ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:491:31
-   491|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:505:31
+   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:495:30
-   495|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:509:30
+   509|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -557,17 +557,17 @@ References:
    test.js:98:21
     98|   declare const el: React.Node;
                             ^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:484:61
-   484|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
+   <BUILTINS>/react.js:498:61
+   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:489:24
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:503:24
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:493:24
-   493|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:507:24
+   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:498:24
-   498|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:512:24
+   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 
@@ -591,17 +591,17 @@ References:
    test.js:98:21
     98|   declare const el: React.Node;
                             ^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:484:61
-   484|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
+   <BUILTINS>/react.js:498:61
+   498|   & (<C extends keyof React$JSXIntrinsicElements, E extends ExactReactElement_DEPRECATED<C>>(
                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:489:24
-   489|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:503:24
+   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   <BUILTINS>/react.js:493:24
-   493|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:507:24
+   507|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:498:24
-   498|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   <BUILTINS>/react.js:512:24
+   512|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [5]
 
 

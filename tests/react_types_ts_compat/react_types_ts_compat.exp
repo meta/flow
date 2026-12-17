@@ -53,8 +53,8 @@ Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-fu
          ^^^
 
 References:
-   <BUILTINS>/react.js:2207:29
-   2207|   declare export const jsx: React$CreateElement;
+   <BUILTINS>/react.js:2216:29
+   2216|   declare export const jsx: React$CreateElement;
                                      ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -67,8 +67,8 @@ Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:2241:32
-   2241|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:2250:32
+   2250|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -133,19 +133,19 @@ with `React.HTMLAttributes<HTMLDivElement>` [2]. For example, `number` [3] is in
 [incompatible-type]
 
    test.js:31:43
-    31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
-                                                  ^^^^^^^^^^^^^^ [1]
+     31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+                                                   ^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:993:62
-   993|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
-                                                                     ^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:1007:62
+   1007|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
+                                                                      ^^^^^^^^^^^^^^^^^ [2]
    test.js:31:50
-    31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
-                                                         ^^^^^^ [3]
+     31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+                                                          ^^^^^^ [3]
    <BUILTINS>/react-dom.d.ts:825:27
-   825|         role?: AriaRole | undefined;
-                                  ^^^^^^^^^ [4]
+    825|         role?: AriaRole | undefined;
+                                   ^^^^^^^^^ [4]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:36:3
@@ -175,8 +175,8 @@ Cannot create `React.Activity` element because in property `name`: `123` [1] is 
                                ^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1636:14
-   1636|       name?: string,
+   <BUILTINS>/react.js:1643:14
+   1643|       name?: string,
                       ^^^^^^ [2]
 
 
@@ -193,13 +193,13 @@ References:
    test.js:42:1
      42| <React.Activity />; // error: missing children
          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1633:78
+   <BUILTINS>/react.js:1640:78
                                                                                       v
-   1633|     declare const Activity: component<Renders extends React.Node = undefined>(
-   1634|       children: React.Node,
-   1635|       mode?: 'visible' | 'hidden',
-   1636|       name?: string,
-   1637|     ) renders Renders;
+   1640|     declare const Activity: component<Renders extends React.Node = undefined>(
+   1641|       children: React.Node,
+   1642|       mode?: 'visible' | 'hidden',
+   1643|       name?: string,
+   1644|     ) renders Renders;
              ^ [2]
 
 
@@ -282,8 +282,8 @@ References:
    test.js:97:73
      97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
                                                                                  ^^^^^^ [4]
-   <BUILTINS>/react.js:1513:21
-   1513|       ): Snapshot | null;
+   <BUILTINS>/react.js:1520:21
+   1520|       ): Snapshot | null;
                              ^^^^ [5]
 
 

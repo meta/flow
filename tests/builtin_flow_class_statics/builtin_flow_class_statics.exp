@@ -71,8 +71,8 @@ References:
    test.js:10:19
      10| class Foo extends React.Component<{}> {
                            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1531:28
-   1531|       static displayName?: ?string;
+   <BUILTINS>/react.js:1538:28
+   1538|       static displayName?: ?string;
                                     ^^^^^^^ [3]
    test.js:11:23
      11|   static displayName: string = 'Foo';
@@ -98,8 +98,8 @@ References:
    test.js:10:19
      10| class Foo extends React.Component<{}> {
                            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1531:28
-   1531|       static displayName?: ?string;
+   <BUILTINS>/react.js:1538:28
+   1538|       static displayName?: ?string;
                                     ^^^^^^^ [3]
    test.js:11:23
      11|   static displayName: string = 'Foo';
@@ -123,14 +123,14 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1531:28
-   1531|       static displayName?: ?string;
+   <BUILTINS>/react.js:1538:28
+   1538|       static displayName?: ?string;
                                     ^^^^^^^ [1]
    test.js:14:35
      14| React.Component as {displayName?: ?string | number, ...}; // ERROR: the field is invariant.
                                            ^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:1465:19
-   1465|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1472:19
+   1472|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [3]
    test.js:14:20
      14| React.Component as {displayName?: ?string | number, ...}; // ERROR: the field is invariant.

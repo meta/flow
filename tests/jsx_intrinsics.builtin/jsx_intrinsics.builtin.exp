@@ -7,8 +7,8 @@ Cannot create `bad` element because property `bad` is missing in `JSX.IntrinsicE
           ^^^
 
 References:
-   <BUILTINS>/react.js:2254:43
-   2254| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
+   <BUILTINS>/react.js:2263:43
+   2263| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -36,8 +36,8 @@ Cannot create `string` element because an index signature declaring the expected
           ^^^
 
 References:
-   <BUILTINS>/react.js:2254:43
-   2254| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
+   <BUILTINS>/react.js:2263:43
+   2263| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -50,8 +50,8 @@ Cannot create `bad` element because property `bad` is missing in `JSX.IntrinsicE
           ^^^
 
 References:
-   <BUILTINS>/react.js:2254:43
-   2254| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
+   <BUILTINS>/react.js:2263:43
+   2263| declare type React$JSXIntrinsicElements = React.JSX.IntrinsicElements;
                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 

@@ -8,15 +8,15 @@ Cannot get `React.ProfilerOnRenderFnType` because property `ProfilerOnRenderFnTy
                                  ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:506:16
-   506| declare module "react" {
+   <BUILTINS>/react.js:520:16
+   520| declare module "react" {
                        ^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------ profiler.js:17:13
 
 Cannot create `React.Profiler` element because properties `id` and `onRender` are missing in `{}` [1] but exist in
-`{readonly children?: React.Node, readonly id: string, readonly onRender: ProfilerOnRenderFnType}` [2].
+`{readonly children?: React.Node, readonly id: string, readonly onRender: React.ProfilerOnRenderCallb...` [2].
 [incompatible-type]
 
    profiler.js:17:13
@@ -27,13 +27,13 @@ References:
    profiler.js:17:12
      17| const _b = <React.Profiler />; // Error, id and onRender are required
                     ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1645:38
+   <BUILTINS>/react.js:1652:38
                                               v
-   1645|     declare const Profiler: component(
-   1646|       children?: React$Node,
-   1647|       id: string,
-   1648|       onRender: ProfilerOnRenderFnType,
-   1649|     );
+   1652|     declare const Profiler: component(
+   1653|       children?: React$Node,
+   1654|       id: string,
+   1655|       onRender: ProfilerOnRenderCallback,
+   1656|     );
              ^ [2]
 
 

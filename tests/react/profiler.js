@@ -5,12 +5,11 @@ import React from 'react';
 
   declare function onRender(
     id: string,
-    phase: "mount" | "update",
+    phase: "mount" | "update" | "nested-update",
     actualDuration: number,
     baseDuration: number,
     startTime: number,
     commitTime: number,
-    interactions: Set<React.Interaction>,
   ): void;
 
   <Profiler id="fake" onRender={onRender} />;
@@ -24,12 +23,11 @@ import React from 'react';
 
   declare function onRender(
     id: string,
-    phase: "mount" | "update",
+    phase: "mount" | "update" | "nested-update",
     actualDuration: number,
     baseDuration: number,
     startTime: number,
     commitTime: number,
-    interactions: Set<React.Interaction>,
   ): void;
 
   <Profiler />; // Error: no "id" or "onRender" prop
@@ -40,4 +38,27 @@ import React from 'react';
   declare function badOnRender(foo: number): void;
 
   <Profiler id="fake" onRender={badOnRender} />; // Error: invalid "onRender" prop
+
+  declare function oldPhaseOnRender(
+    id: string,
+    phase: "mount" | "update",
+    actualDuration: number,
+    baseDuration: number,
+    startTime: number,
+    commitTime: number,
+  ): void;
+
+  <Profiler id="fake" onRender={oldPhaseOnRender} />; // Error: missing "nested-update"
+
+  declare function sevenParamOnRender(
+    id: string,
+    phase: "mount" | "update" | "nested-update",
+    actualDuration: number,
+    baseDuration: number,
+    startTime: number,
+    commitTime: number,
+    interactions: Set<React.Interaction>,
+  ): void;
+
+  <Profiler id="fake" onRender={sevenParamOnRender} />; // Error: removed 7th param
 }
