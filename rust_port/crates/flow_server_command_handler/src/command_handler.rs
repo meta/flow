@@ -2800,12 +2800,12 @@ fn get_cycle(
     Ok(serialize_graph(&result))
 }
 
-fn find_module(
+fn handle_find_module(
     options: &Options,
     transaction: Arc<flow_heap::parsing_heaps::Transaction>,
     moduleref: &str,
     filename: &str,
-) -> server_prot::response::FindModuleResponse {
+) -> EphemeralParallelizableResult {
     let file = flow_parser::file_key::FileKey::source_file_of_absolute(filename);
     let mut phantom_acc = flow_services_module::PhantomAcc::default();
     let import_specifier =
@@ -2830,10 +2830,8 @@ fn find_module(
         Ok(ref m) => transaction.get_provider(m),
         Err(_) => None,
     };
-    match provider {
-        Some(file_key) => (Some(file_key), phantom_deps),
-        None => (None, phantom_deps),
-    }
+    let response = (provider, phantom_deps);
+    Ok((server_prot::response::Response::FIND_MODULE(response), None))
 }
 
 fn get_def(
@@ -3380,16 +3378,6 @@ fn take_test_recheck_reports() -> Result<RecheckReports, RecheckReportsError> {
     }
     *reports = Some(RecheckReports::default());
     Ok(RecheckReports::default())
-}
-
-fn handle_find_module(
-    options: &Options,
-    transaction: Arc<flow_heap::parsing_heaps::Transaction>,
-    moduleref: &str,
-    filename: &str,
-) -> EphemeralParallelizableResult {
-    let response = find_module(options, transaction, moduleref, filename);
-    Ok((server_prot::response::Response::FIND_MODULE(response), None))
 }
 
 fn handle_force_recheck(

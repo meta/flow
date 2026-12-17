@@ -524,6 +524,27 @@ fn resolve_requires(
         .expect("non-recheck resolve requires should not be canceled");
 }
 
+fn resolve_for_init(
+    pool: &ThreadPool,
+    transaction: &Arc<Transaction>,
+    options: &Arc<Options>,
+    parsed: &FlowOrdSet<FileKey>,
+    duplicate_providers: flow_services_module::ErrorMap,
+    dirty_modules: flow_common_modulename::ModulenameSet,
+) -> flow_services_module::ErrorMap {
+    flow_hh_logger::info!("Resolving dependencies");
+    monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
+    let (_, duplicate_providers) = commit_modules(
+        pool,
+        options,
+        transaction,
+        duplicate_providers,
+        dirty_modules,
+    );
+    resolve_requires(pool, transaction, options, parsed);
+    duplicate_providers
+}
+
 fn resolve_requires_for_recheck(
     pool: &ThreadPool,
     transaction: &Arc<Transaction>,
@@ -1904,23 +1925,29 @@ pub(crate) mod recheck {
         } = clear_errors(&new_or_changed_or_deleted, errors);
 
         let mut collated_errors = collated_errors;
-        with_timer(options, "CollateLocalErrors", || {
-            collated_errors.clear_all(&new_or_changed_or_deleted);
-            let unsuppressable_error_codes: BTreeSet<FlowSmolStr> =
-                options.unsuppressable_error_codes.iter().duped().collect();
-            error_collator::update_local_collated_errors(
-                &loc_of_aloc,
-                &get_ast,
-                &|file| env.is_lib_file(file),
-                &options.root,
-                &options.file_options,
-                options.node_modules_errors,
-                &unsuppressable_error_codes,
-                &suppressions,
-                &new_local_errors,
-                &mut collated_errors,
-            );
-        });
+        let mut collate_local =
+            |env: &EnvTransaction,
+             files: &FlowOrdSet<FileKey>,
+             local: &BTreeMap<FileKey, ErrorSet>| {
+                with_timer(options, "CollateLocalErrors", || {
+                    collated_errors.clear_all(files);
+                    let unsuppressable_error_codes: BTreeSet<FlowSmolStr> =
+                        options.unsuppressable_error_codes.iter().duped().collect();
+                    error_collator::update_local_collated_errors(
+                        &loc_of_aloc,
+                        &get_ast,
+                        &|file| env.is_lib_file(file),
+                        &options.root,
+                        &options.file_options,
+                        options.node_modules_errors,
+                        &unsuppressable_error_codes,
+                        &suppressions,
+                        local,
+                        &mut collated_errors,
+                    );
+                })
+            };
+        collate_local(env, &new_or_changed_or_deleted, &new_local_errors);
 
         let mut coverage = env.take_coverage();
         for file in &new_or_changed_or_deleted {
@@ -3324,22 +3351,16 @@ fn init_with_initial_state(
             .chain(additional_dirty_modules)
             .collect();
 
-        flow_hh_logger::info!("Resolving dependencies");
-        monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
-        let (_changed_modules, duplicate_providers) = commit_modules(
+        let mut duplicate_providers = resolve_for_init(
             pool,
-            options,
             transaction,
+            options,
+            &additional_parsed,
             saved_duplicate_providers,
             dirty_modules,
         );
-        let (mut parsed, mut unparsed, mut additional_local_errors, mut duplicate_providers) = (
-            parsed,
-            unparsed,
-            additional_local_errors,
-            duplicate_providers,
-        );
-        resolve_requires(pool, transaction, options, &additional_parsed);
+        let (mut parsed, mut unparsed, mut additional_local_errors) =
+            (parsed, unparsed, additional_local_errors);
 
         // When a barrel or intermediate re-export module changed before saved-state load (or a
         // new re-export chain appeared), newly reachable re-export origins may still have `ast: None`
@@ -3516,16 +3537,14 @@ fn init_with_initial_state(
             .collect();
         let local_errors = merge_error_maps(local_errors, additional_local_errors);
 
-        flow_hh_logger::info!("Resolving dependencies");
-        monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
-        let (_changed_modules, duplicate_providers) = commit_modules(
+        let duplicate_providers = resolve_for_init(
             pool,
-            options,
             transaction,
+            options,
+            &additional_parsed,
             saved_duplicate_providers,
             dirty_modules,
         );
-        resolve_requires(pool, transaction, options, &additional_parsed);
         (
             libs_ok,
             local_errors,
@@ -3876,6 +3895,7 @@ pub fn init_from_scratch(
         });
 
         let parse_results = parse(pool, transaction, options, next);
+        handle.join().unwrap();
         let discovered_global_libdefs = parse_results.discovered_global_libdefs_state();
         let CollatedParseResults {
             parsed: parsed_set,
@@ -3890,7 +3910,6 @@ pub fn init_from_scratch(
             ts_global_augmentation_files,
             ts_augmentation_files,
         } = parse_results;
-        handle.join().unwrap();
 
         let all_unordered_libs_set = Arc::new(discovered_libs);
         let global_lib_files = server_env::GlobalLibFiles::new(
@@ -3926,17 +3945,14 @@ pub fn init_from_scratch(
             master_cx,
             duplicate_providers,
         ) = if options.ts_augmentation_support.module_enabled() {
-            flow_hh_logger::info!("Resolving dependencies");
-            monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
-            let (_changed_modules, duplicate_providers) = commit_modules(
+            let duplicate_providers = resolve_for_init(
                 pool,
-                options,
                 transaction,
+                options,
+                &parsed_set,
                 BTreeMap::new(),
                 dirty_modules_ordered,
             );
-
-            resolve_requires(pool, transaction, options, &parsed_set);
 
             // The libraries are loaded once the requires are resolved, so that the modules
             // that `declare module` blocks augment are known.
@@ -3998,17 +4014,14 @@ pub fn init_from_scratch(
                 ErrorSuppressions::empty(),
             );
 
-            flow_hh_logger::info!("Resolving dependencies");
-            monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
-            let (_changed_modules, duplicate_providers) = commit_modules(
+            let duplicate_providers = resolve_for_init(
                 pool,
-                options,
                 transaction,
+                options,
+                &parsed_set,
                 BTreeMap::new(),
                 dirty_modules_ordered,
             );
-
-            resolve_requires(pool, transaction, options, &parsed_set);
 
             let master_cx = if options.ts_augmentation_support.global_enabled()
                 && !ts_augmentation_files.is_empty()

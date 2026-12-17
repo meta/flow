@@ -333,26 +333,23 @@ fn unchecked_dependencies(
     }
 
     let node_modules_containers = files::node_modules_containers.read().unwrap();
-    requires.iter().fold(
-        FlowOrdSet::new(),
-        |mut acc, r| match flow_services_module::imported_module(
+    let mut unchecked = FlowOrdSet::new();
+    for r in requires {
+        let resolved = flow_services_module::imported_module(
             options,
             transaction,
             &node_modules_containers,
             file,
             None,
             r,
-        ) {
-            Err(_) => acc,
-            Ok(m) => match unchecked_dependency(transaction, &m) {
-                None => acc,
-                Some(f) => {
-                    acc.insert(f);
-                    acc
-                }
-            },
-        },
-    )
+        );
+        if let Ok(m) = resolved
+            && let Some(dep) = unchecked_dependency(transaction, &m)
+        {
+            unchecked.insert(dep);
+        }
+    }
+    unchecked
 }
 
 fn prioritize_unchecked(

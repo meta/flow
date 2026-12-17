@@ -24,6 +24,8 @@ use flow_heap::heap_state::HeapReader;
 use flow_heap::parse::Parse;
 use flow_heap::parsing_heaps::Transaction;
 use flow_heap::resolved_requires::Dependency;
+use flow_heap::resolved_requires::ResolvedModule;
+use flow_heap::resolved_requires::ResolvedRequires;
 use flow_parser::file_key::FileKey;
 use flow_parser_utils::package_json::PackageJson;
 use regex::Regex;
@@ -160,6 +162,25 @@ impl<'a> ModuleResolver<'a> {
         }
     }
 
+    fn get_requires_unsafe(&self, file: &FileKey) -> Arc<[FlowImportSpecifier]> {
+        self.access.reader().get_requires_unsafe(file)
+    }
+
+    fn intern_dependency_from_modulename(&self, mname: Modulename) -> Dependency {
+        self.transaction.intern_dependency_from_modulename(mname)
+    }
+}
+
+trait ModuleLookup {
+    fn reader(&self) -> HeapReader<'_>;
+    fn resolve_symlinks<'b>(&self, path: &'b str) -> Cow<'b, str>;
+}
+
+impl ModuleLookup for ModuleResolver<'_> {
+    fn reader(&self) -> HeapReader<'_> {
+        self.access.reader()
+    }
+
     fn resolve_symlinks<'b>(&self, path: &'b str) -> Cow<'b, str> {
         let normalized_path = files::lexically_normalize_path(path);
         let resolved_path = match self.symlink_paths {
@@ -184,34 +205,6 @@ impl<'a> ModuleResolver<'a> {
         } else {
             Cow::Owned(resolved_path.into_owned())
         }
-    }
-
-    fn get_dependency(&self, modulename: &Modulename) -> Option<Dependency> {
-        self.access.reader().get_dependency(modulename)
-    }
-
-    fn get_provider(&self, dependency: &Dependency) -> Option<FileKey> {
-        self.access.reader().get_provider(dependency)
-    }
-
-    fn get_package_info(&self, file: &FileKey) -> Option<Arc<PackageJson>> {
-        self.access.reader().get_package_info(file)
-    }
-
-    fn is_typed_file(&self, file: &FileKey) -> bool {
-        self.access.reader().is_typed_file(file)
-    }
-
-    fn is_package_file(&self, file: &FileKey) -> bool {
-        self.access.reader().is_package_file(file)
-    }
-
-    fn get_requires_unsafe(&self, file: &FileKey) -> Arc<[FlowImportSpecifier]> {
-        self.access.reader().get_requires_unsafe(file)
-    }
-
-    fn intern_dependency_from_modulename(&self, mname: Modulename) -> Dependency {
-        self.transaction.intern_dependency_from_modulename(mname)
     }
 }
 
@@ -246,7 +239,7 @@ trait ModuleSystemSig {
 
     fn imported_module(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
         phantom_acc: Option<&mut PhantomAcc>,
@@ -292,7 +285,7 @@ mod node {
 
         fn imported_module(
             options: &Options,
-            transaction: &ModuleResolver<'_>,
+            transaction: &impl ModuleLookup,
             node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
             importing_file: &FileKey,
             phantom_acc: Option<&mut PhantomAcc>,
@@ -320,7 +313,7 @@ mod node {
     }
 
     fn path_if_exists(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         file_options: &FileOptions,
         phantom_acc: Option<&mut PhantomAcc>,
         path: &str,
@@ -329,9 +322,9 @@ mod node {
         let file_key = files::filename_from_string(file_options, &path);
         let mname = Modulename::eponymous_module(file_key);
 
-        let dependency = transaction.get_dependency(&mname);
+        let dependency = transaction.reader().get_dependency(&mname);
         match &dependency {
-            Some(dep) if transaction.get_provider(dep).is_some() => dependency,
+            Some(dep) if transaction.reader().get_provider(dep).is_some() => dependency,
             _ => {
                 super::record_phantom_dependency(mname, dependency, phantom_acc);
                 None
@@ -340,7 +333,7 @@ mod node {
     }
 
     fn try_dts_counterpart(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         file_options: &FileOptions,
         phantom_acc: Option<&mut PhantomAcc>,
         ts_lib_support: bool,
@@ -357,7 +350,7 @@ mod node {
     }
 
     fn try_ts_dts_counterpart(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         file_options: &FileOptions,
         phantom_acc: Option<&mut PhantomAcc>,
         ts_lib_support: bool,
@@ -374,7 +367,7 @@ mod node {
     }
 
     fn path_if_exists_with_file_exts(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         file_options: &FileOptions,
         phantom_acc: Option<&mut PhantomAcc>,
         path: &str,
@@ -395,7 +388,7 @@ mod node {
         None
     }
 
-    fn package_json_file_key(transaction: &ModuleResolver<'_>, package_filename: &str) -> FileKey {
+    fn package_json_file_key(transaction: &impl ModuleLookup, package_filename: &str) -> FileKey {
         let package_filename = transaction.resolve_symlinks(package_filename);
         FileKey::json_file_of_absolute(&package_filename)
     }
@@ -404,7 +397,7 @@ mod node {
     /// a symlink leads to it, the path through the link is recorded too: the heap knows the file
     /// only by its real path.
     fn record_package_json_dependency(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
         package_filename: &str,
         file_key: &FileKey,
@@ -414,13 +407,13 @@ mod node {
         let link_key = (link_key != *file_key).then_some(link_key);
         for key in std::iter::once(file_key.dupe()).chain(link_key) {
             let mname = Modulename::eponymous_module(key);
-            let dependency = transaction.get_dependency(&mname);
+            let dependency = transaction.reader().get_dependency(&mname);
             super::record_phantom_dependency(mname, dependency, phantom_acc.as_deref_mut());
         }
     }
 
     fn parse_package(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         phantom_acc: Option<&mut PhantomAcc>,
         package_filename: &str,
     ) -> Arc<PackageJson> {
@@ -429,12 +422,13 @@ mod node {
         record_package_json_dependency(transaction, phantom_acc, package_filename, &file_key);
 
         transaction
+            .reader()
             .get_package_info(&file_key)
             .unwrap_or_else(|| Arc::new(PackageJson::empty()))
     }
 
     fn parse_exports(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         options: &Options,
         mut phantom_acc: Option<&mut PhantomAcc>,
         package_dir: &str,
@@ -494,7 +488,7 @@ mod node {
     }
 
     fn parse_main(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         file_options: &FileOptions,
         ts_lib_support: bool,
         mut phantom_acc: Option<&mut PhantomAcc>,
@@ -549,7 +543,7 @@ mod node {
     }
 
     fn resolve_types_field(
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         file_options: &FileOptions,
         mut phantom_acc: Option<&mut PhantomAcc>,
         package_dir: &str,
@@ -585,7 +579,7 @@ mod node {
 
     pub(super) fn resolve_package(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
         subpath: Option<&str>,
         package_dir: &str,
@@ -701,7 +695,7 @@ mod node {
 
     pub(super) fn resolve_relative(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
         relative_to_directory: &str,
@@ -851,7 +845,7 @@ mod node {
 
     pub(super) fn node_module(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
@@ -917,7 +911,7 @@ mod node {
 
     pub(super) fn flow_typed_module(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
         import_specifier: &str,
@@ -960,7 +954,7 @@ mod node {
 
     pub(super) fn resolve_at_types(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
@@ -1005,7 +999,7 @@ mod node {
     // type declarations and a separate @types package provides them.
     pub(super) fn node_module_or_at_types(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
@@ -1043,8 +1037,8 @@ mod node {
                     try_at_types(phantom_acc)
                 }
                 Some(dep) => {
-                    let is_typed = match transaction.get_provider(&dep) {
-                        Some(file_addr) => transaction.is_typed_file(&file_addr),
+                    let is_typed = match transaction.reader().get_provider(&dep) {
+                        Some(file_addr) => transaction.reader().is_typed_file(&file_addr),
                         None => false,
                     };
                     if is_typed {
@@ -1073,7 +1067,7 @@ mod node {
 
     pub(super) fn resolve_root_relative(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
         import_specifier: &str,
@@ -1117,7 +1111,7 @@ mod node {
 
     fn resolve_import(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
         mut phantom_acc: Option<&mut PhantomAcc>,
@@ -1169,7 +1163,7 @@ mod node {
 
     fn imported_module_impl(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
         mut phantom_acc: Option<&mut PhantomAcc>,
@@ -1237,7 +1231,7 @@ mod haste {
 
         fn imported_module(
             options: &Options,
-            transaction: &ModuleResolver<'_>,
+            transaction: &impl ModuleLookup,
             node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
             importing_file: &FileKey,
             phantom_acc: Option<&mut PhantomAcc>,
@@ -1323,8 +1317,8 @@ mod haste {
         }
     }
 
-    fn package_dir_opt(transaction: &ModuleResolver<'_>, file: &FileKey) -> Option<String> {
-        if transaction.is_package_file(file) {
+    fn package_dir_opt(transaction: &impl ModuleLookup, file: &FileKey) -> Option<String> {
+        if transaction.reader().is_package_file(file) {
             use std::path::Path;
             let abs = file.to_absolute();
             Path::new(&abs)
@@ -1338,7 +1332,7 @@ mod haste {
 
     fn resolve_haste_module(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
         importing_file_dir: &str,
@@ -1349,11 +1343,11 @@ mod haste {
         let mut resolve = || -> Option<Dependency> {
             let haste_info = HasteModuleInfo::mk(name.clone().into());
             let mname = Modulename::Haste(haste_info.clone());
-            let dependency = transaction.get_dependency(&mname);
+            let dependency = transaction.reader().get_dependency(&mname);
 
             if let Some(provider_file) = dependency
                 .as_ref()
-                .and_then(|dep| transaction.get_provider(dep))
+                .and_then(|dep| transaction.reader().get_provider(dep))
                 .filter(|provider_file| {
                     options
                         .projects_options
@@ -1432,7 +1426,7 @@ mod haste {
 
     fn resolve_haste_module_disallow_platform_specific(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         mut phantom_acc: Option<&mut PhantomAcc>,
         importing_file: &FileKey,
         import_specifier: &str,
@@ -1480,7 +1474,7 @@ mod haste {
 
     fn resolve_import(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
         mut phantom_acc: Option<&mut PhantomAcc>,
@@ -1646,7 +1640,7 @@ mod haste {
 
     fn imported_module_impl(
         options: &Options,
-        transaction: &ModuleResolver<'_>,
+        transaction: &impl ModuleLookup,
         node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
         importing_file: &FileKey,
         phantom_acc: Option<&mut PhantomAcc>,
@@ -1743,7 +1737,7 @@ pub fn imported_module(
 
 fn imported_module_with_resolver(
     options: &Options,
-    transaction: &ModuleResolver<'_>,
+    transaction: &impl ModuleLookup,
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     importing_file: &FileKey,
     phantom_acc: Option<&mut PhantomAcc>,
@@ -1810,40 +1804,35 @@ pub fn choose_provider(
     }
 }
 
-pub fn add_parsed_resolved_requires(
+fn resolve_require(
+    resolver: &impl ModuleLookup,
     options: &Options,
     transaction: &Transaction,
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     file: &FileKey,
-) -> Result<(), String> {
-    use flow_heap::resolved_requires::Dependency;
-    use flow_heap::resolved_requires::ResolvedModule;
-    use flow_heap::resolved_requires::ResolvedRequires;
+    phantom_acc: &mut PhantomAcc,
+    import_specifier: &FlowImportSpecifier,
+) -> ResolvedModule {
+    match imported_module_with_resolver(
+        options,
+        resolver,
+        node_modules_containers,
+        file,
+        Some(phantom_acc),
+        import_specifier,
+    ) {
+        Ok(dependency) => transaction.resolved_module_for_dependency(&dependency),
+        Err(None) => ResolvedModule::null(),
+        Err(Some(spec)) => ResolvedModule::from_result(Err(Some(spec))),
+    }
+}
 
-    let resolver = ModuleResolver::new(options, transaction);
-    let requires = resolver.get_requires_unsafe(file);
-
-    let phantom_acc_map = std::collections::BTreeMap::new();
-    let mut phantom_acc = PhantomAcc(phantom_acc_map);
-
-    let resolved_modules: Vec<ResolvedModule> = requires
-        .iter()
-        .map(|import_specifier| {
-            match imported_module_with_resolver(
-                options,
-                &resolver,
-                node_modules_containers,
-                file,
-                Some(&mut phantom_acc),
-                import_specifier,
-            ) {
-                Ok(dependency) => transaction.resolved_module_for_dependency(&dependency),
-                Err(None) => ResolvedModule::null(),
-                Err(Some(spec)) => ResolvedModule::from_result(Err(Some(spec))),
-            }
-        })
-        .collect();
-
+fn store_resolved_requires(
+    resolver: &ModuleResolver<'_>,
+    file: &FileKey,
+    resolved_modules: Vec<ResolvedModule>,
+    phantom_acc: PhantomAcc,
+) {
     let phantom_dependencies: Vec<Dependency> = phantom_acc
         .0
         .into_iter()
@@ -1852,11 +1841,36 @@ pub fn add_parsed_resolved_requires(
             None => resolver.intern_dependency_from_modulename(mname),
         })
         .collect();
-
     let resolved_requires = ResolvedRequires::new(resolved_modules, phantom_dependencies);
+    resolver
+        .transaction
+        .set_resolved_requires(file, resolved_requires);
+}
 
-    transaction.set_resolved_requires(file, resolved_requires);
-
+pub fn add_parsed_resolved_requires(
+    options: &Options,
+    transaction: &Transaction,
+    node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
+    file: &FileKey,
+) -> Result<(), String> {
+    let resolver = ModuleResolver::new(options, transaction);
+    let requires = resolver.get_requires_unsafe(file);
+    let mut phantom_acc = PhantomAcc::default();
+    let resolved_modules = requires
+        .iter()
+        .map(|spec| {
+            resolve_require(
+                &resolver,
+                options,
+                transaction,
+                node_modules_containers,
+                file,
+                &mut phantom_acc,
+                spec,
+            )
+        })
+        .collect();
+    store_resolved_requires(&resolver, file, resolved_modules, phantom_acc);
     Ok(())
 }
 
