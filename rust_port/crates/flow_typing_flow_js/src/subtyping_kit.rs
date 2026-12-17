@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::ops::Deref;
@@ -3812,11 +3813,77 @@ fn array_elem_compat_use_op(
     )
 }
 
+fn elem_with_branch_locs<'cx>(
+    cx: &mut Context<'cx>,
+    arr_loc: &ALoc,
+    items: &[(Type, Option<ALoc>)],
+    e1: &Type,
+) -> Type {
+    let Some(e1_resolved) = (match e1.deref() {
+        OpenT(tvar) => flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32),
+        _ => Some(e1.dupe()),
+    }) else {
+        return e1.dupe();
+    };
+    let UnionT(r_e1, rep) = e1_resolved.deref() else {
+        return e1.dupe();
+    };
+    if rep.has_source() {
+        return e1.dupe();
+    }
+    let rep_has_open = rep.members_iter().any(|m| matches!(m.deref(), OpenT(_)));
+    let mut loc_map: BTreeMap<Type, ALoc> = BTreeMap::new();
+    let mut rest_set: BTreeSet<Type> = BTreeSet::new();
+    for (t1_elem, elem_loc) in items {
+        let mut record = |t: Type| match elem_loc {
+            Some(loc) => {
+                loc_map.entry(t).or_insert_with(|| loc.dupe());
+            }
+            None => {
+                rest_set.insert(t);
+            }
+        };
+        match t1_elem.deref() {
+            OpenT(tvar) => {
+                if rep_has_open {
+                    record(t1_elem.dupe());
+                }
+                if let Some(resolved) = flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32) {
+                    record(resolved);
+                }
+            }
+            _ => record(t1_elem.dupe()),
+        }
+    }
+    let mut any_matched = false;
+    let mut branch_locs: Vec<ALoc> = Vec::with_capacity(rep.members_iter().count());
+    for m in rep.members_iter() {
+        if let Some(loc) = loc_map.get(m) {
+            any_matched = true;
+            branch_locs.push(loc.dupe());
+        } else if rest_set.contains(m) {
+            branch_locs.push(arr_loc.dupe());
+        } else {
+            // Member came from another spread branch (`merge_spread_array_elems`);
+            // attaching per-branch locs here would collide on `FlowCache` / `FailedSet`.
+            return e1.dupe();
+        }
+    }
+    if !any_matched {
+        return e1.dupe();
+    }
+    Type::new(UnionT(
+        r_e1.dupe(),
+        rep.with_branch_locs(branch_locs.into()),
+    ))
+}
+
 fn flow_array_elems_to_elem_t<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     mk_use_op: &dyn Fn(Option<ALoc>) -> UseOp,
+    arr_loc: &ALoc,
     is_lit: bool,
     elements: &[TupleElement],
     inexact: bool,
@@ -3858,7 +3925,8 @@ fn flow_array_elems_to_elem_t<'cx>(
         matches!(cx.find_resolved(t).deref(), TypeAppT(_) | NominalT { .. })
     };
     if is_typeapp_or_nominal(cx, e2) && items.iter().any(|(t, _)| is_typeapp_or_nominal(cx, t)) {
-        return FlowJs::rec_flow_t_with_env(cx, env, trace, mk_use_op(None), e1, e2);
+        let e1_flow = elem_with_branch_locs(cx, arr_loc, &items, e1);
+        return FlowJs::rec_flow_t_with_env(cx, env, trace, mk_use_op(None), &e1_flow, e2);
     }
     let e1_resolved = match e1.deref() {
         OpenT(tvar) => flow_js_utils::merge_tvar_opt(cx, tvar.id() as i32),
@@ -4046,6 +4114,7 @@ fn array_flow<'cx>(
                         env,
                         trace,
                         &mk_elem_use_op,
+                        r1.loc(),
                         true,
                         elements1,
                         inexact1,
@@ -8150,6 +8219,7 @@ pub fn rec_sub_t<'cx>(
                 env,
                 trace,
                 &mk_use_op,
+                r1.loc(),
                 literal.is_literal(),
                 elements,
                 *inexact,
@@ -8232,6 +8302,7 @@ pub fn rec_sub_t<'cx>(
                     env,
                     trace,
                     &mk_use_op,
+                    r1.loc(),
                     true,
                     &tv.elements,
                     tv.inexact,
@@ -8251,6 +8322,7 @@ pub fn rec_sub_t<'cx>(
                     env,
                     trace,
                     &mk_use_op,
+                    r1.loc(),
                     true,
                     elements,
                     *inexact,
