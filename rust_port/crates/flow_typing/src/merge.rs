@@ -1528,11 +1528,14 @@ fn check_interface_merge_conflicts<'cx>(cx: &mut Context<'cx>) -> Result<(), Job
 
                     let is_lit =
                         flow_typing_flow_common::dict_key::has_literal_dictionary_key_with(
+                            cx,
                             &k,
-                            |t| {
+                            |cx, env, trace, t| {
                                 match cx.with_suppressed_errors(|cx| {
-                                    flow_typing_flow_js::flow_js::FlowJs::possible_concrete_types_for_inspection(
+                                    flow_typing_flow_js::flow_js::FlowJs::reached_concrete_types_for_inspection_with_env(
                                         cx,
+                                        env,
+                                        Some(trace),
                                         type_util::reason_of_t(t),
                                         t,
                                     )
@@ -1541,9 +1544,7 @@ fn check_interface_merge_conflicts<'cx>(cx: &mut Context<'cx>) -> Result<(), Job
                                     Err(FlowJsException::WorkerCanceled(c)) => {
                                         Err(JobError::Canceled(c))
                                     }
-                                    Err(FlowJsException::TimedOut(t)) => {
-                                        Err(JobError::TimedOut(t))
-                                    }
+                                    Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
                                     Err(FlowJsException::DebugThrow { loc }) => {
                                         Err(JobError::DebugThrow { loc })
                                     }

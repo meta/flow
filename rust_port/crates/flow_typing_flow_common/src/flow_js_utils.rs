@@ -1381,27 +1381,67 @@ where
     }
 }
 
-/// Resolves `OpenT` and `AnnotT` chains like `Context::find_resolved`, pushing each traversed
-/// `OpenT` id onto `env` via `StackEntry::Tvar`. Returns `None` if an `OpenT` id is already
-/// active on `env` (cycle through a self-referential alias such as `type U = number | U`).
+/// Whether `t` can recurse into further types during inspection walks (`type_filter`, `disjoint`).
+/// Leaves cannot cycle back to an enclosing `OpenT` or `NominalT`, so pushing a cycle-guard frame
+/// onto `FlowJsEnv` for them is unnecessary.
+#[inline]
+pub fn is_recursive_inspection_target(t: &Type) -> bool {
+    matches!(
+        t.deref(),
+        TypeInner::UnionT(..)
+            | TypeInner::IntersectionT(..)
+            | TypeInner::NominalT { .. }
+            | TypeInner::EvalT { .. }
+            | TypeInner::GenericT(..)
+            | TypeInner::NamespaceT(..)
+    ) || matches!(
+        t.deref(),
+        TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::PolyT(_))
+    )
+}
+
+/// Resolves `OpenT` and `AnnotT` chains via [`Context::find_resolved_with`], pushing traversed
+/// `OpenT` ids onto `env` via `StackEntry::Tvar` only when the resolved target can recurse
+/// further. Returns `None` if an `OpenT` id is already active on `env` or repeats within the
+/// chain, or `Some((resolved, Some(next_env)))` when `env` was extended (`None` when `env` is
+/// unchanged).
 pub fn find_resolved_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     t: &Type,
-) -> Option<(Type, FlowJsEnv)> {
-    let mut cur = t.dupe();
-    let mut env = env.dupe();
-    loop {
-        match cur.deref() {
-            TypeInner::AnnotT(_, inner, _) => cur = inner.dupe(),
-            TypeInner::OpenT(tvar) => {
-                let id = tvar.id() as i32;
-                env = env.push_tvar_unless_loop(id)?;
-                cur = cx.resolve_tvar(id);
-            }
-            _ => return Some((cur, env)),
+) -> Option<(Type, Option<FlowJsEnv>)> {
+    let mut inline = [0i32; 8];
+    let mut inline_len = 0usize;
+    let mut overflow: Option<Vec<i32>> = None;
+    let Ok(res) = Context::find_resolved_with(cx, t, true, |cx, tvar| {
+        let id = tvar.id() as i32;
+        if env.is_tvar_active(id) {
+            return Ok::<_, std::convert::Infallible>(None);
+        }
+        if inline_len < inline.len() {
+            inline[inline_len] = id;
+            inline_len += 1;
+        } else {
+            overflow.get_or_insert_with(Vec::new).push(id);
+        }
+        Ok(Some(cx.resolve_tvar(id)))
+    });
+    let flow_typing_context::FindResolved::Type(resolved) = res else {
+        return None;
+    };
+    if inline_len == 0 || !is_recursive_inspection_target(&resolved) {
+        return Some((resolved, None));
+    }
+    let mut next_env = env.dupe();
+    for &id in &inline[..inline_len] {
+        next_env = next_env.push_tvar_unchecked(id);
+    }
+    if let Some(extra) = overflow {
+        for id in extra {
+            next_env = next_env.push_tvar_unchecked(id);
         }
     }
+    Some((resolved, Some(next_env)))
 }
 
 pub mod invalid_cyclic_type_validation {

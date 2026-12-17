@@ -198,10 +198,9 @@ pub mod type_app_expansion {
         env: &FlowJsEnv,
         bounded_id: &BoundedId,
     ) -> Option<FlowJsEnv> {
-        let tss: Vec<RootSet> = (bounded_id.type_args())
-            .map(|t| collect_roots(cx, t))
-            .collect();
-        env.push_bound_unless_loop(cx.type_expansion_recursion_limit(), bounded_id, tss)
+        env.push_bound_unless_loop(cx.type_expansion_recursion_limit(), bounded_id, |id| {
+            id.type_args().map(|t| collect_roots(cx, t)).collect()
+        })
     }
 
     /// Detect whether going on up the prototype chain from an instance of the class `class_id`

@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
@@ -14,11 +15,17 @@ use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_common::reason::Reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_typing_context::Context;
+use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
 use flow_typing_type::type_;
+use flow_typing_type::type_::BoundedId;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_util;
 
+use crate::instantiation_utils;
 use crate::obj_type;
 
 #[derive(Clone)]
@@ -171,7 +178,7 @@ impl BoolDomain {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct DictKeyAcc {
     has_any: bool,
     has_top: bool,
@@ -348,34 +355,185 @@ fn num_bits(v: f64) -> u64 {
     }
 }
 
-fn collect_dict_key_acc_with<E>(
-    t: &Type,
-    depth: usize,
-    concretize: &mut impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
-    acc: &mut DictKeyAcc,
-) -> Result<(), E> {
-    if acc.has_any {
-        return Ok(());
+fn needs_concretize(t: &Type) -> bool {
+    match t.deref() {
+        TypeInner::DefT(..)
+        | TypeInner::AnyT(..)
+        | TypeInner::UnionT(..)
+        | TypeInner::IntersectionT(..)
+        | TypeInner::TemplateLiteralT { .. }
+        | TypeInner::StringMappingT { .. }
+        | TypeInner::GenericT(..)
+        | TypeInner::PlaceholderT(..) => false,
+        TypeInner::EvalT { defer_use_t, .. }
+            if matches!(
+                defer_use_t.2.deref(),
+                type_::Destructor::NormalizeIntersection { .. }
+            ) =>
+        {
+            false
+        }
+        _ => true,
     }
-    if depth >= 32 {
-        acc.saw_unresolved = true;
-        return Ok(());
-    }
-    let Some(concrete) = concretize(t)? else {
-        acc.saw_unresolved = true;
-        return Ok(());
-    };
-    collect_concrete_dict_key_acc(&concrete, depth, concretize, acc)
 }
 
-/// Adds the types `concrete`, which `concretize` gives for a key at `depth`, to `acc`.
-fn collect_concrete_dict_key_acc<E>(
-    concrete: &[Type],
-    depth: usize,
-    concretize: &mut impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
-    acc: &mut DictKeyAcc,
-) -> Result<(), E> {
-    for c in concrete {
+const DEFAULT_MAX_DEPTH: u32 = 1000;
+
+#[derive(Clone, Dupe)]
+struct TypeByPtr(Type);
+
+impl PartialEq for TypeByPtr {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.ptr_eq(&other.0)
+    }
+}
+
+impl Eq for TypeByPtr {}
+
+impl std::hash::Hash for TypeByPtr {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::ptr::from_ref(self.0.deref()).hash(state);
+    }
+}
+
+#[derive(Clone, Dupe, PartialEq, Eq, Hash)]
+enum DictKeyId {
+    Tvar(i32),
+    Ptr(TypeByPtr),
+}
+
+impl DictKeyId {
+    fn of(t: &Type) -> Self {
+        let mut cur = t;
+        while let TypeInner::AnnotT(_, inner, _) = cur.deref() {
+            cur = inner;
+        }
+        match cur.deref() {
+            TypeInner::OpenT(tvar) => DictKeyId::Tvar(tvar.id() as i32),
+            _ => DictKeyId::Ptr(TypeByPtr(cur.dupe())),
+        }
+    }
+}
+
+struct DictKeyWalker<'a, 'cx, F> {
+    cx: Option<&'a mut Context<'cx>>,
+    concretize: F,
+    permanent: HashMap<DictKeyId, DictKeyAcc>,
+    scoped: HashMap<DictKeyId, DictKeyAcc>,
+    buckets: Vec<Vec<DictKeyId>>,
+    hit_cutoff: bool,
+}
+
+impl<'a, 'cx, F, E> DictKeyWalker<'a, 'cx, F>
+where
+    F: FnMut(
+        Option<&mut Context<'cx>>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<Option<Vec<Reached>>, E>,
+{
+    fn new(cx: Option<&'a mut Context<'cx>>, concretize: F) -> Self {
+        Self {
+            cx,
+            concretize,
+            permanent: HashMap::new(),
+            scoped: HashMap::new(),
+            buckets: Vec::new(),
+            hit_cutoff: false,
+        }
+    }
+
+    fn max_depth(&self) -> u32 {
+        self.cx
+            .as_deref()
+            .map_or(DEFAULT_MAX_DEPTH, |cx| cx.recursion_limit() as u32)
+    }
+
+    fn push_level(&mut self) {
+        self.buckets.push(Vec::new());
+    }
+
+    fn pop_level(&mut self) {
+        if let Some(keys) = self.buckets.pop() {
+            for key in keys {
+                self.scoped.remove(&key);
+            }
+        }
+    }
+
+    fn lookup_memo(&mut self, key: &DictKeyId) -> Option<DictKeyAcc> {
+        if let Some(val) = self.permanent.get(key) {
+            return Some(val.clone());
+        }
+        if let Some(val) = self.scoped.get(key) {
+            self.hit_cutoff = true;
+            return Some(val.clone());
+        }
+        None
+    }
+
+    fn store_memo(&mut self, key: DictKeyId, val: DictKeyAcc, subtree_cutoff: bool) {
+        if !subtree_cutoff {
+            self.permanent.insert(key, val);
+        } else if let Some(bucket) = self.buckets.last_mut() {
+            self.scoped.insert(key.dupe(), val);
+            bucket.push(key);
+        }
+    }
+
+    fn collect(
+        &mut self,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        t: &Type,
+        acc: &mut DictKeyAcc,
+    ) -> Result<(), E> {
+        if acc.has_any {
+            return Ok(());
+        }
+        if self.cx.is_none() || !needs_concretize(t) {
+            return self.collect_concrete(env, trace, t, acc);
+        }
+        let key = DictKeyId::of(t);
+        if let Some(cached) = self.lookup_memo(&key) {
+            acc.union_with(cached);
+            return Ok(());
+        }
+        let prev_cutoff = self.hit_cutoff;
+        self.hit_cutoff = false;
+        let Some(concrete) = (self.concretize)(self.cx.as_deref_mut(), env, trace, t)? else {
+            self.hit_cutoff = true;
+            acc.saw_unresolved = true;
+            return Ok(());
+        };
+        let mut sub = DictKeyAcc::default();
+        for reached in concrete {
+            self.collect_concrete(&reached.env, reached.trace, &reached.t, &mut sub)?;
+            if sub.has_any {
+                break;
+            }
+        }
+        let sub_cutoff = self.hit_cutoff;
+        self.hit_cutoff = prev_cutoff || sub_cutoff;
+        self.store_memo(key, sub.clone(), sub_cutoff);
+        acc.union_with(sub);
+        Ok(())
+    }
+
+    fn collect_concrete(
+        &mut self,
+        c_env: &FlowJsEnv,
+        trace: DepthTrace,
+        c: &Type,
+        acc: &mut DictKeyAcc,
+    ) -> Result<(), E> {
+        let next_trace = DepthTrace::rec_trace(trace);
+        if next_trace.depth() >= self.max_depth() {
+            self.hit_cutoff = true;
+            acc.saw_unresolved = true;
+            return Ok(());
+        }
         match c.deref() {
             TypeInner::AnyT(..) => {
                 acc.has_any = true;
@@ -383,12 +541,24 @@ fn collect_concrete_dict_key_acc<E>(
                 return Ok(());
             }
             TypeInner::UnionT(_, rep) => {
+                let key = DictKeyId::Ptr(TypeByPtr(c.dupe()));
+                if let Some(cached) = self.lookup_memo(&key) {
+                    acc.union_with(cached);
+                    return Ok(());
+                }
+                let prev_cutoff = self.hit_cutoff;
+                self.hit_cutoff = false;
+                let mut sub = DictKeyAcc::default();
                 for m in rep.members_iter() {
-                    collect_dict_key_acc_with(m, depth + 1, concretize, acc)?;
-                    if acc.has_any {
-                        return Ok(());
+                    self.collect(c_env, next_trace, m, &mut sub)?;
+                    if sub.has_any {
+                        break;
                     }
                 }
+                let sub_cutoff = self.hit_cutoff;
+                self.hit_cutoff = prev_cutoff || sub_cutoff;
+                self.store_memo(key, sub.clone(), sub_cutoff);
+                acc.union_with(sub);
             }
             TypeInner::EvalT {
                 type_, defer_use_t, ..
@@ -397,10 +567,35 @@ fn collect_concrete_dict_key_acc<E>(
                 type_::Destructor::NormalizeIntersection { .. }
             ) =>
             {
-                collect_dict_key_acc_with(type_, depth + 1, concretize, acc)?;
+                self.collect(c_env, next_trace, type_, acc)?;
             }
             TypeInner::GenericT(g) => {
-                collect_dict_key_acc_with(&g.bound, depth + 1, concretize, acc)?;
+                let bound_env = match self.cx.as_deref_mut() {
+                    Some(cx) => {
+                        let bounded_id = BoundedId::Generic {
+                            id: g.id.clone(),
+                            name: g.name.dupe(),
+                            no_infer: g.no_infer,
+                        };
+                        let Some(bound_env) =
+                            instantiation_utils::type_app_expansion::push_bound_unless_loop(
+                                cx,
+                                c_env,
+                                &bounded_id,
+                            )
+                        else {
+                            self.hit_cutoff = true;
+                            acc.saw_unresolved = true;
+                            return Ok(());
+                        };
+                        bound_env
+                    }
+                    None => c_env.dupe(),
+                };
+                self.push_level();
+                let res = self.collect(&bound_env, next_trace, &g.bound, acc);
+                self.pop_level();
+                res?;
             }
             TypeInner::PlaceholderT(..)
             | TypeInner::OpenT(..)
@@ -408,6 +603,7 @@ fn collect_concrete_dict_key_acc<E>(
             | TypeInner::TypeAppT(..)
             | TypeInner::AnnotT(..)
             | TypeInner::KeysT(..) => {
+                self.hit_cutoff = true;
                 acc.saw_unresolved = true;
             }
             TypeInner::DefT(r, def) => match def.deref() {
@@ -458,12 +654,31 @@ fn collect_concrete_dict_key_acc<E>(
                 }
             },
             TypeInner::TemplateLiteralT { types, .. } if !types.is_empty() => {
+                let key = DictKeyId::Ptr(TypeByPtr(c.dupe()));
+                if let Some(cached) = self.lookup_memo(&key) {
+                    acc.union_with(cached);
+                    return Ok(());
+                }
+                let Some(tmpl_env) = c_env.push_template_literal_unless_loop(c) else {
+                    self.hit_cutoff = true;
+                    acc.saw_unresolved = true;
+                    acc.str_dom.branded_general = true;
+                    return Ok(());
+                };
+                let prev_cutoff = self.hit_cutoff;
+                self.hit_cutoff = false;
+                self.push_level();
+                let mut sub = DictKeyAcc::default();
                 let mut all_placeholders_have_lit = true;
                 let mut any_placeholder_empty = false;
+                let mut loop_err = None;
                 for p in types {
                     let mut p_acc = DictKeyAcc::default();
-                    collect_dict_key_acc_with(p, depth + 1, concretize, &mut p_acc)?;
-                    acc.saw_unresolved |= p_acc.saw_unresolved;
+                    if let Err(e) = self.collect(&tmpl_env, next_trace, p, &mut p_acc) {
+                        loop_err = Some(e);
+                        break;
+                    }
+                    sub.saw_unresolved |= p_acc.saw_unresolved;
                     if p_acc.is_empty() {
                         any_placeholder_empty = true;
                         break;
@@ -474,61 +689,86 @@ fn collect_concrete_dict_key_acc<E>(
                         all_placeholders_have_lit = false;
                     }
                 }
+                self.pop_level();
+                if let Some(e) = loop_err {
+                    return Err(e);
+                }
                 if !any_placeholder_empty {
                     if all_placeholders_have_lit {
-                        acc.str_dom.has_other_lit = true;
+                        sub.str_dom.has_other_lit = true;
                     } else {
-                        acc.str_dom.branded_general = true;
+                        sub.str_dom.branded_general = true;
                     }
                 }
+                let sub_cutoff = self.hit_cutoff;
+                self.hit_cutoff = prev_cutoff || sub_cutoff;
+                self.store_memo(key, sub.clone(), sub_cutoff);
+                acc.union_with(sub);
             }
             TypeInner::TemplateLiteralT { .. } => {
                 acc.str_dom.branded_general = true;
             }
             TypeInner::StringMappingT { arg: inner, .. } => {
-                let mut inner_acc = DictKeyAcc::default();
-                collect_dict_key_acc_with(inner, depth + 1, concretize, &mut inner_acc)?;
-                if inner_acc.has_any {
-                    acc.has_any = true;
-                    acc.has_top = true;
+                let key = DictKeyId::Ptr(TypeByPtr(c.dupe()));
+                if let Some(cached) = self.lookup_memo(&key) {
+                    acc.union_with(cached);
                     return Ok(());
                 }
-                acc.saw_unresolved |= inner_acc.saw_unresolved;
-                if inner_acc.has_top
-                    || inner_acc.str_dom.general
-                    || inner_acc.str_dom.branded_general
-                {
-                    acc.str_dom.branded_general = true;
+                let prev_cutoff = self.hit_cutoff;
+                self.hit_cutoff = false;
+                let mut inner_acc = DictKeyAcc::default();
+                self.collect(c_env, next_trace, inner, &mut inner_acc)?;
+                let mut sub = DictKeyAcc::default();
+                if inner_acc.has_any {
+                    sub.has_any = true;
+                    sub.has_top = true;
+                } else {
+                    sub.saw_unresolved = inner_acc.saw_unresolved;
+                    if inner_acc.has_top
+                        || inner_acc.str_dom.general
+                        || inner_acc.str_dom.branded_general
+                    {
+                        sub.str_dom.branded_general = true;
+                    }
+                    if !inner_acc.has_top
+                        && !inner_acc.str_dom.general
+                        && (inner_acc.str_dom.has_unsubsumed_literal()
+                            || !inner_acc.num_str_keys.is_empty())
+                    {
+                        sub.str_dom.has_other_lit = true;
+                    }
                 }
-                if !inner_acc.has_top
-                    && !inner_acc.str_dom.general
-                    && (inner_acc.str_dom.has_unsubsumed_literal()
-                        || !inner_acc.num_str_keys.is_empty())
-                {
-                    acc.str_dom.has_other_lit = true;
-                }
+                let sub_cutoff = self.hit_cutoff;
+                self.hit_cutoff = prev_cutoff || sub_cutoff;
+                self.store_memo(key, sub.clone(), sub_cutoff);
+                acc.union_with(sub);
             }
             TypeInner::IntersectionT(_, rep) => {
+                let key = DictKeyId::Ptr(TypeByPtr(c.dupe()));
+                if let Some(cached) = self.lookup_memo(&key) {
+                    acc.union_with(cached);
+                    return Ok(());
+                }
+                let prev_cutoff = self.hit_cutoff;
+                self.hit_cutoff = false;
                 let mut arms = Vec::new();
                 for m in rep.members_iter() {
                     let mut arm = DictKeyAcc::default();
-                    collect_dict_key_acc_with(m, depth + 1, concretize, &mut arm)?;
+                    self.collect(c_env, next_trace, m, &mut arm)?;
                     arms.push(arm);
                 }
                 let intersected = DictKeyAcc::intersect_arms(&arms);
-                if intersected.has_any {
-                    acc.has_any = true;
-                    acc.has_top = true;
-                    return Ok(());
-                }
+                let sub_cutoff = self.hit_cutoff;
+                self.hit_cutoff = prev_cutoff || sub_cutoff;
+                self.store_memo(key, intersected.clone(), sub_cutoff);
                 acc.union_with(intersected);
             }
             _ => {
                 acc.has_brand = true;
             }
         }
+        Ok(())
     }
-    Ok(())
 }
 
 pub fn is_trivial_non_literal(key_t: &Type) -> bool {
@@ -551,39 +791,24 @@ pub fn is_trivial_non_literal(key_t: &Type) -> bool {
         )
 }
 
-/// Whether `t` is a literal dictionary key as written, without resolving anything: `None` when
-/// that depends on a part of `t` that is not resolved yet.
-pub fn syntactic_literal_dict_key(t: &Type) -> Option<bool> {
-    if is_trivial_non_literal(t) {
-        return Some(false);
-    }
-    let mut acc = DictKeyAcc::default();
-    let Ok(()) = collect_dict_key_acc_with(t, 0, &mut syntactic_members, &mut acc);
-    if acc.saw_unresolved && !acc.has_top {
-        None
-    } else {
-        Some(acc.has_unsubsumed_literal())
-    }
-}
-
-/// Whether the member `t` of the key of an index signature keeps an index signature: TypeScript
-/// keeps one for each member that is a valid key (`isValidIndexKeyType`) and not a literal.
-fn keeps_index_signature<E>(
-    t: &Type,
-    concretize: &mut impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
-) -> Result<bool, E> {
-    let mut acc = DictKeyAcc::default();
-    collect_dict_key_acc_with(t, 0, concretize, &mut acc)?;
-    Ok(!acc.has_unsubsumed_literal() && acc.has_index_key())
-}
-
-pub fn is_syntactic_literal_dict_key(t: &Type) -> bool {
-    syntactic_literal_dict_key(t) == Some(true)
-}
-
 /// The members of `t` as written.
-fn syntactic_members(t: &Type) -> Result<Option<Vec<Type>>, std::convert::Infallible> {
-    Ok(Some(union_members(t)))
+fn syntactic_members(
+    _cx: Option<&mut Context<'_>>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t: &Type,
+) -> Result<Option<Vec<Reached>>, std::convert::Infallible> {
+    Ok(Some(
+        union_members(t)
+            .into_iter()
+            .map(|m| Reached {
+                t: m,
+                env: env.dupe(),
+                trace,
+                use_op: None,
+            })
+            .collect(),
+    ))
 }
 
 /// The members of `t` as written: those of a union, or `t` itself.
@@ -594,29 +819,74 @@ fn union_members(t: &Type) -> Vec<Type> {
     }
 }
 
+fn syntactic_dict_key_acc(t: &Type) -> DictKeyAcc {
+    let mut acc = DictKeyAcc::default();
+    let mut walker = DictKeyWalker::new(None, syntactic_members);
+    let Ok(()) = walker.collect(&FlowJsEnv::entry(), DepthTrace::dummy_trace(), t, &mut acc);
+    acc
+}
+
+/// Whether `t` is a literal dictionary key as written, without resolving anything: `None` when
+/// that depends on a part of `t` that is not resolved yet.
+pub fn syntactic_literal_dict_key(t: &Type) -> Option<bool> {
+    if is_trivial_non_literal(t) {
+        return Some(false);
+    }
+    let acc = syntactic_dict_key_acc(t);
+    if acc.saw_unresolved && !acc.has_top {
+        None
+    } else {
+        Some(acc.has_unsubsumed_literal())
+    }
+}
+
+pub fn is_syntactic_literal_dict_key(t: &Type) -> bool {
+    syntactic_literal_dict_key(t) == Some(true)
+}
+
 /// The key an index signature written with the key `t` keeps, as TypeScript keeps an index
-/// signature for each member of its key that is a valid key and not a literal (see
-/// `keeps_index_signature`): the other members are dropped, and `None` is returned when none is
-/// left. `concretize` gives the members of a type, or `None` when they are not known.
-pub fn index_key<E>(
+/// signature for each member of its key that is a valid key and not a literal: the other members
+/// are dropped, and `None` is returned when none is left. `concretize` gives the members of a
+/// type, or `None` when they are not known.
+pub fn index_key<'cx, E>(
+    cx: Option<&mut Context<'cx>>,
     t: &Type,
-    mut concretize: impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
+    mut concretize: impl FnMut(
+        Option<&mut Context<'cx>>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<Option<Vec<Reached>>, E>,
 ) -> Result<Option<Type>, E> {
     if is_trivial_non_literal(t) {
         return Ok(Some(t.dupe()));
     }
-    let Some(members) = concretize(t)? else {
+    let mut walker = DictKeyWalker::new(cx, |cx, env, trace, t| concretize(cx, env, trace, t));
+    let Some(members) = (walker.concretize)(
+        walker.cx.as_deref_mut(),
+        &FlowJsEnv::entry(),
+        DepthTrace::dummy_trace(),
+        t,
+    )?
+    else {
         return Ok(Some(t.dupe()));
     };
     let mut acc = DictKeyAcc::default();
-    collect_concrete_dict_key_acc(&members, 0, &mut concretize, &mut acc)?;
+    for member in &members {
+        walker.collect_concrete(&member.env, member.trace, &member.t, &mut acc)?;
+        if acc.has_any {
+            break;
+        }
+    }
     if !acc.has_unsubsumed_literal() {
         return Ok(Some(t.dupe()));
     }
     let mut kept = Vec::with_capacity(members.len());
     for member in members {
-        if keeps_index_signature(&member, &mut concretize)? {
-            kept.push(member);
+        let mut member_acc = DictKeyAcc::default();
+        walker.collect_concrete(&member.env, member.trace, &member.t, &mut member_acc)?;
+        if !member_acc.has_unsubsumed_literal() && member_acc.has_index_key() {
+            kept.push(member.t);
         }
     }
     Ok(union_of(type_util::reason_of_t(t), kept))
@@ -644,7 +914,7 @@ fn union_of(reason: &Reason, members: Vec<Type>) -> Option<Type> {
 /// The key an index signature written with the key `t` keeps, as `index_key` gives it, for a key
 /// whose members are decided as written.
 pub fn syntactic_index_key(t: &Type) -> Option<Type> {
-    let Ok(key) = index_key(t, syntactic_members);
+    let Ok(key) = index_key(None, t, syntactic_members);
     key
 }
 
@@ -654,11 +924,17 @@ pub fn syntactic_index_key(t: &Type) -> Option<Type> {
 /// substitution changed is kept, as it is never resolved, which could instantiate the type without
 /// end. `concretize` gives the members of a type, or `None` when they are not known. A type that has
 /// no index signatures is kept as is.
-pub fn ignore_literal_indexer_keys<E>(
+pub fn ignore_literal_indexer_keys<'cx, E>(
+    cx: &mut Context<'cx>,
     reason: &Reason,
     data: &type_::DestructorIgnoreLiteralIndexerKeysData,
     t: Type,
-    mut concretize: impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
+    mut concretize: impl FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<Option<Vec<Reached>>, E>,
 ) -> Result<Type, E> {
     let TypeInner::DefT(_, def_t) = t.deref() else {
         return Ok(t);
@@ -670,7 +946,10 @@ pub fn ignore_literal_indexer_keys<E>(
     for (i, dict) in obj_type::get_dicts(&o.flags.obj_kind).iter().enumerate() {
         match data.keys.get(i) {
             Some(Some(declared)) if dict.key.ptr_eq(declared) => {
-                if let Some(key) = index_key(&dict.key, &mut concretize)? {
+                if let Some(key) = index_key(Some(&mut *cx), &dict.key, |cx, env, trace, t| {
+                    let cx = cx.expect("ignore_literal_indexer_keys always passes Some(cx)");
+                    concretize(cx, env, trace, t)
+                })? {
                     if key.ptr_eq(&dict.key) {
                         dicts.push(dict.dupe());
                     } else {
@@ -731,14 +1010,24 @@ fn with_dicts(
     ))
 }
 
-pub fn has_literal_dictionary_key_with<E>(
+pub fn has_literal_dictionary_key_with<'cx, E>(
+    cx: &mut Context<'cx>,
     t: &Type,
-    mut concretize: impl FnMut(&Type) -> Result<Option<Vec<Type>>, E>,
+    mut concretize: impl FnMut(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+    ) -> Result<Option<Vec<Reached>>, E>,
 ) -> Result<bool, E> {
     if is_trivial_non_literal(t) {
         return Ok(false);
     }
     let mut acc = DictKeyAcc::default();
-    collect_dict_key_acc_with(t, 0, &mut concretize, &mut acc)?;
+    let mut walker = DictKeyWalker::new(Some(cx), |cx, env, trace, t| {
+        let cx = cx.expect("has_literal_dictionary_key_with always passes Some(cx)");
+        concretize(cx, env, trace, t)
+    });
+    walker.collect(&FlowJsEnv::entry(), DepthTrace::dummy_trace(), t, &mut acc)?;
     Ok(acc.has_unsubsumed_literal())
 }

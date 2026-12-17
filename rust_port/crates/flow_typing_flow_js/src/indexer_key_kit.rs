@@ -22,6 +22,9 @@ use flow_common::reason::Reason;
 use flow_typing_context::Context;
 use flow_typing_flow_common::dict_key;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
+use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_flow_js_env::Reached;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DestructorIgnoreLiteralIndexerKeysData;
 use flow_typing_type::type_::FunType;
@@ -67,10 +70,11 @@ pub(crate) fn eval<'cx>(
     t: Type,
 ) -> Result<Type, FlowJsException> {
     Ok(dict_key::ignore_literal_indexer_keys(
+        cx,
         reason,
         data,
         t,
-        |t| key_members(cx, t),
+        key_members,
     )?)
 }
 
@@ -80,15 +84,31 @@ pub(crate) fn eval<'cx>(
 /// not evaluated otherwise. The type variables the key is made of are forced first, as a normal
 /// forcing, so that they report their own errors (`force_key`). The members of a key that needs a
 /// type variable that cannot be forced yet, or that cannot be concretized, are not known.
-pub fn key_members<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<Option<Vec<Type>>, JobError> {
+pub fn key_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t: &Type,
+) -> Result<Option<Vec<Reached>>, JobError> {
     if let TypeInner::DefT(..) | TypeInner::AnyT(..) = t.deref() {
-        return Ok(Some(vec![t.dupe()]));
+        return Ok(Some(vec![Reached {
+            t: t.dupe(),
+            env: env.dupe(),
+            trace,
+            use_op: None,
+        }]));
     }
     if !force_key(cx, t) {
         return Ok(None);
     }
     match cx.with_suppressed_errors(|cx| {
-        FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(t), t)
+        FlowJs::reached_concrete_types_for_inspection_with_env(
+            cx,
+            env,
+            Some(trace),
+            reason_of_t(t),
+            t,
+        )
     }) {
         Ok(members) => Ok(Some(members)),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),

@@ -751,9 +751,11 @@ fn check_literal_dictionary_key<'a>(cx: &mut Context<'a>, key_loc: ALoc, key_t: 
     }
     let checked_key = key_t.dupe();
     cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
-        let has_lit = dict_key::has_literal_dictionary_key_with(&checked_key, |t| {
-            flow_typing_flow_js::indexer_key_kit::key_members(cx, t)
-        })?;
+        let has_lit = dict_key::has_literal_dictionary_key_with(
+            cx,
+            &checked_key,
+            flow_typing_flow_js::indexer_key_kit::key_members,
+        )?;
         if has_lit {
             flow_js_utils::add_output_non_speculating(
                 cx,

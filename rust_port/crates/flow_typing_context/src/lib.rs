@@ -3817,7 +3817,7 @@ impl<'a> Context<'a> {
         }
     }
 
-    fn find_resolved_with<C, E>(
+    pub fn find_resolved_with<C, E>(
         mut cx: C,
         t_in: &Type,
         unwrap_annot: bool,

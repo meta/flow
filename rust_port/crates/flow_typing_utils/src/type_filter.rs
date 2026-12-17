@@ -7,7 +7,7 @@
 
 // Port of type_filter.rs
 
-use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -15,15 +15,16 @@ use dupe::Dupe;
 use dupe::IterDupedExt;
 use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
-use flow_aloc::ALocId;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_flow_common::flow_js_utils;
+use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js::flow_js::FlowJs;
+use flow_typing_flow_js::flow_js::TryEvalDestructor;
 use flow_typing_flow_js::template_literal_type;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::ArrLiteral;
@@ -31,8 +32,10 @@ use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::ArrayLengthOp;
 use flow_typing_type::type_::BigIntLiteral;
+use flow_typing_type::type_::BoundedId;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::MixedFlavor;
@@ -52,7 +55,6 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumStar;
 use flow_typing_type::type_::empty_t;
-use flow_typing_type::type_::eval;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::nominal;
@@ -66,9 +68,69 @@ use flow_typing_type::type_util::is_falsy;
 use flow_typing_type::type_util::reason_of_t;
 use flow_utils_concurrency::job_error::JobError;
 
+#[derive(Clone, Dupe)]
 pub struct FilterResult {
     pub type_: Type,
     pub changed: bool,
+}
+
+#[derive(Clone, Dupe)]
+struct TypeByPtr(Type);
+
+impl PartialEq for TypeByPtr {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.ptr_eq(&other.0)
+    }
+}
+
+impl Eq for TypeByPtr {}
+
+impl std::hash::Hash for TypeByPtr {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::ptr::from_ref(self.0.deref()).hash(state);
+    }
+}
+
+#[derive(Default)]
+struct FilterMemo {
+    permanent: HashMap<TypeByPtr, FilterResult>,
+    scoped: HashMap<TypeByPtr, FilterResult>,
+    buckets: Vec<Vec<TypeByPtr>>,
+    hit_cutoff: bool,
+}
+
+impl FilterMemo {
+    fn push_level(&mut self) {
+        self.buckets.push(Vec::new());
+    }
+
+    fn pop_level(&mut self) {
+        if let Some(keys) = self.buckets.pop() {
+            for key in keys {
+                self.scoped.remove(&key);
+            }
+        }
+    }
+
+    fn get(&mut self, key: &TypeByPtr) -> Option<FilterResult> {
+        if let Some(res) = self.permanent.get(key) {
+            return Some(res.dupe());
+        }
+        if let Some(res) = self.scoped.get(key) {
+            self.hit_cutoff = true;
+            return Some(res.dupe());
+        }
+        None
+    }
+
+    fn store(&mut self, key: TypeByPtr, res: FilterResult, subtree_cutoff: bool) {
+        if !subtree_cutoff {
+            self.permanent.insert(key, res);
+        } else if let Some(bucket) = self.buckets.last_mut() {
+            self.scoped.insert(key.dupe(), res);
+            bucket.push(key);
+        }
+    }
 }
 
 fn changed_result(type_: Type) -> FilterResult {
@@ -85,32 +147,13 @@ pub fn unchanged_result(type_: Type) -> FilterResult {
     }
 }
 
-const MAX_FILTER_DEPTH: usize = 64;
-
-struct FilterEnv<'a> {
-    env: &'a FlowJsEnv,
-    active_types: Vec<usize>,
-    active_evals: Vec<eval::Id>,
-    active_nominal_ptrs: Vec<usize>,
-    active_opaque_ids: Vec<ALocId>,
-    depth: usize,
-}
-
-impl<'a> FilterEnv<'a> {
-    fn new(env: &'a FlowJsEnv) -> Self {
-        Self {
-            env,
-            active_types: Vec::new(),
-            active_evals: Vec::new(),
-            active_nominal_ptrs: Vec::new(),
-            active_opaque_ids: Vec::new(),
-            depth: 0,
-        }
-    }
-}
-
-type FilterFn<'cx> =
-    dyn Fn(&mut Context<'cx>, &mut FilterEnv<'_>, Type) -> Result<FilterResult, JobError>;
+type FilterFn<'cx> = dyn Fn(
+    &mut Context<'cx>,
+    &FlowJsEnv,
+    DepthTrace,
+    Type,
+    &mut FilterMemo,
+) -> Result<FilterResult, JobError>;
 
 /// Filters see the members of an optimized union and the bounds of opaque or stuck-conditional
 /// types as they are, not concretized. Resolve through type variables, annotations, and type
@@ -118,90 +161,92 @@ type FilterFn<'cx> =
 /// upper bound) are filtered.
 fn resolved<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    mut trace: DepthTrace,
     t: &Type,
-) -> Result<Type, JobError> {
-    let mut t = t.dupe();
-    let mut seen_tvars = BTreeSet::new();
-    loop {
-        t = match t.deref() {
-            TypeInner::AnnotT(_, inner, _) => inner.dupe(),
-            TypeInner::EvalT {
-                type_: root,
-                defer_use_t,
-                id,
-            } => {
-                if fenv.depth >= MAX_FILTER_DEPTH || fenv.active_evals.contains(id) {
-                    break;
-                }
-                match FlowJs::try_eval_destructor(
-                    cx,
-                    fenv.env,
-                    flow_typing_type::type_::DepthTrace::dummy_trace(),
-                    root,
-                    defer_use_t,
-                    id,
-                )? {
-                    flow_typing_flow_js::flow_js::TryEvalDestructor::Evaluated(evaluated, _) => {
-                        fenv.active_evals.push(id.dupe());
-                        fenv.depth += 1;
-                        evaluated
+    memo: &mut FilterMemo,
+) -> Result<(Type, Option<FlowJsEnv>, DepthTrace), JobError> {
+    let Some((mut t, mut owned_env)) = flow_js_utils::find_resolved_with_env(cx, env, t) else {
+        memo.hit_cutoff = true;
+        return Ok((t.dupe(), None, trace));
+    };
+    while let TypeInner::EvalT {
+        type_: root,
+        defer_use_t,
+        id,
+    } = t.deref()
+    {
+        if trace.depth() >= cx.recursion_limit() as u32 {
+            memo.hit_cutoff = true;
+            break;
+        }
+        let cur_env = owned_env.as_ref().unwrap_or(env);
+        match FlowJs::try_eval_destructor(cx, cur_env, trace, root, defer_use_t, id)? {
+            TryEvalDestructor::Evaluated(evaluated, next_env) => {
+                trace = DepthTrace::rec_trace(trace);
+                match flow_js_utils::find_resolved_with_env(cx, &next_env, &evaluated) {
+                    Some((resolved, resolved_env)) => {
+                        owned_env = Some(resolved_env.unwrap_or(next_env));
+                        t = resolved;
                     }
-                    _ => break,
+                    None => {
+                        memo.hit_cutoff = true;
+                        owned_env = Some(next_env);
+                        t = evaluated;
+                        break;
+                    }
                 }
             }
-            TypeInner::OpenT(tvar) if seen_tvars.insert(tvar.id()) => {
-                cx.resolve_tvar(tvar.id() as i32)
+            TryEvalDestructor::Cycle | TryEvalDestructor::LimitExceeded => {
+                memo.hit_cutoff = true;
+                break;
             }
-            _ => break,
-        };
+            TryEvalDestructor::Failed => break,
+        }
     }
-    Ok(t)
+    Ok((t, owned_env, trace))
 }
 
 fn recurse_into_union<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     filter_fn: &FilterFn<'cx>,
     outer: &Type,
     r: Reason,
     ts: Vec<Type>,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
-    let type_ptr = std::ptr::from_ref(outer.deref()) as usize;
-    if fenv.depth >= MAX_FILTER_DEPTH || fenv.active_types.contains(&type_ptr) {
+    let key = TypeByPtr(outer.dupe());
+    if let Some(cached) = memo.get(&key) {
+        return Ok(cached);
+    }
+    let trace = DepthTrace::rec_trace(trace);
+    if trace.depth() >= cx.recursion_limit() as u32 {
+        memo.hit_cutoff = true;
         return Ok(unchanged_result(outer.dupe()));
     }
-    fenv.active_types.push(type_ptr);
-    fenv.depth += 1;
-    let saved_depth = fenv.depth;
-    let saved_evals = fenv.active_evals.len();
+    let prev_cutoff = memo.hit_cutoff;
+    memo.hit_cutoff = false;
     let mut new_ts = Vec::new();
     let mut changed_acc = false;
-    let mut err = None;
     for t in ts {
-        let member_res = resolved(cx, fenv, &t).and_then(|t| filter_fn(cx, fenv, t));
-        fenv.active_evals.truncate(saved_evals);
-        fenv.depth = saved_depth;
-        match member_res {
-            Ok(FilterResult { type_, changed }) => {
-                changed_acc = changed_acc || changed;
-                if !matches!(type_.deref(), TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT))
-                {
-                    new_ts.push(type_);
-                }
+        let (t, member_env, member_trace) = resolved(cx, env, trace, &t, memo)?;
+        let FilterResult { type_, changed } = match member_env {
+            Some(ref next_env) => {
+                memo.push_level();
+                let res = filter_fn(cx, next_env, member_trace, t, memo);
+                memo.pop_level();
+                res?
             }
-            Err(e) => {
-                err = Some(e);
-                break;
-            }
+            None => filter_fn(cx, env, member_trace, t, memo)?,
+        };
+        changed_acc = changed_acc || changed;
+        if !matches!(type_.deref(), TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT)) {
+            new_ts.push(type_);
         }
     }
-    fenv.depth -= 1;
-    fenv.active_types.pop();
-    if let Some(e) = err {
-        return Err(e);
-    }
-    Ok(match new_ts.len() {
+    let res = match new_ts.len() {
         0 => FilterResult {
             type_: Type::new(TypeInner::DefT(r, DefT::new(DefTInner::EmptyT))),
             changed: changed_acc,
@@ -222,54 +267,55 @@ fn recurse_into_union<'cx>(
                 changed: changed_acc,
             }
         }
-    })
+    };
+    let sub_cutoff = memo.hit_cutoff;
+    memo.hit_cutoff = prev_cutoff || sub_cutoff;
+    memo.store(key, res.dupe(), sub_cutoff);
+    Ok(res)
 }
 
 fn recurse_into_intersection<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     filter_fn: &FilterFn<'cx>,
     outer: &Type,
     r: Reason,
     ts: Vec<Type>,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
-    let type_ptr = std::ptr::from_ref(outer.deref()) as usize;
-    if fenv.depth >= MAX_FILTER_DEPTH || fenv.active_types.contains(&type_ptr) {
+    let key = TypeByPtr(outer.dupe());
+    if let Some(cached) = memo.get(&key) {
+        return Ok(cached);
+    }
+    let trace = DepthTrace::rec_trace(trace);
+    if trace.depth() >= cx.recursion_limit() as u32 {
+        memo.hit_cutoff = true;
         return Ok(unchanged_result(outer.dupe()));
     }
-    fenv.active_types.push(type_ptr);
-    fenv.depth += 1;
-    let saved_depth = fenv.depth;
-    let saved_evals = fenv.active_evals.len();
+    let prev_cutoff = memo.hit_cutoff;
+    memo.hit_cutoff = false;
     let mut result = Vec::new();
     let mut changed_acc = false;
-    let mut err = None;
     for t in ts {
-        let member_res = resolved(cx, fenv, &t).and_then(|t| filter_fn(cx, fenv, t));
-        fenv.active_evals.truncate(saved_evals);
-        fenv.depth = saved_depth;
-        match member_res {
-            Ok(FilterResult { type_, changed }) => {
-                changed_acc = changed_acc || changed;
-                if matches!(type_.deref(), TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT))
-                {
-                    result.clear();
-                    break;
-                }
-                result.push(type_);
+        let (t, member_env, member_trace) = resolved(cx, env, trace, &t, memo)?;
+        let FilterResult { type_, changed } = match member_env {
+            Some(ref next_env) => {
+                memo.push_level();
+                let res = filter_fn(cx, next_env, member_trace, t, memo);
+                memo.pop_level();
+                res?
             }
-            Err(e) => {
-                err = Some(e);
-                break;
-            }
+            None => filter_fn(cx, env, member_trace, t, memo)?,
+        };
+        changed_acc = changed_acc || changed;
+        if matches!(type_.deref(), TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT)) {
+            result.clear();
+            break;
         }
+        result.push(type_);
     }
-    fenv.depth -= 1;
-    fenv.active_types.pop();
-    if let Some(e) = err {
-        return Err(e);
-    }
-    Ok(match result.len() {
+    let res = match result.len() {
         0 => FilterResult {
             type_: Type::new(TypeInner::DefT(r, DefT::new(DefTInner::EmptyT))),
             changed: changed_acc,
@@ -290,16 +336,22 @@ fn recurse_into_intersection<'cx>(
                 changed: changed_acc,
             }
         }
-    })
+    };
+    let sub_cutoff = memo.hit_cutoff;
+    memo.hit_cutoff = prev_cutoff || sub_cutoff;
+    memo.store(key, res.dupe(), sub_cutoff);
+    Ok(res)
 }
 
 fn filter_opaque<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     filter_fn: &FilterFn<'cx>,
     t: &Type,
     reason: Reason,
-    nominal_type: &NominalType,
+    nominal_type: &Rc<NominalType>,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     if matches!(
         nominal_type.nominal_id,
@@ -307,87 +359,91 @@ fn filter_opaque<'cx>(
     ) {
         return Ok(unchanged_result(t.dupe()));
     }
-    let nominal_ptr = std::ptr::from_ref(nominal_type) as usize;
-    if fenv.depth >= MAX_FILTER_DEPTH || fenv.active_nominal_ptrs.contains(&nominal_ptr) {
+    let key = TypeByPtr(t.dupe());
+    if let Some(cached) = memo.get(&key) {
+        return Ok(cached);
+    }
+    let trace = DepthTrace::rec_trace(trace);
+    if trace.depth() >= cx.recursion_limit() as u32 {
+        memo.hit_cutoff = true;
         return Ok(unchanged_result(t.dupe()));
     }
-    let opaque_id = match &nominal_type.nominal_id {
-        nominal::Id::UserDefinedOpaqueTypeId(
-            deref!(nominal::UserDefinedOpaqueTypeIdData(aloc_id, _,)),
-        ) => {
-            let limit = usize::try_from(cx.type_expansion_recursion_limit()).unwrap_or(0);
-            if fenv
-                .active_opaque_ids
-                .iter()
-                .filter(|id| *id == aloc_id)
-                .count()
-                >= limit
-            {
-                return Ok(unchanged_result(t.dupe()));
-            }
-            Some(aloc_id.dupe())
+    let prev_cutoff = memo.hit_cutoff;
+    memo.hit_cutoff = false;
+    let filter_inner = |cx: &mut Context<'cx>,
+                        inner: Type,
+                        skip_bound_guard: bool,
+                        memo: &mut FilterMemo|
+     -> Result<Option<FilterResult>, JobError> {
+        if skip_bound_guard
+            || (!matches!(
+                inner.deref(),
+                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
+            ) && !flow_js_utils::is_recursive_inspection_target(&inner))
+        {
+            return filter_fn(cx, env, trace, inner, memo).map(Some);
         }
-        _ => None,
+        let bounded_id = BoundedId::Nominal(nominal_type.dupe());
+        if env.is_exact_bound_active(&bounded_id) {
+            memo.hit_cutoff = true;
+            return Ok(None);
+        }
+        let Some(bound_env) =
+            instantiation_utils::type_app_expansion::push_bound_unless_loop(cx, env, &bounded_id)
+        else {
+            memo.hit_cutoff = true;
+            return Ok(None);
+        };
+        memo.push_level();
+        let res = (|| {
+            let (inner, inner_env, inner_trace) = resolved(cx, &bound_env, trace, &inner, memo)?;
+            filter_fn(
+                cx,
+                inner_env.as_ref().unwrap_or(&bound_env),
+                inner_trace,
+                inner,
+                memo,
+            )
+            .map(Some)
+        })();
+        memo.pop_level();
+        res
     };
-    let saved_depth = fenv.depth;
-    let saved_evals = fenv.active_evals.len();
-    fenv.active_nominal_ptrs.push(nominal_ptr);
-    if let Some(id) = opaque_id.as_ref() {
-        fenv.active_opaque_ids.push(id.dupe());
-    }
-    fenv.depth += 1;
-    let result = filter_opaque_inner(cx, fenv, filter_fn, reason, nominal_type);
-    fenv.active_evals.truncate(saved_evals);
-    fenv.depth = saved_depth;
-    if opaque_id.is_some() {
-        fenv.active_opaque_ids.pop();
-    }
-    fenv.active_nominal_ptrs.pop();
-    result
-}
-
-fn filter_opaque_inner<'cx>(
-    cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
-    filter_fn: &FilterFn<'cx>,
-    reason: Reason,
-    nominal_type: &NominalType,
-) -> Result<FilterResult, JobError> {
-    match (
+    let res = match (
         flow_js_utils::visible_underlying_t(cx, nominal_type).duped(),
         &nominal_type.underlying_t,
     ) {
-        (Some(t), nominal::UnderlyingT::OpaqueWithLocal { .. }) => {
-            let t = resolved(cx, fenv, &t)?;
-            let FilterResult { type_, changed } = filter_fn(cx, fenv, t)?;
-            Ok(match type_.deref() {
-                TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
-                    Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
-                ),
-                _ => FilterResult {
-                    type_: Type::new(TypeInner::NominalT {
-                        reason,
-                        nominal_type: Rc::new(NominalType::new(NominalTypeInner {
-                            underlying_t: nominal::UnderlyingT::OpaqueWithLocal { t: type_ },
-                            ..NominalTypeInner::clone(&**nominal_type)
-                        })),
-                    }),
-                    changed,
+        (Some(inner), nominal::UnderlyingT::OpaqueWithLocal { .. }) => {
+            match filter_inner(cx, inner, false, memo)? {
+                None => unchanged_result(t.dupe()),
+                Some(FilterResult { type_, changed }) => match type_.deref() {
+                    TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
+                        Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
+                    ),
+                    _ => FilterResult {
+                        type_: Type::new(TypeInner::NominalT {
+                            reason,
+                            nominal_type: Rc::new(NominalType::new(NominalTypeInner {
+                                underlying_t: nominal::UnderlyingT::OpaqueWithLocal { t: type_ },
+                                ..NominalTypeInner::clone(&**nominal_type)
+                            })),
+                        }),
+                        changed,
+                    },
                 },
-            })
+            }
         }
         (
-            Some(t),
+            Some(inner),
             nominal::UnderlyingT::CustomError(
                 deref!(nominal::CustomErrorData {
                     custom_error_loc,
                     ..
                 }),
             ),
-        ) => {
-            let t = resolved(cx, fenv, &t)?;
-            let FilterResult { type_, changed } = filter_fn(cx, fenv, t)?;
-            Ok(match type_.deref() {
+        ) => match filter_inner(cx, inner, false, memo)? {
+            None => unchanged_result(t.dupe()),
+            Some(FilterResult { type_, changed }) => match type_.deref() {
                 TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
                     Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
                 ),
@@ -406,32 +462,37 @@ fn filter_opaque_inner<'cx>(
                     }),
                     changed,
                 },
-            })
-        }
+            },
+        },
         _ => {
-            let upper_t = nominal_type
-                .upper_t
-                .clone()
-                .unwrap_or_else(|| mixed_t::make(reason.dupe()));
-            let upper_t = resolved(cx, fenv, &upper_t)?;
-            let FilterResult { type_, changed } = filter_fn(cx, fenv, upper_t)?;
-            Ok(match type_.deref() {
-                TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
-                    Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
-                ),
-                _ => FilterResult {
-                    type_: Type::new(TypeInner::NominalT {
-                        reason,
-                        nominal_type: Rc::new(NominalType::new(NominalTypeInner {
-                            upper_t: Some(type_),
-                            ..NominalTypeInner::clone(&**nominal_type)
-                        })),
-                    }),
-                    changed,
+            let (upper_t, is_default_mixed) = match nominal_type.upper_t.clone() {
+                Some(upper_t) => (upper_t, false),
+                None => (mixed_t::make(reason.dupe()), true),
+            };
+            match filter_inner(cx, upper_t, is_default_mixed, memo)? {
+                None => unchanged_result(t.dupe()),
+                Some(FilterResult { type_, changed }) => match type_.deref() {
+                    TypeInner::DefT(_, d) if matches!(&**d, DefTInner::EmptyT) => changed_result(
+                        Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::EmptyT))),
+                    ),
+                    _ => FilterResult {
+                        type_: Type::new(TypeInner::NominalT {
+                            reason,
+                            nominal_type: Rc::new(NominalType::new(NominalTypeInner {
+                                upper_t: Some(type_),
+                                ..NominalTypeInner::clone(&**nominal_type)
+                            })),
+                        }),
+                        changed,
+                    },
                 },
-            })
+            }
         }
-    }
+    };
+    let sub_cutoff = memo.hit_cutoff;
+    memo.hit_cutoff = prev_cutoff || sub_cutoff;
+    memo.store(key, res.dupe(), sub_cutoff);
+    Ok(res)
 }
 
 fn try_map_poly<E>(
@@ -494,13 +555,16 @@ pub fn truthy<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    truthy_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    truthy_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn truthy_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     if is_falsy(&t) {
         return Ok(changed_result(empty_t::why(reason_of_t(&t).dupe())));
@@ -510,14 +574,25 @@ fn truthy_rec<'cx>(
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(cx, fenv, &truthy_rec, &t, reason.dupe(), nominal_type),
+        } => filter_opaque(
+            cx,
+            env,
+            trace,
+            &truthy_rec,
+            &t,
+            reason.dupe(),
+            nominal_type,
+            memo,
+        ),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
-            fenv,
+            env,
+            trace,
             &truthy_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         TypeInner::DefT(r, d) => Ok(match d.deref() {
             DefTInner::BoolGeneralT => changed_result(Type::new(TypeInner::DefT(
@@ -542,11 +617,13 @@ fn truthy_rec<'cx>(
         // an intersection passes through iff all of its members pass through
         TypeInner::IntersectionT(r, rep) => recurse_into_intersection(
             cx,
-            fenv,
+            env,
+            trace,
             &truthy_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         _ => Ok(unchanged_result(t)),
     }
@@ -557,13 +634,16 @@ pub fn not_truthy<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    not_truthy_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    not_truthy_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn not_truthy_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     if is_falsy(&t) {
         // falsy things pass through
@@ -571,23 +651,39 @@ fn not_truthy_rec<'cx>(
     }
     match t.deref() {
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::PolyT(_)) => {
-            try_map_poly(&mut |t| not_truthy_rec(cx, fenv, t), t)
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                memo.hit_cutoff = true;
+                return Ok(unchanged_result(t));
+            }
+            try_map_poly(&mut |t| not_truthy_rec(cx, env, trace, t, memo), t)
         }
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(cx, fenv, &not_truthy_rec, &t, reason.dupe(), nominal_type),
+        } => filter_opaque(
+            cx,
+            env,
+            trace,
+            &not_truthy_rec,
+            &t,
+            reason.dupe(),
+            nominal_type,
+            memo,
+        ),
         TypeInner::AnyT(r, _)
         | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason: r, .. })) => {
             Ok(changed_result(empty_t::why(r.dupe())))
         }
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
-            fenv,
+            env,
+            trace,
             &not_truthy_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         // truthy things get removed
         TypeInner::DefT(r, d) => Ok(match d.deref() {
@@ -674,11 +770,13 @@ fn not_truthy_rec<'cx>(
         // an intersection passes through iff all of its members pass through
         TypeInner::IntersectionT(r, rep) => recurse_into_intersection(
             cx,
-            fenv,
+            env,
+            trace,
             &not_truthy_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         // things that don't track truthiness pass through
         _ => Ok(unchanged_result(t)),
@@ -690,26 +788,40 @@ pub fn maybe<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    maybe_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    maybe_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn maybe_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     match t.deref() {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(cx, fenv, &maybe_rec, &t, reason.dupe(), nominal_type),
+        } => filter_opaque(
+            cx,
+            env,
+            trace,
+            &maybe_rec,
+            &t,
+            reason.dupe(),
+            nominal_type,
+            memo,
+        ),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
-            fenv,
+            env,
+            trace,
             &maybe_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         TypeInner::DefT(r, d) => Ok(match d.deref() {
             DefTInner::MixedT(MixedFlavor::MixedEverything, _) => {
@@ -746,26 +858,40 @@ pub fn not_maybe<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    not_maybe_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    not_maybe_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn not_maybe_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     match t.deref() {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(cx, fenv, &not_maybe_rec, &t, reason.dupe(), nominal_type),
+        } => filter_opaque(
+            cx,
+            env,
+            trace,
+            &not_maybe_rec,
+            &t,
+            reason.dupe(),
+            nominal_type,
+            memo,
+        ),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
-            fenv,
+            env,
+            trace,
             &not_maybe_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         TypeInner::DefT(r, d) => Ok(match d.deref() {
             DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT => {
@@ -793,19 +919,31 @@ pub fn null_filter<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    null_filter_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    null_filter_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn null_filter_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     match t.deref() {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(cx, fenv, &null_filter_rec, &t, reason.dupe(), nominal_type),
+        } => filter_opaque(
+            cx,
+            env,
+            trace,
+            &null_filter_rec,
+            &t,
+            reason.dupe(),
+            nominal_type,
+            memo,
+        ),
         TypeInner::DefT(r, d) => Ok(match d.deref() {
             DefTInner::NullT(_) => unchanged_result(t),
             DefTInner::MixedT(MixedFlavor::MixedEverything, _)
@@ -824,26 +962,40 @@ pub fn not_null<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    not_null_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    not_null_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn not_null_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     match t.deref() {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(cx, fenv, &not_null_rec, &t, reason.dupe(), nominal_type),
+        } => filter_opaque(
+            cx,
+            env,
+            trace,
+            &not_null_rec,
+            &t,
+            reason.dupe(),
+            nominal_type,
+            memo,
+        ),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
-            fenv,
+            env,
+            trace,
             &not_null_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         TypeInner::DefT(r, d) => Ok(match d.deref() {
             DefTInner::NullT(_) => changed_result(empty_t::why(r.dupe())),
@@ -870,19 +1022,31 @@ pub fn undefined<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    undefined_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    undefined_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn undefined_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     match t.deref() {
         TypeInner::NominalT {
             reason,
             nominal_type,
-        } => filter_opaque(cx, fenv, &undefined_rec, &t, reason.dupe(), nominal_type),
+        } => filter_opaque(
+            cx,
+            env,
+            trace,
+            &undefined_rec,
+            &t,
+            reason.dupe(),
+            nominal_type,
+            memo,
+        ),
         TypeInner::DefT(_, d) if matches!(&**d, DefTInner::VoidT(_) | DefTInner::TsVoidT) => {
             Ok(unchanged_result(t))
         }
@@ -903,13 +1067,16 @@ pub fn not_undefined<'cx>(
     env: &FlowJsEnv,
     t: Type,
 ) -> Result<FilterResult, JobError> {
-    not_undefined_rec(cx, &mut FilterEnv::new(env), t)
+    let mut memo = FilterMemo::default();
+    not_undefined_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)
 }
 
 fn not_undefined_rec<'cx>(
     cx: &mut Context<'cx>,
-    fenv: &mut FilterEnv<'_>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: Type,
+    memo: &mut FilterMemo,
 ) -> Result<FilterResult, JobError> {
     match t.deref() {
         TypeInner::NominalT {
@@ -917,19 +1084,23 @@ fn not_undefined_rec<'cx>(
             nominal_type,
         } => filter_opaque(
             cx,
-            fenv,
+            env,
+            trace,
             &not_undefined_rec,
             &t,
             reason.dupe(),
             nominal_type,
+            memo,
         ),
         TypeInner::UnionT(r, rep) => recurse_into_union(
             cx,
-            fenv,
+            env,
+            trace,
             &not_undefined_rec,
             &t,
             r.dupe(),
             rep.members_iter().duped().collect(),
+            memo,
         ),
         TypeInner::DefT(r, d) => Ok(match d.deref() {
             DefTInner::VoidT(_) | DefTInner::TsVoidT => changed_result(empty_t::why(r.dupe())),

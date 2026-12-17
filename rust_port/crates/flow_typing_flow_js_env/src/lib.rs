@@ -23,6 +23,7 @@
 //! — which is why those take an env of their own.
 
 use std::cell::Cell;
+use std::cell::OnceCell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -144,9 +145,10 @@ enum StackEntry {
     TypeApp(Entry),
     /// Where the union or object spread with this id started resolving its parts.
     Parts(i32),
-    /// Where the bound of a type with this identity, whose type arguments have these roots,
-    /// started flowing in its place.
-    Bound(BoundedId, Vec<RootSet>),
+    /// Where the bound of a type with this identity, whose type arguments have these roots
+    /// (computed lazily on a second encounter with differing type arguments), started flowing in
+    /// its place.
+    Bound(BoundedId, OnceCell<Vec<RootSet>>),
     /// Where the search of a prototype chain went on from an instance of the class with this
     /// id, whose type arguments have these roots.
     Instance(ALocId, Vec<RootSet>),
@@ -624,34 +626,49 @@ impl FlowJsEnv {
     }
 
     /// Detect whether flowing the bound of the type with identity `bounded_id` in its place would
-    /// loop, given the roots `tss` of its type arguments: an opaque type can be a member of its
-    /// own upper bound (`D<X>: D<X> | null`). An occurrence counts, like a type application, when
-    /// its type arguments are the same or possibly expanding. Returns the env to flow the bound
-    /// under, or [`None`] if `limit` such occurrences are already flowing their bounds.
+    /// loop, given a lazy root collector `compute_roots` for its type arguments: an opaque type
+    /// can be a member of its own upper bound (`D<X>: D<X> | null`). An occurrence counts, like a
+    /// type application, when its type arguments are the same or possibly expanding; roots are
+    /// only collected when a prior frame on the stack shares the same identity with differing type
+    /// arguments. Returns the env to flow the bound under, or [`None`] if `limit` such occurrences
+    /// are already flowing their bounds.
     pub fn push_bound_unless_loop(
         &self,
         limit: i32,
         bounded_id: &BoundedId,
-        tss: Vec<RootSet>,
+        mut compute_roots: impl FnMut(&BoundedId) -> Vec<RootSet>,
     ) -> Option<Self> {
         let expanding = std::iter::successors(self.instantiation_stack.as_deref(), |frame| {
             frame.enclosing.as_deref()
         });
         let mut count = 0;
+        let mut curr_tss: Option<Vec<RootSet>> = None;
         for frame in expanding {
             if let StackEntry::Bound(prev, prev_tss) = &frame.entry
                 && prev.same_identity(bounded_id)
-                && (prev.same_type_args(bounded_id) || possibly_expanding_targs(prev_tss, &tss))
             {
-                count += 1;
-                if count >= limit {
-                    return None;
+                let matches = if prev.same_type_args(bounded_id) {
+                    true
+                } else {
+                    let prev_roots = prev_tss.get_or_init(|| compute_roots(prev));
+                    let curr_roots = curr_tss.get_or_insert_with(|| compute_roots(bounded_id));
+                    possibly_expanding_targs(prev_roots, curr_roots)
+                };
+                if matches {
+                    count += 1;
+                    if count >= limit {
+                        return None;
+                    }
                 }
             }
         }
+        let cell = match curr_tss {
+            Some(tss) => OnceCell::from(tss),
+            None => OnceCell::new(),
+        };
         Some(Self {
             instantiation_stack: Some(Rc::new(TypeAppFrame {
-                entry: StackEntry::Bound(bounded_id.clone(), tss),
+                entry: StackEntry::Bound(bounded_id.clone(), cell),
                 enclosing: self.instantiation_stack.dupe(),
             })),
             ..self.dupe()
@@ -726,19 +743,38 @@ impl FlowJsEnv {
         .any(|frame| matches!(frame.entry, StackEntry::Tvar(prev_id) if prev_id == id))
     }
 
+    /// Push a type variable `id` already verified to be inactive on the stack.
+    pub fn push_tvar_unchecked(&self, id: i32) -> Self {
+        Self {
+            instantiation_stack: Some(Rc::new(TypeAppFrame {
+                entry: StackEntry::Tvar(id),
+                enclosing: self.instantiation_stack.dupe(),
+            })),
+            ..self.dupe()
+        }
+    }
+
+    /// Whether a bound frame with the exact same identity and type arguments is already active.
+    pub fn is_exact_bound_active(&self, bounded_id: &BoundedId) -> bool {
+        std::iter::successors(self.instantiation_stack.as_deref(), |frame| {
+            frame.enclosing.as_deref()
+        })
+        .any(|frame| {
+            matches!(
+                &frame.entry,
+                StackEntry::Bound(prev, _)
+                    if prev.same_identity(bounded_id) && prev.same_type_args(bounded_id)
+            )
+        })
+    }
+
     /// Detect whether resolving the type variable `id` again would loop through a self-referential
     /// alias. Returns the env to continue under, or [`None`] if `id` is already on the stack.
     pub fn push_tvar_unless_loop(&self, id: i32) -> Option<Self> {
         if self.is_tvar_active(id) {
             return None;
         }
-        Some(Self {
-            instantiation_stack: Some(Rc::new(TypeAppFrame {
-                entry: StackEntry::Tvar(id),
-                enclosing: self.instantiation_stack.dupe(),
-            })),
-            ..self.dupe()
-        })
+        Some(self.push_tvar_unchecked(id))
     }
 
     /// Detect whether inspecting `t` (`TemplateLiteralT`) again would loop through a
