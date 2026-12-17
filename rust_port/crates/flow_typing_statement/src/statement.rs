@@ -15095,8 +15095,9 @@ fn jsx_body<'a>(
                         _cx,
                         e,
                     )?;
-                    let e_t = typed_e.loc().1.dupe();
-                    let reason = mk_reason(None, loc.dupe());
+                    let (expr_loc, e_t) = typed_e.loc();
+                    let reason = mk_reason(None, expr_loc.dupe());
+                    let e_t = e_t.dupe();
                     (
                         Some(type_::UnresolvedParam::UnresolvedArg(Box::new(
                             type_::UnresolvedArgData(
