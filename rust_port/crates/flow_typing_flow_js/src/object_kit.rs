@@ -240,9 +240,6 @@ fn dispatch_substituted_name<'cx>(
     let mut idx_keys: Vec<Type> = Vec::new();
     for t in possible {
         match t.deref() {
-            TypeInner::DefT(_, def_t) if let DefTInner::EmptyT = def_t.deref() => {
-                continue;
-            }
             TypeInner::DefT(r, def_t)
                 if let DefTInner::SingletonStrT { value, .. } = def_t.deref() =>
             {

@@ -8323,18 +8323,6 @@ fn expression_<'a>(
                                     }
                                     _ => None,
                                 },
-                                TypeInner::ThisInstanceT(
-                                    deref!(ThisInstanceTData { instance, .. }),
-                                ) => {
-                                    if matches!(
-                                        &instance.inst.inst_kind,
-                                        InstanceKind::RecordKind { .. }
-                                    ) {
-                                        instance.inst.class_name.as_ref().duped()
-                                    } else {
-                                        None
-                                    }
-                                }
                                 _ => None,
                             },
                             Err(FlowJsException::WorkerCanceled(c)) => return Err(c.into()),

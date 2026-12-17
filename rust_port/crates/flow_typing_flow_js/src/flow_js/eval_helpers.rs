@@ -242,12 +242,7 @@ fn evaluate_type_destructor_<'cx>(
     // once to an annotation instead of a tvar that gets a bound on both sides.
     let t = super::helpers::drop_resolved(cx, t);
     let (reason, repos, operand) = match t.deref() {
-        TypeInner::OpenT(_) | TypeInner::EvalT { .. } => (reason, None, t.dupe()),
-        TypeInner::GenericT(deref!(GenericTData { bound, .. }))
-            if matches!(bound.deref(), TypeInner::OpenT(_)) =>
-        {
-            (reason, None, t.dupe())
-        }
+        TypeInner::EvalT { .. } => (reason, None, t.dupe()),
         TypeInner::GenericT(
             deref!(GenericTData {
                 bound,
