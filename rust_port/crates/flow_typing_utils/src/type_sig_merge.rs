@@ -3618,7 +3618,19 @@ fn merge_annot<'cx>(
         Annot::InlineInterface(deref!((loc, def))) => {
             let reason = reason::mk_annot_reason(None, loc.dupe());
             let id = cx.make_aloc_id(loc);
-            merge_interface(env, cx, file, reason, None, id, def, true, false, vec![])
+            let t = merge_interface(
+                env,
+                cx,
+                file,
+                reason.dupe(),
+                None,
+                id,
+                def,
+                true,
+                false,
+                vec![],
+            );
+            flow_typing_flow_js::indexer_key_kit::ignore_literal_instance_indexer_keys(reason, t)
         }
         Annot::ObjectBuiltin(deref!((loc, strictness_kind))) => {
             // TS-only `object`: an empty interface that rejects primitives. Built
@@ -6544,7 +6556,7 @@ pub fn merge_def<'cx>(
                 );
                 type_util::class_type(t, None)
             };
-            merge_tparams_targs(
+            let t = merge_tparams_targs(
                 &mk_merge_env(FlowOrdMap::new()),
                 cx,
                 file,
@@ -6552,7 +6564,8 @@ pub fn merge_def<'cx>(
                 t,
                 tparams,
                 def.strictness_kind,
-            )
+            );
+            flow_typing_flow_js::indexer_key_kit::ignore_literal_instance_indexer_keys(reason, t)
         }
         Def::ClassBinding(inner) => {
             let id = cx.make_aloc_id(&inner.id_loc);
@@ -6580,7 +6593,11 @@ pub fn merge_def<'cx>(
             let nominal_id = cx.make_aloc_id(&inner.id_loc);
             let env = mk_merge_env(FlowOrdMap::new());
             let class_t =
-                merge_declare_class(cx, file, reason, &inner.name, nominal_id, &inner.def);
+                merge_declare_class(cx, file, reason.dupe(), &inner.name, nominal_id, &inner.def);
+            let class_t =
+                flow_typing_flow_js::indexer_key_kit::ignore_literal_instance_indexer_keys(
+                    reason, class_t,
+                );
             wrap_with_namespace_types(
                 cx,
                 &inner.name,

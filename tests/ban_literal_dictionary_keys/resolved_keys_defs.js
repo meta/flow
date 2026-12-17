@@ -22,3 +22,28 @@ declare export const selfTypedValue: ExportedSelfTyped;
 export type ExportedSelfTyped = {[key: typeof selfTypedValue.q]: number, q: string}; // error: recursive-definition
 
 export type ExportedAliasSpread = {...{foo: boolean}, [key: LocalLitOrNum]: string}; // error
+
+export interface ExportedAliasIface {
+  [key: LocalLitOrNum]: string; // error
+}
+
+export interface ExportedAliasMultiIface {
+  [key: LocalLit]: number; // error
+  [key: string]: string;
+}
+
+export interface ExportedAliasGenericIface<V> {
+  [key: LocalLit]: V; // error
+}
+
+export declare class ExportedAliasDeclClass {
+  [key: LocalLit]: number; // error
+  m(): void;
+}
+
+export type ExportedAliasInlineIface = interface {[key: LocalLit]: number}; // error
+
+export interface ExportedKeyofThis {
+  k: string;
+  [key: keyof this]: number;
+}

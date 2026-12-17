@@ -27,3 +27,21 @@ declare const expAliasSpread: Defs.ExportedAliasSpread;
 expAliasSpread.foo as boolean; // ok
 expAliasSpread[1] as string; // ok: `[key: number]` is kept
 expAliasSpread['a']; // error: prop-missing
+
+declare const expAliasIface: Defs.ExportedAliasIface;
+expAliasIface[1] as string; // ok: `[key: number]` is kept
+expAliasIface['a']; // error: prop-missing
+declare const expAliasMultiIface: Defs.ExportedAliasMultiIface;
+expAliasMultiIface['a'] as string; // ok: [key: LocalLit] ignored, falls through to [key: string]
+declare const expAliasGenericIface: Defs.ExportedAliasGenericIface<number>;
+expAliasGenericIface['a'] as number; // ok: a polymorphic interface keeps its index signatures
+declare const expAliasDeclClass: Defs.ExportedAliasDeclClass;
+expAliasDeclClass.m(); // ok
+expAliasDeclClass['a']; // error: prop-missing
+declare const expAliasInlineIface: Defs.ExportedAliasInlineIface;
+expAliasInlineIface['a']; // error: prop-missing
+// Across modules, `keyof this` reads the index signature it keys through the signature evaluation
+// of `keyof`, whose cycle makes it `any`, so the index signature is kept.
+declare const expKeyofThis: Defs.ExportedKeyofThis;
+expKeyofThis.k as string; // ok
+expKeyofThis['x']; // ok
