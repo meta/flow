@@ -146,6 +146,7 @@ pub struct Options {
     pub autoimports_ranked_by_usage_boost_exact_match_min_length: i32,
     pub automatic_require_default: bool,
     pub babel_loose_array_spread: bool,
+    pub ban_call_internal_slot: bool,
     pub ban_combined_default_and_named_type_imports: bool,
     pub ban_declare_function_with_implementation: bool,
     pub ban_spread_key_props: bool,

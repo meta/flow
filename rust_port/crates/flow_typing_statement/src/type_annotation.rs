@@ -5619,6 +5619,15 @@ fn convert_object<'a>(
             Property::InternalSlot(slot) => {
                 let slot_name = &slot.id.name;
                 if slot_name.as_str() == "call" {
+                    if cx.ban_call_internal_slot() {
+                        flow_js_utils::add_output_non_speculating(
+                            cx,
+                            ErrorMessage::EUnsupportedSyntax(Box::new((
+                                slot.loc.dupe(),
+                                intermediate_error_types::UnsupportedSyntax::CallInternalSlot,
+                            ))),
+                        );
+                    }
                     let value_ast = convert_inner(cx, env, &slot.value)?;
                     let t = type_util::slot_value_t(&value_ast.loc().1, slot.optional);
                     if let Err(err) = acc.add_call(t) {
@@ -8811,6 +8820,15 @@ fn add_interface_properties<'a>(
             Property::InternalSlot(is) => {
                 let name = &is.id.name;
                 if name.as_str() == "call" {
+                    if cx.ban_call_internal_slot() {
+                        flow_js_utils::add_output_non_speculating(
+                            cx,
+                            ErrorMessage::EUnsupportedSyntax(Box::new((
+                                is.loc.dupe(),
+                                intermediate_error_types::UnsupportedSyntax::CallInternalSlot,
+                            ))),
+                        );
+                    }
                     let value_ast = convert_inner(cx, env, &is.value)?;
                     let t = type_util::slot_value_t(&value_ast.loc().1, is.optional);
                     class_sig::append_call(is.static_, t, &mut s);

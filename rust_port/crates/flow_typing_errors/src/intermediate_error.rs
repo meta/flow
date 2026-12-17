@@ -11588,6 +11588,13 @@ where
                             ])
                         }
                     }
+                    CallInternalSlot => friendly::Message(vec![
+                        text("The "),
+                        code("[[call]]"),
+                        text(" internal slot is unsupported. Use a call signature such as "),
+                        code("(x: T): R"),
+                        text(" in an object type or interface instead."),
+                    ]),
                     ExportDefaultInterface => friendly::Message(vec![
                         text("Flow doesn't support "),
                         code("export default interface"),

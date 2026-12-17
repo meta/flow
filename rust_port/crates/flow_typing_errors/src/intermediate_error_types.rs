@@ -263,6 +263,7 @@ pub enum UnsupportedSyntax {
     IllegalName,
     UserDefinedTypeGuards { kind: TypeGuardKind },
     UnsupportedInternalSlot { name: FlowSmolStr, static_: bool },
+    CallInternalSlot,
     ContextDependentUnsupportedStatement(ContextDependentUnsupportedStatement),
     WithStatement,
     ComponentSyntax,

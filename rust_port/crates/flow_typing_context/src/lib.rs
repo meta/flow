@@ -179,6 +179,7 @@ pub struct FrozenMetadata {
     pub assert_operator: AssertOperator,
     pub automatic_require_default: bool,
     pub babel_loose_array_spread: bool,
+    pub ban_call_internal_slot: bool,
     pub ban_combined_default_and_named_type_imports: bool,
     pub ban_declare_function_with_implementation: bool,
     pub ban_spread_key_props: bool,
@@ -241,6 +242,7 @@ impl Default for FrozenMetadata {
             assert_operator: AssertOperator::Disabled,
             automatic_require_default: false,
             babel_loose_array_spread: false,
+            ban_call_internal_slot: false,
             ban_combined_default_and_named_type_imports: false,
             ban_declare_function_with_implementation: false,
             ban_spread_key_props: false,
@@ -1062,6 +1064,7 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
 
             automatic_require_default: options.automatic_require_default,
             babel_loose_array_spread: options.babel_loose_array_spread,
+            ban_call_internal_slot: options.ban_call_internal_slot,
             ban_combined_default_and_named_type_imports: options
                 .ban_combined_default_and_named_type_imports,
             ban_declare_function_with_implementation: options
@@ -1465,6 +1468,10 @@ impl<'a> Context<'a> {
 
     pub fn babel_loose_array_spread(&self) -> bool {
         self.inner().metadata.frozen.babel_loose_array_spread
+    }
+
+    pub fn ban_call_internal_slot(&self) -> bool {
+        self.inner().metadata.frozen.ban_call_internal_slot
     }
 
     pub fn ban_combined_default_and_named_type_imports(&self) -> bool {

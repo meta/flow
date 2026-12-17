@@ -1,3 +1,4 @@
 [options]
 builtin_lib=core-only
 all=true
+experimental.ban_call_internal_slot=true
