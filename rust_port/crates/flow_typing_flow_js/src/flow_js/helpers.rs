@@ -96,6 +96,7 @@ use flow_typing_type::type_::symbol_t;
 
 use super::any_helpers::any_short_circuits;
 use super::dispatch::__flow;
+use super::dispatch::sub_t;
 use super::unification_helpers::__unify;
 use super::*;
 use crate::intersection_kit::Normalizer;
@@ -3385,12 +3386,7 @@ pub(super) fn rec_flow_t<'cx>(
     use_op: UseOp,
     (t1, t2): (&Type, &Type),
 ) -> Result<(), FlowJsException> {
-    rec_flow(
-        cx,
-        env,
-        trace,
-        (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
-    )
+    sub_t(cx, env, DepthTrace::rec_trace(trace), use_op, t1, t2)
 }
 
 // Ideally this function would not be required: either we call `flow` from
@@ -3755,6 +3751,9 @@ pub(super) fn flow<'cx>(
     env: &FlowJsEnv,
     (lower, upper): (&Type, &UseT),
 ) -> Result<(), FlowJsException> {
+    if let UseTInner::UseT(use_op, t) = upper.deref() {
+        return flow_t(cx, env, use_op.dupe(), (lower, t));
+    }
     match flow_opt(cx, env, None, (lower, upper)) {
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
@@ -3765,32 +3764,36 @@ pub(super) fn flow<'cx>(
                 .and_then(flow_js_utils::primary_reason_of_use_op)
             {
                 Some(reason) => reason,
-                None => match upper.deref() {
-                    UseTInner::UseT(_, t) => reason_of_t(t).dupe(),
-                    _ => rl.dupe(),
-                },
+                None => rl.dupe(),
             };
-            let loc = match upper.deref() {
-                UseTInner::UseT(_, _) => pick_recursion_limit_loc(cx, &ru, &rl),
-                _ => pick_recursion_limit_loc(cx, &rl, &ru),
-            };
+            let loc = pick_recursion_limit_loc(cx, &rl, &ru);
             add_recursion_limit_error(cx, env, loc, use_op)
         }
         Err(e) => Err(e),
     }
 }
 
+/// Checks that `t1` is a subtype of `t2` for the use `use_op` from outside the constraint system,
+/// and traps runaway recursion.
 pub(super) fn flow_t<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     use_op: UseOp,
     (t1, t2): (&Type, &Type),
 ) -> Result<(), FlowJsException> {
-    flow(
-        cx,
-        env,
-        (t1, &UseT::new(UseTInner::UseT(use_op, t2.dupe()))),
-    )
+    match sub_t(cx, env, DepthTrace::unit_trace(), use_op.dupe(), t1, t2) {
+        Ok(()) => Ok(()),
+        Err(FlowJsException::LimitExceeded) => {
+            let rl = reason_of_t(t1).dupe();
+            let ru = match flow_js_utils::primary_reason_of_use_op(&use_op) {
+                Some(reason) => reason,
+                None => reason_of_t(t2).dupe(),
+            };
+            let loc = pick_recursion_limit_loc(cx, &ru, &rl);
+            add_recursion_limit_error(cx, env, loc, Some(use_op))
+        }
+        Err(e) => Err(e),
+    }
 }
 
 pub(super) fn flow_p<'cx>(

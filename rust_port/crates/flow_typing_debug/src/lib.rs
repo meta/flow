@@ -219,6 +219,7 @@ use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeMap;
+use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::nominal;
@@ -953,25 +954,36 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
         format!("{}({}{}{})", ctor, reason_str, sep, extra)
     }
 
-    let kid =
-        move |tvars: &mut BTreeSet<i32>, t: &Type| -> String { dump_t_(depth - 1, tvars, cx, t) };
-
     match use_t.deref() {
-        UseTInner::UseT(use_op, t) => match t.deref() {
-            TypeInner::OpenT(tv) => {
-                format!(
-                    "UseT ({}, OpenT ({:?}, {}))",
-                    string_of_use_op(use_op),
-                    dump_reason(cx, tv.reason()),
-                    tv.id()
-                )
-            }
-            _ => {
-                let extra = kid(tvars, t);
-                format!("UseT ({}, {})", string_of_use_op(use_op), extra)
-            }
-        },
+        UseTInner::UseT(use_op, t) => dump_sub_t_(depth, tvars, cx, use_op, t),
         UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
+    }
+}
+
+/// The upper type `t` of a subtyping check with the use `use_op`, as its use type `UseT` dumps.
+fn dump_sub_t_(
+    depth: u32,
+    tvars: &mut BTreeSet<i32>,
+    cx: &Context,
+    use_op: &UseOp,
+    t: &Type,
+) -> String {
+    if depth == 0 {
+        return format!("UseT({}, {})", string_of_use_op(use_op), string_of_ctor(t));
+    }
+    match t.deref() {
+        TypeInner::OpenT(tv) => {
+            format!(
+                "UseT ({}, OpenT ({:?}, {}))",
+                string_of_use_op(use_op),
+                dump_reason(cx, tv.reason()),
+                tv.id()
+            )
+        }
+        _ => {
+            let extra = dump_t_(depth - 1, tvars, cx, t);
+            format!("UseT ({}, {})", string_of_use_op(use_op), extra)
+        }
     }
 }
 
@@ -4182,6 +4194,38 @@ pub mod verbose {
                 vec![
                     super::dump_t(Some(depth), cx, t),
                     super::dump_use_t(Some(depth), cx, use_t),
+                ],
+            );
+        }
+    }
+
+    /// As `print_types_if_verbose`, for a subtyping check of `l` against `u` with the use
+    /// `use_op`.
+    pub fn print_sub_types_if_verbose(
+        cx: &Context,
+        trace: &DepthTrace,
+        note: Option<&str>,
+        l: &Type,
+        use_op: &UseOp,
+        u: &Type,
+    ) {
+        if !cx.is_verbose() {
+            return;
+        }
+        if let Some(verbose) = cx.verbose() {
+            let depth = verbose.depth;
+            let delim = match note {
+                Some(x) => format!(" ~> {}", x),
+                None => " ~>".to_string(),
+            };
+            print_if_verbose(
+                cx,
+                Some(trace),
+                Some(&delim),
+                None,
+                vec![
+                    super::dump_t(Some(depth), cx, l),
+                    super::dump_sub_t_(depth, &mut BTreeSet::new(), cx, use_op, u),
                 ],
             );
         }

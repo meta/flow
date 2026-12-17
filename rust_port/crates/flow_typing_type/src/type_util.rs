@@ -1731,7 +1731,7 @@ pub fn is_mixed_subtype(l: &Type, mixed_flavor: MixedFlavor) -> bool {
     }
 }
 
-fn ground_subtype<F>(on_singleton_eq: &mut F, l: &Type, u: &Type) -> bool
+pub fn ground_subtype<F>(on_singleton_eq: &mut F, l: &Type, u: &Type) -> bool
 where
     F: FnMut(&Type),
 {
@@ -1968,16 +1968,6 @@ where
                 false
             }
         }
-        _ => false,
-    }
-}
-
-pub fn ground_subtype_use_t<F>(on_singleton_eq: &mut F, l: &Type, u: &UseT) -> bool
-where
-    F: FnMut(&Type),
-{
-    match u.deref() {
-        UseTInner::UseT(_, t) => ground_subtype(on_singleton_eq, l, t),
         _ => false,
     }
 }

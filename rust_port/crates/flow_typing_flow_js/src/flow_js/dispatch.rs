@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
 
+use flow_typing_debug::verbose::print_sub_types_if_verbose;
 use flow_typing_debug::verbose::print_types_if_verbose;
 use flow_typing_errors::error_message::CallTypeArityCallee;
 use flow_typing_errors::error_message::ECallTypeArityData;
@@ -7621,31 +7622,30 @@ struct FlowCacheScope {
     use_op: UseOp,
 }
 
+/// The fast paths of the subtyping check of `l` against `u` with the use `use_op`: whether it holds
+/// trivially or is in the constraint cache. A check the cache misses opens the cache scope of its
+/// tail chain if none is open.
 #[inline]
-fn __flow_check_fast_paths<'cx>(
+fn sub_t_fast_paths<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &UseT),
     trace: &DepthTrace,
+    use_op: &UseOp,
+    (l, u): (&Type, &Type),
     scope: &mut Option<FlowCacheScope>,
 ) -> bool {
-    if flow_typing_type::type_util::ground_subtype_use_t(
+    if type_util::ground_subtype(
         &mut |t| flow_js_utils::update_lit_type_from_annot(cx, env, t),
         l,
         u,
     ) {
-        print_types_if_verbose(cx, trace, None, l, u);
+        print_sub_types_if_verbose(cx, trace, None, l, use_op, u);
         return true;
     }
-    // Don't cache concretization constraints, since the concretization operation should already
-    // have defense against bad cyclic types.
-    let UseT(use_op, t) = u.deref() else {
-        return false;
-    };
-    // Fast path: if l is pointer-equal to the Type inside UseT, it's trivially l <: l.
-    // This must come after ground_subtype_use_t, which has a side effect of recording
+    // Fast path: if l is pointer-equal to u, it's trivially l <: l.
+    // This must come after ground_subtype, which has a side effect of recording
     // singleton literal checks needed by implicit instantiation.
-    if l.ptr_eq(t) {
+    if l.ptr_eq(u) {
         return true;
     }
     match flow_typing_flow_common::flow_cache::flow_constraint::get(
@@ -7656,10 +7656,10 @@ fn __flow_check_fast_paths<'cx>(
         scope.is_none() && !env.speculating(),
         l,
         use_op,
-        t,
+        u,
     ) {
         CacheLookup::Hit => {
-            print_types_if_verbose(cx, trace, Some("(cached)"), l, u);
+            print_sub_types_if_verbose(cx, trace, Some("(cached)"), l, use_op, u);
             true
         }
         CacheLookup::Scope {
@@ -7687,40 +7687,91 @@ pub(super) fn __flow<'cx>(
     (l, u): (&Type, &UseT),
     trace: DepthTrace,
 ) -> Result<(), FlowJsException> {
-    let mut scope = None;
-    if __flow_check_fast_paths(cx, env, (l, u), &trace, &mut scope) {
-        return Ok(());
+    if let UseT(use_op, t) = u.deref() {
+        return sub_t(cx, env, trace, use_op.dupe(), l, t);
     }
-    let res = (|| -> Result<(), FlowJsException> {
-        let mut tc = __flow_impl(cx, env, (l, u), trace)?;
-        let mut tc_env: Option<FlowJsEnv> = None;
-        let mut expanding_guard = ExpandingTypeAppGuard::new();
+    let mut tc = __flow_impl(cx, env, (l, u), trace)?;
+    let mut tc_env: Option<FlowJsEnv> = None;
+    let mut expanding_guard = ExpandingTypeAppGuard::new();
 
-        // Process tail calls iteratively instead of recursing
-        while let Some(tail_call) = tc {
-            let (tc_l, tc_u, tc_trace) = match tail_call {
-                TailCall::RecFlow(l, u, t) => (l, u, t),
-                TailCall::RecFlowInEnv {
-                    env: new_env,
-                    l,
-                    u,
-                    trace,
-                    expanding_type_app,
-                } => {
-                    tc_env = Some(new_env);
-                    if let Some(app) = expanding_type_app {
-                        expanding_guard.push(&u, app);
-                    }
-                    (l, u, trace)
+    // Process tail calls iteratively instead of recursing
+    while let Some(tail_call) = tc {
+        let (tc_l, tc_u, tc_trace) = match tail_call {
+            TailCall::RecFlow(l, u, t) => (l, u, t),
+            TailCall::RecFlowInEnv {
+                env: new_env,
+                l,
+                u,
+                trace,
+                expanding_type_app,
+            } => {
+                tc_env = Some(new_env);
+                if let Some(app) = expanding_type_app {
+                    expanding_guard.push(&u, app);
                 }
-            };
-            let cur_env = tc_env.as_ref().unwrap_or(env);
-            if __flow_check_fast_paths(cx, cur_env, (&tc_l, &tc_u), &tc_trace, &mut scope) {
-                break;
+                (l, u, trace)
             }
-            tc = __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace)?;
+        };
+        let cur_env = tc_env.as_ref().unwrap_or(env);
+        tc = __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace)?;
+    }
+    Ok(())
+}
+
+/// What a subtyping check goes on with after `sub_t_prelude`.
+enum SubStep {
+    /// The prelude did the check.
+    Done,
+    /// The check goes on as the check of the first type against the second with the use, at the
+    /// trace: a tail call, which the loop of `sub_t` runs.
+    Tail(Type, UseOp, Type, DepthTrace),
+    /// `rec_sub_t` compares the types.
+    Structural,
+}
+
+/// Checks that `l` is a subtype of `u` for the use `use_op`. A check that goes on as another one
+/// runs in the loop here instead of recursing, all under one constraint cache scope: the scope of
+/// the first check of the chain that the cache misses.
+pub(super) fn sub_t<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: UseOp,
+    l: &Type,
+    u: &Type,
+) -> Result<(), FlowJsException> {
+    let mut scope = None;
+    let res = (|| -> Result<(), FlowJsException> {
+        let (mut use_op, mut trace) = (use_op, trace);
+        let mut tail: Option<(Type, Type)> = None;
+        loop {
+            let (l, u) = match &tail {
+                Some((l, u)) => (l, u),
+                None => (l, u),
+            };
+            if sub_t_fast_paths(cx, env, &trace, &use_op, (l, u), &mut scope) {
+                return Ok(());
+            }
+            print_sub_types_if_verbose(cx, &trace, None, l, &use_op, u);
+
+            // limit recursion depth
+            recursion_check::check(cx, trace)?;
+
+            // Check if this worker has been told to cancel (or per-file timeout exceeded)
+            check_canceled(cx)?;
+
+            match sub_t_prelude(cx, env, trace, &use_op, l, u)? {
+                SubStep::Done => return Ok(()),
+                SubStep::Tail(tail_l, tail_use_op, tail_u, tail_trace) => {
+                    tail = Some((tail_l, tail_u));
+                    use_op = tail_use_op;
+                    trace = tail_trace;
+                }
+                SubStep::Structural => {
+                    return subtyping_kit::rec_sub_t(cx, env, use_op, l, u, trace);
+                }
+            }
         }
-        Ok(())
     })();
     if let Some(s) = scope {
         cx.finish_flow_scope(
@@ -7733,6 +7784,230 @@ pub(super) fn __flow<'cx>(
         );
     }
     res
+}
+
+/// The cases of the subtyping check of `l` against `u` with the use `use_op` that come before
+/// `rec_sub_t` compares the types: `any`, bounded types, placeholders, `empty`, evaluations, type
+/// variables and the placeholders of a restrictive check. It is kept out of line, so that the
+/// recursion through `rec_sub_t` does not carry its frame.
+#[inline(never)]
+fn sub_t_prelude<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    l: &Type,
+    u: &Type,
+) -> Result<SubStep, FlowJsException> {
+    let full_u = || UseT::new(UseT(use_op.dupe(), u.dupe()));
+    // Expect that l is a def type. On the other hand, u may be a use type or a
+    // def type: the latter typically when we have annotations.
+    if match l.deref() {
+        AnyT(_, _) => any_short_circuits(&full_u()),
+        _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
+            handle_bounded(cx, env, trace, l, reason, &bound, &bounded_id, &full_u())?
+        }
+        // No solve infers a placeholder.
+        PlaceholderT(data @ deref!(PlaceholderTData { .. })) => {
+            handle_placeholder(cx, env, trace, data, &full_u())?
+        }
+        _ => false,
+    } {
+        return Ok(SubStep::Done);
+    }
+    if match u.deref() {
+        AnyT(_, _) => any_use_short_circuits(l),
+        PlaceholderT(_) if !env.restrictive_placeholders() => any_use_short_circuits(l),
+        _ => false,
+    } {
+        return Ok(SubStep::Done);
+    }
+    if match l.deref() {
+        DefT(_, deref!(EmptyT)) => empty_success(&full_u()),
+        _ => false,
+    } {
+        return Ok(SubStep::Done);
+    }
+    match (l.deref(), u.deref()) {
+        // ********
+        // * eval *
+        // ********
+        (EvalT { id: id1, .. }, EvalT { id: id2, .. }) if id1 == id2 => {
+            if cx.is_verbose() {
+                eprintln!("EvalT ~> EvalT fast path");
+            }
+        }
+        (
+            EvalT {
+                type_: t1,
+                defer_use_t: d1,
+                ..
+            },
+            EvalT {
+                type_: t2,
+                defer_use_t: d2,
+                ..
+            },
+        ) if same_generic_indexed_access(cx, (t1, d1), (t2, d2)) => {
+            if cx.is_verbose() {
+                eprintln!("EvalT ~> EvalT same generic indexed access fast path");
+            }
+        }
+        (
+            EvalT {
+                type_: t,
+                defer_use_t,
+                id,
+            },
+            _,
+        ) => {
+            let TypeDestructorTInner(use_op_prime, reason, d) = defer_use_t.deref();
+            let result = eval_helpers::mk_type_destructor(
+                cx,
+                env,
+                trace,
+                use_op_prime.dupe(),
+                reason,
+                t,
+                d,
+                id.dupe(),
+            )?;
+            // rec_flow(cx, env, trace, (&result, u))
+            // Tail call: in OCaml this is the last call in the match arm
+            return Ok(SubStep::Tail(
+                result,
+                use_op.dupe(),
+                u.dupe(),
+                DepthTrace::rec_trace(trace),
+            ));
+        }
+        (
+            _,
+            EvalT {
+                type_: t,
+                defer_use_t,
+                id,
+            },
+        ) => {
+            let TypeDestructorTInner(use_op_prime, reason, d) = defer_use_t.deref();
+            let result = eval_helpers::mk_type_destructor(
+                cx,
+                env,
+                trace,
+                use_op_prime.dupe(),
+                reason,
+                t,
+                d,
+                id.dupe(),
+            )?;
+            helpers::flow_to_repositioned_upper(
+                cx,
+                env,
+                trace,
+                reason,
+                false,
+                use_op.dupe(),
+                l,
+                &result,
+            )?;
+        }
+
+        // ******************
+        // * process X ~> Y *
+        // ******************
+        (OpenT(tvar1), OpenT(tvar2)) => {
+            let mut use_op = use_op.dupe();
+            if (tvar1.is_call_result() || tvar2.is_call_result())
+                && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
+            {
+                if tvar1.is_call_result() {
+                    use_op = UseOp::frame(
+                        VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
+                            tvar1.reason().loc().dupe(),
+                        )))),
+                        use_op,
+                    );
+                }
+                if tvar2.is_call_result() {
+                    use_op =
+                        UseOp::frame(VirtualFrameUseOp::CallResult(CallResultLoc(None)), use_op);
+                }
+            }
+            flow_constraint_nodes(cx, env, trace, use_op, tvar1.id() as i32, tvar2.id() as i32)?;
+        }
+        // ******************
+        // * process Y ~> U *
+        // ******************
+        (OpenT(tvar), _) => {
+            let use_op = if tvar.implicit_type_param().is_some() {
+                UseOp::frame(
+                    VirtualFrameUseOp::ImplicitTypeParam(tvar.implicit_type_param_targ_loc()),
+                    use_op.dupe(),
+                )
+            } else if tvar.is_call_result()
+                && !matches!(root_of_use_op(use_op), VirtualRootUseOp::UnknownUse)
+            {
+                UseOp::frame(
+                    VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
+                        tvar.reason().loc().dupe(),
+                    )))),
+                    use_op.dupe(),
+                )
+            } else {
+                use_op.dupe()
+            };
+            let l = cx.resolve_tvar(tvar.id() as i32);
+            return Ok(SubStep::Tail(
+                l,
+                use_op,
+                u.dupe(),
+                DepthTrace::rec_trace(trace),
+            ));
+        }
+        // ******************
+        // * process L ~> X *
+        // ******************
+        (_, OpenT(tvar)) => {
+            let use_op = if tvar.is_call_result()
+                && !matches!(root_of_use_op(use_op), VirtualRootUseOp::UnknownUse)
+            {
+                UseOp::frame(
+                    VirtualFrameUseOp::CallResult(CallResultLoc(None)),
+                    use_op.dupe(),
+                )
+            } else {
+                use_op.dupe()
+            };
+            let u = cx.resolve_tvar(tvar.id() as i32);
+            return Ok(SubStep::Tail(
+                l.dupe(),
+                use_op,
+                u,
+                DepthTrace::rec_trace(trace),
+            ));
+        }
+        // A restrictive check sees a placeholder as rigid: only the placeholder itself flows
+        // into it.
+        (_, PlaceholderT(deref!(PlaceholderTData { id, .. })))
+            if env.restrictive_placeholders() =>
+        {
+            if !matches!(
+                l.deref(),
+                PlaceholderT(deref!(PlaceholderTData {
+                    id: lower_id,
+                    ..
+                })) if lower_id == id
+            ) {
+                flow_js_utils::add_output_with_env(
+                    cx,
+                    env,
+                    flow_js_utils::incompatible_types_error(l, u, use_op.dupe(), None),
+                )?;
+            }
+        }
+        _ => return Ok(SubStep::Structural),
+    }
+    Ok(SubStep::Done)
 }
 
 fn __flow_impl<'cx>(
@@ -7764,15 +8039,6 @@ fn __flow_impl<'cx>(
     } {
         return Ok(None);
     }
-    if match u.deref() {
-        UseT(_, deref!(AnyT(_, _))) => any_use_short_circuits(l),
-        UseT(_, deref!(PlaceholderT(_))) if !env.restrictive_placeholders() => {
-            any_use_short_circuits(l)
-        }
-        _ => false,
-    } {
-        return Ok(None);
-    }
     if match l.deref() {
         DefT(_, deref!(EmptyT)) => empty_success(u),
         _ => false,
@@ -7784,30 +8050,6 @@ fn __flow_impl<'cx>(
         // ********
         // * eval *
         // ********
-        (EvalT { id: id1, .. }, UseT(_, deref!(EvalT { id: id2, .. }))) if id1 == id2 => {
-            if cx.is_verbose() {
-                eprintln!("EvalT ~> EvalT fast path");
-            }
-        }
-        (
-            EvalT {
-                type_: t1,
-                defer_use_t: d1,
-                ..
-            },
-            UseT(
-                _,
-                deref!(EvalT {
-                    type_: t2,
-                    defer_use_t: d2,
-                    ..
-                }),
-            ),
-        ) if same_generic_indexed_access(cx, (t1, d1), (t2, d2)) => {
-            if cx.is_verbose() {
-                eprintln!("EvalT ~> EvalT same generic indexed access fast path");
-            }
-        }
         // The walk keeps a destructor that would act on one of its markers: evaluating it would
         // read the bound of the marker, or make a type from it, where the walk takes it apart.
         (
@@ -7895,39 +8137,6 @@ fn __flow_impl<'cx>(
                 DepthTrace::rec_trace(trace),
             )));
         }
-        (
-            _,
-            UseT(
-                use_op,
-                deref!(EvalT {
-                    type_: t,
-                    defer_use_t,
-                    id,
-                }),
-            ),
-        ) => {
-            let TypeDestructorTInner(use_op_prime, reason, d) = defer_use_t.deref();
-            let result = eval_helpers::mk_type_destructor(
-                cx,
-                env,
-                trace,
-                use_op_prime.dupe(),
-                reason,
-                t,
-                d,
-                id.dupe(),
-            )?;
-            helpers::flow_to_repositioned_upper(
-                cx,
-                env,
-                trace,
-                reason,
-                false,
-                use_op.dupe(),
-                l,
-                &result,
-            )?;
-        }
 
         // A this-abstracted instance is concrete once fixed, but it stays abstract where a class
         // extends it, as `this` is the derived class there.
@@ -7973,29 +8182,6 @@ fn __flow_impl<'cx>(
             _ => collector.add_including_empty(l.dupe()),
         },
 
-        // ******************
-        // * process X ~> Y *
-        // ******************
-        (OpenT(tvar1), UseT(use_op, t_upper)) if let OpenT(tvar2) = t_upper.deref() => {
-            let mut use_op = use_op.dupe();
-            if (tvar1.is_call_result() || tvar2.is_call_result())
-                && !matches!(root_of_use_op(&use_op), VirtualRootUseOp::UnknownUse)
-            {
-                if tvar1.is_call_result() {
-                    use_op = UseOp::frame(
-                        VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
-                            tvar1.reason().loc().dupe(),
-                        )))),
-                        use_op,
-                    );
-                }
-                if tvar2.is_call_result() {
-                    use_op =
-                        UseOp::frame(VirtualFrameUseOp::CallResult(CallResultLoc(None)), use_op);
-                }
-            }
-            flow_constraint_nodes(cx, env, trace, use_op, tvar1.id() as i32, tvar2.id() as i32)?;
-        }
         // ******************
         // * process Y ~> U *
         // ******************
@@ -8094,73 +8280,20 @@ fn __flow_impl<'cx>(
                 _ => false,
             } {
                 let u = if tvar.implicit_type_param().is_some() {
-                    let targ_loc = if matches!(u.deref(), UseTInner::UseT(..)) {
-                        tvar.implicit_type_param_targ_loc()
-                    } else {
-                        ImplicitTypeParamLoc(None)
-                    };
                     type_util::mod_use_op_of_use_t(
                         |op| {
                             UseOp::frame(
-                                VirtualFrameUseOp::ImplicitTypeParam(targ_loc.clone()),
+                                VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
                                 op.dupe(),
                             )
                         },
                         u,
                     )
-                } else if tvar.is_call_result()
-                    && let UseTInner::UseT(op, upper) = u.deref()
-                    && !matches!(root_of_use_op(op), VirtualRootUseOp::UnknownUse)
-                {
-                    let wrapped = UseOp::frame(
-                        VirtualFrameUseOp::CallResult(CallResultLoc(Some(Box::new(
-                            tvar.reason().loc().dupe(),
-                        )))),
-                        op.dupe(),
-                    );
-                    UseT::new(UseTInner::UseT(wrapped, upper.dupe()))
                 } else {
                     u.dupe()
                 };
                 let (l, u) = flow_constraint_node_to_use(cx, tvar_id, &u);
                 return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
-            }
-        }
-        // ******************
-        // * process L ~> X *
-        // ******************
-        (_, UseT(use_op, deref!(OpenT(tvar)))) => {
-            let use_op = if tvar.is_call_result()
-                && !matches!(root_of_use_op(use_op), VirtualRootUseOp::UnknownUse)
-            {
-                UseOp::frame(
-                    VirtualFrameUseOp::CallResult(CallResultLoc(None)),
-                    use_op.dupe(),
-                )
-            } else {
-                use_op.dupe()
-            };
-            let (l, u) = flow_type_to_constraint_node(cx, use_op, l, tvar.id() as i32);
-            return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
-        }
-        // A restrictive check sees a placeholder as rigid: only the placeholder itself flows
-        // into it.
-        (
-            _,
-            UseT(use_op, placeholder @ deref!(PlaceholderT(deref!(PlaceholderTData { id, .. })))),
-        ) if env.restrictive_placeholders() => {
-            if !matches!(
-                l.deref(),
-                PlaceholderT(deref!(PlaceholderTData {
-                    id: lower_id,
-                    ..
-                })) if lower_id == id
-            ) {
-                flow_js_utils::add_output_with_env(
-                    cx,
-                    env,
-                    flow_js_utils::incompatible_types_error(l, placeholder, use_op.dupe(), None),
-                )?;
             }
         }
         // ************************
@@ -8196,9 +8329,9 @@ fn __flow_impl<'cx>(
         // *************
         // * Subtyping *
         // *************
-        (_, UseT(use_op, u_type)) => {
-            subtyping_kit::rec_sub_t(cx, env, use_op.dupe(), l, u_type, trace)?;
-        }
+        // Subtyping reaches `sub_t` through `__flow`, and a concretization's tail calls keep its
+        // own use, so this stands for the cases a check of a type against a type is given here.
+        (_, UseT(use_op, u_type)) => sub_t(cx, env, trace, use_op.dupe(), l, u_type)?,
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeT(deref!(ConcretizeTData { seen, .. })))

@@ -32,16 +32,6 @@ pub(super) fn flow_constraint_node_to_use<'cx>(
     (cx.resolve_tvar(id), u.dupe())
 }
 
-pub(super) fn flow_type_to_constraint_node<'cx>(
-    cx: &mut Context<'cx>,
-    use_op: UseOp,
-    l: &Type,
-    id: i32,
-) -> (Type, UseT) {
-    let t = cx.resolve_tvar(id);
-    (l.dupe(), UseT::new(UseTInner::UseT(use_op, t)))
-}
-
 // unification
 
 pub(super) fn unify_flip(use_op: UseOp) -> UseOp {
