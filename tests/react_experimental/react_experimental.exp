@@ -8,8 +8,8 @@ argument. [incompatible-type]
                ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1623:37
-   1623|     declare function startTransition(callback: () => void | Promise<void>): void;
+   <BUILTINS>/react.js:1800:37
+   1800|     declare function startTransition(callback: () => void | Promise<void>): void;
                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -22,8 +22,8 @@ Cannot call `React.useTransition` because no arguments are expected by function 
                              ^^
 
 References:
-   <BUILTINS>/react.js:1616:31
-   1616|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
+   <BUILTINS>/react.js:1793:31
+   1793|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -37,8 +37,8 @@ Cannot cast `isPending` to `(cb: () => void) => void` because `boolean` [1] is i
          ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1616:36
-   1616|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
+   <BUILTINS>/react.js:1793:36
+   1793|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
                                             ^^^^^^^ [1]
    useTransition_hook.js:12:14
      12| isPending as (cb: () => void) => void; // Error: boolean is incompatible with function type
@@ -55,8 +55,8 @@ with `boolean` [2]. [incompatible-type]
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1616:45
-   1616|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
+   <BUILTINS>/react.js:1793:45
+   1793|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    useTransition_hook.js:13:20
      13| startTransition as boolean; // Error: function type is incompatible with boolean
@@ -73,8 +73,8 @@ Cannot call `startTransition` because `(callback: () => void | Promise<void>) =>
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1616:45
-   1616|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
+   <BUILTINS>/react.js:1793:45
+   1793|     declare hook useTransition(): [boolean, (callback: () => void | Promise<void>) => void];
                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 

@@ -1370,8 +1370,8 @@ Cannot cast `rendersFooOrBar` to `empty` because React element [1] is incompatib
           ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:608:38
-   608|   declare export type MixedElement = React.MixedElement;
+   <BUILTINS>/react.js:718:38
+   718|   declare export type MixedElement = React.MixedElement;
                                              ^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:112:22
    112|   rendersFooOrBar as empty; // ERROR
@@ -1406,8 +1406,8 @@ Cannot get `rendersFooOrBar.props` because property `props` is missing in `{...}
                           ^^^^^
 
 References:
-   <BUILTINS>/react.js:608:38
-   608|   declare export type MixedElement = React.MixedElement;
+   <BUILTINS>/react.js:718:38
+   718|   declare export type MixedElement = React.MixedElement;
                                              ^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -1420,8 +1420,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `Boolean` 
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1435,8 +1435,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `Iterable<
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1449,8 +1449,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `Number` [
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1463,8 +1463,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `React.Por
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1477,8 +1477,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `String` [
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1491,8 +1491,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `null` [1]
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1505,8 +1505,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `undefined
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1519,8 +1519,8 @@ Cannot get `rendersNode.props` because property `props` is missing in `{...}` [1
                       ^^^^^
 
 References:
-   <BUILTINS>/react.js:622:30
-   622|   declare export type Node = React$Node;
+   <BUILTINS>/react.js:732:30
+   732|   declare export type Node = React$Node;
                                      ^^^^^^^^^^ [1]
 
 
@@ -1533,8 +1533,8 @@ Cannot cast `rendersBaz` to `empty` because React element [1] is incompatible wi
           ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:608:38
-   608|   declare export type MixedElement = React.MixedElement;
+   <BUILTINS>/react.js:718:38
+   718|   declare export type MixedElement = React.MixedElement;
                                              ^^^^^^^^^^^^^^^^^^ [1]
    renders_to_renders.js:126:17
    126|   rendersBaz as empty; // ERROR
@@ -1550,8 +1550,8 @@ Cannot get `rendersBaz.props` because property `props` is missing in `{...}` [1]
                      ^^^^^
 
 References:
-   <BUILTINS>/react.js:608:38
-   608|   declare export type MixedElement = React.MixedElement;
+   <BUILTINS>/react.js:718:38
+   718|   declare export type MixedElement = React.MixedElement;
                                              ^^^^^^^^^^^^^^^^^^ [1]
 
 

@@ -9,8 +9,8 @@ missing in `HTMLDivElement` [2] but exists in `HTMLInputElement` [3]. [incompati
         ^^^^
 
 References:
-   <BUILTINS>/react.js:203:70
-   203|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
+   <BUILTINS>/react.js:216:70
+   216|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
                                                                              ^ [1]
    global.js:1:77
      1| declare const html: React.DetailedReactHTMLElement<{readonly role: string}, HTMLDivElement>;
@@ -20,50 +20,59 @@ References:
                                                                         ^^^^^^^^^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------------------ test.js:8:1
+Error ------------------------------------------------------------------------------------------------------ test.js:4:9
 
-Cannot cast `1` to `JSX.Element` because `1` [1] is incompatible with `ExactReactElement_DEPRECATED<any, any>` [2].
-[incompatible-type]
+Cannot import `c` because there is no `c` export in `react/compiler-runtime`. Did you mean `import c from "..."`?
+[missing-export]
 
-   test.js:8:1
-   8| 1 as JSX.Element; // error
-      ^ [1]
-
-References:
-   test.js:8:6
-   8| 1 as JSX.Element; // error
-           ^^^^^^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------------------------ test.js:9:1
-
-Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-function]
-
-   test.js:9:1
-      9| jsx('div', {}); // error: like createElement, jsx cannot be called
-         ^^^
-
-References:
-   <BUILTINS>/react.js:1944:29
-   1944|   declare export const jsx: React$CreateElement;
-                                     ^^^^^^^^^^^^^^^^^^^ [1]
+   4| import {c} from 'react/compiler-runtime'; // error: no named export c
+              ^
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:10:1
 
-Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a-function]
+Cannot cast `1` to `JSX.Element` because `1` [1] is incompatible with `ExactReactElement_DEPRECATED<any, any>` [2].
+[incompatible-type]
 
    test.js:10:1
-     10| jsxDEV('div', {}); // error
+   10| 1 as JSX.Element; // error
+       ^ [1]
+
+References:
+   test.js:10:6
+   10| 1 as JSX.Element; // error
+            ^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:11:1
+
+Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-function]
+
+   test.js:11:1
+     11| jsx('div', {}); // error: like createElement, jsx cannot be called
+         ^^^
+
+References:
+   <BUILTINS>/react.js:2202:29
+   2202|   declare export const jsx: React$CreateElement;
+                                     ^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:12:1
+
+Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a-function]
+
+   test.js:12:1
+     12| jsxDEV('div', {}); // error
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:1978:32
-   1978|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:2236:32
+   2236|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:17:1
+Error ----------------------------------------------------------------------------------------------------- test.js:19:1
 
 Cannot cast `fce` to `React.ReactElement<{x: string}>` because in type argument `P` [1] > property `x`: `number` [2] is
 not exactly the same as `string` [3]. [incompatible-type]
@@ -73,126 +82,172 @@ The above-mentioned two types must be the same because property `x` is invariant
 - Or make property `x` in `{x: string}` [5] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   test.js:17:1
-   17| fce as React.ReactElement<{x: string}>; // error
+   test.js:19:1
+   19| fce as React.ReactElement<{x: string}>; // error
        ^^^
 
 References:
    <BUILTINS>/react.js:58:97
    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                                                                        ^ [1]
-   test.js:15:55
-   15| declare const fce: React.FunctionComponentElement<{x: number}>;
+   test.js:17:55
+   17| declare const fce: React.FunctionComponentElement<{x: number}>;
                                                              ^^^^^^ [2]
-   test.js:17:31
-   17| fce as React.ReactElement<{x: string}>; // error
+   test.js:19:31
+   19| fce as React.ReactElement<{x: string}>; // error
                                      ^^^^^^ [3]
-   test.js:15:51
-   15| declare const fce: React.FunctionComponentElement<{x: number}>;
+   test.js:17:51
+   17| declare const fce: React.FunctionComponentElement<{x: number}>;
                                                          ^^^^^^^^^^^ [4]
-   test.js:17:27
-   17| fce as React.ReactElement<{x: string}>; // error
+   test.js:19:27
+   19| fce as React.ReactElement<{x: string}>; // error
                                  ^^^^^^^^^^^ [5]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:25:1
+Error ----------------------------------------------------------------------------------------------------- test.js:27:1
 
 Cannot cast `html` to `React.ReactElement<{readonly role: string}, React.FC<{}>>` because in type argument
 `ElementType` [1] > at least one member of `React.HTMLElementType` [2]: `"a"` [2] is incompatible with
 `component()` [3]. [incompatible-type]
 
-   test.js:25:1
-    25| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
+   test.js:27:1
+    27| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
         ^^^^
 
 References:
    <BUILTINS>/react.js:58:54
     58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                              ^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:203:91
-   203|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
+   <BUILTINS>/react.js:216:91
+   216|   type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = ReactElement<P, HTMLElementType>;
                                                                                                   ^^^^^^^^^^^^^^^ [2]
-   test.js:25:53
-    25| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
+   test.js:27:53
+    27| html as React.ReactElement<{readonly role: string}, React.FC<{}>>; // error
                                                             ^^^^^^^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:29:43
+Error ---------------------------------------------------------------------------------------------------- test.js:31:43
 
 Cannot instantiate `React.DetailedReactHTMLElement` because in type argument `P`: `{role: number}` [1] is incompatible
 with `React.HTMLAttributes<HTMLDivElement>` [2]. For example, `number` [3] is incompatible with `undefined` [4].
 [incompatible-type]
 
-   test.js:29:43
-    29| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+   test.js:31:43
+    31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
                                                   ^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:883:62
-   883|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
+   <BUILTINS>/react.js:993:62
+   993|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
                                                                      ^^^^^^^^^^^^^^^^^ [2]
-   test.js:29:50
-    29| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+   test.js:31:50
+    31| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
                                                          ^^^^^^ [3]
    <BUILTINS>/react-dom.d.ts:825:27
    825|         role?: AriaRole | undefined;
                                   ^^^^^^^^^ [4]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:34:3
+Error ----------------------------------------------------------------------------------------------------- test.js:36:3
 
 Cannot cast `React.use(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.js:34:3
-   34|   React.use(numPromise) as string; // error
+   test.js:36:3
+   36|   React.use(numPromise) as string; // error
          ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   test.js:32:47
-   32| component UseAndDebugTest(numPromise: Promise<number>) {
+   test.js:34:47
+   34| component UseAndDebugTest(numPromise: Promise<number>) {
                                                      ^^^^^^ [1]
-   test.js:34:28
-   34|   React.use(numPromise) as string; // error
+   test.js:36:28
+   36|   React.use(numPromise) as string; // error
                                   ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:39:23
+Error ---------------------------------------------------------------------------------------------------- test.js:41:23
 
 Cannot create `React.Activity` element because in property `name`: `123` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.js:39:23
-     39| <React.Activity name={123}><div /></React.Activity>; // error
+   test.js:41:23
+     41| <React.Activity name={123}><div /></React.Activity>; // error
                                ^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1454:14
-   1454|       name?: string,
+   <BUILTINS>/react.js:1631:14
+   1631|       name?: string,
                       ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:40:2
+Error ----------------------------------------------------------------------------------------------------- test.js:42:2
 
 Cannot create `React.Activity` element because property `children` is missing in `{}` [1] but exists in
 `{readonly children: React.Node, readonly mode?: "visible" | "hidden", readonly name?: string}` [2]. [incompatible-type]
 
-   test.js:40:2
-     40| <React.Activity />; // error: missing children
+   test.js:42:2
+     42| <React.Activity />; // error: missing children
           ^^^^^^^^^^^^^^
 
 References:
-   test.js:40:1
-     40| <React.Activity />; // error: missing children
+   test.js:42:1
+     42| <React.Activity />; // error: missing children
          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1451:78
+   <BUILTINS>/react.js:1628:78
                                                                                       v
-   1451|     declare const Activity: component<Renders extends React.Node = undefined>(
-   1452|       children: React.Node,
-   1453|       mode?: 'visible' | 'hidden',
-   1454|       name?: string,
-   1455|     ) renders Renders;
+   1628|     declare const Activity: component<Renders extends React.Node = undefined>(
+   1629|       children: React.Node,
+   1630|       mode?: 'visible' | 'hidden',
+   1631|       name?: string,
+   1632|     ) renders Renders;
              ^ [2]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:48:1
 
-Found 10 errors
+Cannot cast `divRef` to `HTMLInputElement` because `HTMLDivElement` [1] is incompatible with `HTMLInputElement` [2]. For
+example, property `accept` is missing in `HTMLDivElement` [1] but exists in `HTMLInputElement` [2]. [incompatible-type]
+
+   test.js:48:1
+   48| divRef as HTMLInputElement; // error
+       ^^^^^^
+
+References:
+   test.js:46:23
+   46| declare const divRef: React.ComponentRef<'div'>;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:48:11
+   48| divRef as HTMLInputElement; // error
+                 ^^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:52:1
+
+Cannot cast `'a'` to `CtxVal` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:52:1
+   52| 'a' as CtxVal; // error
+       ^^^ [1]
+
+References:
+   test.js:52:8
+   52| 'a' as CtxVal; // error
+              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:56:1
+
+Cannot cast `'a'` to `RedState` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:56:1
+   56| 'a' as RedState; // error
+       ^^^ [1]
+
+References:
+   test.js:56:8
+   56| 'a' as RedState; // error
+              ^^^^^^^^ [2]
+
+
+
+Found 14 errors

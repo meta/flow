@@ -172,7 +172,10 @@ Flags: --pretty
       "name":"ActionDispatch",
       "type":"type ActionDispatch<in ActionArg extends ReadonlyArray<any> = Readonly<[]>> = (...args: ActionArg) => void"
     },
-    {"name":"ActivityProps","type":"interface ActivityProps"},
+    {
+      "name":"ActivityProps",
+      "type":"type ActivityProps = {children: React$Node, mode?: \"hidden\" | \"visible\" | undefined, name?: string | undefined, ...}"
+    },
     {
       "name":"AllHTMLAttributes",
       "type":"type AllHTMLAttributes<T> = React.HTMLAttributes<T>"
@@ -189,6 +192,7 @@ Flags: --pretty
       "name":"AnimationEventHandler",
       "type":"type AnimationEventHandler<T = Element> = React.EventHandler<React.AnimationEvent<T>>"
     },
+    {"name":"AnyActionArg","type":"type AnyActionArg = Readonly<[]> | [any]"},
     {
       "name":"AreaHTMLAttributes",
       "type":"type AreaHTMLAttributes<T> = React.HTMLAttributes<T>"
@@ -277,6 +281,10 @@ Flags: --pretty
       "type":"type ComponentClass<in P extends {...} = {...}, S = any> = component(...P)"
     },
     {
+      "name":"ComponentLifecycle",
+      "type":"interface ComponentLifecycle<P, S, SS = any>"
+    },
+    {
       "name":"ComponentProps",
       "type":"type ComponentProps<T extends React$ElementType> = T extends component(...infer Props extends {...}) ? Props : T extends infer K extends keyof React$JSXIntrinsicElements ? React$JSXIntrinsicElements[K] : empty"
     },
@@ -288,6 +296,11 @@ Flags: --pretty
       "name":"ComponentPropsWithoutRef",
       "type":"type ComponentPropsWithoutRef<T extends React$ElementType> = Omit<React.ComponentProps<T>, \"ref\">"
     },
+    {
+      "name":"ComponentRef",
+      "type":"type ComponentRef<T extends React$ElementType> = React.ElementRef<T>"
+    },
+    {"name":"ComponentState","type":"type ComponentState = any"},
     {
       "name":"ComponentType",
       "type":"type ComponentType<in P extends {...}> = component(...P)"
@@ -304,7 +317,19 @@ Flags: --pretty
       "name":"Consumer",
       "type":"type Consumer<out T> = component(children: (value: T) => React$Node)"
     },
+    {
+      "name":"ConsumerProps",
+      "type":"type ConsumerProps<T> = {children: (value: T) => React$Node, ...}"
+    },
     {"name":"Context","type":"opaque type Context<T>"},
+    {
+      "name":"ContextType",
+      "type":"type ContextType<C extends React.Context<any>> = C extends React.Context<infer T> ? T : empty"
+    },
+    {
+      "name":"CustomComponentPropsWithRef",
+      "type":"type CustomComponentPropsWithRef<T extends React.ComponentType<any>> = React.ComponentPropsWithRef<T>"
+    },
     {
       "name":"DOMAttributes",
       "type":"type DOMAttributes<T> = {readonly [property: string]: any}"
@@ -334,6 +359,7 @@ Flags: --pretty
       "type":"type DelHTMLAttributes<T> = React.HTMLAttributes<T>"
     },
     {"name":"DependencyList","type":"type DependencyList = ReadonlyArray<unknown>"},
+    {"name":"DeprecatedLifecycle","type":"interface DeprecatedLifecycle<P, S>"},
     {"name":"DetailedHTMLProps","type":"type DetailedHTMLProps<E, T> = E"},
     {
       "name":"DetailedReactHTMLElement",
@@ -348,6 +374,10 @@ Flags: --pretty
       "type":"type DialogHTMLAttributes<T> = React.HTMLAttributes<T>"
     },
     {"name":"Dispatch","type":"type Dispatch<in A> = (action: A) => void"},
+    {
+      "name":"DispatchWithoutAction",
+      "type":"type DispatchWithoutAction = () => void"
+    },
     {"name":"DragEvent","type":"type DragEvent<T = Element> = React.MouseEvent<T>"},
     {
       "name":"DragEventHandler",
@@ -408,7 +438,12 @@ Flags: --pretty
       "name":"ForwardRefRenderFunction",
       "type":"type ForwardRefRenderFunction<out T, in P = {...}> = (props: P, ref: React.RefSetter<T>) => React$Node"
     },
+    {"name":"ForwardedRef","type":"type ForwardedRef<in T> = React.RefSetter<T>"},
     {"name":"FragmentInstance","type":"interface FragmentInstance"},
+    {
+      "name":"FragmentProps",
+      "type":"type FragmentProps = {children?: React$Node | undefined, ref?: React.RefSetter<React.FragmentInstance> | undefined, ...}"
+    },
     {
       "name":"FunctionComponent",
       "type":"type FunctionComponent<in P extends {...} = {...}> = component(...P)"
@@ -416,6 +451,14 @@ Flags: --pretty
     {
       "name":"FunctionComponentElement",
       "type":"type FunctionComponentElement<P extends {...}> = React.ReactElement<P, React.FunctionComponent<P>>"
+    },
+    {
+      "name":"GetDerivedStateFromError",
+      "type":"type GetDerivedStateFromError<P, S> = (error: any) => Partial<S> | null"
+    },
+    {
+      "name":"GetDerivedStateFromProps",
+      "type":"type GetDerivedStateFromProps<P, S> = (nextProps: Readonly<P>, prevState: S) => Partial<S> | null"
     },
     {
       "name":"HTMLAttributeAnchorTarget",
@@ -501,6 +544,7 @@ Flags: --pretty
       "name":"LazyExoticComponent",
       "type":"type LazyExoticComponent<T extends React.ComponentType<any>> = component(...React.ComponentProps<T>)"
     },
+    {"name":"LegacyRef","type":"type LegacyRef<in T> = React.Ref<T>"},
     {
       "name":"LiHTMLAttributes",
       "type":"type LiHTMLAttributes<T> = React.HTMLAttributes<T>"
@@ -554,6 +598,7 @@ Flags: --pretty
       "name":"NamedExoticComponent",
       "type":"type NamedExoticComponent<in P extends {...} = {...}> = component(...P)"
     },
+    {"name":"NewLifecycle","type":"interface NewLifecycle<P, S, SS>"},
     {
       "name":"Node",
       "type":"type Node = ?boolean | number | string | ExactReactElement_DEPRECATED<any> | React$Portal | Iterable<?React$Node>"
@@ -615,6 +660,7 @@ Flags: --pretty
       "name":"PropsWithChildren",
       "type":"type PropsWithChildren<out P = {...}> = P & {children?: React$Node, ...}"
     },
+    {"name":"PropsWithRef","type":"type PropsWithRef<P> = P"},
     {
       "name":"PropsWithoutRef",
       "type":"type PropsWithoutRef<P extends interface {}> = Omit<P, \"ref\">"
@@ -622,6 +668,10 @@ Flags: --pretty
     {
       "name":"Provider",
       "type":"type Provider<in T> = component(children?: React$Node, value: T)"
+    },
+    {
+      "name":"ProviderExoticComponent",
+      "type":"type ProviderExoticComponent<in P extends {...}> = React.ExoticComponent<P>"
     },
     {
       "name":"ProviderProps",
@@ -654,6 +704,15 @@ Flags: --pretty
       "type":"type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void"
     },
     {"name":"ReactText","type":"type ReactText = string | number"},
+    {"name":"Reducer","type":"type Reducer<S, A> = (prevState: S, action: A) => S"},
+    {
+      "name":"ReducerState",
+      "type":"type ReducerState<R extends React.Reducer<any, any>> = R extends React.Reducer<infer S, any> ? S : empty"
+    },
+    {
+      "name":"ReducerWithoutAction",
+      "type":"type ReducerWithoutAction<S> = (prevState: S) => S"
+    },
     {"name":"Ref","type":"type Ref<in T> = React.RefSetter<T>"},
     {
       "name":"RefAttributes",
@@ -706,6 +765,7 @@ Flags: --pretty
       "name":"SourceHTMLAttributes",
       "type":"type SourceHTMLAttributes<T> = React.HTMLAttributes<T>"
     },
+    {"name":"StaticLifecycle","type":"interface StaticLifecycle<P, S>"},
     {
       "name":"StyleHTMLAttributes",
       "type":"type StyleHTMLAttributes<T> = React.HTMLAttributes<T>"
@@ -717,6 +777,10 @@ Flags: --pretty
     {
       "name":"SubmitEventHandler",
       "type":"type SubmitEventHandler<T = Element> = React.EventHandler<React.SubmitEvent<T>>"
+    },
+    {
+      "name":"SuspenseProps",
+      "type":"type SuspenseProps = {children?: React$Node | undefined, fallback?: React$Node, name?: string | undefined, ...}"
     },
     {
       "name":"SyntheticEvent",
@@ -773,8 +837,12 @@ Flags: --pretty
       "type":"type TransitionEventHandler<T = Element> = React.EventHandler<React.TransitionEvent<T>>"
     },
     {
+      "name":"TransitionFunction",
+      "type":"type TransitionFunction = () => void | Promise<void>"
+    },
+    {
       "name":"TransitionStartFunction",
-      "type":"type TransitionStartFunction = (callback: () => void | Promise<void>) => void"
+      "type":"type TransitionStartFunction = (callback: React.TransitionFunction) => void"
     },
     {
       "name":"UIEvent",

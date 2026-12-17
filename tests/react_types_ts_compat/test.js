@@ -1,5 +1,7 @@
 import * as React from 'react';
 import type {DetailedReactHTMLElement} from 'react';
+import {} from 'react/compiler-runtime';
+import {c} from 'react/compiler-runtime'; // error: no named export c
 import JsxRuntime, {Fragment, JSX, jsx} from 'react/jsx-runtime';
 import JsxDevRuntime, {jsxDEV, type JSXSource} from 'react/jsx-dev-runtime';
 
@@ -39,3 +41,30 @@ component UseAndDebugTest(numPromise: Promise<number>) {
 <React.Activity name={123}><div /></React.Activity>; // error
 <React.Activity />; // error: missing children
 ({children: <div />, mode: 'visible', name: 'main'}) as React.ActivityProps; // ok
+
+// Missing @types/react exports & JSX namespace members
+declare const divRef: React.ComponentRef<'div'>;
+divRef as HTMLDivElement; // ok
+divRef as HTMLInputElement; // error
+declare const ctx: React.Context<number>;
+type CtxVal = React.ContextType<typeof ctx>;
+1 as CtxVal; // ok
+'a' as CtxVal; // error
+declare const red: React.Reducer<number, string>;
+type RedState = React.ReducerState<typeof red>;
+1 as RedState; // ok
+'a' as RedState; // error
+({children: <div />}) as React.FragmentProps; // ok
+({fallback: null, name: 's'}) as React.SuspenseProps; // ok
+({children: (x: number) => x}) as React.ConsumerProps<number>; // ok
+'div' as JSX.ElementType; // ok
+({key: 'k'}) as JSX.IntrinsicAttributes; // ok
+declare const elemClass: globalThis.React.JSX.ElementClass;
+elemClass as JSX.ElementClass; // ok: global and module JSX.ElementClass agree
+elemClass.render() as React.Node; // ok
+type UnconstrainedLMA<C, P> = JSX.LibraryManagedAttributes<C, P>; // ok: unbounded P
+type ExoticActivity = React.ExoticComponent<React.ActivityProps>; // ok: object type, no EClassToObject
+type ExoticSuspense = React.ExoticComponent<React.SuspenseProps>; // ok
+type ProviderExotic = React.ProviderExoticComponent<React.ProviderProps<number>>; // ok
+React.forwardRef((props: {a: number}, ref: React.ForwardedRef<HTMLDivElement>) => <div ref={ref} />); // ok
+({current: null}) as React.ForwardedRef<HTMLDivElement>; // ok

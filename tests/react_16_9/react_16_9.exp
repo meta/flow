@@ -8,8 +8,8 @@ Cannot get `React.ProfilerOnRenderFnType` because property `ProfilerOnRenderFnTy
                                  ^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:396:16
-   396| declare module "react" {
+   <BUILTINS>/react.js:506:16
+   506| declare module "react" {
                        ^^^^^^^ [1]
 
 
@@ -27,13 +27,13 @@ References:
    profiler.js:17:12
      17| const _b = <React.Profiler />; // Error, id and onRender are required
                     ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1463:38
+   <BUILTINS>/react.js:1640:38
                                               v
-   1463|     declare const Profiler: component(
-   1464|       children?: React$Node,
-   1465|       id: string,
-   1466|       onRender: ProfilerOnRenderFnType,
-   1467|     );
+   1640|     declare const Profiler: component(
+   1641|       children?: React$Node,
+   1642|       id: string,
+   1643|       onRender: ProfilerOnRenderFnType,
+   1644|     );
              ^ [2]
 
 
