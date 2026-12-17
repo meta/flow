@@ -84,6 +84,8 @@ use flow_typing_type::type_util;
 use vec1::Vec1;
 
 use crate::annotation_inference;
+use crate::type_annotation_cons_gen;
+use crate::type_operation_utils;
 
 type LazyModuleType =
     Rc<flow_lazy::Lazy<Cx, Result<ModuleType, flow_utils_concurrency::job_error::JobError>>>;
@@ -434,7 +436,38 @@ fn eval_arith<'cx>(
 ) -> Type {
     let reason = reason::mk_reason(None, loc);
     let kind = type_::arith_kind::ArithKind::of_binary_operator(op);
-    annotation_inference::arith(cx, reason, lhs_t, rhs_t, kind)
+    let reason_inner = reason.dupe();
+    flow_typing_tvar::mk_fully_resolved_lazy(cx, reason, false, move |cx: &mut Context<'_>| {
+        cx.run_in_signature_tvar_env(|cx| {
+            let lhs_t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &lhs_t, true)?;
+            let rhs_t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &rhs_t, true)?;
+            let lhs_loc = type_util::loc_of_t(&lhs_t).dupe();
+            let rhs_loc = type_util::loc_of_t(&rhs_t).dupe();
+            let result = type_operation_utils::operators::arith(
+                cx,
+                &reason_inner,
+                &kind,
+                lhs_loc,
+                rhs_loc,
+                &lhs_t,
+                &rhs_t,
+            )?;
+            flow_js_utils::unwrap_fully_resolved_open_t(cx, &result, true)
+        })
+    })
+}
+
+fn eval_unary_arith<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    t: Type,
+    kind: type_::UnaryArithKind,
+) -> Type {
+    let reason_inner = reason.dupe();
+    flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
+        let operand_loc = type_util::loc_of_t(&t).dupe();
+        type_operation_utils::operators::unary_arith(cx, &reason_inner, operand_loc, &kind, &t)
+    })
 }
 
 fn eval_unary<'cx>(
@@ -447,19 +480,22 @@ fn eval_unary<'cx>(
     match op {
         UnaryOperator::Minus => {
             let reason = reason::mk_reason(type_util::desc_of_t(&t).cloned(), loc);
-            annotation_inference::unary_arith(cx, reason, t, type_::UnaryArithKind::Minus)
+            eval_unary_arith(cx, reason, t, type_::UnaryArithKind::Minus)
         }
         UnaryOperator::Plus => {
             let reason = reason::mk_reason(type_util::desc_of_t(&t).cloned(), loc);
-            annotation_inference::unary_arith(cx, reason, t, type_::UnaryArithKind::Plus)
+            eval_unary_arith(cx, reason, t, type_::UnaryArithKind::Plus)
         }
         UnaryOperator::BitNot => {
             let reason = reason::mk_reason(type_util::desc_of_t(&t).cloned(), loc);
-            annotation_inference::unary_arith(cx, reason, t, type_::UnaryArithKind::BitNot)
+            eval_unary_arith(cx, reason, t, type_::UnaryArithKind::BitNot)
         }
         UnaryOperator::Not => {
             let reason = reason::mk_reason(None, loc);
-            annotation_inference::unary_not(cx, reason, t)
+            let reason_inner = reason.dupe();
+            flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
+                type_operation_utils::operators::unary_not(cx, &reason_inner, &t)
+            })
         }
         UnaryOperator::Typeof => type_::str_module_t::at(loc),
         UnaryOperator::Void => type_::void::at(loc),
@@ -473,7 +509,7 @@ fn eval_unary<'cx>(
 
 fn eval_update<'cx>(cx: &mut Context<'cx>, loc: ALoc, t: Type) -> Type {
     let reason = reason::mk_reason(type_util::desc_of_t(&t).cloned(), loc);
-    annotation_inference::unary_arith(cx, reason, t, type_::UnaryArithKind::Update)
+    eval_unary_arith(cx, reason, t, type_::UnaryArithKind::Update)
 }
 
 fn eval<'cx>(
@@ -3512,8 +3548,12 @@ fn merge_annot<'cx>(
                 ObjAnnotProto::ObjAnnotExplicitProto(deref!((proto_loc, t))) => {
                     let proto_reason = reason::mk_reason(None, proto_loc.dupe());
                     let proto_t = merge_impl(env, cx, file, t, false, false);
-                    let proto =
-                        annotation_inference::obj_test_proto(cx, proto_reason.dupe(), proto_t);
+                    let proto = type_annotation_cons_gen::obj_test_proto(
+                        cx,
+                        proto_reason.dupe(),
+                        proto_t,
+                        false,
+                    );
                     let proto = type_util::typeof_annotation(proto_reason, proto, None);
                     let t = mk_object(cx, None, proto);
                     ignore_literal_indexer_keys(t)
@@ -4227,7 +4267,8 @@ fn merge_object_lit<'cx>(
         Some((proto_loc, t)) => {
             let proto_reason = reason::mk_reason(None, proto_loc.dupe());
             let proto_t = merge_impl(env, cx, file, t, false, false);
-            let proto = annotation_inference::obj_test_proto(cx, proto_reason.dupe(), proto_t);
+            let proto =
+                type_annotation_cons_gen::obj_test_proto(cx, proto_reason.dupe(), proto_t, false);
             type_util::typeof_annotation(proto_reason, proto, None)
         }
     };
@@ -5375,7 +5416,7 @@ fn merge_class_mixin<'cx>(
             let names: Vec<&str> = names_rev.iter().map(|s| s.as_str()).collect();
             let name = names.join(".");
             let reason = reason::mk_annot_reason(RType(FlowSmolStr::new(&name)), loc);
-            annotation_inference::mixin(cx, reason, t)
+            type_annotation_cons_gen::mixin(cx, reason, t, false)
         };
 
     match mixin {

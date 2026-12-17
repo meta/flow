@@ -1,3 +1,17 @@
+Error ---------------------------------------------------------------------------------------------------- main.js:53:23
+
+Cannot get `(new intersection_x9).f` because property `f` is missing in `intersection_x9` [1]. [prop-missing]
+
+   main.js:53:23
+   53| (new intersection_x9).f as any;
+                             ^
+
+References:
+   main.js:53:2
+   53| (new intersection_x9).f as any;
+        ^^^^^^^^^^^^^^^^^^^ [1]
+
+
 Error ---------------------------------------------------------------------------------- ops_on_eval_conditional.js:5:25
 
 Cannot use class extends on `T` [1] in an export position. Please provide an (alternative) annotation for class
@@ -96,66 +110,6 @@ Cannot use property `f` on `T` [1] in an export position. Please provide an (alt
    ops_on_eval_conditional.js:27:19
    27| export const x7 = y7.f;
                          ^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:30:39
-
-Cannot use prototype on `T` [1] in an export position. Please provide an (alternative) annotation for prototype [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:30:39
-   30| declare export const x8: { __proto__: T };
-                                             ^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:33:32
-
-Cannot use mixins on `T` [1] in an export position. Please provide an (alternative) annotation for mixins [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:33:32
-   33| declare export class x9 mixins t {}
-                                      ^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:36:20
-
-Cannot use unary minus on `T` [1] in an export position. Please provide an (alternative) annotation for unary minus [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:36:20
-   36| export const x10 = -t;
-                          ^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:39:20
-
-Cannot use unary not on `T` [1] in an export position. Please provide an (alternative) annotation for unary not [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:39:20
-   39| export const x11 = !t;
-                          ^^ [2]
 
 References:
    ops_on_eval_conditional.js:1:10
@@ -273,66 +227,6 @@ References:
    ops_on_intersection.js:23:25
    23| declare const y6: Class<C & D>;
                                ^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:32:39
-
-Cannot use prototype on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation for
-prototype [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:32:39
-   32| declare export const x8: { __proto__: T };
-                                             ^ [2]
-
-References:
-   ops_on_intersection.js:4:10
-    4| type T = typeof C & typeof D;
-                ^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:35:32
-
-Cannot use mixins on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation for
-mixins [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:35:32
-   35| declare export class x9 mixins t {}
-                                      ^ [2]
-
-References:
-   ops_on_intersection.js:4:10
-    4| type T = typeof C & typeof D;
-                ^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:38:20
-
-Cannot use unary minus on `number` [1] in an export position. Please provide an (alternative) annotation for unary
-minus [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:38:20
-   38| export const x10 = -n;
-                          ^^ [2]
-
-References:
-   ops_on_intersection.js:8:18
-    8| declare const n: number & unknown;
-                        ^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:41:20
-
-Cannot use unary not on `number` [1] in an export position. Please provide an (alternative) annotation for unary
-not [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:41:20
-   41| export const x11 = !n;
-                          ^^ [2]
-
-References:
-   ops_on_intersection.js:8:18
-    8| declare const n: number & unknown;
-                        ^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:44:20
@@ -535,36 +429,6 @@ References:
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:35:39
-
-Cannot use prototype on `T` [1] in an export position. Please provide an (alternative) annotation for prototype [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:35:39
-   35| declare export const x8: { __proto__: T };
-                                             ^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:38:32
-
-Cannot use mixins on `T` [1] in an export position. Please provide an (alternative) annotation for mixins [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:38:32
-   38| declare export class x9 mixins t {}
-                                      ^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:38:32
 
 `{f?: number, g: number}` [1] is not a class. [not-a-class]
@@ -579,21 +443,6 @@ References:
                         ^ [1]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:41:20
-
-Cannot use unary minus on `T` [1] in an export position. Please provide an (alternative) annotation for unary minus [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:41:20
-   41| export const x10 = -t;
-                          ^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:41:21
 
 Cannot perform arithmetic operation because `{f?: number, g: number}` [1] is not a number or bigint. [unsafe-arithmetic]
@@ -606,21 +455,6 @@ References:
    ops_on_react_config.js:7:18
     7| declare const t: T;
                         ^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:44:20
-
-Cannot use unary not on `T` [1] in an export position. Please provide an (alternative) annotation for unary not [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:44:20
-   44| export const x11 = !t;
-                          ^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:47:20
@@ -654,4 +488,4 @@ References:
 
 
 
-Found 43 errors
+Found 32 errors
