@@ -13,10 +13,10 @@ matches as Iterator<RegExpExecArray | null>; // ok: `Iterator`'s element type is
 matches as RegExpStringIterator<RegExpExecArray | null>; // ok
 matches as RegExpStringIterator<Array<string>>; // ok: `RegExpExecArray` extends `Array<string>`
 
-// A string pattern, accepted at runtime, and a `string | RegExp` union fall back to Flow's signature.
-"abc".matchAll("b") as RegExpStringIterator<RegExpExecArray>; // ok
+// As in TypeScript, the pattern must be a `RegExp`.
+"abc".matchAll("b"); // error
 declare const pattern: string | RegExp;
-"abc".matchAll(pattern) as RegExpStringIterator<RegExpExecArray>; // ok
+"abc".matchAll(pattern); // error
 "abc".matchAll(1); // error
 
 // The locale methods also take `Intl.LocalesArgument`.

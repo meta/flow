@@ -91,7 +91,7 @@ Flags: --pretty
     },
     {
       "name":"matchAll",
-      "type":"(this: String, regexp: string | RegExp) => RegExpStringIterator<RegExpExecArray>"
+      "type":"(this: String, regexp: RegExp) => RegExpStringIterator<RegExpExecArray>"
     },
     {"name":"normalize","type":"(this: String, form?: string) => string"},
     {
@@ -2589,7 +2589,7 @@ Flags: --pretty
     },
     {
       "name":"?.toSpliced",
-      "type":"undefined | (<S>(this: this, start: number, deleteCount?: number, ...items: Array<S>) => Array<T | S>)"
+      "type":"undefined | ((this: this, start: number, deleteCount?: number) => Array<T>)"
     },
     {"name":"?.toString","type":"undefined | ((this: this) => string)"},
     {
@@ -2713,7 +2713,7 @@ Flags: --pretty
     },
     {
       "name":"toSpliced",
-      "type":"<S>(this: this, start: number, deleteCount?: number, ...items: Array<S>) => Array<T | S>"
+      "type":"(this: this, start: number, deleteCount?: number) => Array<T>"
     },
     {"name":"toString","type":"(this: this) => string"},
     {"name":"unshift","type":"(this: this, ...items: Array<T>) => number"},

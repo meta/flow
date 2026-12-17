@@ -20,7 +20,6 @@ macro_rules! flowlib_file {
     };
 }
 
-flowlib_file!(FALLBACKS_JS, "fallbacks.js");
 flowlib_file!(pub(super) MISC_JS, "misc.js");
 flowlib_file!(pub(super) REACT_JS, "react.js");
 flowlib_file!(DOM_EXTRA_TO_BE_REMOVED_JS, "dom_extra_to_be_removed.js");
@@ -57,7 +56,7 @@ tslib_patched_file!(LIB_ES2020_PROMISE_D_TS, "lib.es2020.promise");
 tslib_patched_file!(LIB_ES5_D_TS, "lib.es5");
 
 /// The embedded flowlib file contents as (filename, contents) pairs, in the order the libraries are
-/// merged: Flow's fallback overloads, then the TypeScript libraries in TypeScript's order. A library
+/// merged: the TypeScript libraries in TypeScript's order. A library
 /// merged later overrides the ones before it, and its overloads of a method come first. The
 /// TypeScript module `lib.esnext.iterator.js` is merged with the global augmentations instead.
 ///
@@ -68,7 +67,6 @@ tslib_patched_file!(LIB_ES5_D_TS, "lib.es5");
 /// `lib.es2015.collection.js`.
 pub(super) static COMMON_CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     vec![
-        ("fallbacks.js", FALLBACKS_JS),
         ("lib.es5.js", LIB_ES5_D_TS.as_str()),
         ("lib.es2015.core.js", LIB_ES2015_CORE_D_TS.as_str()),
         (

@@ -179,6 +179,9 @@ const SPLIT_FLOWLIB_FILES_346: ReadonlyArray<string> =
     file === 'lib.esnext.collection.js' ? 'lib.esnext.collection.d.ts' : file,
   );
 
+const SPLIT_FLOWLIB_FILES_348: ReadonlyArray<string> =
+  SPLIT_FLOWLIB_FILES_346.filter(file => file !== 'fallbacks.js');
+
 // Flowlib files taken verbatim from `tslib/`. They keep their `.js` name so they are checked as
 // Flow libdefs, but their contents are fetched from the `.d.ts` file.
 const TSLIB_SOURCED_FLOWLIB_FILES: ReadonlyArray<string> = [
@@ -467,7 +470,7 @@ export function load(
   let libs: Array<string>;
   if (masterBasePath != null) {
     flowPath = withBaseUrl(`${masterBasePath}/flow.js`);
-    libs = SPLIT_FLOWLIB_FILES_346.map(filename =>
+    libs = SPLIT_FLOWLIB_FILES_348.map(filename =>
       withBaseUrl(`${masterBasePath}/flowlib/${filename}`),
     );
   } else {
@@ -500,11 +503,13 @@ export function load(
               : [];
     flowPath = `${versionedBaseUrl}/flow.js`;
     const splitFlowlibFiles =
-      minorVersion >= 346
-        ? SPLIT_FLOWLIB_FILES_346
-        : minorVersion >= 343
-          ? SPLIT_FLOWLIB_FILES_343
-          : SPLIT_FLOWLIB_FILES;
+      minorVersion >= 348
+        ? SPLIT_FLOWLIB_FILES_348
+        : minorVersion >= 346
+          ? SPLIT_FLOWLIB_FILES_346
+          : minorVersion >= 343
+            ? SPLIT_FLOWLIB_FILES_343
+            : SPLIT_FLOWLIB_FILES;
     libs =
       minorVersion >= 333
         ? splitFlowlibFiles.map(

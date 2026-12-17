@@ -844,7 +844,7 @@ Flags: --pretty
     },
     {
       "name":"matchAll",
-      "type":"(this: String, regexp: string | RegExp) => RegExpStringIterator<RegExpExecArray>"
+      "type":"(this: String, regexp: RegExp) => RegExpStringIterator<RegExpExecArray>"
     },
     {"name":"normalize","type":"(this: String, form?: string) => string"},
     {

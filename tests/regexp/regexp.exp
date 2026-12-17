@@ -82,32 +82,55 @@ References:
                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- regexp.js:20:7
+Error -------------------------------------------------------------------------------------------------- regexp.js:17:16
 
-Cannot call `"abc".matchAll` because: [incompatible-type]
- - Either `1` [1], a primitive, cannot be used as a subtype of `RegExp` [2]. You can wrap it in `new Number(...))` to
-   turn it into an object and attempt to use it as a subtype of an interface.
- - Or `1` [1] is incompatible with `string` [3].
- - Or `1` [1], a primitive, cannot be used as a subtype of `RegExp` [4]. You can wrap it in `new Number(...))` to turn
-   it into an object and attempt to use it as a subtype of an interface.
+Cannot call `"abc".matchAll` with `"b"` bound to `regexp` because `"b"` [1], a primitive, cannot be used as a subtype of
+`RegExp` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it as a subtype of an
+interface. [incompatible-type]
 
-   regexp.js:20:7
-   20| "abc".matchAll(1); // error
-             ^^^^^^^^
+   regexp.js:17:16
+   17| "abc".matchAll("b"); // error
+                      ^^^ [1]
 
 References:
-   regexp.js:20:16
-   20| "abc".matchAll(1); // error
-                      ^ [1]
    <BUILTINS>/lib.es2020.string.js:30:22
    30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
                             ^^^^^^ [2]
-   <BUILTINS>/fallbacks.js:40:20
-   40|   matchAll(regexp: string | RegExp): RegExpStringIterator<RegExpExecArray>;
-                          ^^^^^^ [3]
-   <BUILTINS>/fallbacks.js:40:29
-   40|   matchAll(regexp: string | RegExp): RegExpStringIterator<RegExpExecArray>;
-                                   ^^^^^^ [4]
+
+
+Error -------------------------------------------------------------------------------------------------- regexp.js:19:16
+
+Cannot call `"abc".matchAll` with `pattern` bound to `regexp` because `string` [1], a primitive, cannot be used as a
+subtype of `RegExp` [2]. You can wrap it in `new String(...))` to turn it into an object and attempt to use it as a
+subtype of an interface. [incompatible-type]
+
+   regexp.js:19:16
+   19| "abc".matchAll(pattern); // error
+                      ^^^^^^^
+
+References:
+   regexp.js:18:24
+   18| declare const pattern: string | RegExp;
+                              ^^^^^^ [1]
+   <BUILTINS>/lib.es2020.string.js:30:22
+   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
+                            ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- regexp.js:20:16
+
+Cannot call `"abc".matchAll` with `1` bound to `regexp` because `1` [1], a primitive, cannot be used as a subtype of
+`RegExp` [2]. You can wrap it in `new Number(...))` to turn it into an object and attempt to use it as a subtype of an
+interface. [incompatible-type]
+
+   regexp.js:20:16
+   20| "abc".matchAll(1); // error
+                      ^ [1]
+
+References:
+   <BUILTINS>/lib.es2020.string.js:30:22
+   30|     matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>;
+                            ^^^^^^ [2]
 
 
 Error --------------------------------------------------------------------------------------------------- regexp.js:26:5
@@ -137,4 +160,4 @@ References:
 
 
 
-Found 7 errors
+Found 9 errors
