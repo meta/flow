@@ -1,6 +1,6 @@
 // Constructor without return type
 declare class A {
-  constructor(); // OK: with tslib_syntax=true
+  constructor(); // OK
 }
 
 // Method without return type
@@ -10,7 +10,7 @@ declare class B {
 
 // Multiple methods without return type
 declare class C {
-  constructor(); // OK: with tslib_syntax=true
+  constructor(); // OK
   method(); // ERROR
   anotherMethod(x: number); // ERROR
 }

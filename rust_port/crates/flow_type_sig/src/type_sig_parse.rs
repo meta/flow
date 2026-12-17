@@ -9010,7 +9010,7 @@ mod class_acc {
 
         // Accumulate overloaded methods (e.g. bodyless overloads in a `.d.ts` class
         // body) into a Nel. Runtime classes can't actually have multiple bodies for
-        // the same name, but bodyless overloads under tslib_syntax can.
+        // the same name, but bodyless overloads can.
         pub(super) fn add_method(
             &mut self,
             static_: bool,
@@ -10203,7 +10203,7 @@ fn annot_with_loc<'arena, 'ast>(
             }
             _ => Parsed::Annot(Box::new(ParsedAnnot::Any(Box::new(loc)))),
         },
-        TypeInner::TemplateLiteral { inner, .. } if opts.tslib_syntax => {
+        TypeInner::TemplateLiteral { inner, .. } => {
             let quasis = inner.quasis.iter().map(|q| q.value.cooked.dupe()).collect();
             let types = inner
                 .types
@@ -10214,18 +10214,11 @@ fn annot_with_loc<'arena, 'ast>(
                 AnnotTemplateLiteral { loc, quasis, types },
             ))))
         }
-        TypeInner::TemplateLiteral { inner, .. } => {
-            for t in inner.types.iter() {
-                annot(opts, scope, scopes, tbls, xs, t);
-            }
-            Parsed::Annot(Box::new(ParsedAnnot::Any(Box::new(loc))))
-        }
         TypeInner::ConstructorType {
             inner: func,
             abstract_,
-            from_jsdoc,
             ..
-        } if opts.tslib_syntax || *from_jsdoc => {
+        } => {
             use interface_acc::InterfaceAcc;
             let fsig = function_type(false, opts, scope, scopes, tbls, xs, func);
             let mut acc = InterfaceAcc::empty();
@@ -10235,12 +10228,6 @@ fn annot_with_loc<'arena, 'ast>(
             ))))));
             let def = acc.interface_def(*abstract_, vec![], tbls.strictness_kind);
             Parsed::Annot(Box::new(ParsedAnnot::InlineInterface(Box::new((loc, def)))))
-        }
-        TypeInner::ConstructorType { inner: func, .. } => {
-            // tslib_syntax off: degrade to Any, matching the TemplateLiteral
-            // pattern above. type_annotation surfaces the user-facing error.
-            function_type(false, opts, scope, scopes, tbls, xs, func);
-            Parsed::Annot(Box::new(ParsedAnnot::Any(Box::new(loc))))
         }
         TypeInner::Exists { .. } => Parsed::Annot(Box::new(ParsedAnnot::Exists(Box::new(loc)))),
     };
@@ -11243,14 +11230,6 @@ fn object_type<'arena, 'ast>(
         } = p;
         let loc = tbls.push_loc(loc.dupe());
 
-        if name_type.is_some() && !opts.tslib_syntax {
-            // The `as` key-remapping clause is gated on `experimental.tslib_syntax`.
-            // type_annotation errors and falls back to Any in this case; mirror that here so
-            // a gated mapped type defined in an imported file does not silently produce a
-            // different result than one defined locally.
-            return Parsed::Annot(Box::new(ParsedAnnot::Any(Box::new(loc))));
-        }
-
         // The source type does not have the key_tparam in scope, but we need to parse locs in syntax
         // order or we will violate type sig invariants.
         let key_loc = tbls.push_loc(p.key_tparam.name.loc.dupe());
@@ -11768,7 +11747,7 @@ fn declare_class_props<'arena, 'ast>(
         // wire that up. Filter [static] OUT of the abstract obligation set so
         // a `declare abstract class { static abstract foo }` does not falsely
         // require subclasses to provide an INSTANCE foo.
-        let is_abstract = p.abstract_ && opts.tslib_syntax && !p.static_;
+        let is_abstract = p.abstract_ && !p.static_;
         // Record TypeScript `private` instance fields in `private_props` (kept out of Flow's
         // public `own_props`, preserved for `flow_tsrs` nominal class identity and `infer` sites
         // such as `declare class _StyleXVar<out Val> { private _value: Val; }`).
@@ -14921,7 +14900,7 @@ fn class_def<'arena: 'ast, 'ast>(
         ..
     } = c;
 
-    let abstract_ = *abstract_ && opts.tslib_syntax;
+    let abstract_ = *abstract_;
     let mut xs = tparam_stack::TParamStack::new();
     let tparams = tparams(opts, scope, scopes, tbls, &mut xs, tps.as_ref());
     xs.insert(FlowSmolStr::new_inline("this"));
@@ -15641,8 +15620,7 @@ fn class_def<'arena: 'ast, 'ast>(
                 annot: (fn_loc, f),
                 ts_accessibility,
                 ..
-            }) if opts.tslib_syntax
-                && !is_ts_private(ts_accessibility)
+            }) if !is_ts_private(ts_accessibility)
                 && let Some((name, key_loc)) = resolve_named_class_key(key, None) =>
             {
                 let id_loc = tbls.push_loc(key_loc);
@@ -15662,8 +15640,7 @@ fn class_def<'arena: 'ast, 'ast>(
                 acc.add_abstract_name(name);
             }
             class::BodyElement::AbstractMethod(_) => {
-                // Reached when [tslib_syntax] is off OR when the key is
-                // unsupported / computed / munged / private.
+                // Reached when the key is unsupported / computed / munged / private.
             }
             class::BodyElement::AbstractProperty(class::AbstractProperty {
                 key,
@@ -15671,8 +15648,7 @@ fn class_def<'arena: 'ast, 'ast>(
                 ts_accessibility,
                 variance,
                 ..
-            }) if opts.tslib_syntax
-                && !is_ts_private(ts_accessibility)
+            }) if !is_ts_private(ts_accessibility)
                 && let Some((name, key_loc)) = resolve_named_class_key(key, variance.as_ref()) =>
             {
                 let id_loc = tbls.push_loc(key_loc);
@@ -16185,7 +16161,7 @@ fn declare_class_def<'arena, 'ast>(
         abstract_,
         ..
     } = c;
-    let abstract_ = *abstract_ && opts.tslib_syntax;
+    let abstract_ = *abstract_;
     let mut xs = tparam_stack::TParamStack::new();
     let tparams = tparams(opts, scope, scopes, tbls, &mut xs, tps.as_ref());
     xs.insert(FlowSmolStr::new_inline("this"));

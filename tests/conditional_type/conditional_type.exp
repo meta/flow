@@ -3108,22 +3108,6 @@ Invalid infer type declaration. `infer` declarations are only permitted in the `
                                  ^^^^^^^
 
 
-Error -------------------------------------------------------------------------------------------- type_sig_defs.js:6:51
-
-Template literal type is not enabled. [unsupported-syntax]
-
-   6| export type InferInTemplateLiteral<T> = T extends `${infer U}` ? U : T; // ERROR: Template literals are unsupported for now - testing crash
-                                                        ^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------- type_sig_defs.js:7:51
-
-Constructor type expression (`new (...) => T` / `abstract new (...) => T`) is not enabled. [unsupported-syntax]
-
-   7| export type InferInConstructorType<T> = T extends new (x: infer U) => any ? U : T; // ERROR: Constructor types are unsupported - testing crash
-                                                        ^^^^^^^^^^^^^^^^^^^^^^^
-
-
 Error -------------------------------------------------------------------------------------------- type_sig_defs.js:8:44
 
 TypeScript's `readonly` type operator is not valid in Flow. For array types, you can use `ReadonlyArray<T>`. For object
@@ -3131,14 +3115,6 @@ and tuple types you can use `Readonly<T>`. [unsupported-syntax]
 
    8| export type InferInReadOnly<T> = T extends readonly {x: infer U} ? U : T; // ERROR: readonly on non-tuple/non-array is unsupported - testing crash
                                                  ^^^^^^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------- type_sig_defs.js:9:60
-
-Template literal type is not enabled. [unsupported-syntax]
-
-   9| export type InferInTemplateLiteralAndTuple<T> = T extends [`${infer U}`, ...infer V] ? [U, V] : T; // ERROR: Template literals are unsupported for now - testing InternalError
-                                                                 ^^^^^^^^^^^^
 
 
 Error -------------------------------------------------------------------------------------------- type_sig_uses.js:14:1
@@ -3223,4 +3199,4 @@ References:
 
 
 
-Found 193 errors
+Found 190 errors

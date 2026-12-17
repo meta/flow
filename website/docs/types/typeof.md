@@ -61,7 +61,7 @@ type DefaultPort = typeof import('./config').default;
 type ModuleNamespace = typeof import('./config');
 ```
 
-`Constructor` describes the class value itself, while `import('./config').Config` describes its instances. `DefaultPort` is the type of the default-exported number. None of these annotations performs a runtime dynamic import. For more examples, see [inline import annotations](./modules.md#toc-inline-imported-values). The [Adoption](./modules.md#toc-inline-import-types-adoption) section lists the required option and tooling versions.
+`Constructor` describes the class value itself, while `import('./config').Config` describes its instances. `DefaultPort` is the type of the default-exported number. None of these annotations performs a runtime dynamic import. For more examples, see [inline import annotations](./modules.md#toc-inline-imported-values). The [Adoption](./modules.md#toc-inline-import-types-adoption) section lists the required tooling versions.
 
 ## `typeof` inherits behaviors of inference {#toc-typeof-inherits-behaviors-of-inference}
 

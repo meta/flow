@@ -12,7 +12,6 @@ flow-typed
 libs
 
 [options]
-experimental.tslib_syntax=true
 all=true
 unsuppressable_error_codes=missing-function-type-param-name
 unsuppressable_error_codes=missing-dictionary-key-label

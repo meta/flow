@@ -67,7 +67,6 @@ fn sig_opts() -> TypeSigOptions {
         locs_to_dirtify: vec![],
         is_ts_file: false,
         is_dts_file: false,
-        tslib_syntax: false,
         check_jsdoc: false,
         ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
         is_lib_file: false,

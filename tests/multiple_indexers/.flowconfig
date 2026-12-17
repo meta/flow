@@ -4,5 +4,4 @@ libs/defs.d.ts
 [options]
 all=true
 builtin_lib=core-only
-experimental.tslib_syntax=true
 pattern_matching=true

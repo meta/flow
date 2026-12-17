@@ -3764,7 +3764,7 @@ fn statement_<'a>(
             })
         }
         StatementInner::DeclareVariable { inner, .. } => {
-            let decl_ast = declare_variable(cx, loc.dupe(), inner)?;
+            let decl_ast = declare_variable(cx, inner)?;
             statement::Statement::new(StatementInner::DeclareVariable {
                 loc,
                 inner: decl_ast.into(),
@@ -3998,7 +3998,7 @@ fn statement_<'a>(
                             declaration: v,
                         } => D::Variable {
                             loc: d_loc.dupe(),
-                            declaration: declare_variable(cx, d_loc.dupe(), v)?.into(),
+                            declaration: declare_variable(cx, v)?.into(),
                         },
                         D::Function {
                             loc: d_loc,
@@ -4118,17 +4118,6 @@ fn statement_<'a>(
                             loc: d_loc,
                             declaration: ns,
                         } => {
-                            if !cx.tslib_syntax() {
-                                flow_js::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                                        d_loc.dupe(),
-                                        UnsupportedSyntax::TSLibSyntax(
-                                            TsLibSyntaxKind::DeclareExportNamespace,
-                                        ),
-                                    ))),
-                                );
-                            }
                             let (_, ns_ast) = declare_namespace(cx, d_loc.dupe(), ns, &[])?;
                             D::Namespace {
                                 loc: d_loc.dupe(),
@@ -5311,7 +5300,6 @@ fn check_global_var_redeclaration<'a>(
 
 fn declare_variable<'a>(
     cx: &mut Context<'a>,
-    loc: ALoc,
     decl: &statement::DeclareVariable<ALoc, ALoc>,
 ) -> Result<statement::DeclareVariable<ALoc, (ALoc, Type)>, CheckExprError> {
     let statement::DeclareVariable {
@@ -5319,15 +5307,6 @@ fn declare_variable<'a>(
         kind,
         comments,
     } = decl;
-    if declarations.len() > 1 && !cx.tslib_syntax() {
-        flow_js::add_output_non_speculating(
-            cx,
-            ErrorMessage::EUnsupportedSyntax(Box::new((
-                loc.dupe(),
-                UnsupportedSyntax::TSLibSyntax(TsLibSyntaxKind::DeclareVariableMultipleDeclarators),
-            ))),
-        );
-    }
     if !cx.ts_syntax() {
         for d in declarations.iter() {
             match &d.init {
@@ -5522,16 +5501,6 @@ pub fn declare_class<'a>(
     let name_loc = decl.id.loc.dupe();
     let id = &decl.id;
     let name = &id.name;
-    let abstract_ = decl.abstract_;
-    if abstract_ && !cx.tslib_syntax() {
-        flow_js_utils::add_output_non_speculating(
-            cx,
-            ErrorMessage::ETSSyntax(Box::new(ETSSyntaxData {
-                kind: TSSyntaxKind::AbstractClass,
-                loc: loc.dupe(),
-            })),
-        );
-    }
     let desc = VirtualReasonDesc::RType(name.dupe());
     let reason = mk_reason(desc.clone(), name_loc.dupe());
     let (t, t_internal, class_sig, decl_ast) =
@@ -7275,19 +7244,12 @@ fn super_<'a>(cx: &mut Context<'a>, loc: ALoc) -> Result<Type, JobError> {
 // EAbstractClass.AbstractSuperCall. Walking the full chain is required
 // because the immediate super may be an abstract subclass that doesn't
 // re-declare [name] but inherits an abstract decl from a grandparent.
-// Gated on [Context.tslib_syntax]: with the flag off,
-// [inst_abstract_props] is guaranteed empty everywhere, so this walk
-// would run on every super-access in every Flow root and always find
-// nothing.
 fn check_super_abstract<'a>(
     cx: &mut Context<'a>,
     super_t: &Type,
     name: &Name,
     super_loc: ALoc,
 ) -> Result<(), JobError> {
-    if !cx.tslib_syntax() {
-        return Ok(());
-    }
     let Some(name_str) = name.as_smol_str_opt().map(|s| s.dupe()) else {
         return Ok(());
     };
@@ -7612,47 +7574,30 @@ fn expression_<'a>(
             })
         }
         ExpressionInner::TSSatisfies { inner, .. } => {
-            if !cx.tslib_syntax() {
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        loc.dupe(),
-                        UnsupportedSyntax::TSLibSyntax(TsLibSyntaxKind::Satisfies),
-                    ))),
-                );
-                let t = type_::any_t::at(type_::AnySource::AnyError(None), loc.dupe());
-                let Ok(mapped) =
-                    polymorphic_ast_mapper::ts_satisfies(&mut typed_ast_utils::ErrorMapper, inner);
-                expression::Expression::new(ExpressionInner::TSSatisfies {
-                    loc: (loc, t),
-                    inner: mapped.into(),
+            let (t_annot, annot_prime) = type_annotation::mk_type_available_annotation(
+                cx,
+                Default::default(),
+                &inner.annot,
+                BindsSingleValue::No,
+            )?;
+            let e_prime = expression(None, None, None, cx, &inner.expression)?;
+            let infer_t = e_prime.loc().1.dupe();
+            let use_op = UseOp::op(type_::RootUseOp::Cast {
+                lower: Box::new(mk_expression_reference(&inner.expression)),
+                upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t_annot)),
+            });
+            flow_js_utils::flow_js_result_to_job_error(type_operation_utils::perform_type_cast(
+                cx, use_op, &infer_t, &t_annot,
+            ))?;
+            expression::Expression::new(ExpressionInner::TSSatisfies {
+                loc: (loc, infer_t),
+                inner: (expression::TSSatisfies {
+                    expression: e_prime,
+                    annot: annot_prime,
+                    comments: inner.comments.dupe(),
                 })
-            } else {
-                let (t_annot, annot_prime) = type_annotation::mk_type_available_annotation(
-                    cx,
-                    Default::default(),
-                    &inner.annot,
-                    BindsSingleValue::No,
-                )?;
-                let e_prime = expression(None, None, None, cx, &inner.expression)?;
-                let infer_t = e_prime.loc().1.dupe();
-                let use_op = UseOp::op(type_::RootUseOp::Cast {
-                    lower: Box::new(mk_expression_reference(&inner.expression)),
-                    upper: Box::new(flow_js_utils::type_or_type_desc_for_error(&t_annot)),
-                });
-                flow_js_utils::flow_js_result_to_job_error(
-                    type_operation_utils::perform_type_cast(cx, use_op, &infer_t, &t_annot),
-                )?;
-                expression::Expression::new(ExpressionInner::TSSatisfies {
-                    loc: (loc, infer_t),
-                    inner: (expression::TSSatisfies {
-                        expression: e_prime,
-                        annot: annot_prime,
-                        comments: inner.comments.dupe(),
-                    })
-                    .into(),
-                })
-            }
+                .into(),
+            })
         }
         ExpressionInner::Match { inner, .. } => {
             if !cx.enable_pattern_matching() {
@@ -8656,22 +8601,6 @@ fn expression_<'a>(
                 }
                 .into(),
             })
-        }
-        ExpressionInner::TaggedTemplate { inner, .. }
-            if inner.targs.is_some() && !cx.tslib_syntax() =>
-        {
-            flow_js::add_output_non_speculating(
-                cx,
-                ErrorMessage::EUnsupportedSyntax(Box::new((
-                    loc.dupe(),
-                    UnsupportedSyntax::TSLibSyntax(TsLibSyntaxKind::GenericTaggedTemplate),
-                ))),
-            );
-            {
-                let Ok(v) =
-                    polymorphic_ast_mapper::expression(&mut typed_ast_utils::ErrorMapper, e);
-                v
-            }
         }
         ExpressionInner::TaggedTemplate { inner, .. } => {
             let (quasi_loc, quasi) = &inner.quasi;
@@ -16945,96 +16874,63 @@ pub fn mk_class_sig<'a>(
                         ExpressionInner::TSSatisfies { inner, .. } => {
                             let cast = inner.as_ref();
                             let ts_comments = cast.comments.dupe();
-                            if !cx.tslib_syntax() {
-                                flow_js::add_output_non_speculating(
+                            let (t_annot, annot_ast) =
+                                type_annotation::mk_type_available_annotation(
                                     cx,
-                                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                                        loc.dupe(),
-                                        UnsupportedSyntax::TSLibSyntax(TsLibSyntaxKind::Satisfies),
-                                    ))),
-                                );
-                                let t = any_t::at(type_::AnySource::AnyError(None), loc.dupe());
-                                let t_c = t.dupe();
-                                let cast_c = cast.clone();
-                                (
-                                    t,
-                                    Box::new(move |_cx: &mut Context<'_>| {
-                                        let Ok(mapped_cast) = polymorphic_ast_mapper::ts_satisfies(
-                                            &mut typed_ast_utils::ErrorMapper,
-                                            &cast_c,
-                                        );
-                                        Ok(expression::Expression::new(
-                                            ExpressionInner::TSSatisfies {
-                                                loc: (loc, t_c),
-                                                inner: mapped_cast.into(),
-                                            },
-                                        ))
-                                    }),
-                                )
-                            } else {
-                                let (t_annot, annot_ast) =
-                                    type_annotation::mk_type_available_annotation(
-                                        cx,
-                                        FlowOrdMap::new(),
-                                        &cast.annot,
-                                        BindsSingleValue::No,
+                                    FlowOrdMap::new(),
+                                    &cast.annot,
+                                    BindsSingleValue::No,
+                                )?;
+                            match expression(None, None, None, cx, &cast.expression) {
+                                Ok(e_prime) => {
+                                    let infer_t = e_prime.loc().1.dupe();
+                                    let use_op = UseOp::op(type_::RootUseOp::Cast {
+                                        lower: Box::new(mk_expression_reference(&cast.expression)),
+                                        upper: Box::new(
+                                            flow_js_utils::type_or_type_desc_for_error(&t_annot),
+                                        ),
+                                    });
+                                    flow_js_utils::flow_js_result_to_job_error(
+                                        type_operation_utils::perform_type_cast(
+                                            cx, use_op, &infer_t, &t_annot,
+                                        ),
                                     )?;
-                                match expression(None, None, None, cx, &cast.expression) {
-                                    Ok(e_prime) => {
-                                        let infer_t = e_prime.loc().1.dupe();
-                                        let use_op = UseOp::op(type_::RootUseOp::Cast {
-                                            lower: Box::new(mk_expression_reference(
-                                                &cast.expression,
-                                            )),
-                                            upper: Box::new(
-                                                flow_js_utils::type_or_type_desc_for_error(
-                                                    &t_annot,
-                                                ),
-                                            ),
-                                        });
-                                        flow_js_utils::flow_js_result_to_job_error(
-                                            type_operation_utils::perform_type_cast(
-                                                cx, use_op, &infer_t, &t_annot,
-                                            ),
-                                        )?;
-                                        let infer_t_c = infer_t.dupe();
-                                        (
-                                            infer_t,
-                                            Box::new(move |_cx: &mut Context<'_>| {
-                                                Ok(expression::Expression::new(
-                                                    ExpressionInner::TSSatisfies {
-                                                        loc: (loc, infer_t_c),
-                                                        inner: expression::TSSatisfies {
-                                                            expression: e_prime,
-                                                            annot: annot_ast,
-                                                            comments: ts_comments,
-                                                        }
-                                                        .into(),
-                                                    },
-                                                ))
-                                            }),
-                                        )
-                                    }
-                                    Err(CheckExprError::Canceled(c)) => {
-                                        return Err(JobError::Canceled(c));
-                                    }
-                                    Err(CheckExprError::TimedOut(t)) => {
-                                        return Err(JobError::TimedOut(t));
-                                    }
-                                    Err(CheckExprError::DebugThrow { loc }) => {
-                                        return Err(JobError::DebugThrow { loc });
-                                    }
-                                    Err(err @ CheckExprError::Abnormal(_)) => {
-                                        let t =
-                                            any_t::at(type_::AnySource::AnyError(None), loc.dupe());
-                                        let err_cell = std::cell::Cell::new(Some(err));
-                                        (
-                                            t,
-                                            Box::new(move |_cx: &mut Context<'_>| {
-                                                Err(err_cell.take().unwrap())
-                                            }),
-                                        )
-                                    }
+                                    let infer_t_c = infer_t.dupe();
+                                    (
+                                        infer_t,
+                                        Box::new(move |_cx: &mut Context<'_>| {
+                                            Ok(expression::Expression::new(
+                                                ExpressionInner::TSSatisfies {
+                                                    loc: (loc, infer_t_c),
+                                                    inner: expression::TSSatisfies {
+                                                        expression: e_prime,
+                                                        annot: annot_ast,
+                                                        comments: ts_comments,
+                                                    }
+                                                    .into(),
+                                                },
+                                            ))
+                                        }),
+                                    )
+                                }
+                                Err(CheckExprError::Canceled(c)) => {
+                                    return Err(JobError::Canceled(c));
+                                }
+                                Err(CheckExprError::TimedOut(t)) => {
+                                    return Err(JobError::TimedOut(t));
+                                }
+                                Err(CheckExprError::DebugThrow { loc }) => {
+                                    return Err(JobError::DebugThrow { loc });
+                                }
+                                Err(err @ CheckExprError::Abnormal(_)) => {
+                                    let t = any_t::at(type_::AnySource::AnyError(None), loc.dupe());
+                                    let err_cell = std::cell::Cell::new(Some(err));
+                                    (
+                                        t,
+                                        Box::new(move |_cx: &mut Context<'_>| {
+                                            Err(err_cell.take().unwrap())
+                                        }),
+                                    )
                                 }
                             }
                         }
@@ -17156,23 +17052,6 @@ pub fn mk_class_sig<'a>(
                                     let loc = &i.loc;
                                     let id = &i.id;
                                     let targs = &i.targs;
-                                    match id {
-                                        ast::types::generic::Identifier::Qualified(_)
-                                        | ast::types::generic::Identifier::ImportTypeAnnot(_)
-                                            if !cx.tslib_syntax() =>
-                                        {
-                                            flow_js::add_output_non_speculating(
-                                                cx,
-                                                ErrorMessage::EUnsupportedSyntax(Box::new((
-                                                    loc.dupe(),
-                                                    UnsupportedSyntax::TSLibSyntax(
-                                                        TsLibSyntaxKind::ImplementsDottedPath,
-                                                    ),
-                                                ))),
-                                            );
-                                        }
-                                        _ => {}
-                                    }
                                     let (c, id_typed) =
                                         type_annotation::convert_qualification(cx, id)?;
                                     let c = type_annotation::resolve_import_type_for_extends(
@@ -17481,17 +17360,7 @@ pub fn mk_class_sig<'a>(
                     )
                 };
                 if abstract_ {
-                    if !cx.tslib_syntax() {
-                        flow_js_utils::add_output_non_speculating(
-                            cx,
-                            ErrorMessage::ETSSyntax(Box::new(ETSSyntaxData {
-                                kind: TSSyntaxKind::AbstractClass,
-                                loc: class_loc.dupe(),
-                            })),
-                        );
-                    } else {
-                        class_sig.abstract_ = true;
-                    }
+                    class_sig.abstract_ = true;
                 }
 
                 // NOTE: We used to mine field declarations from field assignments in a
@@ -18082,28 +17951,6 @@ pub fn mk_class_sig<'a>(
                                     let method_comments = &method.comments;
 
                                     check_ts_accessibility(cx, ts_accessibility);
-                                    if override_ && !cx.tslib_syntax() {
-                                        flow_js::add_output_non_speculating(
-                                            cx,
-                                            ErrorMessage::EUnsupportedSyntax(Box::new((
-                                                method_loc.dupe(),
-                                                UnsupportedSyntax::TSLibSyntax(
-                                                    TsLibSyntaxKind::OverrideModifier,
-                                                ),
-                                            ))),
-                                        );
-                                        let elem_c = elem.clone();
-                                        rev_elements.push(Box::new(
-                                            move |_cx: &mut Context<'_>| {
-                                                let Ok(v) = polymorphic_ast_mapper::class_element(
-                                                    &mut typed_ast_utils::ErrorMapper,
-                                                    &elem_c,
-                                                );
-                                                Ok(v)
-                                            },
-                                        ));
-                                        continue;
-                                    }
                                     let id_loc_c = id_loc.dupe();
                                     let pn_c = private_name.clone();
                                     add_method_sig_and_element(
@@ -18149,28 +17996,6 @@ pub fn mk_class_sig<'a>(
                                     let method_comments = &method.comments;
 
                                     check_ts_accessibility(cx, ts_accessibility);
-                                    if override_ && !cx.tslib_syntax() {
-                                        flow_js::add_output_non_speculating(
-                                            cx,
-                                            ErrorMessage::EUnsupportedSyntax(Box::new((
-                                                method_loc.dupe(),
-                                                UnsupportedSyntax::TSLibSyntax(
-                                                    TsLibSyntaxKind::OverrideModifier,
-                                                ),
-                                            ))),
-                                        );
-                                        let elem_c = elem.clone();
-                                        rev_elements.push(Box::new(
-                                            move |_cx: &mut Context<'_>| {
-                                                let Ok(v) = polymorphic_ast_mapper::class_element(
-                                                    &mut typed_ast_utils::ErrorMapper,
-                                                    &elem_c,
-                                                );
-                                                Ok(v)
-                                            },
-                                        ));
-                                        continue;
-                                    }
 
                                     let Some((id_loc, name)) =
                                         resolve_class_member_literal_or_ident_key(
@@ -18231,28 +18056,6 @@ pub fn mk_class_sig<'a>(
                                     let computed_comments = &computed_key.comments;
 
                                     check_ts_accessibility(cx, ts_accessibility);
-                                    if override_ && !cx.tslib_syntax() {
-                                        flow_js::add_output_non_speculating(
-                                            cx,
-                                            ErrorMessage::EUnsupportedSyntax(Box::new((
-                                                method_loc.dupe(),
-                                                UnsupportedSyntax::TSLibSyntax(
-                                                    TsLibSyntaxKind::OverrideModifier,
-                                                ),
-                                            ))),
-                                        );
-                                        let elem_c = elem.clone();
-                                        rev_elements.push(Box::new(
-                                            move |_cx: &mut Context<'_>| {
-                                                let Ok(v) = polymorphic_ast_mapper::class_element(
-                                                    &mut typed_ast_utils::ErrorMapper,
-                                                    &elem_c,
-                                                );
-                                                Ok(v)
-                                            },
-                                        ));
-                                        continue;
-                                    }
 
                                     // The name of a plain method comes from a computed key that
                                     // resolves to a single literal string or number, or to a
@@ -18375,37 +18178,6 @@ pub fn mk_class_sig<'a>(
                                 let prop_comments = &prop.comments;
 
                                 check_ts_accessibility(cx, ts_accessibility);
-                                if override_ && !cx.tslib_syntax() {
-                                    flow_js::add_output_non_speculating(
-                                        cx,
-                                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                                            loc.dupe(),
-                                            UnsupportedSyntax::TSLibSyntax(
-                                                TsLibSyntaxKind::OverrideModifier,
-                                            ),
-                                        ))),
-                                    );
-                                    let elem_c = elem.clone();
-                                    rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                        let Ok(v) = polymorphic_ast_mapper::class_element(
-                                            &mut typed_ast_utils::ErrorMapper,
-                                            &elem_c,
-                                        );
-                                        Ok(v)
-                                    }));
-                                    continue;
-                                }
-                                if optional && !cx.tslib_syntax() {
-                                    flow_js::add_output_non_speculating(
-                                        cx,
-                                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                                            loc.dupe(),
-                                            UnsupportedSyntax::TSLibSyntax(
-                                                TsLibSyntaxKind::OptionalClassProperty,
-                                            ),
-                                        ))),
-                                    );
-                                }
                                 check_definite_assignment_assertion(cx, loc, definite);
 
                                 let Some((id_loc, name)) =
@@ -18531,37 +18303,6 @@ pub fn mk_class_sig<'a>(
                                 let prop_comments = &prop.comments;
 
                                 check_ts_accessibility(cx, ts_accessibility);
-                                if override_ && !cx.tslib_syntax() {
-                                    flow_js::add_output_non_speculating(
-                                        cx,
-                                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                                            loc.dupe(),
-                                            UnsupportedSyntax::TSLibSyntax(
-                                                TsLibSyntaxKind::OverrideModifier,
-                                            ),
-                                        ))),
-                                    );
-                                    let elem_c = elem.clone();
-                                    rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                        let Ok(v) = polymorphic_ast_mapper::class_element(
-                                            &mut typed_ast_utils::ErrorMapper,
-                                            &elem_c,
-                                        );
-                                        Ok(v)
-                                    }));
-                                    continue;
-                                }
-                                if optional && !cx.tslib_syntax() {
-                                    flow_js::add_output_non_speculating(
-                                        cx,
-                                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                                            loc.dupe(),
-                                            UnsupportedSyntax::TSLibSyntax(
-                                                TsLibSyntaxKind::OptionalClassProperty,
-                                            ),
-                                        ))),
-                                    );
-                                }
                                 check_definite_assignment_assertion(cx, loc, definite);
 
                                 // A computed key that resolves to a single literal string or
@@ -18734,37 +18475,6 @@ pub fn mk_class_sig<'a>(
                             let field_comments = &pf.comments;
 
                             check_ts_accessibility(cx, ts_accessibility);
-                            if override_ && !cx.tslib_syntax() {
-                                flow_js::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                                        loc.dupe(),
-                                        UnsupportedSyntax::TSLibSyntax(
-                                            TsLibSyntaxKind::OverrideModifier,
-                                        ),
-                                    ))),
-                                );
-                                let elem_c = elem.clone();
-                                rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                    let Ok(v) = polymorphic_ast_mapper::class_element(
-                                        &mut typed_ast_utils::ErrorMapper,
-                                        &elem_c,
-                                    );
-                                    Ok(v)
-                                }));
-                                continue;
-                            }
-                            if optional && !cx.tslib_syntax() {
-                                flow_js::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                                        loc.dupe(),
-                                        UnsupportedSyntax::TSLibSyntax(
-                                            TsLibSyntaxKind::OptionalClassProperty,
-                                        ),
-                                    ))),
-                                );
-                            }
                             check_definite_assignment_assertion(cx, loc, definite);
                             let field_reason = mk_reason(None, loc.dupe());
                             let polarity = type_annotation::polarity(
@@ -18982,28 +18692,6 @@ pub fn mk_class_sig<'a>(
                             };
                             match (resolved_key, func_annot_match) {
                                 (Some((id_loc, name, key)), Some((func_annot_loc, func_annot))) => {
-                                    if override_ && !cx.tslib_syntax() {
-                                        flow_js::add_output_non_speculating(
-                                            cx,
-                                            ErrorMessage::EUnsupportedSyntax(Box::new((
-                                                elem_loc.dupe(),
-                                                UnsupportedSyntax::TSLibSyntax(
-                                                    TsLibSyntaxKind::OverrideModifier,
-                                                ),
-                                            ))),
-                                        );
-                                        let elem_c = elem.clone();
-                                        rev_elements.push(Box::new(
-                                            move |_cx: &mut Context<'_>| {
-                                                let Ok(v) = polymorphic_ast_mapper::class_element(
-                                                    &mut typed_ast_utils::ErrorMapper,
-                                                    &elem_c,
-                                                );
-                                                Ok(v)
-                                            },
-                                        ));
-                                        continue;
-                                    }
                                     let meth_kind =
                                         type_annotation::method_kind_of_class_method(kind, static_);
                                     let (func_sig, typed_func) = mk_declare_method_func_sig(
@@ -19218,23 +18906,7 @@ pub fn mk_class_sig<'a>(
                         }
                         BodyElement::AbstractMethod(abs_meth) => {
                             let loc = &abs_meth.loc;
-                            if !cx.tslib_syntax() {
-                                flow_js_utils::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::ETSSyntax(Box::new(ETSSyntaxData {
-                                        kind: TSSyntaxKind::AbstractMethod,
-                                        loc: loc.dupe(),
-                                    })),
-                                );
-                                let elem_c = elem.clone();
-                                rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                    let Ok(v) = polymorphic_ast_mapper::class_element(
-                                        &mut typed_ast_utils::ErrorMapper,
-                                        &elem_c,
-                                    );
-                                    Ok(v)
-                                }));
-                            } else if is_ts_private(&abs_meth.ts_accessibility) {
+                            if is_ts_private(&abs_meth.ts_accessibility) {
                                 // `private abstract` is unimplementable: subclasses cannot
                                 // access private members, so the obligation can never be
                                 // discharged. Reject the combination (matches TS1243).
@@ -19278,10 +18950,8 @@ pub fn mk_class_sig<'a>(
                                 let ts_accessibility = &abs_meth.ts_accessibility;
                                 let comments = &abs_meth.comments;
                                 check_ts_accessibility(cx, ts_accessibility);
-                                // This branch only runs when [Context.tslib_syntax] is
-                                // true (see the gate-off guard above
-                                // that error-mappers the element). Under the gate, [override]
-                                // is a real modifier; thread it through the adder below.
+                                // [override] is a real modifier; thread it through the adder
+                                // below.
                                 match key {
                                     ast::expression::object::Key::Identifier(_)
                                     | ast::expression::object::Key::StringLiteral(_)
@@ -19408,23 +19078,7 @@ pub fn mk_class_sig<'a>(
                         }
                         BodyElement::AbstractProperty(abs_prop) => {
                             let loc = &abs_prop.loc;
-                            if !cx.tslib_syntax() {
-                                flow_js_utils::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::ETSSyntax(Box::new(ETSSyntaxData {
-                                        kind: TSSyntaxKind::AbstractMethod,
-                                        loc: loc.dupe(),
-                                    })),
-                                );
-                                let elem_c = elem.clone();
-                                rev_elements.push(Box::new(move |_cx: &mut Context<'_>| {
-                                    let Ok(v) = polymorphic_ast_mapper::class_element(
-                                        &mut typed_ast_utils::ErrorMapper,
-                                        &elem_c,
-                                    );
-                                    Ok(v)
-                                }));
-                            } else if is_ts_private(&abs_prop.ts_accessibility) {
+                            if is_ts_private(&abs_prop.ts_accessibility) {
                                 // `private abstract` is unimplementable — see AbstractMethod
                                 // branch above. Same rationale here for fields.
                                 let name = match &abs_prop.key {
@@ -19465,10 +19119,8 @@ pub fn mk_class_sig<'a>(
                                 let variance = &abs_prop.variance;
                                 let comments = &abs_prop.comments;
                                 check_ts_accessibility(cx, ts_accessibility);
-                                // This branch only runs when [Context.tslib_syntax] is
-                                // true (see the gate-off branch above that error-mappers
-                                // the element). Under the gate, [override] is a real
-                                // modifier; thread it through the adder below.
+                                // [override] is a real modifier; thread it through the adder
+                                // below.
                                 match key {
                                     ast::expression::object::Key::Identifier(_)
                                     | ast::expression::object::Key::StringLiteral(_)
@@ -19600,7 +19252,7 @@ pub fn mk_class_sig<'a>(
                         }
                         BodyElement::IndexSignature(indexer) => {
                             let loc = &indexer.loc;
-                            if !(cx.tslib_syntax() && cx.under_declaration_context()) {
+                            if !cx.under_declaration_context() {
                                 flow_js::add_output_non_speculating(
                                     cx,
                                     ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -19994,23 +19646,6 @@ pub fn mk_record_sig<'a>(
                                         |i| -> Result<_, CheckExprError> {
                                             let loc = i.loc.dupe();
                                             let id = &i.id;
-                                            match id {
-                                            ast::types::generic::Identifier::Qualified(_)
-                                            | ast::types::generic::Identifier::ImportTypeAnnot(_)
-                                                if !cx.tslib_syntax() =>
-                                            {
-                                                flow_js::add_output_non_speculating(
-                                                    cx,
-                                                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                                                        loc.dupe(),
-                                                        UnsupportedSyntax::TSLibSyntax(
-                                                            TsLibSyntaxKind::ImplementsDottedPath,
-                                                        ),
-                                                    ))),
-                                                );
-                                            }
-                                            _ => {}
-                                        }
                                             let (c, id_typed) =
                                                 type_annotation::convert_qualification(cx, id)?;
                                             let c =

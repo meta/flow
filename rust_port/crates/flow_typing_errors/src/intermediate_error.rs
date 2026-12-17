@@ -10634,16 +10634,6 @@ where
                     "To fix, declare the property in the class body and assign it in the constructor.",
                 ),
             ]),
-            MessageAbstractClass => friendly::Message(vec![
-                text("Flow does not support "),
-                code("abstract"),
-                text(" classes."),
-            ]),
-            MessageAbstractMethod => friendly::Message(vec![
-                text("Flow does not support "),
-                code("abstract"),
-                text(" methods."),
-            ]),
             MessageAbstract(kind) => {
                 use crate::intermediate_error_types::AbstractErrorKind::*;
                 match kind {
@@ -11536,45 +11526,21 @@ where
                         use TsLibSyntaxKind::*;
                         let kind_str = match kind {
                             DeclarationWithoutDeclare => "Declaration without `declare`",
-                            ImportTypeAnnotation => "`import(\"module\")` type syntax",
-                            DeclareExportNamespace => "`declare export namespace`",
                             ExportAssignment => "`export =` syntax",
                             ImportEqualsDeclaration => "`import ... = ...` syntax",
-                            DeclareVariableMultipleDeclarators => {
-                                "Multiple `declare` variable declarators"
-                            }
                             DeclareVariableLiteralInit => {
                                 "`declare` variable with literal initializer"
                             }
                             ExportTypeSpecifier => "Inline `type` modifier on export specifier",
-                            TemplateLiteralType => "Template literal type",
-                            ConstructorType => {
-                                "Constructor type expression (`new (...) => T` / `abstract new (...) => T`)"
-                            }
-                            UniqueSymbolType => "`unique symbol` type",
-                            TypeofImport => "`typeof import(\"module\")` syntax",
-                            ImplementsDottedPath => "`implements` with dotted path",
-                            OptionalClassProperty => "Optional class property (`?:`)",
-                            OptionalShorthandMethod => "Optional method signature",
                             AnonymousDefaultExportFunction => {
                                 "Anonymous default export function declaration"
                             }
-                            MappedTypeKeyRemapping => "Key remapping (`as`) in mapped types",
                             MappedTypeKeyRemappingOnArraySource => unreachable!(),
-                            ReadonlyMappedTypeVarianceOp => {
-                                "`+readonly`/`-readonly` mapped type modifier"
-                            }
                             OptionalUnlabeledTupleElement => "Optional unlabeled tuple element",
                             OptionalIndexer => "Optional indexer (`?:`)",
                             PrivateClassField => "Private class field (`#private`)",
-                            GenericTaggedTemplate => {
-                                "Type arguments for tagged template expression"
-                            }
-                            TypeofThis => "`typeof this` syntax",
                             PropertyValueInitializer => "Property value initializer in declaration",
                             ClassExtendsCall => "Call expression in class `extends` clause",
-                            OverrideModifier => "`override` modifier on class members",
-                            Satisfies => "`satisfies` expression",
                         };
                         friendly::Message(vec![text(kind_str), text(" is not enabled.")])
                     }

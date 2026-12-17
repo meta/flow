@@ -1185,7 +1185,6 @@ pub fn make_options(
                 check_jsdoc,
                 ts_augmentation_support,
                 ts_syntax,
-                tslib_syntax,
                 tsrs_checker,
                 typescript_library_definition_support,
                 typescript_library_definition_support_includes: _,
@@ -1205,7 +1204,6 @@ pub fn make_options(
 
     let ts_syntax = ts_syntax.unwrap_or(false);
     let export_star_excludes_default = export_star_excludes_default.unwrap_or(false);
-    let tslib_syntax = tslib_syntax.unwrap_or(ts_syntax);
 
     let all = all_override || all.unwrap_or(false);
     let autoimports = !no_autoimports_override && autoimports.unwrap_or(true);
@@ -1547,7 +1545,6 @@ pub fn make_options(
         check_jsdoc,
         ts_augmentation_support,
         ts_syntax,
-        tslib_syntax,
         tsrs_checker,
         typescript_library_definition_support,
         type_expansion_recursion_limit,

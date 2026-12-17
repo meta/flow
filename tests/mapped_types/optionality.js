@@ -23,7 +23,6 @@ type O = {foo: number, bar?: string};
 }
 
 
-// -readonly is gated on experimental.tslib_syntax
 {
-  type Both = {-readonly [key in keyof O]-?: O[key]}; // ERROR - -readonly gated
+  type Both = {-readonly [key in keyof O]-?: O[key]}; // OK
 }

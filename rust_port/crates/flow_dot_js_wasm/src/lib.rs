@@ -214,7 +214,6 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         ),
         strip_root: true,
         ts_syntax: bool_config(config, "experimental.ts_syntax", true),
-        tslib_syntax: true,
         type_expansion_recursion_limit: 3,
         use_unknown_in_catch_variables: bool_config(
             config,
@@ -243,7 +242,6 @@ fn builtin_sig_options() -> TypeSigOptions {
         locs_to_dirtify: Vec::new(),
         is_ts_file: false,
         is_dts_file: false,
-        tslib_syntax: true,
         check_jsdoc: false,
         ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
         is_lib_file: true,

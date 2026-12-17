@@ -34,7 +34,6 @@ pub struct TypeSigOptions {
     // True for ambient TS files (.d.ts), where uninitialized enum members are
     // treated as computed rather than auto-numbered literals.
     pub is_dts_file: bool,
-    pub tslib_syntax: bool,
     pub check_jsdoc: bool,
     pub ts_augmentation_support: flow_common::options::TsAugmentationSupport,
     pub is_lib_file: bool,
@@ -86,7 +85,6 @@ impl TypeSigOptions {
             for_builtins: false,
             is_ts_file: flow_common::files::has_ts_ext(file),
             is_dts_file: has_dts_ext(file.as_str()),
-            tslib_syntax: options.tslib_syntax || flow_common::files::has_ts_ext(file),
             check_jsdoc: options.check_jsdoc
                 && check_jsdoc
                 && !is_lib_file
@@ -118,7 +116,6 @@ impl TypeSigOptions {
             locs_to_dirtify: Vec::new(),
             is_ts_file: false,
             is_dts_file: false,
-            tslib_syntax: true,
             check_jsdoc: false,
             ts_augmentation_support: options.ts_augmentation_support,
             is_lib_file: true,

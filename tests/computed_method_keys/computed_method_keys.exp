@@ -511,115 +511,107 @@ References:
                       ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:106:3
-
-Optional method signature is not enabled. [unsupported-syntax]
-
-   106|   ['m']?(): number; // ERROR: optional method signatures are tslib-only
-          ^^^^^^^^^^^^^^^^
-
-
-Error -------------------------------------------------------------------------------------------------- within.js:123:1
+Error -------------------------------------------------------------------------------------------------- within.js:122:1
 
 Cannot cast `lf.a()` to `"p"` because `"q"` [1] is incompatible with `"p"` [2]. [incompatible-type]
 
-   within.js:123:1
-   123| lf.a() as 'p'; // ERROR: 'q' is not 'p'
+   within.js:122:1
+   122| lf.a() as 'p'; // ERROR: 'q' is not 'p'
         ^^^^^^
 
 References:
-   within.js:118:12
-   118|   ['a'](): 'q';
+   within.js:117:12
+   117|   ['a'](): 'q';
                    ^^^ [1]
-   within.js:123:11
-   123| lf.a() as 'p'; // ERROR: 'q' is not 'p'
+   within.js:122:11
+   122| lf.a() as 'p'; // ERROR: 'q' is not 'p'
                   ^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:133:1
+Error -------------------------------------------------------------------------------------------------- within.js:132:1
 
 Cannot cast `vf.a()` to `"q"` because `"p"` [1] is incompatible with `"q"` [2]. [incompatible-type]
 
-   within.js:133:1
-   133| vf.a() as 'q'; // ERROR: 'p' is not 'q'
+   within.js:132:1
+   132| vf.a() as 'q'; // ERROR: 'p' is not 'q'
         ^^^^^^
 
 References:
-   within.js:129:8
-   129|   a(): 'p';
+   within.js:128:8
+   128|   a(): 'p';
                ^^^ [1]
-   within.js:133:11
-   133| vf.a() as 'q'; // ERROR: 'p' is not 'q'
+   within.js:132:11
+   132| vf.a() as 'q'; // ERROR: 'p' is not 'q'
                   ^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:140:1
+Error -------------------------------------------------------------------------------------------------- within.js:139:1
 
 Cannot cast `vl.a()` to `"q"` because `"p"` [1] is incompatible with `"q"` [2]. [incompatible-type]
 
-   within.js:140:1
-   140| vl.a() as 'q'; // ERROR: 'p' is not 'q'
+   within.js:139:1
+   139| vl.a() as 'q'; // ERROR: 'p' is not 'q'
         ^^^^^^
 
 References:
-   within.js:135:8
-   135|   a(): 'p';
+   within.js:134:8
+   134|   a(): 'p';
                ^^^ [1]
-   within.js:140:11
-   140| vl.a() as 'q'; // ERROR: 'p' is not 'q'
+   within.js:139:11
+   139| vl.a() as 'q'; // ERROR: 'p' is not 'q'
                   ^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:151:1
+Error -------------------------------------------------------------------------------------------------- within.js:150:1
 
 Cannot cast `tv.a()` to `"q"` because `"z"` [1] is incompatible with `"q"` [2]. [incompatible-type]
 
-   within.js:151:1
-   151| tv.a() as 'q'; // ERROR: 'z' is not 'q'
+   within.js:150:1
+   150| tv.a() as 'q'; // ERROR: 'z' is not 'q'
         ^^^^^^
 
 References:
-   within.js:147:13
-   147|   [dup2](): 'z';
+   within.js:146:13
+   146|   [dup2](): 'z';
                     ^^^ [1]
-   within.js:151:11
-   151| tv.a() as 'q'; // ERROR: 'z' is not 'q'
+   within.js:150:11
+   150| tv.a() as 'q'; // ERROR: 'z' is not 'q'
                   ^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:161:1
+Error -------------------------------------------------------------------------------------------------- within.js:160:1
 
 Cannot cast `al.a` to `"q"` because `"p"` [1] is incompatible with `"q"` [2]. [incompatible-type]
 
-   within.js:161:1
-   161| al.a as 'q'; // ERROR: 'p' is not 'q'
+   within.js:160:1
+   160| al.a as 'q'; // ERROR: 'p' is not 'q'
         ^^^^
 
 References:
-   within.js:157:12
-   157|   get a(): 'p';
+   within.js:156:12
+   156|   get a(): 'p';
                    ^^^ [1]
-   within.js:161:9
-   161| al.a as 'q'; // ERROR: 'p' is not 'q'
+   within.js:160:9
+   160| al.a as 'q'; // ERROR: 'p' is not 'q'
                 ^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------------- within.js:168:1
+Error -------------------------------------------------------------------------------------------------- within.js:167:1
 
 Cannot cast `af.a()` to `"p"` because `"q"` [1] is incompatible with `"p"` [2]. [incompatible-type]
 
-   within.js:168:1
-   168| af.a() as 'p'; // ERROR: the accessor lost the name, so 'q' is not 'p'
+   within.js:167:1
+   167| af.a() as 'p'; // ERROR: the accessor lost the name, so 'q' is not 'p'
         ^^^^^^
 
 References:
-   within.js:164:12
-   164|   [dup](): 'q';
+   within.js:163:12
+   163|   [dup](): 'q';
                    ^^^ [1]
-   within.js:168:11
-   168| af.a() as 'p'; // ERROR: the accessor lost the name, so 'q' is not 'p'
+   within.js:167:11
+   167| af.a() as 'p'; // ERROR: the accessor lost the name, so 'q' is not 'p'
                   ^^^ [2]
 
 
 
-Found 41 errors
+Found 40 errors

@@ -6,7 +6,6 @@
 
 [options]
 all=true
-experimental.tslib_syntax=true
 
 [lints]
 all=off

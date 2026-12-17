@@ -21,12 +21,12 @@ declare const fd: FlowDup;
 const s: string = fd.m('hi');
 const n: number = fd.m(1); // ERROR: last wins in Flow .js
 
-// Flow .js optional shorthand methods remain unsupported syntax
-interface BadFlowI {
-  m?(x: number): void; // ERROR: unsupported-syntax
+// Flow .js optional shorthand methods
+interface FlowI {
+  m?(x: number): void; // OK
 }
-type BadFlowO = {
-  m?(x: number): void, // ERROR: unsupported-syntax
+type FlowO = {
+  m?(x: number): void, // OK
 };
 
 import {FlowDeclClsCtor, FlowDeclClsCompOptCtor} from 'flow-ambient-mod';

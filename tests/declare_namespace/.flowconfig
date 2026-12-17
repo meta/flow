@@ -3,4 +3,3 @@ all=true
 enums=true
 builtin_lib=core-only
 react.runtime=automatic
-experimental.tslib_syntax=true

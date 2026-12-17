@@ -28,7 +28,7 @@ new B() as A_or_C; // error: B ~> A|C
 new C() as A_or_C; // ok
 new D() as A_or_C; // error: D ~> A|C
 
-"foo" as InferInTemplateLiteral<"bar">; // OK: no crash
+"bar" as InferInTemplateLiteral<"bar">; // OK: no crash
 "foo" as InferInConstructorType<string>; // OK: no crash
 "foo" as InferInReadOnly<{x: string}>; // OK: no crash
-["foo", ["baz"]] as InferInTemplateLiteralAndTuple<["bar", "baz"]>; // OK: no crash (previously "out of order" in compact_table)
+["bar", ["baz"]] as InferInTemplateLiteralAndTuple<["bar", "baz"]>; // OK: no crash (previously "out of order" in compact_table)

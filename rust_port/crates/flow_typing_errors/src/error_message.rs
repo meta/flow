@@ -4295,8 +4295,6 @@ pub enum TSSyntaxKind {
     TSReadonlyType(Option<ReadonlyTypeKind>),
     TSClassAccessibility(ast::class::ts_accessibility::Kind),
     TSParameterProperty,
-    AbstractClass,
-    AbstractMethod,
     DeprecatedTypeParamColon,
 }
 
@@ -13746,8 +13744,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                         Message::MessageTSClassAccessibility(kind)
                     }
                     TSSyntaxKind::TSParameterProperty => Message::MessageTSParameterProperty,
-                    TSSyntaxKind::AbstractClass => Message::MessageAbstractClass,
-                    TSSyntaxKind::AbstractMethod => Message::MessageAbstractMethod,
                     TSSyntaxKind::DeprecatedTypeParamColon => {
                         Message::MessageDeprecatedTypeParamColonBound
                     }

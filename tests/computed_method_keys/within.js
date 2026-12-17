@@ -100,10 +100,9 @@ declare const poly: Poly;
 poly.id(1) as number; // OK
 poly.id(1) as string; // ERROR: number is not string
 
-// A computed key parses ahead of the optional-method `?`, which stays gated on
-// tslib syntax the same way a plain optional method is.
+// A computed key parses ahead of the optional-method `?`.
 interface Opt {
-  ['m']?(): number; // ERROR: optional method signatures are tslib-only
+  ['m']?(): number; // OK
 }
 
 // A computed method key and a plain method of the same name become overloads

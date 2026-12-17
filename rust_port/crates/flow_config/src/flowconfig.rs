@@ -263,7 +263,6 @@ pub mod opts {
         pub check_jsdoc: bool,
         pub ts_augmentation_support: TsAugmentationSupport,
         pub ts_syntax: Option<bool>,
-        pub tslib_syntax: Option<bool>,
         pub tsrs_checker: bool,
         pub typescript_library_definition_support: bool,
         pub typescript_library_definition_support_includes: Vec<FlowconfigGlobPattern>,
@@ -422,7 +421,6 @@ pub mod opts {
             check_jsdoc: false,
             ts_augmentation_support: TsAugmentationSupport::Off,
             ts_syntax: None,
-            tslib_syntax: None,
             tsrs_checker: false,
             typescript_library_definition_support: false,
             typescript_library_definition_support_includes: Vec::new(),
@@ -2325,14 +2323,7 @@ pub mod opts {
                 )
             }),
             ("experimental.tslib_syntax", |values, config| {
-                parse_boolean(
-                    |opts, v| {
-                        opts.tslib_syntax = Some(v);
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
+                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             ("experimental.tsrs_checker", |values, config| {
                 parse_boolean(

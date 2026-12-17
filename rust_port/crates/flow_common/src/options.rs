@@ -241,7 +241,6 @@ pub struct Options {
     pub check_jsdoc: bool,
     pub ts_augmentation_support: TsAugmentationSupport,
     pub ts_syntax: bool,
-    pub tslib_syntax: bool,
     pub tsrs_checker: bool,
     pub typescript_library_definition_support: bool,
     pub type_expansion_recursion_limit: i32,

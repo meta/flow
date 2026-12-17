@@ -1020,7 +1020,6 @@ fn empty_interface_annot(loc: ALoc) -> ast::types::Type<ALoc, ALoc> {
 /// `[name]` rather than a generic `[symbol]`.
 fn convert_unique_symbol<'a>(
     cx: &mut Context<'a>,
-    t: &ast::types::Type<ALoc, ALoc>,
     loc: &ALoc,
     symbol_loc: &ALoc,
     comments: &Option<ast::Syntax<ALoc, ()>>,
@@ -1029,26 +1028,12 @@ fn convert_unique_symbol<'a>(
     use flow_parser::ast::types::TypeInner;
     use flow_typing_type::type_::unique_symbol_t;
 
-    if !cx.tslib_syntax() {
-        error_type(
-            cx,
-            loc.dupe(),
-            ErrorMessage::EUnsupportedSyntax(Box::new((
-                loc.dupe(),
-                intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                    TsLibSyntaxKind::UniqueSymbolType,
-                ),
-            ))),
-            t,
-        )
-    } else {
-        let rt = unique_symbol_t::at(cx.make_aloc_id(loc), loc.dupe(), name_hint);
-        ast::types::Type::new(TypeInner::UniqueSymbol {
-            loc: (loc.dupe(), rt),
-            symbol_loc: symbol_loc.dupe(),
-            comments: comments.clone(),
-        })
-    }
+    let rt = unique_symbol_t::at(cx.make_aloc_id(loc), loc.dupe(), name_hint);
+    ast::types::Type::new(TypeInner::UniqueSymbol {
+        loc: (loc.dupe(), rt),
+        symbol_loc: symbol_loc.dupe(),
+        comments: comments.clone(),
+    })
 }
 
 /// Convert a type in a position that binds exactly one value, where a bare
@@ -1075,7 +1060,6 @@ fn convert_single_binding_value<'a>(
     {
         Ok(convert_unique_symbol(
             cx,
-            value,
             loc,
             symbol_loc,
             comments,
@@ -1099,17 +1083,12 @@ pub(crate) fn bare_unique_symbol_loc(t: &ast::types::Type<ALoc, ALoc>) -> Option
 }
 
 /// Report a bare `unique symbol` written where the annotation cannot stand for
-/// one symbol. Reports nothing when `unique symbol` is not enabled at all, since
-/// the annotation is then rejected outright by [`convert_unique_symbol`] and
-/// saying where it may appear would only point at another error.
+/// one symbol.
 fn report_unique_symbol<'a>(
     cx: &mut Context<'a>,
     value: &ast::types::Type<ALoc, ALoc>,
     kind: intermediate_error_types::UnsupportedSyntax,
 ) {
-    if !cx.tslib_syntax() {
-        return;
-    }
     if let Some(loc) = bare_unique_symbol_loc(value) {
         flow_js_utils::add_output_non_speculating(
             cx,
@@ -1358,9 +1337,8 @@ fn convert_inner<'a>(
         // position a single annotation would be shared by every value written
         // against it, which would make distinct runtime symbols compare equal.
         // The positions that do bind one value call `convert_unique_symbol`
-        // directly. Where the syntax is not enabled at all, that call is still
-        // the one to make: it reports the feature rather than the position.
-        TypeInner::UniqueSymbol { loc, .. } if cx.tslib_syntax() => error_type(
+        // directly.
+        TypeInner::UniqueSymbol { loc, .. } => error_type(
             cx,
             loc.dupe(),
             ErrorMessage::EUnsupportedSyntax(Box::new((
@@ -1369,11 +1347,6 @@ fn convert_inner<'a>(
             ))),
             t,
         ),
-        TypeInner::UniqueSymbol {
-            loc,
-            symbol_loc,
-            comments,
-        } => convert_unique_symbol(cx, t, loc, symbol_loc, comments, None),
         TypeInner::Nullable { loc, inner } => {
             let t_ast = convert_inner(cx, env, &inner.argument)?;
             let inner_t = t_ast.loc().1.dupe();
@@ -3498,33 +3471,6 @@ fn convert_inner<'a>(
                     let Ok(v) = polymorphic_ast_mapper::type_(&mut typed_ast_utils::ErrorMapper, t);
                     v
                 }
-            } else if (variance_op.is_some() || name_type.is_some()) && !cx.tslib_syntax() {
-                if variance_op.is_some() {
-                    flow_js_utils::add_output_non_speculating(
-                        cx,
-                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                            mapped_type_loc.dupe(),
-                            flow_typing_errors::intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                                flow_typing_errors::intermediate_error_types::TsLibSyntaxKind::ReadonlyMappedTypeVarianceOp,
-                            ),
-                        ))),
-                    );
-                }
-                if name_type.is_some() {
-                    flow_js_utils::add_output_non_speculating(
-                        cx,
-                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                            obj_loc.dupe(),
-                            flow_typing_errors::intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                                flow_typing_errors::intermediate_error_types::TsLibSyntaxKind::MappedTypeKeyRemapping,
-                            ),
-                        ))),
-                    );
-                }
-                {
-                    let Ok(v) = polymorphic_ast_mapper::type_(&mut typed_ast_utils::ErrorMapper, t);
-                    v
-                }
             } else {
                 use flow_parser::ast::types::object::MappedTypeOptionalFlag;
                 let mapped_type_optionality = match optional {
@@ -3920,32 +3866,18 @@ fn convert_inner<'a>(
             })
         }
         TypeInner::TemplateLiteral { loc, inner } => {
-            if !cx.tslib_syntax() {
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        loc.dupe(),
-                        intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                            TsLibSyntaxKind::TemplateLiteralType,
-                        ),
-                    ))),
-                );
-                let Ok(v) = polymorphic_ast_mapper::type_(&mut typed_ast_utils::ErrorMapper, t);
-                v
-            } else {
-                let quasis = inner.quasis.iter().map(|q| q.value.cooked.dupe()).collect();
-                let (ts, type_asts) = convert_list_inner(cx, env, &inner.types)?;
-                let result_t = template_literal_type::resolve(quasis, ts, loc.dupe(), cx);
-                ast::types::Type::new(TypeInner::TemplateLiteral {
-                    loc: (loc.dupe(), result_t),
-                    inner: ast::types::TypeTemplateLiteral {
-                        quasis: inner.quasis.clone(),
-                        types: type_asts.into(),
-                        comments: inner.comments.clone(),
-                    }
-                    .into(),
-                })
-            }
+            let quasis = inner.quasis.iter().map(|q| q.value.cooked.dupe()).collect();
+            let (ts, type_asts) = convert_list_inner(cx, env, &inner.types)?;
+            let result_t = template_literal_type::resolve(quasis, ts, loc.dupe(), cx);
+            ast::types::Type::new(TypeInner::TemplateLiteral {
+                loc: (loc.dupe(), result_t),
+                inner: ast::types::TypeTemplateLiteral {
+                    quasis: inner.quasis.clone(),
+                    types: type_asts.into(),
+                    comments: inner.comments.clone(),
+                }
+                .into(),
+            })
         }
         TypeInner::ConstructorType {
             loc,
@@ -3953,151 +3885,122 @@ fn convert_inner<'a>(
             from_jsdoc,
             inner: func,
         } => {
-            if !cx.tslib_syntax() && !*from_jsdoc {
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        loc.dupe(),
-                        intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                            TsLibSyntaxKind::ConstructorType,
-                        ),
-                    ))),
-                );
-                let Ok(v) = polymorphic_ast_mapper::type_(&mut typed_ast_utils::ErrorMapper, t);
-                v
-            } else {
-                // Flow has no notion of abstract classes; flag `abstract new (...) => T`
-                // the same way an interface body's `abstract m(): T` is flagged in
-                // [add_interface_properties].
-                if *abstract_ && !cx.tslib_syntax() {
-                    flow_js_utils::add_output_non_speculating(
-                        cx,
-                        ErrorMessage::ETSSyntax(Box::new(
-                            flow_typing_errors::error_message::ETSSyntaxData {
-                                kind:
-                                    flow_typing_errors::error_message::TSSyntaxKind::AbstractMethod,
-                                loc: loc.dupe(),
-                            },
-                        )),
-                    );
-                }
-                // Desugar `new (params) => T` to an inline interface whose [inst_construct_t]
-                // carries the constructor signature.
-                let reason = reason::mk_annot_reason(None, loc.dupe());
-                let id = cx.make_aloc_id(loc);
-                let super_ = func_class_sig_types::class::Super::Interface(
-                    func_class_sig_types::class::InterfaceSuper {
-                        inline: true,
-                        extends: vec![],
-                        function_like: false,
-                        this_tparam: None,
-                        this_t: None,
-                    },
-                );
-                let iface_sig: func_class_sig_types::class::Class<FuncTypeParamsConfig> =
-                    class_sig::empty(
-                        id,
-                        None,
-                        loc.dupe(),
-                        reason.dupe(),
-                        None,
-                        env.tparams_map
-                            .iter()
-                            .map(|(k, v)| (k.dupe(), v.dupe()))
-                            .collect(),
-                        super_,
-                    );
-                let (fsig, func_ast) = mk_method_func_sig(
-                    cx,
-                    env,
-                    MethodKind::MethodKind { is_static: false },
-                    loc.dupe(),
-                    func,
-                )?;
-                class_sig::check_signature_compatibility(cx, reason.dupe(), &iface_sig);
-                // Store the raw method-bound funtype produced by
-                // [Func_type_sig.methodtype]; consumers in [flow_js/] normalize on
-                // read via [read_construct_t] (parallel to how [type_sig_merge.rs]
-                // also stores raw and lets the reader normalize).
-                let ctor_t = crate::func_sig::methodtype(
-                    cx,
+            // Desugar `new (params) => T` to an inline interface whose [inst_construct_t]
+            // carries the constructor signature.
+            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let id = cx.make_aloc_id(loc);
+            let super_ = func_class_sig_types::class::Super::Interface(
+                func_class_sig_types::class::InterfaceSuper {
+                    inline: true,
+                    extends: vec![],
+                    function_like: false,
+                    this_tparam: None,
+                    this_t: None,
+                },
+            );
+            let iface_sig: func_class_sig_types::class::Class<FuncTypeParamsConfig> =
+                class_sig::empty(
+                    id,
                     None,
-                    flow_typing_type::type_::dummy_this(loc.dupe()),
-                    &fsig,
+                    loc.dupe(),
+                    reason.dupe(),
+                    None,
+                    env.tparams_map
+                        .iter()
+                        .map(|(k, v)| (k.dupe(), v.dupe()))
+                        .collect(),
+                    super_,
                 );
-                let construct_id = cx.make_call_prop(ctor_t);
-                let iface_t = class_sig::thistype(cx, &iface_sig);
-                let mark_abstract = *abstract_ && cx.tslib_syntax();
-                let with_construct = {
-                    use std::rc::Rc;
+            let (fsig, func_ast) = mk_method_func_sig(
+                cx,
+                env,
+                MethodKind::MethodKind { is_static: false },
+                loc.dupe(),
+                func,
+            )?;
+            class_sig::check_signature_compatibility(cx, reason.dupe(), &iface_sig);
+            // Store the raw method-bound funtype produced by
+            // [Func_type_sig.methodtype]; consumers in [flow_js/] normalize on
+            // read via [read_construct_t] (parallel to how [type_sig_merge.rs]
+            // also stores raw and lets the reader normalize).
+            let ctor_t = crate::func_sig::methodtype(
+                cx,
+                None,
+                flow_typing_type::type_::dummy_this(loc.dupe()),
+                &fsig,
+            );
+            let construct_id = cx.make_call_prop(ctor_t);
+            let iface_t = class_sig::thistype(cx, &iface_sig);
+            let mark_abstract = *abstract_;
+            let with_construct = {
+                use std::rc::Rc;
 
-                    use flow_typing_type::type_::DefT;
-                    use flow_typing_type::type_::DefTInner;
-                    use flow_typing_type::type_::InstType;
-                    use flow_typing_type::type_::InstTypeInner;
-                    use flow_typing_type::type_::InstanceT;
-                    use flow_typing_type::type_::InstanceTInner;
-                    use flow_typing_type::type_::ThisInstanceTData;
-                    use flow_typing_type::type_::TypeInner as T;
-                    match &*iface_t {
-                        T::DefT(r, def_t) if let DefTInner::InstanceT(instance) = &**def_t => {
-                            let inner: &InstanceTInner = instance;
-                            let new_inst = InstType::new(InstTypeInner {
-                                inst_construct_t: Some(construct_id),
-                                inst_abstract: mark_abstract || inner.inst.inst_abstract,
-                                ..(*inner.inst).clone()
-                            });
-                            let new_instance = InstanceT::new(InstanceTInner {
-                                inst: new_inst,
-                                ..inner.clone()
-                            });
-                            Type::new(T::DefT(
-                                r.dupe(),
-                                DefT::new(DefTInner::InstanceT(Rc::new(new_instance))),
-                            ))
-                        }
-                        T::ThisInstanceT(data) => {
-                            let inner: &InstanceTInner = &data.instance;
-                            let new_inst = InstType::new(InstTypeInner {
-                                inst_construct_t: Some(construct_id),
-                                inst_abstract: mark_abstract || inner.inst.inst_abstract,
-                                ..(*inner.inst).clone()
-                            });
-                            let new_instance = InstanceT::new(InstanceTInner {
-                                inst: new_inst,
-                                ..inner.clone()
-                            });
-                            Type::new(T::ThisInstanceT(Box::new(ThisInstanceTData {
-                                reason: data.reason.dupe(),
-                                instance: new_instance,
-                                is_this: data.is_this,
-                                subst_name: data.subst_name.dupe(),
-                            })))
-                        }
-                        _ => {
-                            // Unreachable; defensive. [Class_type_sig.thistype] on a
-                            // freshly-built inline interface always returns one of the two
-                            // shapes above. Fire an internal error and recover with an any
-                            // rather than crashing the typechecker if the invariant is ever
-                            // violated.
-                            flow_js_utils::add_output_non_speculating(
+                use flow_typing_type::type_::DefT;
+                use flow_typing_type::type_::DefTInner;
+                use flow_typing_type::type_::InstType;
+                use flow_typing_type::type_::InstTypeInner;
+                use flow_typing_type::type_::InstanceT;
+                use flow_typing_type::type_::InstanceTInner;
+                use flow_typing_type::type_::ThisInstanceTData;
+                use flow_typing_type::type_::TypeInner as T;
+                match &*iface_t {
+                    T::DefT(r, def_t) if let DefTInner::InstanceT(instance) = &**def_t => {
+                        let inner: &InstanceTInner = instance;
+                        let new_inst = InstType::new(InstTypeInner {
+                            inst_construct_t: Some(construct_id),
+                            inst_abstract: mark_abstract || inner.inst.inst_abstract,
+                            ..(*inner.inst).clone()
+                        });
+                        let new_instance = InstanceT::new(InstanceTInner {
+                            inst: new_inst,
+                            ..inner.clone()
+                        });
+                        Type::new(T::DefT(
+                            r.dupe(),
+                            DefT::new(DefTInner::InstanceT(Rc::new(new_instance))),
+                        ))
+                    }
+                    T::ThisInstanceT(data) => {
+                        let inner: &InstanceTInner = &data.instance;
+                        let new_inst = InstType::new(InstTypeInner {
+                            inst_construct_t: Some(construct_id),
+                            inst_abstract: mark_abstract || inner.inst.inst_abstract,
+                            ..(*inner.inst).clone()
+                        });
+                        let new_instance = InstanceT::new(InstanceTInner {
+                            inst: new_inst,
+                            ..inner.clone()
+                        });
+                        Type::new(T::ThisInstanceT(Box::new(ThisInstanceTData {
+                            reason: data.reason.dupe(),
+                            instance: new_instance,
+                            is_this: data.is_this,
+                            subst_name: data.subst_name.dupe(),
+                        })))
+                    }
+                    _ => {
+                        // Unreachable; defensive. [Class_type_sig.thistype] on a
+                        // freshly-built inline interface always returns one of the two
+                        // shapes above. Fire an internal error and recover with an any
+                        // rather than crashing the typechecker if the invariant is ever
+                        // violated.
+                        flow_js_utils::add_output_non_speculating(
                                 cx,
                                 ErrorMessage::EInternal(Box::new((
                                     loc.dupe(),
                                     flow_typing_errors::error_message::InternalError::UnexpectedInlineInterfaceType,
                                 ))),
                             );
-                            any_t::at(AnySource::AnyError(None), loc.dupe())
-                        }
+                        any_t::at(AnySource::AnyError(None), loc.dupe())
                     }
-                };
-                ast::types::Type::new(TypeInner::ConstructorType {
-                    loc: (loc.dupe(), with_construct),
-                    abstract_: *abstract_,
-                    from_jsdoc: *from_jsdoc,
-                    inner: func_ast.into(),
-                })
-            }
+                }
+            };
+            ast::types::Type::new(TypeInner::ConstructorType {
+                loc: (loc.dupe(), with_construct),
+                abstract_: *abstract_,
+                from_jsdoc: *from_jsdoc,
+                inner: func_ast.into(),
+            })
         }
         TypeInner::Exists { loc, comments } => {
             flow_js_utils::add_output_non_speculating(
@@ -4248,80 +4151,55 @@ fn convert_qualification_with_lookup_mode<'a>(
             )
         }
         Identifier::ImportTypeAnnot(import) => {
-            if !cx.tslib_syntax() && !import.from_jsdoc {
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        import.loc.dupe(),
-                        intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                            TsLibSyntaxKind::ImportTypeAnnotation,
-                        ),
-                    ))),
-                );
-                let t = type_::any_t::at(type_::AnySource::AnyError(None), import.loc.dupe());
-                (
-                    t.dupe(),
-                    Identifier::ImportTypeAnnot(
-                        (ast::types::generic::ImportType {
-                            loc: (import.loc.dupe(), t),
-                            source: import.source.clone(),
-                            from_jsdoc: import.from_jsdoc,
-                            comments: import.comments.dupe(),
-                        })
-                        .into(),
-                    ),
-                )
-            } else {
-                // Resolve the module
-                let module_name = &import.source.1.value;
-                let mref = Userland::from_smol_str(module_name.dupe());
-                let source_module = match flow_js_utils::import_export_utils::get_module_type_or_any(
-                    cx,
-                    false,
-                    Some(type_::ImportKind::ImportType),
-                    import.source.0.dupe(),
-                    mref.dupe(),
-                ) {
-                    Ok(v) => v,
-                    Err(
-                        flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c),
-                    ) => return Err(flow_utils_concurrency::job_error::JobError::Canceled(c)),
-                    Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
-                        return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+            // Resolve the module
+            let module_name = &import.source.1.value;
+            let mref = Userland::from_smol_str(module_name.dupe());
+            let source_module = match flow_js_utils::import_export_utils::get_module_type_or_any(
+                cx,
+                false,
+                Some(type_::ImportKind::ImportType),
+                import.source.0.dupe(),
+                mref.dupe(),
+            ) {
+                Ok(v) => v,
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
+                }
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+                }
+                Err(err) => panic!("Should not be under speculation: {:?}", err),
+            };
+            let reason = reason::mk_reason(None, import.loc.dupe());
+            let namespace_symbol =
+                Symbol::mk_module_symbol(FlowSmolStr::new(mref.as_str()), import.loc.dupe());
+            let t = match flow_js_utils::import_export_utils::get_module_namespace_type(
+                cx,
+                reason,
+                namespace_symbol,
+                &source_module,
+            ) {
+                Ok(v) => v,
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
+                }
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+                }
+                Err(err) => panic!("Should not be under speculation: {:?}", err),
+            };
+            (
+                t.dupe(),
+                Identifier::ImportTypeAnnot(
+                    ast::types::generic::ImportType {
+                        loc: (import.loc.dupe(), t),
+                        source: import.source.clone(),
+                        from_jsdoc: import.from_jsdoc,
+                        comments: import.comments.dupe(),
                     }
-                    Err(err) => panic!("Should not be under speculation: {:?}", err),
-                };
-                let reason = reason::mk_reason(None, import.loc.dupe());
-                let namespace_symbol =
-                    Symbol::mk_module_symbol(FlowSmolStr::new(mref.as_str()), import.loc.dupe());
-                let t = match flow_js_utils::import_export_utils::get_module_namespace_type(
-                    cx,
-                    reason,
-                    namespace_symbol,
-                    &source_module,
-                ) {
-                    Ok(v) => v,
-                    Err(
-                        flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c),
-                    ) => return Err(flow_utils_concurrency::job_error::JobError::Canceled(c)),
-                    Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
-                        return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
-                    }
-                    Err(err) => panic!("Should not be under speculation: {:?}", err),
-                };
-                (
-                    t.dupe(),
-                    Identifier::ImportTypeAnnot(
-                        ast::types::generic::ImportType {
-                            loc: (import.loc.dupe(), t),
-                            source: import.source.clone(),
-                            from_jsdoc: import.from_jsdoc,
-                            comments: import.comments.dupe(),
-                        }
-                        .into(),
-                    ),
-                )
-            }
+                    .into(),
+                ),
+            )
         }
     })
 }
@@ -4541,120 +4419,84 @@ fn convert_typeof<'a>(
             (t, final_ast)
         }
         Target::Unqualified(ident) => {
-            if ident.name == "this" && !cx.tslib_syntax() {
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        ident.loc.dupe(),
-                        intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                            TsLibSyntaxKind::TypeofThis,
-                        ),
-                    ))),
-                );
-                let t = type_::any_t::at(type_::AnySource::AnyError(None), ident.loc.dupe());
-                let Ok(mapped) = polymorphic_ast_mapper::typeof_expression(
-                    &mut typed_ast_utils::ErrorMapper,
-                    target,
-                );
-                (t, mapped)
+            let t = if flow_typing_flow_js::type_inference_hooks_js::dispatch_id_hook(
+                &ident.name,
+                ident.loc.dupe(),
+            ) {
+                type_::unsoundness::at(type_::UnsoundnessKind::InferenceHooks, ident.loc.dupe())
             } else {
-                let t = if flow_typing_flow_js::type_inference_hooks_js::dispatch_id_hook(
+                let t = type_env::lookup_type_identifier(
+                    type_env::LookupMode::ForTypeof,
+                    cx,
                     &ident.name,
                     ident.loc.dupe(),
-                ) {
-                    type_::unsoundness::at(type_::UnsoundnessKind::InferenceHooks, ident.loc.dupe())
-                } else {
-                    let t = type_env::lookup_type_identifier(
-                        type_env::LookupMode::ForTypeof,
-                        cx,
-                        &ident.name,
-                        ident.loc.dupe(),
-                    )?;
-                    match type_env::param_type_view(cx, &ident.loc) {
-                        Some((view, tparams)) => {
-                            instantiate_param_type_view(cx, env, &ident.loc, view, &tparams)
-                        }
-                        None => t,
+                )?;
+                match type_env::param_type_view(cx, &ident.loc) {
+                    Some((view, tparams)) => {
+                        instantiate_param_type_view(cx, env, &ident.loc, view, &tparams)
                     }
-                };
-                (
-                    t.dupe(),
-                    Target::Unqualified(ast::Identifier::new(ast::IdentifierInner {
-                        loc: (ident.loc.dupe(), t),
-                        name: ident.name.dupe(),
-                        comments: ident.comments.dupe(),
-                    })),
-                )
-            }
+                    None => t,
+                }
+            };
+            (
+                t.dupe(),
+                Target::Unqualified(ast::Identifier::new(ast::IdentifierInner {
+                    loc: (ident.loc.dupe(), t),
+                    name: ident.name.dupe(),
+                    comments: ident.comments.dupe(),
+                })),
+            )
         }
         Target::Import(import) => {
-            if !cx.tslib_syntax() && !import.from_jsdoc {
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        import.loc.dupe(),
-                        intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                            TsLibSyntaxKind::TypeofImport,
-                        ),
-                    ))),
-                );
-                let t = type_::any_t::at(type_::AnySource::AnyError(None), import.loc.dupe());
-                let Ok(mapped) = polymorphic_ast_mapper::typeof_expression(
-                    &mut typed_ast_utils::ErrorMapper,
-                    target,
-                );
-                (t, mapped)
-            } else {
-                // Resolve the module
-                let module_name = &import.source.1.value;
-                let mref = Userland::from_smol_str(module_name.dupe());
-                let source_module = match flow_js_utils::import_export_utils::get_module_type_or_any(
-                    cx,
-                    false,
-                    Some(type_::ImportKind::ImportValue),
-                    import.source.0.dupe(),
-                    mref.dupe(),
-                ) {
-                    Ok(v) => v,
-                    Err(
-                        flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c),
-                    ) => return Err(flow_utils_concurrency::job_error::JobError::Canceled(c)),
-                    Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
-                        return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+            // Resolve the module
+            let module_name = &import.source.1.value;
+            let mref = Userland::from_smol_str(module_name.dupe());
+            let source_module = match flow_js_utils::import_export_utils::get_module_type_or_any(
+                cx,
+                false,
+                Some(type_::ImportKind::ImportValue),
+                import.source.0.dupe(),
+                mref.dupe(),
+            ) {
+                Ok(v) => v,
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
+                }
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+                }
+                Err(err) => panic!("Should not be under speculation: {:?}", err),
+            };
+            let reason = reason::mk_reason(None, import.loc.dupe());
+            let namespace_symbol =
+                Symbol::mk_module_symbol(FlowSmolStr::new(mref.as_str()), import.loc.dupe());
+            let t = match flow_js_utils::import_export_utils::get_module_namespace_type(
+                cx,
+                reason,
+                namespace_symbol,
+                &source_module,
+            ) {
+                Ok(v) => v,
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::Canceled(c));
+                }
+                Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
+                    return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
+                }
+                Err(err) => panic!("Should not be under speculation: {:?}", err),
+            };
+            (
+                t.dupe(),
+                Target::Import(
+                    ast::types::generic::ImportType {
+                        loc: (import.loc.dupe(), t),
+                        source: import.source.clone(),
+                        from_jsdoc: import.from_jsdoc,
+                        comments: import.comments.dupe(),
                     }
-                    Err(err) => panic!("Should not be under speculation: {:?}", err),
-                };
-                let reason = reason::mk_reason(None, import.loc.dupe());
-                let namespace_symbol =
-                    Symbol::mk_module_symbol(FlowSmolStr::new(mref.as_str()), import.loc.dupe());
-                let t = match flow_js_utils::import_export_utils::get_module_namespace_type(
-                    cx,
-                    reason,
-                    namespace_symbol,
-                    &source_module,
-                ) {
-                    Ok(v) => v,
-                    Err(
-                        flow_typing_flow_common::flow_js_utils::FlowJsException::WorkerCanceled(c),
-                    ) => return Err(flow_utils_concurrency::job_error::JobError::Canceled(c)),
-                    Err(flow_typing_flow_common::flow_js_utils::FlowJsException::TimedOut(t)) => {
-                        return Err(flow_utils_concurrency::job_error::JobError::TimedOut(t));
-                    }
-                    Err(err) => panic!("Should not be under speculation: {:?}", err),
-                };
-                (
-                    t.dupe(),
-                    Target::Import(
-                        ast::types::generic::ImportType {
-                            loc: (import.loc.dupe(), t),
-                            source: import.source.clone(),
-                            from_jsdoc: import.from_jsdoc,
-                            comments: import.comments.dupe(),
-                        }
-                        .into(),
-                    ),
-                )
-            }
+                    .into(),
+                ),
+            )
         }
     })
 }
@@ -5073,7 +4915,6 @@ fn convert_object<'a>(
         flow_utils_concurrency::job_error::JobError,
     > {
         use flow_parser::ast::expression::object::Key;
-        use flow_typing_errors::error_message::ETSSyntaxData;
         use flow_typing_errors::error_message::ErrorMessage;
         use flow_typing_type::type_::*;
         Ok(match &prop.value {
@@ -5084,26 +4925,6 @@ fn convert_object<'a>(
                 let method = prop.method;
                 let ts_method = method && cx.type_strictness_kind().is_typescript_loose();
                 let abstract_ = prop.abstract_;
-                if abstract_ && !cx.tslib_syntax() {
-                    flow_js_utils::add_output_non_speculating(
-                        cx,
-                        ErrorMessage::ETSSyntax(Box::new(ETSSyntaxData {
-                            kind: flow_typing_errors::error_message::TSSyntaxKind::AbstractMethod,
-                            loc: prop.loc.dupe(),
-                        })),
-                    );
-                }
-                if optional && method && !cx.tslib_syntax() {
-                    flow_js_utils::add_output_non_speculating(
-                        cx,
-                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                            prop.loc.dupe(),
-                            intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                                TsLibSyntaxKind::OptionalShorthandMethod,
-                            ),
-                        ))),
-                    );
-                }
                 let prop_of_name = |cx: &mut Context<'a>,
                                     env: &mut ConvertEnv,
                                     acc: &mut Acc,
@@ -6424,15 +6245,6 @@ fn convert_return_annotation_inner<'a>(
             let is_ts_file = flow_common::files::has_ts_ext(cx.file());
             match meth_kind {
                 MethodKind::ConstructorKind => {
-                    if !cx.tslib_syntax() {
-                        flow_js_utils::add_output_non_speculating(
-                            cx,
-                            ErrorMessage::EUnsupportedSyntax(Box::new((
-                                loc.dupe(),
-                                intermediate_error_types::UnsupportedSyntax::DeclareClassMethodMissingReturnType,
-                            ))),
-                        );
-                    }
                     let void_t = type_::ts_void::at(loc.dupe());
                     (void_t, ReturnAnnotation::Missing(loc.dupe()), None)
                 }
@@ -7953,30 +7765,11 @@ fn add_interface_properties<'a>(
                 prop_asts.push(error_prop);
             }
             Property::NormalProperty(np) => {
-                // The [override] modifier is only meaningful on classes /
-                // [declare class]. For pure object-type / interface bodies
-                // (the [ObjKind::Interface] case) it has no TS-aligned semantics, so
-                // keep rejecting it unconditionally. For [ObjKind::DeclareClass]
-                // under the [tslib_syntax] gate, thread it through to the
-                // same per-side [override_members] tracking that regular
-                // classes use; [check_override_obligations] will fire any
-                // errors. With the gate off, fall back to the
-                // [EUnsupportedSyntax] rejection (matches what regular
-                // classes do via [statement.rs]).
-                let override_on_declare_class = np.override_
-                    && obj_kind == intermediate_error_types::ObjKind::DeclareClass
-                    && cx.tslib_syntax();
-                if np.override_ && !override_on_declare_class {
-                    flow_js_utils::add_output_non_speculating(
-                        cx,
-                        ErrorMessage::EUnsupportedSyntax(Box::new((
-                            np.loc.dupe(),
-                            intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                                TsLibSyntaxKind::OverrideModifier,
-                            ),
-                        ))),
-                    );
-                }
+                // The parser only accepts [override] in [declare class] bodies. Thread
+                // it through to the same per-side [override_members] tracking that
+                // regular classes use; [check_override_obligations] will fire any errors.
+                let override_on_declare_class =
+                    np.override_ && obj_kind == intermediate_error_types::ObjKind::DeclareClass;
                 let init_ = &np.init;
                 let is_ts_private = match &np.ts_accessibility {
                     Some(acc) => {
@@ -8072,17 +7865,7 @@ fn add_interface_properties<'a>(
                     );
                     prop_asts.push(error_prop);
                 } else {
-                    let abstract_on = np.abstract_ && cx.tslib_syntax();
-                    if np.abstract_ && !cx.tslib_syntax() {
-                        flow_js_utils::add_output_non_speculating(
-                            cx,
-                            ErrorMessage::ETSSyntax(Box::new(ETSSyntaxData {
-                                kind:
-                                    flow_typing_errors::error_message::TSSyntaxKind::AbstractMethod,
-                                loc: np.loc.dupe(),
-                            })),
-                        );
-                    }
+                    let abstract_on = np.abstract_;
                     if abstract_on && !enclosing_class_abstract {
                         let member_name = match &np.key {
                             ast::expression::object::Key::Identifier(id) => id.name.dupe(),
@@ -8103,23 +7886,6 @@ fn add_interface_properties<'a>(
                                 },
                             )),
                         );
-                    }
-                    if np.optional && np.method && !cx.tslib_syntax() {
-                        flow_js_utils::add_output_non_speculating(
-                            cx,
-                            ErrorMessage::EUnsupportedSyntax(Box::new((
-                                np.loc.dupe(),
-                                intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                                    TsLibSyntaxKind::OptionalShorthandMethod,
-                                ),
-                            ))),
-                        );
-                        let Ok(error_prop) = polymorphic_ast_mapper::object_type_property(
-                            &mut typed_ast_utils::ErrorMapper,
-                            prop,
-                        );
-                        prop_asts.push(error_prop);
-                        continue;
                     }
                     use flow_parser::ast::expression::object::Key;
                     let ambiguous_numeric_key = matches!(
@@ -10107,23 +9873,6 @@ pub fn mk_declare_class_sig<'a>(
                     &impls.interfaces,
                     |iface| -> Result<_, flow_utils_concurrency::job_error::JobError> {
                         let id = &iface.id;
-                        match id {
-                            ast::types::generic::Identifier::Qualified(_)
-                            | ast::types::generic::Identifier::ImportTypeAnnot(_)
-                                if !cx.tslib_syntax() =>
-                            {
-                                flow_js_utils::add_output_non_speculating(
-                                    cx,
-                                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                                        iface.loc.dupe(),
-                                        intermediate_error_types::UnsupportedSyntax::TSLibSyntax(
-                                            TsLibSyntaxKind::ImplementsDottedPath,
-                                        ),
-                                    ))),
-                                );
-                            }
-                            _ => {}
-                        }
                         let (c, id_typed) = convert_qualification(cx, id)?;
                         let c = resolve_import_type_for_extends(cx, id, c)?;
                         let (typeapp, targs_ast) = match &iface.targs {
@@ -10192,7 +9941,7 @@ pub fn mk_declare_class_sig<'a>(
         );
         // All classes have a static "name" property.
         class_sig::add_name_field(&mut iface_sig);
-        let abstract_on = decl.abstract_ && cx.tslib_syntax();
+        let abstract_on = decl.abstract_;
         if abstract_on {
             iface_sig.abstract_ = true;
         }

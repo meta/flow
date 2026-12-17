@@ -628,7 +628,7 @@ You do not need `override` when implementing an inherited abstract member or red
 
 Flow still checks that every explicit `override` modifier has a valid inherited target, even in an ambient declaration. Members must also remain compatible with their inherited types.
 
-The default value for `no_implicit_override` is `false`. See [override adoption](../types/classes.md#toc-override-adoption) for the required syntax option and tooling versions.
+The default value for `no_implicit_override` is `false`. See [override adoption](../types/classes.md#toc-override-adoption) for the required tooling versions.
 
 ### no_unchecked_indexed_access {#toc-no-unchecked-indexed-access}
 

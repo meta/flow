@@ -157,7 +157,7 @@ The read-only typing applies only to static checks, **not runtime freezing**. Ne
 
 ### Adoption {#toc-satisfies-adoption}
 
-To use `satisfies`, set `experimental.tslib_syntax=true` in `.flowconfig` and use Flow and flow-parser 0.339.0+ and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
+To use `satisfies`, use Flow 0.348.0+, flow-parser 0.339.0+, and [Prettier 3.10.0+](../tools/prettier.md) with its built-in `flow` parser.
 
 ## When to use `as` versus `satisfies` {#toc-as-vs-satisfies}
 

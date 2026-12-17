@@ -153,7 +153,7 @@ These forms appear only in type annotations. At runtime, JavaScript's `import('.
 
 ### Adoption {#toc-inline-import-types-adoption}
 
-To use this syntax, set `experimental.tslib_syntax=true` in `.flowconfig` and use Flow and flow-parser 0.339.0+ and Prettier 3.10.0+ with its built-in `flow` parser.
+To use this syntax, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in `flow` parser.
 
 ## See Also {#toc-see-also}
 

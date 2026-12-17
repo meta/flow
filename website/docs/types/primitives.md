@@ -489,7 +489,7 @@ const keys: Array<Key> = [key];
 
 #### Adoption {#toc-unique-symbols-adoption}
 
-To use `unique symbol` annotations, set `experimental.tslib_syntax=true` in `.flowconfig` and use Flow and flow-parser 0.339.0+ and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
+To use `unique symbol` annotations, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
 
 ### Well-known symbols {#toc-well-known-symbols}
 

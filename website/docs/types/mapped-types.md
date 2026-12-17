@@ -180,7 +180,7 @@ type RemappedArray = {[K in keyof ArraySource as K]: ArraySource[K]}; // ERROR: 
 
 ### Adoption {#toc-key-remapping-adoption}
 
-To use key remapping and signed `+readonly`/`-readonly` modifiers, set `experimental.tslib_syntax=true` in `.flowconfig` and use Flow and flow-parser 0.339.0+ and [Prettier 3.10.0+ with its built-in `flow` parser](../tools/prettier.md).
+To use key remapping and signed `+readonly`/`-readonly` modifiers, use Flow 0.348.0+, flow-parser 0.339.0+, and [Prettier 3.10.0+ with its built-in `flow` parser](../tools/prettier.md).
 
 ## Distributive Mapped Types {#toc-distributive-mapped-types}
 

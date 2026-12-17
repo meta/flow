@@ -68,7 +68,6 @@ fn default_sig_options() -> TypeSigOptions {
         locs_to_dirtify: vec![],
         is_ts_file: false,
         is_dts_file: false,
-        tslib_syntax: false,
         check_jsdoc: false,
         ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
         is_lib_file: false,
@@ -17519,66 +17518,6 @@ Module {
 }
 
 #[test]
-fn mapped_types_as_gate_off() {
-    // Without `experimental.tslib_syntax`, the `as` key-remapping clause is gated off in
-    // type_annotation and resolves to `any`. type_sig must mirror that, so an `as` mapped type
-    // defined in an imported file does not silently produce a different result than a locally
-    // defined one.
-    let input = r#"
-            type O = {foo: number, bar: string};
-    export type Id = {[key in keyof O as key]: O[key]};
-        "#;
-    let expected_output = r#"
-Locs:
-0. [2:12-14]
-1. [2:18-49]
-Type Sig:
-Module {
-    module_kind: CJSModule {
-        type_exports: [
-            ExportTypeBinding(
-                0,
-            ),
-        ],
-        exports: None,
-        info: CJSModuleInfo {
-            type_export_keys: [
-                "Id",
-            ],
-            type_stars: [],
-            strict: true,
-            platform_availability_set: None,
-            strictness_kind: Flow,
-        },
-    },
-    module_refs: [],
-    local_defs: [
-        TypeAlias(
-            DefTypeAlias {
-                id_loc: 0,
-                custom_error_loc_opt: None,
-                name: "Id",
-                tparams: Mono,
-                body: Annot(
-                    Any(
-                        1,
-                    ),
-                ),
-                strictness_kind: Flow,
-            },
-        ),
-    ],
-    dirty_local_defs: [],
-    remote_refs: [],
-    pattern_defs: [],
-    dirty_pattern_defs: [],
-    patterns: [],
-}
-"#;
-    assert_eq!(dedent_trim(expected_output), dedent_trim(&print_sig(input)))
-}
-
-#[test]
 fn mapped_types_minus_optional() {
     let input = r#"
             type O = {foo: number, bar: string};
@@ -26735,7 +26674,6 @@ Module {
             Some(flow_parser::PERMISSIVE_PARSE_OPTIONS),
             Some(|opts: &mut TypeSigOptions| {
                 opts.is_ts_file = true;
-                opts.tslib_syntax = true;
                 opts.ts_augmentation_support = flow_common::options::TsAugmentationSupport::All;
             }),
         ))

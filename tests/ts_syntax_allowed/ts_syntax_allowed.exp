@@ -1090,17 +1090,17 @@ References:
                                      ^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------- satisfies.js:4:1
+Error ------------------------------------------------------------------------------------------------- satisfies.js:3:1
 
 Cannot cast `"hello"` to `number` because `"hello"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   satisfies.js:4:1
-   4| "hello" satisfies number; // ERROR: string is not a number — the subtype check still runs
+   satisfies.js:3:1
+   3| "hello" satisfies number; // ERROR: string is not a number — the subtype check still runs
       ^^^^^^^ [1]
 
 References:
-   satisfies.js:4:19
-   4| "hello" satisfies number; // ERROR: string is not a number — the subtype check still runs
+   satisfies.js:3:19
+   3| "hello" satisfies number; // ERROR: string is not a number — the subtype check still runs
                         ^^^^^^ [2]
 
 

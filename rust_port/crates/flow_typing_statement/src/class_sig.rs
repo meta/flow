@@ -1987,16 +1987,13 @@ fn post_inference_check_abstract_obligations<'cx>(
 // implements it. Members [x] itself re-declared as abstract do not
 // satisfy the obligation (those names live in [x.instance.abstract_members]).
 // Skipped entirely when [x] is itself abstract — an abstract subclass may
-// leave obligations open for its own concrete subclasses. Also skipped
-// when the experimental flag is off: [inst_abstract_props] is guaranteed
-// empty everywhere, so the walk would always find no obligations — pure
-// wasted work on every non-abstract class in every Flow root.
+// leave obligations open for its own concrete subclasses.
 fn check_abstract_obligations<'cx, C: crate::func_params_intf::Config>(
     cx: &mut Context<'cx>,
     def_reason: Reason,
     x: &class_types::Class<C>,
 ) {
-    if !cx.tslib_syntax() || x.abstract_ {
+    if x.abstract_ {
         return;
     }
     // Set of names [x] re-declares as abstract; these do not implement
@@ -2393,10 +2390,9 @@ fn check_override_side<'cx>(
 }
 
 // Verify [override] members and (under [no_implicit_override]) implicit
-// overrides. Mirrors [check_abstract_obligations]'s shape: gated on
-// [tslib_syntax], registered as a post-inference callback so super
-// resolution has completed, and walks both instance AND static sides
-// (unlike abstract, which is instance-only).
+// overrides. Mirrors [check_abstract_obligations]'s shape: registered as a
+// post-inference callback so super resolution has completed, and walks
+// both instance AND static sides (unlike abstract, which is instance-only).
 //
 // Skipped entirely for structural sigs ([interface], inline
 // [interface { ... }], inline construct sigs) — those forms have no
@@ -2408,7 +2404,7 @@ fn check_override_obligations<'cx, C: crate::func_params_intf::Config>(
     _def_reason: Reason,
     x: &class_types::Class<C>,
 ) {
-    if !cx.tslib_syntax() || structural(x) {
+    if structural(x) {
         return;
     }
     let instance_override = x.instance.override_members.clone();

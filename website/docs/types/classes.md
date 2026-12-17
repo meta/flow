@@ -418,7 +418,7 @@ Abstract classes and members follow TypeScript's model of an abstract base class
 
 #### Adoption {#toc-abstract-classes-adoption}
 
-To use this syntax, set `experimental.tslib_syntax=true` in `.flowconfig` and use Flow and flow-parser 0.339.0+ and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
+To use this syntax, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
 
 ### Overriding class members <SinceVersion version="0.339" /> {#toc-override}
 
@@ -553,7 +553,7 @@ Use `override` to catch refactoring mistakes, as you would in TypeScript. Flow's
 
 #### Adoption {#toc-override-adoption}
 
-To use this syntax, set `experimental.tslib_syntax=true` in `.flowconfig` and use Flow and flow-parser 0.339.0+ and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
+To use this syntax, use Flow 0.348.0+, flow-parser 0.339.0+, and Prettier 3.10.0+ with its built-in [`flow` parser](../tools/prettier.md).
 
 ### Class Constructors {#toc-class-fields-constructors}
 

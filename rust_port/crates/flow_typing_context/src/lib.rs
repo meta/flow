@@ -227,7 +227,6 @@ pub struct FrozenMetadata {
     pub check_jsdoc: bool,
     pub ts_augmentation_support: flow_common::options::TsAugmentationSupport,
     pub ts_syntax: bool,
-    pub tslib_syntax: bool,
     pub typescript_library_definition_support: bool,
     pub type_expansion_recursion_limit: i32,
     pub use_unknown_in_catch_variables: bool,
@@ -290,7 +289,6 @@ impl Default for FrozenMetadata {
             check_jsdoc: false,
             ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
             ts_syntax: false,
-            tslib_syntax: false,
             typescript_library_definition_support: false,
             type_expansion_recursion_limit: 3,
             use_unknown_in_catch_variables: false,
@@ -1120,7 +1118,6 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             check_jsdoc: options.check_jsdoc,
             ts_augmentation_support: options.ts_augmentation_support,
             ts_syntax: options.ts_syntax,
-            tslib_syntax: options.tslib_syntax,
             typescript_library_definition_support: options.typescript_library_definition_support,
             assert_operator: options.assert_operator,
             type_expansion_recursion_limit: options.type_expansion_recursion_limit,
@@ -1207,7 +1204,6 @@ pub fn docblock_overrides(
         metadata.overridable.check_jsdoc = false;
         let frozen = Rc::make_mut(&mut metadata.frozen);
         frozen.ts_syntax = true;
-        frozen.tslib_syntax = true;
         // TS `enum`s are a distinct feature from Flow Enums and are always available
         // in .ts files, regardless of the `enums` option (which gates Flow Enums).
         frozen.enable_enums = true;
@@ -2124,10 +2120,6 @@ impl<'a> Context<'a> {
 
     pub fn ts_syntax(&self) -> bool {
         self.inner().metadata.frozen.ts_syntax || self.is_global_lib_context()
-    }
-
-    pub fn tslib_syntax(&self) -> bool {
-        self.inner().metadata.frozen.tslib_syntax || self.is_global_lib_context()
     }
 
     /// Whether TypeScript's definite assignment assertions (`let x!: T`, `value!: T`) are
