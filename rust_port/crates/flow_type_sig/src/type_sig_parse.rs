@@ -11830,21 +11830,15 @@ fn declare_class_props<'arena, 'ast>(
                     {
                         let fn_loc = tbls.push_loc(fn_loc.dupe());
                         let id_loc = tbls.push_loc(id_loc);
-                        let def = function_type(
-                            name.as_str() != "constructor",
-                            opts,
-                            scope,
-                            scopes,
-                            tbls,
-                            xs,
-                            inner.as_ref(),
-                        );
+                        let is_ctor = !p.static_ && name.as_str() == "constructor";
+                        let def =
+                            function_type(!is_ctor, opts, scope, scopes, tbls, xs, inner.as_ref());
                         acc.append_method(
                             p.static_,
                             name.dupe(),
                             id_loc,
                             fn_loc,
-                            p.optional && name.as_str() != "constructor",
+                            p.optional && !is_ctor,
                             def,
                         );
                         mark_abstract(is_abstract, &name, acc);
@@ -11974,18 +11968,33 @@ fn declare_class_props<'arena, 'ast>(
 
         match resolve_prop_key(&p.key) {
             ResolvedPropKey::Named(name, id_loc) => {
-                add_named_prop(
-                    opts,
-                    scope,
-                    scopes,
-                    tbls,
-                    xs,
-                    acc,
-                    p,
-                    is_abstract,
-                    name,
-                    id_loc,
-                );
+                if p.method
+                    && !p.static_
+                    && matches!(&p.key, ast::expression::object::Key::Computed(_))
+                    && name.as_str() == "constructor"
+                {
+                    add_computed_prop(opts, scope, scopes, tbls, xs, acc, p, |tbls, _, _| {
+                        let ref_loc = tbls.push_loc(id_loc);
+                        let key_val = Parsed::Value(Box::new(ParsedValue::StringLit(Box::new((
+                            ref_loc.dupe(),
+                            name,
+                        )))));
+                        (key_val, ref_loc)
+                    });
+                } else {
+                    add_named_prop(
+                        opts,
+                        scope,
+                        scopes,
+                        tbls,
+                        xs,
+                        acc,
+                        p,
+                        is_abstract,
+                        name,
+                        id_loc,
+                    );
+                }
             }
             ResolvedPropKey::ComputedTypeof { loc, target } => {
                 add_computed_prop(opts, scope, scopes, tbls, xs, acc, p, |tbls, scopes, xs| {
@@ -15149,17 +15158,34 @@ fn class_def<'arena: 'ast, 'ast>(
                             ExpressionInner::StringLiteral { loc, inner, .. } => {
                                 let (fn_loc_node, id_loc, def) =
                                     parse_method_def(tbls, scopes, &mut xs, loc.dupe());
-                                acc.add_method(
-                                    *is_static,
-                                    inner.value.dupe(),
-                                    id_loc,
-                                    fn_loc_node,
-                                    async_,
-                                    generator,
-                                    uses_this,
-                                    false,
-                                    def,
-                                );
+                                if !*is_static && inner.value.as_str() == "constructor" {
+                                    let key_val = Parsed::Value(Box::new(ParsedValue::StringLit(
+                                        Box::new((id_loc.dupe(), inner.value.dupe())),
+                                    )));
+                                    acc.add_computed_method(
+                                        *is_static,
+                                        key_val,
+                                        id_loc,
+                                        fn_loc_node,
+                                        async_,
+                                        generator,
+                                        uses_this,
+                                        false,
+                                        def,
+                                    );
+                                } else {
+                                    acc.add_method(
+                                        *is_static,
+                                        inner.value.dupe(),
+                                        id_loc,
+                                        fn_loc_node,
+                                        async_,
+                                        generator,
+                                        uses_this,
+                                        false,
+                                        def,
+                                    );
+                                }
                             }
                             ExpressionInner::NumberLiteral { loc, inner, .. }
                                 if let Some(name) = numeric_property_name(inner.value) =>

@@ -19040,7 +19040,9 @@ pub fn mk_class_sig<'a>(
                                                 });
                                             let member_t =
                                                 flow_typing_type::type_util::slot_value_t(
-                                                    &func_t, optional,
+                                                    &func_t,
+                                                    optional
+                                                        && kind == ast::class::MethodKind::Method,
                                                 );
                                             Ok(ast::class::BodyElement::DeclareMethod(
                                                 ast::class::DeclareMethod {

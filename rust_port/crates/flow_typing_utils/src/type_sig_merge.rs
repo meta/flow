@@ -1122,19 +1122,28 @@ fn async_void_return<'cx>(cx: &mut Context<'cx>, loc: ALoc) -> Type {
     flow_js_utils::lookup_builtin_typeapp(cx, reason, "Promise", targs, strictness_kind)
 }
 
-fn add_default_constructor<T>(
+/// Set the class `"constructor"` property from an explicit named constructor or,
+/// for implicit `extends`, a default 0-arg constructor. Overwrites any computed
+/// proto method whose key resolved to `"constructor"`, matching ECMAScript,
+/// TypeScript, and `class_sig::elements` (a computed key never defines a class
+/// constructor).
+fn insert_class_constructor<T>(
     reason: Reason,
     extends: &ClassExtends<ALoc, T>,
+    ctor: Option<type_::Property>,
     props: &mut BTreeMap<Name, type_::Property>,
 ) {
+    let key = Name::new(FlowSmolStr::new_inline("constructor"));
+    if let Some(ctor) = ctor {
+        props.insert(key, ctor);
+        return;
+    }
     match extends {
         ClassExtends::ClassExplicitExtends { .. }
-        | ClassExtends::ClassExplicitExtendsApp { .. } => {}
+        | ClassExtends::ClassExplicitExtendsApp { .. } => {
+            props.remove(&key);
+        }
         ClassExtends::ClassImplicitExtends | ClassExtends::ObjectPrototypeExtendsNull => {
-            let key = Name::new(FlowSmolStr::new_inline("constructor"));
-            if props.contains_key(&key) {
-                return;
-            }
             let reason = reason.replace_desc(None);
             let return_t = type_::void::why(reason.dupe());
             let statics = type_::dummy_static(reason.dupe());
@@ -6152,14 +6161,14 @@ fn merge_this_class_t<'cx>(
             }
         }
         let mut proto_props_map: BTreeMap<Name, type_::Property> = BTreeMap::new();
+        let mut ctor: Option<type_::Property> = None;
         for (k, prop) in proto_props {
             let p = merge_class_prop(&env, cx, file, &prop, false);
-            let p = if k.as_str() == "constructor" {
-                type_::property::with_polarity(&p, Polarity::Positive)
+            if k.as_str() == "constructor" {
+                ctor = Some(type_::property::with_polarity(&p, Polarity::Positive));
             } else {
-                p
-            };
-            proto_props_map.insert(Name::new(k.dupe()), p);
+                proto_props_map.insert(Name::new(k.dupe()), p);
+            }
         }
         for (key, prop) in &computed_proto_props {
             if let Some(name) = resolve_computed_key(&env, cx, file, key) {
@@ -6175,20 +6184,20 @@ fn merge_this_class_t<'cx>(
                 }
             }
         }
-        match &inst_kind {
-            type_::InstanceKind::RecordKind { defaulted_props } => add_record_constructor(
+        if let type_::InstanceKind::RecordKind { defaulted_props } = &inst_kind {
+            add_record_constructor(
                 cx,
                 reason.dupe(),
                 &own_props_map,
                 defaulted_props,
                 &mut proto_props_map,
                 strictness_kind,
-            ),
-            _ => {}
-        };
+            );
+        } else {
+            insert_class_constructor(reason.dupe(), &extends, ctor, &mut proto_props_map);
+        }
         let own_props_pmap: type_::properties::PropertiesMap = own_props_map.into_iter().collect();
         let own_props = cx.generate_property_map(own_props_pmap);
-        add_default_constructor(reason.dupe(), &extends, &mut proto_props_map);
         let proto_props_pmap: type_::properties::PropertiesMap =
             proto_props_map.into_iter().collect();
         let proto_props = cx.generate_property_map(proto_props_pmap);
@@ -6918,6 +6927,7 @@ fn merge_declare_class<'cx>(
             let mut own_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
             let mut proto: BTreeMap<Name, type_::Property> = BTreeMap::new();
             let mut proto_locs: BTreeMap<Name, ALoc> = BTreeMap::new();
+            let mut ctor: Option<type_::Property> = None;
             for (k, prop) in own_props {
                 let p = merge_interface_prop(&env, cx, file, prop, false);
                 let p = name_symbol_field(p, k);
@@ -6927,16 +6937,14 @@ fn merge_declare_class<'cx>(
             }
             for (k, prop) in proto_props {
                 let p = merge_interface_prop(&env, cx, file, prop, false);
-                let p = if k.as_str() == "constructor" {
-                    type_::property::with_polarity(&p, Polarity::Positive)
+                if k.as_str() == "constructor" {
+                    ctor = Some(type_::property::with_polarity(&p, Polarity::Positive));
                 } else {
-                    p
-                };
-                let name = Name::new(k.dupe());
-                record_prop_loc(&mut proto_locs, &name, prop);
-                proto.insert(name, p);
+                    let name = Name::new(k.dupe());
+                    record_prop_loc(&mut proto_locs, &name, prop);
+                    proto.insert(name, p);
+                }
             }
-            add_default_constructor(reason_c.dupe(), extends, &mut proto);
             let mut fold_computed =
                 |computed_props: &[(
                     Pack::Packed<ALoc>,
@@ -6960,6 +6968,7 @@ fn merge_declare_class<'cx>(
                 };
             fold_computed(computed_own_props, &mut own, &mut own_locs);
             fold_computed(computed_proto_props, &mut proto, &mut proto_locs);
+            insert_class_constructor(reason_c.dupe(), extends, ctor, &mut proto);
             let mut to_pmap = |props: BTreeMap<Name, type_::Property>| {
                 let pmap: type_::properties::PropertiesMap = props.into_iter().collect();
                 cx.generate_property_map(pmap)

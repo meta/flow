@@ -94,6 +94,22 @@ export interface CrossOptCtor {
 
 export declare class DeclOptCtor {
   constructor?(x: number);
+  static constructor?(): number;
+}
+
+export const KEY_CTOR = 'constructor' as const;
+export declare class BaseCtor {
+  constructor(x: string);
+}
+export declare class SubCompCtor extends BaseCtor {
+  [KEY_CTOR](x: number): void;
+}
+export declare class LitComputedCtor {
+  ['constructor']?(x: number): void;
+}
+export declare class BothCtors {
+  constructor(x: string);
+  ['constructor'](x: number): void;
 }
 
 export const KEY_M = 'm' as const;

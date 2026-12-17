@@ -28,3 +28,11 @@ interface BadFlowI {
 type BadFlowO = {
   m?(x: number): void, // ERROR: unsupported-syntax
 };
+
+import {FlowDeclClsCtor, FlowDeclClsCompOptCtor} from 'flow-ambient-mod';
+
+new FlowDeclClsCtor('a');
+new FlowDeclClsCtor(); // ERROR: constructor not clobbered by computed [KEY_CTOR]?
+
+new FlowDeclClsCompOptCtor();
+new FlowDeclClsCompOptCtor(1); // ERROR: computed [KEY_CTOR]? is not a constructor; default 0-arg ctor applies

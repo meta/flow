@@ -23,6 +23,9 @@ import {
   type ReqOver,
   type CrossOptCtor,
   DeclOptCtor,
+  SubCompCtor,
+  LitComputedCtor,
+  BothCtors,
   type CompFirst,
   type SymObjOrder,
   type CompFieldSandwich,
@@ -199,6 +202,13 @@ crossCtor.constructor(); // ERROR: unnarrowed
 localCtor.constructor(); // ERROR: unnarrowed
 new LocalDeclOptCtor(1);
 new DeclOptCtor(1);
+const badStaticCtor: {constructor(): number} = DeclOptCtor; // ERROR: static constructor? stays optional cross-file
+new SubCompCtor('a');
+new SubCompCtor(1); // ERROR: computed [KEY_CTOR] does not clobber BaseCtor constructor
+new LitComputedCtor();
+new LitComputedCtor(1); // ERROR: computed ['constructor']? is not a constructor
+new BothCtors('a');
+new BothCtors(1); // ERROR: computed ['constructor'] does not overload explicit constructor
 
 // 12. Computed + plain method source ordering & field shadowing across files
 declare const compFirst: CompFirst;

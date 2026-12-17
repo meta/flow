@@ -8679,9 +8679,10 @@ fn add_interface_properties<'a>(
                                                 == intermediate_error_types::ObjKind::Interface;
                                         let meth_kind = match name.as_str() {
                                             "constructor"
-                                                if !(np.optional
-                                                    && obj_kind
-                                                        == intermediate_error_types::ObjKind::Interface) =>
+                                                if !np.static_
+                                                    && !(np.optional
+                                                        && obj_kind
+                                                            == intermediate_error_types::ObjKind::Interface) =>
                                             {
                                                 MethodKind::ConstructorKind
                                             }

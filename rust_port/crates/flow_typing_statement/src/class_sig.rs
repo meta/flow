@@ -821,6 +821,7 @@ fn elements<'a, C: crate::func_params_intf::Config>(
     cx: &mut Context<'a>,
     this: Type,
     static_: bool,
+    is_class_instance: bool,
     constructor: Option<(Option<ALoc>, Type)>,
     s: &class_types::Signature<C>,
 ) -> (
@@ -903,9 +904,16 @@ fn elements<'a, C: crate::func_params_intf::Config>(
         }
     }
     let has_constructor = constructor.is_some();
-    // Re-add the constructor as a method.
+    // Re-add the constructor as a method, or drop any computed `"constructor"`
+    // prototype method on a class with explicit `extends` so it never clobbers
+    // the superclass constructor.
     if let Some((loc, t)) = constructor {
-        methods.insert(Name::new(FlowSmolStr::new("constructor")), (loc, t, false));
+        methods.insert(
+            Name::new(FlowSmolStr::new_inline("constructor")),
+            (loc, t, false),
+        );
+    } else if is_class_instance {
+        methods.remove(&Name::new(FlowSmolStr::new_inline("constructor")));
     }
     // If there is a both a getter and a setter, then flow the setter type to
     // the getter. Otherwise just use the getter type or the setter type
@@ -1072,7 +1080,8 @@ fn statictype<'a, C: crate::func_params_intf::Config>(
     let s = &x.static_;
     let loc = x.static_.reason.loc().dupe();
     let this = type_util::class_type(this_or_mixed(loc, x), None);
-    let (inited_fields, fields, methods, call, _construct) = elements(cx, this, true, None, s);
+    let (inited_fields, fields, methods, call, _construct) =
+        elements(cx, this, true, false, None, s);
     let props: properties::PropertiesMap = {
         let mut seen = std::collections::BTreeSet::new();
         fields
@@ -1164,11 +1173,13 @@ fn insttype<'a, C: crate::func_params_intf::Config>(
             })
             .collect(),
     };
+    let resolved_inst_kind = inst_kind.unwrap_or_else(|| get_inst_kind(s));
     let loc = s.instance.reason.loc().dupe();
     let (initialized_fields, fields, methods, call, construct) = elements(
         cx,
         this_or_mixed(loc.dupe(), s),
         false,
+        matches!(resolved_inst_kind, InstanceKind::ClassKind),
         constructor,
         &s.instance,
     );
@@ -1199,7 +1210,7 @@ fn insttype<'a, C: crate::func_params_intf::Config>(
         inst_construct_t: construct.map(|t| cx.make_call_prop(t)),
         initialized_fields,
         initialized_static_fields,
-        inst_kind: inst_kind.unwrap_or_else(|| get_inst_kind(s)),
+        inst_kind: resolved_inst_kind,
         inst_dicts: s.instance.dicts.clone().into(),
         class_private_fields: fields_to_prop_map(cx, &s.instance.private_fields),
         class_private_static_fields: fields_to_prop_map(cx, &s.static_.private_fields),
@@ -1675,13 +1686,14 @@ fn check_super<'a, C: crate::func_params_intf::Config>(
         cx,
         this_or_mixed(inst_loc.dupe(), x),
         false,
+        false,
         None,
         &x.instance,
     );
     let static_ = {
         let this = type_util::class_type(this_or_mixed(inst_loc, x), None);
         // NOTE: The own, proto maps are disjoint by construction.
-        let (_, own, proto, _call, _construct) = elements(cx, this, true, None, &x.static_);
+        let (_, own, proto, _call, _construct) = elements(cx, this, true, false, None, &x.static_);
         let mut merged = own;
         for (k, v) in proto {
             merged.insert(k, v);
