@@ -5391,7 +5391,7 @@ fn object_type(
         }
     }
 
-    let mut fields = Vec::with_capacity(6);
+    let mut fields = Vec::with_capacity(7);
     if include_inexact {
         fields.push(("inexact", bool_value(object.inexact)));
     }
@@ -5400,6 +5400,9 @@ fn object_type(
     fields.push(("indexers", Value::Array(ixs)));
     fields.push(("callProperties", Value::Array(calls)));
     fields.push(("internalSlots", Value::Array(slots)));
+    if let Some(separator) = object.separator {
+        fields.push(("separator", string(separator.as_str())));
+    }
 
     node(
         offset_table,

@@ -281,6 +281,7 @@ fn normalize_jsdoc_generic(loc: Loc, g: &Arc<types::Generic<Loc, Loc>>) -> types
                                     exact: false,
                                     inexact: false,
                                     properties: Arc::from([]),
+                                    separator: None,
                                     comments: None,
                                 },
                             ),
@@ -330,6 +331,7 @@ fn normalize_jsdoc_generic(loc: Loc, g: &Arc<types::Generic<Loc, Loc>>) -> types
                     exact: false,
                     inexact: false,
                     properties: Arc::from([types::object::Property::Indexer(indexer)]),
+                    separator: None,
                     comments: obj_comments,
                 }),
             });

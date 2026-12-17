@@ -915,6 +915,32 @@ pub mod types {
             pub method: bool,
             pub comments: Option<Syntax<M, ()>>,
         }
+
+        #[derive(
+            Debug,
+            Clone,
+            Copy,
+            PartialEq,
+            Eq,
+            Hash,
+            PartialOrd,
+            Ord,
+            serde::Serialize,
+            serde::Deserialize
+        )]
+        pub enum Separator {
+            Comma,
+            Semicolon,
+        }
+
+        impl Separator {
+            pub fn as_str(self) -> &'static str {
+                match self {
+                    Separator::Comma => "comma",
+                    Separator::Semicolon => "semicolon",
+                }
+            }
+        }
     }
 
     #[derive(
@@ -932,6 +958,8 @@ pub mod types {
         pub exact: bool,
         pub inexact: bool,
         pub properties: Arc<[object::Property<M, T>]>,
+        /// The first separator token in the body, `None` when the body has none.
+        pub separator: Option<object::Separator>,
         pub comments: Option<Syntax<M, Arc<[Comment<M>]>>>,
     }
 

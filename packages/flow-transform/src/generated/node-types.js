@@ -1147,6 +1147,7 @@ export type ObjectTypeAnnotationProps = {
   >,
   readonly inexact: ObjectTypeAnnotationType['inexact'],
   readonly exact: ObjectTypeAnnotationType['exact'],
+  readonly separator?: ?ObjectTypeAnnotationType['separator'],
 };
 
 export type ObjectTypeCallPropertyProps = {
@@ -3592,6 +3593,7 @@ export function ObjectTypeAnnotation(props: {
       internalSlots: props.internalSlots.map(n => asDetachedNodeForCodeGen(n)),
       inexact: props.inexact,
       exact: props.exact,
+      separator: props.separator,
     },
   );
   setParentPointersInDirectChildren(node as $FlowFixMe);

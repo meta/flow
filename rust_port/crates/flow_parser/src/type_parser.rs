@@ -3301,22 +3301,30 @@ fn object_type(
         Ok(types::object::Property::SpreadProperty(spread))
     }
 
-    fn semicolon(env: &mut ParserEnv, exact: bool) -> Result<(), Rollback> {
+    fn semicolon(
+        env: &mut ParserEnv,
+        exact: bool,
+    ) -> Result<Option<types::object::Separator>, Rollback> {
         match peek::token(env) {
-            TokenKind::TComma | TokenKind::TSemicolon => {
+            TokenKind::TComma => {
                 eat::token(env)?;
+                Ok(Some(types::object::Separator::Comma))
             }
-            TokenKind::TRcurlybar if exact => {}
-            TokenKind::TRcurly if !exact => {}
+            TokenKind::TSemicolon => {
+                eat::token(env)?;
+                Ok(Some(types::object::Separator::Semicolon))
+            }
+            TokenKind::TRcurlybar if exact => Ok(None),
+            TokenKind::TRcurly if !exact => Ok(None),
             _ => {
                 if !((env.is_ts() || env.oxc_type_feature_parser_rules())
                     && peek::is_implicit_semicolon(env))
                 {
                     expect::error(env, &TokenKind::TComma)?
                 }
+                Ok(None)
             }
         }
-        Ok(())
     }
 
     fn error_unexpected_variance(
@@ -3708,6 +3716,7 @@ fn object_type(
         (
             Vec<types::object::Property<Loc, Loc>>,
             bool,
+            Option<types::object::Separator>,
             Vec<Comment<Loc>>,
         ),
         Rollback,
@@ -3717,13 +3726,14 @@ fn object_type(
         // allow_inexact implies allow_spread
         assert!(!allow_inexact || allow_spread);
         let mut props = Vec::new();
+        let mut separator = None;
 
         loop {
             let start_loc = peek::loc(env).dupe();
             match peek::token(env) {
-                TokenKind::TEof => return Ok((props, inexact, internal)),
-                TokenKind::TRcurlybar if exact => return Ok((props, inexact, internal)),
-                TokenKind::TRcurly if !exact => return Ok((props, inexact, internal)),
+                TokenKind::TEof => return Ok((props, inexact, separator, internal)),
+                TokenKind::TRcurlybar if exact => return Ok((props, inexact, separator, internal)),
+                TokenKind::TRcurly if !exact => return Ok((props, inexact, separator, internal)),
                 TokenKind::TEllipsis if allow_spread => {
                     let leading = peek::comments(env);
                     eat::token(env)?;
@@ -3732,14 +3742,14 @@ fn object_type(
                         | TokenKind::TSemicolon
                         | TokenKind::TRcurly
                         | TokenKind::TRcurlybar => {
-                            semicolon(env, exact)?;
+                            separator = separator.or(semicolon(env, exact)?);
                             match peek::token(env) {
                                 TokenKind::TRcurly if allow_inexact => {
-                                    return Ok((props, true, leading));
+                                    return Ok((props, true, separator, leading));
                                 }
                                 TokenKind::TRcurlybar => {
                                     env.error_at(start_loc, ParseError::InexactInsideExact)?;
-                                    return Ok((props, inexact, internal));
+                                    return Ok((props, inexact, separator, internal));
                                 }
                                 _ => {
                                     env.error_at(
@@ -3751,7 +3761,7 @@ fn object_type(
                         }
                         _ => {
                             let prop = spread_property(env, start_loc, leading)?;
-                            semicolon(env, exact)?;
+                            separator = separator.or(semicolon(env, exact)?);
                             props.push(prop);
                         }
                     }
@@ -3767,7 +3777,7 @@ fn object_type(
                         | TokenKind::TRcurly
                         | TokenKind::TRcurlybar => {
                             env.error_at(start_loc, ParseError::InexactInsideNonObject)?;
-                            semicolon(env, exact)?;
+                            separator = separator.or(semicolon(env, exact)?);
                         }
                         _ => {
                             let errors_to_add = peek::errors(env);
@@ -3777,7 +3787,7 @@ fn object_type(
                             // eat what they try to spread to try to continue parsing the remaining
                             // properties.
                             eat::token(env)?;
-                            semicolon(env, exact)?;
+                            separator = separator.or(semicolon(env, exact)?);
                         }
                     }
                 }
@@ -3814,7 +3824,7 @@ fn object_type(
                             );
                         }
                     }
-                    semicolon(env, exact)?;
+                    separator = separator.or(semicolon(env, exact)?);
                     props.push(prop);
                 }
             }
@@ -4263,17 +4273,18 @@ fn object_type(
             },
         )?;
 
-        let (properties, inexact, internal) = env.with_no_anon_function_type(false, |env| {
-            properties(
-                env,
-                _is_class,
-                allow_inexact,
-                _allow_spread,
-                exact,
-                false,
-                Vec::new(),
-            )
-        })?;
+        let (properties, inexact, separator, internal) =
+            env.with_no_anon_function_type(false, |env| {
+                properties(
+                    env,
+                    _is_class,
+                    allow_inexact,
+                    _allow_spread,
+                    exact,
+                    false,
+                    Vec::new(),
+                )
+            })?;
 
         let internal = [internal, peek::comments(env)].concat();
         expect::token(
@@ -4290,6 +4301,7 @@ fn object_type(
             exact,
             properties: properties.into(),
             inexact,
+            separator,
             comments: ast_utils::mk_comments_with_internal_opt(
                 Some(leading.into()),
                 Some(trailing.into()),

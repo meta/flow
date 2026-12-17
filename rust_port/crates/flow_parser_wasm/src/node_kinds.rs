@@ -1363,6 +1363,7 @@ define_nodes! {
         internalSlots: NodeList,
         inexact: Boolean,
         exact: Boolean,
+        separator: MaybeString,
     } from Type::Object { loc, inner }
         {=> self.serialize_type_object(loc, inner)},
     ObjectTypeProperty = 148 {

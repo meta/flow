@@ -3210,6 +3210,7 @@ impl<'a> Serializer<'a> {
 
     fn serialize_type_object(&mut self, loc: &Loc, obj: &ast::types::Object<Loc, Loc>) {
         // 147: ObjectTypeAnnotation — properties indexers callProperties internalSlots inexact exact
+        // separator
         self.write_node_header(NodeKind::ObjectTypeAnnotation, loc);
         // Properties are categorized into 4 separate NodeList sections
         // Serialize properties NodeList (NormalProperty + SpreadProperty + MappedType + PrivateField)
@@ -3338,6 +3339,12 @@ impl<'a> Serializer<'a> {
         }
         self.write_bool(obj.inexact);
         self.write_bool(obj.exact);
+        // Babel's `ObjectTypeAnnotation` has no `separator`.
+        self.write_str_opt(if self.is_babel() {
+            None
+        } else {
+            obj.separator.map(|separator| separator.as_str())
+        });
     }
 
     fn serialize_object_type_property(&mut self, p: &ast::types::object::NormalProperty<Loc, Loc>) {

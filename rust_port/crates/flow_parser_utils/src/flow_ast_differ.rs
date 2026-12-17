@@ -4977,12 +4977,14 @@ fn object_type(
         properties: props1,
         exact: exact1,
         inexact: inexact1,
+        separator: _,
         comments: comments1,
     } = ot1;
     let ast::types::Object {
         properties: props2,
         exact: exact2,
         inexact: inexact2,
+        separator: _,
         comments: comments2,
     } = ot2;
     // These are boolean literals, so structural equality is ok

@@ -2700,6 +2700,11 @@
         "type": "NodeBoolean",
         "name": "exact",
         "optional": false
+      },
+      {
+        "type": "NodeLabel",
+        "name": "separator",
+        "optional": true
       }
     ]
   },

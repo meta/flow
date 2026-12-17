@@ -526,6 +526,7 @@ impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, !> for TrailingCommentsRemover 
             exact: obj.exact,
             inexact: obj.inexact,
             properties: obj.properties.dupe(),
+            separator: obj.separator,
             comments: self.map_syntax_opt(obj.comments.as_ref()),
         }
     }

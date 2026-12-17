@@ -106,6 +106,7 @@ pub mod types {
                 exact,
                 inexact,
                 properties: properties.into(),
+                separator: None,
                 comments,
             }
         }

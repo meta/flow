@@ -6332,6 +6332,7 @@ fn object_type<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
         exact,
         inexact,
         properties,
+        separator,
         comments,
     } = ot;
     let properties_ = try_map_vec(properties, |p| object_type_property(mapper, p))?;
@@ -6340,6 +6341,7 @@ fn object_type<M: Dupe, T: Dupe, N: Dupe, U: Dupe, E>(
         exact: *exact,
         inexact: *inexact,
         properties: properties_.into(),
+        separator: *separator,
         comments: comments_,
     })
 }

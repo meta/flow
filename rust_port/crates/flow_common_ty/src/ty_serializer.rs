@@ -655,6 +655,7 @@ impl Serializer {
                 exact,
                 inexact,
                 properties: properties.into(),
+                separator: None,
                 comments: None,
             }),
         })
@@ -1123,6 +1124,7 @@ impl Serializer {
             exact: false,
             inexact: false,
             properties: properties.into(),
+            separator: None,
             comments: None,
         };
         ast::types::Type::new(TypeInner::Interface {
@@ -1192,6 +1194,7 @@ impl Serializer {
                             exact: false,
                             inexact: true,
                             properties: Vec::new().into(),
+                            separator: None,
                             comments: None,
                         }),
                     });

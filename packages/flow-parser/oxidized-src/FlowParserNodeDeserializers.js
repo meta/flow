@@ -1682,16 +1682,21 @@ module.exports = [
 
   // 147: ObjectTypeAnnotation
   function () {
-    return {
+    const node = {
       type: 'ObjectTypeAnnotation',
       loc: this.addEmptyLoc(),
-      properties: this.deserializeNodeList(),
-      indexers: this.deserializeNodeList(),
-      callProperties: this.deserializeNodeList(),
-      internalSlots: this.deserializeNodeList(),
-      inexact: this.deserializeBoolean(),
-      exact: this.deserializeBoolean(),
     };
+    node.properties = this.deserializeNodeList();
+    node.indexers = this.deserializeNodeList();
+    node.callProperties = this.deserializeNodeList();
+    node.internalSlots = this.deserializeNodeList();
+    node.inexact = this.deserializeBoolean();
+    node.exact = this.deserializeBoolean();
+    {
+      const value = this.deserializeString();
+      if (value != null) node['separator'] = value;
+    }
+    return node;
   },
 
   // 148: ObjectTypeProperty

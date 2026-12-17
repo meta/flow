@@ -244,6 +244,7 @@ impl ComponentLowerer {
                 exact: false,
                 inexact: false,
                 properties: properties.into(),
+                separator: None,
                 comments: None,
             }),
         });

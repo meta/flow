@@ -11124,6 +11124,7 @@ pub fn object_type_default<'ast, Loc: Dupe, Type: Dupe, C, E>(
         exact: _,
         inexact: _,
         properties,
+        separator: _,
         comments,
     } = obj;
     for property in properties.iter() {
@@ -11142,6 +11143,7 @@ pub fn map_object_type_default<'ast, Loc: Dupe, Type: Dupe, C, E>(
         exact,
         inexact,
         properties,
+        separator,
         comments,
     } = object;
     let properties_ = Arc::from(
@@ -11155,6 +11157,7 @@ pub fn map_object_type_default<'ast, Loc: Dupe, Type: Dupe, C, E>(
         exact: *exact,
         inexact: *inexact,
         properties: properties_,
+        separator: *separator,
         comments: comments_,
     }
 }

@@ -48,6 +48,7 @@ impl AstVisitor<'_, Loc> for Mapper {
                                 inexact: false,
                                 exact: ot.exact,
                                 properties: ot.properties.dupe(),
+                                separator: ot.separator,
                                 comments: ot.comments.clone(),
                             },
                         ),

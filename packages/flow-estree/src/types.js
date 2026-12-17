@@ -1667,6 +1667,7 @@ export interface ObjectTypeAnnotation extends BaseNode {
   readonly indexers: ReadonlyArray<ObjectTypeIndexer>;
   readonly callProperties: ReadonlyArray<ObjectTypeCallProperty>;
   readonly internalSlots: ReadonlyArray<ObjectTypeInternalSlot>;
+  readonly separator?: 'comma' | 'semicolon';
 }
 interface ObjectTypePropertyBase extends BaseNode {
   readonly type: 'ObjectTypeProperty';
