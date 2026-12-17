@@ -172,6 +172,7 @@ Flags: --pretty
       "name":"ActionDispatch",
       "type":"type ActionDispatch<in ActionArg extends ReadonlyArray<any> = Readonly<[]>> = (...args: ActionArg) => void"
     },
+    {"name":"ActivityProps","type":"interface ActivityProps"},
     {
       "name":"AllHTMLAttributes",
       "type":"type AllHTMLAttributes<T> = React.HTMLAttributes<T>"

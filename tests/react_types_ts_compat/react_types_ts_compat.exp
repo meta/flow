@@ -44,8 +44,8 @@ Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-fu
          ^^^
 
 References:
-   <BUILTINS>/react.js:1918:29
-   1918|   declare export const jsx: React$CreateElement;
+   <BUILTINS>/react.js:1944:29
+   1944|   declare export const jsx: React$CreateElement;
                                      ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -58,8 +58,8 @@ Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:1952:32
-   1952|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:1978:32
+   1978|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -128,8 +128,8 @@ with `React.HTMLAttributes<HTMLDivElement>` [2]. For example, `number` [3] is in
                                                   ^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:876:62
-   876|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
+   <BUILTINS>/react.js:883:62
+   883|   declare export type DetailedReactHTMLElement<out P extends HTMLAttributes<T>, out T> = globalThis.React.DetailedReactHTMLElement<P, T>;
                                                                      ^^^^^^^^^^^^^^^^^ [2]
    test.js:29:50
     29| type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
@@ -139,5 +139,60 @@ References:
                                   ^^^^^^^^^ [4]
 
 
+Error ----------------------------------------------------------------------------------------------------- test.js:34:3
 
-Found 7 errors
+Cannot cast `React.use(...)` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   test.js:34:3
+   34|   React.use(numPromise) as string; // error
+         ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   test.js:32:47
+   32| component UseAndDebugTest(numPromise: Promise<number>) {
+                                                     ^^^^^^ [1]
+   test.js:34:28
+   34|   React.use(numPromise) as string; // error
+                                  ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:39:23
+
+Cannot create `React.Activity` element because in property `name`: `123` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:39:23
+     39| <React.Activity name={123}><div /></React.Activity>; // error
+                               ^^^ [1]
+
+References:
+   <BUILTINS>/react.js:1454:14
+   1454|       name?: string,
+                      ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:40:2
+
+Cannot create `React.Activity` element because property `children` is missing in `{}` [1] but exists in
+`{readonly children: React.Node, readonly mode?: "visible" | "hidden", readonly name?: string}` [2]. [incompatible-type]
+
+   test.js:40:2
+     40| <React.Activity />; // error: missing children
+          ^^^^^^^^^^^^^^
+
+References:
+   test.js:40:1
+     40| <React.Activity />; // error: missing children
+         ^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:1451:78
+                                                                                      v
+   1451|     declare const Activity: component<Renders extends React.Node = undefined>(
+   1452|       children: React.Node,
+   1453|       mode?: 'visible' | 'hidden',
+   1454|       name?: string,
+   1455|     ) renders Renders;
+             ^ [2]
+
+
+
+Found 10 errors

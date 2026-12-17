@@ -27,3 +27,15 @@ html as React.DetailedReactHTMLElement<{readonly role: string}, HTMLElement>; //
 html as React.DetailedReactHTMLElement<{readonly role?: string}, HTMLDivElement>; // ok
 html as DetailedReactHTMLElement<{readonly role: string}, HTMLElement>; // ok
 type Bad = React.DetailedReactHTMLElement<{role: number}, HTMLDivElement>; // error
+
+// React.use, React.useDebugValue, Activity
+component UseAndDebugTest(numPromise: Promise<number>) {
+  React.use(numPromise) as number; // ok
+  React.use(numPromise) as string; // error
+  React.useDebugValue(123, x => x + 1); // ok
+  return null;
+}
+<React.Activity name="sidebar" mode="hidden"><div /></React.Activity>; // ok
+<React.Activity name={123}><div /></React.Activity>; // error
+<React.Activity />; // error: missing children
+({children: <div />, mode: 'visible', name: 'main'}) as React.ActivityProps; // ok

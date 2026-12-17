@@ -792,8 +792,8 @@ References:
    generic_error_message.js:46:9
     46|     el: <Comp a={1} />, // error: incompatible with B
                 ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:598:72
-   598|   declare export type ComponentType<in P extends {...}> = component(...P);
+   <BUILTINS>/react.js:604:72
+   604|   declare export type ComponentType<in P extends {...}> = component(...P);
                                                                                ^ [2]
 
 
@@ -1472,8 +1472,8 @@ with `{a: number, ...}` [3]. [incompatible-type]
           ^
 
 References:
-   <BUILTINS>/react.js:598:40
-   598|   declare export type ComponentType<in P extends {...}> = component(...P);
+   <BUILTINS>/react.js:604:40
+   604|   declare export type ComponentType<in P extends {...}> = component(...P);
                                                ^ [1]
    react.js:11:40
     11|   declare const a: React.ComponentType<P>;
@@ -1493,8 +1493,8 @@ incompatible with `P` [3]. [incompatible-type]
            ^
 
 References:
-   <BUILTINS>/react.js:1281:29
-   1281|     declare class Component<Props, State = void> {
+   <BUILTINS>/react.js:1288:29
+   1288|     declare class Component<Props, State = void> {
                                      ^^^^^ [1]
    react.js:12:36
      12|   declare const b: React.Component<{readonly a: number, ...}>;

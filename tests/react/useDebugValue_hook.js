@@ -1,6 +1,10 @@
-import React from 'react';
+import React, {useDebugValue} from 'react';
 
-const undefinedValue = React.useDebugValue(123);
+const voidValue = React.useDebugValue(123);
 
-undefinedValue as typeof undefined; // Ok
-undefinedValue as string; // Error: undefined is incompatible with string
+voidValue as void; // Ok
+voidValue as string; // Error: void is incompatible with string
+
+React.useDebugValue(123, (x: number) => String(x)); // Ok
+useDebugValue('hi', x => x.toUpperCase()); // Ok
+React.useDebugValue(123, (x: string) => x); // Error: number is incompatible with string

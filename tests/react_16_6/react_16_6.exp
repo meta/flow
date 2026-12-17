@@ -44,14 +44,14 @@ References:
    lazy.js:6:1
       6| function FunctionComponent(x: Props): React.Node { return null }
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
 
 
@@ -70,14 +70,14 @@ References:
    lazy.js:6:1
       6| function FunctionComponent(x: Props): React.Node { return null }
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
 
 
@@ -95,14 +95,14 @@ References:
    lazy.js:7:7
       7| class ClassComponent extends React.Component<Props> {}
                ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
 
 
@@ -120,14 +120,14 @@ References:
    lazy.js:7:7
       7| class ClassComponent extends React.Component<Props> {}
                ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
 
 
@@ -145,14 +145,14 @@ References:
    lazy.js:7:7
       7| class ClassComponent extends React.Component<Props> {}
                ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
 
 
@@ -170,14 +170,14 @@ References:
    lazy.js:7:7
       7| class ClassComponent extends React.Component<Props> {}
                ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
 
 
@@ -199,14 +199,14 @@ References:
    lazy.js:11:18
      11| React.lazy(() => Promise.resolve(FunctionComponent)); // Error property default is missing
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
    <BUILTINS>/misc.js:169:23
     169| interface Promise<out T = unknown> {}
@@ -214,12 +214,12 @@ References:
    lazy.js:6:1
       6| function FunctionComponent(x: Props): React.Node { return null }
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:1214:18
+   <BUILTINS>/react.js:1221:18
                           v
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
                  ^ [5]
 
 
@@ -239,14 +239,14 @@ References:
    lazy.js:12:18
      12| React.lazy(() => Promise.resolve(ClassComponent)); // Error property default is missing
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1213:24
+   <BUILTINS>/react.js:1220:24
                                 v-------
-   1213|       component: () => Promise<
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
-   1218|       >,
+   1220|       component: () => Promise<
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
+   1225|       >,
                ^ [2]
    <BUILTINS>/misc.js:169:23
     169| interface Promise<out T = unknown> {}
@@ -254,12 +254,12 @@ References:
    lazy.js:7:7
       7| class ClassComponent extends React.Component<Props> {}
                ^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:1214:18
+   <BUILTINS>/react.js:1221:18
                           v
-   1214|         Readonly<{
-   1215|           default: component(...Config) renders Renders,
-   1216|           ...
-   1217|         }>,
+   1221|         Readonly<{
+   1222|           default: component(...Config) renders Renders,
+   1223|           ...
+   1224|         }>,
                  ^ [5]
 
 
