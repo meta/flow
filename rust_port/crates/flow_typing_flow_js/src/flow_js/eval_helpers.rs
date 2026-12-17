@@ -1265,6 +1265,24 @@ pub(super) fn eval_destructor<'cx>(
     eval_destructor_inner(cx, env, trace, use_op, reason, t, d, tout)
 }
 
+/// Adds the possible types of `t` to `tout`: evaluations evaluated, a `this` instance fixed and a
+/// resolved type variable unwrapped, `empty` included. Inlined, as nested evaluations recurse
+/// through the concretization.
+#[inline(always)]
+fn add_lower_bounds<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    for t in possible_concrete_types_for_lower_bounds(cx, env, Some(trace), reason, t)? {
+        tout.add_including_empty(t);
+    }
+    Ok(())
+}
+
 fn eval_destructor_inner<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -1275,7 +1293,6 @@ fn eval_destructor_inner<'cx>(
     d: &Destructor,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let tout_use = || type_util::collect_lower_bounds_use_t(reason.dupe(), tout.dupe());
     // Normalization concretizes the members of the intersection itself instead of
     // dispatching on the operand like the rest of this function, so we handle it upfront.
     if let Destructor::NormalizeIntersection { check_exact } = d {
@@ -1296,7 +1313,7 @@ fn eval_destructor_inner<'cx>(
                 }
                 Normalization::Unchanged => t.dupe(),
             };
-        return rec_flow(cx, env, trace, (&normalized, &tout_use()));
+        return add_lower_bounds(cx, env, trace, reason, &normalized, tout);
     }
 
     if let Destructor::MappedType(
@@ -1325,15 +1342,14 @@ fn eval_destructor_inner<'cx>(
             *strictness_kind,
         );
         let mapped_t = mapped_t?;
-        // Intentional unknown_use for the tout Flow
-        return rec_flow(cx, env, trace, (&mapped_t, &tout_use()));
+        tout.add_including_empty(mapped_t);
+        return Ok(());
     }
 
     let destruct_union = |cx: &mut Context<'cx>,
                           f: Option<Box<dyn Fn(Type) -> Type>>,
                           r: Reason,
-                          members: Vec<Type>,
-                          upper: UseT|
+                          members: Vec<Type>|
      -> Result<(), FlowJsException> {
         let f: Box<dyn Fn(Type) -> Type> = f.unwrap_or_else(|| Box::new(|t| t));
         let destructor = TypeDestructorT::new(TypeDestructorTInner(
@@ -1349,7 +1365,7 @@ fn eval_destructor_inner<'cx>(
             .map(|t| flow_cache::eval::id(cx, f(t), destructor.dupe()))
             .collect();
         let union_t = resolve_union(cx, env, Some(trace), &r, &unresolved, &[])?;
-        rec_flow(cx, env, trace, (&union_t, &upper))
+        add_lower_bounds(cx, env, trace, reason, &union_t, tout)
     };
 
     let destruct_and_preserve_nominal_t = |cx: &mut Context<'cx>,
@@ -1607,7 +1623,7 @@ fn eval_destructor_inner<'cx>(
                 no_infer: *no_infer,
             })));
             let eval_t = flow_cache::eval::id(cx, generic_t, destructor);
-            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
+            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
         }
         (
             TypeInner::TypeAppT(
@@ -1656,7 +1672,7 @@ fn eval_destructor_inner<'cx>(
                 *strictness_kind,
             )?;
             let eval_t = flow_cache::eval::id(cx, specialized_t, destructor);
-            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
+            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
         }
 
         // If we are destructuring a union, evaluating the destructor on the union
@@ -1666,7 +1682,7 @@ fn eval_destructor_inner<'cx>(
         // branches of the unions.
         (TypeInner::UnionT(_, rep), _) if should_destruct_union(cx) => {
             let members: Vec<Type> = rep.members_iter().duped().collect();
-            destruct_union(cx, None, reason.dupe(), members, tout_use())
+            destruct_union(cx, None, reason.dupe(), members)
         }
         (
             TypeInner::GenericT(
@@ -1699,7 +1715,6 @@ fn eval_destructor_inner<'cx>(
                 })),
                 reason.dupe(),
                 members,
-                tout_use(),
             )
         }
         (TypeInner::AnnotT(r, inner_t, use_desc), _) => {
@@ -1710,7 +1725,7 @@ fn eval_destructor_inner<'cx>(
                 Rc::new(d.clone()),
             ));
             let eval_t = flow_cache::eval::id(cx, repos_t, destructor);
-            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
+            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
         }
         (
             TypeInner::GenericT(
@@ -1747,20 +1762,20 @@ fn eval_destructor_inner<'cx>(
                 no_infer: *no_infer,
             })));
             let eval_t = flow_cache::eval::id(cx, generic_t, destructor);
-            rec_flow(cx, env, trace, (&eval_t, &tout_use()))
+            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
         }
         _ => {
             match d {
                 // Already handled at the top of this function.
                 Destructor::NormalizeIntersection { .. } => {
-                    rec_flow(cx, env, trace, (t, &tout_use()))
+                    add_lower_bounds(cx, env, trace, reason, t, tout)
                 }
                 Destructor::IgnoreLiteralIndexerKeys(data) => {
                     for t in
                         possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)?
                     {
                         let t = crate::indexer_key_kit::eval(cx, reason, data, t)?;
-                        rec_flow(cx, env, trace, (&t, &tout_use()))?;
+                        add_lower_bounds(cx, env, trace, reason, &t, tout)?;
                     }
                     Ok(())
                 }
@@ -1829,7 +1844,8 @@ fn eval_destructor_inner<'cx>(
                         std::slice::from_ref(t),
                         &[void::why(void_reason.dupe())],
                     )?;
-                    rec_flow(cx, env, trace, (&union_t, &tout_use()))
+                    tout.add_including_empty(union_t);
+                    Ok(())
                 }
                 Destructor::SpreadType(
                     deref!(DestructorSpreadTypeData(

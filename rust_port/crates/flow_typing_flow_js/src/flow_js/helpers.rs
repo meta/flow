@@ -4189,17 +4189,28 @@ pub(super) fn possible_concrete_types<'cx>(
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
-        reason: reason.dupe(),
-        kind,
-        seen: concretize_seen::ConcretizeSeen::new(),
-        collector: collector.dupe(),
-    })));
+    let u = concretization_use(kind, reason, &collector);
     match trace {
         Some(trace) => rec_flow(cx, env, trace, (t, &u))?,
         None => flow(cx, env, (t, &u))?,
     }
     Ok(collector.collect_to_vec())
+}
+
+/// The use that concretizes what flows into it for `kind` into `collector`. Kept out of line, so
+/// that the frame of `possible_concrete_types` does not hold it while nested concretizations recurse.
+#[inline(never)]
+fn concretization_use(
+    kind: ConcretizationKind,
+    reason: &Reason,
+    collector: &type_collector::TypeCollector,
+) -> UseT {
+    UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+        reason: reason.dupe(),
+        kind,
+        seen: concretize_seen::ConcretizeSeen::new(),
+        collector: collector.dupe(),
+    })))
 }
 
 /// Goes on with `f` from each possible type of `t` for `kind`, in the order reached, under the env
@@ -5555,6 +5566,23 @@ pub(super) fn possible_concrete_types_for_type_destructor<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         ConcretizationKind::ConcretizeForTypeDestructor,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+    )
+}
+
+pub(super) fn possible_concrete_types_for_lower_bounds<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types(
+        ConcretizationKind::ConcretizeForLowerBounds,
         cx,
         env,
         trace,
