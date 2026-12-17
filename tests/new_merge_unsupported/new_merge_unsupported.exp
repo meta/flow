@@ -42,21 +42,6 @@ References:
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:11:19
-
-Cannot use computed property on `T` [1] in an export position. Please provide an (alternative) annotation for computed
-property [2]. [invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:11:19
-   11| export const x3 = t['' as string];
-                         ^^^^^^^^^^^^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:14:19
 
 Cannot use spread on `T` [1] in an export position. Please provide an (alternative) annotation for spread [2].
@@ -147,21 +132,6 @@ References:
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------ ops_on_inst_rest.js:3:8
-
-Cannot use rest on `C` [1] in an export position. Please provide an (alternative) annotation for rest [2].
-[invalid-exported-annotation]
-
-   ops_on_inst_rest.js:3:8
-   3| const {...rest_c} = c;
-             ^^^^^^^^^ [2]
-
-References:
-   ops_on_inst_rest.js:1:15
-   1| declare class C { f: number }
-                    ^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:14:19
 
 Cannot use property `f` on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation
@@ -197,21 +167,6 @@ References:
    ops_on_intersection.js:4:21
     4| type T = typeof C & typeof D;
                            ^^^^^^^^ [3]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:17:19
-
-Cannot use computed property on `typeof C & typeof D` [1] in an export position. Please provide an (alternative)
-annotation for computed property [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:17:19
-   17| export const x3 = t['' as string];
-                         ^^^^^^^^^^^^^^^ [2]
-
-References:
-   ops_on_intersection.js:4:10
-    4| type T = typeof C & typeof D;
-                ^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:23:19
@@ -299,21 +254,6 @@ Cannot use property `f` on `T` [1] in an export position. Please provide an (alt
    ops_on_react_config.js:13:19
    13| export const x2 = t.f;
                          ^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:16:19
-
-Cannot use computed property on `T` [1] in an export position. Please provide an (alternative) annotation for computed
-property [2]. [invalid-exported-annotation]
-
-   ops_on_react_config.js:16:19
-   16| export const x3 = t['' as string];
-                         ^^^^^^^^^^^^^^^ [2]
 
 References:
    ops_on_react_config.js:6:10
@@ -488,4 +428,4 @@ References:
 
 
 
-Found 32 errors
+Found 28 errors

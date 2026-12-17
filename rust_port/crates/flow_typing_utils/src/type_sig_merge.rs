@@ -512,6 +512,118 @@ fn eval_update<'cx>(cx: &mut Context<'cx>, loc: ALoc, t: Type) -> Type {
     eval_unary_arith(cx, reason, t, type_::UnaryArithKind::Update)
 }
 
+fn eval_get_elem<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: type_::UseOp,
+    reason: Reason,
+    elem: Type,
+    t: Type,
+    strictness_kind: TypeStrictnessKind,
+) -> Type {
+    let reason_inner = reason.dupe();
+    flow_typing_tvar::mk_fully_resolved_lazy(cx, reason, false, move |cx: &mut Context<'_>| {
+        cx.run_in_signature_tvar_env(|cx| {
+            let elem = flow_js_utils::unwrap_fully_resolved_open_t(cx, &elem, true)?;
+            let t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &t, true)?;
+            let collector = type_::type_collector::TypeCollector::create();
+            let action = type_::ElemAction::ReadElem(Box::new(type_::ReadElemData {
+                id: None,
+                from_annot: false,
+                skip_optional: false,
+                access_iterables: false,
+                fallback_loc: None,
+                tout: collector.dupe(),
+                strictness_kind,
+            }));
+            flow_js_utils::flow_js_result_to_job_error(
+                flow_typing_flow_js::flow_js::FlowJs::elem_access_with_env(
+                    cx,
+                    &flow_typing_flow_js_env::FlowJsEnv::entry(),
+                    None,
+                    &use_op,
+                    &reason_inner,
+                    None,
+                    &elem,
+                    &t,
+                    &action,
+                ),
+            )?;
+            let result = flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+                cx,
+                &reason_inner,
+                collector.collect_to_vec(),
+            );
+            flow_js_utils::unwrap_fully_resolved_open_t(cx, &result, true)
+        })
+    })
+}
+
+fn eval_obj_rest<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    props: Rc<[FlowSmolStr]>,
+    t: Type,
+    strictness_kind: TypeStrictnessKind,
+) -> Type {
+    let reason_inner = reason.dupe();
+    flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
+        let collector = type_::type_collector::TypeCollector::create();
+        let rest = type_::ObjRest {
+            props,
+            id: reason::mk_id() as i32,
+            literal: true,
+            strictness_kind,
+        };
+        flow_js_utils::flow_js_result_to_job_error(
+            flow_typing_flow_js::flow_js::FlowJs::obj_rest_with_env(
+                cx,
+                &flow_typing_flow_js_env::FlowJsEnv::entry(),
+                None,
+                &reason_inner,
+                &t,
+                &rest,
+                &collector,
+            ),
+        )?;
+        Ok(flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+            cx,
+            &reason_inner,
+            collector.collect_to_vec(),
+        ))
+    })
+}
+
+fn eval_arr_rest<'cx>(
+    cx: &mut Context<'cx>,
+    use_op: type_::UseOp,
+    reason: Reason,
+    index: i32,
+    t: Type,
+) -> Type {
+    let reason_inner = reason.dupe();
+    flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
+        let collector = type_::type_collector::TypeCollector::create();
+        flow_js_utils::flow_js_result_to_job_error(
+            flow_typing_flow_js::flow_js::FlowJs::arr_rest_with_env(
+                cx,
+                &flow_typing_flow_js_env::FlowJsEnv::entry(),
+                None,
+                &use_op,
+                &reason_inner,
+                index,
+                true,
+                &t,
+                &collector,
+            ),
+        )?;
+        Ok(flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+            cx,
+            &reason_inner,
+            collector.collect_to_vec(),
+        ))
+    })
+}
+
 fn eval<'cx>(
     cx: &mut Context<'cx>,
     loc: ALoc,
@@ -566,7 +678,7 @@ fn eval<'cx>(
             let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::get_elem(cx, use_op, reason, index, t, strictness_kind)
+            eval_get_elem(cx, use_op, reason, index, t, strictness_kind)
         }
     }
 }
@@ -1027,7 +1139,7 @@ pub fn merge_pattern<'cx>(
             let reason = reason::mk_reason(None, loc.dupe());
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::get_elem(cx, use_op, reason, elem, t, *strictness_kind)
+            eval_get_elem(cx, use_op, reason, elem, t, *strictness_kind)
         }
         Pack::Pattern::UnsupportedLiteralP(loc) => {
             type_::any_t::at(type_::AnySource::AnyError(None), loc.dupe())
@@ -1043,13 +1155,7 @@ pub fn merge_pattern<'cx>(
                 __rc.get_forced(cx).dupe()
             };
             let reason = reason::mk_reason(None, loc.dupe());
-            annotation_inference::obj_rest(
-                cx,
-                reason,
-                xs.iter().duped().collect(),
-                t,
-                *strictness_kind,
-            )
+            eval_obj_rest(cx, reason, xs.iter().duped().collect(), t, *strictness_kind)
         }
         Pack::Pattern::IndexP {
             loc,
@@ -1074,7 +1180,7 @@ pub fn merge_pattern<'cx>(
             };
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::get_elem(cx, use_op, reason, i, t.dupe(), *strictness_kind)
+            eval_get_elem(cx, use_op, reason, i, t.dupe(), *strictness_kind)
         }
         Pack::Pattern::ArrRestP { loc, i, def } => {
             let t = {
@@ -1084,7 +1190,7 @@ pub fn merge_pattern<'cx>(
             let reason = reason::mk_reason(None, loc.dupe());
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::arr_rest(cx, use_op, reason, *i as i32, t)
+            eval_arr_rest(cx, use_op, reason, *i as i32, t)
         }
     }
 }

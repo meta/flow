@@ -1,18 +1,3 @@
-Error --------------------------------------------------------------------------------------- get_prop_instance.js:12:34
-
-Cannot use computed property on `C` [1] in an export position. Please provide an (alternative) annotation for computed
-property [2]. [invalid-exported-annotation]
-
-   get_prop_instance.js:12:34
-   12| export const instance_computed = c[s]; // ERROR
-                                        ^^^^ [2]
-
-References:
-   get_prop_instance.js:3:15
-    3| declare class C {
-                     ^ [1]
-
-
 Error -------------------------------------------------------------------------------------------- intersection.js:13:25
 
 Cannot use `c` as a type. A name can be used as a type only if it refers to a type, interface, class, or enum
@@ -840,6 +825,23 @@ References:
    main.js:173:19
    173| instance_named as empty; // ERROR
                           ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- main.js:174:1
+
+Cannot cast `instance_computed` to `empty` because `boolean` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   main.js:174:1
+   174| instance_computed as empty; // OK (export is error)
+        ^^^^^^^^^^^^^^^^^
+
+References:
+   get_prop_instance.js:4:18
+     4|   [key: string]: boolean;
+                         ^^^^^^^ [1]
+   main.js:174:22
+   174| instance_computed as empty; // OK (export is error)
+                             ^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------------- main.js:180:1
