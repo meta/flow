@@ -203,7 +203,7 @@ fn make_hooklike<'cx>(cx: &mut Context<'cx>, t: Type) -> Type {
             _ => {
                 let reason = type_util::reason_of_t(&t).dupe();
                 let reason_inner = reason.dupe();
-                flow_js_utils::map_on_resolved_type(cx, reason, t, move |cx, t| {
+                flow_js_utils::map_on_resolved_type(cx, reason, true, t, move |cx, t| {
                     flow_js::make_hooklike_non_speculating(cx, &reason_inner, &t)
                 })
             }
@@ -2247,6 +2247,7 @@ fn resolve_binding<'cx>(
                                 flow_js_utils::map_on_resolved_type(
                                     cx,
                                     reason.dupe(),
+                                    true,
                                     t,
                                     move |cx, t| {
                                         let reason_c2 = reason_c.dupe();

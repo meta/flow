@@ -2409,6 +2409,7 @@ pub fn sig_var_ref<'cx>(
     Ok(flow_js_utils::map_on_resolved_type(
         cx,
         reason,
+        true,
         t,
         move |cx, t| {
             flow_js_utils::flow_js_result_to_job_error(FlowJs::reposition_reason(

@@ -6918,11 +6918,12 @@ fn mk_nominal_type_inner<'a>(
             // As for a reference without type arguments, what is applied is looked into once its
             // component is resolved.
             let c_reason = type_util::reason_of_t(&c).dupe();
-            let c = flow_js_utils::map_on_resolved_type(cx, c_reason.dupe(), c, move |cx, t| {
-                flow_js_utils::flow_js_result_to_job_error(
-                    FlowJs::singleton_concrete_type_for_inspection(cx, &c_reason, &t),
-                )
-            });
+            let c =
+                flow_js_utils::map_on_resolved_type(cx, c_reason.dupe(), true, c, move |cx, t| {
+                    flow_js_utils::flow_js_result_to_job_error(
+                        FlowJs::singleton_concrete_type_for_inspection(cx, &c_reason, &t),
+                    )
+                });
             let t = type_util::typeapp_annot(
                 false,
                 false,

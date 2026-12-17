@@ -1452,26 +1452,25 @@ pub mod invalid_cyclic_type_validation {
     use flow_common::polarity::Polarity;
     use flow_common::reason::Reason;
     use flow_typing_context::Context;
-    use flow_typing_context::Cx;
     use flow_typing_type::type_::DefTInner;
     use flow_typing_type::type_::PolyTData;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeAppTData;
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::constraint::Constraints;
-    use flow_typing_type::type_::constraint::forcing_state::ForcingState;
     use flow_typing_visitors::type_visitor::TypeVisitor;
     use flow_typing_visitors::type_visitor::type_default;
+    use flow_utils_concurrency::job_error::JobError;
 
-    type Acc = (BTreeSet<i32>, bool);
-
-    enum TvarVisitingVariant {
-        ValidateLocalType,
-        ValidateTypeSigType,
-    }
+    // `(seen_tvars, force_all, hit_eval_or_cycle)`.
+    // `hit_eval_or_cycle` is set whenever this subtree touches an `EvalT`, a tvar already in `seen`,
+    // or a tvar forced with a cyclic error, meaning the enclosing tvar cannot be cached in
+    // `validated_cyclic_tvars`.
+    type Acc = (BTreeSet<i32>, bool, bool);
 
     struct TvarForcingVisitor {
-        variant: TvarVisitingVariant,
+        propagate_job_error: bool,
+        err: Option<JobError>,
     }
 
     impl TypeVisitor<Acc> for TvarForcingVisitor {
@@ -1506,6 +1505,9 @@ pub mod invalid_cyclic_type_validation {
         }
 
         fn type_<'cx>(&mut self, cx: &mut Context<'cx>, pole: Polarity, acc: Acc, t: &Type) -> Acc {
+            if self.err.is_some() {
+                return acc;
+            }
             match t.deref() {
                 // A type application is looked into through what it applies. Its type arguments
                 // are deferred.
@@ -1515,10 +1517,11 @@ pub mod invalid_cyclic_type_validation {
                 TypeInner::ThisTypeAppT(..) => acc,
                 TypeInner::ThisInstanceT(..) => acc,
                 TypeInner::EvalT { id, .. } => {
+                    let (seen, force_all, _) = acc;
                     let evaluated = cx.evaluated();
                     match evaluated.get(id) {
-                        None => acc,
-                        Some(eval_t) => self.type_(cx, pole, acc, eval_t),
+                        None => (seen, force_all, true),
+                        Some(eval_t) => self.type_(cx, pole, (seen, force_all, true), eval_t),
                     }
                 }
                 TypeInner::DefT(_, def_t) => {
@@ -1530,7 +1533,7 @@ pub mod invalid_cyclic_type_validation {
                         | DefTInner::RendersT(_, _)
                         | DefTInner::EnumValueT(_)
                         | DefTInner::EnumObjectT { .. } => acc,
-                        DefTInner::ObjT(obj) => type_default(self, cx, pole, acc, &obj.proto_t),
+                        DefTInner::ObjT(obj) => self.type_(cx, pole, acc, &obj.proto_t),
                         // Base types
                         DefTInner::NumGeneralT(_)
                         | DefTInner::StrGeneralT(_)
@@ -1579,116 +1582,180 @@ pub mod invalid_cyclic_type_validation {
             cx: &mut Context<'cx>,
             pole: Polarity,
             acc: Acc,
-            r: &Reason,
+            _r: &Reason,
             id: u32,
         ) -> Acc {
-            match self.variant {
-                TvarVisitingVariant::ValidateLocalType => {
-                    let (mut seen, in_lazy_tvar) = acc;
-                    let id = id as i32;
-                    let s = get_fully_resolved_state(cx, r, id);
-                    if !seen.contains(&id)
-                        && (in_lazy_tvar || cx.delayed_forcing_tvars().contains(&id))
-                    {
-                        seen.insert(id);
-                        let forced_t = cx.force_fully_resolved_tvar(&s);
-                        let (seen, _) = self.type_(cx, pole, (seen, true), &forced_t);
-                        (seen, in_lazy_tvar)
-                    } else {
-                        (seen, in_lazy_tvar)
-                    }
-                }
-                TvarVisitingVariant::ValidateTypeSigType => {
-                    let (mut seen, in_lazy_tvar) = acc;
-                    let id = id as i32;
-                    let s = get_fully_resolved_state(cx, r, id);
-                    if !seen.contains(&id) {
-                        seen.insert(id);
-                        let forced_t = s.force(
-                            cx,
-                            |cx, reason| {
-                                let msg = flow_typing_errors::error_message::ErrorMessage::ETrivialRecursiveDefinition(reason.loc().dupe());
-                                super::add_annot_inference_error(cx, msg);
-                                flow_typing_type::type_::any_t::error(reason.dupe())
-                            },
-                            |reason| flow_typing_type::type_::any_t::error(reason.dupe()),
-                        );
-                        self.type_(cx, pole, (seen, in_lazy_tvar), &forced_t)
-                    } else {
-                        (seen, in_lazy_tvar)
-                    }
-                }
+            if self.err.is_some() {
+                return acc;
             }
+            let (mut seen, force_all, hit) = acc;
+            let id = id as i32;
+            if cx.is_validated_cyclic_tvar(id) {
+                return (seen, force_all, hit);
+            }
+            if seen.contains(&id) {
+                return (seen, force_all, true);
+            }
+            if !(force_all || cx.delayed_forcing_tvars().contains(&id)) {
+                return (seen, force_all, hit);
+            }
+            seen.insert(id);
+            let (forced_t, cyclic_err) = match cx.find_constraints(id) {
+                Constraints::FullyResolved(s) => {
+                    let s = s.clone();
+                    if self.propagate_job_error {
+                        match cx.try_force_fully_resolved_tvar(&s) {
+                            Ok(t) => (t, s.already_forced_with_cyclic_error()),
+                            Err(e) => {
+                                self.err = Some(e);
+                                return (seen, force_all, true);
+                            }
+                        }
+                    } else {
+                        let t = cx.force_fully_resolved_tvar(&s);
+                        (t, s.already_forced_with_cyclic_error())
+                    }
+                }
+                Constraints::Resolved(t) => (t.dupe(), false),
+            };
+            let (seen, _, child_hit) = self.type_(cx, pole, (seen, true, false), &forced_t);
+            let tvar_hit = child_hit || cyclic_err;
+            if self.err.is_none() && !tvar_hit {
+                cx.mark_validated_cyclic_tvar(id);
+            }
+            (seen, force_all, hit || tvar_hit)
         }
     }
 
-    fn get_fully_resolved_state<'cx>(cx: &Context<'cx>, r: &Reason, id: i32) -> ForcingState<Cx> {
-        match cx.find_constraints(id) {
-            Constraints::FullyResolved(s) => s.clone(),
-            Constraints::Resolved(t) => {
-                panic!(
-                    "tvar ({}, {}) = {} is resolved but not fully resolved",
-                    flow_typing_debug::dump_reason(cx, r),
-                    id,
-                    flow_typing_debug::dump_t(Some(3), cx, t),
-                )
-            }
+    fn needs_cyclic_validation(t: &Type) -> bool {
+        match t.deref() {
+            TypeInner::ThisTypeAppT(..)
+            | TypeInner::ThisInstanceT(..)
+            | TypeInner::GenericT(..)
+            | TypeInner::AnyT(_, _)
+            | TypeInner::FunProtoT(_)
+            | TypeInner::ObjProtoT(_)
+            | TypeInner::NullProtoT(_) => false,
+            TypeInner::DefT(_, def_t) => match def_t.deref() {
+                DefTInner::FunT(_, _)
+                | DefTInner::ArrT(_)
+                | DefTInner::InstanceT(_)
+                | DefTInner::ReactAbstractComponentT(_)
+                | DefTInner::RendersT(_, _)
+                | DefTInner::EnumValueT(_)
+                | DefTInner::EnumObjectT { .. }
+                | DefTInner::NumGeneralT(_)
+                | DefTInner::StrGeneralT(_)
+                | DefTInner::BoolGeneralT
+                | DefTInner::BigIntGeneralT(_)
+                | DefTInner::EmptyT
+                | DefTInner::MixedT(_, _)
+                | DefTInner::NullT(_)
+                | DefTInner::VoidT(_)
+                | DefTInner::TsVoidT
+                | DefTInner::SymbolT
+                | DefTInner::UniqueSymbolT(_)
+                | DefTInner::SingletonStrT { .. }
+                | DefTInner::NumericStrKeyT(_)
+                | DefTInner::SingletonNumT { .. }
+                | DefTInner::SingletonBoolT { .. }
+                | DefTInner::SingletonBigIntT { .. } => false,
+                DefTInner::ObjT(obj) => needs_cyclic_validation(&obj.proto_t),
+                DefTInner::ClassT(_) | DefTInner::TypeT(_, _) | DefTInner::PolyT(_) => true,
+            },
+            _ => true,
         }
     }
 
-    pub fn validate_local_type<'cx>(cx: &mut Context<'cx>, t: &Type) {
+    pub fn validate_type<'cx>(
+        cx: &mut Context<'cx>,
+        t: &Type,
+        force_all: bool,
+    ) -> Result<(), JobError> {
+        if !needs_cyclic_validation(t) {
+            return Ok(());
+        }
         let mut visitor = TvarForcingVisitor {
-            variant: TvarVisitingVariant::ValidateLocalType,
+            propagate_job_error: true,
+            err: None,
         };
-        visitor.type_(cx, Polarity::Positive, (BTreeSet::new(), false), t);
+        visitor.type_(
+            cx,
+            Polarity::Positive,
+            (BTreeSet::new(), force_all, false),
+            t,
+        );
+        match visitor.err {
+            Some(e) => Err(e),
+            None => Ok(()),
+        }
     }
 
-    /// Validates the type `t` of `cx`, reporting errors to `dst_cx`.
+    /// Validates a signature type for `annotation_inference` callers until `annotation_inference`
+    /// is removed.
     pub fn validate_type_sig_type<'cx>(cx: &mut Context<'cx>, t: &Type) {
+        if !needs_cyclic_validation(t) {
+            return;
+        }
         let mut visitor = TvarForcingVisitor {
-            variant: TvarVisitingVariant::ValidateTypeSigType,
+            propagate_job_error: false,
+            err: None,
         };
-        visitor.type_(cx, Polarity::Positive, (BTreeSet::new(), false), t);
+        visitor.type_(cx, Polarity::Positive, (BTreeSet::new(), true, false), t);
     }
 }
 
-pub fn unwrap_fully_resolved_open_t<'cx>(cx: &mut Context<'cx>, t: &Type) -> Type {
+pub fn unwrap_fully_resolved_open_t<'cx>(
+    cx: &mut Context<'cx>,
+    t: &Type,
+    force_all: bool,
+) -> Result<Type, JobError> {
     let unwrapped = match t.deref() {
         TypeInner::OpenT(tvar) => {
-            let r = tvar.reason();
             let id = tvar.id() as i32;
             match cx.find_constraints(id) {
                 Constraints::FullyResolved(s) => {
                     let s = s.clone();
-                    cx.force_fully_resolved_tvar(&s)
+                    cx.try_force_fully_resolved_tvar(&s)?
                 }
-                Constraints::Resolved(resolved_t) => {
-                    panic!(
-                        "tvar ({:?}, {}) = {:?} is resolved but not fully resolved",
-                        r, id, resolved_t
-                    );
-                }
+                Constraints::Resolved(resolved_t) => resolved_t.dupe(),
             }
         }
         _ => t.dupe(),
     };
-    invalid_cyclic_type_validation::validate_local_type(cx, &unwrapped);
-    unwrapped
+    invalid_cyclic_type_validation::validate_type(cx, &unwrapped, force_all)?;
+    Ok(unwrapped)
 }
 
 /// The tvar is forced later, as a unit of checking of its own rather than a
 /// continuation of whatever solve happens to force it, so `f` runs at
 /// [`FlowJsEnv::entry`].
-pub fn map_on_resolved_type<'cx, F>(cx: &mut Context<'cx>, reason_op: Reason, l: Type, f: F) -> Type
+pub fn map_on_resolved_type<'cx, F>(
+    cx: &mut Context<'cx>,
+    reason_op: Reason,
+    force_post_component: bool,
+    l: Type,
+    f: F,
+) -> Type
 where
     F: for<'a> FnOnce(&mut Context<'a>, Type) -> Result<Type, JobError> + 'static,
 {
-    flow_typing_tvar::mk_fully_resolved_lazy(cx, reason_op, true, move |cx: &mut Context<'_>| {
-        cx.run_in_signature_tvar_env(|cx| {
-            let result = f(cx, l)?;
-            Ok(unwrap_fully_resolved_open_t(cx, &result))
-        })
-    })
+    flow_typing_tvar::mk_fully_resolved_lazy(
+        cx,
+        reason_op,
+        force_post_component,
+        move |cx: &mut Context<'_>| {
+            cx.run_in_signature_tvar_env(|cx| {
+                let l = if force_post_component {
+                    l
+                } else {
+                    unwrap_fully_resolved_open_t(cx, &l, true)?
+                };
+                let result = f(cx, l)?;
+                unwrap_fully_resolved_open_t(cx, &result, !force_post_component)
+            })
+        },
+    )
 }
 
 // Type predicates

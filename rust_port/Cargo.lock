@@ -2182,7 +2182,6 @@ dependencies = [
  "flow_parser_utils",
  "flow_type_sig",
  "flow_typing_context",
- "flow_typing_debug",
  "flow_typing_errors",
  "flow_typing_flow_js_env",
  "flow_typing_generics",

@@ -513,9 +513,11 @@ pub(super) fn mk_type_destructor<'cx>(
             id: id.dupe(),
         });
         let id_for_map = id.dupe();
+        let force_post_component = cx.id() == cx.annot_error_dst();
         let result = flow_js_utils::map_on_resolved_type(
             cx,
             reason.dupe(),
+            force_post_component,
             t.dupe(),
             move |cx, t| -> Result<Type, flow_utils_concurrency::job_error::JobError> {
                 let env = &FlowJsEnv::entry();
@@ -2413,9 +2415,11 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
             let evaluation_error_for_map = Rc::clone(&evaluation_error);
             let eval_t_fallback = eval_t.dupe();
             let id_for_map = id.dupe();
+            let force_post_component = cx.id() == cx.annot_error_dst();
             let result = flow_js_utils::map_on_resolved_type(
                 cx,
                 reason.dupe(),
+                force_post_component,
                 t.dupe(),
                 move |cx, t| -> Result<Type, flow_utils_concurrency::job_error::JobError> {
                     let env = &FlowJsEnv::entry();
@@ -2477,9 +2481,11 @@ pub(super) fn mk_possibly_evaluated_destructor_for_annotations<'cx>(
                 let evaluation_error_for_map = Rc::clone(&evaluation_error);
                 let eval_t_fallback = eval_t.dupe();
                 let id_for_map = id.dupe();
+                let force_post_component = cx.id() == cx.annot_error_dst();
                 let result = flow_js_utils::map_on_resolved_type(
                     cx,
                     reason.dupe(),
+                    force_post_component,
                     t.dupe(),
                     move |cx, t_resolved| -> Result<
                         Type,

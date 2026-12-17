@@ -35,19 +35,6 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
       ^
 
 
-Error ------------------------------------------------------------------------------------- exported_eval_values.js:3:36
-
-Invalid trivially recursive definition of this type. . (FLOW BUG: This is a misplaced error. The original error was
-raised in file `eval_values.js`) [recursive-definition]
-
-                                         v------
-   3| export opaque type Value: number = Values<
-   4|   // error: cyclic
-   5|   typeof options,
-   6| >;
-      ^
-
-
 Error ------------------------------------------------------------------------------------ exported_eval_values.js:14:22
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
@@ -558,4 +545,4 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
 
 
 
-Found 45 errors
+Found 44 errors

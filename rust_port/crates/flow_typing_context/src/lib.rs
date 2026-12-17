@@ -522,6 +522,9 @@ pub struct ComponentT {
     /// Root ids of tvars whose every reachable tvar is resolved or already forced, so forcing
     /// them again is a no-op.
     fully_forced_tvars: IntHashSet<i32>,
+    /// Root ids of tvars that passed full cyclic validation without touching an `EvalT` or cycle,
+    /// so subsequent `force_all` validations can skip re-walking them.
+    validated_cyclic_tvars: IntHashSet<i32>,
     post_inference_polarity_checks: Vec<(
         BTreeMap<SubstName, type_::TypeParam>,
         flow_common::polarity::Polarity,
@@ -1240,6 +1243,7 @@ fn make_ccx() -> ComponentT {
         active_annot_evaluations: HashSet::new(),
         active_this_specializations: BTreeSet::new(),
         fully_forced_tvars: IntHashSet::default(),
+        validated_cyclic_tvars: IntHashSet::default(),
         post_inference_polarity_checks: Vec::new(),
         post_inference_validation_flows: VecDeque::new(),
         post_inference_validation_callbacks: Vec::new(),
@@ -3735,13 +3739,27 @@ impl<'a> Context<'a> {
         *slot = constraints;
     }
 
+    pub fn is_validated_cyclic_tvar(&self, id: i32) -> bool {
+        self.ccx().validated_cyclic_tvars.contains(&id)
+    }
+
+    pub fn mark_validated_cyclic_tvar(&mut self, id: i32) {
+        self.ccx_mut().validated_cyclic_tvars.insert(id);
+    }
+
     pub fn on_cyclic_tvar_error(&mut self, reason: Reason) -> Type {
         let msg = ErrorMessage::ETrivialRecursiveDefinition(reason.loc().dupe());
-        let error = error_of_msg(self.file().dupe(), msg);
+        let file = reason.loc().source().unwrap_or_else(|| self.file()).dupe();
+        let error = error_of_msg(file, msg);
         if self.is_verbose() {
             eprintln!("\nCyclic type: {:?}", reason);
         }
-        self.add_error(error);
+        let dst = self.annot_error_dst();
+        if dst == self.id() {
+            self.add_error(error);
+        } else {
+            self.switch_to(dst).add_error(error);
+        }
         any_t::error(reason)
     }
 

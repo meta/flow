@@ -84,7 +84,7 @@ pub fn specialize<'a>(
             .union_opt(reason_inner.dupe())
             .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason_inner)))
     };
-    map_on_resolved_type(cx, reason, c, f)
+    map_on_resolved_type(cx, reason, true, c, f)
 }
 
 /// Checks the type arguments of `c<targs>`, a type application written in the source, once
@@ -152,7 +152,7 @@ pub fn mixin<'a>(cx: &mut Context<'a>, reason: Reason, i: Type) -> Type {
         )
         .unwrap_or_else(|| tvar_resolver::default_no_lowers(&reason_inner)))
     };
-    map_on_resolved_type(cx, reason, i, f)
+    map_on_resolved_type(cx, reason, true, i, f)
 }
 
 // TODO: it is conceivable that other things (e.g. functions) could also be
@@ -298,7 +298,7 @@ pub fn obj_test_proto<'a>(cx: &mut Context<'a>, reason: Reason, t: Type) -> Type
     let f = move |cx: &mut Context<'_>, t: Type| -> Result<Type, JobError> {
         type_operation_utils::obj_test_proto(cx, &reason_inner, &t)
     };
-    map_on_resolved_type(cx, reason, t, f)
+    map_on_resolved_type(cx, reason, true, t, f)
 }
 
 pub fn get_prop<'a>(
@@ -332,7 +332,7 @@ pub fn get_prop<'a>(
             flow_js::get_prop_non_speculating(cx, (&l, &data))
         })
     };
-    map_on_resolved_type(cx, op_reason, l, f)
+    map_on_resolved_type(cx, op_reason, true, l, f)
 }
 
 pub fn qualify_type<'a>(
@@ -416,7 +416,7 @@ pub fn qualify_type<'a>(
             Ok(())
         })
     };
-    map_on_resolved_type(cx, op_reason, l, f)
+    map_on_resolved_type(cx, op_reason, true, l, f)
 }
 
 pub fn mk_instance<'a>(
@@ -475,7 +475,7 @@ pub fn mk_instance<'a>(
     };
     Type::new(TypeInner::AnnotT(
         instance_reason.dupe(),
-        map_on_resolved_type(cx, instance_reason, l, f),
+        map_on_resolved_type(cx, instance_reason, true, l, f),
         use_desc,
     ))
 }
