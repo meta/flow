@@ -3267,6 +3267,7 @@ fn flow_obj_to_obj<'cx>(
                                 ids: None,
                                 chain: [ChainLink::of_object(lflds)].into_iter().collect(),
                                 ignore_dicts: false,
+                                strictness_kind,
                             },
                         )?;
                     } else {
@@ -3309,6 +3310,7 @@ fn flow_obj_to_obj<'cx>(
                                         ids: None,
                                         chain: [ChainLink::of_object(lflds)].into_iter().collect(),
                                         ignore_dicts: false,
+                                        strictness_kind,
                                     },
                                 )?;
                             }
@@ -7854,6 +7856,7 @@ pub fn rec_sub_t<'cx>(
                                     ids: Some([lown.dupe(), lproto.dupe()].into_iter().collect()),
                                     chain: [ChainLink::of_instance(inst)].into_iter().collect(),
                                     ignore_dicts: false,
+                                    strictness_kind,
                                 },
                             )?;
                         }
@@ -7887,6 +7890,7 @@ pub fn rec_sub_t<'cx>(
                         ids: Some([lown.dupe(), lproto.dupe()].into_iter().collect()),
                         chain: [ChainLink::of_instance(inst)].into_iter().collect(),
                         ignore_dicts: false,
+                        strictness_kind,
                     },
                 )?;
             }

@@ -1425,6 +1425,7 @@ fn test_prop_at<'cx>(
         tout,
         hint,
     } = data;
+    let strictness_kind = cx.type_strictness_kind();
     let get_prop_data = |id: Option<i32>| GetPropTData {
         use_op: use_op.dupe(),
         reason: reason_op.dupe(),
@@ -1434,6 +1435,7 @@ fn test_prop_at<'cx>(
         propref: propref.clone(),
         tout: tout.clone(),
         hint: hint.clone(),
+        strictness_kind,
     };
     match l.deref() {
         DefT(_, deref!(EnumObjectT { .. })) => {
@@ -1514,6 +1516,7 @@ fn test_prop_at<'cx>(
                     ids: Some(Default::default()),
                     chain: Chain::new(),
                     ignore_dicts: false,
+                    strictness_kind: cx.type_strictness_kind(),
                 },
             )
         }
@@ -1631,6 +1634,7 @@ fn set_prop_at<'cx>(
                 mode: *mode,
             }));
             let method_accessible = true;
+            let strictness_kind = cx.type_strictness_kind();
             let lookup_kind = instance_lookup_kind(
                 cx,
                 reason_op,
@@ -1638,6 +1642,7 @@ fn set_prop_at<'cx>(
                 l,
                 propref,
                 lookup_action.clone(),
+                strictness_kind,
             );
             lookup(
                 cx,
@@ -1655,6 +1660,7 @@ fn set_prop_at<'cx>(
                     chain: Chain::new(),
                     method_accessible,
                     ignore_dicts: true,
+                    strictness_kind: cx.type_strictness_kind(),
                 },
             )
         }
@@ -2273,6 +2279,7 @@ fn elem_access_on_members<'cx>(
                             access_iterables,
                             fallback_loc,
                             tout,
+                            strictness_kind,
                         }),
                     ) => {
                         let member_tout = type_collector::TypeCollector::create();
@@ -2283,6 +2290,7 @@ fn elem_access_on_members<'cx>(
                             access_iterables: *access_iterables,
                             fallback_loc: fallback_loc.dupe(),
                             tout: member_tout.dupe(),
+                            strictness_kind: *strictness_kind,
                         }));
                         elem_access_at(
                             cx,
@@ -2509,6 +2517,7 @@ fn elem_at_key<'cx>(
                     access_iterables,
                     fallback_loc,
                     tout,
+                    strictness_kind,
                 }),
             ),
         ) => {
@@ -2529,6 +2538,7 @@ fn elem_at_key<'cx>(
                         access_iterables: *access_iterables,
                         fallback_loc: fallback_loc.dupe(),
                         tout: member.dupe(),
+                        strictness_kind: *strictness_kind,
                     }));
                     elem_at_key(cx, env, trace, use_op, &reason, key_loc, t, obj, &action)?;
                     Ok(tvar_resolver::mk_fully_resolved_of_collector(
@@ -2682,6 +2692,7 @@ fn elem_at_key<'cx>(
                                 access_iterables,
                                 fallback_loc,
                                 tout,
+                                strictness_kind,
                             }),
                         ) => {
                             let member_tout = type_collector::TypeCollector::create();
@@ -2692,6 +2703,7 @@ fn elem_at_key<'cx>(
                                 access_iterables: *access_iterables,
                                 fallback_loc: fallback_loc.dupe(),
                                 tout: member_tout.dupe(),
+                                strictness_kind: *strictness_kind,
                             }));
                             elem(
                                 cx,
@@ -4253,6 +4265,7 @@ fn lookup_at<'cx>(
                 chain,
                 method_accessible,
                 ignore_dicts,
+                strictness_kind,
             },
         ) => {
             let ts: Vec<_> = rep.members_iter().duped().collect();
@@ -4282,6 +4295,7 @@ fn lookup_at<'cx>(
                     chain: chain.dupe(),
                     method_accessible: *method_accessible,
                     ignore_dicts: *ignore_dicts,
+                    strictness_kind: *strictness_kind,
                 },
             )?;
         }
@@ -4299,6 +4313,7 @@ fn lookup_at<'cx>(
                 chain,
                 method_accessible,
                 ignore_dicts,
+                strictness_kind,
             },
         ) => {
             let super_ = &inst_t.super_;
@@ -4314,7 +4329,7 @@ fn lookup_at<'cx>(
             let mut indexer_fallback = indexer_fallback.clone();
             let mut missing = vec![];
             for (propref, up) in lookup_targets(propref, action) {
-                let access_strictness_kind = cx.type_strictness_kind();
+                let access_strictness_kind = *strictness_kind;
                 let (property, candidate) =
                     flow_js_utils::get_prop_t_kit::get_instance_prop_for_lookup::<FlowJs>(
                         cx,
@@ -4408,6 +4423,7 @@ fn lookup_at<'cx>(
                             chain,
                             method_accessible: *method_accessible,
                             ignore_dicts: *ignore_dicts,
+                            strictness_kind: *strictness_kind,
                         },
                     )?;
                 }
@@ -4427,6 +4443,7 @@ fn lookup_at<'cx>(
                 chain,
                 method_accessible,
                 ignore_dicts,
+                strictness_kind,
             },
         ) => {
             let mut missing = vec![];
@@ -4496,6 +4513,7 @@ fn lookup_at<'cx>(
                             ids: new_ids,
                             chain,
                             ignore_dicts: *ignore_dicts,
+                            strictness_kind: *strictness_kind,
                         },
                     )?;
                 }
@@ -4584,6 +4602,7 @@ fn lookup_at<'cx>(
                 ids,
                 chain,
                 ignore_dicts,
+                strictness_kind,
             },
         ) if is_extends_use_t_root(l.deref())
             && try_ts_on_failure.is_empty()
@@ -4621,6 +4640,7 @@ fn lookup_at<'cx>(
                         chain: chain.dupe(),
                         method_accessible: *method_accessible,
                         ignore_dicts: *ignore_dicts,
+                        strictness_kind: *strictness_kind,
                     },
                 )
             };
@@ -5154,6 +5174,7 @@ fn method_at<'cx>(
                         propref: propref.clone(),
                         tout: tout.dupe(),
                         hint: hint_unavailable(),
+                        strictness_kind: cx.type_strictness_kind(),
                     };
                     get_prop_repositioned(cx, env, trace, reason, &method_static, &data)
                 },
@@ -5311,6 +5332,7 @@ fn method_at<'cx>(
                         tout: tout_tvar.dupe(),
                     }));
                     let method_accessible = true;
+                    let access_strictness_kind = cx.type_strictness_kind();
                     let lookup_kind = instance_lookup_kind(
                         cx,
                         reason_lookup,
@@ -5318,8 +5340,8 @@ fn method_at<'cx>(
                         l,
                         propref,
                         lookup_action.clone(),
+                        access_strictness_kind,
                     );
-                    let access_strictness_kind = cx.type_strictness_kind();
                     flow_js_utils::get_prop_t_kit::read_instance_prop::<FlowJs>(
                         cx,
                         env,
@@ -5417,6 +5439,7 @@ fn method_at<'cx>(
                         propref: propref.clone(),
                         tout: tout.dupe(),
                         hint: hint_unavailable(),
+                        strictness_kind: cx.type_strictness_kind(),
                     };
                     for static_ in &statics {
                         get_prop_repositioned(cx, env, trace, reason, static_, &data)?;
@@ -5475,6 +5498,7 @@ fn method_at<'cx>(
                             propref: propref.clone(),
                             tout: tout.dupe(),
                             hint: hint_unavailable(),
+                            strictness_kind: cx.type_strictness_kind(),
                         },
                     )?;
                     Ok::<(), FlowJsException>(())
@@ -5522,6 +5546,7 @@ fn method_at<'cx>(
                             propref: propref.clone(),
                             tout: tout.dupe(),
                             hint: hint_unavailable(),
+                            strictness_kind: cx.type_strictness_kind(),
                         },
                     )?;
                     Ok::<(), FlowJsException>(())
@@ -5816,6 +5841,7 @@ fn get_prop_at<'cx>(
                 obj_t: l.dupe(),
                 tout: data.tout.dupe(),
             }));
+            let access_strictness_kind = data.strictness_kind;
             let lookup_kind = instance_lookup_kind(
                 cx,
                 &data.reason,
@@ -5823,8 +5849,8 @@ fn get_prop_at<'cx>(
                 l,
                 &data.propref,
                 lookup_action.clone(),
+                access_strictness_kind,
             );
-            let access_strictness_kind = cx.type_strictness_kind();
             flow_js_utils::get_prop_t_kit::read_instance_prop::<FlowJs>(
                 cx,
                 env,
@@ -5856,7 +5882,7 @@ fn get_prop_at<'cx>(
             let lookup_info = data
                 .id
                 .map(|id| (id, LookupDefaultResult::Collect(data.tout.dupe())));
-            let access_strictness_kind = cx.type_strictness_kind();
+            let access_strictness_kind = data.strictness_kind;
             flow_js_utils::get_prop_t_kit::read_obj_prop::<FlowJs>(
                 cx,
                 env,
@@ -5942,7 +5968,7 @@ fn get_prop_at<'cx>(
         } = data.propref.as_ref()
             && let EnumInfoInner::ConcreteEnum(enum_info) = EnumInfo::deref(enum_info) =>
         {
-            let access_strictness_kind = cx.type_strictness_kind();
+            let access_strictness_kind = data.strictness_kind;
             flow_js_utils::get_prop_t_kit::on_enum_object_t::<FlowJs>(
                 cx,
                 env,

@@ -327,6 +327,7 @@ pub fn get_prop<'a>(
                 }),
                 tout: tout.dupe(),
                 hint: hint_unavailable(),
+                strictness_kind: cx.type_strictness_kind(),
             };
             flow_js::get_prop_non_speculating(cx, (&l, &data))
         })
@@ -408,6 +409,7 @@ pub fn qualify_type<'a>(
                     }),
                     tout: tout.dupe(),
                     hint: hint_unavailable(),
+                    strictness_kind: cx.type_strictness_kind(),
                 };
                 flow_js::get_prop_non_speculating(cx, (&obj_t, &data))?;
             }

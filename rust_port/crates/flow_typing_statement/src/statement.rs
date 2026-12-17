@@ -1363,9 +1363,13 @@ fn func_call<'a>(
         t_callee,
     );
     tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, reason, |cx, tout| {
+        let strictness_kind = cx.type_strictness_kind();
         flow_js::flow_chain_upper_non_speculating(
             cx,
-            (&func_t, &type_::apply_opt_use(opt_use, tout.dupe())),
+            (
+                &func_t,
+                &type_::apply_opt_use(opt_use, tout.dupe(), strictness_kind),
+            ),
         )?;
         Ok(())
     })
@@ -10235,7 +10239,7 @@ pub fn optional_chain<'a>(
         } else {
             Some(voided_out_collector.dupe())
         };
-        let upper = apply_opt_use(opt_use, mem_collector.dupe());
+        let upper = apply_opt_use(opt_use, mem_collector.dupe(), cx.type_strictness_kind());
         flow_js_utils::flow_js_result_to_job_error(optional_chain::run(
             cx,
             &chain_t,
@@ -10639,7 +10643,11 @@ pub fn optional_chain<'a>(
                             cx,
                             reason,
                             |cx, tout| {
-                                let upper = apply_opt_use(opt_use.clone(), tout.dupe());
+                                let upper = apply_opt_use(
+                                    opt_use.clone(),
+                                    tout.dupe(),
+                                    cx.type_strictness_kind(),
+                                );
                                 flow_js::flow_chain_upper_non_speculating(cx, (&obj_t, &upper))?;
                                 Ok(())
                             },
@@ -10735,7 +10743,11 @@ pub fn optional_chain<'a>(
                             cx,
                             expr_reason.dupe(),
                             |cx, tout| {
-                                let upper = apply_opt_use(opt_use.clone(), tout.dupe());
+                                let upper = apply_opt_use(
+                                    opt_use.clone(),
+                                    tout.dupe(),
+                                    cx.type_strictness_kind(),
+                                );
                                 flow_js::flow_chain_upper_non_speculating(cx, (&obj_t, &upper))?;
                                 Ok(())
                             },
@@ -10810,7 +10822,11 @@ pub fn optional_chain<'a>(
                             cx,
                             expr_reason.dupe(),
                             |cx, tout| {
-                                let upper = apply_opt_use(opt_use.clone(), tout.dupe());
+                                let upper = apply_opt_use(
+                                    opt_use.clone(),
+                                    tout.dupe(),
+                                    cx.type_strictness_kind(),
+                                );
                                 flow_js::flow_chain_upper_non_speculating(cx, (&obj_t, &upper))?;
                                 Ok(())
                             },
@@ -11057,7 +11073,11 @@ pub fn optional_chain<'a>(
                                     cx,
                                     reason_call.dupe(),
                                     |cx, tout| {
-                                        let upper = apply_opt_use(opt_use.clone(), tout.dupe());
+                                        let upper = apply_opt_use(
+                                            opt_use.clone(),
+                                            tout.dupe(),
+                                            cx.type_strictness_kind(),
+                                        );
                                         flow_js::flow_chain_upper_non_speculating(
                                             cx,
                                             (&obj_t, &upper),
@@ -11234,7 +11254,11 @@ pub fn optional_chain<'a>(
                                     cx,
                                     reason_call.dupe(),
                                     |cx, tout| {
-                                        let upper = apply_opt_use(opt_use.clone(), tout.dupe());
+                                        let upper = apply_opt_use(
+                                            opt_use.clone(),
+                                            tout.dupe(),
+                                            cx.type_strictness_kind(),
+                                        );
                                         flow_js::flow_chain_upper_non_speculating(
                                             cx,
                                             (&obj_t, &upper),
@@ -11401,7 +11425,11 @@ pub fn optional_chain<'a>(
                             cx,
                             reason,
                             |cx, tout| {
-                                let upper = apply_opt_use(opt_use.clone(), tout.dupe());
+                                let upper = apply_opt_use(
+                                    opt_use.clone(),
+                                    tout.dupe(),
+                                    cx.type_strictness_kind(),
+                                );
                                 flow_js::flow_chain_upper_non_speculating(cx, (&obj_t, &upper))?;
                                 Ok(())
                             },
@@ -15398,7 +15426,8 @@ pub fn get_prop<'a>(
 ) -> Result<Type, JobError> {
     let opt_use = get_prop_opt_use(encl_ctx, reason.dupe(), use_op, hint, prop_reason, name);
     tvar_resolver::collect_and_fully_resolve_where(cx, reason, |cx, tout| {
-        let get_prop_u = type_::apply_opt_use(opt_use.clone(), tout.dupe());
+        let get_prop_u =
+            type_::apply_opt_use(opt_use.clone(), tout.dupe(), cx.type_strictness_kind());
         flow_js::flow_chain_upper_non_speculating(cx, (&tobj, &get_prop_u))
     })
 }

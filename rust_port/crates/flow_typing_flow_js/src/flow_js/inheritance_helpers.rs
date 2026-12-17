@@ -552,6 +552,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                     ids: Some(properties::Set::new()),
                     chain: Chain::new(),
                     ignore_dicts: false,
+                    strictness_kind,
                 },
             )?;
         } else {
@@ -581,6 +582,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                     ids: Some(properties::Set::new()),
                     chain: Chain::new(),
                     ignore_dicts: false,
+                    strictness_kind,
                 },
             )?;
         }
@@ -1960,6 +1962,7 @@ fn check_super<'cx>(
             chain: Chain::new(),
             method_accessible: true,
             ignore_dicts,
+            strictness_kind: cx.type_strictness_kind(),
         },
     )
 }

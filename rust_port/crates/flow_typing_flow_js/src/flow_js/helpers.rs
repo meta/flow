@@ -2872,6 +2872,7 @@ pub(super) fn instance_lookup_kind<'cx>(
     instance_t: &Type,
     propref: &PropRef,
     lookup_action: LookupAction,
+    strictness_kind: TypeStrictnessKind,
 ) -> LookupKind {
     match propref {
         PropRef::Named {
@@ -2895,6 +2896,7 @@ pub(super) fn instance_lookup_kind<'cx>(
                 chain: Chain::new(),
                 method_accessible,
                 ignore_dicts: false,
+                strictness_kind,
             }));
             let lookup_default = (instance_t.dupe(), lookup_default_second);
             LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
@@ -5132,7 +5134,6 @@ fn obj_rest_of_concrete<'cx>(
             const_fold_expansion::guard_obj_rest(cx, rest.id, guard_key, |cx, count| {
                 match count {
                     0 => {
-                        let strictness_kind = cx.type_strictness_kind();
                         let rest_obj = flow_js_utils::objt_to_obj_rest(
                             cx,
                             env,
@@ -5142,7 +5143,7 @@ fn obj_rest_of_concrete<'cx>(
                             reason_obj,
                             &rest.props,
                             rest.literal,
-                            strictness_kind,
+                            rest.strictness_kind,
                         )?;
                         tout.add(rest_obj);
                     }
@@ -5169,12 +5170,12 @@ fn obj_rest_of_concrete<'cx>(
                             props: rest.props.dupe(),
                             id: flow_common::reason::mk_id() as i32,
                             literal: rest.literal,
+                            strictness_kind: rest.strictness_kind,
                         },
                         tvar,
                     )
                 },
             )?;
-            let strictness_kind = cx.type_strictness_kind();
             let o = flow_js_utils::objt_to_obj_rest(
                 cx,
                 env,
@@ -5184,7 +5185,7 @@ fn obj_rest_of_concrete<'cx>(
                 reason,
                 &rest.props,
                 rest.literal,
-                strictness_kind,
+                rest.strictness_kind,
             )?;
             // Combine super and own props.
             let obj_name = match reason.desc(true) {
@@ -5199,7 +5200,7 @@ fn obj_rest_of_concrete<'cx>(
             })));
             let spread_target = object::spread::Target::Value {
                 make_seal: obj_type::mk_seal(false, false),
-                strictness_kind: cx.type_strictness_kind(),
+                strictness_kind: rest.strictness_kind,
                 literal: ObjLiteral::of_literal(rest.literal),
             };
             let spread_state = object::spread::State {
@@ -5228,7 +5229,7 @@ fn obj_rest_of_concrete<'cx>(
             tout.add(flow_js_utils::any_result(l, reason_op.dupe()));
         }
         TypeInner::ObjProtoT(_) => {
-            tout.add(obj_type::mk_with_proto(
+            tout.add(obj_type::mk_with_proto_and_strictness(
                 cx,
                 reason_op.dupe(),
                 ObjKind::Exact,
@@ -5236,6 +5237,7 @@ fn obj_rest_of_concrete<'cx>(
                 None,
                 None,
                 l.dupe(),
+                rest.strictness_kind,
                 ObjLiteral::of_literal(rest.literal),
             ));
         }
@@ -5243,10 +5245,15 @@ fn obj_rest_of_concrete<'cx>(
             _,
             deref!(DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT),
         ) => {
-            tout.add(obj_type::mk(
-                ObjKind::Exact,
+            tout.add(obj_type::mk_with_proto_and_strictness(
                 cx,
                 reason_op.dupe(),
+                ObjKind::Exact,
+                None,
+                None,
+                None,
+                Type::new(TypeInner::ObjProtoT(reason_op.dupe())),
+                rest.strictness_kind,
                 ObjLiteral::of_literal(rest.literal),
             ));
         }
@@ -5273,6 +5280,7 @@ fn obj_rest_of_concrete<'cx>(
                             props: rest.props.dupe(),
                             id: flow_common::reason::mk_id() as i32,
                             literal: rest.literal,
+                            strictness_kind: rest.strictness_kind,
                         },
                         narrowed,
                     )
@@ -5294,6 +5302,7 @@ fn obj_rest_of_concrete<'cx>(
                             props: rest.props.dupe(),
                             id: flow_common::reason::mk_id() as i32,
                             literal: rest.literal,
+                            strictness_kind: rest.strictness_kind,
                         };
                         obj_rest(
                             cx,

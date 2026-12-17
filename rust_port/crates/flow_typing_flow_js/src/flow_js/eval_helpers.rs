@@ -88,6 +88,7 @@ pub(super) fn eval_selector<'cx>(
                     ids: Some(FlowOrdSet::new()),
                     chain: Chain::new(),
                     ignore_dicts: false,
+                    strictness_kind: cx.type_strictness_kind(),
                 };
                 match trace {
                     Some(trace) => dispatch::lookup(cx, env, trace, curr_t, &data),
@@ -108,6 +109,7 @@ pub(super) fn eval_selector<'cx>(
                 }
             };
             let get_prop = |cx: &mut Context<'cx>| {
+                let strictness_kind = cx.type_strictness_kind();
                 dispatch::get_prop(
                     cx,
                     env,
@@ -122,6 +124,7 @@ pub(super) fn eval_selector<'cx>(
                         propref: Box::new(mk_named_prop(reason.dupe(), false, name.dupe())),
                         tout: tout.dupe(),
                         hint: hint_unavailable(),
+                        strictness_kind,
                     },
                 )
             };
@@ -165,6 +168,7 @@ pub(super) fn eval_selector<'cx>(
                 access_iterables: false,
                 fallback_loc: None,
                 tout: tout.dupe(),
+                strictness_kind: cx.type_strictness_kind(),
             })),
         ),
         Selector::ObjRest(xs) => obj_rest(
@@ -177,6 +181,7 @@ pub(super) fn eval_selector<'cx>(
                 props: xs.dupe(),
                 id,
                 literal: true,
+                strictness_kind: cx.type_strictness_kind(),
             },
             tout,
         ),
@@ -1811,6 +1816,7 @@ fn eval_destructor_inner<'cx>(
                             )),
                             tout: tout.dupe(),
                             hint: hint_unavailable(),
+                            strictness_kind: cx.type_strictness_kind(),
                         },
                     )
                 }
@@ -1830,6 +1836,7 @@ fn eval_destructor_inner<'cx>(
                         access_iterables: false,
                         fallback_loc: element_type_fallback_loc(&use_op, index_type),
                         tout: tout.dupe(),
+                        strictness_kind: cx.type_strictness_kind(),
                     })),
                 ),
                 Destructor::OptionalIndexedAccessNonMaybeType { index } => {
@@ -2291,6 +2298,7 @@ fn eval_optional_indexed_access<'cx>(
                             propref: Box::new(mk_named_prop(reason_op, true, name.dupe())),
                             tout: tout.dupe(),
                             hint: hint_unavailable(),
+                            strictness_kind: cx.type_strictness_kind(),
                         },
                     )?;
                 }
@@ -2311,6 +2319,7 @@ fn eval_optional_indexed_access<'cx>(
                             access_iterables: false,
                             fallback_loc: element_type_fallback_loc(use_op, key_t),
                             tout: tout.dupe(),
+                            strictness_kind: cx.type_strictness_kind(),
                         })),
                     )?;
                 }

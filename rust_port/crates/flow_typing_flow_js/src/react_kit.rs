@@ -357,6 +357,7 @@ fn lookup_defaults<'cx>(
             ids: Some(properties::Set::new()),
             chain: Chain::new(),
             ignore_dicts: false,
+            strictness_kind: cx.type_strictness_kind(),
         },
     )?;
     Ok(())
@@ -1087,6 +1088,7 @@ pub(super) fn run_with_env<'cx>(
                     ids: Some(properties::Set::new()),
                     chain: Chain::new(),
                     ignore_dicts: false,
+                    strictness_kind: cx.type_strictness_kind(),
                 },
             )?;
         }

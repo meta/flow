@@ -1475,6 +1475,7 @@ fn type_of_hint_decomposition<'cx>(
                         access_iterables: true,
                         fallback_loc: None,
                         tout: tout.dupe(),
+                        strictness_kind: cx.type_strictness_kind(),
                     }));
                     speculation_flow::resolved_lower_unsafe(
                         cx,
@@ -1860,6 +1861,7 @@ fn type_of_hint_decomposition<'cx>(
                         )),
                         tout: tout.dupe(),
                         hint: hint_unavailable(),
+                        strictness_kind: cx.type_strictness_kind(),
                     };
                     speculation_flow::resolved_lower_unsafe(
                         cx,
@@ -1884,6 +1886,7 @@ fn type_of_hint_decomposition<'cx>(
                         access_iterables: false,
                         fallback_loc: None,
                         tout: tout.dupe(),
+                        strictness_kind: cx.type_strictness_kind(),
                     }));
                     speculation_flow::resolved_lower_unsafe(
                         cx,
@@ -1914,6 +1917,7 @@ fn type_of_hint_decomposition<'cx>(
                     props: Rc::from([]),
                     id: flow_common::reason::mk_id() as i32,
                     literal: false,
+                    strictness_kind: cx.type_strictness_kind(),
                 };
                 flow_decomposition(cx, reason.dupe(), move |cx, tout| {
                     speculation_flow::resolved_lower_unsafe(

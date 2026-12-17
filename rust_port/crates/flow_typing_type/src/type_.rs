@@ -2533,6 +2533,7 @@ pub struct GetPropTData<CX: ContextFamily = ()> {
     pub propref: Box<PropRef>,
     pub tout: type_collector::TypeCollector,
     pub hint: LazyHintT<CX>,
+    pub strictness_kind: TypeStrictnessKind,
 }
 
 impl<CX: ContextFamily> Clone for GetPropTData<CX> {
@@ -2546,6 +2547,7 @@ impl<CX: ContextFamily> Clone for GetPropTData<CX> {
             propref: self.propref.clone(),
             tout: self.tout.clone(),
             hint: self.hint.clone(),
+            strictness_kind: self.strictness_kind,
         }
     }
 }
@@ -2560,6 +2562,7 @@ impl<CX: ContextFamily> PartialEq for GetPropTData<CX> {
             && self.propref == other.propref
             && self.tout == other.tout
             && self.hint == other.hint
+            && self.strictness_kind == other.strictness_kind
     }
 }
 
@@ -2575,6 +2578,7 @@ impl<CX: ContextFamily> std::hash::Hash for GetPropTData<CX> {
         self.propref.hash(state);
         self.tout.hash(state);
         self.hint.hash(state);
+        self.strictness_kind.hash(state);
     }
 }
 
@@ -2595,6 +2599,7 @@ impl<CX: ContextFamily> Ord for GetPropTData<CX> {
             .then_with(|| self.propref.cmp(&other.propref))
             .then_with(|| self.tout.cmp(&other.tout))
             .then_with(|| self.hint.cmp(&other.hint))
+            .then_with(|| self.strictness_kind.cmp(&other.strictness_kind))
     }
 }
 
@@ -2609,6 +2614,7 @@ impl<CX: ContextFamily> std::fmt::Debug for GetPropTData<CX> {
             .field("propref", &self.propref)
             .field("tout", &self.tout)
             .field("hint", &self.hint)
+            .field("strictness_kind", &self.strictness_kind)
             .finish()
     }
 }
@@ -2754,6 +2760,7 @@ pub struct LookupData {
     pub chain: Chain,
     pub method_accessible: bool,
     pub ignore_dicts: bool,
+    pub strictness_kind: TypeStrictnessKind,
 }
 
 /// What a walk up a prototype chain ([LookupData], `check_extends`) moves on to when the chain
@@ -5428,6 +5435,7 @@ pub struct ReadElemData {
     pub access_iterables: bool,
     pub fallback_loc: Option<ALoc>,
     pub tout: type_collector::TypeCollector,
+    pub strictness_kind: TypeStrictnessKind,
 }
 
 pub struct WriteElemData {
@@ -5453,6 +5461,7 @@ impl<CX: ContextFamily> Clone for ElemAction<CX> {
                     access_iterables,
                     fallback_loc,
                     tout,
+                    strictness_kind,
                 }),
             ) => ElemAction::ReadElem(Box::new(ReadElemData {
                 id: *id,
@@ -5461,6 +5470,7 @@ impl<CX: ContextFamily> Clone for ElemAction<CX> {
                 access_iterables: *access_iterables,
                 fallback_loc: fallback_loc.dupe(),
                 tout: tout.clone(),
+                strictness_kind: *strictness_kind,
             })),
             ElemAction::WriteElem(
                 deref!(WriteElemData {
@@ -5490,6 +5500,7 @@ impl<CX: ContextFamily> PartialEq for ElemAction<CX> {
                         access_iterables: d1,
                         fallback_loc: f1,
                         tout: e1,
+                        strictness_kind: s1,
                     }),
                 ),
                 ElemAction::ReadElem(
@@ -5500,9 +5511,10 @@ impl<CX: ContextFamily> PartialEq for ElemAction<CX> {
                         access_iterables: d2,
                         fallback_loc: f2,
                         tout: e2,
+                        strictness_kind: s2,
                     }),
                 ),
-            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && f1 == f2 && e1 == e2,
+            ) => a1 == a2 && b1 == b2 && c1 == c2 && d1 == d2 && f1 == f2 && e1 == e2 && s1 == s2,
             (
                 ElemAction::WriteElem(
                     deref!(WriteElemData {
@@ -5539,6 +5551,7 @@ impl<CX: ContextFamily> std::hash::Hash for ElemAction<CX> {
                     access_iterables,
                     fallback_loc,
                     tout,
+                    strictness_kind,
                 }),
             ) => {
                 id.hash(state);
@@ -5547,6 +5560,7 @@ impl<CX: ContextFamily> std::hash::Hash for ElemAction<CX> {
                 access_iterables.hash(state);
                 fallback_loc.hash(state);
                 tout.hash(state);
+                strictness_kind.hash(state);
             }
             ElemAction::WriteElem(
                 deref!(WriteElemData {
@@ -5596,6 +5610,7 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                         access_iterables: d1,
                         fallback_loc: f1,
                         tout: e1,
+                        strictness_kind: s1,
                     }),
                 ),
                 ElemAction::ReadElem(
@@ -5606,6 +5621,7 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                         access_iterables: d2,
                         fallback_loc: f2,
                         tout: e2,
+                        strictness_kind: s2,
                     }),
                 ),
             ) => a1
@@ -5614,7 +5630,8 @@ impl<CX: ContextFamily> Ord for ElemAction<CX> {
                 .then_with(|| c1.cmp(c2))
                 .then_with(|| d1.cmp(d2))
                 .then_with(|| f1.cmp(f2))
-                .then_with(|| e1.cmp(e2)),
+                .then_with(|| e1.cmp(e2))
+                .then_with(|| s1.cmp(s2)),
             (
                 ElemAction::WriteElem(
                     deref!(WriteElemData {
@@ -5650,6 +5667,7 @@ impl<CX: ContextFamily> std::fmt::Debug for ElemAction<CX> {
                     access_iterables,
                     fallback_loc,
                     tout,
+                    strictness_kind,
                 }),
             ) => f
                 .debug_struct("ReadElem")
@@ -5659,6 +5677,7 @@ impl<CX: ContextFamily> std::fmt::Debug for ElemAction<CX> {
                 .field("access_iterables", access_iterables)
                 .field("fallback_loc", fallback_loc)
                 .field("tout", tout)
+                .field("strictness_kind", strictness_kind)
                 .finish(),
             ElemAction::WriteElem(
                 deref!(WriteElemData {
@@ -6444,6 +6463,7 @@ pub struct ObjRest {
     pub props: Rc<[FlowSmolStr]>,
     pub id: i32,
     pub literal: bool,
+    pub strictness_kind: TypeStrictnessKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -14199,6 +14219,7 @@ impl<CX: ContextFamily> Clone for ChainUpper<CX> {
 pub fn apply_opt_use<CX: ContextFamily>(
     opt_use: OptUseT<CX>,
     t_out: type_collector::TypeCollector,
+    strictness_kind: TypeStrictnessKind,
 ) -> ChainUpper<CX> {
     match opt_use {
         OptUseT::OptMethodT(op, r1, r2, propref, action) => {
@@ -14264,6 +14285,7 @@ pub fn apply_opt_use<CX: ContextFamily>(
             propref: Box::new(propref),
             tout: t_out,
             hint,
+            strictness_kind,
         })),
         OptUseT::OptGetPrivatePropT(use_op, reason, name, class_bindings, static_) => {
             ChainUpper::PrivateMember(PrivateMemberAccess {
@@ -14297,6 +14319,7 @@ pub fn apply_opt_use<CX: ContextFamily>(
                 access_iterables: false,
                 fallback_loc: None,
                 tout: t_out,
+                strictness_kind,
             })),
         },
         OptUseT::OptCallElemT(use_op, reason_call, reason, key_loc, key, call) => {

@@ -95,7 +95,7 @@ impl flow_js_utils::GetPropHelper for FlowJs {
             use_op,
             ids,
             chain,
-            access_strictness_kind: _,
+            access_strictness_kind,
         } = args;
         Ok(Box::new(move |cx, tout| {
             dispatch::lookup(
@@ -118,6 +118,7 @@ impl flow_js_utils::GetPropHelper for FlowJs {
                     ids: Some(ids),
                     chain,
                     ignore_dicts: false,
+                    strictness_kind: access_strictness_kind,
                 },
             )
         }))
@@ -134,7 +135,7 @@ impl flow_js_utils::GetPropHelper for FlowJs {
             Option<i32>,
             (Reason, flow_common::reason::Name),
         ),
-        _access_strictness_kind: TypeStrictnessKind,
+        access_strictness_kind: TypeStrictnessKind,
     ) -> Result<Self::R, FlowJsException> {
         let env = env.dupe();
         let (use_op, access_reason, id, (prop_reason, name)) = args;
@@ -158,6 +159,7 @@ impl flow_js_utils::GetPropHelper for FlowJs {
                     )),
                     tout,
                     hint: hint_unavailable(),
+                    strictness_kind: access_strictness_kind,
                 },
             )
         }))
@@ -872,6 +874,7 @@ pub(super) fn elem_action_on_obj<'cx>(
                 from_annot,
                 skip_optional,
                 tout,
+                strictness_kind,
                 ..
             }),
         ) => dispatch::get_prop(
@@ -888,6 +891,7 @@ pub(super) fn elem_action_on_obj<'cx>(
                 propref: Box::new(propref),
                 tout: tout.dupe(),
                 hint: hint_unavailable(),
+                strictness_kind: *strictness_kind,
             },
         ),
         ElemAction::WriteElem(
@@ -1166,6 +1170,7 @@ pub(super) fn write_obj_prop<'cx>(
                             chain: [ChainLink::of_object(&o.props_tmap)].into_iter().collect(),
                             method_accessible: true,
                             ignore_dicts: false,
+                            strictness_kind: cx.type_strictness_kind(),
                         },
                     )
                 }
