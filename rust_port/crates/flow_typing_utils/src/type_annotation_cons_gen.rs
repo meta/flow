@@ -472,14 +472,20 @@ pub fn mk_instance<'a>(
         )?;
         match concrete.deref() {
             TypeInner::DefT(_, def_t)
-                if type_t_kind != TypeTKind::ImportTypeofKind
-                    && let DefTInner::PolyT(
-                        deref!(PolyTData {
-                            tparams: ids,
-                            t_out,
-                            ..
-                        }),
-                    ) = def_t.deref()
+                if let DefTInner::PolyT(
+                    deref!(PolyTData {
+                        tparams: ids,
+                        t_out,
+                        ..
+                    }),
+                ) = def_t.deref()
+                    && !matches!(
+                        t_out.deref(),
+                        TypeInner::DefT(
+                            _,
+                            deref!(DefTInner::TypeT(TypeTKind::ImportTypeofKind, _))
+                        )
+                    )
                     && !(type_t_kind == TypeTKind::RenderTypeKind
                         && matches!(
                             t_out.deref(),

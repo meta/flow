@@ -79,7 +79,6 @@ use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::TupleATData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeStrictnessKind;
-use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
 use flow_typing_type::type_util;
 use vec1::Vec1;
 
@@ -402,19 +401,18 @@ fn specialize<'cx>(
     cx: &mut Context<'cx>,
     reason_op: Reason,
     t: Type,
-    operation: AnnotationInferenceOperation,
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
     let reason = type_util::reason_of_t(&t).dupe();
-    annotation_inference::specialize(
+    type_annotation_cons_gen::specialize(
         cx,
         t,
         type_::unknown_use(),
         reason_op,
         reason,
         None,
-        operation,
         strictness_kind,
+        false,
     )
 }
 
@@ -2295,12 +2293,14 @@ fn merge_impl<'cx>(
                     } else {
                         type_::TypeTKind::TypeAliasKind
                     };
-                    annotation_inference::mk_type_reference(
+                    type_annotation_cons_gen::mk_instance(
                         cx,
-                        type_t_kind,
                         reason,
                         t.dupe(),
+                        Some(type_t_kind),
+                        None,
                         strictness_kind,
+                        false,
                     )
                 },
                 name,
@@ -5492,13 +5492,7 @@ fn merge_class_extends<'cx>(
         ClassExtends::ClassExplicitExtends(deref!((loc, t))) => {
             let reason_op = reason::mk_reason(None, loc.dupe());
             let t = merge_impl(env, cx, file, t, false, false);
-            let t = specialize(
-                cx,
-                reason_op,
-                t,
-                AnnotationInferenceOperation::ClassExtends,
-                strictness_kind,
-            );
+            let t = specialize(cx, reason_op, t, strictness_kind);
             let t = type_util::this_typeapp(
                 t,
                 this.dupe(),
@@ -5611,13 +5605,7 @@ fn merge_class_mixin<'cx>(
         ClassMixins::ClassMixin(deref!((loc, t))) => {
             let reason_op = reason::mk_reason(None, loc.dupe());
             let t = merge_mixin_ref(cx, file, loc.dupe(), t);
-            let t = specialize(
-                cx,
-                reason_op,
-                t,
-                AnnotationInferenceOperation::ClassMixins,
-                strictness_kind,
-            );
+            let t = specialize(cx, reason_op, t, strictness_kind);
             type_util::this_typeapp(
                 t,
                 this,
