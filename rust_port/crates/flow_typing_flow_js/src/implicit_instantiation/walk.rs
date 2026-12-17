@@ -11478,6 +11478,75 @@ fn pin_bounds<'cx>(
         if lowers.is_empty() {
             return None;
         }
+        let has_branch_locs = lowers.iter().any(|t| {
+            matches!(
+                t.deref(),
+                TypeInner::UnionT(_, rep) if rep.branch_locs().is_some()
+            )
+        });
+        if has_branch_locs {
+            fn flatten_with_locs(
+                t: Type,
+                outer_loc: Option<&ALoc>,
+                out: &mut Vec<(Type, Option<ALoc>)>,
+            ) {
+                match t.deref() {
+                    TypeInner::UnionT(r, rep) => {
+                        let use_inner =
+                            outer_loc.is_some_and(|l| rep.branch_locs().is_some() && r.loc() == l);
+                        for (m, mloc) in rep.members_with_branch_locs() {
+                            let next_loc = if use_inner {
+                                mloc.or(outer_loc)
+                            } else {
+                                outer_loc
+                            };
+                            flatten_with_locs(m.dupe(), next_loc, out);
+                        }
+                    }
+                    _ => out.push((t, outer_loc.map(Dupe::dupe))),
+                }
+            }
+            let mut flattened = Vec::new();
+            for t in lowers.iter().duped() {
+                match t.deref() {
+                    TypeInner::UnionT(_, rep) if rep.branch_locs().is_some() => {
+                        for (m, mloc) in rep.members_with_branch_locs() {
+                            flatten_with_locs(m.dupe(), mloc, &mut flattened);
+                        }
+                    }
+                    _ => flatten_with_locs(t, None, &mut flattened),
+                }
+            }
+            let mut seen = BTreeSet::new();
+            let filtered: Vec<(Type, Option<ALoc>)> = flattened
+                .into_iter()
+                .filter(|(t, _)| seen.insert(t.dupe()))
+                .filter(|(t, _)| {
+                    !(filter_empty
+                        && matches!(t.deref(), TypeInner::DefT(_, d)
+                                if matches!(d.deref(), DefTInner::EmptyT)))
+                })
+                .filter(|(t, _)| !flow_js_utils::tvar_visitors::has_placeholders(cx, t))
+                .collect();
+            if filtered.len() >= 2 && filtered.iter().all(|(_, l)| l.is_some()) {
+                let items = filtered
+                    .into_iter()
+                    .map(|(t, l)| (t, l.expect("checked is_some")))
+                    .collect();
+                return type_util::union_of_ts_with_branch_locs(
+                    reason.dupe(),
+                    items,
+                    union_rep::UnionKind::ImplicitInstantiationKind,
+                )
+                .map(|(t, _)| t);
+            }
+            let filtered: Vec<Type> = filtered.into_iter().map(|(t, _)| t).collect();
+            return type_util::union_of_ts_opt(
+                reason.dupe(),
+                filtered,
+                Some(union_rep::UnionKind::ImplicitInstantiationKind),
+            );
+        }
         // A type that is a member of several lower bounds is one bound.
         let mut seen = BTreeSet::new();
         let filtered: Vec<Type> = union_flatten_list(lowers.iter().duped())

@@ -11,6 +11,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
+use flow_aloc::ALoc;
 use flow_common::alpha_rename;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
@@ -60,11 +61,13 @@ use flow_typing_type::type_::object;
 use flow_typing_type::type_::poly;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
+use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util::is_atomic_leaf_type;
 use flow_typing_type::type_util::mod_reason_of_t;
 use flow_typing_type::type_util::reason_of_t;
 use flow_typing_type::type_util::union_of_ts;
+use flow_typing_type::type_util::union_of_ts_with_branch_locs;
 use flow_typing_visitors::type_mapper;
 use flow_typing_visitors::type_mapper::TypeMapper;
 use flow_typing_visitors::type_visitor::TypeVisitor;
@@ -822,6 +825,41 @@ where
     let Some(mapped_members) = mapped_members else {
         return t;
     };
+
+    if let Some(locs) = rep.branch_locs() {
+        fn flatten_into_with_loc(
+            t: Type,
+            loc: &ALoc,
+            seen: &mut BTreeSet<Type>,
+            out: &mut Vec<(Type, ALoc)>,
+        ) {
+            match t.deref() {
+                TypeInner::UnionT(r_inner, rep_inner) => {
+                    let use_inner = rep_inner.branch_locs().is_some() && r_inner.loc() == loc;
+                    for (m, mloc) in rep_inner.members_with_branch_locs() {
+                        let next_loc = if use_inner { mloc.unwrap_or(loc) } else { loc };
+                        flatten_into_with_loc(m.dupe(), next_loc, seen, out);
+                    }
+                }
+                _ => {
+                    if seen.insert(t.dupe()) {
+                        out.push((t, loc.dupe()));
+                    }
+                }
+            }
+        }
+
+        let mut acc: Vec<(Type, ALoc)> = Vec::new();
+        let mut seen = BTreeSet::new();
+        for (t_item, loc) in mapped_members.into_iter().zip(locs.iter()) {
+            flatten_into_with_loc(t_item, loc, &mut seen, &mut acc);
+        }
+        return match union_of_ts_with_branch_locs(r.dupe(), acc, union_rep::UnionKind::UnknownKind)
+        {
+            Some((t, _)) => t,
+            None => union_of_ts(r.dupe(), Vec::new(), None),
+        };
+    }
 
     let mut acc: Vec<Type> = Vec::new();
     let mut seen = BTreeSet::new();

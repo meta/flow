@@ -710,6 +710,93 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
         return original_errors;
     }
 
+    fn strip_branch_locs_from_use_op(use_op: VirtualUseOp<ALoc>) -> VirtualUseOp<ALoc> {
+        match use_op.deref() {
+            VirtualUseOpInner::Op(_) => use_op,
+            VirtualUseOpInner::Frame(VirtualFrameUseOp::BranchLoc(..), inner) => {
+                strip_branch_locs_from_use_op(inner.dupe())
+            }
+            VirtualUseOpInner::Frame(frame, inner) => {
+                let inner_stripped = strip_branch_locs_from_use_op(inner.dupe());
+                if inner_stripped.ptr_eq(inner) {
+                    use_op
+                } else {
+                    VirtualUseOp::frame(frame.clone(), inner_stripped)
+                }
+            }
+        }
+    }
+
+    fn strip_branch_locs_from_msg(msg: &FlowErrorMessage<ALoc>) -> Option<FlowErrorMessage<ALoc>> {
+        let strip = |u: &VirtualUseOp<ALoc>| {
+            let s = strip_branch_locs_from_use_op(u.dupe());
+            (!s.ptr_eq(u)).then_some(s)
+        };
+        match msg {
+            FlowErrorMessage::EExpectedStringLit(deref!(d)) => strip(&d.use_op).map(|use_op| {
+                FlowErrorMessage::EExpectedStringLit(Box::new(EExpectedStringLitData {
+                    use_op,
+                    ..d.clone()
+                }))
+            }),
+            FlowErrorMessage::EExpectedNumberLit(deref!(d)) => strip(&d.use_op).map(|use_op| {
+                FlowErrorMessage::EExpectedNumberLit(Box::new(EExpectedNumberLitData {
+                    use_op,
+                    ..d.clone()
+                }))
+            }),
+            FlowErrorMessage::EExpectedBooleanLit(deref!(d)) => strip(&d.use_op).map(|use_op| {
+                FlowErrorMessage::EExpectedBooleanLit(Box::new(EExpectedBooleanLitData {
+                    use_op,
+                    ..d.clone()
+                }))
+            }),
+            FlowErrorMessage::EExpectedBigIntLit(deref!(d)) => strip(&d.use_op).map(|use_op| {
+                FlowErrorMessage::EExpectedBigIntLit(Box::new(EExpectedBigIntLitData {
+                    use_op,
+                    ..d.clone()
+                }))
+            }),
+            FlowErrorMessage::EIncompatibleTypesWithUseOp(deref!(d)) => {
+                strip(&d.use_op).map(|use_op| {
+                    FlowErrorMessage::EIncompatibleTypesWithUseOp(Box::new(
+                        EIncompatibleTypesWithUseOpData {
+                            use_op,
+                            ..d.clone()
+                        },
+                    ))
+                })
+            }
+            FlowErrorMessage::EEnumError(EnumErrorKind::EnumIncompatible(deref!(d))) => {
+                strip(&d.use_op).map(|use_op| {
+                    FlowErrorMessage::EEnumError(EnumErrorKind::EnumIncompatible(Box::new(
+                        EIncompatibleTypesWithUseOpData {
+                            use_op,
+                            ..d.clone()
+                        },
+                    )))
+                })
+            }
+            FlowErrorMessage::EPropNotFoundInLookup(deref!(d)) => strip(&d.use_op).map(|use_op| {
+                FlowErrorMessage::EPropNotFoundInLookup(Box::new(EPropNotFoundInLookupData {
+                    use_op,
+                    ..d.clone()
+                }))
+            }),
+            FlowErrorMessage::EPropsIncompatibleInSubtyping(deref!(d)) => {
+                strip(&d.use_op).map(|use_op| {
+                    FlowErrorMessage::EPropsIncompatibleInSubtyping(Box::new(
+                        EPropsIncompatibleInSubtypingData {
+                            use_op,
+                            ..d.clone()
+                        },
+                    ))
+                })
+            }
+            _ => None,
+        }
+    }
+
     ///  Unification produces two errors. One for both sides. For example,
     /// `{p: number} ~> {p: string}` errors on both `number ~> string` and
     /// `string ~> number`. Showing both errors to our user is often redundant.
@@ -725,6 +812,8 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
                 if matches!(frame, VirtualFrameUseOp::UnifyFlip) {
                     let (flip, inner_op) = dedupe_by_flip_loop(inner.dupe());
                     (!flip, inner_op)
+                } else if matches!(frame, VirtualFrameUseOp::BranchLoc(..)) {
+                    dedupe_by_flip_loop(inner.dupe())
                 } else {
                     // If we are in flip mode then flip our frame.
                     let (flip, inner_op) = dedupe_by_flip_loop(inner.dupe());
@@ -752,21 +841,32 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
         }
     }
 
-    fn remove_unify_flip(use_op: VirtualUseOp<ALoc>) -> VirtualUseOp<ALoc> {
+    fn remove_unify_flip(use_op: VirtualUseOp<ALoc>) -> (bool, VirtualUseOp<ALoc>) {
         match use_op.deref() {
-            VirtualUseOpInner::Op(_) => use_op,
+            VirtualUseOpInner::Op(_) => (false, use_op),
             VirtualUseOpInner::Frame(frame, inner) => {
                 if matches!(frame, VirtualFrameUseOp::UnifyFlip) {
+                    let (_, inner_op) = remove_unify_flip(inner.dupe());
+                    (true, inner_op)
+                } else if matches!(frame, VirtualFrameUseOp::BranchLoc(..)) {
                     remove_unify_flip(inner.dupe())
                 } else {
-                    VirtualUseOp::frame(frame.clone(), remove_unify_flip(inner.dupe()))
+                    let (removed, inner_op) = remove_unify_flip(inner.dupe());
+                    (removed, VirtualUseOp::frame(frame.clone(), inner_op))
                 }
             }
         }
     }
 
-    // Clone for use in the closure - the filter will consume the original
-    let errors_for_lookup = original_errors.dupe();
+    // Lookup set with `BranchLoc` stripped so asymmetric `BranchLoc` frames on the forward
+    // side of `naive_unify` still match flipped backward errors, while keeping original
+    // `BranchLoc` frames intact in the returned `ErrorSet`.
+    let mut errors_for_lookup = original_errors.dupe();
+    for err in original_errors.iter() {
+        if let Some(stripped_msg) = strip_branch_locs_from_msg(err.msg_of_error()) {
+            errors_for_lookup.add(error_of_msg(err.source_file.dupe(), stripped_msg));
+        }
+    }
 
     let retain_error = |error: &FlowError<ALoc>| -> bool {
         let is_not_duplicate = |new_msg: FlowErrorMessage<ALoc>| -> bool {
@@ -941,8 +1041,8 @@ pub fn post_process_errors(original_errors: ErrorSet) -> ErrorSet {
                 }),
             ) => {
                 // PropNotFound error will always display the missing vs existing prop in the same order
-                let use_op_new = remove_unify_flip(use_op.clone());
-                use_op == &use_op_new
+                let (removed, use_op_new) = remove_unify_flip(use_op.clone());
+                !removed
                     || is_not_duplicate(FlowErrorMessage::EPropNotFoundInLookup(Box::new(
                         EPropNotFoundInLookupData {
                             prop_name: prop_name.clone(),

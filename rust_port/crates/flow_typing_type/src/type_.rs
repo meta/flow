@@ -10237,8 +10237,12 @@ pub mod type_collector {
     use super::*;
 
     #[derive(Debug)]
+    struct CollectorBranchLocs(Vec<(Type, ALoc)>);
+
+    #[derive(Debug)]
     struct TypeCollectorInner {
         types: BTreeSet<Type>,
+        branch_locs: Option<Box<CollectorBranchLocs>>,
         has_call_result: bool,
         has_non_call_result: bool,
     }
@@ -10279,6 +10283,7 @@ pub mod type_collector {
             TypeCollector {
                 inner: Rc::new(RefCell::new(TypeCollectorInner {
                     types: BTreeSet::new(),
+                    branch_locs: None,
                     has_call_result: false,
                     has_non_call_result: false,
                 })),
@@ -10287,6 +10292,30 @@ pub mod type_collector {
 
         pub fn add(&self, t: Type) {
             let _ = self.add_if_new(t);
+        }
+
+        pub fn add_with_branch_loc(&self, t: Type, loc: ALoc) {
+            let is_empty =
+                matches!(&*t, TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT));
+            if is_empty {
+                return;
+            }
+            let mut inner = self.inner.borrow_mut();
+            inner.has_non_call_result = true;
+            inner.types.insert(t.dupe());
+            inner
+                .branch_locs
+                .get_or_insert_with(|| Box::new(CollectorBranchLocs(Vec::new())))
+                .0
+                .push((t, loc));
+        }
+
+        pub fn collect_branch_locs(&self) -> Option<Vec<(Type, ALoc)>> {
+            self.inner
+                .borrow()
+                .branch_locs
+                .as_ref()
+                .map(|b| b.0.clone())
         }
 
         pub fn add_if_new(&self, t: Type) -> bool {

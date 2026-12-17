@@ -288,6 +288,14 @@ impl FuncScopeVisitor<'_, '_, '_> {
             }
             _ => t.dupe(),
         };
+        let arg_loc = return_stmt
+            .argument
+            .as_ref()
+            .map_or_else(|| loc.dupe(), |expr| expr.loc().0.dupe());
+        let branch_loc = match self.kind {
+            Kind::Async => loc.dupe(),
+            _ => arg_loc.dupe(),
+        };
         if self.returns.is_some()
             && !matches!(
                 self.kind,
@@ -298,11 +306,7 @@ impl FuncScopeVisitor<'_, '_, '_> {
                 type_::TypeInner::DefT(_, def_t) if matches!(&**def_t, type_::DefTInner::EmptyT)
             )
         {
-            let ret_loc = return_stmt
-                .argument
-                .as_ref()
-                .map_or_else(|| loc.dupe(), |expr| expr.loc().0.dupe());
-            self.single_return_loc.record(Some(ret_loc));
+            self.single_return_loc.record(Some(arg_loc));
         }
         let use_op = UseOp::op(type_::RootUseOp::FunReturnStatement {
             value: match &return_stmt.argument {
@@ -329,7 +333,17 @@ impl FuncScopeVisitor<'_, '_, '_> {
             self.cx
                 .add_missing_local_annot_lower_bound(self.ret_annot_loc.dupe(), t.dupe());
         }
-        add_or_flow(self.cx, self.returns, t, use_op, self.return_t)?;
+        match self.returns {
+            Some(collector)
+                if !matches!(
+                    self.kind,
+                    Kind::Generator { .. } | Kind::AsyncGenerator { .. }
+                ) =>
+            {
+                collector.add_with_branch_loc(t, branch_loc);
+            }
+            _ => add_or_flow(self.cx, self.returns, t, use_op, self.return_t)?,
+        }
         self.no_return = false;
         Ok(())
     }
