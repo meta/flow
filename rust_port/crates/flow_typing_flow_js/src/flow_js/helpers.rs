@@ -95,6 +95,7 @@ use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
 use flow_typing_type::type_::symbol_t;
 
 use super::any_helpers::any_short_circuits;
+use super::any_helpers::any_short_circuits_into;
 use super::dispatch::__flow;
 use super::dispatch::sub_t;
 use super::unification_helpers::__unify;
@@ -486,6 +487,15 @@ pub(super) fn lookup_prop_type_direct<'cx>(
     }
 }
 
+/// Returns true when a check of EmptyT against `u` should succeed immediately.
+pub(super) fn empty_success_sub_t(u: &Type) -> bool {
+    match u.deref() {
+        TypeInner::OpenT(_) => false,
+        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::TypeT(..)) => false,
+        _ => true,
+    }
+}
+
 /// Returns true when __flow should succeed immediately if EmptyT flows into u.
 pub(super) fn empty_success(u: &UseT) -> bool {
     match u.deref() {
@@ -501,15 +511,7 @@ pub(super) fn empty_success(u: &UseT) -> bool {
                 ..
             }),
         ) => false,
-        UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::OpenT(_)) => false,
-        UseTInner::UseT(_, t)
-            if matches!(
-                t.deref(),
-                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::TypeT(..))
-            ) =>
-        {
-            false
-        }
+        UseTInner::UseT(_, t) => empty_success_sub_t(t),
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
@@ -847,26 +849,141 @@ pub(super) fn distribute_bound<'cx>(
     }
 }
 
-/// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`, such
-/// as a type parameter, flows into `u`. Uses that can narrow the bound give the type with the same
-/// identity and the narrowed bound; uses that distribute over a union see the type distributed
-/// over a union bound, or over the union an intersection bound is (`Normalizer::distribute`). As
-/// in TypeScript, an intersection bound is not distributed over its members: no member of it is
-/// the type's whole bound. Returns whether `u` was handled here; every other use sees the bound.
-pub(super) fn handle_bounded<'cx>(
+/// Flows `t` into the use that a type known only through its bound flows into.
+type BoundedCont<'cx, 'a> =
+    dyn Fn(&mut Context<'cx>, &FlowJsEnv, DepthTrace, &Type) -> Result<(), FlowJsException> + 'a;
+
+/// The type with the identity `bounded_id` whose bound, once concrete, goes on to `cont`, under
+/// the type application expansions that produced it.
+fn wait_for_concrete_bound<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    l: &Type,
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
-    u: &UseT,
+    cont: &BoundedCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+    seal_generic(
+        cx,
+        env,
+        trace,
+        reason,
+        bounded_id,
+        &repos_bound,
+        |cx, env, trace, sealed| cont(cx, env, trace, sealed),
+    )?;
+    Ok(true)
+}
+
+/// The type with the identity `bounded_id` distributed over its union bound, if it has one, going
+/// on to `cont`. Returns whether it was distributed.
+fn distribute_union<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+    cont: &BoundedCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    match distribute_bound(cx, env, trace, reason, bound, bounded_id)? {
+        Some(union_t) => {
+            cont(cx, env, trace, &union_t)?;
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
+/// The cases of `handle_bounded` that the bound decides on its own: a bound that is itself a
+/// bounded type, a class, a key set or `empty`. `empty_handled` is whether the use would be
+/// handled by `empty`, and `keys_handled` whether the use is a key set the bound's keys are
+/// already known to be part of. Everything else goes on to `cont` with the bound it gives.
+fn handle_bounded_head<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+    empty_handled: bool,
+    keys_handled: &dyn Fn(&mut Context<'cx>, &Type) -> Result<bool, FlowJsException>,
+    cont: &BoundedCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    match bound.deref() {
+        TypeInner::GenericT(
+            deref!(GenericTData {
+                bound: inner_bound,
+                id: id_prime,
+                no_infer: inner_no_infer,
+                ..
+            }),
+        ) if let Some((id, name)) = bounded_id.as_generic() => match id.collapse(id_prime) {
+            Some(collapsed_id) => {
+                let generic_t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
+                    reason: reason.dupe(),
+                    name: name.dupe(),
+                    bound: inner_bound.dupe(),
+                    id: collapsed_id,
+                    no_infer: *inner_no_infer,
+                })));
+                cont(cx, env, trace, &generic_t)?;
+                Ok(true)
+            }
+            None => Ok(false),
+        },
+        // The ClassT operation should commute with GenericT;
+        // that is, GenericT(ClassT(x)) = ClassT(GenericT(x))
+        TypeInner::DefT(r, def_t)
+            if let DefTInner::ClassT(class_bound) = def_t.deref()
+                && bounded_id.as_generic().is_some() =>
+        {
+            let inner_generic =
+                bounded_id.with_bound(reason_of_t(class_bound).dupe(), class_bound.dupe());
+            let class_t = Type::new(TypeInner::DefT(
+                r.dupe(),
+                DefT::new(DefTInner::ClassT(inner_generic)),
+            ));
+            cont(cx, env, trace, &class_t)?;
+            Ok(true)
+        }
+        TypeInner::KeysT(_, o1) => {
+            if keys_handled(cx, o1)? {
+                return Ok(true);
+            }
+            wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
+        }
+        TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT) => Ok(empty_handled),
+        _ => Ok(false),
+    }
+}
+
+/// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`,
+/// such as a type parameter, is checked against `u` for the use `use_op`. Uses that can narrow the
+/// bound give the type with the same identity and the narrowed bound; uses that distribute over a
+/// union see the type distributed over a union bound, or over the union an intersection bound is
+/// (`Normalizer::distribute`). As in TypeScript, an intersection bound is not distributed over its
+/// members: no member of it is the type's whole bound. Returns whether the check was done here;
+/// every other check sees the bound.
+pub(super) fn handle_bounded_sub_t<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+    use_op: &UseOp,
+    u: &Type,
 ) -> Result<bool, FlowJsException> {
     if leaves_bounded(bound, bounded_id) {
         return Ok(false);
     }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
+    let cont = |cx: &mut Context<'cx>, env: &FlowJsEnv, trace: DepthTrace, t: &Type| {
+        rec_flow_t(cx, env, trace, use_op.dupe(), (t, u))
+    };
     let filter_generic = |cx: &mut Context<'cx>,
                           filter_reason: &Reason,
                           filter: NullishFilter,
@@ -895,92 +1012,176 @@ pub(super) fn handle_bounded<'cx>(
             cont,
         )
     };
-    let wait_for_concrete_bound =
-        |cx: &mut Context<'cx>, upper: Option<&UseT>| -> Result<bool, FlowJsException> {
-            let upper = upper.unwrap_or(u);
+
+    if handle_bounded_head(
+        cx,
+        env,
+        trace,
+        reason,
+        bound,
+        bounded_id,
+        empty_success_sub_t(u),
+        &|cx, o1| match u.deref() {
+            TypeInner::KeysT(_, o2) => crate::subtyping_kit::has_keys_of(cx, env, trace, o1, o2),
+            _ => Ok(false),
+        },
+        &cont,
+    )? {
+        return Ok(true);
+    }
+
+    match u.deref() {
+        _ if matches!(
+            use_op.deref(),
+            VirtualUseOpInner::Op(RootUseOp::Coercion(_))
+        ) && matches!(
+            u.deref(),
+            TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. })
+        ) =>
+        {
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            seal_generic(
+            cont(cx, env, trace, &repos_bound)?;
+            Ok(true)
+        }
+        _ if let Some(t_out) = type_util::non_maybe_members(u) => {
+            filter_generic(
                 cx,
-                env,
-                trace,
-                reason,
-                bounded_id,
-                &repos_bound,
-                |cx, env, trace, sealed| rec_flow(cx, env, trace, (sealed, upper)),
+                type_util::reason_of_t(u),
+                NullishFilter {
+                    maybe: true,
+                    keep_ts_void: true,
+                },
+                Cont::Upper(use_op.dupe(), t_out),
             )?;
             Ok(true)
-        };
-    let distribute_union =
-        |cx: &mut Context<'cx>, upper: Option<&UseT>| -> Result<bool, FlowJsException> {
-            let upper = upper.unwrap_or(u);
-            match distribute_bound(cx, env, trace, reason, bound, bounded_id)? {
-                Some(union_t) => {
-                    rec_flow(cx, env, trace, (&union_t, upper))?;
-                    Ok(true)
-                }
-                None => Ok(false),
-            }
-        };
-
-    if match bound.deref() {
-        TypeInner::GenericT(
-            deref!(GenericTData {
-                bound: inner_bound,
-                id: id_prime,
-                no_infer: inner_no_infer,
-                ..
-            }),
-        ) if let Some((id, name)) = bounded_id.as_generic() => match id.collapse(id_prime) {
-            Some(collapsed_id) => {
-                let generic_t = Type::new(TypeInner::GenericT(Box::new(GenericTData {
-                    reason: reason.dupe(),
-                    name: name.dupe(),
-                    bound: inner_bound.dupe(),
-                    id: collapsed_id,
-                    no_infer: *inner_no_infer,
-                })));
-                rec_flow(cx, env, trace, (&generic_t, u))?;
-                true
-            }
-            None => false,
-        },
-        // The ClassT operation should commute with GenericT;
-        // that is, GenericT(ClassT(x)) = ClassT(GenericT(x))
-        TypeInner::DefT(r, def_t)
-            if let DefTInner::ClassT(class_bound) = def_t.deref()
-                && bounded_id.as_generic().is_some() =>
-        {
-            let inner_generic =
-                bounded_id.with_bound(reason_of_t(class_bound).dupe(), class_bound.dupe());
-            let class_t = Type::new(TypeInner::DefT(
-                r.dupe(),
-                DefT::new(DefTInner::ClassT(inner_generic)),
-            ));
-            rec_flow(cx, env, trace, (&class_t, u))?;
-            true
         }
-        TypeInner::KeysT(_, o1) => {
-            if let UseTInner::UseT(_, upper) = u.deref()
-                && let TypeInner::KeysT(_, o2) = upper.deref()
-                && crate::subtyping_kit::has_keys_of(cx, env, trace, o1, o2)?
-            {
-                return Ok(true);
-            }
-            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            seal_generic(
+        _ if let Some(t_out) = type_util::optional_slot_type(u) => {
+            filter_generic(
                 cx,
-                env,
-                trace,
-                reason,
-                bounded_id,
-                &repos_bound,
-                |cx, env, trace, sealed| rec_flow(cx, env, trace, (sealed, u)),
+                type_util::reason_of_t(u),
+                NullishFilter {
+                    maybe: false,
+                    keep_ts_void: true,
+                },
+                Cont::Upper(use_op.dupe(), t_out),
             )?;
-            true
+            Ok(true)
         }
-        TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::EmptyT) => empty_success(u),
-        _ => false,
-    } {
+        // A generic whose bound is not a union is compared as a whole against an intersection: no
+        // member of an intersection bound is the generic's whole bound.
+        TypeInner::IntersectionT(..) => {
+            if matches!(bound.deref(), TypeInner::UnionT(..)) {
+                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
+            } else if is_concrete(bound) {
+                Ok(false)
+            } else {
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+            }
+        }
+        TypeInner::UnionT(..) => {
+            if matches!(
+                flow_js_utils::union_optimization_guard(
+                    cx,
+                    |t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
+                    bound,
+                    u,
+                ),
+                UnionOptimizationGuardResult::True
+            ) {
+                if cx.is_verbose() {
+                    eprintln!("UnionT ~> UnionT fast path (via a generic)");
+                }
+                Ok(true)
+            } else if matches!(bound.deref(), TypeInner::UnionT(..)) {
+                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
+            } else if is_concrete(bound) {
+                Ok(false)
+            } else {
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+            }
+        }
+        TypeInner::KeysT(keys_reason, o)
+            if let Some(keys) = keys_of_type_param(cx, env, Some(trace), keys_reason, o)? =>
+        {
+            let l = make_generic(bound.dupe());
+            rec_flow_t(cx, env, trace, use_op.dupe(), (&l, &keys))?;
+            Ok(true)
+        }
+        TypeInner::KeysT(..) => {
+            if is_concrete(bound) {
+                Ok(false)
+            } else {
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+            }
+        }
+        _ => Ok(false),
+    }
+}
+
+/// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`,
+/// such as a type parameter, is concretized for `u`. Concretizations that can narrow the bound
+/// give the type with the same identity and the narrowed bound; concretizations that distribute
+/// over a union see the type distributed over a union bound, or over the union an intersection
+/// bound is (`Normalizer::distribute`). As in TypeScript, an intersection bound is not distributed
+/// over its members: no member of it is the type's whole bound. Returns whether `u` was handled
+/// here; every other concretization sees the bound.
+pub(super) fn handle_bounded<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    reason: &Reason,
+    bound: &Type,
+    bounded_id: &BoundedId,
+    u: &UseT,
+) -> Result<bool, FlowJsException> {
+    if leaves_bounded(bound, bounded_id) {
+        return Ok(false);
+    }
+    let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
+    let cont = |cx: &mut Context<'cx>, env: &FlowJsEnv, trace: DepthTrace, t: &Type| {
+        rec_flow(cx, env, trace, (t, u))
+    };
+    let filter_generic = |cx: &mut Context<'cx>,
+                          filter_reason: &Reason,
+                          filter: NullishFilter,
+                          cont: Cont|
+     -> Result<(), FlowJsException> {
+        narrow_bound(
+            cx,
+            env,
+            trace,
+            reason,
+            bound,
+            bounded_id,
+            &|| Narrowing::NullishFilter(filter_reason.dupe(), filter),
+            &|cx, bound_env, narrowed| {
+                let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
+                filter_nullish(
+                    cx,
+                    bound_env,
+                    Some(DepthTrace::rec_trace(trace)),
+                    filter_reason,
+                    &repos_bound,
+                    filter,
+                    narrowed,
+                )
+            },
+            cont,
+        )
+    };
+
+    if handle_bounded_head(
+        cx,
+        env,
+        trace,
+        reason,
+        bound,
+        bounded_id,
+        empty_success(u),
+        &|_, _| Ok(false),
+        &cont,
+    )? {
         return Ok(true);
     }
 
@@ -1012,11 +1213,11 @@ pub(super) fn handle_bounded<'cx>(
             }),
         ) => {
             if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union(cx, None)
+                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
             } else if is_concrete(bound) {
                 Ok(false)
             } else {
-                wait_for_concrete_bound(cx, None)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
         }
         // A match argument keeps its identity. The exhaustiveness check takes its bound apart and
@@ -1034,19 +1235,6 @@ pub(super) fn handle_bounded<'cx>(
             collector.add(make_generic(bound.dupe()));
             Ok(true)
         }
-        UseTInner::UseT(use_op, t)
-            if matches!(
-                use_op.deref(),
-                VirtualUseOpInner::Op(RootUseOp::Coercion(_))
-            ) && matches!(
-                t.deref(),
-                TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. })
-            ) =>
-        {
-            let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
-            rec_flow(cx, env, trace, (&repos_bound, u))?;
-            Ok(true)
-        }
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForReactKit
@@ -1055,9 +1243,9 @@ pub(super) fn handle_bounded<'cx>(
             }),
         ) => {
             if is_concrete(bound) {
-                distribute_union(cx, None)
+                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
             } else {
-                wait_for_concrete_bound(cx, None)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
         }
         // A generic or opaque type converted to a string keeps its identity, with its bound
@@ -1130,30 +1318,6 @@ pub(super) fn handle_bounded<'cx>(
                     )
                 },
                 Cont::Collect(collector.dupe()),
-            )?;
-            Ok(true)
-        }
-        UseTInner::UseT(use_op, t) if let Some(t_out) = type_util::non_maybe_members(t) => {
-            filter_generic(
-                cx,
-                type_util::reason_of_t(t),
-                NullishFilter {
-                    maybe: true,
-                    keep_ts_void: true,
-                },
-                Cont::Upper(use_op.dupe(), t_out),
-            )?;
-            Ok(true)
-        }
-        UseTInner::UseT(use_op, t) if let Some(t_out) = type_util::optional_slot_type(t) => {
-            filter_generic(
-                cx,
-                type_util::reason_of_t(t),
-                NullishFilter {
-                    maybe: false,
-                    keep_ts_void: true,
-                },
-                Cont::Upper(use_op.dupe(), t_out),
             )?;
             Ok(true)
         }
@@ -1281,7 +1445,7 @@ pub(super) fn handle_bounded<'cx>(
                     Ok(false)
                 }
             } else {
-                wait_for_concrete_bound(cx, None)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
         }
         UseTInner::ConcretizeT(
@@ -1291,9 +1455,9 @@ pub(super) fn handle_bounded<'cx>(
             }),
         ) => {
             if is_concrete(bound) {
-                distribute_union(cx, None)
+                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
             } else {
-                wait_for_concrete_bound(cx, None)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
         }
         // A method call takes the bounded type as `this`, and goes on with the bound itself where
@@ -1320,39 +1484,6 @@ pub(super) fn handle_bounded<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
-        // A generic whose bound is not a union is compared as a whole against an intersection: no
-        // member of an intersection bound is the generic's whole bound.
-        UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::IntersectionT(..)) => {
-            if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union(cx, None)
-            } else if is_concrete(bound) {
-                Ok(false)
-            } else {
-                wait_for_concrete_bound(cx, None)
-            }
-        }
-        UseTInner::UseT(_, union_t) if matches!(union_t.deref(), TypeInner::UnionT(..)) => {
-            if matches!(
-                flow_js_utils::union_optimization_guard(
-                    cx,
-                    |t1, t2| type_util::quick_subtype(None::<&mut fn(&Type)>, t1, t2),
-                    bound,
-                    union_t,
-                ),
-                UnionOptimizationGuardResult::True
-            ) {
-                if cx.is_verbose() {
-                    eprintln!("UnionT ~> UnionT fast path (via a generic)");
-                }
-                Ok(true)
-            } else if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union(cx, None)
-            } else if is_concrete(bound) {
-                Ok(false)
-            } else {
-                wait_for_concrete_bound(cx, None)
-            }
-        }
         // `get_keys` takes the keys of a generic whose keys are a generic of their own from the
         // generic itself.
         UseTInner::ConcretizeT(
@@ -1375,14 +1506,6 @@ pub(super) fn handle_bounded<'cx>(
         .is_some() =>
         {
             collector.add(make_generic(bound.dupe()));
-            Ok(true)
-        }
-        UseTInner::UseT(use_op, t)
-            if let TypeInner::KeysT(keys_reason, o) = t.deref()
-                && let Some(keys) = keys_of_type_param(cx, env, Some(trace), keys_reason, o)? =>
-        {
-            let l = make_generic(bound.dupe());
-            rec_flow_t(cx, env, trace, use_op.dupe(), (&l, &keys))?;
             Ok(true)
         }
         // A generic whose keys are a generic of their own stays itself: `has_own_prop` checks the
@@ -1415,13 +1538,6 @@ pub(super) fn handle_bounded<'cx>(
             collector.add(make_generic(bound.dupe()));
             Ok(true)
         }
-        UseTInner::UseT(_, t) if matches!(t.deref(), TypeInner::KeysT(..)) => {
-            if is_concrete(bound) {
-                Ok(false)
-            } else {
-                wait_for_concrete_bound(cx, None)
-            }
-        }
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForTypeDestructor,
@@ -1431,7 +1547,7 @@ pub(super) fn handle_bounded<'cx>(
             if is_concrete(bound) {
                 Ok(false)
             } else {
-                wait_for_concrete_bound(cx, None)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
         }
         UseTInner::ConcretizeT(
@@ -1439,7 +1555,9 @@ pub(super) fn handle_bounded<'cx>(
                 kind: ConcretizationKind::ConcretizeForSpread,
                 ..
             }),
-        ) if !is_concrete(bound) => wait_for_concrete_bound(cx, None),
+        ) if !is_concrete(bound) => {
+            wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+        }
         _ => Ok(false),
     }
 }
@@ -1464,6 +1582,13 @@ pub(super) fn derive_placeholder<'cx>(
         Err(e) => return Err(e),
     };
     Ok(cx.mk_placeholder(use_reason.dupe(), bound, tvar.reached))
+}
+
+/// A placeholder is frozen in every solve. Every check against a type sees it as its permissive
+/// instantiation, as it would see `any`; a restrictive check sees it as `mixed`, which the cases
+/// for `any` in `sub_t` would otherwise catch. Returns whether the check was done here.
+pub(super) fn handle_placeholder_sub_t(env: &FlowJsEnv, u: &Type) -> bool {
+    !env.restrictive_placeholders() && any_short_circuits_into(u)
 }
 
 /// A placeholder is frozen in every solve. What a type destructor or the object kit computes from

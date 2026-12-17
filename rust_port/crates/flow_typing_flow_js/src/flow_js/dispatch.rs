@@ -7799,18 +7799,15 @@ fn sub_t_prelude<'cx>(
     l: &Type,
     u: &Type,
 ) -> Result<SubStep, FlowJsException> {
-    let full_u = || UseT::new(UseT(use_op.dupe(), u.dupe()));
     // Expect that l is a def type. On the other hand, u may be a use type or a
     // def type: the latter typically when we have annotations.
     if match l.deref() {
-        AnyT(_, _) => any_short_circuits(&full_u()),
+        AnyT(_, _) => any_short_circuits_into(u),
         _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
-            handle_bounded(cx, env, trace, l, reason, &bound, &bounded_id, &full_u())?
+            handle_bounded_sub_t(cx, env, trace, reason, &bound, &bounded_id, use_op, u)?
         }
         // No solve infers a placeholder.
-        PlaceholderT(data @ deref!(PlaceholderTData { .. })) => {
-            handle_placeholder(cx, env, trace, data, &full_u())?
-        }
+        PlaceholderT(deref!(PlaceholderTData { .. })) => handle_placeholder_sub_t(env, u),
         _ => false,
     } {
         return Ok(SubStep::Done);
@@ -7823,7 +7820,7 @@ fn sub_t_prelude<'cx>(
         return Ok(SubStep::Done);
     }
     if match l.deref() {
-        DefT(_, deref!(EmptyT)) => empty_success(&full_u()),
+        DefT(_, deref!(EmptyT)) => empty_success_sub_t(u),
         _ => false,
     } {
         return Ok(SubStep::Done);
