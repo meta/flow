@@ -1148,7 +1148,14 @@ pub fn spread<'cx>(
         |elem: object::spread::AccElement| -> Vec1<(bool, Option<object::Slice>, object::Slice)> {
             match elem {
                 object::spread::AccElement::ResolvedSlice(resolved) => {
-                    let items: Vec<_> = resolved.0.into_iter().map(|x| (false, None, x)).collect();
+                    let items: Vec<_> = resolved
+                        .0
+                        .into_iter()
+                        .map(|mut x| {
+                            x.props = x.props.ident_map(property::as_spread_value_loc);
+                            (false, None, x)
+                        })
+                        .collect();
                     Vec1::try_from_vec(items).unwrap()
                 }
                 object::spread::AccElement::InlineSlice(inline) => {
@@ -2172,7 +2179,7 @@ pub fn object_update_optionality<'cx>(
                         };
                         if fd.polarity == polarity
                             && fd.optional == optional
-                            && fd.value_loc().is_none()
+                            && fd.value_loc_extra().is_none()
                         {
                             p.dupe()
                         } else {

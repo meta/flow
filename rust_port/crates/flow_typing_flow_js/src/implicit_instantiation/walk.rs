@@ -237,6 +237,32 @@ fn is_unconstraining_targ_loc_bound(cx: &Context<'_>, t: &Type) -> bool {
     )
 }
 
+fn inline_field_loc(prop: &Property) -> Option<ALoc> {
+    match prop.deref() {
+        PropertyInner::Field(f) => f.inline_value_loc().map(Dupe::dupe),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct LowerPropsMeta<'a> {
+    is_object: bool,
+    is_literal: bool,
+    inline_literal: bool,
+    inherited: &'a [Name],
+}
+
+impl LowerPropsMeta<'static> {
+    fn non_object() -> Self {
+        Self {
+            is_object: false,
+            is_literal: false,
+            inline_literal: false,
+            inherited: &[],
+        }
+    }
+}
+
 /// Adds `t` to `bounds` with `priority`, or raises the priority of `t` if it is there.
 fn add_bound(bounds: &mut Vec<(Type, Priority)>, t: &Type, priority: Priority) {
     match bounds.iter_mut().find(|(b, _)| b.ptr_eq(t)) {
@@ -709,8 +735,9 @@ struct Walker<'e> {
     /// AST location of the currently walked direct call argument.
     current_loc: Option<ALoc>,
     /// The props of object literal arguments that are generic values, with the props they flow
-    /// to, walked with the arguments that are generic values.
-    generic_props: Vec<(Property, Property)>,
+    /// to and their inline field AST loc (if any), walked with the arguments that are generic
+    /// values.
+    generic_props: Vec<(Property, Property, Option<ALoc>)>,
     /// The type parameters the markers stand for.
     tparams: BTreeMap<SubstName, TypeParam>,
     /// The pairs `l <: [...prefix, ...T]` met, for the literals they need precise.
@@ -1320,13 +1347,15 @@ impl<'e> Walker<'e> {
             && uf.type_guard.is_none()
             && lf.params.len() == uf.params.len()
         {
-            let lthis = type_util::this_for_unification(lf);
-            let uthis = type_util::this_for_unification(uf);
-            self.walk_invariant(cx, &lthis, &uthis)?;
-            for (lp, up) in lf.params.iter().zip(uf.params.iter()) {
-                self.walk_invariant_slots(cx, (&lp.t, lp.optional), (&up.t, up.optional))?;
-            }
-            return self.walk_invariant(cx, &lf.return_t, &uf.return_t);
+            return self.with_current_loc(None, |this| {
+                let lthis = type_util::this_for_unification(lf);
+                let uthis = type_util::this_for_unification(uf);
+                this.walk_invariant(cx, &lthis, &uthis)?;
+                for (lp, up) in lf.params.iter().zip(uf.params.iter()) {
+                    this.walk_invariant_slots(cx, (&lp.t, lp.optional), (&up.t, up.optional))?;
+                }
+                this.walk_invariant(cx, &lf.return_t, &uf.return_t)
+            });
         }
         // As unification unifies two tuples element by element, each element with its own
         // optionality.
@@ -1334,17 +1363,19 @@ impl<'e> Walker<'e> {
             && let (DefTInner::ArrT(la), DefTInner::ArrT(ua)) = (ld.deref(), ud.deref())
             && let (ArrType::TupleAT(lt), ArrType::TupleAT(ut)) = (la.deref(), ua.deref())
         {
-            let pairs: Vec<(TupleElement, TupleElement)> = lt
-                .elements
-                .iter()
-                .chain(&lt.rest)
-                .zip(ut.elements.iter().chain(&ut.rest))
-                .map(|(l, u)| (l.clone(), u.clone()))
-                .collect();
-            for (l, u) in pairs {
-                self.walk_invariant_slots(cx, (&l.t, l.optional), (&u.t, u.optional))?;
-            }
-            return Ok(());
+            return self.with_current_loc(None, |this| {
+                let pairs: Vec<(TupleElement, TupleElement)> = lt
+                    .elements
+                    .iter()
+                    .chain(&lt.rest)
+                    .zip(ut.elements.iter().chain(&ut.rest))
+                    .map(|(l, u)| (l.clone(), u.clone()))
+                    .collect();
+                for (l, u) in pairs {
+                    this.walk_invariant_slots(cx, (&l.t, l.optional), (&u.t, u.optional))?;
+                }
+                Ok(())
+            });
         }
         self.walk(cx, l, u)?;
         self.walk(cx, u, l)
@@ -1738,6 +1769,9 @@ impl<'e> Walker<'e> {
         if matches!(u.deref(), TypeInner::OpenT(_)) {
             return Ok(());
         }
+        if self.current_loc.is_none() {
+            return self.walk_structural_inner(cx, l, u);
+        }
         let keep_loc = matches!(
             (l.deref(), u.deref()),
             (TypeInner::UnionT(..) | TypeInner::IntersectionT(..), _)
@@ -1752,6 +1786,39 @@ impl<'e> Walker<'e> {
                 TypeInner::DefT(_, ld),
                 TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_)
             ) if matches!(ld.deref(), DefTInner::FunT(..))
+        ) || matches!(
+            (l.deref(), u.deref()),
+            (
+                TypeInner::DefT(lreason, ld),
+                TypeInner::DefT(_, _)
+                    | TypeInner::TypeAppT(_)
+                    | TypeInner::ThisTypeAppT(_)
+                    | TypeInner::EvalT { .. }
+            ) if matches!(ld.deref(), DefTInner::ObjT(lo) if lo.literal.is_literal())
+                && self.current_loc.as_ref() == Some(lreason.def_loc())
+                && match u.deref() {
+                    TypeInner::DefT(_, ud) => match ud.deref() {
+                        DefTInner::ObjT(_) => true,
+                        DefTInner::InstanceT(ui) => {
+                            matches!(ui.inst.inst_kind, InstanceKind::InterfaceKind { .. })
+                        }
+                        _ => false,
+                    },
+                    TypeInner::EvalT { defer_use_t, .. } => matches!(
+                        defer_use_t.2.deref(),
+                        Destructor::ReadOnlyType
+                            | Destructor::PartialType
+                            | Destructor::RequiredType
+                            | Destructor::ExactType
+                            | Destructor::NonMaybeType
+                            | Destructor::ReactDRO(_)
+                    ),
+                    _ => true,
+                }
+        ) || matches!(
+            (l.deref(), u.deref()),
+            (TypeInner::TypeAppT(a), TypeInner::TypeAppT(_))
+                if self.current_loc.as_ref() == Some(a.reason.def_loc())
         );
         if keep_loc {
             self.walk_structural_inner(cx, l, u)
@@ -2136,7 +2203,9 @@ impl<'e> Walker<'e> {
                     self.restore(snapshot);
                 }
                 let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
-                self.walk_props(cx, &lp, &[], &up, &ud, false, false)
+                self.with_current_loc(None, |this| {
+                    this.walk_props(cx, &lp, &[], &up, &ud, LowerPropsMeta::non_object())
+                })
             }
             // Any other intersection meets the other type through its first member that fits it
             // with the markers open and whose evidence agrees, as in speculation. A bare marker
@@ -2268,29 +2337,32 @@ impl<'e> Walker<'e> {
                     {
                         return self.walk(cx, &l, &e);
                     }
-                    if let Some(e) = self.expand_typeapp(cx, &l)
-                        && let e = self.resolve(cx, &e)
-                        && matches!(e.deref(), TypeInner::TypeAppT(ea) if self.same_typeapp(cx, &ea.type_, &b.type_).is_some())
-                    {
-                        return self.walk(cx, &e, &u);
-                    }
-                    // Applications of aliases that are compared by their expansions are nested
-                    // like classes: a recursive alias would otherwise unfold without end.
-                    let la = self.resolve(cx, &a.type_);
-                    let ua = self.resolve(cx, &b.type_);
-                    match (la.deref(), ua.deref()) {
-                        (TypeInner::DefT(_, ld), TypeInner::DefT(_, ud))
-                            if let (DefTInner::PolyT(lp), DefTInner::PolyT(up)) =
-                                (ld.deref(), ud.deref()) =>
+                    self.with_current_loc(None, |this| {
+                        if let Some(e) = this.expand_typeapp(cx, &l)
+                            && let e = this.resolve(cx, &e)
+                            && matches!(e.deref(), TypeInner::TypeAppT(ea) if this.same_typeapp(cx, &ea.type_, &b.type_).is_some())
                         {
-                            let key = Nesting::Aliases(lp.id.dupe(), up.id.dupe());
-                            let depths = (self.depth_of(cx, &l, 0), self.depth_of(cx, &u, 0));
-                            self.nested(cx, key, depths, move |this, cx| {
-                                this.walk_expansions(cx, &l, &u)
-                            })
+                            return this.walk(cx, &e, &u);
                         }
-                        _ => self.walk_expansions(cx, &l, &u),
-                    }
+                        // Applications of aliases that are compared by their expansions are nested
+                        // like classes: a recursive alias would otherwise unfold without end.
+                        let la = this.resolve(cx, &a.type_);
+                        let ua = this.resolve(cx, &b.type_);
+                        match (la.deref(), ua.deref()) {
+                            (TypeInner::DefT(_, ld), TypeInner::DefT(_, ud))
+                                if let (DefTInner::PolyT(lp), DefTInner::PolyT(up)) =
+                                    (ld.deref(), ud.deref()) =>
+                            {
+                                let key = Nesting::Aliases(lp.id.dupe(), up.id.dupe());
+                                let depths = (this.depth_of(cx, &l, 0), this.depth_of(cx, &u, 0));
+                                let (l, u) = (l.dupe(), u.dupe());
+                                this.nested(cx, key, depths, move |this, cx| {
+                                    this.walk_expansions(cx, &l, &u)
+                                })
+                            }
+                            _ => this.walk_expansions(cx, &l, &u),
+                        }
+                    })
                 }
             }
             (TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_), _) => {
@@ -2661,7 +2733,7 @@ impl<'e> Walker<'e> {
                     let ld = this.inst_dicts(cx, &li);
                     let up = cx.find_props(uo.props_tmap.dupe());
                     let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
-                    this.walk_props(cx, &lp, &ld, &up, &ud, false, false)
+                    this.walk_props(cx, &lp, &ld, &up, &ud, LowerPropsMeta::non_object())
                 })
             }
             // As subtyping compares an object with an interface as with the object type of the
@@ -2669,28 +2741,46 @@ impl<'e> Walker<'e> {
             (DefTInner::ObjT(lo), DefTInner::InstanceT(ui))
                 if matches!(ui.inst.inst_kind, InstanceKind::InterfaceKind { .. }) =>
             {
-                let key = Nesting::Classes(None, Some(ui.inst.class_id.dupe()));
-                let depths = (0, self.inst_depth(cx, ui, 0));
-                let (lo, ui) = (lo.dupe(), ui.dupe());
-                self.nested(cx, key, depths, move |this, cx| {
-                    let mut lp = cx.find_props(lo.props_tmap.dupe());
-                    let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
-                    let up = this.inst_props(cx, &ui);
-                    let ud = this.inst_dicts(cx, &ui);
-                    if ld.is_empty() {
-                        this.fill_proto_props(cx, &lo.proto_t, &up, &mut lp)?;
-                    }
-                    this.walk_props(cx, &lp, &ld, &up, &ud, true, lo.literal.is_literal())?;
-                    let ucall = this
-                        .ancestors(cx, &ui)
-                        .into_iter()
-                        .find_map(|i| i.inst.inst_call_t);
-                    if let (Some(lc), Some(uc)) = (lo.call_t, ucall) {
-                        let lc = cx.find_call(lc);
-                        let uc = cx.find_call(uc);
-                        this.walk(cx, &lc, &uc)?;
-                    }
-                    Ok(())
+                let inline_literal = lo.literal.is_literal()
+                    && self.current_loc.as_ref() == Some(type_util::reason_of_t(l).def_loc());
+                self.with_current_loc(None, |this| {
+                    let key = Nesting::Classes(None, Some(ui.inst.class_id.dupe()));
+                    let depths = (0, this.inst_depth(cx, ui, 0));
+                    let (lo, ui) = (lo.dupe(), ui.dupe());
+                    this.nested(cx, key, depths, move |this, cx| {
+                        let mut lp = cx.find_props(lo.props_tmap.dupe());
+                        let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
+                        let up = this.inst_props(cx, &ui);
+                        let ud = this.inst_dicts(cx, &ui);
+                        let inherited = if ld.is_empty() {
+                            this.fill_proto_props(cx, &lo.proto_t, &up, &mut lp, inline_literal)?
+                        } else {
+                            Vec::new()
+                        };
+                        this.walk_props(
+                            cx,
+                            &lp,
+                            &ld,
+                            &up,
+                            &ud,
+                            LowerPropsMeta {
+                                is_object: true,
+                                is_literal: lo.literal.is_literal(),
+                                inline_literal,
+                                inherited: &inherited,
+                            },
+                        )?;
+                        let ucall = this
+                            .ancestors(cx, &ui)
+                            .into_iter()
+                            .find_map(|i| i.inst.inst_call_t);
+                        if let (Some(lc), Some(uc)) = (lo.call_t, ucall) {
+                            let lc = cx.find_call(lc);
+                            let uc = cx.find_call(uc);
+                            this.walk(cx, &lc, &uc)?;
+                        }
+                        Ok(())
+                    })
                 })
             }
             (DefTInner::ArrT(la), DefTInner::ArrT(ua)) => self.walk_arr(cx, la, ua),
@@ -3157,7 +3247,11 @@ impl<'e> Walker<'e> {
         let generic_props = std::mem::take(&mut self.generic_props);
         generic_props
             .iter()
-            .try_for_each(|(lprop, uprop)| self.walk_prop(cx, lprop, uprop, true))?;
+            .try_for_each(|(lprop, uprop, prop_loc)| {
+                self.with_current_loc(prop_loc.dupe(), |this| {
+                    this.walk_prop(cx, lprop, uprop, true)
+                })
+            })?;
         for (arg, param, optional, arg_loc) in &generic_values {
             self.walk_arg(cx, arg, param, *optional, arg_loc.dupe())?;
         }
@@ -3775,25 +3869,15 @@ impl<'e> Walker<'e> {
             .partition(|(_, p)| property::read_t(p).is_some_and(|t| self.is_generic_value(cx, &t)));
         let others = properties::PropertiesMap::from_btree_map(others);
         let generic_values = properties::PropertiesMap::from_btree_map(generic_values);
-        self.walk_props(
-            cx,
-            &others,
-            &dicts,
-            props,
-            &[],
-            true,
-            lo.literal.is_literal(),
-        )?;
+        let meta = LowerPropsMeta {
+            is_object: true,
+            is_literal: lo.literal.is_literal(),
+            inline_literal: false,
+            inherited: &[],
+        };
+        self.walk_props(cx, &others, &dicts, props, &[], meta)?;
         self.walk_deferred_pairs(cx)?;
-        self.walk_props(
-            cx,
-            &generic_values,
-            &[],
-            props,
-            &[],
-            true,
-            lo.literal.is_literal(),
-        )?;
+        self.walk_props(cx, &generic_values, &[], props, &[], meta)?;
         let env = self.env;
         match sandbox(cx, env, self.preserve, |cx| {
             reverse_config(cx, env, reason, props, object)
@@ -4375,9 +4459,19 @@ impl<'e> Walker<'e> {
         ld: &[DictType],
         up: &properties::PropertiesMap,
         ud: &[DictType],
-        lower_is_object: bool,
-        lower_is_literal: bool,
+        meta: LowerPropsMeta<'_>,
     ) -> Result<(), FlowJsException> {
+        let LowerPropsMeta {
+            is_object: lower_is_object,
+            is_literal: lower_is_literal,
+            inline_literal,
+            inherited,
+        } = meta;
+        let prop_loc_of = |name: &Name, lprop: &Property| -> Option<ALoc> {
+            (inline_literal && !inherited.contains(name))
+                .then(|| inline_field_loc(lprop))
+                .flatten()
+        };
         // As with arguments, generic values go after the other props, which they are
         // instantiated against the evidence of: those of an object literal argument after the other
         // arguments and the hint.
@@ -4392,7 +4486,9 @@ impl<'e> Walker<'e> {
         let generic_values = if self.in_args && lower_is_literal {
             for (name, uprop) in generic_values {
                 if let Some(lprop) = lp.get(name) {
-                    self.generic_props.push((lprop.dupe(), uprop.dupe()));
+                    let prop_loc = prop_loc_of(name, lprop);
+                    self.generic_props
+                        .push((lprop.dupe(), uprop.dupe(), prop_loc));
                 }
             }
             Vec::new()
@@ -4523,7 +4619,12 @@ impl<'e> Walker<'e> {
         }
         for (name, uprop) in others.into_iter().chain(generic_values) {
             match lp.get(name) {
-                Some(lprop) => self.walk_prop(cx, lprop, uprop, lower_is_literal)?,
+                Some(lprop) => {
+                    let prop_loc = prop_loc_of(name, lprop);
+                    self.with_current_loc(prop_loc, |this| {
+                        this.walk_prop(cx, lprop, uprop, lower_is_literal)
+                    })?;
+                }
                 // The indexer of `l` against the property, as two fields, as in subtyping, if the
                 // name of the property fits its key: otherwise the key check of subtyping fails.
                 None => {
@@ -4561,6 +4662,7 @@ impl<'e> Walker<'e> {
         if !ud.is_empty() && lower_is_object {
             for (name, lprop) in lp.iter() {
                 if !up.contains_key(name) {
+                    let prop_loc = prop_loc_of(name, lprop);
                     let lfield = field_for_indexer(lprop);
                     let (targets, walk_key) = if let [u] = ud {
                         (vec![u], true)
@@ -4574,7 +4676,9 @@ impl<'e> Walker<'e> {
                             polarity: u.dict_polarity,
                             optional: false,
                         };
-                        self.walk_property_type(cx, &lfield, &ufield, lower_is_literal)?;
+                        self.with_current_loc(prop_loc.dupe(), |this| {
+                            this.walk_property_type(cx, &lfield, &ufield, lower_is_literal)
+                        })?;
                         if walk_key {
                             let reason = type_util::reason_of_t(&u.key).dupe();
                             let key_t = flow_js_utils::type_of_key_name_with_env(
@@ -4598,42 +4702,60 @@ impl<'e> Walker<'e> {
         lo: &ObjType,
         uo: &ObjType,
     ) -> Result<(), FlowJsException> {
-        let mut lp = cx.find_props(lo.props_tmap.dupe());
-        let up = cx.find_props(uo.props_tmap.dupe());
-        let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
-        let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
-        // What `l` does not have, subtyping looks up in its prototype: the statics of a class
-        // inherit those of its superclass, and function statics inherit from `CallableFunction`.
-        if ld.is_empty() {
-            self.fill_proto_props(cx, &lo.proto_t, &up, &mut lp)?;
-        }
-        self.walk_props(cx, &lp, &ld, &up, &ud, true, lo.literal.is_literal())?;
-        // As subtyping flows `mixed`, the unknown properties of an inexact object, to the indexer of
-        // the other.
-        if matches!(lo.flags.obj_kind, ObjKind::Inexact) && !ud.is_empty() {
-            let r = flow_common::reason::mk_reason(None, lreason.loc().dupe());
-            let mixed = flow_typing_type::type_::mixed_t::make_with_source(
-                r,
-                flow_typing_type::type_::MixedSource::UnknownUnspecifiedProperty,
-            );
-            for u in &ud {
-                self.walk(cx, &mixed, &u.value)?;
+        let inline_literal =
+            lo.literal.is_literal() && self.current_loc.as_ref() == Some(lreason.def_loc());
+        self.with_current_loc(None, |this| {
+            let mut lp = cx.find_props(lo.props_tmap.dupe());
+            let up = cx.find_props(uo.props_tmap.dupe());
+            let ld = obj_type::get_dicts(&lo.flags.obj_kind).to_vec();
+            let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
+            // What `l` does not have, subtyping looks up in its prototype: the statics of a class
+            // inherit those of its superclass, and function statics inherit from `CallableFunction`.
+            let inherited = if ld.is_empty() {
+                this.fill_proto_props(cx, &lo.proto_t, &up, &mut lp, inline_literal)?
+            } else {
+                Vec::new()
+            };
+            this.walk_props(
+                cx,
+                &lp,
+                &ld,
+                &up,
+                &ud,
+                LowerPropsMeta {
+                    is_object: true,
+                    is_literal: lo.literal.is_literal(),
+                    inline_literal,
+                    inherited: &inherited,
+                },
+            )?;
+            // As subtyping flows `mixed`, the unknown properties of an inexact object, to the indexer of
+            // the other.
+            if matches!(lo.flags.obj_kind, ObjKind::Inexact) && !ud.is_empty() {
+                let r = flow_common::reason::mk_reason(None, lreason.loc().dupe());
+                let mixed = flow_typing_type::type_::mixed_t::make_with_source(
+                    r,
+                    flow_typing_type::type_::MixedSource::UnknownUnspecifiedProperty,
+                );
+                for u in &ud {
+                    this.walk(cx, &mixed, &u.value)?;
+                }
             }
-        }
-        // The keys of an object without an indexer go to the indexer of the other, as their union:
-        // `empty` when it has none besides the other's props.
-        if ld.is_empty() && !ud.is_empty() && lp.iter().all(|(name, _)| up.contains_key(name)) {
-            let keys = type_util::union_of_ts(lreason.dupe(), Vec::new(), None);
-            for u in &ud {
-                self.walk(cx, &keys, &u.key)?;
+            // The keys of an object without an indexer go to the indexer of the other, as their union:
+            // `empty` when it has none besides the other's props.
+            if ld.is_empty() && !ud.is_empty() && lp.iter().all(|(name, _)| up.contains_key(name)) {
+                let keys = type_util::union_of_ts(lreason.dupe(), Vec::new(), None);
+                for u in &ud {
+                    this.walk(cx, &keys, &u.key)?;
+                }
             }
-        }
-        if let (Some(lc), Some(uc)) = (lo.call_t, uo.call_t) {
-            let lc = cx.find_call(lc);
-            let uc = cx.find_call(uc);
-            self.walk(cx, &lc, &uc)?;
-        }
-        Ok(())
+            if let (Some(lc), Some(uc)) = (lo.call_t, uo.call_t) {
+                let lc = cx.find_call(lc);
+                let uc = cx.find_call(uc);
+                this.walk(cx, &lc, &uc)?;
+            }
+            Ok(())
+        })
     }
 
     fn fill_proto_props<'cx>(
@@ -4642,7 +4764,8 @@ impl<'e> Walker<'e> {
         proto: &Type,
         up: &properties::PropertiesMap,
         lp: &mut properties::PropertiesMap,
-    ) -> Result<(), FlowJsException> {
+        record_inherited: bool,
+    ) -> Result<Vec<Name>, FlowJsException> {
         let proto_mentions = self.mentions(cx, proto);
         let missing: Vec<Name> = (up.iter())
             .filter(|(name, uprop)| {
@@ -4653,12 +4776,16 @@ impl<'e> Walker<'e> {
             })
             .map(|(name, _)| name.dupe())
             .collect();
+        let mut added = Vec::new();
         for name in missing {
             if let Some(prop) = self.proto_prop(cx, proto, &name)? {
+                if record_inherited {
+                    added.push(name.dupe());
+                }
                 lp.insert(name, prop);
             }
         }
-        Ok(())
+        Ok(added)
     }
 
     /// The property `name` of the prototype `proto`, own or inherited. The prototype of the statics
@@ -5181,7 +5308,7 @@ impl<'e> Walker<'e> {
                 ));
                 return self.give_up(cx, "interface without members", &l, u);
             }
-            return self.walk_props(cx, &lp, &ld, &up, &ud, false, false);
+            return self.walk_props(cx, &lp, &ld, &up, &ud, LowerPropsMeta::non_object());
         }
         Ok(())
     }
@@ -9535,10 +9662,24 @@ impl<'e> Walker<'e> {
             DefTInner::ObjT(uo) => {
                 let up = cx.find_props(uo.props_tmap.dupe());
                 let ud = obj_type::get_dicts(&uo.flags.obj_kind).to_vec();
-                if ld.is_empty() {
-                    self.fill_proto_props(cx, &proto_t, &up, &mut lp)?;
-                }
-                self.walk_props(cx, &lp, &ld, &up, &ud, true, is_literal)
+                let inherited = if ld.is_empty() {
+                    self.fill_proto_props(cx, &proto_t, &up, &mut lp, false)?
+                } else {
+                    Vec::new()
+                };
+                self.walk_props(
+                    cx,
+                    &lp,
+                    &ld,
+                    &up,
+                    &ud,
+                    LowerPropsMeta {
+                        is_object: true,
+                        is_literal,
+                        inline_literal: false,
+                        inherited: &inherited,
+                    },
+                )
             }
             DefTInner::InstanceT(ui) => {
                 let key = Nesting::Classes(None, Some(ui.inst.class_id.dupe()));
@@ -9547,10 +9688,24 @@ impl<'e> Walker<'e> {
                 self.nested(cx, key, depths, move |this, cx| {
                     let up = this.inst_props(cx, &ui);
                     let ud = this.inst_dicts(cx, &ui);
-                    if ld.is_empty() {
-                        this.fill_proto_props(cx, &proto_t, &up, &mut lp)?;
-                    }
-                    this.walk_props(cx, &lp, &ld, &up, &ud, true, is_literal)
+                    let inherited = if ld.is_empty() {
+                        this.fill_proto_props(cx, &proto_t, &up, &mut lp, false)?
+                    } else {
+                        Vec::new()
+                    };
+                    this.walk_props(
+                        cx,
+                        &lp,
+                        &ld,
+                        &up,
+                        &ud,
+                        LowerPropsMeta {
+                            is_object: true,
+                            is_literal,
+                            inline_literal: false,
+                            inherited: &inherited,
+                        },
+                    )
                 })
             }
             _ => Ok(()),

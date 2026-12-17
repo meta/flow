@@ -5767,6 +5767,8 @@ impl Property {
 pub enum FieldExtraLocs {
     PreferredDefLocs(Vec1<ALoc>),
     ValueLoc(ALoc),
+    SpreadValueLoc(ALoc),
+    InlineShorthand,
 }
 
 impl FieldExtraLocs {
@@ -5774,9 +5776,16 @@ impl FieldExtraLocs {
         locs.map(|locs| Rc::new(Self::PreferredDefLocs(locs)))
     }
 
+    pub fn inline_shorthand() -> Rc<Self> {
+        thread_local! {
+            static INLINE_SHORTHAND: Rc<FieldExtraLocs> = Rc::new(FieldExtraLocs::InlineShorthand);
+        }
+        INLINE_SHORTHAND.with(Rc::clone)
+    }
+
     pub fn of_value_loc(key_loc: &ALoc, value_loc: ALoc) -> Option<Rc<Self>> {
         if key_loc == &value_loc {
-            None
+            Some(Self::inline_shorthand())
         } else {
             Some(Rc::new(Self::ValueLoc(value_loc)))
         }
@@ -5803,7 +5812,16 @@ impl FieldData {
 
     pub fn value_loc(&self) -> Option<&ALoc> {
         match self.extra_locs.as_deref() {
+            Some(FieldExtraLocs::ValueLoc(loc) | FieldExtraLocs::SpreadValueLoc(loc)) => Some(loc),
+            Some(FieldExtraLocs::InlineShorthand) => self.key_loc.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub fn inline_value_loc(&self) -> Option<&ALoc> {
+        match self.extra_locs.as_deref() {
             Some(FieldExtraLocs::ValueLoc(loc)) => Some(loc),
+            Some(FieldExtraLocs::InlineShorthand) => self.key_loc.as_ref(),
             _ => None,
         }
     }
@@ -5817,7 +5835,11 @@ impl FieldData {
 
     pub fn value_loc_extra(&self) -> Option<Rc<FieldExtraLocs>> {
         match self.extra_locs.as_deref() {
-            Some(FieldExtraLocs::ValueLoc(_)) => self.extra_locs.dupe(),
+            Some(
+                FieldExtraLocs::ValueLoc(_)
+                | FieldExtraLocs::SpreadValueLoc(_)
+                | FieldExtraLocs::InlineShorthand,
+            ) => self.extra_locs.dupe(),
             _ => None,
         }
     }
@@ -7099,12 +7121,42 @@ pub mod property {
 
     pub fn without_value_loc(p: &Property) -> Property {
         match p.deref() {
-            PropertyInner::Field(fd) if fd.value_loc().is_some() => {
+            PropertyInner::Field(fd)
+                if matches!(
+                    fd.extra_locs.as_deref(),
+                    Some(
+                        FieldExtraLocs::ValueLoc(_)
+                            | FieldExtraLocs::SpreadValueLoc(_)
+                            | FieldExtraLocs::InlineShorthand
+                    )
+                ) =>
+            {
                 Property::new(PropertyInner::Field(FieldData {
                     extra_locs: None,
                     ..fd.dupe()
                 }))
             }
+            _ => p.dupe(),
+        }
+    }
+
+    pub fn as_spread_value_loc(p: &Property) -> Property {
+        match p.deref() {
+            PropertyInner::Field(fd) => match fd.extra_locs.as_deref() {
+                Some(FieldExtraLocs::ValueLoc(loc)) => {
+                    Property::new(PropertyInner::Field(FieldData {
+                        extra_locs: Some(Rc::new(FieldExtraLocs::SpreadValueLoc(loc.dupe()))),
+                        ..fd.dupe()
+                    }))
+                }
+                Some(FieldExtraLocs::InlineShorthand) => {
+                    Property::new(PropertyInner::Field(FieldData {
+                        extra_locs: None,
+                        ..fd.dupe()
+                    }))
+                }
+                _ => p.dupe(),
+            },
             _ => p.dupe(),
         }
     }
@@ -14535,7 +14587,33 @@ mod tests {
             },
         });
 
-        assert!(super::FieldExtraLocs::of_value_loc(&key_loc, key_loc.dupe()).is_none());
+        assert_eq!(
+            super::FieldExtraLocs::of_value_loc(&key_loc, key_loc.dupe()).as_deref(),
+            Some(&super::FieldExtraLocs::InlineShorthand)
+        );
+
+        let shorthand = super::Property::new(super::PropertyInner::Field(super::FieldData {
+            extra_locs: Some(super::FieldExtraLocs::inline_shorthand()),
+            key_loc: Some(key_loc.dupe()),
+            type_: super::any_t::error(flow_common::reason::locationless_reason(None)),
+            polarity: flow_common::polarity::Polarity::Neutral,
+            optional: false,
+        }));
+        assert_eq!(
+            match &*shorthand {
+                super::PropertyInner::Field(fd) => fd.value_loc().cloned(),
+                _ => None,
+            },
+            Some(key_loc.dupe())
+        );
+        let stripped_shorthand = super::property::without_value_loc(&shorthand);
+        assert_eq!(
+            match &*stripped_shorthand {
+                super::PropertyInner::Field(fd) => fd.value_loc().cloned(),
+                _ => None,
+            },
+            None
+        );
 
         let prop = super::Property::new(super::PropertyInner::Field(super::FieldData {
             extra_locs: super::FieldExtraLocs::of_value_loc(&key_loc, value_loc.dupe()),
@@ -14553,7 +14631,34 @@ mod tests {
         );
         assert_eq!(
             super::property::read_value_loc_or_key_loc(&prop),
-            Some(value_loc)
+            Some(value_loc.dupe())
+        );
+
+        let spread_prop = super::property::as_spread_value_loc(&prop);
+        assert_eq!(
+            match &*spread_prop {
+                super::PropertyInner::Field(fd) =>
+                    (fd.value_loc().cloned(), fd.inline_value_loc().cloned(),),
+                _ => (None, None),
+            },
+            (Some(value_loc.dupe()), None)
+        );
+        assert_eq!(
+            super::property::read_value_loc_or_key_loc(&spread_prop),
+            Some(value_loc.dupe())
+        );
+        let spread_shorthand = super::property::as_spread_value_loc(&shorthand);
+        assert_eq!(
+            match &*spread_shorthand {
+                super::PropertyInner::Field(fd) =>
+                    (fd.value_loc().cloned(), fd.inline_value_loc().cloned(),),
+                _ => (None, None),
+            },
+            (None, None)
+        );
+        assert_eq!(
+            super::property::read_value_loc_or_key_loc(&spread_shorthand),
+            Some(key_loc.dupe())
         );
 
         let stripped = super::property::without_value_loc(&prop);

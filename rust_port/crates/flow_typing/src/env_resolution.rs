@@ -1809,7 +1809,7 @@ fn resolve_binding<'cx>(
                                         let name_loc = id.loc.dupe();
                                         let name = id.name.dupe();
                                         let extra_locs = if *shorthand {
-                                            None
+                                            Some(type_::FieldExtraLocs::inline_shorthand())
                                         } else {
                                             type_::FieldExtraLocs::of_value_loc(
                                                 &name_loc,

@@ -6009,7 +6009,7 @@ fn object_prop<'a>(
                             );
                             let t_clone = t;
                             let extra_locs = if *shorthand {
-                                None
+                                Some(type_::FieldExtraLocs::inline_shorthand())
                             } else {
                                 type_::FieldExtraLocs::of_value_loc(&loc, value_loc.dupe())
                             };
