@@ -16833,13 +16833,16 @@ pub fn mk_class_sig<'a>(
                                     mk_expression_reference(expr),
                                 )),
                             ));
-                            let tout = crate::type_annotation_cons_gen::get_prop(
+                            let strictness_kind = cx.type_strictness_kind();
+                            let tout = flow_typing_utils::type_annotation_cons_gen::get_prop(
                                 cx,
                                 use_op,
                                 prop_reason,
                                 Some(expr_reason),
                                 prop_name,
                                 t,
+                                strictness_kind,
+                                true,
                             );
                             let tout_c = tout.dupe();
                             (

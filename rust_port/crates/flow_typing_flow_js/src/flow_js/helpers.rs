@@ -2771,15 +2771,21 @@ pub(super) fn value_to_type_reference<'cx>(
     for l in possible_concrete_types_for_value_to_type_reference(cx, env, trace, reason_op, t)? {
         match l.deref() {
             TypeInner::DefT(reason_tapp, def_t)
-                if let DefTInner::PolyT(
-                    deref!(PolyTData {
-                        tparams_loc,
-                        tparams,
-                        t_out,
-                        id,
-                        ..
-                    }),
-                ) = def_t.deref()
+                if kind != TypeTKind::ImportTypeofKind
+                    && let DefTInner::PolyT(
+                        deref!(PolyTData {
+                            tparams_loc,
+                            tparams,
+                            t_out,
+                            id,
+                            ..
+                        }),
+                    ) = def_t.deref()
+                    && !(kind == TypeTKind::RenderTypeKind
+                        && matches!(
+                            t_out.deref(),
+                            TypeInner::DefT(_, deref!(DefTInner::ReactAbstractComponentT(_)))
+                        ))
                     && let Ok(tparams) = Vec1::try_from_vec(tparams.to_vec())
                     && tparams.iter().all(|tp| tp.default.is_some()) =>
             {

@@ -17,6 +17,7 @@ pub mod module_exports_checker;
 pub mod predicate_kit;
 pub mod speculation_flow;
 pub mod strict_es6_import_export;
+pub mod type_annotation_cons_gen;
 pub mod type_env;
 pub mod type_filter;
 pub mod type_guard;

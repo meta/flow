@@ -1536,7 +1536,7 @@ fn convert_inner<'a>(
                     }),
                 ) = rt.deref()
             {
-                crate::type_annotation_cons_gen::validate_type_args(
+                flow_typing_utils::type_annotation_cons_gen::validate_type_args(
                     cx,
                     use_op.dupe(),
                     reason_tapp,
@@ -2066,7 +2066,8 @@ fn convert_inner<'a>(
                         kind: ExpressionReferenceKind::Code(FlowSmolStr::new(&qid_name)),
                     })),
                 ));
-                let t_unapplied = crate::type_annotation_cons_gen::qualify_type(
+                let strictness_kind = cx.type_strictness_kind();
+                let t_unapplied = flow_typing_utils::type_annotation_cons_gen::qualify_type(
                     cx,
                     use_op,
                     id_reason,
@@ -2074,6 +2075,8 @@ fn convert_inner<'a>(
                     Name::new(name.dupe()),
                     m,
                     QualifiedMeaning::Type,
+                    strictness_kind,
+                    true,
                 );
                 let (t, targs_ast) =
                     mk_nominal_type_inner(cx, env, reason, t_unapplied.dupe(), targs.as_ref())?;
@@ -4217,7 +4220,8 @@ fn convert_qualification_with_lookup_mode<'a>(
                 })),
             ));
             let t = if lookup_mode == type_env::LookupMode::ForType {
-                crate::type_annotation_cons_gen::qualify_type(
+                let strictness_kind = cx.type_strictness_kind();
+                flow_typing_utils::type_annotation_cons_gen::qualify_type(
                     cx,
                     use_op,
                     id_reason,
@@ -4225,15 +4229,20 @@ fn convert_qualification_with_lookup_mode<'a>(
                     Name::new(name.dupe()),
                     m,
                     QualifiedMeaning::Type,
+                    strictness_kind,
+                    true,
                 )
             } else {
-                crate::type_annotation_cons_gen::get_prop(
+                let strictness_kind = cx.type_strictness_kind();
+                flow_typing_utils::type_annotation_cons_gen::get_prop(
                     cx,
                     use_op,
                     id_reason,
                     None,
                     Name::new(name.dupe()),
                     m,
+                    strictness_kind,
+                    true,
                 )
             };
             let result_ast = Identifier::Qualified(
@@ -4364,7 +4373,8 @@ pub fn convert_import_alias<'a>(
                     kind: ExpressionReferenceKind::Code(FlowSmolStr::from(qualified_name(id))),
                 })),
             ));
-            let t = crate::type_annotation_cons_gen::qualify_type(
+            let strictness_kind = cx.type_strictness_kind();
+            let t = flow_typing_utils::type_annotation_cons_gen::qualify_type(
                 cx,
                 use_op,
                 id_reason.dupe(),
@@ -4372,6 +4382,8 @@ pub fn convert_import_alias<'a>(
                 Name::new(name.dupe()),
                 m,
                 QualifiedMeaning::Alias,
+                strictness_kind,
+                true,
             );
             let result_ast = Identifier::Qualified(
                 ast::types::generic::Qualified {
@@ -4525,7 +4537,8 @@ fn convert_typeof<'a>(
                 };
                 indexed_access_type(cx, &q.loc, &m, &id_loc, &index_type, &destructor)?
             } else {
-                crate::type_annotation_cons_gen::qualify_type(
+                let strictness_kind = cx.type_strictness_kind();
+                flow_typing_utils::type_annotation_cons_gen::qualify_type(
                     cx,
                     use_op,
                     id_reason.dupe(),
@@ -4533,6 +4546,8 @@ fn convert_typeof<'a>(
                     Name::new(name.dupe()),
                     m,
                     QualifiedMeaning::Typeof,
+                    strictness_kind,
+                    true,
                 )
             };
             let final_ast = Target::Qualified(
@@ -5175,8 +5190,12 @@ fn convert_object<'a>(
                     };
                     if name.as_str() == "__proto__" && !(method || optional) && variance.is_none() {
                         let reason = reason::mk_reason(None, value.loc().dupe());
-                        let proto =
-                            crate::type_annotation_cons_gen::obj_test_proto(cx, reason.dupe(), t);
+                        let proto = flow_typing_utils::type_annotation_cons_gen::obj_test_proto(
+                            cx,
+                            reason.dupe(),
+                            t,
+                            true,
+                        );
                         let typeof_annot = type_util::typeof_annotation(reason, proto.dupe(), None);
                         if let Err(err) = acc.add_proto(typeof_annot) {
                             flow_js_utils::add_output_non_speculating(
@@ -6904,12 +6923,15 @@ fn mk_nominal_type_inner<'a>(
             } else {
                 type_::TypeTKind::InstanceKind
             };
-            let t = crate::type_annotation_cons_gen::mk_instance(
+            let strictness_kind = cx.type_strictness_kind();
+            let t = flow_typing_utils::type_annotation_cons_gen::mk_instance(
                 cx,
                 reason,
                 c,
                 Some(type_t_kind),
                 None,
+                strictness_kind,
+                true,
             );
             (t, None)
         }
@@ -6941,7 +6963,7 @@ fn mk_nominal_type_inner<'a>(
                         from_value,
                         ..
                     }),
-                ) => crate::type_annotation_cons_gen::validate_type_args(
+                ) => flow_typing_utils::type_annotation_cons_gen::validate_type_args(
                     cx,
                     use_op.dupe(),
                     app_reason.dupe(),
@@ -9992,7 +10014,7 @@ pub fn mk_declare_class_sig<'a>(
             Some(type_env::LookupMode::ForTypeof),
             &generic.id,
         )?;
-        let props_bag = crate::type_annotation_cons_gen::mixin(cx, r, i);
+        let props_bag = flow_typing_utils::type_annotation_cons_gen::mixin(cx, r, i, true);
         let (t, targs_ast) =
             mk_super_inner(cx, env, loc.dupe(), props_bag, generic.targs.as_ref())?;
         Ok((

@@ -31,7 +31,7 @@ pub fn default_no_lowers(r: &Reason) -> Type {
     empty_t::why(r.dupe())
 }
 
-fn merge_types_for_resolve<'cx>(cx: &mut Context<'cx>, reason: &Reason, ts: Vec<Type>) -> Type {
+pub fn merge_types_for_resolve<'cx>(cx: &mut Context<'cx>, reason: &Reason, ts: Vec<Type>) -> Type {
     match ts.as_slice() {
         [] => default_no_lowers(reason),
         [t] if !matches!(t.deref(), TypeInner::OpenT(_)) => {

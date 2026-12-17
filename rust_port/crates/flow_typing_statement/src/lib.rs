@@ -26,4 +26,3 @@ pub mod refinement;
 pub mod statement;
 pub mod switch_to_match;
 pub mod type_annotation;
-pub mod type_annotation_cons_gen;

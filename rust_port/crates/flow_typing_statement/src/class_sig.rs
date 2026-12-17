@@ -48,11 +48,11 @@ use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
 use flow_typing_type::type_::*;
 use flow_typing_type::type_util;
 use flow_typing_utils::abnormal::CheckExprError;
+use flow_typing_utils::type_annotation_cons_gen;
 use flow_typing_utils::type_env;
 use flow_typing_utils::typed_ast_utils;
 
 use crate::func_sig;
-use crate::type_annotation_cons_gen;
 
 pub fn empty<C: ConfigTypes>(
     id: flow_aloc::ALocId,
@@ -1051,7 +1051,17 @@ fn elements<'a, C: crate::func_params_intf::Config>(
 
 fn specialize<'a>(cx: &mut Context<'a>, use_op: UseOp, targs: Option<Vec<Type>>, c: Type) -> Type {
     let reason = type_util::reason_of_t(&c).dupe();
-    type_annotation_cons_gen::specialize(cx, c, use_op, reason.dupe(), reason, targs)
+    let strictness_kind = cx.type_strictness_kind();
+    type_annotation_cons_gen::specialize(
+        cx,
+        c,
+        use_op,
+        reason.dupe(),
+        reason,
+        targs,
+        strictness_kind,
+        true,
+    )
 }
 
 fn statictype<'a, C: crate::func_params_intf::Config>(
@@ -1251,7 +1261,15 @@ fn interface_extends_type<'a>(
                 .dupe()
                 .reposition(annot_loc.dupe())
                 .annotate(annot_loc.dupe());
-            type_annotation_cons_gen::mk_instance(cx, reason, c.dupe(), None, None)
+            type_annotation_cons_gen::mk_instance(
+                cx,
+                reason,
+                c.dupe(),
+                None,
+                None,
+                cx.type_strictness_kind(),
+                true,
+            )
         }
         (None, Some(targs)) => type_util::typeapp_annot(
             false,
@@ -1432,7 +1450,15 @@ fn this_instance_type<'a, C: crate::func_params_intf::Config>(
                             .dupe()
                             .reposition(annot_loc.dupe())
                             .annotate(annot_loc.dupe());
-                        type_annotation_cons_gen::mk_instance(cx, reason, c.dupe(), None, None)
+                        type_annotation_cons_gen::mk_instance(
+                            cx,
+                            reason,
+                            c.dupe(),
+                            None,
+                            None,
+                            cx.type_strictness_kind(),
+                            true,
+                        )
                     }
                     Some(targs) => type_util::typeapp_annot(
                         false,
