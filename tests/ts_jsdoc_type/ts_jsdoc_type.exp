@@ -1196,8 +1196,8 @@ Cannot return `123` because in type argument `TReturn` [1]: `123` [2] is incompa
                  ^^^ [2]
 
 References:
-   <BUILTINS>/misc.js:418:37
-   418| interface AsyncGenerator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:407:37
+   407| interface AsyncGenerator<out T, out TReturn, in TNext> {}
                                             ^^^^^^^ [1]
    generators_this_and_closure.js:11:41
     11| /** @type {() => AsyncGenerator<number, string, boolean>} */
