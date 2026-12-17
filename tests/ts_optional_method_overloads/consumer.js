@@ -36,3 +36,12 @@ new FlowDeclClsCtor(); // ERROR: constructor not clobbered by computed [KEY_CTOR
 
 new FlowDeclClsCompOptCtor();
 new FlowDeclClsCompOptCtor(1); // ERROR: computed [KEY_CTOR]? is not a constructor; default 0-arg ctor applies
+
+// Flow non-writable method spread unions preserve read-only polarity & covariance
+type FlowMethodSpread = {...{m(): number}, ...{m?: string}};
+declare const fms: FlowMethodSpread;
+fms.m = 'oops'; // ERROR: cannot-write
+type FlowMethodCov1 = {...{m(): 1}, ...{m?: () => 1}};
+type FlowMethodCov2 = {...{m(): number}, ...{m?: () => number}};
+declare const fmc1: FlowMethodCov1;
+const fmc2: FlowMethodCov2 = fmc1;

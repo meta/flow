@@ -973,36 +973,27 @@ fn spread2<'cx>(
                 mk_slice_prop(kl2, t2_inner, pol, method2, false)
             }
         } else if opt1 && opt2 {
-            // Since we cannot be sure which is spread, if either
-            // are methods we must treat the result as a method
-            let pol = if (method1 || method2) && !is_writable_method(t1) && !is_writable_method(t2)
-            {
+            // Writable (TS) method spread unions may hold non-method types or a
+            // union of distinct functions, so emit a Field; keep Method for Flow
+            // non-writable methods so `spread_mk_object` preserves read-only polarity.
+            let is_flow_method =
+                (method1 || method2) && !is_writable_method(t1) && !is_writable_method(t2);
+            let pol = if is_flow_method {
                 Polarity::Positive
             } else {
                 Polarity::Neutral
             };
-            mk_slice_prop(
-                None,
-                union(t1_inner, t2_inner),
-                pol,
-                method2 || method1,
-                true,
-            )
+            mk_slice_prop(None, union(t1_inner, t2_inner), pol, is_flow_method, true)
         } else {
             // In this case, we know opt2 is true and opt1 is false
-            let pol = if (method1 || method2) && !is_writable_method(t1) && !is_writable_method(t2)
-            {
+            let is_flow_method =
+                (method1 || method2) && !is_writable_method(t1) && !is_writable_method(t2);
+            let pol = if is_flow_method {
                 Polarity::Positive
             } else {
                 Polarity::Neutral
             };
-            mk_slice_prop(
-                None,
-                union(t1_inner, t2_inner),
-                pol,
-                method1 || method2,
-                false,
-            )
+            mk_slice_prop(None, union(t1_inner, t2_inner), pol, is_flow_method, false)
         }
     };
     let props: Result<properties::PropertiesMap, Box<ErrorMessage<ALoc>>> = {
@@ -2425,7 +2416,7 @@ fn intersect_slice_contents<'cx>(
         } else {
             intersect_polarity(p1, p2)
         };
-        mk_slice_prop(key_loc, t, polarity, m1 || m2, opt1 && opt2)
+        mk_slice_prop(key_loc, t, polarity, m1 && m2, opt1 && opt2)
     };
     // A key read from an indexer is present exactly when the prop it merges with is.
     let read_dict_prop = |r: &Reason, d: &DictType, optional: bool| -> Property {
