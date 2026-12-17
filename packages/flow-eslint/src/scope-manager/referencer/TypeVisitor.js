@@ -441,6 +441,14 @@ class TypeVisitor extends Visitor {
     // This will create a type defintion for the `key` property.
     this.visit(node.keyTparam);
 
+    // The key binder is required by the mapped type syntax, so it should never
+    // be reported as unused even if the property type does not reference it.
+    for (const variable of this._referencer.scopeManager.getDeclaredVariables(
+      node.keyTparam,
+    )) {
+      variable.eslintUsed = true;
+    }
+
     // Visit remaining properties.
     this.visit(node.propType);
     this.visit(node.sourceType);

@@ -62,4 +62,22 @@ describe('MappedType', () => {
       name: 'key',
     });
   });
+
+  test('Key is marked as used even when not referenced', () => {
+    const {scopeManager} = parseForESLint(`
+      type FieldName = 'day' | 'month' | 'year';
+      type FieldClassNameMap = {[key in FieldName]: string};
+    `);
+
+    const typeScope = scopeManager.scopes[2];
+    expect(typeScope.type).toEqual(ScopeType.Type);
+
+    const variable = typeScope.variables.find(v => v.name === 'key');
+    if (variable == null) {
+      throw new Error('Expected variable to be defined');
+    }
+    expect(variable.references).toHaveLength(0);
+    // The key binder is required syntax, so `no-unused-vars` should not report it.
+    expect(variable.eslintUsed).toBe(true);
+  });
 });
