@@ -788,7 +788,8 @@ fn initialize_env_with_mode<'cx>(
                 current_type_sig,
                 file_sig,
             )
-            .map(|analysis| declared_types::resolve(cx, analysis)),
+            .map(|analysis| declared_types::resolve(cx, analysis))
+            .transpose()?,
         };
         let assertion_calls = resolved_declared_types
             .as_ref()

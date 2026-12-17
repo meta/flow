@@ -682,7 +682,10 @@ pub fn import_info_at_loc<'cx>(cx: &mut Context<'cx>, use_loc: ALoc) -> Option<I
 
 /// The value of the export that the `import type` binding at `def_loc` names, when the export is
 /// a type too and the binding holds that type.
-fn import_type_binding_value<'cx>(cx: &mut Context<'cx>, def_loc: &ALoc) -> Option<Type> {
+fn import_type_binding_value<'cx>(
+    cx: &mut Context<'cx>,
+    def_loc: &ALoc,
+) -> Result<Option<Type>, JobError> {
     use flow_common::reason::Name;
 
     let (remote, source, scope_kind) = match cx
@@ -700,24 +703,29 @@ fn import_type_binding_value<'cx>(cx: &mut Context<'cx>, def_loc: &ALoc) -> Opti
                 NameDefImport::Default(_) if data.import_kind == AstImportKind::ImportType => {
                     FlowSmolStr::new_inline("default")
                 }
-                _ => return None,
+                _ => return Ok(None),
             };
             (remote, data.source.dupe(), *scope_kind)
         }
-        _ => return None,
+        _ => return Ok(None),
     };
     let source = FlowImportSpecifier::Userland(Userland::from_smol_str(source));
-    let module_ = flow_js_utils::import_export_utils::imported_module_opt(
+    let Some(module_) = flow_js_utils::import_export_utils::imported_module_opt(
         cx,
         scope_kind == ScopeKind::DeclareModule,
         &source,
-    )?;
+    )?
+    else {
+        return Ok(None);
+    };
     let type_exports_tmap = cx.find_exports(module_.module_export_types.type_exports_tmap);
     if !type_exports_tmap.contains_key(&Name::new(remote.dupe())) {
-        return None;
+        return Ok(None);
     }
-    flow_js_utils::import_export_utils::named_export_value(cx, &module_, &remote)
-        .map(|sym| sym.value_t())
+    Ok(
+        flow_js_utils::import_export_utils::named_export_value(cx, &module_, &remote)
+            .map(|sym| sym.value_t()),
+    )
 }
 
 /// Like TypeScript, an import in a TypeScript file names every meaning of the export, so the TS
@@ -758,7 +766,8 @@ fn ts_import_type_export<'cx>(cx: &mut Context<'cx>, loc: &ALoc) -> Result<Optio
         cx,
         scope_kind == ScopeKind::DeclareModule,
         &FlowImportSpecifier::Userland(module_name.dupe()),
-    ) else {
+    )?
+    else {
         return Ok(None);
     };
     let type_exports_tmap = cx.find_exports(module_.module_export_types.type_exports_tmap);
@@ -1879,7 +1888,7 @@ fn read_entry<'cx>(
                 Some(_),
                 Some(def_loc),
                 LookupMode::ForTypeof,
-            ) if let Some(t) = import_type_binding_value(cx, def_loc) => Ok(t),
+            ) if let Some(t) = import_type_binding_value(cx, def_loc)? => Ok(t),
             // `import type` binds every meaning of the export, so `typeof` reads it as it reads a
             // TS import.
             (
@@ -1929,7 +1938,7 @@ fn read_entry<'cx>(
                             }
                         },
                         TypeInner::NamespaceT(_) => matches!(
-                            flow_typing_flow_common::flow_js_utils::import_export_utils::classify_ts_import(cx, def_loc),
+                            flow_typing_flow_common::flow_js_utils::import_export_utils::classify_ts_import(cx, def_loc)?,
                             Some(
                                 flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnly(_)
                                     | flow_typing_flow_common::flow_js_utils::ExportClassification::FoundTypeOnlyValue(_)

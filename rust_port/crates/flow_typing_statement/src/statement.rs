@@ -2224,7 +2224,7 @@ fn export_specifiers<'a>(
                         def_loc: Some(def_loc),
                         val_kind: flow_env_builder::env_api::ValKind::TsImport,
                     }) if matches!(
-                        flow_js_utils::import_export_utils::classify_ts_import(cx, &def_loc),
+                        flow_js_utils::import_export_utils::classify_ts_import(cx, &def_loc)?,
                         Some(flow_js_utils::ExportClassification::FoundTypeOnly(_))
                     ) =>
                     {
@@ -5862,7 +5862,7 @@ pub fn declare_namespace<'a>(
                 reason,
                 &body_statements,
                 flow_parser::ast_utils::DeclarationContext::DeclareGlobal,
-            );
+            )?;
             (t, statement::declare_namespace::Id::Global(ident.clone()))
         }
         statement::declare_namespace::Id::Local(ident) => {
@@ -5881,7 +5881,7 @@ pub fn declare_namespace<'a>(
                 reason,
                 &statements,
                 flow_parser::ast_utils::DeclarationContext::DeclareNamespace,
-            );
+            )?;
             (
                 t.dupe(),
                 statement::declare_namespace::Id::Local(ast::Identifier::new(

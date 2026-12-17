@@ -317,7 +317,7 @@ fn typed_builtin_module_opt(
     builtin_module_name: &flow_common::flow_import_specifier::Userland,
 ) -> Option<ModuleTypeThunk> {
     let (_reason, module) = cx.builtin_module_opt(builtin_module_name)?;
-    Some(Rc::new(move |_cx: &mut Context<'_>| module.dupe()))
+    Some(Rc::new(move |_cx: &mut Context<'_>| Ok(module.dupe())))
 }
 
 /// Makes the context of the file in `arena`.

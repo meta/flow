@@ -231,17 +231,21 @@ pub fn force_module_type_thunk(
 ) -> flow_typing_context::ModuleTypeThunk {
     Rc::new(move |cx: &mut Context<'_>| {
         let mut src_cx = cx.switch_to(src_id);
-        s.force(
-            &mut src_cx,
-            |src_cx, r| Err(error_recursive(src_cx, r)),
-            |r| Err(type_::any_t::error(r.dupe())),
-        )
+        s.try_force(&mut src_cx, |src_cx, r| Err(error_recursive(src_cx, r)))
     })
 }
 
 fn get_lazy_module_type_or_any_src(
     resolved_require: &flow_typing_context::ResolvedRequire,
-) -> Rc<flow_lazy::Lazy<Cx, Result<type_::ModuleType, type_::AnySource>>> {
+) -> Rc<
+    flow_lazy::Lazy<
+        Cx,
+        Result<
+            Result<type_::ModuleType, type_::AnySource>,
+            flow_utils_concurrency::job_error::JobError,
+        >,
+    >,
+> {
     use flow_typing_context::ResolvedRequire;
     use flow_typing_type::type_::AnyErrorKind;
     use flow_typing_type::type_::AnySource;
@@ -250,20 +254,20 @@ fn get_lazy_module_type_or_any_src(
         ResolvedRequire::TypedModule(f, _) => {
             let f = f.clone();
             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                match f(cx) {
-                    Err(_) => Err(AnySource::AnyError(None)),
-                    Ok(module_type) => Ok(module_type),
+                match f(cx)? {
+                    Err(_) => Ok(Err(AnySource::AnyError(None))),
+                    Ok(module_type) => Ok(Ok(module_type)),
                 }
             }))
         }
         ResolvedRequire::UncheckedModule(_) => {
             Rc::new(flow_lazy::Lazy::new(|_cx: &mut Context<'_>| {
-                Err(AnySource::Untyped)
+                Ok(Err(AnySource::Untyped))
             }))
         }
         ResolvedRequire::MissingModule | ResolvedRequire::GlobalLibdefModule(_) => {
             Rc::new(flow_lazy::Lazy::new(|_cx: &mut Context<'_>| {
-                Err(AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)))
+                Ok(Err(AnySource::AnyError(Some(AnyErrorKind::UnresolvedName))))
             }))
         }
     }
@@ -687,6 +691,30 @@ fn mk_lazy_tvar<'cx>(
         ensure_annot_resolved(cx2, reason2.dupe(), id)
     };
     let forcing_state = ForcingState::<Cx>::of_lazy_t(reason.dupe(), lazy_fn);
+    cx.add_fresh_tvar(id, Constraints::FullyResolved(forcing_state));
+    tvar
+}
+
+fn mk_sig_tvar_result<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    f: impl for<'a> FnOnce(
+        &mut Context<'a>,
+    ) -> Result<Type, flow_utils_concurrency::job_error::JobError>
+    + 'static,
+) -> Type {
+    let id = mk_id() as i32;
+    let tvar = Type::new(TypeInner::OpenT(type_::Tvar::new(reason.dupe(), id as u32)));
+    let reason2 = reason.dupe();
+    let cx_id = cx.id();
+    let lazy_fn = move |forcing_cx: &mut Context<'_>| {
+        let cx2 = &mut *forcing_cx.switch_to(cx_id);
+        avar::unresolved_with_id(cx2, id, reason2.dupe());
+        let t = f(cx2)?;
+        resolve_id(cx2, reason2.dupe(), id, t);
+        Ok(ensure_annot_resolved(cx2, reason2.dupe(), id))
+    };
+    let forcing_state = ForcingState::<Cx>::try_of_lazy_t(reason.dupe(), lazy_fn);
     cx.add_fresh_tvar(id, Constraints::FullyResolved(forcing_state));
     tvar
 }
@@ -3932,9 +3960,12 @@ pub(crate) fn cjs_require<'cx>(
     let reason2 = reason.dupe();
     let namespace_symbol2 = namespace_symbol.clone();
     let lz = get_lazy_module_type_or_any_src(&resolved_require);
-    let resolved: LazyType = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-        let result = lz.get_forced(cx).clone();
-        match result {
+    mk_sig_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        let result = match lz.get_forced(cx) {
+            Ok(r) => r.clone(),
+            Err(e) => return Err(e.dupe()),
+        };
+        Ok(match result {
             Ok(module_type) => {
                 let (t, _) = flow_js_utils::cjs_require_t_kit::on_module_t(
                     cx,
@@ -3955,16 +3986,16 @@ pub(crate) fn cjs_require<'cx>(
                 t
             }
             Err(src) => type_::any_t::why(src, reason2.dupe()),
-        }
-    }));
-    mk_sig_tvar(cx, reason, resolved)
+        })
+    })
 }
 
 pub(crate) fn lazy_cjs_extract_named_exports(
     reason: Reason,
     local_module: type_::ModuleType,
     t: Type,
-) -> Rc<flow_lazy::Lazy<Cx, type_::ModuleType>> {
+) -> Rc<flow_lazy::Lazy<Cx, Result<type_::ModuleType, flow_utils_concurrency::job_error::JobError>>>
+{
     let reason2 = reason.dupe();
     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
         let reason3 = reason2.dupe();
@@ -3984,19 +4015,12 @@ pub(crate) fn lazy_cjs_extract_named_exports(
                 _ => result,
             })
         };
-        // The concretize closure has no `?` call sites in its body, so
-        // on_type cannot return Err here. .expect documents the
-        // invariant. Annotation inference is on the type-sig
-        // pipeline, not the cancel-aware check pipeline.
         flow_js_utils::cjs_extract_named_exports_t_kit::on_type(
             cx,
             &concretize,
             reason2.dupe(),
             local_module.clone(),
             t.dupe(),
-        )
-        .expect(
-            "annotation_inference::lazy_cjs_extract_named_exports concretize closure is infallible",
         )
     }))
 }
@@ -4045,13 +4069,16 @@ pub fn import_default<'cx>(
     };
     let why_reason = reason.dupe();
     let lz = get_lazy_module_type_or_any_src(&resolved_require);
-    let resolved: LazyType = Rc::new(flow_lazy::Lazy::new(
-        move |lazy_cx: &mut Context<'_>| match lz.get_forced(lazy_cx).clone() {
+    mk_sig_tvar_result(cx, reason, move |lazy_cx: &mut Context<'_>| {
+        let result = match lz.get_forced(lazy_cx) {
+            Ok(r) => r.clone(),
+            Err(e) => return Err(e.dupe()),
+        };
+        Ok(match result {
             Ok(m) => on_module(lazy_cx, &m),
             Err(src) => type_::any_t::why(src, why_reason.dupe()),
-        },
-    ));
-    mk_sig_tvar(cx, reason, resolved)
+        })
+    })
 }
 
 pub fn import_named<'cx>(
@@ -4084,14 +4111,16 @@ pub fn import_named<'cx>(
     };
     let lz = get_lazy_module_type_or_any_src(&resolved_require);
     let why_reason = reason.dupe();
-    let resolved: LazyType = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-        let result = lz.get_forced(cx).clone();
-        match result {
+    mk_sig_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        let result = match lz.get_forced(cx) {
+            Ok(r) => r.clone(),
+            Err(e) => return Err(e.dupe()),
+        };
+        Ok(match result {
             Ok(m) => on_module(cx, &m),
             Err(src) => type_::any_t::why(src, why_reason.dupe()),
-        }
-    }));
-    mk_sig_tvar(cx, reason, resolved)
+        })
+    })
 }
 
 pub(crate) fn import_default_for_extends<'cx>(
@@ -4121,14 +4150,16 @@ pub(crate) fn import_default_for_extends<'cx>(
     };
     let lz = get_lazy_module_type_or_any_src(&resolved_require);
     let why_reason = reason.dupe();
-    let resolved: LazyType = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-        let result = lz.get_forced(cx).clone();
-        match result {
+    mk_sig_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        let result = match lz.get_forced(cx) {
+            Ok(r) => r.clone(),
+            Err(e) => return Err(e.dupe()),
+        };
+        Ok(match result {
             Ok(m) => on_module(cx, &m),
             Err(src) => type_::any_t::why(src, why_reason.dupe()),
-        }
-    }));
-    mk_sig_tvar(cx, reason, resolved)
+        })
+    })
 }
 
 pub(crate) fn import_named_for_extends<'cx>(
@@ -4160,14 +4191,16 @@ pub(crate) fn import_named_for_extends<'cx>(
     };
     let lz = get_lazy_module_type_or_any_src(&resolved_require);
     let why_reason = reason.dupe();
-    let resolved: LazyType = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-        let result = lz.get_forced(cx).clone();
-        match result {
+    mk_sig_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        let result = match lz.get_forced(cx) {
+            Ok(r) => r.clone(),
+            Err(e) => return Err(e.dupe()),
+        };
+        Ok(match result {
             Ok(m) => on_module(cx, &m),
             Err(src) => type_::any_t::why(src, why_reason.dupe()),
-        }
-    }));
-    mk_sig_tvar(cx, reason, resolved)
+        })
+    })
 }
 
 pub fn import_ns<'cx>(
@@ -4181,9 +4214,12 @@ pub fn import_ns<'cx>(
     let reason2 = reason.dupe();
     let namespace_symbol2 = namespace_symbol.clone();
     let lz = get_lazy_module_type_or_any_src(&resolved_require);
-    let resolved: LazyType = Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-        let result = lz.get_forced(cx).clone();
-        match result {
+    mk_sig_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+        let result = match lz.get_forced(cx) {
+            Ok(r) => r.clone(),
+            Err(e) => return Err(e.dupe()),
+        };
+        Ok(match result {
             Ok(m) => {
                 let flow_js_utils::import_module_ns_t_kit::ModuleNamespaceParts {
                     values_type,
@@ -4212,9 +4248,8 @@ pub fn import_ns<'cx>(
                 })))
             }
             Err(src) => type_::any_t::why(src, reason2.dupe()),
-        }
-    }));
-    mk_sig_tvar(cx, reason, resolved)
+        })
+    })
 }
 
 pub fn copy_named_exports<'cx>(

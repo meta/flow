@@ -190,65 +190,74 @@ pub(crate) struct ResolvedAnalysis {
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
 }
 
-pub(crate) fn resolve<'cx>(cx: &mut Context<'cx>, analysis: PackedAnalysis) -> ResolvedAnalysis {
-    let Ok(result) = cx.with_suppressed_errors(|cx| -> Result<_, !> {
-        let merged = analysis
-            .local
-            .map(|local| MergedLocalAnalysis::new(cx, local));
-        // Classify once per canonical callee, then fan out to all call sites.
-        // Locals resolve from merged signature types; imports use dependency types.
-        let mut classified = BTreeMap::new();
-        for candidate in &analysis.canonical_candidates {
-            let canonical = CanonicalCallee::of_target(candidate);
-            // The reason must carry a loc: concretization can emit inspection
-            // errors, and sourceless errors panic in `add_output` even under
-            // suppression.
-            let reason = reason::mk_reason(
-                reason::VirtualReasonDesc::RIdentifier(candidate.root_name.dupe()),
-                candidate.callee_loc.dupe(),
-            );
-            if candidate.import.is_some() {
-                if let Some(info) = imported_assertion_info(cx, &reason, candidate) {
-                    classified.insert(canonical, info);
-                }
-                continue;
-            }
-            let root_type = merged
-                .as_ref()
-                .and_then(|merged| merged.root(&candidate.root_binding_loc));
-            let assertion = root_type
-                .and_then(|root_type| receiver_type(cx, &reason, candidate.root_kind, root_type))
-                .and_then(|root_type| callee_type_for_classification(cx, candidate, &root_type, 0))
-                .as_ref()
-                .and_then(|callee_type| assertion_info_of_type(cx, &reason, callee_type));
-            match assertion {
-                Some(info) => {
-                    classified.insert(canonical, info);
-                }
-                None if candidate.is_global => {
-                    // Global roots (e.g. lib declarations) are never merged here.
-                    // Their annotation lives in the lib itself, so a guard refines directly.
-                    if let Some((_, global_t)) = cx.builtin_type_opt(candidate.root_name.as_str())
-                        && let Some(callee_type) =
-                            callee_type_for_classification(cx, candidate, &global_t, 0)
-                        && let Some(info) = assertion_info_of_type(cx, &reason, &callee_type)
-                    {
+pub(crate) fn resolve<'cx>(
+    cx: &mut Context<'cx>,
+    analysis: PackedAnalysis,
+) -> Result<ResolvedAnalysis, flow_utils_concurrency::job_error::JobError> {
+    cx.with_suppressed_errors(
+        |cx| -> Result<ResolvedAnalysis, flow_utils_concurrency::job_error::JobError> {
+            let merged = analysis
+                .local
+                .map(|local| MergedLocalAnalysis::new(cx, local));
+            // Classify once per canonical callee, then fan out to all call sites.
+            // Locals resolve from merged signature types; imports use dependency types.
+            let mut classified = BTreeMap::new();
+            for candidate in &analysis.canonical_candidates {
+                let canonical = CanonicalCallee::of_target(candidate);
+                // The reason must carry a loc: concretization can emit inspection
+                // errors, and sourceless errors panic in `add_output` even under
+                // suppression.
+                let reason = reason::mk_reason(
+                    reason::VirtualReasonDesc::RIdentifier(candidate.root_name.dupe()),
+                    candidate.callee_loc.dupe(),
+                );
+                if candidate.import.is_some() {
+                    if let Some(info) = imported_assertion_info(cx, &reason, candidate)? {
                         classified.insert(canonical, info);
                     }
+                    continue;
                 }
-                None => {}
+                let root_type = merged
+                    .as_ref()
+                    .and_then(|merged| merged.root(&candidate.root_binding_loc));
+                let assertion = root_type
+                    .and_then(|root_type| {
+                        receiver_type(cx, &reason, candidate.root_kind, root_type)
+                    })
+                    .and_then(|root_type| {
+                        callee_type_for_classification(cx, candidate, &root_type, 0)
+                    })
+                    .as_ref()
+                    .and_then(|callee_type| assertion_info_of_type(cx, &reason, callee_type));
+                match assertion {
+                    Some(info) => {
+                        classified.insert(canonical, info);
+                    }
+                    None if candidate.is_global => {
+                        // Global roots (e.g. lib declarations) are never merged here.
+                        // Their annotation lives in the lib itself, so a guard refines directly.
+                        if let Some((_, global_t)) =
+                            cx.builtin_type_opt(candidate.root_name.as_str())
+                            && let Some(callee_type) =
+                                callee_type_for_classification(cx, candidate, &global_t, 0)
+                            && let Some(info) = assertion_info_of_type(cx, &reason, &callee_type)
+                        {
+                            classified.insert(canonical, info);
+                        }
+                    }
+                    None => {}
+                }
             }
-        }
-        let mut assertion_calls = BTreeMap::new();
-        for candidate in &analysis.all_candidates {
-            let canonical = CanonicalCallee::of_target(candidate);
-            if let Some(info) = classified.get(&canonical) {
-                assertion_calls.insert(candidate.callee_loc.dupe(), *info);
+            let mut assertion_calls = BTreeMap::new();
+            for candidate in &analysis.all_candidates {
+                let canonical = CanonicalCallee::of_target(candidate);
+                if let Some(info) = classified.get(&canonical) {
+                    assertion_calls.insert(candidate.callee_loc.dupe(), *info);
+                }
             }
-        }
-        Ok(ResolvedAnalysis { assertion_calls })
-    });
-    result
+            Ok(ResolvedAnalysis { assertion_calls })
+        },
+    )
 }
 
 pub(crate) fn assertion_calls(analysis: &ResolvedAnalysis) -> &BTreeMap<ALoc, AssertionInfo> {
@@ -292,18 +301,20 @@ fn imported_assertion_info(
     cx: &mut Context<'_>,
     reason: &Reason,
     candidate: &CalleeTarget<ALoc>,
-) -> Option<AssertionInfo> {
-    let import = candidate.import.as_ref()?;
+) -> Result<Option<AssertionInfo>, flow_utils_concurrency::job_error::JobError> {
+    let Some(import) = candidate.import.as_ref() else {
+        return Ok(None);
+    };
     if !import.is_value {
-        return None;
+        return Ok(None);
     }
     let ResolvedRequire::TypedModule(module, _) =
         cx.find_require(&FlowImportSpecifier::userland(import.source.dupe()))
     else {
-        return None;
+        return Ok(None);
     };
-    let Ok(module) = module(cx) else {
-        return None;
+    let Ok(module) = module(cx)? else {
+        return Ok(None);
     };
     // Mirror checking's ESM default-import typing
     // (`import_default_t_kit::on_module_t_with_env`): a default import
@@ -314,14 +325,21 @@ fn imported_assertion_info(
         ImportedName::CommonJS | ImportedName::Default
     ) && let Some(cjs) = &module.module_export_types.cjs_export
     {
-        let callee_type = callee_type_for_classification(cx, candidate, &cjs.type_, 0)?;
-        return assertion_info_of_type(cx, reason, &callee_type);
+        let Some(callee_type) = callee_type_for_classification(cx, candidate, &cjs.type_, 0) else {
+            return Ok(None);
+        };
+        return Ok(assertion_info_of_type(cx, reason, &callee_type));
     }
     let exports = cx.find_exports(module.module_export_types.value_exports_tmap.dupe());
     let (export_name, prefix) = match &import.remote {
         ImportedName::Default => ("default", 0),
         ImportedName::Named(name) => (name.as_str(), 0),
-        ImportedName::Namespace => (candidate.property_path.first()?.as_str(), 1),
+        ImportedName::Namespace => {
+            let Some(first) = candidate.property_path.first() else {
+                return Ok(None);
+            };
+            (first.as_str(), 1)
+        }
         ImportedName::CommonJS => {
             // Mirror checking's `require()` typing
             // (`cjs_require_t_kit::on_module_t`): without
@@ -333,13 +351,22 @@ fn imported_assertion_info(
             if automatic_require_default && exports.get(&Name::new("default")).is_some() {
                 ("default", 0)
             } else {
-                (candidate.property_path.first()?.as_str(), 1)
+                let Some(first) = candidate.property_path.first() else {
+                    return Ok(None);
+                };
+                (first.as_str(), 1)
             }
         }
     };
-    let export = exports.get(&Name::new(export_name))?;
-    let callee_type = callee_type_for_classification(cx, candidate, &export.value_t(), prefix)?;
-    assertion_info_of_type(cx, reason, &callee_type)
+    let Some(export) = exports.get(&Name::new(export_name)) else {
+        return Ok(None);
+    };
+    let Some(callee_type) =
+        callee_type_for_classification(cx, candidate, &export.value_t(), prefix)
+    else {
+        return Ok(None);
+    };
+    Ok(assertion_info_of_type(cx, reason, &callee_type))
 }
 
 /// Classify a callee type that has already been navigated.

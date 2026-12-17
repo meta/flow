@@ -85,7 +85,8 @@ use vec1::Vec1;
 
 use crate::annotation_inference;
 
-type LazyModuleType = Rc<flow_lazy::Lazy<Cx, ModuleType>>;
+type LazyModuleType =
+    Rc<flow_lazy::Lazy<Cx, Result<ModuleType, flow_utils_concurrency::job_error::JobError>>>;
 
 pub type LazyExport = Rc<flow_lazy::Lazy<Cx, NamedSymbol>>;
 pub type LazyCjsExport = Rc<flow_lazy::Lazy<Cx, (Option<ALoc>, Type)>>;
@@ -97,7 +98,9 @@ pub enum TsPendingClassified {
     TsPendingTypeOnlyValue(NamedSymbol),
 }
 
-pub type LazyTsPendingClassified = Rc<flow_lazy::Lazy<Cx, TsPendingClassified>>;
+pub type LazyTsPendingClassified = Rc<
+    flow_lazy::Lazy<Cx, Result<TsPendingClassified, flow_utils_concurrency::job_error::JobError>>,
+>;
 
 pub enum Exports {
     CJSExports {
@@ -310,7 +313,7 @@ fn merge_targeted_module_impl<'cx, L: Ord>(
         SigFile {
             dependencies,
             exports: Rc::new(|_cx: &mut Context<'_>| {
-                Err(type_::any_t::annot(reason::locationless_reason(None)))
+                Ok(Err(type_::any_t::annot(reason::locationless_reason(None))))
             }),
             local_defs,
             remote_refs,
@@ -1274,28 +1277,50 @@ pub fn merge_remote_ref_for_type<'cx>(
         && strictness_kind.is_typescript_loose()
         && remote.as_str() != "default"
     {
-        let resolved_require = file.dependencies.get(index.clone()).1.dupe();
-        let has_type_export = match resolved_require.get_forced(cx).dupe() {
-            ResolvedRequire::TypedModule(f, _) => f(cx).is_ok_and(|m| {
-                cx.find_exports(m.module_export_types.type_exports_tmap)
-                    .contains_key(&Name::new(remote.dupe()))
-            }),
-            ResolvedRequire::UncheckedModule(_)
-            | ResolvedRequire::MissingModule
-            | ResolvedRequire::GlobalLibdefModule(_) => false,
+        let (mref, lazy_resolved) = {
+            let (m, l) = file.dependencies.get(index.clone());
+            (m.dupe(), l.dupe())
         };
-        if has_type_export {
-            return import(
-                cx,
-                file,
-                reason,
-                index.clone(),
-                type_::ImportKind::ImportType,
-                remote,
-                name,
-                *strictness_kind,
-            );
-        }
+        let resolved_require = lazy_resolved.get_forced(cx).dupe();
+        let reason2 = reason.dupe();
+        let remote2 = remote.dupe();
+        let local2 = name.dupe();
+        let strictness_kind = *strictness_kind;
+        return flow_typing_tvar::mk_fully_resolved_lazy(
+            cx,
+            reason,
+            false,
+            move |cx: &mut Context<'_>| {
+                let has_type_export = match &resolved_require {
+                    ResolvedRequire::TypedModule(f, _) => match f(cx)? {
+                        Ok(m) => cx
+                            .find_exports(m.module_export_types.type_exports_tmap)
+                            .contains_key(&Name::new(remote2.dupe())),
+                        Err(_) => false,
+                    },
+                    ResolvedRequire::UncheckedModule(_)
+                    | ResolvedRequire::MissingModule
+                    | ResolvedRequire::GlobalLibdefModule(_) => false,
+                };
+                let import_kind = if has_type_export {
+                    type_::ImportKind::ImportType
+                } else {
+                    type_::ImportKind::ImportValue
+                };
+                let t = annotation_inference::import_named(
+                    cx,
+                    reason2,
+                    import_kind,
+                    &remote2,
+                    mref,
+                    false,
+                    strictness_kind,
+                    resolved_require,
+                );
+                let _ = local2;
+                Ok(t)
+            },
+        );
     }
     merge_remote_ref(cx, file, reason, remote_ref)
 }
@@ -1680,17 +1705,18 @@ pub fn merge_exports<'cx>(
         target_module_type: &ModuleType,
         (_, from_ns): &(ALoc, FromNs),
         exclude_default: bool,
-    ) {
+    ) -> Result<(), flow_utils_concurrency::job_error::JobError> {
         match from_ns {
-            None => (),
+            None => Ok(()),
             Some(f) => {
-                let source = f(cx);
+                let source = f(cx)?;
                 annotation_inference::copy_named_exports(
                     cx,
                     source,
                     target_module_type,
                     exclude_default,
                 );
+                Ok(())
             }
         }
     }
@@ -1700,17 +1726,18 @@ pub fn merge_exports<'cx>(
         target_module_type: &ModuleType,
         (_, from_ns): &(ALoc, FromNs),
         exclude_default: bool,
-    ) {
+    ) -> Result<(), flow_utils_concurrency::job_error::JobError> {
         match from_ns {
-            None => (),
+            None => Ok(()),
             Some(f) => {
-                let source = f(cx);
+                let source = f(cx)?;
                 annotation_inference::copy_type_exports(
                     cx,
                     source,
                     target_module_type,
                     exclude_default,
                 );
+                Ok(())
             }
         }
     }
@@ -1721,7 +1748,7 @@ pub fn merge_exports<'cx>(
         ys: &[(ALoc, FromNs)],
         target_module_type: &ModuleType,
         exclude_default: bool,
-    ) {
+    ) -> Result<(), flow_utils_concurrency::job_error::JobError> {
         let mut xs = xs;
         let mut ys = ys;
         loop {
@@ -1729,27 +1756,28 @@ pub fn merge_exports<'cx>(
                 ([], []) => break,
                 (xs, []) => {
                     for x in xs {
-                        copy_named_exports_star(cx, target_module_type, x, exclude_default);
+                        copy_named_exports_star(cx, target_module_type, x, exclude_default)?;
                     }
                     break;
                 }
                 ([], ys) => {
                     for y in ys {
-                        copy_type_exports_star(cx, target_module_type, y, exclude_default);
+                        copy_type_exports_star(cx, target_module_type, y, exclude_default)?;
                     }
                     break;
                 }
                 ([x, xs_ @ ..], [y, ys_ @ ..]) => {
                     if x.0.cmp(&y.0) == std::cmp::Ordering::Greater {
-                        copy_named_exports_star(cx, target_module_type, x, exclude_default);
+                        copy_named_exports_star(cx, target_module_type, x, exclude_default)?;
                         xs = xs_;
                     } else {
-                        copy_type_exports_star(cx, target_module_type, y, exclude_default);
+                        copy_type_exports_star(cx, target_module_type, y, exclude_default)?;
                         ys = ys_;
                     }
                 }
             }
         }
+        Ok(())
     }
 
     match exports {
@@ -1794,17 +1822,17 @@ pub fn merge_exports<'cx>(
                         type_::ExportKind::DirectExport,
                         &module_type,
                     );
-                    copy_star_exports(cx, &[], &type_stars, &module_type, true);
+                    copy_star_exports(cx, &[], &type_stars, &module_type, true)?;
                     if make_synthetic_default {
-                        with_synthetic_default(
+                        Ok(with_synthetic_default(
                             cx,
                             &reason2,
                             strictness_kind,
                             module_name,
                             module_type,
-                        )
+                        ))
                     } else {
-                        module_type
+                        Ok(module_type)
                     }
                 }));
             }
@@ -1838,7 +1866,10 @@ pub fn merge_exports<'cx>(
                     def_loc_opt,
                     exports_t,
                 );
-                let module_type = lazy_module.get_forced(cx).dupe();
+                let module_type = match lazy_module.get_forced(cx) {
+                    Ok(m) => m.dupe(),
+                    Err(e) => return Err(e.dupe()),
+                };
                 flow_js_utils::export_named_t_kit::mod_module_t(
                     cx,
                     type_::exports::T::new(),
@@ -1846,8 +1877,8 @@ pub fn merge_exports<'cx>(
                     type_::ExportKind::DirectExport,
                     &module_type,
                 );
-                copy_star_exports(cx, &[], &type_stars, &module_type, is_dts);
-                module_type
+                copy_star_exports(cx, &[], &type_stars, &module_type, is_dts)?;
+                Ok(module_type)
             }))
         }
         Exports::ESExports {
@@ -1872,7 +1903,11 @@ pub fn merge_exports<'cx>(
                 .collect();
             let mut type_only_value_exports_map = type_::exports::T::new();
             for (name, lazy_entry) in &ts_pending {
-                match lazy_entry.get_forced(cx) {
+                let classified = match lazy_entry.get_forced(cx) {
+                    Ok(c) => c,
+                    Err(e) => return Rc::new(flow_lazy::Lazy::new_forced(Err(e.dupe()))),
+                };
+                match classified {
                     TsPendingClassified::TsPendingType(sym) => {
                         type_exports_map.insert(Name::new(name.dupe()), sym.clone());
                     }
@@ -1920,11 +1955,17 @@ pub fn merge_exports<'cx>(
                     module_type.module_export_types.type_only_value_exports_tmap,
                     type_only_value_exports_map,
                 );
-                copy_star_exports(cx, &stars, &type_stars, &module_type, is_dts);
+                copy_star_exports(cx, &stars, &type_stars, &module_type, is_dts)?;
                 if make_synthetic_default {
-                    with_synthetic_default(cx, &reason2, strictness_kind, module_name, module_type)
+                    Ok(with_synthetic_default(
+                        cx,
+                        &reason2,
+                        strictness_kind,
+                        module_name,
+                        module_type,
+                    ))
                 } else {
-                    module_type
+                    Ok(module_type)
                 }
             }))
         }
@@ -3172,7 +3213,7 @@ fn merge_annot<'cx>(
             let symbol = Symbol::mk_module_symbol(mref.dupe().into_inner(), loc.dupe());
             let f: ResolvedRequire = match cx.builtin_module_opt(mref) {
                 Some((_reason, module)) => ResolvedRequire::TypedModule(
-                    Rc::new(move |_cx: &mut Context| module.dupe()),
+                    Rc::new(move |_cx: &mut Context| Ok(module.dupe())),
                     None,
                 ),
                 None => {
@@ -3183,7 +3224,7 @@ fn merge_annot<'cx>(
                     )
                     .unwrap();
                     ResolvedRequire::TypedModule(
-                        Rc::new(move |_cx: &mut Context| Err(err_t.dupe())),
+                        Rc::new(move |_cx: &mut Context| Ok(Err(err_t.dupe()))),
                         None,
                     )
                 }
@@ -6869,34 +6910,39 @@ pub fn classify_ts_pending_export<'cx>(
     file: &SigFile,
     pending: &Pack::TsPendingExport<ALoc>,
     strictness_kind: TypeStrictnessKind,
-) -> TsPendingClassified {
+) -> Result<TsPendingClassified, flow_utils_concurrency::job_error::JobError> {
     let mut classify_from_dep = |mref_index: &Index<FlowImportSpecifier>,
                                  remote_name: &FlowSmolStr|
-     -> flow_js_utils::ExportClassification {
+     -> Result<
+        flow_js_utils::ExportClassification,
+        flow_utils_concurrency::job_error::JobError,
+    > {
         let lazy_resolved = file.dependencies.get(mref_index.clone()).1.dupe();
         let resolved = lazy_resolved.get_forced(cx).dupe();
         match resolved {
-            ResolvedRequire::TypedModule(f, _) => match f(cx) {
-                Ok(m) => {
-                    flow_js_utils::import_export_utils::classify_named_export(cx, &m, remote_name)
-                }
-                Err(_) => flow_js_utils::ExportClassification::ExportMissing,
+            ResolvedRequire::TypedModule(f, _) => match f(cx)? {
+                Ok(m) => Ok(flow_js_utils::import_export_utils::classify_named_export(
+                    cx,
+                    &m,
+                    remote_name,
+                )),
+                Err(_) => Ok(flow_js_utils::ExportClassification::ExportMissing),
             },
-            _ => flow_js_utils::ExportClassification::ExportMissing,
+            _ => Ok(flow_js_utils::ExportClassification::ExportMissing),
         }
     };
     let classification = match pending {
         Pack::TsPendingExport::TsExportRef {
             import_provenance: Some((mref_index, remote_name)),
             ..
-        } => classify_from_dep(mref_index, remote_name),
+        } => classify_from_dep(mref_index, remote_name)?,
         Pack::TsPendingExport::TsExportRef {
             import_provenance: None,
             ..
         } => flow_js_utils::ExportClassification::ExportMissing,
         Pack::TsPendingExport::TsExportFrom {
             mref, remote_name, ..
-        } => classify_from_dep(mref, remote_name),
+        } => classify_from_dep(mref, remote_name)?,
     };
     let sym = match pending {
         Pack::TsPendingExport::TsExportRef {
@@ -6946,7 +6992,7 @@ pub fn classify_ts_pending_export<'cx>(
             NamedSymbol::new(Some(export_loc.dupe()), None, type_, Some(type_for_extends))
         }
     };
-    match classification {
+    Ok(match classification {
         flow_js_utils::ExportClassification::FoundTypeOnly(_) => {
             TsPendingClassified::TsPendingType(sym)
         }
@@ -6958,7 +7004,7 @@ pub fn classify_ts_pending_export<'cx>(
         | flow_js_utils::ExportClassification::ExportMissing => {
             TsPendingClassified::TsPendingValue(sym)
         }
-    }
+    })
 }
 
 pub fn merge_resource_module_t<'cx>(
@@ -7427,7 +7473,10 @@ pub fn merge_builtins(
                     };
                     let file = cx.sig_file(file_id);
                     let lazy_module = merge_exports(cx, &file, reason2, info);
-                    lazy_module.get_forced(cx).dupe()
+                    match lazy_module.get_forced(cx) {
+                        Ok(m) => Ok(m.dupe()),
+                        Err(e) => Err(e.dupe()),
+                    }
                 }));
             let forcing_state =
                 type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
@@ -7531,7 +7580,7 @@ pub fn merge_builtins(
         };
 
         let exports: ModuleTypeThunk = Rc::new(|_cx: &mut Context<'_>| {
-            Err(type_::any_t::annot(reason::locationless_reason(None)))
+            Ok(Err(type_::any_t::annot(reason::locationless_reason(None))))
         });
 
         SigFile {

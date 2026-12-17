@@ -134,7 +134,7 @@ fn typed_builtin_module_opt(
     builtin_module_name: &Userland,
 ) -> Option<ModuleTypeThunk> {
     let (_reason, module) = cx.builtin_module_opt(builtin_module_name)?;
-    Some(Rc::new(move |_cx: &mut Context<'_>| module.dupe()))
+    Some(Rc::new(move |_cx: &mut Context<'_>| Ok(module.dupe())))
 }
 
 /// The module `file` with the TypeScript `declare module` blocks that augment it merged in, which
@@ -142,7 +142,7 @@ fn typed_builtin_module_opt(
 fn typed_augmented_module_opt(cx: &mut Context<'_>, file: &FileKey) -> Option<ModuleTypeThunk> {
     let builtins = cx.builtins();
     let (_reason, module) = builtins.read_augmented_module_opt(cx, file)?;
-    Some(Rc::new(move |_cx: &mut Context<'_>| module.dupe()))
+    Some(Rc::new(move |_cx: &mut Context<'_>| Ok(module.dupe())))
 }
 
 fn unknown_module_t(cx: &mut Context<'_>, module_name: &FlowImportSpecifier) -> ResolvedRequire {
@@ -526,126 +526,122 @@ pub fn mk_check_file(
             let aloc_for_exports = aloc.dupe();
             let module_name = FlowSmolStr::new(file_key.as_str());
             let module_kind = type_sig.module_kind.clone();
-            let lazy_module: Rc<flow_lazy::Lazy<Cx, ModuleType>> =
-                Rc::new(flow_lazy::Lazy::new(move |src_cx: &mut Context<'_>| {
-                    let type_export =
-                        |te: &Pack::TypeExport<Index<Loc>>| -> type_sig_merge::LazyExport {
-                            let te = te.clone();
-                            let aloc = aloc_for_exports.dupe();
-                            Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                let te = te.map(&|i| (*aloc)(i));
-                                type_sig_merge::merge_type_export(cx, &cx.sig_file(file_id), &te)
-                            }))
-                        };
-                    let cjs_exports_fn =
-                        |packed: &Pack::Packed<Index<Loc>>| -> type_sig_merge::LazyCjsExport {
-                            let packed = packed.clone();
-                            let aloc = aloc_for_exports.dupe();
-                            Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                let packed = packed.map(&|i| (*aloc)(i));
-                                type_sig_merge::merge_cjs_export_t(
-                                    cx,
-                                    &cx.sig_file(file_id),
-                                    &packed,
-                                )
-                            }))
-                        };
-                    let es_export =
-                        |export: &Pack::Export<Index<Loc>>| -> type_sig_merge::LazyExport {
-                            let export = export.clone();
-                            let aloc = aloc_for_exports.dupe();
-                            Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                let export = export.map(&|i| (*aloc)(i));
-                                type_sig_merge::merge_export(cx, &cx.sig_file(file_id), &export)
-                            }))
-                        };
-                    let cjs_module = |type_exports_arr: &[Pack::TypeExport<Index<Loc>>],
-                                      exports_opt: &Option<Pack::Packed<Index<Loc>>>,
-                                      info: &Pack::CJSModuleInfo<Index<Loc>>|
-                     -> Exports {
-                        let Pack::CJSModuleInfo {
-                            type_export_keys,
-                            type_stars,
-                            strict,
-                            platform_availability_set,
-                            strictness_kind,
-                        } = &info.map(&|i| (*aloc_for_exports)(i));
-
-                        assert_eq!(
-                            type_export_keys.len(),
-                            type_exports_arr.len(),
-                            "type_export_keys and type_exports length mismatch"
-                        );
-                        let type_exports: BTreeMap<FlowSmolStr, type_sig_merge::LazyExport> =
-                            type_export_keys
-                                .iter()
-                                .zip(type_exports_arr.iter())
-                                .map(|(name, te)| (name.dupe(), type_export(te)))
-                                .collect();
-
-                        let exports: Option<type_sig_merge::LazyCjsExport> =
-                            exports_opt.as_ref().map(cjs_exports_fn);
-
-                        Exports::CJSExports {
-                            type_exports,
-                            exports,
-                            type_stars: type_stars.clone(),
-                            strict: *strict,
-                            platform_availability_set: platform_availability_set.clone(),
-                            strictness_kind: *strictness_kind,
-                            is_ambient_module: false,
-                            module_name: module_name.dupe(),
-                        }
+            let lazy_module: Rc<
+                flow_lazy::Lazy<
+                    Cx,
+                    Result<ModuleType, flow_utils_concurrency::job_error::JobError>,
+                >,
+            > = Rc::new(flow_lazy::Lazy::new(move |src_cx: &mut Context<'_>| {
+                let type_export =
+                    |te: &Pack::TypeExport<Index<Loc>>| -> type_sig_merge::LazyExport {
+                        let te = te.clone();
+                        let aloc = aloc_for_exports.dupe();
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            let te = te.map(&|i| (*aloc)(i));
+                            type_sig_merge::merge_type_export(cx, &cx.sig_file(file_id), &te)
+                        }))
                     };
-                    let es_module = |type_exports_arr: &[Pack::TypeExport<Index<Loc>>],
-                                     exports_arr: &[Pack::Export<Index<Loc>>],
-                                     ts_pending_arr: &[Pack::TsPendingExport<Index<Loc>>],
-                                     info: &Pack::ESModuleInfo<Index<Loc>>|
-                     -> Exports {
-                        let Pack::ESModuleInfo {
-                            type_export_keys,
-                            type_stars,
-                            export_keys,
-                            stars,
-                            ts_pending_keys,
-                            strict,
-                            platform_availability_set,
-                            strictness_kind,
-                        } = &info.map(&|i| (*aloc_for_exports)(i));
+                let cjs_exports_fn =
+                    |packed: &Pack::Packed<Index<Loc>>| -> type_sig_merge::LazyCjsExport {
+                        let packed = packed.clone();
+                        let aloc = aloc_for_exports.dupe();
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            let packed = packed.map(&|i| (*aloc)(i));
+                            type_sig_merge::merge_cjs_export_t(cx, &cx.sig_file(file_id), &packed)
+                        }))
+                    };
+                let es_export = |export: &Pack::Export<Index<Loc>>| -> type_sig_merge::LazyExport {
+                    let export = export.clone();
+                    let aloc = aloc_for_exports.dupe();
+                    Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                        let export = export.map(&|i| (*aloc)(i));
+                        type_sig_merge::merge_export(cx, &cx.sig_file(file_id), &export)
+                    }))
+                };
+                let cjs_module = |type_exports_arr: &[Pack::TypeExport<Index<Loc>>],
+                                  exports_opt: &Option<Pack::Packed<Index<Loc>>>,
+                                  info: &Pack::CJSModuleInfo<Index<Loc>>|
+                 -> Exports {
+                    let Pack::CJSModuleInfo {
+                        type_export_keys,
+                        type_stars,
+                        strict,
+                        platform_availability_set,
+                        strictness_kind,
+                    } = &info.map(&|i| (*aloc_for_exports)(i));
 
-                        assert_eq!(
-                            type_export_keys.len(),
-                            type_exports_arr.len(),
-                            "type_export_keys and type_exports length mismatch"
-                        );
-                        let type_exports: BTreeMap<FlowSmolStr, type_sig_merge::LazyExport> =
-                            type_export_keys
-                                .iter()
-                                .zip(type_exports_arr.iter())
-                                .map(|(name, te)| (name.dupe(), type_export(te)))
-                                .collect();
+                    assert_eq!(
+                        type_export_keys.len(),
+                        type_exports_arr.len(),
+                        "type_export_keys and type_exports length mismatch"
+                    );
+                    let type_exports: BTreeMap<FlowSmolStr, type_sig_merge::LazyExport> =
+                        type_export_keys
+                            .iter()
+                            .zip(type_exports_arr.iter())
+                            .map(|(name, te)| (name.dupe(), type_export(te)))
+                            .collect();
 
-                        assert_eq!(
-                            export_keys.len(),
-                            exports_arr.len(),
-                            "export_keys and exports length mismatch"
-                        );
-                        let exports: BTreeMap<FlowSmolStr, type_sig_merge::LazyExport> =
-                            export_keys
-                                .iter()
-                                .zip(exports_arr.iter())
-                                .map(|(name, export)| (name.dupe(), es_export(export)))
-                                .collect();
+                    let exports: Option<type_sig_merge::LazyCjsExport> =
+                        exports_opt.as_ref().map(cjs_exports_fn);
 
-                        assert_eq!(
-                            ts_pending_keys.len(),
-                            ts_pending_arr.len(),
-                            "ts_pending_keys and ts_pending_arr length mismatch"
-                        );
-                        let ts_pending: Vec<(
-                            FlowSmolStr,
-                            type_sig_merge::LazyTsPendingClassified,
-                        )> = ts_pending_keys
+                    Exports::CJSExports {
+                        type_exports,
+                        exports,
+                        type_stars: type_stars.clone(),
+                        strict: *strict,
+                        platform_availability_set: platform_availability_set.clone(),
+                        strictness_kind: *strictness_kind,
+                        is_ambient_module: false,
+                        module_name: module_name.dupe(),
+                    }
+                };
+                let es_module = |type_exports_arr: &[Pack::TypeExport<Index<Loc>>],
+                                 exports_arr: &[Pack::Export<Index<Loc>>],
+                                 ts_pending_arr: &[Pack::TsPendingExport<Index<Loc>>],
+                                 info: &Pack::ESModuleInfo<Index<Loc>>|
+                 -> Exports {
+                    let Pack::ESModuleInfo {
+                        type_export_keys,
+                        type_stars,
+                        export_keys,
+                        stars,
+                        ts_pending_keys,
+                        strict,
+                        platform_availability_set,
+                        strictness_kind,
+                    } = &info.map(&|i| (*aloc_for_exports)(i));
+
+                    assert_eq!(
+                        type_export_keys.len(),
+                        type_exports_arr.len(),
+                        "type_export_keys and type_exports length mismatch"
+                    );
+                    let type_exports: BTreeMap<FlowSmolStr, type_sig_merge::LazyExport> =
+                        type_export_keys
+                            .iter()
+                            .zip(type_exports_arr.iter())
+                            .map(|(name, te)| (name.dupe(), type_export(te)))
+                            .collect();
+
+                    assert_eq!(
+                        export_keys.len(),
+                        exports_arr.len(),
+                        "export_keys and exports length mismatch"
+                    );
+                    let exports: BTreeMap<FlowSmolStr, type_sig_merge::LazyExport> = export_keys
+                        .iter()
+                        .zip(exports_arr.iter())
+                        .map(|(name, export)| (name.dupe(), es_export(export)))
+                        .collect();
+
+                    assert_eq!(
+                        ts_pending_keys.len(),
+                        ts_pending_arr.len(),
+                        "ts_pending_keys and ts_pending_arr length mismatch"
+                    );
+                    let ts_pending: Vec<(FlowSmolStr, type_sig_merge::LazyTsPendingClassified)> =
+                        ts_pending_keys
                             .iter()
                             .zip(ts_pending_arr.iter())
                             .map(|(name, pending)| {
@@ -666,40 +662,43 @@ pub fn mk_check_file(
                             })
                             .collect();
 
-                        Exports::ESExports {
-                            type_exports,
-                            exports,
-                            ts_pending,
-                            type_stars: type_stars.clone(),
-                            stars: stars.clone(),
-                            strict: *strict,
-                            platform_availability_set: platform_availability_set.clone(),
-                            strictness_kind: *strictness_kind,
-                            is_ambient_module: false,
-                            module_name: module_name.dupe(),
-                        }
-                    };
-                    let exports_info = match &module_kind {
-                        Pack::ModuleKind::CJSModule {
-                            type_exports,
-                            exports,
-                            info,
-                        } => cjs_module(type_exports, exports, info),
-                        Pack::ModuleKind::ESModule {
-                            type_exports,
-                            exports,
-                            ts_pending,
-                            info,
-                        } => es_module(type_exports, exports, ts_pending, info),
-                    };
-                    let module_type_lazy = type_sig_merge::merge_exports(
-                        src_cx,
-                        &src_cx.sig_file(file_id),
-                        reason,
-                        exports_info,
-                    );
-                    module_type_lazy.get_forced(src_cx).dupe()
-                }));
+                    Exports::ESExports {
+                        type_exports,
+                        exports,
+                        ts_pending,
+                        type_stars: type_stars.clone(),
+                        stars: stars.clone(),
+                        strict: *strict,
+                        platform_availability_set: platform_availability_set.clone(),
+                        strictness_kind: *strictness_kind,
+                        is_ambient_module: false,
+                        module_name: module_name.dupe(),
+                    }
+                };
+                let exports_info = match &module_kind {
+                    Pack::ModuleKind::CJSModule {
+                        type_exports,
+                        exports,
+                        info,
+                    } => cjs_module(type_exports, exports, info),
+                    Pack::ModuleKind::ESModule {
+                        type_exports,
+                        exports,
+                        ts_pending,
+                        info,
+                    } => es_module(type_exports, exports, ts_pending, info),
+                };
+                let module_type_lazy = type_sig_merge::merge_exports(
+                    src_cx,
+                    &src_cx.sig_file(file_id),
+                    reason,
+                    exports_info,
+                );
+                match module_type_lazy.get_forced(src_cx) {
+                    Ok(m) => Ok(m.dupe()),
+                    Err(e) => Err(e.dupe()),
+                }
+            }));
             let s = type_::constraint::forcing_state::ModuleTypeForcingState::of_lazy_module(
                 reason_for_forcing,
                 lazy_module,

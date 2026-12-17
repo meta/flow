@@ -7523,7 +7523,7 @@ pub mod import_export_utils {
         } else {
             let module_type_or_any =
                 match cx.find_require(&FlowImportSpecifier::Userland(mref.dupe())) {
-                    ResolvedRequire::TypedModule(f, _) => f(cx),
+                    ResolvedRequire::TypedModule(f, _) => f(cx)?,
                     ResolvedRequire::UncheckedModule(module_def_loc) => {
                         if let Some(import_kind) = &import_kind_for_untyped_import_validation {
                             match import_kind {
@@ -8066,17 +8066,17 @@ pub mod import_export_utils {
         cx: &mut Context<'cx>,
         in_declare_module: bool,
         source: &FlowImportSpecifier,
-    ) -> Option<ModuleType> {
+    ) -> Result<Option<ModuleType>, JobError> {
         if in_declare_module {
-            match source {
+            Ok(match source {
                 FlowImportSpecifier::Userland(mref) => {
                     cx.builtin_module_opt(mref).and_then(|(_reason, m)| m.ok())
                 }
-            }
+            })
         } else {
             match cx.find_require(source) {
-                ResolvedRequire::TypedModule(f, _) => f(cx).ok(),
-                _ => None,
+                ResolvedRequire::TypedModule(f, _) => Ok(f(cx)?.ok()),
+                _ => Ok(None),
             }
         }
     }
@@ -8086,11 +8086,15 @@ pub mod import_export_utils {
     pub fn classify_ts_import<'cx>(
         cx: &mut Context<'cx>,
         def_loc: &ALoc,
-    ) -> Option<ExportClassification> {
-        let (source, remote_name) = cx.find_ts_import_provenance(def_loc)?;
+    ) -> Result<Option<ExportClassification>, JobError> {
+        let Some((source, remote_name)) = cx.find_ts_import_provenance(def_loc) else {
+            return Ok(None);
+        };
         let in_declare_module = cx.in_declare_module();
-        let m = imported_module_opt(cx, in_declare_module, &source)?;
-        Some(classify_named_export(cx, &m, &remote_name))
+        let Some(m) = imported_module_opt(cx, in_declare_module, &source)? else {
+            return Ok(None);
+        };
+        Ok(Some(classify_named_export(cx, &m, &remote_name)))
     }
 }
 

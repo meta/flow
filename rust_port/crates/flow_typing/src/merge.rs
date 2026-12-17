@@ -1612,7 +1612,7 @@ fn check_multiplatform_conformance<'cx>(
                 | ResolvedRequire::UncheckedModule(_)
                 | ResolvedRequire::TypedModule(_, None) => {}
                 ResolvedRequire::TypedModule(interface_module_f, Some(_)) => {
-                    let m_result = interface_module_f(cx);
+                    let m_result = interface_module_f(cx)?;
                     let is_global_libdef = match &m_result {
                         Ok(m) => m
                             .module_reason

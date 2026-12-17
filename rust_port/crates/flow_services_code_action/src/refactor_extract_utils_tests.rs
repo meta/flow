@@ -594,10 +594,10 @@ mod collect_function_method_inserting_points_tests {
                 let r = resolve_reason.dupe();
                 ResolvedRequire::TypedModule(
                     Rc::new(move |_cx: &mut Context<'_>| {
-                        Err(Type::new(TypeInner::AnyT(
+                        Ok(Err(Type::new(TypeInner::AnyT(
                             r.dupe(),
                             AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                        )))
+                        ))))
                     }),
                     None,
                 )
@@ -840,10 +840,10 @@ mod find_closest_enclosing_class_tests {
                 let r = resolve_reason.dupe();
                 ResolvedRequire::TypedModule(
                     Rc::new(move |_cx: &mut Context<'_>| {
-                        Err(Type::new(TypeInner::AnyT(
+                        Ok(Err(Type::new(TypeInner::AnyT(
                             r.dupe(),
                             AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                        )))
+                        ))))
                     }),
                     None,
                 )
@@ -1477,10 +1477,10 @@ mod type_synthesizer_tests {
                 let r = resolve_reason.dupe();
                 ResolvedRequire::TypedModule(
                     Rc::new(move |_cx: &mut Context<'_>| {
-                        Err(Type::new(TypeInner::AnyT(
+                        Ok(Err(Type::new(TypeInner::AnyT(
                             r.dupe(),
                             AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                        )))
+                        ))))
                     }),
                     None,
                 )

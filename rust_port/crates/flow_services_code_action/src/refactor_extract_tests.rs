@@ -159,10 +159,10 @@ fn dummy_context<'cx>(arena: &'cx mut ContextArena) -> Context<'cx> {
             let r = resolve_reason.dupe();
             ResolvedRequire::TypedModule(
                 Rc::new(move |_cx: &mut Context<'_>| {
-                    Err(Type::new(TypeInner::AnyT(
+                    Ok(Err(Type::new(TypeInner::AnyT(
                         r.dupe(),
                         AnySource::AnyError(Some(AnyErrorKind::UnresolvedName)),
-                    )))
+                    ))))
                 }),
                 None,
             )

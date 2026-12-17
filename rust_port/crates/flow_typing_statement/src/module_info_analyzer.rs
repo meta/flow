@@ -46,6 +46,7 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::exports;
 use flow_typing_type::type_::properties;
 use flow_typing_utils::type_env;
+use flow_utils_concurrency::job_error::JobError;
 
 mod module_info {
     use std::collections::BTreeMap;
@@ -236,18 +237,18 @@ fn export_specifiers<'a>(
     source: &Option<((ALoc, Type), ast::StringLiteral<ALoc>)>,
     export_kind: ast::statement::ExportKind,
     specifiers: &ast::statement::export_named_declaration::Specifier<ALoc, (ALoc, Type)>,
-) {
+) -> Result<(), JobError> {
     let is_ts_file = flow_common::files::has_ts_ext(cx.file());
     let classify_ts_local_export = |cx: &mut Context<'a>,
                                     kind: ast::statement::ExportKind,
                                     loc: &ALoc|
-     -> module_info::NamedExportKind {
+     -> Result<module_info::NamedExportKind, JobError> {
         let kind = module_info::NamedExportKind::of_export_kind(kind);
         if kind != module_info::NamedExportKind::Value || !is_ts_file {
-            return kind;
+            return Ok(kind);
         }
         let binding_info = type_env::local_export_binding_at_loc(cx, loc.dupe());
-        match binding_info {
+        Ok(match binding_info {
             Some(type_env::LocalExportBinding {
                 val_kind: flow_env_builder::env_api::ValKind::Type { .. },
                 ..
@@ -255,7 +256,7 @@ fn export_specifiers<'a>(
             Some(type_env::LocalExportBinding {
                 def_loc: Some(def_loc),
                 val_kind: flow_env_builder::env_api::ValKind::TsImport,
-            }) => match flow_js_utils::import_export_utils::classify_ts_import(cx, &def_loc) {
+            }) => match flow_js_utils::import_export_utils::classify_ts_import(cx, &def_loc)? {
                 Some(flow_js_utils::ExportClassification::FoundTypeOnly(_)) => {
                     module_info::NamedExportKind::Type
                 }
@@ -265,7 +266,7 @@ fn export_specifiers<'a>(
                 _ => module_info::NamedExportKind::Value,
             },
             _ => module_info::NamedExportKind::Value,
-        }
+        })
     };
     // [declare] export [type] {[type] foo [as bar]};
     let export_ref = |cx: &mut Context<'a>,
@@ -274,20 +275,22 @@ fn export_specifiers<'a>(
                       loc: ALoc,
                       local_type: Type,
                       remote_name: Name,
-                      _source_local_name: FlowSmolStr| {
-        let kind = classify_ts_local_export(cx, kind, &loc);
-        module_info::export_named(info, kind, remote_name, loc, local_type)
+                      _source_local_name: FlowSmolStr|
+     -> Result<(), JobError> {
+        let kind = classify_ts_local_export(cx, kind, &loc)?;
+        module_info::export_named(info, kind, remote_name, loc, local_type);
+        Ok(())
     };
     let classify_ts_from_export = |cx: &mut Context<'a>,
                                    kind: ast::statement::ExportKind,
                                    source_local_name: &FlowSmolStr|
-     -> module_info::NamedExportKind {
+     -> Result<module_info::NamedExportKind, JobError> {
         let kind = module_info::NamedExportKind::of_export_kind(kind);
         if kind != module_info::NamedExportKind::Value || !is_ts_file {
-            return kind;
+            return Ok(kind);
         }
         match source {
-            None => kind,
+            None => Ok(kind),
             Some((_, source_literal)) => {
                 let source_module_name = &source_literal.value;
                 let module_specifier = flow_common::flow_import_specifier::Userland::from_smol_str(
@@ -298,8 +301,8 @@ fn export_specifiers<'a>(
                         module_specifier,
                     ),
                 ) {
-                    flow_typing_context::ResolvedRequire::TypedModule(f, _) => match f(cx) {
-                        Ok(m) => {
+                    flow_typing_context::ResolvedRequire::TypedModule(f, _) => match f(cx)? {
+                        Ok(m) => Ok(
                             match flow_js_utils::import_export_utils::classify_named_export(
                                 cx,
                                 &m,
@@ -312,11 +315,11 @@ fn export_specifiers<'a>(
                                     module_info::NamedExportKind::TypeOnlyValue
                                 }
                                 _ => module_info::NamedExportKind::Value,
-                            }
-                        }
-                        Err(_) => kind,
+                            },
+                        ),
+                        Err(_) => Ok(kind),
                     },
-                    _ => kind,
+                    _ => Ok(kind),
                 }
             }
         }
@@ -328,9 +331,11 @@ fn export_specifiers<'a>(
                        loc: ALoc,
                        local_type: Type,
                        remote_name: Name,
-                       source_local_name: FlowSmolStr| {
-        let kind = classify_ts_from_export(cx, kind, &source_local_name);
-        module_info::export_named(info, kind, remote_name, loc, local_type)
+                       source_local_name: FlowSmolStr|
+     -> Result<(), JobError> {
+        let kind = classify_ts_from_export(cx, kind, &source_local_name)?;
+        module_info::export_named(info, kind, remote_name, loc, local_type);
+        Ok(())
     };
     let mut export_specifier =
         |cx: &mut Context<'a>,
@@ -342,11 +347,12 @@ fn export_specifiers<'a>(
             Type,
             Name,
             FlowSmolStr,
-        ),
+        ) -> Result<(), JobError>,
          specifier: &ast::statement::export_named_declaration::ExportSpecifier<
             ALoc,
             (ALoc, Type),
-        >| {
+        >|
+         -> Result<(), JobError> {
             let ast::statement::export_named_declaration::ExportSpecifier {
                 loc: _,
                 local,
@@ -385,12 +391,12 @@ fn export_specifiers<'a>(
                 Type,
                 Name,
                 FlowSmolStr,
-            ) = match source {
+            ) -> Result<(), JobError> = match source {
                 Some(_) => &export_from,
                 None => &export_ref,
             };
             for specifier in specifiers {
-                export_specifier(cx, export, specifier);
+                export_specifier(cx, export, specifier)?;
             }
         }
         // [declare] export [type] * as id from "source";
@@ -422,7 +428,7 @@ fn export_specifiers<'a>(
             let value = &source_lit.value;
             let module_type_opt =
                 match cx.find_require(&FlowImportSpecifier::userland(value.dupe())) {
-                    ResolvedRequire::TypedModule(f, _) => f(cx).ok(),
+                    ResolvedRequire::TypedModule(f, _) => f(cx)?.ok(),
                     _ => None,
                 };
             match export_kind {
@@ -435,6 +441,7 @@ fn export_specifiers<'a>(
             }
         }
     }
+    Ok(())
 }
 
 fn visit_toplevel_statement<'a>(
@@ -442,7 +449,7 @@ fn visit_toplevel_statement<'a>(
     info: &mut module_info::ModuleInfo,
     in_declare_namespace: bool,
     stmt: &ast::statement::Statement<ALoc, (ALoc, Type)>,
-) {
+) -> Result<(), JobError> {
     match stmt.deref() {
         StatementInner::Empty { .. }
         | StatementInner::Block { .. }
@@ -844,7 +851,7 @@ fn visit_toplevel_statement<'a>(
             }
             let ek = ast::statement::ExportKind::ExportValue;
             if let Some(specifiers) = specifiers {
-                export_specifiers(cx, info, loc, source, ek, specifiers);
+                export_specifiers(cx, info, loc, source, ek, specifiers)?;
             }
         }
         StatementInner::DeclareModuleExports { inner, .. } => {
@@ -949,7 +956,7 @@ fn visit_toplevel_statement<'a>(
                 }
             }
             if let Some(specifiers) = specifiers {
-                export_specifiers(cx, info, loc, source, *export_kind, specifiers);
+                export_specifiers(cx, info, loc, source, *export_kind, specifiers)?;
             }
         }
         StatementInner::ExportDefaultDeclaration { loc: _, inner } => {
@@ -997,6 +1004,7 @@ fn visit_toplevel_statement<'a>(
             );
         }
     }
+    Ok(())
 }
 
 // A best effort way to pick a location as the signature location of the module.
@@ -1321,7 +1329,7 @@ pub fn analyze_program<'a>(
         type_star: Vec::new(),
     };
     for stmt in program.statements.iter() {
-        visit_toplevel_statement(cx, &mut info, false, stmt);
+        visit_toplevel_statement(cx, &mut info, false, stmt)?;
     }
     let module_sig_loc = module_exports_sig_loc(&info).unwrap_or_else(|| prog_aloc.dupe());
     let self_reason = mk_reason(None, prog_aloc.dupe());
@@ -1340,7 +1348,7 @@ pub fn analyze_declare_namespace<'a>(
     reason: Reason,
     statements: &[ast::statement::Statement<ALoc, (ALoc, Type)>],
     declaration_context: ast_utils::DeclarationContext,
-) -> Type {
+) -> Result<Type, JobError> {
     let mut info = module_info::ModuleInfo {
         kind: module_info::Kind::Unknown,
         type_named: exports::T::new(),
@@ -1350,7 +1358,7 @@ pub fn analyze_declare_namespace<'a>(
     for stmt in statements {
         match ast_utils::acceptable_statement_in_declaration_context(declaration_context, stmt) {
             Ok(()) => {
-                visit_toplevel_statement(cx, &mut info, true, stmt);
+                visit_toplevel_statement(cx, &mut info, true, stmt)?;
             }
             Err(kind) => {
                 let unsupported_statement = match declaration_context {
@@ -1383,5 +1391,5 @@ pub fn analyze_declare_namespace<'a>(
             }
         }
     }
-    mk_namespace_t(cx, &info, namespace_symbol, reason)
+    Ok(mk_namespace_t(cx, &info, namespace_symbol, reason))
 }

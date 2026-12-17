@@ -11211,12 +11211,23 @@ pub mod constraint {
         impl<CX: ContextFamily> State<CX, Result<ModuleType, Type>> {
             pub fn of_lazy_module(
                 reason: Reason,
-                lazy_module: Rc<flow_lazy::Lazy<CX, ModuleType>>,
+                lazy_module: Rc<
+                    flow_lazy::Lazy<
+                        CX,
+                        Result<ModuleType, flow_utils_concurrency::job_error::JobError>,
+                    >,
+                >,
             ) -> Self {
                 State::new(
-                    ForcingStateInner::Lazy(Box::new(move |cx: &mut CX::Context<'_>| {
-                        Ok(lazy_module.get_forced(cx).dupe())
-                    })),
+                    ForcingStateInner::LazyResult(
+                        Box::new(move |cx: &mut CX::Context<'_>| {
+                            match lazy_module.get_forced(cx) {
+                                Ok(m) => Ok(Ok(m.dupe())),
+                                Err(e) => Err(e.dupe()),
+                            }
+                        }),
+                        None,
+                    ),
                     Some(reason),
                 )
             }

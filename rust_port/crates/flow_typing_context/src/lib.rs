@@ -640,7 +640,8 @@ impl TypingMode {
 }
 
 /// The exports of a typed module. The closure runs in the context the module belongs to.
-pub type ModuleTypeThunk = Rc<dyn for<'a> Fn(&mut Context<'a>) -> Result<ModuleType, Type>>;
+pub type ModuleTypeThunk =
+    Rc<dyn for<'a> Fn(&mut Context<'a>) -> Result<Result<ModuleType, Type>, JobError>>;
 
 #[derive(Clone, Dupe)]
 pub enum ResolvedRequire {
