@@ -1,3 +1,46 @@
+### 0.348.0
+
+Likely to cause new Flow errors:
+* An index signature keyed by a union with literal members now keeps the members that are valid keys, as in TypeScript, instead of being dropped: `{[k: 'a' | number]: string}` keeps `[k: number]`. `null`, `void`, boolean and bigint members are dropped with the literals.
+* Index signatures whose keys resolve to literal types through aliases, type operators, imports or generic instantiation now ignore those literal members, like directly written literal keys, in object types (including those with spreads), interfaces and declared classes.
+* Merged interface declarations now check index signatures whose keys keep non-literal members.
+* `TaggedTemplateLiteralArray` is removed. A tagged template's strings argument is typed `TemplateStringsArray`, as in TypeScript.
+* `Error` no longer declares the non-standard `description`, `number`, `fileName`, `lineNumber` and `columnNumber` properties, matching TypeScript.
+* `Error.captureStackTrace`, `Error.stackTraceLimit` and `Error.prepareStackTrace` are no longer builtin; declare them in a Node.js libdef, as `@types/node` does.
+* Removed Flow's fallback overloads of `Object.hasOwn`, `Array#toSpliced`, `ReadonlyArray#toSpliced` and `String#matchAll`; they now have exactly TypeScript's signatures.
+
+Notable bug fixes:
+* Template literals whose placeholders are component props or indexed accesses of utility types, such as `` `open_${Readonly<Props>['type']}` ``, now match the literal union or template literal type they produce.
+* Fixed a crash on generics bounded by the keys of an index signature keyed by an intersection.
+* Operations on a union of type aliases that repeat each other, such as `type T2 = T1 | (A & B) | T1`, no longer take time exponential in how deeply they nest.
+* Allow TypeScript library definitions to redeclare global `var` bindings when their types unify.
+* Type arguments are now inferred from the static properties of functions, including TypeScript function and namespace declarations such as `promisify` in `@types/node`.
+* An intersection is now a subtype of a union when one of its members is a subtype of the union as a whole.
+* Support overloaded optional methods in TypeScript interfaces, object types, and ambient classes.
+* The `unclear-type` lint is no longer reported in TypeScript declaration (`.d.ts`) files.
+* Type-level `keyof` of `undefined`, `null`, and `unknown` now evaluates to `empty`, matching TypeScript.
+* Inferring type arguments against a union no longer pins a type parameter to `unknown` from one member when a later member gives a more specific type.
+* `unused-promise` now reports a discarded promise in any member of an intersection, not only the first.
+* `Enum<A & B>` no longer depends on the order of the intersection's members.
+* In the true branch of a conditional type whose check type is an indexed access (`T['k']`, `T[K]`), the indexed access is now narrowed by the `extends` type, as in TypeScript.
+* A conditional type with `infer` over a type parameter bounded by a union now stays deferred, as in TypeScript, instead of being evaluated against each member of the bound.
+
+Misc:
+* Errors against non-object targets now name an opaque type with an object upper bound instead of printing the bound.
+
+Parser:
+* flow-parser's `flow` option now defaults to `'require-pragma'`: Flow syntax in a file without an `@flow` pragma is a syntax error unless you pass `flow: 'detect'` or `flow: 'all'`.
+* Add a `flow` option to `flow-eslint`'s `parseForESLint`.
+* Support top-level `await` in `.mjs`, `.mts` and non-`.cts` TypeScript files (unless flow-parser's `sourceType` is explicitly `script` or the output is CommonJS), `async` on non-ambient TypeScript overload signatures, invalid escape sequences in tagged templates (ES2018), and TypeScript `as` expressions as assignment targets.
+* Fix the location of the type annotation of a function overload signature without a body.
+
+IDE:
+* Faster rechecks with auto-imports in lazy mode when a change reaches files that were not checked before.
+
+Library Definitions:
+* `React.isValidElement` refines its argument to a React element, as in `@types/react`.
+* Export `React.use`, `React.useDebugValue` (with optional formatter), and `Activity.name` / `ActivityProps` to match `@types/react`.
+
 ### 0.347.0
 
 Likely to cause new Flow errors:
