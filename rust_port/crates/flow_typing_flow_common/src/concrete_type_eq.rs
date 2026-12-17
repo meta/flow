@@ -323,6 +323,10 @@ fn destructor_eq_with_env<'cx>(
             Destructor::ElementType { index_type: t1 },
             Destructor::ElementType { index_type: t2 },
         ) => eq_with_env(cx, env, t1, t2),
+        (
+            Destructor::Substitution { constraint: c1 },
+            Destructor::Substitution { constraint: c2 },
+        ) => eq_with_env(cx, env, c1, c2),
         (Destructor::ConditionalType(c1), Destructor::ConditionalType(c2)) => {
             c1.distributive_tparam_name == c2.distributive_tparam_name
                 && c1.infer_tparams == c2.infer_tparams

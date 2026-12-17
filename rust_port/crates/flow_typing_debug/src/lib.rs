@@ -249,6 +249,7 @@ pub fn string_of_destructor(destructor: &Destructor) -> String {
         Destructor::NormalizeIntersection { check_exact } => {
             format!("NormalizeIntersection(check_exact={check_exact})")
         }
+        Destructor::Substitution { .. } => "Substitution".to_string(),
         Destructor::NonMaybeType => "NonMaybeType".to_string(),
         Destructor::PropertyType { name, .. } => {
             format!("PropertyType {}", name)

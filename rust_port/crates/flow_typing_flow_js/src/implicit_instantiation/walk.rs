@@ -7812,7 +7812,8 @@ impl<'e> Walker<'e> {
             | Destructor::RequiredType
             | Destructor::ExactType
             | Destructor::NonMaybeType
-            | Destructor::ReactDRO(_) => self.walk(cx, l, type_),
+            | Destructor::ReactDRO(_)
+            | Destructor::Substitution { .. } => self.walk(cx, l, type_),
             // The config of a component of component syntax with only a rest parameter of an
             // alias type is that type.
             Destructor::ReactCheckComponentConfig { props }
@@ -8759,7 +8760,8 @@ impl<'e> Walker<'e> {
             | Destructor::RequiredType
             | Destructor::ExactType
             | Destructor::NonMaybeType
-            | Destructor::ReactDRO(_) => self.walk(cx, type_, u),
+            | Destructor::ReactDRO(_)
+            | Destructor::Substitution { .. } => self.walk(cx, type_, u),
             // A conditional type below (as in a return type checked against its hint) gives
             // evidence only through the branch it takes for every solution. Its branches, or the
             // branch for the solution so far, would give the hint the weight of an argument.

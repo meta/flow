@@ -23,6 +23,8 @@ use flow_data_structure_wrapper::ord_map::FlowOrdMap;
 use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
+use flow_typing_generics::GenericBound;
+use flow_typing_generics::GenericId;
 use flow_typing_type::source_or_generated_id::ExactIdMap;
 use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
@@ -36,6 +38,7 @@ use flow_typing_type::type_::FunType;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::MappedTypeHomomorphicFlag;
+use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NamedSymbol;
 use flow_typing_type::type_::NominalType;
 use flow_typing_type::type_::ObjType;
@@ -880,6 +883,52 @@ pub enum Purpose {
     ConditionalTypeAnySubst,
 }
 
+fn strip_generic_id_super(id: &GenericId) -> GenericId {
+    match id {
+        GenericId::Bound(b) => GenericId::Bound(GenericBound {
+            generic: b.generic.clone(),
+            super_: None,
+        }),
+        GenericId::Op(op, spread) => GenericId::Op(
+            *op,
+            spread.mapped_ref(|b| GenericBound {
+                generic: b.generic.clone(),
+                super_: None,
+            }),
+        ),
+    }
+}
+
+fn restrictive_generic(
+    t: &Type,
+    reason: &Reason,
+    name: &SubstName,
+    bound: &Type,
+    id: &GenericId,
+    no_infer: bool,
+) -> Option<Type> {
+    let stripped_id = strip_generic_id_super(id);
+    if stripped_id == *id
+        && matches!(
+            bound.deref(),
+            TypeInner::DefT(
+                _,
+                deref!(DefTInner::MixedT(MixedFlavor::MixedEverything, _))
+            )
+        )
+    {
+        let _ = t;
+        return None;
+    }
+    Some(Type::new(TypeInner::GenericT(Box::new(GenericTData {
+        reason: reason.dupe(),
+        name: name.dupe(),
+        bound: mixed_t::why(reason.dupe()),
+        id: stripped_id,
+        no_infer,
+    }))))
+}
+
 type MapCx = (ReplacementMap, bool, bool, Purpose, Option<UseOp>);
 
 pub fn call_prop<'cx, MapCx, M: TypeMapper<'cx, MapCx>>(
@@ -976,6 +1025,7 @@ struct PolyMemoEntry {
 struct Substituter {
     change_id: bool,
     in_obj_type: bool,
+    restrictive: bool,
     cached_fvs: Option<(ReplacementMap, FlowOrdSet<SubstName>)>,
     /// How many polymorphic types the substitution is inside of.
     poly_depth: usize,
@@ -994,6 +1044,7 @@ impl Substituter {
         Self {
             change_id: false,
             in_obj_type: false,
+            restrictive: false,
             cached_fvs: None,
             poly_depth: 0,
             obj_memo: BTreeMap::new(),
@@ -1028,26 +1079,35 @@ impl Substituter {
             .iter()
             .flat_map(|name| match map.get(name) {
                 None => vec![name.dupe()],
+                Some(Replacement::TypeSubst(..)) if self.restrictive => vec![name.dupe()],
                 Some(Replacement::TypeSubst(_, fvs)) => {
                     fvs.get_forced(cx).iter().map(Dupe::dupe).collect()
                 }
                 Some(Replacement::AlphaRename(name_prime)) => vec![name_prime.dupe()],
             })
             .collect();
-        let targs = free_vars
-            .iter()
-            .filter_map(|name| match map.get(name) {
-                Some(Replacement::TypeSubst(t, _)) => Some(t.dupe()),
-                _ => None,
-            })
-            .collect();
+        let targs = if self.restrictive {
+            Rc::from([])
+        } else {
+            free_vars
+                .iter()
+                .filter_map(|name| match map.get(name) {
+                    Some(Replacement::TypeSubst(t, _)) => Some(t.dupe()),
+                    _ => None,
+                })
+                .collect()
+        };
         let new_id = properties::Id::generate_id();
         let map_cx = map_cx.clone();
+        let restrictive = self.restrictive;
         cx.add_lazy_property_map(
             new_id.dupe(),
             id.dupe(),
             Rc::new(move |cx: &mut Context<'_>, prop| {
-                let mut substituter = Substituter::new();
+                let mut substituter = Substituter {
+                    restrictive,
+                    ..Substituter::new()
+                };
                 property::ident_map_t(|t| substituter.type_(cx, &map_cx, t.dupe()), prop)
                     .into_owned()
             }),
@@ -1186,14 +1246,28 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                 deref!(GenericTData {
                     name: subst_name,
                     reason,
-                    ..
+                    bound,
+                    id,
+                    no_infer,
                 }),
             ) if matches!(subst_name.deref(), SubstNameInner::Synthetic { .. }) => {
                 let (name, op_kind, ids) = match &**subst_name {
                     SubstNameInner::Synthetic { name, op_kind, ts } => (name, op_kind, ts),
                     _ => unreachable!(),
                 };
-                if *purpose == Purpose::Normal && ids.iter().any(|name| map.contains_key(name)) {
+                if self.restrictive
+                    && (map.contains_key(subst_name) || ids.iter().any(|n| map.contains_key(n)))
+                {
+                    match restrictive_generic(&t, reason, subst_name, bound, id, *no_infer) {
+                        Some(stripped) => {
+                            self.change_id = true;
+                            stripped
+                        }
+                        None => t.dupe(),
+                    }
+                } else if *purpose == Purpose::Normal
+                    && ids.iter().any(|name| map.contains_key(name))
+                {
                     let op_kind_str = match op_kind {
                         None => "None".to_string(),
                         Some(kind) => format!("{:?}", kind),
@@ -1218,6 +1292,15 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
                 let annot_loc = tp_reason.loc();
                 match map.get(name) {
                     None => type_mapper::type_default(self, cx, map_cx, t.dupe()),
+                    Some(Replacement::TypeSubst(..)) if self.restrictive => {
+                        match restrictive_generic(&t, tp_reason, name, bound, gen_id, *no_infer) {
+                            Some(stripped) => {
+                                self.change_id = true;
+                                stripped
+                            }
+                            None => t.dupe(),
+                        }
+                    }
                     Some(Replacement::TypeSubst(param_t, _)) => {
                         self.change_id = true;
                         match (*placeholder_no_infer, *no_infer, &**param_t) {
@@ -1523,7 +1606,7 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
             // that an intersection written that way gets.
             TypeInner::IntersectionT(r, rep) if let Some(tparams) = rep.normalize_when_closed() => {
                 let t_prime = type_mapper::type_default(self, cx, map_cx, t.dupe());
-                if t_prime.ptr_eq(&t) || *purpose != Purpose::Normal {
+                if t_prime.ptr_eq(&t) || *purpose != Purpose::Normal || self.restrictive {
                     t_prime
                 } else {
                     let (map, ..) = map_cx;
@@ -1816,6 +1899,39 @@ impl<'cx> TypeMapper<'cx, MapCx> for Substituter {
     ) -> flow_typing_type::type_::eval::Id {
         unreachable!("eval_id should never be called on substituter")
     }
+}
+
+/// TypeScript's restrictive instantiation (`getRestrictiveInstantiation`):
+/// strips each free type parameter's bound to `mixed` and drops super-generic
+/// chains while keeping each parameter's own `ALocId` so distinct type
+/// parameters never collide.
+pub fn restrictive_instantiation<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    free_vars: &FlowOrdSet<SubstName>,
+    t: Type,
+) -> Type {
+    if free_vars.is_empty() {
+        return t;
+    }
+    let marker = mixed_t::why(reason.dupe());
+    let replacement_map =
+        ReplacementMap::from_entries(free_vars.iter().map(|name| (name, &marker)));
+    let mut substituter = Substituter {
+        restrictive: true,
+        ..Substituter::new()
+    };
+    substituter.type_(
+        cx,
+        &(
+            replacement_map,
+            true,
+            false,
+            Purpose::ConditionalTypeAnySubst,
+            Some(unknown_use()),
+        ),
+        t,
+    )
 }
 
 pub fn subst<'cx>(

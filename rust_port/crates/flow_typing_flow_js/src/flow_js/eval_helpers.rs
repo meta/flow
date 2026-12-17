@@ -35,6 +35,7 @@ use super::helpers::*;
 use super::*;
 use crate::intersection_kit::Normalization;
 use crate::intersection_kit::Normalizer;
+use crate::intersection_kit::disjoint;
 use crate::object_kit;
 use crate::speculation_kit;
 
@@ -1103,7 +1104,9 @@ fn eval_stuck_cond_destructor<'cx>(
         nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
             if !matches!(
                 d,
-                Destructor::NormalizeIntersection { .. } | Destructor::SpreadTupleType(_)
+                Destructor::NormalizeIntersection { .. }
+                    | Destructor::SpreadTupleType(_)
+                    | Destructor::Substitution { .. }
             ) =>
         {
             if is_chained_running_eval_in_cx(cx, nominal_type)
@@ -1132,6 +1135,186 @@ fn eval_stuck_cond_destructor<'cx>(
         _ => {}
     }
     eval_destructor_inner(cx, env, trace, use_op, reason, t, d, tout)
+}
+
+fn narrow_by_constraint<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    constraint: &Type,
+    constraint_ts: &[Type],
+) -> Result<Type, FlowJsException> {
+    match t.deref() {
+        TypeInner::AnyT(..) | TypeInner::DefT(_, deref!(DefTInner::EmptyT)) => return Ok(t.dupe()),
+        TypeInner::DefT(_, deref!(DefTInner::MixedT(MixedFlavor::MixedEverything, _))) => {
+            return Ok(constraint.dupe());
+        }
+        _ => {}
+    }
+    if satisfies_constraint_restrictively(cx, env, reason, t, constraint)? {
+        return Ok(t.dupe());
+    }
+    if let TypeInner::UnionT(_, rep) = t.deref() {
+        let trace = DepthTrace::rec_trace(trace);
+        recursion_check::check(cx, trace)?;
+        let mut kept = Vec::new();
+        for member in rep.members_iter() {
+            for cm in possible_concrete_types_for_inspection(cx, env, Some(trace), reason, member)?
+            {
+                let narrowed =
+                    narrow_by_constraint(cx, env, trace, reason, &cm, constraint, constraint_ts)?;
+                if !matches!(
+                    narrowed.deref(),
+                    TypeInner::DefT(_, deref!(DefTInner::EmptyT))
+                ) {
+                    kept.push(narrowed);
+                }
+            }
+        }
+        return Ok(type_util::union_of_ts(reason.dupe(), kept, None));
+    }
+    if let TypeInner::GenericT(g) = t.deref() {
+        let trace = DepthTrace::rec_trace(trace);
+        recursion_check::check(cx, trace)?;
+        let bounds =
+            possible_concrete_types_for_inspection(cx, env, Some(trace), reason, &g.bound)?;
+        let mut kept = Vec::with_capacity(bounds.len());
+        for b in &bounds {
+            let narrowed =
+                narrow_by_constraint(cx, env, trace, reason, b, constraint, constraint_ts)?;
+            if !matches!(
+                narrowed.deref(),
+                TypeInner::DefT(_, deref!(DefTInner::EmptyT))
+            ) {
+                kept.push(narrowed);
+            }
+        }
+        if kept.is_empty() {
+            return Ok(empty_t::why(reason.dupe()));
+        }
+        let narrowed_bound = type_util::union_of_ts(reason.dupe(), kept, None);
+        return Ok(Type::new(TypeInner::GenericT(Box::new(GenericTData {
+            reason: g.reason.dupe(),
+            name: g.name.dupe(),
+            id: g.id.clone(),
+            bound: narrowed_bound,
+            no_infer: g.no_infer,
+        }))));
+    }
+    let mut is_disjoint = true;
+    for c in constraint_ts {
+        if !disjoint::intersection_types_disjoint(cx, env, trace, t, c).map_err(
+            |err| match err {
+                JobError::Canceled(c) => FlowJsException::WorkerCanceled(c),
+                JobError::TimedOut(t) => FlowJsException::TimedOut(t),
+                JobError::DebugThrow { loc } => FlowJsException::DebugThrow { loc },
+            },
+        )? {
+            is_disjoint = false;
+            break;
+        }
+    }
+    if is_disjoint {
+        return Ok(empty_t::why(reason.dupe()));
+    }
+    let rep = match t.deref() {
+        TypeInner::IntersectionT(_, rep) => {
+            let mut members = rep.members_iter();
+            let first = members
+                .next()
+                .expect("IntersectionT has >= 2 members")
+                .dupe();
+            let rest: Rc<[Type]> = members.duped().collect();
+            inter_rep::make(constraint.dupe(), first, rest)
+        }
+        _ => inter_rep::make(constraint.dupe(), t.dupe(), Rc::from([])),
+    };
+    Ok(Type::new(TypeInner::IntersectionT(reason.dupe(), rep)))
+}
+
+/// Evaluates `Destructor::Substitution { constraint }`, matching TypeScript's
+/// `SubstitutionType` (`instantiateTypeWorker` / `getSubstitutionIntersection`):
+/// returns `t` when `constraint` is `any`/`unknown` or `t` already satisfies `constraint`
+/// under restrictive instantiation, and narrows `t` by `constraint` otherwise.
+fn eval_substitution<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    constraint: &Type,
+    tout: &TypeCollector,
+) -> Result<(), FlowJsException> {
+    if matches!(
+        t.deref(),
+        TypeInner::AnyT(..) | TypeInner::DefT(_, deref!(DefTInner::EmptyT))
+    ) {
+        tout.add(t.dupe());
+        return Ok(());
+    }
+    let constraint_ts =
+        possible_concrete_types_for_inspection(cx, env, Some(trace), reason, constraint)?;
+    if constraint_ts.is_empty() {
+        tout.add(empty_t::why(reason.dupe()));
+        return Ok(());
+    }
+    if constraint_ts.iter().any(|c| {
+        matches!(
+            c.deref(),
+            TypeInner::AnyT(..)
+                | TypeInner::DefT(
+                    _,
+                    deref!(DefTInner::MixedT(MixedFlavor::MixedEverything, _))
+                )
+        )
+    }) {
+        tout.add(t.dupe());
+        return Ok(());
+    }
+    tout.add(narrow_by_constraint(
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        constraint,
+        &constraint_ts,
+    )?);
+    Ok(())
+}
+
+fn satisfies_constraint_restrictively<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    candidate: &Type,
+    constraint: &Type,
+) -> Result<bool, FlowJsException> {
+    let check_env = env.with_restrictive_placeholders();
+    let free_vars = type_subst::free_var_finder(cx, None, candidate)
+        .union(type_subst::free_var_finder(cx, None, constraint));
+    if free_vars.is_empty() {
+        return speculative_subtyping_succeeds(cx, &check_env, candidate, constraint);
+    }
+    let restrictive_candidate =
+        type_subst::restrictive_instantiation(cx, reason, &free_vars, candidate.dupe());
+    let restrictive_constraint =
+        type_subst::restrictive_instantiation(cx, reason, &free_vars, constraint.dupe());
+    if !speculative_subtyping_succeeds(
+        cx,
+        &check_env,
+        &restrictive_candidate,
+        &restrictive_constraint,
+    )? {
+        return Ok(false);
+    }
+    // Flow narrows bare type parameters in place on `GenericT.bound` rather than via a
+    // `Substitution` wrapper, so restrictive instantiation strips that narrowing when both
+    // sides share the same `GenericId`; check non-restrictive subtyping too so outer
+    // narrowing at any nesting depth is preserved.
+    speculative_subtyping_succeeds(cx, &check_env, candidate, constraint)
 }
 
 /// The values of the possible types of `t`, for `$Values`.
@@ -1433,6 +1616,7 @@ fn eval_destructor_inner<'cx>(
                     ..
                 }),
             ) => distributive_tparam_name.is_some(),
+            Destructor::Substitution { .. } => false,
             Destructor::ReactDRO(_) if let TypeInner::UnionT(_, rep) = t.deref() => {
                 if !rep.is_optimized_finally() {
                     rep.optimize_enum_only(cx, |cx, members| {
@@ -1785,6 +1969,9 @@ fn eval_destructor_inner<'cx>(
                         add_lower_bounds(cx, env, trace, reason, &t, tout)?;
                     }
                     Ok(())
+                }
+                Destructor::Substitution { constraint } => {
+                    eval_substitution(cx, env, trace, reason, t, constraint, tout)
                 }
                 Destructor::NonMaybeType => filter_nullish(
                     cx,

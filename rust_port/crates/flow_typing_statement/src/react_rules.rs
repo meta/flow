@@ -178,7 +178,7 @@ pub fn check_ref_use<'a>(
                             seen_evals,
                             type_,
                         ),
-                        Destructor::NonMaybeType => {
+                        Destructor::NonMaybeType | Destructor::Substitution { .. } => {
                             recur_id(cx, info, dro_from_eval, seen_tvars, seen_evals, type_)
                         }
                         _ => vec![],
@@ -401,7 +401,9 @@ fn hook_callee<'a>(cx: &mut Context<'a>, t: Type) -> HookResult {
                     recur_id(cx, seen, evals, &mut sub_hit_cycle, &evaluated)
                 } else if matches!(
                     defer_use_t.2.deref(),
-                    Destructor::ReactDRO(_) | Destructor::NonMaybeType
+                    Destructor::ReactDRO(_)
+                        | Destructor::NonMaybeType
+                        | Destructor::Substitution { .. }
                 ) {
                     recur_id(cx, seen, evals, &mut sub_hit_cycle, type_)
                 } else {

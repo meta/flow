@@ -20,6 +20,7 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::BoundedId;
+use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::InstType;
@@ -129,6 +130,9 @@ impl TagOutcome {
 
 #[derive(Default)]
 struct TagMemo {
+    /// Expand `CanonicalRendersForm` (`DefaultRenders` -> `Unknown`, `StructuralRenders` ->
+    /// `RendersTag` plus structural type tags) recursively for `intersection_types_disjoint`.
+    expand_renders: bool,
     /// Permanent memo for outcomes independent of any pushed cycle frame.
     permanent: HashMap<TypeByPtr, Option<TypeTagSet>>,
     /// `CycleCutOff(deps)` outcomes valid while every pushed frame `1..=deps.max_dep` stays active.
@@ -325,6 +329,31 @@ fn tag_of_t_rec<'cx>(
                 return Ok(TagOutcome::DepthCutOff);
             }
             tag_of_t_rec(cx, env, trace, t_out, memo)
+        }
+        TypeInner::DefT(_, deref!(DefTInner::RendersT(form, _))) if memo.expand_renders => {
+            match form.deref() {
+                CanonicalRendersForm::DefaultRenders => Ok(TagOutcome::Unknown),
+                CanonicalRendersForm::StructuralRenders {
+                    renders_structural_type,
+                    ..
+                } => {
+                    let trace = DepthTrace::rec_trace(trace);
+                    if trace.depth() >= cx.recursion_limit() as u32 {
+                        return Ok(TagOutcome::DepthCutOff);
+                    }
+                    match tag_of_t_rec(cx, env, trace, renders_structural_type, memo)? {
+                        TagOutcome::Tags(mut tags) => {
+                            tags.insert(type_tag::TypeTag(type_tag::TypeTagInner::RendersTag));
+                            Ok(TagOutcome::Tags(tags))
+                        }
+                        other => Ok(other),
+                    }
+                }
+                CanonicalRendersForm::IntrinsicRenders(_)
+                | CanonicalRendersForm::NominalRenders { .. } => Ok(TagOutcome::Tags(
+                    BTreeSet::from([type_tag::TypeTag(type_tag::TypeTagInner::RendersTag)]),
+                )),
+            }
         }
         TypeInner::DefT(_, d) => Ok(match tag_of_def_t(cx, d.deref()) {
             Some(tags) => TagOutcome::Tags(tags),
@@ -601,6 +630,7 @@ fn contains_any_or_placeholder<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     t: &Type,
+    unwrap_generics: bool,
     seen_safe_unions: &mut HashSet<TypeByPtr>,
 ) -> Result<bool, JobError> {
     match t.deref() {
@@ -613,10 +643,52 @@ fn contains_any_or_placeholder<'cx>(
                     next_env.as_ref().unwrap_or(env),
                     trace,
                     &resolved,
+                    unwrap_generics,
                     seen_safe_unions,
                 ),
                 None => Ok(hits_caller_active_tvar(cx, caller_env, env, t)),
             }
+        }
+        TypeInner::GenericT(g) if unwrap_generics => {
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(true);
+            }
+            if !matches!(
+                g.bound.deref(),
+                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
+            ) && !flow_js_utils::is_recursive_inspection_target(&g.bound)
+            {
+                return contains_any_or_placeholder(
+                    cx,
+                    caller_env,
+                    env,
+                    trace,
+                    &g.bound,
+                    unwrap_generics,
+                    seen_safe_unions,
+                );
+            }
+            let Some(bound_env) = instantiation_utils::type_app_expansion::push_bound_unless_loop(
+                cx,
+                env,
+                &BoundedId::Generic {
+                    id: g.id.clone(),
+                    name: g.name.dupe(),
+                    no_infer: g.no_infer,
+                },
+            ) else {
+                return Ok(true);
+            };
+            contains_any_or_placeholder(
+                cx,
+                caller_env,
+                &bound_env,
+                trace,
+                &g.bound,
+                unwrap_generics,
+                seen_safe_unions,
+            )
         }
         TypeInner::EvalT {
             type_: root,
@@ -633,6 +705,7 @@ fn contains_any_or_placeholder<'cx>(
                     &next_env,
                     DepthTrace::rec_trace(trace),
                     &evaluated,
+                    unwrap_generics,
                     seen_safe_unions,
                 ),
                 TryEvalDestructor::Cycle => Ok(caller_env.is_eval_active(id)),
@@ -649,7 +722,15 @@ fn contains_any_or_placeholder<'cx>(
                 return Ok(true);
             }
             for m in rep.members_iter() {
-                if contains_any_or_placeholder(cx, caller_env, env, trace, m, seen_safe_unions)? {
+                if contains_any_or_placeholder(
+                    cx,
+                    caller_env,
+                    env,
+                    trace,
+                    m,
+                    unwrap_generics,
+                    seen_safe_unions,
+                )? {
                     return Ok(true);
                 }
             }
@@ -660,12 +741,24 @@ fn contains_any_or_placeholder<'cx>(
     }
 }
 
-#[derive(Default)]
 struct FlattenState {
     members: Vec<Type>,
     has_intersection: bool,
+    unwrap_generics: bool,
     visited_intersections: HashSet<TypeByPtr>,
     seen_safe_unions: HashSet<TypeByPtr>,
+}
+
+impl FlattenState {
+    fn new(unwrap_generics: bool) -> Self {
+        Self {
+            members: Vec::new(),
+            has_intersection: false,
+            unwrap_generics,
+            visited_intersections: HashSet::new(),
+            seen_safe_unions: HashSet::new(),
+        }
+    }
 }
 
 fn flatten_intersection_members<'cx>(
@@ -689,6 +782,31 @@ fn flatten_intersection_members<'cx>(
                 ),
                 None => Ok(!hits_caller_active_tvar(cx, caller_env, env, t)),
             }
+        }
+        TypeInner::GenericT(g) if state.unwrap_generics => {
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(false);
+            }
+            if !matches!(
+                g.bound.deref(),
+                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
+            ) && !flow_js_utils::is_recursive_inspection_target(&g.bound)
+            {
+                return flatten_intersection_members(cx, caller_env, env, trace, &g.bound, state);
+            }
+            let Some(bound_env) = instantiation_utils::type_app_expansion::push_bound_unless_loop(
+                cx,
+                env,
+                &BoundedId::Generic {
+                    id: g.id.clone(),
+                    name: g.name.dupe(),
+                    no_infer: g.no_infer,
+                },
+            ) else {
+                return Ok(false);
+            };
+            flatten_intersection_members(cx, caller_env, &bound_env, trace, &g.bound, state)
         }
         TypeInner::NominalT { nominal_type, .. } => {
             if matches!(
@@ -770,6 +888,7 @@ fn flatten_intersection_members<'cx>(
                 env,
                 trace,
                 t,
+                state.unwrap_generics,
                 &mut state.seen_safe_unions,
             )? {
                 return Ok(false);
@@ -789,7 +908,7 @@ fn constraining_member_tags<'cx>(
     env: &FlowJsEnv,
     t: &Type,
 ) -> Result<Option<(Vec<TypeTagSet>, bool)>, JobError> {
-    let mut state = FlattenState::default();
+    let mut state = FlattenState::new(false);
     if !flatten_intersection_members(cx, env, env, DepthTrace::dummy_trace(), t, &mut state)? {
         return Ok(None);
     }
@@ -874,6 +993,130 @@ pub fn tags_differ<'cx>(
         (Some(ref t1_tags), Some(ref t2_tags)) => !tags_overlap(t1_tags, t2_tags),
         _ => false,
     })
+}
+
+fn collect_ground_leaves<'cx>(
+    cx: &Context<'cx>,
+    trace: DepthTrace,
+    t: &Type,
+    visited: &mut HashSet<TypeByPtr>,
+    leaves: &mut Vec<Type>,
+) -> bool {
+    match t.deref() {
+        TypeInner::UnionT(_, rep) => {
+            let key = TypeByPtr(t.dupe());
+            if !visited.insert(key) {
+                return true;
+            }
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return false;
+            }
+            rep.members_iter()
+                .all(|m| collect_ground_leaves(cx, trace, m, visited, leaves))
+        }
+        TypeInner::DefT(_, d)
+            if matches!(
+                d.deref(),
+                DefTInner::SingletonStrT { .. }
+                    | DefTInner::SingletonNumT { .. }
+                    | DefTInner::SingletonBigIntT { .. }
+                    | DefTInner::SingletonBoolT { .. }
+            ) =>
+        {
+            leaves.push(t.dupe());
+            true
+        }
+        _ => false,
+    }
+}
+
+fn ground_leaves<'cx>(cx: &Context<'cx>, trace: DepthTrace, t: &Type) -> Option<Vec<Type>> {
+    let mut visited = HashSet::new();
+    let mut leaves = Vec::new();
+    if collect_ground_leaves(cx, trace, t, &mut visited, &mut leaves) && !leaves.is_empty() {
+        Some(leaves)
+    } else {
+        None
+    }
+}
+
+/// Whether `t1 & t2` is uninhabited (`empty`), accounting for nested intersections,
+/// generic bounds, structural object branding on non-nullish types (`string & {__brand: 'Id'}`),
+/// `Array` subclasses, and `renders` types.
+pub fn intersection_types_disjoint<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    t1: &Type,
+    t2: &Type,
+) -> Result<bool, JobError> {
+    use type_tag::TypeTag;
+    use type_tag::TypeTagInner;
+
+    let mut s1 = FlattenState::new(true);
+    let mut s2 = FlattenState::new(true);
+    if !flatten_intersection_members(cx, env, env, trace, t1, &mut s1)?
+        || !flatten_intersection_members(cx, env, env, trace, t2, &mut s2)?
+    {
+        return Ok(false);
+    }
+    let ground1: Vec<Vec<Type>> = s1
+        .members
+        .iter()
+        .filter_map(|m| ground_leaves(cx, trace, m))
+        .collect();
+    if !ground1.is_empty() {
+        let ground2: Vec<Vec<Type>> = s2
+            .members
+            .iter()
+            .filter_map(|m| ground_leaves(cx, trace, m))
+            .collect();
+        if ground1.iter().any(|l1| {
+            ground2.iter().any(|l2| {
+                l1.iter()
+                    .all(|a| l2.iter().all(|b| ground_types_differ(a, b)))
+            })
+        }) {
+            return Ok(true);
+        }
+    }
+    let mut memo = TagMemo {
+        expand_renders: true,
+        ..TagMemo::default()
+    };
+    let mut collect_expanded = |cx: &mut Context<'cx>,
+                                members: &[Type]|
+     -> Result<Vec<TypeTagSet>, JobError> {
+        let mut out = Vec::new();
+        for m in members {
+            let Some(mut tags) = tag_of_t_rec(cx, env, trace, m, &mut memo)?.into_option() else {
+                continue;
+            };
+            // `renders?` / `renders*` inhabit nullish, boolean, and iterable/array values.
+            // Run before `ObjTag` expansion adds `RendersTag` via `non_nullish_tags()`.
+            if tags.contains(&TypeTag(TypeTagInner::RendersTag)) {
+                tags.insert(TypeTag(TypeTagInner::NullTag));
+                tags.insert(TypeTag(TypeTagInner::VoidTag));
+                tags.insert(TypeTag(TypeTagInner::BoolTag));
+                tags.insert(TypeTag(TypeTagInner::ArrTag));
+            }
+            // A class can extend `Array` (e.g. `class MyArr extends Array<number>`).
+            if tags.contains(&TypeTag(TypeTagInner::ClassInstanceTag)) {
+                tags.insert(TypeTag(TypeTagInner::ArrTag));
+            }
+            if tags.contains(&TypeTag(TypeTagInner::ObjTag)) {
+                tags.extend(non_nullish_tags());
+            }
+            out.push(tags);
+        }
+        Ok(out)
+    };
+    let tags1 = collect_expanded(cx, &s1.members)?;
+    let tags2 = collect_expanded(cx, &s2.members)?;
+    Ok(tags1
+        .iter()
+        .any(|t1s| tags2.iter().any(|t2s| !intersection_tags_overlap(t1s, t2s))))
 }
 
 // Singleton primitive types are not captured in the tag overlap checks. We are

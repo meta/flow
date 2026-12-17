@@ -529,69 +529,6 @@ fn use_distributive_tparam_name_from_ast<'a>(
     }
 }
 
-/// TypeScript's implied constraint of a conditional type: when its check type is a type
-/// parameter `T`, or `[T]` checked against a one element tuple, the name of `T` and the type
-/// that `T` is known to satisfy in the true branch. As in TypeScript, `any` and `unknown` imply
-/// nothing.
-fn implied_constraint(
-    check_type: &ast::types::Type<ALoc, ALoc>,
-    extends_type: &ast::types::Type<ALoc, (ALoc, Type)>,
-) -> Option<(SubstName, Type)> {
-    use flow_parser::ast::types::TypeInner;
-    use flow_parser::ast::types::generic::Identifier as GenericId;
-    use flow_parser::ast::types::tuple::Element;
-
-    // An optional element is `T | void`, not `T`.
-    fn element_type<M: Dupe, T: Dupe>(element: &Element<M, T>) -> Option<&ast::types::Type<M, T>> {
-        match element {
-            Element::UnlabeledElement {
-                annot,
-                optional: false,
-                ..
-            } => Some(annot),
-            Element::LabeledElement { element, .. } if !element.optional => Some(&element.annot),
-            Element::UnlabeledElement { .. }
-            | Element::LabeledElement { .. }
-            | Element::SpreadElement { .. } => None,
-        }
-    }
-
-    match (check_type.deref(), extends_type.deref()) {
-        (TypeInner::Generic { inner, .. }, _)
-            if let GenericId::Unqualified(ident) = &inner.id
-                && inner.targs.is_none() =>
-        {
-            let constraint = &extends_type.loc().1;
-            match constraint.deref() {
-                type_::TypeInner::AnyT(..) => None,
-                type_::TypeInner::DefT(_, d)
-                    if matches!(
-                        d.deref(),
-                        type_::DefTInner::MixedT(type_::MixedFlavor::MixedEverything, _)
-                    ) =>
-                {
-                    None
-                }
-                _ => Some((SubstName::name(ident.name.dupe()), constraint.dupe())),
-            }
-        }
-        (
-            TypeInner::Tuple {
-                inner: check_tuple, ..
-            },
-            TypeInner::Tuple {
-                inner: extends_tuple,
-                ..
-            },
-        ) if let [check_element] = &check_tuple.elements[..]
-            && let [extends_element] = &extends_tuple.elements[..] =>
-        {
-            implied_constraint(element_type(check_element)?, element_type(extends_element)?)
-        }
-        _ => None,
-    }
-}
-
 /// Whether `t` is an array or tuple type, or a type parameter whose bound is one.
 fn is_array_or_constrained_to_array(t: &Type) -> bool {
     match t.deref() {
@@ -788,6 +725,7 @@ struct ConvertEnv {
     infer_tparams_map: Rc<ALocMap<(ast::types::TypeParam<ALoc, (ALoc, Type)>, Type)>>,
     /// The ids of the type parameters that `use_distributive_tparam_name` bound.
     distributive_tparams: FlowOrdSet<GenericId>,
+    implied_constraints: Vec<flow_js_utils::ImpliedIndexedConstraint>,
     in_no_infer: bool,
     in_renders_arg: bool,
     /// Whether the annotation this env was built to convert binds exactly one
@@ -808,6 +746,7 @@ impl ConvertEnv {
             tparams_map,
             infer_tparams_map: Rc::new(infer_tparams_map.unwrap_or_default()),
             distributive_tparams: FlowOrdSet::new(),
+            implied_constraints: Vec::new(),
             in_no_infer: in_no_infer.unwrap_or(false),
             in_renders_arg: in_renders_arg.unwrap_or(false),
             binds_single_value,
@@ -1866,24 +1805,46 @@ fn convert_inner<'a>(
                     cx.set_infer_extends_type(infer.tparam.name.loc.dupe(), extends_t.dupe());
                 }
             }
-            // An `infer` type parameter of the same name shadows the check type in the true branch.
-            if let Some((subst_name, constraint)) =
-                implied_constraint(&inner.check_type, &extends_type_ast)
-                && !additional_true_type_tparams_map.contains_key(&subst_name)
-                && let Some(narrowed) = env
-                    .tparams_map
-                    .get(&subst_name)
-                    .and_then(|t| type_util::narrow_tparam(t, constraint))
-            {
-                additional_true_type_tparams_map.insert(subst_name, narrowed);
-            }
             let mut old_true_tparams = Vec::new();
             for (k, v) in additional_true_type_tparams_map.iter() {
                 let old = env.tparams_map.get(k).map(|v| v.dupe());
                 env.tparams_map.insert(k.dupe(), v.dupe());
                 old_true_tparams.push((k.dupe(), old));
             }
-            let true_type_ast = convert_inner(cx, &mut *env, &inner.true_type)?;
+            let mut pushed_indexed_constraint = false;
+            // An `infer` type parameter of the same name shadows the check type in the true branch.
+            match flow_js_utils::implied_constraint(
+                cx,
+                &check_t,
+                &extends_t,
+                Some(&env.distributive_tparams),
+                |name| {
+                    env.tparams_map
+                        .get(name)
+                        .and_then(flow_js_utils::generic_id_of_t)
+                },
+            ) {
+                Some(flow_js_utils::ImpliedConstraint::TParam(subst_name, constraint))
+                    if !additional_true_type_tparams_map.contains_key(&subst_name)
+                        && let Some(narrowed) = env
+                            .tparams_map
+                            .get(&subst_name)
+                            .and_then(|t| type_util::narrow_tparam(t, constraint.dupe())) =>
+                {
+                    let old = env.tparams_map.insert(subst_name.dupe(), narrowed);
+                    old_true_tparams.push((subst_name, old));
+                }
+                Some(flow_js_utils::ImpliedConstraint::Indexed(entry)) => {
+                    env.implied_constraints.push(entry);
+                    pushed_indexed_constraint = true;
+                }
+                _ => {}
+            }
+            let true_type_ast = convert_inner(cx, &mut *env, &inner.true_type);
+            if pushed_indexed_constraint {
+                env.implied_constraints.pop();
+            }
+            let true_type_ast = true_type_ast?;
             let true_t = true_type_ast.loc().1.dupe();
             for (k, v) in old_true_tparams.into_iter().rev() {
                 match v {
@@ -2025,6 +1986,21 @@ fn convert_inner<'a>(
                 &index_type,
                 &destructor,
             )?;
+            let t = if env.implied_constraints.is_empty() {
+                t
+            } else {
+                flow_js_utils::apply_implied_indexed_constraints(
+                    cx,
+                    &env.implied_constraints,
+                    Some(&env.distributive_tparams),
+                    |name| {
+                        env.tparams_map
+                            .get(name)
+                            .and_then(flow_js_utils::generic_id_of_t)
+                    },
+                    t,
+                )
+            };
             ast::types::Type::new(TypeInner::IndexedAccess {
                 loc: (loc.dupe(), t),
                 inner: ast::types::IndexedAccess {

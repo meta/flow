@@ -6369,12 +6369,29 @@ pub enum Destructor {
     // intersection itself when they cannot be merged. `check_exact` reports
     // intersections that exact Flow objects make impossible; see
     // `flow_typing_flow_js::intersection_kit`.
-    NormalizeIntersection { check_exact: bool },
+    NormalizeIntersection {
+        check_exact: bool,
+    },
+    /// True-branch narrowing of an expression in a conditional type (TypeScript's
+    /// `SubstitutionType`): evaluates to its base type when the base already
+    /// satisfies `constraint` under restrictive instantiation, and narrows by
+    /// `constraint` otherwise.
+    Substitution {
+        constraint: Type,
+    },
     NonMaybeType,
-    PropertyType { name: Name },
-    ElementType { index_type: Type },
-    OptionalIndexedAccessNonMaybeType { index: OptionalIndexedAccessIndex },
-    OptionalIndexedAccessResultType { void_reason: Reason },
+    PropertyType {
+        name: Name,
+    },
+    ElementType {
+        index_type: Type,
+    },
+    OptionalIndexedAccessNonMaybeType {
+        index: OptionalIndexedAccessIndex,
+    },
+    OptionalIndexedAccessResultType {
+        void_reason: Reason,
+    },
     ExactType,
     ReadOnlyType,
     PartialType,
@@ -6386,7 +6403,9 @@ pub enum Destructor {
     ConditionalType(Box<DestructorConditionalTypeData>),
     TypeMap(TypeMap),
     ReactElementConfigType,
-    ReactCheckComponentConfig { props: properties::PropertiesMap },
+    ReactCheckComponentConfig {
+        props: properties::PropertiesMap,
+    },
     ReactDRO(Box<ReactDro>),
     MappedType(Box<DestructorMappedTypeData>),
     EnumType,

@@ -2198,6 +2198,7 @@ pub fn merge_exports<'cx>(
 struct MergeEnv {
     tps: FlowOrdMap<FlowSmolStr, Type>,
     infer_tps: FlowOrdMap<FlowSmolStr, (ALoc, Type)>,
+    implied_constraints: Rc<Vec<flow_js_utils::ImpliedIndexedConstraint>>,
     in_no_infer: bool,
     in_renders_arg: bool,
 }
@@ -2206,6 +2207,7 @@ fn mk_merge_env(tps: FlowOrdMap<FlowSmolStr, Type>) -> MergeEnv {
     MergeEnv {
         tps,
         infer_tps: FlowOrdMap::new(),
+        implied_constraints: Rc::new(Vec::new()),
         in_no_infer: false,
         in_renders_arg: false,
     }
@@ -3123,7 +3125,7 @@ fn merge_annot<'cx>(
             });
             let obj = merge_impl(env, cx, file, obj, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
-            Type::new(type_::TypeInner::EvalT {
+            let t = Type::new(type_::TypeInner::EvalT {
                 type_: obj,
                 defer_use_t: type_::TypeDestructorT::new(type_::TypeDestructorTInner(
                     use_op,
@@ -3133,7 +3135,22 @@ fn merge_annot<'cx>(
                     }),
                 )),
                 id,
-            })
+            });
+            if env.implied_constraints.is_empty() {
+                t
+            } else {
+                flow_js_utils::apply_implied_indexed_constraints(
+                    cx,
+                    &env.implied_constraints,
+                    None,
+                    |name| {
+                        env.tps
+                            .get(name.string_of_subst_name())
+                            .and_then(flow_js_utils::generic_id_of_t)
+                    },
+                    t,
+                )
+            }
         }
         Annot::ElementType(inner) => {
             let AnnotElementType { loc, obj, elem } = inner.as_ref();
@@ -3144,7 +3161,7 @@ fn merge_annot<'cx>(
             let obj = merge_impl(env, cx, file, obj, false, false);
             let index_type = merge_impl(env, cx, file, elem, false, false);
             let id = eval_id_of_aloc(cx, loc.dupe());
-            Type::new(type_::TypeInner::EvalT {
+            let t = Type::new(type_::TypeInner::EvalT {
                 type_: obj,
                 defer_use_t: type_::TypeDestructorT::new(type_::TypeDestructorTInner(
                     use_op,
@@ -3152,7 +3169,22 @@ fn merge_annot<'cx>(
                     Rc::new(type_::Destructor::ElementType { index_type }),
                 )),
                 id,
-            })
+            });
+            if env.implied_constraints.is_empty() {
+                t
+            } else {
+                flow_js_utils::apply_implied_indexed_constraints(
+                    cx,
+                    &env.implied_constraints,
+                    None,
+                    |name| {
+                        env.tps
+                            .get(name.string_of_subst_name())
+                            .and_then(flow_js_utils::generic_id_of_t)
+                    },
+                    t,
+                )
+            }
         }
         Annot::EnumValue(deref!((loc, t))) => {
             let reason = reason::mk_annot_reason(None, loc.dupe());
@@ -3516,10 +3548,22 @@ fn merge_annot<'cx>(
                         }
                     }
                 }
-                let true_env = MergeEnv {
+                let mut true_env = MergeEnv {
                     tps: tps_for_true_type,
                     ..env.dupe()
                 };
+                if let Some(flow_js_utils::ImpliedConstraint::Indexed(entry)) =
+                    flow_js_utils::implied_constraint(cx, &check_t, &extends_t, None, |name| {
+                        true_env
+                            .tps
+                            .get(name.string_of_subst_name())
+                            .and_then(flow_js_utils::generic_id_of_t)
+                    })
+                {
+                    let mut constraints = (*true_env.implied_constraints).clone();
+                    constraints.push(entry);
+                    true_env.implied_constraints = Rc::new(constraints);
+                }
                 let true_t = merge_impl(&true_env, cx, file, true_type, false, false);
                 let false_t = merge_impl(env, cx, file, false_type, false, false);
                 Type::new(type_::TypeInner::EvalT {

@@ -1415,6 +1415,9 @@ fn json_of_destructor<'cx>(
         Destructor::NormalizeIntersection { check_exact } => {
             json!({"kind": "NormalizeIntersection", "check_exact": check_exact})
         }
+        Destructor::Substitution { constraint } => {
+            json!({"kind": "Substitution", "constraint": type_to_json(cx, depth - 1, constraint)})
+        }
         Destructor::NonMaybeType => json!({"kind": "NonMaybeType"}),
         Destructor::PropertyType { name } => {
             json!({"kind": "PropertyType", "name": name.display_smol_str().to_string()})

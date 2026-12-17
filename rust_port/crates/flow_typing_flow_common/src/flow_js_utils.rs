@@ -16,6 +16,7 @@ use dupe::Dupe;
 use dupe::IterDupedExt;
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
+use flow_common::polarity::Polarity;
 use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_common::reason::VirtualReasonDesc;
@@ -23,6 +24,7 @@ use flow_common::reason::code_desc_of_expression;
 use flow_common::subst_name::SubstName;
 use flow_common_utils::utils_js;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
+use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
 use flow_parser::ast;
@@ -56,6 +58,7 @@ use flow_typing_errors::intermediate_error_types::TypeGuardReferenceData;
 use flow_typing_errors::intermediate_error_types::TypeGuardReferenceKind;
 use flow_typing_errors::intermediate_error_types::ValueAsTypeReference;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_generics::GenericId;
 use flow_typing_type::type_::ArrLiteral;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ChainLink;
@@ -75,7 +78,9 @@ use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::InstanceT;
 use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::MethodTData;
+use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NamedSymbol;
+use flow_typing_type::type_::NumberLiteral;
 use flow_typing_type::type_::ObjLiteral;
 use flow_typing_type::type_::ObjType;
 use flow_typing_type::type_::ObjectRestData;
@@ -108,6 +113,256 @@ use flow_typing_type::type_util;
 use flow_typing_type::type_util::reason_of_t;
 use flow_utils_concurrency::job_error::JobError;
 use vec1::Vec1;
+
+/// Syntactic identity of a type parameter or indexed access thereof, used to
+/// match a conditional type's check type against occurrences in its true branch
+/// without forcing lazy tvars during annotation conversion or signature merge.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ImpliedConstraintKey {
+    Generic(GenericId),
+    Property(Box<ImpliedConstraintKey>, Name),
+    Element(Box<ImpliedConstraintKey>, Box<ImpliedIndexKey>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ImpliedIndexKey {
+    Key(ImpliedConstraintKey),
+    SingletonStr(FlowSmolStr),
+    SingletonNum(NumberLiteral),
+}
+
+#[derive(Debug, Clone)]
+pub struct ImpliedIndexedConstraint {
+    key: ImpliedConstraintKey,
+    constraint: Type,
+    /// Each free `SubstName` in `constraint` paired with the `GenericId` bound
+    /// to it at the conditional site, so `constraint` is never spliced inside
+    /// an inner binder that shadows one of its free variables.
+    free_generics: Vec<(SubstName, Option<GenericId>)>,
+}
+
+/// TypeScript's implied constraint of a conditional type (`getImpliedConstraint`):
+/// either a bare type parameter `T` (narrowed via `narrow_tparam`) or an indexed
+/// access `T["k"]` / `T[K]` (narrowed via `Destructor::Substitution`), including
+/// through unary non-optional covariant/invariant tuple wrappers `[X] extends [Y]`.
+pub enum ImpliedConstraint {
+    TParam(SubstName, Type),
+    Indexed(ImpliedIndexedConstraint),
+}
+
+/// The `GenericId` of a type parameter binding in a `tparams_map` entry, including
+/// one wrapped in an intersection by `narrow_tparam`.
+pub fn generic_id_of_t(t: &Type) -> Option<GenericId> {
+    match t.deref() {
+        TypeInner::GenericT(g) => Some(g.id.clone()),
+        TypeInner::IntersectionT(_, rep) => rep.members_iter().find_map(generic_id_of_t),
+        _ => None,
+    }
+}
+
+fn unwrap_distributive_bound(
+    t: &Type,
+    distributive_tparams: Option<&FlowOrdSet<GenericId>>,
+) -> Option<ImpliedConstraintKey> {
+    match t.deref() {
+        TypeInner::IntersectionT(_, rep) => rep
+            .members_iter()
+            .find_map(|m| unwrap_distributive_bound(m, distributive_tparams)),
+        _ => implied_constraint_key(t, distributive_tparams),
+    }
+}
+
+pub fn implied_constraint_key(
+    t: &Type,
+    distributive_tparams: Option<&FlowOrdSet<GenericId>>,
+) -> Option<ImpliedConstraintKey> {
+    use flow_typing_type::type_::Destructor;
+    match t.deref() {
+        TypeInner::AnnotT(_, inner, _) => implied_constraint_key(inner, distributive_tparams),
+        TypeInner::GenericT(g) => {
+            if distributive_tparams.is_some_and(|set| set.contains(&g.id)) {
+                unwrap_distributive_bound(&g.bound, distributive_tparams)
+            } else {
+                Some(ImpliedConstraintKey::Generic(g.id.clone()))
+            }
+        }
+        TypeInner::EvalT {
+            type_, defer_use_t, ..
+        } => match defer_use_t.2.deref() {
+            Destructor::Substitution { .. } => implied_constraint_key(type_, distributive_tparams),
+            Destructor::PropertyType { name } => Some(ImpliedConstraintKey::Property(
+                Box::new(implied_constraint_key(type_, distributive_tparams)?),
+                name.dupe(),
+            )),
+            Destructor::ElementType { index_type } => {
+                let obj = Box::new(implied_constraint_key(type_, distributive_tparams)?);
+                match implied_index_key(index_type, distributive_tparams)? {
+                    ImpliedIndexKey::SingletonStr(s) => {
+                        Some(ImpliedConstraintKey::Property(obj, Name::new(s)))
+                    }
+                    idx => Some(ImpliedConstraintKey::Element(obj, Box::new(idx))),
+                }
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn implied_index_key(
+    t: &Type,
+    distributive_tparams: Option<&FlowOrdSet<GenericId>>,
+) -> Option<ImpliedIndexKey> {
+    match t.deref() {
+        TypeInner::AnnotT(_, inner, _) => implied_index_key(inner, distributive_tparams),
+        TypeInner::DefT(_, d) => match d.deref() {
+            DefTInner::SingletonStrT { value, .. } => {
+                Some(ImpliedIndexKey::SingletonStr(value.dupe()))
+            }
+            DefTInner::SingletonNumT { value, .. } => {
+                Some(ImpliedIndexKey::SingletonNum(value.dupe()))
+            }
+            _ => None,
+        },
+        _ => Some(ImpliedIndexKey::Key(implied_constraint_key(
+            t,
+            distributive_tparams,
+        )?)),
+    }
+}
+
+/// Computes the implied constraint of a conditional type's true branch from its
+/// converted `check_t` and `extends_t`. As in TypeScript, `any` and `unknown`
+/// imply nothing.
+pub fn implied_constraint(
+    cx: &mut Context,
+    check_t: &Type,
+    extends_t: &Type,
+    distributive_tparams: Option<&FlowOrdSet<GenericId>>,
+    lookup_generic_id: impl Fn(&SubstName) -> Option<GenericId>,
+) -> Option<ImpliedConstraint> {
+    use flow_typing_type::type_::ArrType;
+
+    fn unwrap_unary_tuple(t: &Type) -> Option<&Type> {
+        match t.deref() {
+            TypeInner::DefT(_, d)
+                if let DefTInner::ArrT(arr) = d.deref()
+                    && let ArrType::TupleAT(tuple) = arr.deref()
+                    && !tuple.inexact
+                    && tuple.rest.is_none()
+                    && let [elem] = tuple.elements.as_ref()
+                    && !elem.optional
+                    && elem.polarity != Polarity::Negative =>
+            {
+                Some(&elem.t)
+            }
+            _ => None,
+        }
+    }
+
+    fn unwrap_annot(mut t: &Type) -> &Type {
+        while let TypeInner::AnnotT(_, inner, _) = t.deref() {
+            t = inner;
+        }
+        t
+    }
+
+    let mut check = check_t;
+    let mut extends = extends_t;
+    while let (Some(c), Some(e)) = (unwrap_unary_tuple(check), unwrap_unary_tuple(extends)) {
+        check = c;
+        extends = e;
+    }
+    match extends.deref() {
+        TypeInner::AnyT(..) => return None,
+        TypeInner::DefT(_, d)
+            if matches!(
+                d.deref(),
+                DefTInner::MixedT(MixedFlavor::MixedEverything, _)
+            ) =>
+        {
+            return None;
+        }
+        _ => {}
+    }
+    if let TypeInner::GenericT(g) = unwrap_annot(check).deref() {
+        if lookup_generic_id(&g.name).as_ref() == Some(&g.id) {
+            return Some(ImpliedConstraint::TParam(g.name.dupe(), extends.dupe()));
+        }
+        return None;
+    }
+    let key = implied_constraint_key(check, distributive_tparams)?;
+    match key {
+        ImpliedConstraintKey::Property(..) | ImpliedConstraintKey::Element(..) => {
+            let free_generics = crate::type_subst::free_var_finder(cx, None, extends)
+                .into_iter()
+                .map(|name| {
+                    let id = lookup_generic_id(&name);
+                    (name, id)
+                })
+                .collect();
+            Some(ImpliedConstraint::Indexed(ImpliedIndexedConstraint {
+                key,
+                constraint: extends.dupe(),
+                free_generics,
+            }))
+        }
+        ImpliedConstraintKey::Generic(_) => None,
+    }
+}
+
+/// Wrap an indexed-access type in `Destructor::Substitution` if any enclosing
+/// conditional true branch established an uncaptured implied constraint for it.
+pub fn apply_implied_indexed_constraints(
+    cx: &mut Context,
+    constraints: &[ImpliedIndexedConstraint],
+    distributive_tparams: Option<&FlowOrdSet<GenericId>>,
+    lookup_generic_id: impl Fn(&SubstName) -> Option<GenericId>,
+    t: Type,
+) -> Type {
+    use flow_typing_type::type_::Destructor;
+    use flow_typing_type::type_::TypeDestructorT;
+    use flow_typing_type::type_::TypeDestructorTInner;
+
+    let Some(key) = implied_constraint_key(&t, distributive_tparams) else {
+        return t;
+    };
+    if !matches!(
+        key,
+        ImpliedConstraintKey::Property(..) | ImpliedConstraintKey::Element(..)
+    ) {
+        return t;
+    }
+    let matched: Vec<Type> = constraints
+        .iter()
+        .filter(|entry| {
+            entry.key == key
+                && entry
+                    .free_generics
+                    .iter()
+                    .all(|(name, orig_id)| lookup_generic_id(name) == *orig_id)
+        })
+        .map(|entry| entry.constraint.dupe())
+        .collect();
+    let reason = reason_of_t(&t).dupe();
+    let constraint = match matched.as_slice() {
+        [] => return t,
+        [c] => c.dupe(),
+        [c0, c1, rest @ ..] => Type::new(TypeInner::IntersectionT(
+            reason.dupe(),
+            inter_rep::make(c0.dupe(), c1.dupe(), rest.iter().duped().collect()),
+        )),
+    };
+    crate::flow_cache::eval::id(
+        cx,
+        t,
+        TypeDestructorT::new(TypeDestructorTInner(
+            unknown_use(),
+            reason,
+            Rc::new(Destructor::Substitution { constraint }),
+        )),
+    )
+}
 
 /// Resolves [body], the body of a type alias, to the type it stands for, through the aliases it
 /// only names, as `B` is named in `type A = B`. Returns that type, and the location of the

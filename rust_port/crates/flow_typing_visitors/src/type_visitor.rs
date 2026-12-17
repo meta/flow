@@ -662,6 +662,7 @@ pub fn destructor_default<'cx, Acc, V: TypeVisitor<Acc> + ?Sized>(
             .values()
             .fold(acc, |acc, prop| visitor.prop(cx, pole_todo(), acc, prop)),
         ElementType { index_type, .. } => visitor.type_(cx, pole_todo(), acc, index_type),
+        Substitution { constraint } => visitor.type_(cx, pole_todo(), acc, constraint),
         SpreadType(
             deref!(flow_typing_type::type_::DestructorSpreadTypeData(
                 _,

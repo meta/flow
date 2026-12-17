@@ -1207,6 +1207,484 @@ References:
                                                                                           ^ [2]
 
 
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:26:1
+
+Cannot cast `keys` to `"foo"` because in at least one member of `"bar" | "foo"` [1]: `"bar"` [2] is incompatible with
+`"foo"` [3]. [incompatible-type]
+
+   indexed_access_narrowing.js:26:1
+   26| keys as 'foo'; // error: 'bar' is also a key
+       ^^^^ [2]
+
+References:
+   indexed_access_narrowing.js:24:21
+   24| declare const keys: ParsedOptionKeys<MyCfg>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:26:9
+   26| keys as 'foo'; // error: 'bar' is also a key
+               ^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:27:1
+
+Cannot cast `'baz'` to `ParsedOptionKeys<MyCfg>` because property `baz` (did you mean `bar`?) is missing in
+`{readonly bar: {readonly default: false, readonly type: "boolean"}, readonly foo: {readonly type: "s...` [1].
+[prop-missing]
+
+   indexed_access_narrowing.js:27:1
+   27| 'baz' as ParsedOptionKeys<MyCfg>; // error: 'baz' is not a key
+       ^^^^^
+
+References:
+   indexed_access_narrowing.js:27:10
+   27| 'baz' as ParsedOptionKeys<MyCfg>; // error: 'baz' is not a key
+                ^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:31:1
+
+Cannot cast `tupleKeys` to `"foo"` because in at least one member of `"bar" | "foo"` [1]: `"bar"` [2] is incompatible
+with `"foo"` [3]. [incompatible-type]
+
+   indexed_access_narrowing.js:31:1
+   31| tupleKeys as 'foo'; // error: 'bar' is also a key
+       ^^^^^^^^^ [2]
+
+References:
+   indexed_access_narrowing.js:29:26
+   29| declare const tupleKeys: TupleWrapped<MyCfg>;
+                                ^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:31:14
+   31| tupleKeys as 'foo'; // error: 'bar' is also a key
+                    ^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:32:1
+
+Cannot cast `'baz'` to `TupleWrapped<MyCfg>` because property `baz` (did you mean `bar`?) is missing in
+`{readonly bar: {readonly default: false, readonly type: "boolean"}, readonly foo: {readonly type: "s...` [1].
+[prop-missing]
+
+   indexed_access_narrowing.js:32:1
+   32| 'baz' as TupleWrapped<MyCfg>; // error: 'baz' is not a key
+       ^^^^^
+
+References:
+   indexed_access_narrowing.js:32:10
+   32| 'baz' as TupleWrapped<MyCfg>; // error: 'baz' is not a key
+                ^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:36:1
+
+Cannot cast `tok.name` to `"foo"` because in at least one member of `"bar" | "foo"` [1]: `"bar"` [2] is incompatible
+with `"foo"` [3]. [incompatible-type]
+
+   indexed_access_narrowing.js:36:1
+   36| tok.name as 'foo'; // error: 'bar' is also a token name
+       ^^^^^^^^ [1]
+
+References:
+   indexed_access_narrowing_defs.js:35:47
+   35|   K extends keyof NonNullable<T['options']> = keyof NonNullable<T['options']>,
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   indexed_access_narrowing.js:36:13
+   36| tok.name as 'foo'; // error: 'bar' is also a token name
+                   ^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:43:1
+
+Cannot cast `elem` to `"bye"` because `"hi"` [1] is incompatible with `"bye"` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:43:1
+   43| elem as 'bye'; // error
+       ^^^^
+
+References:
+   indexed_access_narrowing.js:41:21
+   41| declare const elem: ElemNarrow<{a: 'hi', b: 1}, 'a'>;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:43:9
+   43| elem as 'bye'; // error
+               ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:47:1
+
+Cannot cast `nested` to `"world"` because `"hello"` [1] is incompatible with `"world"` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:47:1
+   47| nested as 'world'; // error
+       ^^^^^^
+
+References:
+   indexed_access_narrowing.js:45:23
+   45| declare const nested: Nested<{readonly a: {readonly b: 'hello'}}>;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:47:11
+   47| nested as 'world'; // error
+                 ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:51:1
+
+Cannot cast `dbl` to `["hi", 99]` because in index `1`: `42` [1] is incompatible with `99` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:51:1
+   51| dbl as ['hi', 99]; // error
+       ^^^
+
+References:
+   indexed_access_narrowing.js:49:77
+   49| declare const dbl: DoubleNarrow<{readonly x: {readonly a: 'hi', readonly b: 42}}>;
+                                                                                   ^^ [1]
+   indexed_access_narrowing.js:51:15
+   51| dbl as ['hi', 99]; // error
+                     ^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:59:1
+
+Cannot cast `branded` to `number` because: [incompatible-type]
+ - Either `string` [1] is incompatible with `number` [2].
+ - Or `{__brand: "Id"}` [3] is incompatible with `number` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   indexed_access_narrowing.js:59:1
+   59| branded as number; // error: branded primitive must not collapse to empty
+       ^^^^^^^
+
+References:
+   indexed_access_narrowing.js:57:45
+   57| declare const branded: Branded<{readonly k: string & {__brand: 'Id'}}>;
+                                                   ^^^^^^ [1]
+   indexed_access_narrowing.js:59:12
+   59| branded as number; // error: branded primitive must not collapse to empty
+                  ^^^^^^ [2]
+   indexed_access_narrowing.js:57:54
+   57| declare const branded: Branded<{readonly k: string & {__brand: 'Id'}}>;
+                                                            ^^^^^^^^^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:64:1
+
+Cannot cast `captureFn<...>()` to `boolean` because `"hi"` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:64:1
+   64| captureFn<number>() as boolean; // error
+       ^^^^^^^^^^^^^^^^^^^
+
+References:
+   indexed_access_narrowing.js:62:49
+   62| declare const captureFn: CaptureFn<{readonly k: 'hi'}, string>;
+                                                       ^^^^ [1]
+   indexed_access_narrowing.js:64:24
+   64| captureFn<number>() as boolean; // error
+                              ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:68:1
+
+Cannot cast `captureMapped.x` to `boolean` because `"hi"` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:68:1
+   68| captureMapped.x as boolean; // error
+       ^^^^^^^^^^^^^^^
+
+References:
+   indexed_access_narrowing.js:66:57
+   66| declare const captureMapped: CaptureMapped<{readonly k: 'hi'}, string>;
+                                                               ^^^^ [1]
+   indexed_access_narrowing.js:68:20
+   68| captureMapped.x as boolean; // error
+                          ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:73:1
+
+Cannot cast `captureInfer[1]` to `boolean` because `"hi"` [1] is incompatible with `boolean` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:73:1
+   73| captureInfer[1] as boolean; // error
+       ^^^^^^^^^^^^^^^
+
+References:
+   indexed_access_narrowing.js:70:57
+   70| declare const captureInfer: CaptureByInfer<{readonly k: 'hi'}, string, 42>;
+                                                               ^^^^ [1]
+   indexed_access_narrowing.js:73:20
+   73| captureInfer[1] as boolean; // error
+                          ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:77:1
+
+Cannot cast `contra` to `"hello"` because `number` [1] is incompatible with `"hello"` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:77:1
+   77| contra as 'hello'; // error
+       ^^^^^^
+
+References:
+   indexed_access_narrowing.js:76:23
+   76| declare const contra: ContraTuple<{readonly k: string | number}>;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:77:11
+   77| contra as 'hello'; // error
+                 ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------- indexed_access_narrowing.js:77:1
+
+Cannot cast `contra` to `"hello"` because `string` [1] is incompatible with `"hello"` [2]. [incompatible-type]
+
+   indexed_access_narrowing.js:77:1
+   77| contra as 'hello'; // error
+       ^^^^^^
+
+References:
+   indexed_access_narrowing.js:76:23
+   76| declare const contra: ContraTuple<{readonly k: string | number}>;
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing.js:77:11
+   77| contra as 'hello'; // error
+                 ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:179:58
+
+Cannot instantiate `NeedsOptions` because in type argument `O`: `undefined` [1] is incompatible with
+`OptionsConfig` [2]. [incompatible-type]
+
+   indexed_access_narrowing_defs.js:179:58
+   179|   T['options'] extends OptionsConfig ? {} : NeedsOptions<T['options']>; // error
+                                                                 ^
+
+References:
+   indexed_access_narrowing_defs.js:10:22
+    10|   readonly options?: OptionsConfig | void,
+                             ^^^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing_defs.js:13:29
+    13| type NeedsOptions<O extends OptionsConfig> = O;
+                                    ^^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:179:58
+
+Cannot instantiate `NeedsOptions` because in type argument `O`: `void` [1] is incompatible with `OptionsConfig` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:179:58
+   179|   T['options'] extends OptionsConfig ? {} : NeedsOptions<T['options']>; // error
+                                                                 ^
+
+References:
+   indexed_access_narrowing_defs.js:10:38
+    10|   readonly options?: OptionsConfig | void,
+                                             ^^^^ [1]
+   indexed_access_narrowing_defs.js:13:29
+    13| type NeedsOptions<O extends OptionsConfig> = O;
+                                    ^^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:182:45
+
+Cannot instantiate `NeedsString` because in type argument `S`: `T["k"]` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:182:45
+   182|   T['k'] extends {a: infer T} ? NeedsString<T['k']> : empty; // error
+                                                    ^^^^^^ [1]
+
+References:
+   indexed_access_narrowing_defs.js:15:28
+    15| type NeedsString<S extends string> = S;
+                                   ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:186:41
+
+Cannot instantiate `NeedsString` because in type argument `S`: `undefined` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:186:41
+   186|   T['k'] extends AliasAny ? NeedsString<T['k']> : empty; // error
+                                                ^^^^^^
+
+References:
+   indexed_access_narrowing_defs.js:185:53
+   185| export type ExtendsAliasAny<T extends {readonly k?: string | number}> =
+                                                            ^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing_defs.js:15:28
+    15| type NeedsString<S extends string> = S;
+                                   ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:186:41
+
+Cannot instantiate `NeedsString` because in type argument `S`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:186:41
+   186|   T['k'] extends AliasAny ? NeedsString<T['k']> : empty; // error
+                                                ^^^^^^
+
+References:
+   indexed_access_narrowing_defs.js:185:62
+   185| export type ExtendsAliasAny<T extends {readonly k?: string | number}> =
+                                                                     ^^^^^^ [1]
+   indexed_access_narrowing_defs.js:15:28
+    15| type NeedsString<S extends string> = S;
+                                   ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:190:45
+
+Cannot instantiate `NeedsString` because in type argument `S`: `undefined` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:190:45
+   190|   T['k'] extends AliasUnknown ? NeedsString<T['k']> : empty; // error
+                                                    ^^^^^^
+
+References:
+   indexed_access_narrowing_defs.js:189:57
+   189| export type ExtendsAliasUnknown<T extends {readonly k?: string | number}> =
+                                                                ^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing_defs.js:15:28
+    15| type NeedsString<S extends string> = S;
+                                   ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:190:45
+
+Cannot instantiate `NeedsString` because in type argument `S`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:190:45
+   190|   T['k'] extends AliasUnknown ? NeedsString<T['k']> : empty; // error
+                                                    ^^^^^^
+
+References:
+   indexed_access_narrowing_defs.js:189:66
+   189| export type ExtendsAliasUnknown<T extends {readonly k?: string | number}> =
+                                                                         ^^^^^^ [1]
+   indexed_access_narrowing_defs.js:15:28
+    15| type NeedsString<S extends string> = S;
+                                   ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:195:39
+
+Cannot instantiate `Put` because in type argument `B`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:195:39
+   195|   T['k'] extends string ? Put<T['k'], number> : 'FALSE'; // error
+                                              ^^^^^^ [1]
+
+References:
+   indexed_access_narrowing_defs.js:194:44
+   194| export type BadPut<T extends {readonly k?: string | number}> =
+                                                   ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:205:11
+
+Cannot call `box.set` because in the first argument: `42` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   indexed_access_narrowing_defs.js:205:11
+   205|   box.set(42); // error
+                  ^^ [1]
+
+References:
+   indexed_access_narrowing_defs.js:199:26
+   199|   T extends {readonly k: string | number},
+                                 ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:205:11
+
+Cannot call `box.set` because in the first argument: `42` [1] is incompatible with `U` [2]. [incompatible-type]
+
+   indexed_access_narrowing_defs.js:205:11
+   205|   box.set(42); // error
+                  ^^ [1]
+
+References:
+   indexed_access_narrowing_defs.js:201:23
+   201|   box: T['k'] extends U
+                              ^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:215:36
+
+Cannot instantiate `NeedsBool` because in type argument `B`: [incompatible-type]
+ - Either `MyArr` [1] is incompatible with `boolean` [2].
+ - Or `Array<number>` [3] is incompatible with `boolean` [2].
+
+   indexed_access_narrowing_defs.js:215:36
+   215|   T['k'] extends MyArr ? NeedsBool<T['k']> : 'FALSE'; // error
+                                           ^^^^^^
+
+References:
+   indexed_access_narrowing_defs.js:215:18
+   215|   T['k'] extends MyArr ? NeedsBool<T['k']> : 'FALSE'; // error
+                         ^^^^^ [1]
+   indexed_access_narrowing_defs.js:210:26
+   210| type NeedsBool<B extends boolean> = B;
+                                 ^^^^^^^ [2]
+   indexed_access_narrowing_defs.js:214:47
+   214| export type ArrToMyArr<T extends {readonly k: Array<number> | string}> =
+                                                      ^^^^^^^^^^^^^ [3]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:217:44
+
+Cannot instantiate `NeedsBool` because in type argument `B`: `MyArr` [1] is incompatible with `boolean` [2].
+[incompatible-type]
+
+   indexed_access_narrowing_defs.js:217:44
+   217|   T['k'] extends Array<number> ? NeedsBool<T['k']> : 'FALSE'; // error
+                                                   ^^^^^^
+
+References:
+   indexed_access_narrowing_defs.js:216:47
+   216| export type MyArrToArr<T extends {readonly k: MyArr | string}> =
+                                                      ^^^^^ [1]
+   indexed_access_narrowing_defs.js:210:26
+   210| type NeedsBool<B extends boolean> = B;
+                                 ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------- indexed_access_narrowing_defs.js:261:45
+
+Cannot instantiate `NeedsNever` because in type argument `X`: [incompatible-type]
+ - Either React element [1] is incompatible with `empty` [2].
+ - Or `boolean` [3] is incompatible with `empty` [2].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   indexed_access_narrowing_defs.js:261:45
+   261|   T['k'] extends renders? Comp ? NeedsNever<T['k']> : 'FALSE'; // error
+                                                    ^^^^^^
+
+References:
+   <BUILTINS>/react.js:602:38
+   602|   declare export type MixedElement = React.MixedElement;
+                                             ^^^^^^^^^^^^^^^^^^ [1]
+   indexed_access_narrowing_defs.js:259:27
+   259| type NeedsNever<X extends empty> = X;
+                                  ^^^^^ [2]
+   indexed_access_narrowing_defs.js:260:56
+   260| export type RendersBoolCollapse<T extends {readonly k: boolean}> =
+                                                               ^^^^^^^ [3]
+
+
 Error ---------------------------------------------------------------------------------------- infer_rest_bound.js:22:10
 
 Cannot return `x` because `unknown` [1] is incompatible with `ReadonlyArray<unknown>` [2]. [incompatible-type]
@@ -2355,4 +2833,4 @@ References:
 
 
 
-Found 145 errors
+Found 172 errors

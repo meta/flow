@@ -1402,6 +1402,16 @@ pub fn destructor_default<'cx, A, M: TypeMapper<'cx, A> + ?Sized>(
         | Destructor::NonMaybeType
         | Destructor::PropertyType { .. }
         | Destructor::OptionalIndexedAccessResultType { .. } => t.dupe(),
+        Destructor::Substitution { constraint } => {
+            let constraint_prime = mapper.type_(cx, map_cx, constraint.dupe());
+            if constraint.ptr_eq(&constraint_prime) {
+                t.dupe()
+            } else {
+                Rc::new(Destructor::Substitution {
+                    constraint: constraint_prime,
+                })
+            }
+        }
         Destructor::OptionalIndexedAccessNonMaybeType {
             index: OptionalIndexedAccessIndex::OptionalIndexedAccessStrLitIndex(_),
         } => t.dupe(),
