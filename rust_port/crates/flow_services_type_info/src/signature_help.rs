@@ -38,8 +38,6 @@ use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
-use flow_typing_type::type_::CallAction;
-use flow_typing_type::type_::CallTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::MethodTData;
@@ -47,13 +45,13 @@ use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::union_rep::UnionKind;
 use flow_typing_type::type_::unknown_use;
 use flow_typing_type::type_util;
+use flow_typing_utils::type_hint;
 
 fn parameter_name(is_opt: bool, name: &Option<FlowSmolStr>) -> String {
     let opt = if is_opt { "?" } else { "" };
@@ -261,50 +259,30 @@ pub mod callee_finder {
         )
     }
 
-    pub fn simplify_fun_t(
-        cx: &mut Context,
-        func_t: &Type,
-    ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
-        let reason = type_util::reason_of_t(func_t).dupe();
-        let collector = TypeCollector::create();
-        let call = CallTData {
-            use_op: unknown_use(),
-            reason: reason.dupe(),
-            call_action: Box::new(CallAction::ConcretizeCallee(collector.dupe())),
-            return_hint: hint_unavailable(),
-        };
-        flow_js::call_non_speculating(cx, &call, func_t)?;
-        Ok(type_util::union_of_ts(
-            reason,
-            collector.collect_to_vec(),
-            Some(UnionKind::ResolvedKind),
-        ))
-    }
-
     pub fn get_func(
         cx: &mut Context,
-        reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, flow_utils_concurrency::job_error::JobError> {
-        let t = simplify_fun_t(cx, t)?;
-        match FlowJs::possible_concrete_types_for_inspection(cx, reason, &t) {
-            Ok(ts) => match ts.as_slice() {
-                [] => Ok(vec![]),
-                // NOTE since we're not merging unions of signatures to a single one,
-                // keep the first member. This shouldn't be common.
-                [t, ..] => get_func_no_union(cx, type_util::reason_of_t(t), t),
-            },
-            Err(_) => Ok(vec![]),
+        let ts = flow_js_utils::flow_js_result_to_job_error(type_hint::simplify_callee(
+            cx,
+            &FlowJsEnv::entry(),
+            type_util::reason_of_t(t),
+            t,
+        ))?;
+        match ts.as_slice() {
+            [] => Ok(vec![]),
+            // NOTE since we're not merging unions of signatures to a single one,
+            // keep the first member. This shouldn't be common.
+            [t, ..] => get_func_no_union(cx, t),
         }
     }
 
     pub fn get_func_no_union(
         cx: &mut Context,
-        reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, flow_utils_concurrency::job_error::JobError> {
         match t.deref() {
-            TypeInner::GenericT(deref!(GenericTData { bound, .. })) => get_func(cx, reason, bound),
+            TypeInner::GenericT(deref!(GenericTData { bound, .. })) => get_func(cx, bound),
             TypeInner::DefT(_, def) if matches!(&**def, DefTInner::FunT(..)) => {
                 Ok(vec![fix_reason_of_t(t)])
             }
@@ -316,7 +294,7 @@ pub mod callee_finder {
             }
             TypeInner::IntersectionT(_, rep) => rep
                 .members_iter()
-                .map(|t| get_func(cx, reason, t))
+                .map(|t| get_func(cx, t))
                 .collect::<Result<Vec<Vec<Type>>, _>>()
                 .map(|vs| vs.into_iter().flatten().collect()),
             _ => Ok(vec![]),
@@ -766,7 +744,7 @@ pub fn find_signatures<'a>(
             active_parameter,
             loc: callee_loc,
         }) => {
-            let ts = callee_finder::get_func(cx, type_util::reason_of_t(&t), &t)?;
+            let ts = callee_finder::get_func(cx, &t)?;
             let norm_options = flow_typing_ty_normalizer::env::Options::default();
             let genv = flow_typing::ty_normalizer_flow::mk_genv(
                 norm_options,

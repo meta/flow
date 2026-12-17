@@ -147,7 +147,22 @@ pub fn resolved_lower_unsafe<'cx>(
 ) -> Result<(), FlowJsException> {
     let concrete_types =
         FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, l)?;
-    match concrete_types.as_slice() {
+    concrete_lowers_unsafe(cx, env, &concrete_types, f)
+}
+
+/// As `resolved_lower_unsafe`, for `ls`, the possible concrete types of a lower bound.
+pub fn concrete_lowers_unsafe<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    ls: &[Type],
+    f: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        Option<DepthTrace>,
+        &Type,
+    ) -> Result<(), FlowJsException>,
+) -> Result<(), FlowJsException> {
+    match ls {
         [] => Ok(()),
         [l] => f(cx, env, None, l),
         ls => {

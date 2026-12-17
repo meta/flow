@@ -64,6 +64,7 @@ use flow_typing_type::type_::UseOp;
 use flow_utils_concurrency::job_error::JobError;
 
 use crate::predicate_kit;
+use crate::type_hint;
 use crate::type_operation_utils;
 
 /// lookup modes:
@@ -989,26 +990,14 @@ fn maybe_predicate_function<'cx>(
     use flow_typing_type::type_::PolyTData;
     use flow_typing_type::type_::TypeInner;
 
-    fn simplify_callee<'cx>(cx: &mut Context<'cx>, func_t: &Type) -> Result<Type, JobError> {
+    fn simplify_callee<'cx>(cx: &mut Context<'cx>, func_t: &Type) -> Result<Vec<Type>, JobError> {
         let errors = cx.errors();
         let result = cx.run_and_rolled_back_cache(|cx| {
-            use flow_typing_type::type_::type_collector::TypeCollector;
-            use flow_typing_type::type_::union_rep::UnionKind;
-            let reason = flow_typing_type::type_util::reason_of_t(func_t);
-            let collector = TypeCollector::create();
-            let call = flow_typing_type::type_::CallTData {
-                use_op: flow_typing_type::type_::unknown_use(),
-                reason: reason.dupe(),
-                call_action: Box::new(flow_typing_type::type_::CallAction::ConcretizeCallee(
-                    collector.dupe(),
-                )),
-                return_hint: flow_typing_type::type_::hint_unavailable(),
-            };
-            flow_js::call_non_speculating(cx, &call, func_t)?;
-            Ok(flow_typing_type::type_util::union_of_ts(
-                reason.dupe(),
-                collector.collect_to_vec(),
-                Some(UnionKind::ResolvedKind),
+            flow_js_utils::flow_js_result_to_job_error(type_hint::simplify_callee(
+                cx,
+                &FlowJsEnv::entry(),
+                flow_typing_type::type_util::reason_of_t(func_t),
+                func_t,
             ))
         });
         cx.reset_errors(errors);
@@ -1047,10 +1036,11 @@ fn maybe_predicate_function<'cx>(
     ) -> Result<bool, JobError> {
         match t.deref() {
             TypeInner::DefT(_, _) => Ok(on_ground(t, assertion)),
-            _ => {
-                let simplified = simplify_callee(cx, t)?;
-                Ok(on_ground(&simplified, assertion))
-            }
+            _ => Ok(match simplify_callee(cx, t)?.as_slice() {
+                [] => false,
+                [simplified] => on_ground(simplified, assertion),
+                _ => true,
+            }),
         }
     }
 

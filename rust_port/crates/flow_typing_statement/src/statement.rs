@@ -283,6 +283,7 @@ pub mod object_expression_acc {
         NonLiteralKey {
             key_loc: ALoc,
             key: Type,
+            concretized_keys: Vec<Type>,
             value: (ALoc, Type),
         },
         SpreadEmpty(Reason),
@@ -476,24 +477,21 @@ pub mod object_expression_acc {
                 ComputedProp::NonLiteralKey {
                     key_loc,
                     key,
+                    concretized_keys,
                     value: (value_loc, value),
                 } => {
                     let mut overlapping_name_map = properties::PropertiesMap::new();
                     if !self.obj_pmap.is_empty() {
                         let key_r = mk_reason(None, key_loc.dupe());
-                        let key_bounds: Vec<Type> = flow_js_utils::flow_js_result_to_job_error(
-                            FlowJs::possible_concrete_types_for_computed_object_keys(
-                                cx, &key_r, &key,
-                            ),
-                        )?
-                        .into_iter()
-                        .map(|mut t| {
-                            while let Some((_, bound, _)) = flow_js_utils::as_bounded(cx, &t) {
-                                t = bound;
-                            }
-                            t
-                        })
-                        .collect();
+                        let key_bounds: Vec<Type> = concretized_keys
+                            .into_iter()
+                            .map(|mut t| {
+                                while let Some((_, bound, _)) = flow_js_utils::as_bounded(cx, &t) {
+                                    t = bound;
+                                }
+                                t
+                            })
+                            .collect();
                         for (prop_name, prop_val) in &self.obj_pmap {
                             let prop_t = match prop_name {
                                 Name::Symbol(_) => {
@@ -6456,7 +6454,8 @@ fn create_computed_prop<'a>(
                 SingleKey::Named(name) => mk_named(name, value.0, value.1),
                 SingleKey::NonLiteral(key) => object_expression_acc::ComputedProp::NonLiteralKey {
                     key_loc,
-                    key,
+                    key: key.dupe(),
+                    concretized_keys: vec![key],
                     value,
                 },
                 SingleKey::Invalid => {
@@ -6467,11 +6466,11 @@ fn create_computed_prop<'a>(
         _ => {
             let mut computed_key_status: Result<Option<BTreeSet<Name>>, ()> =
                 Ok(Some(BTreeSet::new()));
-            for k in concretized_keys {
-                let is_bounded = flow_js_utils::as_bounded(cx, &k).is_some();
+            for k in &concretized_keys {
+                let is_bounded = flow_js_utils::as_bounded(cx, k).is_some();
                 match &mut computed_key_status {
                     Err(()) => break,
-                    Ok(acc) => match single_key(cx, k) {
+                    Ok(acc) => match single_key(cx, k.dupe()) {
                         SingleKey::Named(_) if is_bounded => {
                             computed_key_status = Ok(None);
                         }
@@ -6510,6 +6509,7 @@ fn create_computed_prop<'a>(
                 Ok(None) => object_expression_acc::ComputedProp::NonLiteralKey {
                     key_loc,
                     key: unconcretized_key,
+                    concretized_keys,
                     value,
                 },
             }
@@ -9395,13 +9395,6 @@ pub fn optional_chain<'a>(
     let e: &ExpressionInner<ALoc, ALoc> = expr.deref();
     let ex = expr;
 
-    let normalize_voided_out =
-        |cx: &mut Context<'a>, t: Type| -> Result<Vec<Type>, JobError> {
-            flow_js_utils::flow_js_result_to_job_error(
-                FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(&t), &t),
-            )
-        };
-
     let factor_out_optional = |cx: &mut Context<'a>,
                                e: &ExpressionInner<ALoc, ALoc>|
      -> (
@@ -10251,13 +10244,7 @@ pub fn optional_chain<'a>(
         ))?;
         let mem_t =
             tvar_resolver::mk_fully_resolved_of_collector(cx, reason.dupe(), &mem_collector);
-        let voided_out_ts: Vec<Type> = voided_out_collector.collect_to_vec();
-        let voided_out = {
-            let t = union_of_ts(reason.dupe(), voided_out_ts, None);
-            flow_js_utils::flow_js_result_to_job_error(
-                FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(&t), &t),
-            )?
-        };
+        let voided_out = voided_out_collector.collect_to_vec();
         let lhs_t = join_optional_branches(&voided_out, &mem_t);
         Ok((
             mem_t,
@@ -11318,10 +11305,10 @@ pub fn optional_chain<'a>(
                     )
                 }
             };
-            let call_voided_ts: Vec<Type> = call_voided_out_collector.collect_to_vec();
-            let call_voided_union = union_of_ts(expr_reason.dupe(), call_voided_ts, None);
-            let joined = join_optional_branches(&lookup_voided_out, &call_voided_union);
-            let voided_out = normalize_voided_out(cx, joined)?;
+            for void_t in &lookup_voided_out {
+                call_voided_out_collector.add(void_t.dupe());
+            }
+            let voided_out = call_voided_out_collector.collect_to_vec();
             let lhs_t = join_optional_branches(&voided_out, &member_lhs_t);
             let member_for_callee = expression::Member {
                 object: object_ast,

@@ -96,7 +96,6 @@ use flow_typing_type::type_::TypeGuard;
 use flow_typing_type::type_::TypeGuardInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeParam;
-use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::hint_unavailable;
@@ -364,27 +363,23 @@ fn synthesis_speculation_call<'cx>(
     }
 }
 
-fn simplify_callee<'cx>(
+/// The functions a call of `func_t` would call.
+pub fn simplify_callee<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: &Reason,
-    use_op: UseOp,
     func_t: &Type,
-) -> Result<Type, SandboxError> {
+) -> Result<Vec<Type>, FlowJsException> {
     let collector = TypeCollector::create();
     let call_action = Box::new(CallAction::ConcretizeCallee(collector.dupe()));
     let call = CallTData {
-        use_op,
+        use_op: unknown_use(),
         reason: reason.dupe(),
         call_action,
         return_hint: hint_unavailable(),
     };
     flow_js::call_with_env(cx, env, &call, func_t)?;
-    Ok(type_util::union_of_ts(
-        reason.dupe(),
-        collector.collect_to_vec(),
-        Some(UnionKind::ResolvedKind),
-    ))
+    Ok(collector.collect_to_vec())
 }
 
 // A cheaper version of `instantiate_poly_with_targs` from flow_js_utils that only performs
@@ -1704,23 +1699,20 @@ fn type_of_hint_decomposition<'cx>(
                 // A spread only reads its elements into the params it fills, and
                 // the call does not check elements past the last param.
                 let rest_t = func_rest_t(cx, &t, vec![None; *i as usize], None)?;
-                if FlowJs::possible_concrete_types_for_inspection_with_env(
+                let rest_ts = FlowJs::possible_concrete_types_for_inspection_with_env(
                     cx, env, None, reason, &rest_t,
-                )?
-                .iter()
-                .all(is_empty_tuple)
-                {
+                )?;
+                if rest_ts.iter().all(is_empty_tuple) {
                     return Err(UnconstrainedTvarException.into());
                 }
                 Ok(tvar_resolver::collect_and_fully_resolve_where(
                     cx,
                     reason.dupe(),
                     |cx, tout| {
-                        speculation_flow::resolved_lower_unsafe(
+                        speculation_flow::concrete_lowers_unsafe(
                             cx,
                             env,
-                            reason,
-                            &rest_t,
+                            &rest_ts,
                             &|cx, env, trace, l| {
                                 FlowJs::object_kit_with_env(
                                     cx,
@@ -2066,19 +2058,11 @@ fn type_of_hint_decomposition<'cx>(
                 }
             }
             ConcrHintDecompositionInner::SimplifyCallee(callee_reason) => {
-                let mut simplify = |fn_t: &Type| -> Result<Type, SandboxError> {
-                    simplify_callee(cx, env, callee_reason, unknown_use(), fn_t)
-                };
-                let simplified = simplify(&t)?;
-                match simplified.deref() {
-                    TypeInner::UnionT(_, rep) => {
-                        let new_rep = rep.ident_map(false, |inner_t| {
-                            simplify(inner_t).unwrap_or_else(|_| inner_t.dupe())
-                        });
-                        Ok(Type::new(TypeInner::UnionT(callee_reason.dupe(), new_rep)))
-                    }
-                    _ => Ok(simplified.dupe()),
-                }
+                Ok(type_util::union_of_ts(
+                    callee_reason.dupe(),
+                    simplify_callee(cx, env, callee_reason, &t)?,
+                    Some(UnionKind::ResolvedKind),
+                ))
             }
             ConcrHintDecompositionInner::InstantiateCallee(instantiation_hint) => {
                 Ok(instantiate_callee(cx, env, opts, reason, &t, instantiation_hint)?.0)

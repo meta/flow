@@ -1936,33 +1936,19 @@ fn perform_type_cast_with_env<'cx>(
     )?;
     let should_short_circuit_empty_cast = match resolved_cast_to.deref() {
         TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT) => {
-            let resolved_l = FlowJs::singleton_concrete_type_for_inspection_with_env(
+            let ls = FlowJs::possible_concrete_types_for_inspection_with_env(
                 cx,
                 env,
+                None,
                 reason_of_t(l),
                 l,
             )?;
-            match resolved_l.deref() {
-                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EnumValueT(_)) => {
-                    false
-                }
-                TypeInner::UnionT(_, rep) => {
-                    let mut all_object_like = true;
-                    for member in rep.members_iter() {
-                        let member = FlowJs::singleton_concrete_type_for_inspection_with_env(
-                            cx,
-                            env,
-                            reason_of_t(member),
-                            member,
-                        )?;
-                        if !flow_js_utils::object_like(&member) {
-                            all_object_like = false;
-                            break;
-                        }
-                    }
-                    all_object_like
-                }
-                _ => true,
+            match ls.as_slice() {
+                [t] => !matches!(
+                    t.deref(),
+                    TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EnumValueT(_))
+                ),
+                _ => ls.iter().all(flow_js_utils::object_like),
             }
         }
         _ => false,

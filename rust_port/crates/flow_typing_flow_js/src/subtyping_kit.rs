@@ -7008,20 +7008,7 @@ pub fn rec_sub_t<'cx>(
             let arg_concretized: Option<Type> = match ts.as_slice() {
                 [] => None,
                 [t] if Type::ptr_eq(t, arg) => None,
-                [t] => Some(t.dupe()),
-                [t0, t1, rest @ ..] => {
-                    let rest_rc: Rc<[Type]> = rest.iter().cloned().collect();
-                    Some(Type::new(UnionT(
-                        type_util::reason_of_t(arg).dupe(),
-                        union_rep::make(
-                            Some(cx.make_aloc_id(&arg_loc)),
-                            union_rep::UnionKind::UnknownKind,
-                            t0.dupe(),
-                            t1.dupe(),
-                            rest_rc,
-                        ),
-                    )))
-                }
+                _ => Some(type_util::union_of_ts(type_util::reason_of_t(arg).dupe(), ts, None)),
             };
             match arg_concretized {
                 Some(arg_prime) => {
