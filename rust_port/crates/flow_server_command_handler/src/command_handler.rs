@@ -2801,6 +2801,7 @@ fn get_cycle(
 }
 
 fn handle_find_module(
+    orchestrator: &ServerOrchestratorHandle,
     options: &Options,
     transaction: Arc<flow_heap::parsing_heaps::Transaction>,
     moduleref: &str,
@@ -2811,14 +2812,33 @@ fn handle_find_module(
     let import_specifier =
         flow_common::flow_import_specifier::FlowImportSpecifier::userland(moduleref.into());
     let node_modules_containers = files::node_modules_containers.read().unwrap();
-    let resolved_module = flow_services_module::imported_module(
-        options,
-        &transaction,
-        &node_modules_containers,
-        &file,
-        Some(&mut phantom_acc),
-        &import_specifier,
-    );
+    let resolved_module = if options.lazy_node_modules {
+        let (resolved, pending) = flow_services_module::discover_import(
+            options,
+            &transaction,
+            &node_modules_containers,
+            &file,
+            Some(&mut phantom_acc),
+            &import_specifier,
+        );
+        if let Some(file) = pending {
+            server_monitor_listener_state::push_dependencies_to_prioritize(
+                orchestrator.recheck(),
+                std::iter::once(file).collect(),
+            );
+            return Err(WorkloadCanceled);
+        }
+        resolved
+    } else {
+        flow_services_module::imported_module(
+            options,
+            &transaction,
+            &node_modules_containers,
+            &file,
+            Some(&mut phantom_acc),
+            &import_specifier,
+        )
+    };
     let phantom_deps: Vec<String> = phantom_acc
         .keys()
         .map(|mname| match mname {
@@ -3734,7 +3754,7 @@ pub fn handle_ephemeral_command_for_standalone(
             moduleref,
             filename,
             wait_for_recheck: _,
-        } => handle_find_module(options, transaction, &moduleref, &filename),
+        } => handle_find_module(server, options, transaction, &moduleref, &filename),
         server_prot::request::Command::FORCE_RECHECK {
             files,
             focus,

@@ -171,7 +171,16 @@ impl<'a> ModuleResolver<'a> {
     }
 }
 
+mod discovery;
+
+pub use discovery::discover_import;
+pub use discovery::discover_requires;
+
 trait ModuleLookup {
+    fn discovery(&self) -> Option<&discovery::Discovery<'_>> {
+        None
+    }
+
     fn reader(&self) -> HeapReader<'_>;
     fn resolve_symlinks<'b>(&self, path: &'b str) -> Cow<'b, str>;
 }
@@ -315,10 +324,14 @@ mod node {
     fn path_if_exists(
         transaction: &impl ModuleLookup,
         file_options: &FileOptions,
-        phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc>,
         path: &str,
     ) -> Option<Dependency> {
-        let path = transaction.resolve_symlinks(path);
+        let path = if let Some(discovery) = transaction.discovery() {
+            discovery.probe(path, phantom_acc.as_deref_mut(), false)
+        } else {
+            transaction.resolve_symlinks(path)
+        };
         let file_key = files::filename_from_string(file_options, &path);
         let mname = Modulename::eponymous_module(file_key);
 
@@ -414,10 +427,18 @@ mod node {
 
     fn parse_package(
         transaction: &impl ModuleLookup,
-        phantom_acc: Option<&mut PhantomAcc>,
+        mut phantom_acc: Option<&mut PhantomAcc>,
         package_filename: &str,
     ) -> Arc<PackageJson> {
-        let file_key = package_json_file_key(transaction, package_filename);
+        let file_key = if let Some(discovery) = transaction.discovery() {
+            FileKey::json_file_of_absolute(&discovery.probe(
+                package_filename,
+                phantom_acc.as_deref_mut(),
+                true,
+            ))
+        } else {
+            package_json_file_key(transaction, package_filename)
+        };
 
         record_package_json_dependency(transaction, phantom_acc, package_filename, &file_key);
 
@@ -860,6 +881,10 @@ mod node {
         for dirname in &file_options.node_resolver_dirnames {
             if existing_node_modules_dirs
                 .is_some_and(|dirs| dirs.contains(&FlowSmolStr::new(dirname)))
+                || (options.lazy_node_modules
+                    && transaction.discovery().is_some_and(|discovery| {
+                        discovery.deferred_directory(possible_node_module_container_dir, dirname)
+                    }))
             {
                 if let Some(result) = resolve_relative(
                     options,
@@ -882,7 +907,11 @@ mod node {
                     .join(&package_name)
                     .join("package.json");
                 let package_json_path = package_json_path.to_str().unwrap();
-                let file_key = package_json_file_key(transaction, package_json_path);
+                let file_key = if options.lazy_node_modules {
+                    FileKey::json_file_of_absolute(package_json_path)
+                } else {
+                    package_json_file_key(transaction, package_json_path)
+                };
                 record_package_json_dependency(
                     transaction,
                     phantom_acc.as_deref_mut(),
@@ -1724,6 +1753,17 @@ pub fn imported_module(
     phantom_acc: Option<&mut PhantomAcc>,
     import_specifier: &FlowImportSpecifier,
 ) -> Result<Dependency, Option<FlowImportSpecifier>> {
+    if options.lazy_node_modules {
+        return discover_import(
+            options,
+            transaction,
+            node_modules_containers,
+            importing_file,
+            phantom_acc,
+            import_specifier,
+        )
+        .0;
+    }
     let resolver = ModuleResolver::new(options, transaction);
     imported_module_with_resolver(
         options,

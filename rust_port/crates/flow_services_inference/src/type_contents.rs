@@ -335,14 +335,31 @@ fn unchecked_dependencies(
     let node_modules_containers = files::node_modules_containers.read().unwrap();
     let mut unchecked = FlowOrdSet::new();
     for r in requires {
-        let resolved = flow_services_module::imported_module(
-            options,
-            transaction,
-            &node_modules_containers,
-            file,
-            None,
-            r,
-        );
+        let resolved = if options.lazy_node_modules {
+            let mut phantom_acc = flow_services_module::PhantomAcc::default();
+            let (resolved, pending) = flow_services_module::discover_import(
+                options,
+                transaction,
+                &node_modules_containers,
+                file,
+                Some(&mut phantom_acc),
+                r,
+            );
+            if let Some(candidate) = pending {
+                unchecked.insert(candidate);
+                continue;
+            }
+            resolved
+        } else {
+            flow_services_module::imported_module(
+                options,
+                transaction,
+                &node_modules_containers,
+                file,
+                None,
+                r,
+            )
+        };
         if let Ok(m) = resolved
             && let Some(dep) = unchecked_dependency(transaction, &m)
         {

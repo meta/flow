@@ -184,6 +184,7 @@ pub struct Options {
     pub include_warnings: bool,
     pub incremental_dts: bool,
     pub lazy_mode: bool,
+    pub lazy_node_modules: bool,
     pub log_per_error_typing_telemetry: bool,
     pub lint_severities: LintSettings<Severity>,
     pub log_file: Arc<PathBuf>,

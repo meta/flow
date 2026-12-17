@@ -248,7 +248,7 @@ fn get_ls_files(
         None => {
             let mut all_files = Vec::new();
             let options_for_filter = Arc::clone(&options);
-            files::make_next_files(root, None, all, true, options, true, None, |chunk| {
+            files::make_next_files(root, None, all, true, options, true, None, None, |chunk| {
                 for p in chunk {
                     let path = p.to_string_lossy();
                     if !files::is_in_flowlib(&options_for_filter, &path) {
@@ -277,6 +277,7 @@ fn get_ls_files(
                 true,
                 options,
                 true,
+                None,
                 None,
                 |chunk| {
                     for p in chunk {

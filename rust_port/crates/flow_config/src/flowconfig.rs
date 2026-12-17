@@ -202,6 +202,7 @@ pub mod opts {
         pub incremental_dts: bool,
         pub jest_integration: bool,
         pub lazy_mode: Option<LazyMode>,
+        pub lazy_node_modules: bool,
         pub log_per_error_typing_telemetry: bool,
         pub log_saving: BTreeMap<String, LogSaving>,
         pub max_files_checked_per_worker: u32,
@@ -346,6 +347,7 @@ pub mod opts {
             incremental_dts: true,
             jest_integration: false,
             lazy_mode: None,
+            lazy_node_modules: false,
             log_per_error_typing_telemetry: false,
             log_saving: BTreeMap::new(),
             max_files_checked_per_worker: 100,
@@ -2135,6 +2137,16 @@ pub mod opts {
                 parse_boolean(
                     |opts, v| {
                         opts.incremental_dts = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
+            ("experimental.lazy_node_modules", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.lazy_node_modules = v;
                         Ok(())
                     },
                     values,

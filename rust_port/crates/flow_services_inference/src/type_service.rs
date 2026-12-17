@@ -24,6 +24,7 @@ use flow_common::files::FileOptions;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::flow_import_specifier::Userland;
 use flow_common::flow_version;
+use flow_common::options::ModuleSystem;
 use flow_common::options::Options;
 use flow_common::options::SavedStateFetcher;
 use flow_common_errors::error_utils::ConcreteLocPrintableErrorSet;
@@ -348,6 +349,7 @@ fn collate_parse_results(parse_results: parsing_service::ParseResults) -> Collat
     }
 }
 
+#[derive(Default)]
 struct CollatedParseResults {
     parsed: FlowOrdSet<FileKey>,
     unparsed: FlowOrdSet<FileKey>,
@@ -363,6 +365,22 @@ struct CollatedParseResults {
 }
 
 impl CollatedParseResults {
+    fn extend(&mut self, other: CollatedParseResults) {
+        self.parsed.extend(other.parsed);
+        self.unparsed.extend(other.unparsed);
+        self.unchanged.extend(other.unchanged);
+        self.not_found.extend(other.not_found);
+        self.dirty_modules.extend(other.dirty_modules);
+        self.local_errors.extend(other.local_errors);
+        self.package_json_files.extend(other.package_json_files);
+        self.all_unordered_libs.extend(other.all_unordered_libs);
+        self.dts_file_kinds.extend(other.dts_file_kinds);
+        self.ts_global_augmentation_files
+            .extend(other.ts_global_augmentation_files);
+        self.ts_augmentation_files
+            .extend(other.ts_augmentation_files);
+    }
+
     fn discovered_global_libdefs(&self) -> FlowOrdSet<FileKey> {
         self.dts_file_kinds
             .iter()
@@ -552,6 +570,188 @@ fn resolve_requires_for_recheck(
     parsed: &FlowOrdSet<FileKey>,
 ) -> Result<(), RecheckError> {
     resolve_requires_impl(pool, transaction, options, parsed, true)
+}
+
+#[derive(Default)]
+struct PendingResolutions {
+    candidates: BTreeSet<FileKey>,
+    importers: FlowOrdSet<FileKey>,
+}
+
+fn discover_candidates(
+    pool: &ThreadPool,
+    transaction: &Arc<Transaction>,
+    options: &Arc<Options>,
+    parsed: &FlowOrdSet<FileKey>,
+    cancelable: bool,
+    not_found: &FlowOrdSet<FileKey>,
+) -> Result<PendingResolutions, RecheckError> {
+    with_memory_timer(options, "ResolveRequires", || {
+        let node_modules_containers =
+            Arc::new(files::node_modules_containers.read().unwrap().clone());
+        if cancelable {
+            check_recheck_canceled()?;
+        }
+        let parsed_files: Vec<FileKey> = parsed.iter().map(|f| f.dupe()).collect();
+        let next = flow_utils_concurrency::map_reduce::make_next(
+            pool.num_workers(),
+            None::<fn(i32, i32, i32)>,
+            None,
+            parsed_files,
+        );
+        let pending = flow_utils_concurrency::map_reduce::call(
+            pool,
+            next,
+            |acc: &mut PendingResolutions, batch| {
+                for file in batch {
+                    if cancelable && worker_cancel::should_cancel() {
+                        return;
+                    }
+                    if let Err(candidates) = flow_services_module::discover_requires(
+                        options,
+                        transaction,
+                        &node_modules_containers,
+                        &file,
+                        not_found,
+                    ) {
+                        acc.candidates.extend(candidates);
+                        acc.importers.insert(file);
+                    }
+                }
+            },
+            |acc, other| {
+                acc.candidates.extend(other.candidates);
+                acc.importers.extend(other.importers);
+            },
+        );
+        if cancelable {
+            check_recheck_canceled()?;
+        }
+        Ok(pending)
+    })
+}
+
+/// Resolve in waves: only importers waiting for a concrete candidate and files
+/// discovered by the previous wave need another pass. Parsing and provider selection
+/// stay in the same transaction as the initial batch, including on a recheck.
+fn discover_dependencies<M: DuplicateProvidersMap>(
+    pool: &ThreadPool,
+    transaction: &Arc<Transaction>,
+    options: &Arc<Options>,
+    parsed: &FlowOrdSet<FileKey>,
+    mut duplicate_providers: M,
+    mut recheck: Option<(Option<&ServerOrchestratorHandle>, &mut FlowOrdSet<FileKey>)>,
+) -> Result<(M, CollatedParseResults), RecheckError> {
+    let mut discovered = CollatedParseResults::default();
+    let mut to_resolve = parsed.dupe();
+    loop {
+        let PendingResolutions {
+            candidates,
+            mut importers,
+        } = discover_candidates(
+            pool,
+            transaction,
+            options,
+            &to_resolve,
+            recheck.is_some(),
+            &discovered.not_found,
+        )?;
+        if candidates.is_empty() {
+            return Ok((duplicate_providers, discovered));
+        }
+        let next = parsing_service::next_of_filename_set(
+            pool,
+            candidates.into_iter().collect(),
+            None::<fn(i32, i32, i32)>,
+        );
+        let mut batch = parse(pool, transaction, options, next);
+        let dirty_modules = std::mem::take(&mut batch.dirty_modules)
+            .into_iter()
+            .collect();
+        let (changed_modules, duplicates) = commit_modules(
+            pool,
+            options,
+            transaction,
+            duplicate_providers,
+            dirty_modules,
+        );
+        duplicate_providers = duplicates;
+        // Most candidates are known only to the deferred importers. A new provider can
+        // also affect a previous resolution, e.g. a Haste name or a phantom dependency.
+        let dependents = dep_service::calc_unchanged_dependents(
+            transaction,
+            None,
+            changed_modules,
+            &batch.parsed,
+        );
+        let mut unchanged: FlowOrdSet<_> = dependents
+            .iter()
+            .filter(|f| !parsed.contains(*f) && !discovered.parsed.contains(*f))
+            .duped()
+            .collect();
+        if !unchanged.is_empty() {
+            if let Some((orchestrator, dirty)) = &mut recheck {
+                ensure_parsed_or_trigger_recheck(
+                    *orchestrator,
+                    pool,
+                    transaction,
+                    options,
+                    unchanged.dupe(),
+                    ParseProgress::Report,
+                )?;
+                dirty.extend(unchanged);
+            } else {
+                // Restored dependents have requires but no AST or signature. Refresh the
+                // corresponding graph nodes too; leave changed files to the updates pass.
+                if let Err(UnexpectedFileChanges(stale)) = ensure_parsed(
+                    pool,
+                    transaction,
+                    options,
+                    unchanged.dupe(),
+                    ParseProgress::Silent,
+                ) {
+                    for file in stale {
+                        unchanged.remove(&file);
+                    }
+                }
+                discovered.parsed.extend(unchanged);
+            }
+        }
+        importers.extend(dependents.into_iter().filter(|file| {
+            transaction
+                .get_typed_parse(file)
+                .is_some_and(|p| p.has_ast())
+        }));
+        to_resolve = importers.union(batch.parsed.dupe());
+        discovered.extend(batch);
+    }
+}
+
+fn discover_for_init(
+    pool: &ThreadPool,
+    transaction: &Arc<Transaction>,
+    options: &Arc<Options>,
+    results: &mut CollatedParseResults,
+    duplicate_providers: flow_services_module::ErrorMap,
+) -> flow_services_module::ErrorMap {
+    flow_hh_logger::info!("Resolving dependencies");
+    monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
+    let dirty = std::mem::take(&mut results.dirty_modules)
+        .into_iter()
+        .collect();
+    let (_, duplicate_providers) =
+        commit_modules(pool, options, transaction, duplicate_providers, dirty);
+    let (duplicate_providers, discovered) = discover_dependencies(
+        pool,
+        transaction,
+        options,
+        &results.parsed,
+        duplicate_providers,
+        None,
+    )
+    .expect("non-recheck resolve requires should not be canceled");
+    results.extend(discovered);
+    duplicate_providers
 }
 
 fn error_set_of_internal_error(
@@ -1756,6 +1956,90 @@ pub(crate) mod recheck {
         pub unparsed_or_deleted: BTreeSet<FileKey>,
     }
 
+    // Walk only branches that may have lost their last importer. Use the heap's
+    // reverse edges, rather than the signature graph, so this includes untyped
+    // providers and package manifests. A cycle alone doesn't keep a package live.
+    fn orphaned_dependencies<'a>(
+        options: &Options,
+        transaction: &Transaction,
+        changed: impl Iterator<Item = &'a FileKey>,
+        forced: &CheckedSet,
+    ) -> FlowOrdSet<FileKey> {
+        let access = transaction.latest_heap_reader();
+        let reader = access.reader();
+        let is_root = |file: &FileKey| {
+            file.is_lib_file()
+                || forced.mem(file)
+                || !files::under_node_modules(
+                    &options.file_options,
+                    &options.root,
+                    Path::new(file.as_str()),
+                )
+                || reader.get_haste_info(file).is_some()
+                || (options.module_system == ModuleSystem::Haste
+                    && symlink_changes::is_package_json(file))
+        };
+        let mut candidates = BTreeSet::new();
+        let mut pending = Vec::new();
+        for file in changed {
+            if let Some(parse) = transaction.get_typed_parse_committed(file) {
+                let old = parse.resolved_requires_unsafe();
+                let current = transaction
+                    .get_typed_parse(file)
+                    .map(|parse| parse.resolved_requires_unsafe().all_dependencies())
+                    .unwrap_or_default();
+                for dep in old.all_dependencies() {
+                    if current.binary_search(&dep).is_err()
+                        && let Some(provider) = reader.get_provider_committed(&dep)
+                        && !is_root(&provider)
+                        && reader.get_parse(&provider).is_some()
+                    {
+                        pending.push(provider);
+                    }
+                }
+            }
+        }
+        while let Some(file) = pending.pop() {
+            if !candidates.insert(file.dupe()) {
+                continue;
+            }
+            if let Some(parse) = transaction.get_typed_parse(&file) {
+                for dep in parse.resolved_requires_unsafe().all_dependencies() {
+                    if let Some(provider) = reader.get_provider(&dep)
+                        && !is_root(&provider)
+                    {
+                        pending.push(provider);
+                    }
+                }
+            }
+        }
+        let mut live = Vec::new();
+        for file in &candidates {
+            let name = Modulename::eponymous_module(file.dupe());
+            if reader
+                .dependents(&name)
+                .iter()
+                .any(|importer| !candidates.contains(importer))
+            {
+                live.push(file.dupe());
+            }
+        }
+        while let Some(file) = live.pop() {
+            if candidates.remove(&file)
+                && let Some(parse) = transaction.get_typed_parse(&file)
+            {
+                live.extend(
+                    parse
+                        .resolved_requires_unsafe()
+                        .all_dependencies()
+                        .iter()
+                        .filter_map(|d| reader.get_provider(d)),
+                );
+            }
+        }
+        candidates.into_iter().collect()
+    }
+
     fn reparse_global_scope_changes(
         options: &Options,
         transaction: &Transaction,
@@ -1830,12 +2114,49 @@ pub(crate) mod recheck {
             },
         ));
 
-        let modified_set = updates.dupe().all();
-        if modified_set.iter().any(symlink_changes::is_package_json) {
+        let mut modified_set = updates.dupe().all();
+        if options.lazy_node_modules {
+            // A contents request can prioritize a file that isn't in the inventory yet.
+            modified_set.extend(
+                files_to_force
+                    .dependencies()
+                    .iter()
+                    .filter(|file| transaction.get_parse(file).is_none())
+                    .duped(),
+            );
+        }
+        if options.lazy_node_modules || modified_set.iter().any(symlink_changes::is_package_json) {
             // Packages are installed and removed with the symlinks that lead to them.
             files::clear_canonicalize_cache();
         }
-        let modified_files: Vec<FileKey> = modified_set.iter().map(|f| f.dupe()).collect();
+        let mut deferred = None;
+        let modified_files: Vec<FileKey> = if options.lazy_node_modules {
+            let mut affected = BTreeSet::new();
+            let files = modified_set
+                .iter()
+                .filter(|file| {
+                    if !parsing_service::is_deferred_node_module(options, transaction, file)
+                        || files_to_force.mem(file)
+                    {
+                        return true;
+                    }
+                    // Let the existing reverse edges choose the importers. Only resolution of
+                    // one of those imports can promote this file to a real heap entry.
+                    affected.insert(Modulename::eponymous_module((*file).dupe()));
+                    if let Some(manifest) = files::package_manifest(&options.file_options, file)
+                        && transaction.get_parse(&manifest).is_none()
+                    {
+                        affected.insert(Modulename::eponymous_module(manifest));
+                    }
+                    false
+                })
+                .duped()
+                .collect();
+            deferred = Some(affected);
+            files
+        } else {
+            modified_set.iter().map(|f| f.dupe()).collect()
+        };
         let modified_next: parsing_service::Next = parsing_service::next_of_filename_set(
             pool,
             modified_files,
@@ -1866,13 +2187,13 @@ pub(crate) mod recheck {
             }
         }
         let CollatedParseResults {
-            parsed: parsed_set,
-            unparsed: unparsed_set,
+            parsed: mut parsed_set,
+            unparsed: mut unparsed_set,
             unchanged: unchanged_parse,
-            not_found: deleted,
+            not_found: mut deleted,
             dirty_modules,
             local_errors: new_local_errors,
-            package_json_files: reparsed_package_json_files,
+            package_json_files: mut reparsed_package_json_files,
             all_unordered_libs: discovered_libs,
             dts_file_kinds: _,
             ts_global_augmentation_files: _,
@@ -1913,7 +2234,10 @@ pub(crate) mod recheck {
         all_unordered_libs.extend(discovered_libs);
         env.set_configured_global_libs(all_unordered_libs);
 
-        let freshparsed = updates.filter(|file, _kind| parsed_set.contains(file));
+        let mut freshparsed = updates.filter(|file, _kind| parsed_set.contains(file));
+        if options.lazy_node_modules {
+            freshparsed.union(files_to_force.filter(|file, _| parsed_set.contains(file)));
+        }
 
         let OverlayErrors {
             base_cell,
@@ -1954,7 +2278,7 @@ pub(crate) mod recheck {
             coverage.remove(file);
         }
 
-        let local_errors = merge_error_maps(local_errors, new_local_errors);
+        let mut local_errors = merge_error_maps(local_errors, new_local_errors);
 
         let old_parsed = env.files().dupe();
         let old_parsed_count = old_parsed.len();
@@ -2007,7 +2331,7 @@ pub(crate) mod recheck {
             );
         }
 
-        let unchanged_files_to_upgrade = updates.filter(|file, kind| {
+        let mut unchanged_files_to_upgrade = updates.filter(|file, kind| {
             !CheckedSet::is_dependency(kind)
                 && unchanged_parse.contains(file)
                 && env.checked_files().mem_dependency(file)
@@ -2028,7 +2352,7 @@ pub(crate) mod recheck {
         monitor_rpc::status_update(server_status::Event::ResolvingDependenciesProgress);
         let dirty_modules: flow_common_modulename::ModulenameSet =
             dirty_modules.into_iter().collect();
-        let (changed_modules, duplicate_providers) = commit_modules(
+        let (mut changed_modules, mut duplicate_providers) = commit_modules(
             pool,
             options,
             transaction,
@@ -2042,6 +2366,9 @@ pub(crate) mod recheck {
             options,
             &modified_set,
         );
+        if let Some(deferred) = deferred {
+            changed_modules.extend(deferred);
+        }
         let changed_modules: flow_common_modulename::ModulenameSet = changed_modules
             .into_iter()
             .chain(
@@ -2051,7 +2378,7 @@ pub(crate) mod recheck {
             )
             .collect();
 
-        let unparsed_or_deleted: BTreeSet<FileKey> = {
+        let mut unparsed_or_deleted: BTreeSet<FileKey> = {
             let mut set: BTreeSet<FileKey> = unparsed_set.iter().duped().collect();
             for f in &deleted {
                 set.insert(f.dupe());
@@ -2059,7 +2386,7 @@ pub(crate) mod recheck {
             set
         };
 
-        let dirty_direct_dependents: FlowOrdSet<FileKey> =
+        let mut dirty_direct_dependents: FlowOrdSet<FileKey> =
             with_memory_timer(options, "DirectDependentFiles", || {
                 let dirty_direct_dependents_btree = dep_service::calc_unchanged_dependents(
                     transaction,
@@ -2088,7 +2415,40 @@ pub(crate) mod recheck {
             options.root.as_path(),
             modified_set.iter().map(|file| file.to_absolute()),
         );
-        resolve_requires_for_recheck(pool, transaction, options, &parsed_set_for_resolve)?;
+        if options.lazy_node_modules {
+            let (duplicates, extra) = discover_dependencies(
+                pool,
+                transaction,
+                options,
+                &parsed_set_for_resolve,
+                duplicate_providers,
+                Some((orchestrator, &mut dirty_direct_dependents)),
+            )?;
+            duplicate_providers = duplicates;
+            let changed_globals =
+                reparse_global_scope_changes(options, transaction, env, true, &extra);
+            if !changed_globals.is_empty() {
+                return Err(RecheckError::GlobalDeclarationChanged(changed_globals));
+            }
+            if !extra.local_errors.is_empty() {
+                collate_local(
+                    env,
+                    &extra.local_errors.keys().duped().collect(),
+                    &extra.local_errors,
+                );
+                local_errors = merge_error_maps(local_errors, extra.local_errors);
+            }
+            if options.node_modules_errors {
+                freshparsed.add(Some(extra.parsed.dupe()), None, None);
+            } else {
+                freshparsed.add(None, None, Some(extra.parsed.dupe()));
+            }
+            parsed_set.extend(extra.parsed);
+            unparsed_set.extend(extra.unparsed);
+            reparsed_package_json_files.extend(extra.package_json_files);
+        } else {
+            resolve_requires_for_recheck(pool, transaction, options, &parsed_set_for_resolve)?;
+        }
         check_recheck_canceled()?;
         if options.ts_augmentation_support.module_enabled() {
             // The builtins merge each `declare module` block into the module its name resolves
@@ -2123,7 +2483,52 @@ pub(crate) mod recheck {
 
         flow_hh_logger::info!("Recalculating dependency graph");
         monitor_rpc::status_update(server_status::Event::CalculatingDependenciesProgress);
-        let parsed = parsed_set.dupe().union(unchanged.dupe());
+        let mut parsed = parsed_set.dupe().union(unchanged.dupe());
+        let mut dropped = None;
+        if options.lazy_node_modules {
+            let orphaned = orphaned_dependencies(
+                options,
+                transaction,
+                new_or_changed_or_deleted_for_remove
+                    .iter()
+                    .chain(dirty_direct_dependents.iter()),
+                &files_to_force,
+            );
+            if !orphaned.is_empty() {
+                let globals: FlowOrdSet<_> = orphaned
+                    .iter()
+                    .filter(|file| {
+                        env.is_lib_file(file)
+                            || env
+                                .master_cx()
+                                .augmentation_index()
+                                .global_augmentation_files
+                                .contains(*file)
+                    })
+                    .duped()
+                    .collect();
+                if !globals.is_empty() {
+                    return Err(RecheckError::GlobalDeclarationChanged(globals));
+                }
+                for file in &orphaned {
+                    // The only providers being removed have no surviving dependents or Haste names.
+                    transaction.clear_file(file.dupe(), None);
+                    parsed.remove(file);
+                    parsed_set.remove(file);
+                    unparsed_set.remove(file);
+                    reparsed_package_json_files.remove(file);
+                    dirty_direct_dependents.remove(file);
+                    coverage.remove(file);
+                    deleted.insert(file.dupe());
+                    unparsed_or_deleted.insert(file.dupe());
+                }
+                unchanged_checked.remove(&orphaned);
+                freshparsed.remove(&orphaned);
+                unchanged_files_to_upgrade.remove(&orphaned);
+                collated_errors.clear_all(&orphaned);
+                dropped = Some(orphaned);
+            }
+        }
         with_memory_timer(options, "CalcDepsTypecheck", || {
             let files_to_update_dependency_info = parsed_set.union(dirty_direct_dependents.dupe());
             let partial_dependency_graph = dep_service::calc_partial_dependency_graph(
@@ -2170,6 +2575,11 @@ pub(crate) mod recheck {
             suppressions,
         };
 
+        let errors = if let Some(orphaned) = dropped {
+            clear_errors(&orphaned, errors)
+        } else {
+            errors
+        };
         let intermediate_values = IntermediateValues {
             modified_count,
             deleted_count,
@@ -2896,6 +3306,7 @@ pub fn make_next_files(
     root: &Path,
     file_options: Arc<FileOptions>,
     include_libdef: bool,
+    lazy_node_modules: Option<ModuleSystem>,
     symlink_map: Option<&files::SymlinkMap>,
     mut send_chunked: impl FnMut(Vec<FileKey>),
 ) {
@@ -2907,6 +3318,7 @@ pub fn make_next_files(
         false,
         file_options,
         include_libdef,
+        lazy_node_modules,
         symlink_map,
         |chunk: Vec<PathBuf>| {
             let files: Vec<FileKey> = chunk
@@ -3086,6 +3498,8 @@ fn global_scope_changes(
         .iter()
         .filter(|file| {
             !moved.contains(*file)
+                && !(options.lazy_node_modules
+                    && parsing_service::is_deferred_node_module(options, &transaction, file))
                 && !files::is_configured_lib_file(&options.file_options, &file.to_absolute())
                 && (has_dts_ext(file.as_str()) || files::has_ts_ext(file))
         })
@@ -3231,7 +3645,7 @@ fn init_with_initial_state(
     transaction: &Arc<Transaction>,
     options: &Arc<Options>,
     restore_dependency_info: impl FnOnce() -> Arc<EnvCell<DependencyInfo>>,
-    saved_duplicate_providers: BTreeMap<FlowSmolStr, (FileKey, Vec1<FileKey>)>,
+    mut saved_duplicate_providers: BTreeMap<FlowSmolStr, (FileKey, Vec1<FileKey>)>,
     saved_export_index: Option<ExportIndex>,
     saved_discovered_global_libdefs: BTreeSet<FileKey>,
     saved_global_augmentations: FlowOrdSet<FileKey>,
@@ -3239,8 +3653,8 @@ fn init_with_initial_state(
     env: Option<&Env>,
     parsed: FlowOrdSet<FileKey>,
     unparsed: FlowOrdSet<FileKey>,
-    package_json_files: FlowOrdSet<FileKey>,
-    dirty_modules: BTreeSet<Modulename>,
+    mut package_json_files: FlowOrdSet<FileKey>,
+    mut dirty_modules: BTreeSet<Modulename>,
     local_errors: BTreeMap<FileKey, ErrorSet>,
 ) -> (Env, bool) {
     // We actually parse and typecheck the libraries, even though we're loading from saved state.
@@ -3280,13 +3694,24 @@ fn init_with_initial_state(
         Box::new(move || files.take().filter(|files| !files.is_empty()))
     };
 
-    let parse_results = parse(pool, transaction, options, next);
+    let mut parse_results = parse(pool, transaction, options, next);
+    if options.lazy_node_modules {
+        parse_results.dirty_modules.append(&mut dirty_modules);
+        saved_duplicate_providers = discover_for_init(
+            pool,
+            transaction,
+            options,
+            &mut parse_results,
+            saved_duplicate_providers,
+        );
+        package_json_files.extend(std::mem::take(&mut parse_results.package_json_files));
+    }
     let discovered_global_libdefs = parse_results.discovered_global_libdefs_state();
     let CollatedParseResults {
-        parsed: additional_parsed,
-        unparsed: additional_unparsed,
+        parsed: mut additional_parsed,
+        unparsed: mut additional_unparsed,
         unchanged: _unchanged,
-        not_found: additional_not_found,
+        not_found: mut additional_not_found,
         dirty_modules: additional_dirty_modules,
         local_errors: additional_local_errors,
         package_json_files: _,
@@ -3351,14 +3776,18 @@ fn init_with_initial_state(
             .chain(additional_dirty_modules)
             .collect();
 
-        let mut duplicate_providers = resolve_for_init(
-            pool,
-            transaction,
-            options,
-            &additional_parsed,
-            saved_duplicate_providers,
-            dirty_modules,
-        );
+        let mut duplicate_providers = if options.lazy_node_modules {
+            saved_duplicate_providers
+        } else {
+            resolve_for_init(
+                pool,
+                transaction,
+                options,
+                &additional_parsed,
+                saved_duplicate_providers,
+                dirty_modules,
+            )
+        };
         let (mut parsed, mut unparsed, mut additional_local_errors) =
             (parsed, unparsed, additional_local_errors);
 
@@ -3407,9 +3836,22 @@ fn init_with_initial_state(
                 let mut files = Some(missing);
                 Box::new(move || files.take().filter(|files| !files.is_empty()))
             };
-            let extra_results = parse(pool, transaction, options, next);
+            let mut extra_results = parse(pool, transaction, options, next);
             if extra_results.parsed.is_empty() {
                 break;
+            }
+            if options.lazy_node_modules {
+                duplicate_providers = discover_for_init(
+                    pool,
+                    transaction,
+                    options,
+                    &mut extra_results,
+                    duplicate_providers,
+                );
+                additional_parsed.extend(extra_results.parsed.iter().duped());
+                additional_unparsed.extend(extra_results.unparsed.iter().duped());
+                additional_not_found.extend(extra_results.not_found);
+                package_json_files.extend(extra_results.package_json_files);
             }
             parsed = FlowOrdSet::from(
                 parsed
@@ -3425,15 +3867,17 @@ fn init_with_initial_state(
             );
             additional_local_errors =
                 merge_error_maps(additional_local_errors, extra_results.local_errors);
-            let (_, updated_dups) = commit_modules(
-                pool,
-                options,
-                transaction,
-                duplicate_providers,
-                extra_results.dirty_modules.into_iter().collect(),
-            );
-            duplicate_providers = updated_dups;
-            resolve_requires(pool, transaction, options, &extra_results.parsed);
+            if !options.lazy_node_modules {
+                let (_, updated_dups) = commit_modules(
+                    pool,
+                    options,
+                    transaction,
+                    duplicate_providers,
+                    extra_results.dirty_modules.into_iter().collect(),
+                );
+                duplicate_providers = updated_dups;
+                resolve_requires(pool, transaction, options, &extra_results.parsed);
+            }
         }
 
         index_augmentations(
@@ -3537,14 +3981,18 @@ fn init_with_initial_state(
             .collect();
         let local_errors = merge_error_maps(local_errors, additional_local_errors);
 
-        let duplicate_providers = resolve_for_init(
-            pool,
-            transaction,
-            options,
-            &additional_parsed,
-            saved_duplicate_providers,
-            dirty_modules,
-        );
+        let duplicate_providers = if options.lazy_node_modules {
+            saved_duplicate_providers
+        } else {
+            resolve_for_init(
+                pool,
+                transaction,
+                options,
+                &additional_parsed,
+                saved_duplicate_providers,
+                dirty_modules,
+            )
+        };
         (
             libs_ok,
             local_errors,
@@ -3856,6 +4304,7 @@ pub fn init_from_scratch(
     transaction: &Arc<Transaction>,
     root: &Path,
     previous_env: Option<&Env>,
+    explicit_roots: Option<&FlowOrdSet<FileKey>>,
 ) -> (Env, bool /* libs_ok */) {
     with_transaction("init", |_transaction| {
         let ordered_libs = files::ordered_and_unordered_lib_paths(&options.file_options);
@@ -3866,11 +4315,18 @@ pub fn init_from_scratch(
         let (sender, receiver) = channel::unbounded::<Vec<FileKey>>();
         let receiver = Arc::new(receiver);
 
+        let lazy_module_system = if options.lazy_node_modules {
+            files::clear_canonicalize_cache();
+            Some(options.module_system)
+        } else {
+            None
+        };
         let handle = std::thread::spawn(move || {
             make_next_files(
                 &root_buf,
                 file_opts,
                 true,
+                lazy_module_system,
                 Some(symlink_transaction.symlink_paths()),
                 |files| {
                     sender.send(files).unwrap();
@@ -3894,8 +4350,52 @@ pub fn init_from_scratch(
             Some(files)
         });
 
-        let parse_results = parse(pool, transaction, options, next);
+        let mut parse_results = parse(pool, transaction, options, next);
         handle.join().unwrap();
+        // A request from an unsaved buffer may be the only import of a global declaration.
+        // Preserve that request when its discovery forces a full reinit.
+        if options.lazy_node_modules
+            && let Some(roots) = explicit_roots
+        {
+            let mut extra = Some(
+                roots
+                    .iter()
+                    .filter(|file| {
+                        !parse_results.parsed.contains(*file)
+                            && !parse_results.unparsed.contains(*file)
+                            && !parse_results.package_json_files.contains(*file)
+                            && (previous_env.is_some()
+                                || files::under_node_modules(
+                                    &options.file_options,
+                                    root,
+                                    Path::new(file.as_str()),
+                                ))
+                    })
+                    .duped()
+                    .collect::<Vec<_>>(),
+            );
+            let next = Box::new(move || extra.take().filter(|batch| !batch.is_empty()));
+            parse_results.extend(parse(pool, transaction, options, next));
+        }
+        // Clear stale providers before discovery, which can itself contribute globals.
+        let early_providers = if options.lazy_node_modules {
+            parse_results.dirty_modules.extend(clear_deleted_heaps(
+                transaction,
+                previous_env,
+                &parse_results.parsed,
+                &parse_results.unparsed,
+                &parse_results.package_json_files,
+            ));
+            Some(discover_for_init(
+                pool,
+                transaction,
+                options,
+                &mut parse_results,
+                BTreeMap::new(),
+            ))
+        } else {
+            None
+        };
         let discovered_global_libdefs = parse_results.discovered_global_libdefs_state();
         let CollatedParseResults {
             parsed: parsed_set,
@@ -3925,16 +4425,21 @@ pub fn init_from_scratch(
         // The crawl only reports files that exist, so anything the previous environment
         // knew about and this one didn't find is gone. Its heap entry has to go with it,
         // and the modules it used to provide have to be recommitted below.
-        let dirty_modules_ordered: flow_common_modulename::ModulenameSet = dirty_modules
-            .into_iter()
-            .chain(clear_deleted_heaps(
-                transaction,
-                previous_env,
-                &parsed_set,
-                &unparsed_set,
-                &package_json_files,
-            ))
-            .collect();
+        let dirty_modules_ordered: flow_common_modulename::ModulenameSet =
+            if options.lazy_node_modules {
+                Default::default()
+            } else {
+                dirty_modules
+                    .into_iter()
+                    .chain(clear_deleted_heaps(
+                        transaction,
+                        previous_env,
+                        &parsed_set,
+                        &unparsed_set,
+                        &package_json_files,
+                    ))
+                    .collect()
+            };
 
         let (
             libs_ok,
@@ -3945,14 +4450,18 @@ pub fn init_from_scratch(
             master_cx,
             duplicate_providers,
         ) = if options.ts_augmentation_support.module_enabled() {
-            let duplicate_providers = resolve_for_init(
-                pool,
-                transaction,
-                options,
-                &parsed_set,
-                BTreeMap::new(),
-                dirty_modules_ordered,
-            );
+            let duplicate_providers = if let Some(providers) = early_providers {
+                providers
+            } else {
+                resolve_for_init(
+                    pool,
+                    transaction,
+                    options,
+                    &parsed_set,
+                    BTreeMap::new(),
+                    dirty_modules_ordered,
+                )
+            };
 
             // The libraries are loaded once the requires are resolved, so that the modules
             // that `declare module` blocks augment are known.
@@ -4014,14 +4523,18 @@ pub fn init_from_scratch(
                 ErrorSuppressions::empty(),
             );
 
-            let duplicate_providers = resolve_for_init(
-                pool,
-                transaction,
-                options,
-                &parsed_set,
-                BTreeMap::new(),
-                dirty_modules_ordered,
-            );
+            let duplicate_providers = if let Some(providers) = early_providers {
+                providers
+            } else {
+                resolve_for_init(
+                    pool,
+                    transaction,
+                    options,
+                    &parsed_set,
+                    BTreeMap::new(),
+                    dirty_modules_ordered,
+                )
+            };
 
             let master_cx = if options.ts_augmentation_support.global_enabled()
                 && !ts_augmentation_files.is_empty()
@@ -4321,6 +4834,11 @@ pub fn init(
                             &transaction.handle(),
                             options.root.as_path(),
                             None,
+                            if options.lazy_node_modules {
+                                focus_targets.as_ref()
+                            } else {
+                                None
+                            },
                         );
                         (transaction, env, libs_ok)
                     })
@@ -4339,6 +4857,11 @@ pub fn init(
                     &transaction.handle(),
                     options.root.as_path(),
                     None,
+                    if options.lazy_node_modules {
+                        focus_targets.as_ref()
+                    } else {
+                        None
+                    },
                 );
                 (transaction, env, libs_ok)
             })
@@ -4549,12 +5072,30 @@ fn reinit_full_check(
             flow_hh_logger::info!(
                 "Reiniting with a full check after {changed_file_count} TypeScript global declaration changes."
             );
+            let requested =
+                if options.lazy_node_modules && !files_to_force.dependencies().is_empty() {
+                    let mut requested = files_to_force.dependencies().dupe();
+                    // A single contents request may need several rounds (manifest, entry
+                    // point, declarations). Don't drop the previous round's globals.
+                    requested.extend(
+                        env.discovered_global_libdefs()
+                            .iter()
+                            .chain(env.global_augmentation_files().iter())
+                            .chain(env.master_cx.augmentation_index().augmentation_files.iter())
+                            .filter(|file| !changed_declaration_files.contains(*file))
+                            .duped(),
+                    );
+                    Some(requested)
+                } else {
+                    None
+                };
             let (new_env, libs_ok) = init_from_scratch(
                 options,
                 pool,
                 &transaction.handle(),
                 options.root.as_path(),
                 Some(env.as_ref()),
+                requested.as_ref(),
             );
             let new_global_count = new_env.discovered_global_libdefs().len();
             let inventory_file_count = new_env.files.len() + new_env.unparsed.len();
@@ -5130,7 +5671,18 @@ pub fn check_once(
     // fetch function contributes a `FetchSavedState` child profile.
     with_timer(&options, "FetchSavedState", || {});
 
-    let (env, libs_ok) = init_from_scratch(&options, pool, &transaction.handle(), root, None);
+    let (env, libs_ok) = init_from_scratch(
+        &options,
+        pool,
+        &transaction.handle(),
+        root,
+        None,
+        if options.lazy_node_modules {
+            focus_targets.as_ref()
+        } else {
+            None
+        },
+    );
     let env = if libs_ok {
         let (env, _first_internal_error) = if options.lazy_mode {
             match focus_targets {

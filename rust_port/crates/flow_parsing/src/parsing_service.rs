@@ -16,6 +16,7 @@ use dupe::IterDupedExt;
 use flow_common::docblock::Docblock;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
+use flow_common::options::ModuleSystem;
 use flow_common::options::Options;
 use flow_common::platform_set;
 use flow_common_modulename::HasteModuleInfo;
@@ -491,6 +492,23 @@ fn file_contributes_to_global_scope(options: &Options, file: &FileKey, content: 
             && has_top_level_declare_global(&ast))
 }
 
+/// An update for an uncrawled file may invalidate a phantom dependency, but is not
+/// by itself a reason to parse the file (or inspect it for global declarations).
+pub fn is_deferred_node_module(
+    options: &Options,
+    transaction: &Transaction,
+    file: &FileKey,
+) -> bool {
+    !file.is_lib_file()
+        && !(options.module_system == ModuleSystem::Haste && file.check_suffix("/package.json"))
+        && files::under_node_modules(
+            &options.file_options,
+            &options.root,
+            Path::new(file.as_str()),
+        )
+        && transaction.get_parse(file).is_none()
+}
+
 /// The declaration files among `files` whose bytes on disk no longer match the parse heap.
 ///
 /// Existing TypeScript global augmentation contributors are also included. A changed TypeScript
@@ -506,6 +524,8 @@ pub fn changed_declaration_files<'a>(
         .into_iter()
         .filter(|file| {
             if file.is_lib_file()
+                || (options.lazy_node_modules
+                    && is_deferred_node_module(options, transaction, file))
                 || files::is_configured_lib_file(&options.file_options, &file.to_absolute())
             {
                 return false;

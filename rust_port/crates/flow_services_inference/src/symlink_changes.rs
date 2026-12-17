@@ -40,7 +40,10 @@ pub(crate) fn package_json_paths_through_links(
         .filter(|file| {
             is_package_json(file) && {
                 let package = reader.get_package_info(file);
-                package.is_some() && package != reader.get_package_info_committed(file)
+                (package.is_some() && package != reader.get_package_info_committed(file))
+                    || (options.lazy_node_modules
+                        && reader.get_parse(file).is_none()
+                        && file.to_path_buf().is_file())
             }
         })
         .map(FileKey::to_absolute)

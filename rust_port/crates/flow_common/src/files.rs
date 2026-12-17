@@ -31,6 +31,7 @@ use flow_parser::file_key::FileKey;
 use flow_parser::file_key::has_dts_ext;
 use regex::Regex;
 
+use crate::options::ModuleSystem;
 use crate::path_matcher::PathMatcher;
 use crate::path_matcher::RootedGlob;
 use crate::sys_utils::normalize_filename_dir_sep;
@@ -1151,11 +1152,106 @@ fn crawl_path_filter(
         && realpath_filter(options, path, all, include_libdef)
 }
 
+/// A file reached through an in-scope directory link can have a real path outside
+/// the project. Its siblings were also visible through that directory.
+pub fn linked_parent(options: &FileOptions, root: &Path, file: &FileKey) -> Option<PathBuf> {
+    if !file.as_str().starts_with("../") {
+        return None;
+    }
+    let mut path = file.to_path_buf();
+    if path_is_in_crawl_scope(options, root, None, &path, true) {
+        return None;
+    }
+    path.pop();
+    Some(path)
+}
+
+/// Apply the crawl filters to both the requested path and the canonical heap key.
+pub fn lazy_node_module_file(
+    options: &FileOptions,
+    root: &Path,
+    path: &Path,
+    linked: bool,
+) -> Option<FileKey> {
+    if !(linked || path_is_in_crawl_scope(options, root, None, path, true))
+        || !realpath_filter(options, path, false, true)
+    {
+        return None;
+    }
+    let Ok(real_path) = cached_canonicalize(path) else {
+        return None;
+    };
+    if !real_path.is_file()
+        || (real_path != path && !realpath_filter(options, &real_path, false, true))
+    {
+        return None;
+    }
+    Some(filename_from_string(options, real_path.to_str()?))
+}
+
+/// When a resolver directory didn't exist yet, resolution left a phantom on the
+/// package manifest, even for a package that will only have an index file.
+pub fn package_manifest(options: &FileOptions, file: &FileKey) -> Option<FileKey> {
+    let path = file.to_path_buf();
+    let dir = path
+        .ancestors()
+        .skip(1)
+        .find(|p| is_node_module(options, &p.to_string_lossy()))?;
+    let mut parts = path
+        .strip_prefix(dir)
+        .expect("directory is an ancestor")
+        .iter();
+    let first = parts.next()?;
+    let mut package = dir.join(first);
+    if first.to_str()?.starts_with('@') {
+        package.push(parts.next()?);
+    }
+    if package == path {
+        package.set_extension("");
+    }
+    Some(FileKey::json_file_of_absolute(
+        package.join("package.json").to_str()?,
+    ))
+}
+
+pub fn under_node_modules(options: &FileOptions, root: &Path, path: &Path) -> bool {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .components()
+        .any(|component| {
+            options
+                .node_resolver_dirnames
+                .iter()
+                .any(|name| component.as_os_str() == OsStr::new(name))
+        })
+}
+
 /// Whether the initial full crawl covers a path, making an absent alias mapping conclusive.
 pub fn initial_crawl_covers_path(options: &FileOptions, root: &Path, path: &Path) -> bool {
     path_is_in_crawl_scope(options, root, None, path, true)
         && (wanted_filter(options, path, false, true)
             || has_symlink_ancestor_under_root(root, path, &mut HashMap::new()))
+}
+
+// A haste_commonjs package is global, and its name need not match its directory.
+// Visit only the manifests at the package boundary, including @scope/package.
+fn for_each_package_manifest(dir: &Path, mut visit: impl FnMut(PathBuf)) {
+    let Ok(packages) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in packages.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with('@') {
+            if let Ok(scoped) = std::fs::read_dir(entry.path()) {
+                for package in scoped.flatten() {
+                    visit(package.path().join("package.json"));
+                }
+            }
+        } else if !name.starts_with('.') {
+            visit(entry.path().join("package.json"));
+        }
+    }
 }
 
 /// Creates a "next" function for finding the files in a given FlowConfig root.
@@ -1172,9 +1268,12 @@ pub fn make_next_files(
     sort: bool,
     options: Arc<FileOptions>,
     include_libdef: bool,
+    lazy_node_modules: Option<ModuleSystem>,
     symlink_map: Option<&SymlinkMap>,
     mut send_chunked: impl FnMut(Vec<PathBuf>),
 ) {
+    let haste_packages = lazy_node_modules == Some(ModuleSystem::Haste);
+    let lazy_node_modules = lazy_node_modules.is_some();
     let node_module_filter = |file: &str| is_node_module(&options, file);
 
     let starting_point_paths = {
@@ -1195,8 +1294,24 @@ pub fn make_next_files(
         } else {
             starting_point_paths.extend(watched_paths(&options));
         }
+        if lazy_node_modules {
+            starting_point_paths.retain(|path| {
+                !under_node_modules(&options, root, path)
+                    || is_in_flowlib(&options, &path.to_string_lossy())
+            });
+        }
         starting_point_paths.sort();
         starting_point_paths.dedup_by(|b, a| b.starts_with(&*a));
+        // Explicit libraries are roots even when installed inside a deferred directory.
+        if lazy_node_modules && include_libdef {
+            starting_point_paths.extend(
+                options
+                    .lib_paths
+                    .iter()
+                    .filter(|p| under_node_modules(&options, root, p))
+                    .cloned(),
+            );
+        }
         starting_point_paths
     };
 
@@ -1224,6 +1339,14 @@ pub fn make_next_files(
                 // is already in. Either can close a cycle, e.g. between packages linked into each
                 // other's node_modules.
                 for entry in children.iter_mut().flatten() {
+                    // Keep the directory entry (and hence its container) but never read its children.
+                    if lazy_node_modules && entry.read_children.is_some()
+                        && is_node_module(&duped_options, &entry.path().to_string_lossy())
+                        && !duped_options.lib_paths.iter().any(|lib| entry.path().starts_with(lib))
+                    {
+                        entry.read_children = None;
+                        continue;
+                    }
                     if entry.read_children.is_none() || !entry.path_is_symlink() {
                         continue;
                     }
@@ -1234,6 +1357,7 @@ pub fn make_next_files(
                     // path.
                     let crawled_directly = entry.parent_path().starts_with(&root_buf)
                         && target.starts_with(&crawl_root)
+                        && !(lazy_node_modules && under_node_modules(&duped_options, &root_buf, &target))
                         // The crawl reports everything under the target itself.
                         && (duped_options.implicitly_include_root
                             || duped_options.includes.matches_subtree(&target.to_string_lossy()))
@@ -1257,6 +1381,20 @@ pub fn make_next_files(
                 let path = entry.path();
                 let path_str = path.to_string_lossy();
                 if node_module_filter(path_str.as_ref()) {
+                    if haste_packages && entry.read_children.is_none() {
+                        for_each_package_manifest(&path, |manifest| {
+                            if let Some(file) = lazy_node_module_file(&options, root, &manifest, false) {
+                                let path = file.to_path_buf();
+                                if reported_real_paths.insert(path.clone()) {
+                                    chunk.push(path);
+                                    if chunk.len() == MAX_FILES {
+                                        chunk.reverse();
+                                        send_chunked(std::mem::take(&mut chunk));
+                                    }
+                                }
+                            }
+                        });
+                    }
                     let dirname = Path::new(&*path_str)
                         .parent()
                         .map(|p| p.to_string_lossy().to_string())

@@ -1268,6 +1268,7 @@ where
             &transaction,
             root,
             None,
+            None,
         );
         let roots = with_memory_timer(options, "CodemodTargets", || {
             let file_options = &options.file_options;
@@ -1528,6 +1529,7 @@ where
             pool,
             &reader,
             root,
+            None,
             None,
         );
         let file_options = &options.file_options;
