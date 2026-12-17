@@ -451,6 +451,19 @@ fn check_polarity_impl<'cx>(
                 TypeStrictnessKind::Flow,
             )?;
         }
+        // `IgnoreLiteralIndexerKeys` only drops index signatures from the type it wraps.
+        TypeInner::EvalT {
+            type_: inner_t,
+            defer_use_t,
+            ..
+        } if matches!(
+            defer_use_t.deref(),
+            type_::TypeDestructorTInner(_, _, d)
+                if matches!(d.deref(), Destructor::IgnoreLiteralIndexerKeys(_))
+        ) =>
+        {
+            check_polarity_impl(cx, env, trace, seen, tparams, polarity, inner_t)?;
+        }
         // TODO
         TypeInner::EvalT { .. } => {}
         TypeInner::DefT(_, d) => match d.deref() {

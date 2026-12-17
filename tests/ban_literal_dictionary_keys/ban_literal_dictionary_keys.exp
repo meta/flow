@@ -1631,5 +1631,20 @@ References:
                                    ^^^^^^^^^ [1]
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:475:53
 
-Found 152 errors
+Cannot use `X` [1] in an input/output position because `X` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   test.js:475:53
+   475|   type CovariantValue<out X> = {[key: VarianceKey]: X}; // error: incompatible-variance
+                                                            ^
+
+References:
+   test.js:475:27
+   475|   type CovariantValue<out X> = {[key: VarianceKey]: X}; // error: incompatible-variance
+                                  ^ [1]
+
+
+
+Found 153 errors

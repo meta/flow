@@ -206,35 +206,6 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test.js:19:1
 
-Cannot extend `C<{bar: string, foo: number, ...}>` [1] with `D` [2] because in property `x`: property `qux` is missing
-in `{[key: keyof {bar: string, foo: number, ...}]: any}` [3] but exists in `{foo: number, qux: boolean, ...}` [4]. Any
-property that does not exist in `{[key: keyof {bar: string, foo: number, ...}]: any}` [3] must be compatible with its
-indexer `keyof {bar: string, foo: number, ...}` [5]. [incompatible-type]
-
-   test.js:19:1
-       v---------------------------------------------------
-   19| class D extends C<{foo: number, bar: string, ...}> {
-   20|   x: { foo: number, qux: boolean, ... }; // error: qux not found
-   21| }
-       ^ [2]
-
-References:
-   test.js:19:17
-   19| class D extends C<{foo: number, bar: string, ...}> {
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:17:6
-   17|   x: {[key: keyof X]: any}; // object with larger key set than X's
-            ^^^^^^^^^^^^^^^^^^^^^ [3]
-   test.js:20:6
-   20|   x: { foo: number, qux: boolean, ... }; // error: qux not found
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   test.js:17:13
-   17|   x: {[key: keyof X]: any}; // object with larger key set than X's
-                   ^^^^^^^ [5]
-
-
-Error ----------------------------------------------------------------------------------------------------- test.js:19:1
-
 Cannot extend `C<{bar: string, foo: number, ...}>` [1] with `D` [2] because in property `x` > the indexer property's
 key: property `qux` is missing in `{bar: string, foo: number, ...}` [3]. [prop-missing]
 
@@ -255,6 +226,34 @@ References:
    test.js:19:19
    19| class D extends C<{foo: number, bar: string, ...}> {
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:20:6
+
+Cannot extend `C<{bar: string, foo: number, ...}>` [1] with `D` [2] because in property `x`: an index signature
+declaring the expected key / value type is missing in `{foo: number, qux: boolean, ...}` [3] but exists in
+`{[key: keyof {bar: string, foo: number, ...}]: any}` [4]. [incompatible-type]
+
+This property is invariantly typed. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
+
+   test.js:20:6
+   20|   x: { foo: number, qux: boolean, ... }; // error: qux not found
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+References:
+   test.js:19:17
+   19| class D extends C<{foo: number, bar: string, ...}> {
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   test.js:19:1
+       v---------------------------------------------------
+   19| class D extends C<{foo: number, bar: string, ...}> {
+   20|   x: { foo: number, qux: boolean, ... }; // error: qux not found
+   21| }
+       ^ [2]
+   test.js:17:6
+   17|   x: {[key: keyof X]: any}; // object with larger key set than X's
+            ^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 

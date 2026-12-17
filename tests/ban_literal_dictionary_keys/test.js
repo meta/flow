@@ -467,3 +467,16 @@ const ctxObj: {[key: 'a']: (x: number) => void} = { // error on key + extra prop
   type ValueKey = keyof typeof valueKeyedCopy;
   valueKeyed.foo as number; // ok
 }
+
+// --- A type whose keys are known once resolved relates as the object type it wraps ---
+{
+  // The variance of a type parameter is checked through the object type it wraps
+  type VarianceKey = string;
+  type CovariantValue<out X> = {[key: VarianceKey]: X}; // error: incompatible-variance
+
+  // The object type is unified in place of its wrapper, as an object type keyed by `string` is
+  type UnifiedKey = string;
+  declare const takesReadonly: (v: {filters: {readonly [key: UnifiedKey]: number}}) => void;
+  declare const writable: {filters: {[key: UnifiedKey]: number}};
+  takesReadonly(writable); // ok
+}

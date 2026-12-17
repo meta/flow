@@ -693,10 +693,59 @@ fn __unify_inner<'cx>(
             }
         }
         _ => {
-            naive_unify(cx, env, trace, use_op, t1, t2)?;
+            // `IgnoreLiteralIndexerKeys` only drops index signatures from the type it wraps, so the
+            // type it evaluates to is unified in its place.
+            let evaluated1 = ignore_literal_indexer_keys_evaluation(cx, env, trace, &use_op, t1)?;
+            let evaluated2 = ignore_literal_indexer_keys_evaluation(cx, env, trace, &use_op, t2)?;
+            if evaluated1.is_some() || evaluated2.is_some() {
+                rec_unify(
+                    cx,
+                    env,
+                    trace,
+                    use_op,
+                    UnifyCause::Uncategorized,
+                    None,
+                    evaluated1.as_ref().unwrap_or(t1),
+                    evaluated2.as_ref().unwrap_or(t2),
+                )?;
+            } else {
+                naive_unify(cx, env, trace, use_op, t1, t2)?;
+            }
         }
     }
     Ok(())
+}
+
+fn ignore_literal_indexer_keys_evaluation<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    use_op: &UseOp,
+    t: &Type,
+) -> Result<Option<Type>, FlowJsException> {
+    let TypeInner::EvalT {
+        type_,
+        defer_use_t,
+        id,
+    } = t.deref()
+    else {
+        return Ok(None);
+    };
+    let TypeDestructorTInner(_, reason, d) = defer_use_t.deref();
+    if !matches!(d.deref(), Destructor::IgnoreLiteralIndexerKeys(_)) {
+        return Ok(None);
+    }
+    let evaluated = eval_helpers::mk_type_destructor(
+        cx,
+        env,
+        trace,
+        use_op.dupe(),
+        reason,
+        type_,
+        d,
+        id.dupe(),
+    )?;
+    Ok(Some(evaluated))
 }
 
 pub(super) fn unify_props<'cx>(
