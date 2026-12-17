@@ -1527,40 +1527,19 @@ fn check_interface_merge_conflicts<'cx>(cx: &mut Context<'cx>) -> Result<(), Job
                         k,
                     )
                 };
-                if !flow_typing_flow_common::dict_key::is_trivial_non_literal(&k) {
-                    use flow_typing_flow_common::flow_js_utils::FlowJsException;
-                    use flow_typing_type::type_util;
-
-                    let is_lit =
-                        flow_typing_flow_common::dict_key::has_literal_dictionary_key_with(
-                            cx,
-                            &k,
-                            |cx, env, trace, t| {
-                                match cx.with_suppressed_errors(|cx| {
-                                    flow_typing_flow_js::flow_js::FlowJs::reached_concrete_types_for_inspection_with_env(
-                                        cx,
-                                        env,
-                                        Some(trace),
-                                        type_util::reason_of_t(t),
-                                        t,
-                                    )
-                                }) {
-                                    Ok(c) => Ok(Some(c)),
-                                    Err(FlowJsException::WorkerCanceled(c)) => {
-                                        Err(JobError::Canceled(c))
-                                    }
-                                    Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
-                                    Err(FlowJsException::DebugThrow { loc }) => {
-                                        Err(JobError::DebugThrow { loc })
-                                    }
-                                    Err(_) => Ok(None),
-                                }
-                            },
-                        )?;
-                    if is_lit {
-                        continue;
-                    }
-                }
+                // A declaration contributes the index signatures it keeps: a key keeps its members
+                // that are not literal, and its index signature is ignored when none is left.
+                let Some(k) = flow_typing_flow_common::dict_key::index_key(
+                    Some(&mut *cx),
+                    &k,
+                    |cx, env, trace, t| {
+                        let cx = cx.expect("index_key passes the context it is given");
+                        flow_typing_flow_js::indexer_key_kit::key_members(cx, env, trace, t)
+                    },
+                )?
+                else {
+                    continue;
+                };
                 let v = if tparam_subst_map.is_empty() {
                     v
                 } else {

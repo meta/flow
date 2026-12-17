@@ -46,3 +46,12 @@ interface M7 { [k: string]: string; } // ERROR: string ~> number
 interface M8 { [index: number]: number; }
 interface M8 { [k: string]: number; }
 interface M8 { [k: string]: string; } // ERROR: string ~> number
+
+// A key keeps its members that are not literal, which still conflict
+interface P { [k: 'a' | string]: string; } // OK: `'a' | string` is `string`
+interface P { [k: string]: number; } // ERROR: number ~> string
+
+type PLit = 'a' | number;
+interface Q { [k: PLit]: string; } // ERROR: literal-dictionary-key
+interface Q { [k: number]: number; } // ERROR: number ~> string
+interface Q { [k: 'a']: number; } // ERROR: literal-dictionary-key, but no conflict

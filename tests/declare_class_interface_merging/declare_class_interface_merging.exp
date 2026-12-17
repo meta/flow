@@ -469,6 +469,66 @@ References:
                                    ^^^^^^ [3]
 
 
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:52:11
+
+Cannot merge this interface declaration with previous declaration interface `P` [1] because of conflicting property
+types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:52:11
+   52| interface P { [k: string]: number; } // ERROR: number ~> string
+                 ^
+
+References:
+   indexer_conflict.js:51:11
+   51| interface P { [k: 'a' | string]: string; } // OK: `'a' | string` is `string`
+                 ^ [1]
+   indexer_conflict.js:52:28
+   52| interface P { [k: string]: number; } // ERROR: number ~> string
+                                  ^^^^^^ [2]
+   indexer_conflict.js:51:34
+   51| interface P { [k: 'a' | string]: string; } // OK: `'a' | string` is `string`
+                                        ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:55:19
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   55| interface Q { [k: PLit]: string; } // ERROR: literal-dictionary-key
+                         ^^^^
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:56:11
+
+Cannot merge this interface declaration with previous declaration interface `Q` [1] because of conflicting property
+types because `number` [2] is incompatible with `string` [3]. [incompatible-type]
+
+   indexer_conflict.js:56:11
+   56| interface Q { [k: number]: number; } // ERROR: number ~> string
+                 ^
+
+References:
+   indexer_conflict.js:55:11
+   55| interface Q { [k: PLit]: string; } // ERROR: literal-dictionary-key
+                 ^ [1]
+   indexer_conflict.js:56:28
+   56| interface Q { [k: number]: number; } // ERROR: number ~> string
+                                  ^^^^^^ [2]
+   indexer_conflict.js:55:26
+   55| interface Q { [k: PLit]: string; } // ERROR: literal-dictionary-key
+                                ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- indexer_conflict.js:57:19
+
+An index signature parameter type cannot be a literal type. Consider using a mapped object type or an object type
+instead. [literal-dictionary-key]
+
+   57| interface Q { [k: 'a']: number; } // ERROR: literal-dictionary-key, but no conflict
+                         ^^^
+
+
 Error ------------------------------------------------------------------------------------------- interface_first.js:7:1
 
 Cannot cast `c.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -798,4 +858,4 @@ References:
 
 
 
-Found 46 errors
+Found 50 errors
