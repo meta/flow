@@ -11,13 +11,17 @@
 
 use std::collections::BTreeSet;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::ops::Deref;
 
 use dupe::Dupe;
 use flow_typing_context::Context;
 use flow_typing_flow_common::flow_js_utils;
+use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_type::type_::BoundedId;
 use flow_typing_type::type_::DefTInner;
+use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::InstType;
 use flow_typing_type::type_::InstanceKind;
 use flow_typing_type::type_::ObjKind;
@@ -25,10 +29,12 @@ use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::eval;
 use flow_typing_type::type_::nominal;
 use flow_utils_concurrency::job_error::JobError;
 
 use crate::flow_js::FlowJs;
+use crate::flow_js::TryEvalDestructor;
 
 // These tags represent sets of values that have no overlap.
 // - ObjTag represents objects that are not callable. Callable objects are associated
@@ -60,8 +66,6 @@ pub mod type_tag {
 
 pub type TypeTagSet = BTreeSet<type_tag::TypeTag>;
 
-const MAX_TAG_VISITS: usize = 256;
-
 #[derive(Clone, Dupe)]
 struct TypeByPtr(Type);
 
@@ -79,23 +83,126 @@ impl std::hash::Hash for TypeByPtr {
     }
 }
 
-struct TagState<'a> {
-    env: &'a FlowJsEnv,
-    active: Vec<Type>,
-    memo: HashMap<TypeByPtr, Option<TypeTagSet>>,
-    budget: usize,
-    hit_cutoff: bool,
+#[derive(Clone, Copy)]
+struct CycleDeps {
+    min_dep: u32,
+    max_dep: u32,
 }
 
-impl<'a> TagState<'a> {
-    fn new(env: &'a FlowJsEnv) -> Self {
+impl CycleDeps {
+    fn single(level: u32) -> Self {
         Self {
-            env,
-            active: Vec::new(),
-            memo: HashMap::new(),
-            budget: MAX_TAG_VISITS,
-            hit_cutoff: false,
+            min_dep: level,
+            max_dep: level,
         }
+    }
+
+    fn merge(self, other: Self) -> Self {
+        Self {
+            min_dep: self.min_dep.min(other.min_dep),
+            max_dep: self.max_dep.max(other.max_dep),
+        }
+    }
+}
+
+enum TagOutcome {
+    Tags(TypeTagSet),
+    Unknown,
+    /// Cut off by one or more active frames (`Tvar`, `Nominal`, or `Eval`) pushed during this
+    /// `tag_of_t` call: `min_dep` is the shallowest frame depended on (when `min_dep >= level` on
+    /// pop, the cycle is self-contained and promotes to `Unknown`), and `max_dep` is the deepest
+    /// frame depended on (bucketed in `TagMemo::cycle_cutoff` and evicted as soon as `max_dep`
+    /// pops so cyclic diamond DAGs run in O(V + E) without poisoning sibling subtrees).
+    CycleCutOff(CycleDeps),
+    /// Cut off by `cx.recursion_limit()` on `DepthTrace`; depends on call depth.
+    DepthCutOff,
+}
+
+impl TagOutcome {
+    fn into_option(self) -> Option<TypeTagSet> {
+        match self {
+            TagOutcome::Tags(tags) => Some(tags),
+            TagOutcome::Unknown | TagOutcome::CycleCutOff(_) | TagOutcome::DepthCutOff => None,
+        }
+    }
+}
+
+#[derive(Default)]
+struct TagMemo {
+    /// Permanent memo for outcomes independent of any pushed cycle frame.
+    permanent: HashMap<TypeByPtr, Option<TypeTagSet>>,
+    /// `CycleCutOff(deps)` outcomes valid while every pushed frame `1..=deps.max_dep` stays active.
+    cycle_cutoff: HashMap<TypeByPtr, CycleDeps>,
+    /// Keys recorded in `cycle_cutoff` at each 1-based pushed frame level, popped on frame exit.
+    cycle_buckets: Vec<Vec<TypeByPtr>>,
+    active_tvars: Vec<(i32, u32)>,
+    active_nominals: Vec<(nominal::Id, u32)>,
+    active_evals: Vec<(eval::Id, u32)>,
+}
+
+impl TagMemo {
+    fn push_level(&mut self) -> u32 {
+        self.cycle_buckets.push(Vec::new());
+        self.cycle_buckets.len() as u32
+    }
+
+    fn pop_level(&mut self, level: u32) {
+        if let Some(keys) = self.cycle_buckets.pop() {
+            for key in keys {
+                if self
+                    .cycle_cutoff
+                    .get(&key)
+                    .is_some_and(|deps| deps.max_dep == level)
+                {
+                    self.cycle_cutoff.remove(&key);
+                }
+            }
+        }
+    }
+
+    fn insert_cycle_cutoff(&mut self, key: TypeByPtr, deps: CycleDeps) {
+        if deps.max_dep >= 1 && (deps.max_dep as usize) <= self.cycle_buckets.len() {
+            self.cycle_cutoff.insert(key.dupe(), deps);
+            self.cycle_buckets[(deps.max_dep - 1) as usize].push(key);
+        }
+    }
+
+    fn tvar_level(&self, id: i32) -> u32 {
+        self.active_tvars
+            .iter()
+            .rev()
+            .find_map(|&(prev, lvl)| (prev == id).then_some(lvl))
+            .unwrap_or(0)
+    }
+
+    fn nominal_deps(&self, id: &nominal::Id) -> Option<CycleDeps> {
+        let mut deps: Option<CycleDeps> = None;
+        for (prev, lvl) in &self.active_nominals {
+            if prev == id {
+                let single = CycleDeps::single(*lvl);
+                deps = Some(deps.map_or(single, |cur| cur.merge(single)));
+            }
+        }
+        deps
+    }
+
+    fn eval_level(&self, id: &eval::Id) -> u32 {
+        self.active_evals
+            .iter()
+            .rev()
+            .find_map(|(prev, lvl)| (prev == id).then_some(*lvl))
+            .unwrap_or(0)
+    }
+}
+
+fn pop_outcome(level: u32, outcome: TagOutcome) -> TagOutcome {
+    match outcome {
+        TagOutcome::CycleCutOff(deps) if deps.min_dep >= level => TagOutcome::Unknown,
+        TagOutcome::CycleCutOff(deps) => TagOutcome::CycleCutOff(CycleDeps {
+            min_dep: deps.min_dep,
+            max_dep: deps.max_dep.min(level - 1),
+        }),
+        other => other,
     }
 }
 
@@ -206,173 +313,243 @@ fn tag_of_inst(inst: &InstType) -> Option<TypeTagSet> {
 
 fn tag_of_t_rec<'cx>(
     cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
     t: &Type,
-    state: &mut TagState<'_>,
-) -> Result<Option<TypeTagSet>, JobError> {
-    if state.budget == 0 {
-        state.hit_cutoff = true;
-        return Ok(None);
-    }
-    state.budget -= 1;
+    memo: &mut TagMemo,
+) -> Result<TagOutcome, JobError> {
     match t.deref() {
         TypeInner::DefT(_, deref!(DefTInner::PolyT(deref!(PolyTData { t_out, .. })))) => {
-            tag_of_t_rec(cx, t_out, state)
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(TagOutcome::DepthCutOff);
+            }
+            tag_of_t_rec(cx, env, trace, t_out, memo)
         }
-        TypeInner::DefT(_, d) => Ok(tag_of_def_t(cx, d.deref())),
+        TypeInner::DefT(_, d) => Ok(match tag_of_def_t(cx, d.deref()) {
+            Some(tags) => TagOutcome::Tags(tags),
+            None => TagOutcome::Unknown,
+        }),
         TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => {
-            Ok(tag_of_inst(&instance.inst))
+            Ok(match tag_of_inst(&instance.inst) {
+                Some(tags) => TagOutcome::Tags(tags),
+                None => TagOutcome::Unknown,
+            })
         }
         TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
-            let resolved = cx.find_resolved(t);
-            if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
-                Ok(None)
-            } else {
-                tag_of_t_rec(cx, &resolved, state)
+            let mut inline = [0i32; 8];
+            let mut inline_len = 0usize;
+            let mut overflow: Option<Vec<i32>> = None;
+            let mut active_hit_id = None;
+            let Ok(res) = Context::find_resolved_with(&mut *cx, t, true, |cx, tvar| {
+                let id = tvar.id() as i32;
+                if env.is_tvar_active(id) {
+                    active_hit_id = Some(id);
+                    return Ok::<_, std::convert::Infallible>(None);
+                }
+                if inline_len < inline.len() {
+                    inline[inline_len] = id;
+                    inline_len += 1;
+                } else {
+                    overflow.get_or_insert_with(Vec::new).push(id);
+                }
+                Ok(Some(cx.resolve_tvar(id)))
+            });
+            let resolved = match res {
+                flow_typing_context::FindResolved::Type(resolved) => resolved,
+                flow_typing_context::FindResolved::Stopped(_) => {
+                    let hit_level = active_hit_id.map_or(0, |id| memo.tvar_level(id));
+                    return Ok(if hit_level == 0 {
+                        TagOutcome::Unknown
+                    } else {
+                        TagOutcome::CycleCutOff(CycleDeps::single(hit_level))
+                    });
+                }
+                flow_typing_context::FindResolved::Cycle(_) => return Ok(TagOutcome::Unknown),
+            };
+            if inline_len == 0 || !flow_js_utils::is_recursive_inspection_target(&resolved) {
+                return tag_of_t_rec(cx, env, trace, &resolved, memo);
             }
+            let level = memo.push_level();
+            let saved_tvars = memo.active_tvars.len();
+            let mut next_env = env.dupe();
+            for &id in &inline[..inline_len] {
+                next_env = next_env.push_tvar_unchecked(id);
+                memo.active_tvars.push((id, level));
+            }
+            if let Some(extra) = overflow {
+                for id in extra {
+                    next_env = next_env.push_tvar_unchecked(id);
+                    memo.active_tvars.push((id, level));
+                }
+            }
+            let res = tag_of_t_rec(cx, &next_env, trace, &resolved, memo);
+            memo.active_tvars.truncate(saved_tvars);
+            memo.pop_level(level);
+            res.map(|outcome| pop_outcome(level, outcome))
         }
         TypeInner::NominalT { nominal_type, .. } => {
             if matches!(
                 nominal_type.nominal_id,
                 nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForRunningEvaluation(_))
-            ) || state.active.iter().any(|s| Type::ptr_eq(s, t))
-            {
-                state.hit_cutoff = true;
-                return Ok(None);
+            ) {
+                return Ok(TagOutcome::Unknown);
             }
-            state.active.push(t.dupe());
-            let inner = flow_js_utils::visible_underlying_t(cx, nominal_type)
-                .or(nominal_type.upper_t.as_ref());
-            let result = match inner {
-                Some(inner) => tag_of_t_rec(cx, inner, state),
-                None => Ok(None),
+            let Some(inner) = flow_js_utils::visible_underlying_t(cx, nominal_type)
+                .or(nominal_type.upper_t.as_ref())
+            else {
+                return Ok(TagOutcome::Unknown);
             };
-            state.active.pop();
-            result
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(TagOutcome::DepthCutOff);
+            }
+            if !matches!(
+                inner.deref(),
+                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
+            ) && !flow_js_utils::is_recursive_inspection_target(inner)
+            {
+                return tag_of_t_rec(cx, env, trace, inner, memo);
+            }
+            let Some(bound_env) = instantiation_utils::type_app_expansion::push_bound_unless_loop(
+                cx,
+                env,
+                &BoundedId::Nominal(nominal_type.dupe()),
+            ) else {
+                return Ok(match memo.nominal_deps(&nominal_type.nominal_id) {
+                    Some(deps) => TagOutcome::CycleCutOff(deps),
+                    None => TagOutcome::Unknown,
+                });
+            };
+            let level = memo.push_level();
+            memo.active_nominals
+                .push((nominal_type.nominal_id.clone(), level));
+            let res = tag_of_t_rec(cx, &bound_env, trace, inner, memo);
+            memo.active_nominals.pop();
+            memo.pop_level(level);
+            res.map(|outcome| pop_outcome(level, outcome))
         }
         TypeInner::EvalT {
             type_: root,
             defer_use_t,
             id,
         } => {
-            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
-                state.hit_cutoff = true;
-                return Ok(None);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(TagOutcome::DepthCutOff);
             }
-            state.active.push(t.dupe());
-            let result = match FlowJs::try_eval_destructor(
-                cx,
-                state.env,
-                flow_typing_type::type_::DepthTrace::dummy_trace(),
-                root,
-                defer_use_t,
-                id,
-            ) {
-                Ok(crate::flow_js::TryEvalDestructor::Evaluated(evaluated, _)) => {
-                    tag_of_t_rec(cx, &evaluated, state)
+            match FlowJs::try_eval_destructor(cx, env, trace, root, defer_use_t, id)? {
+                TryEvalDestructor::Evaluated(evaluated, next_env) => {
+                    let trace = DepthTrace::rec_trace(trace);
+                    let level = memo.push_level();
+                    memo.active_evals.push((id.dupe(), level));
+                    let res = tag_of_t_rec(cx, &next_env, trace, &evaluated, memo);
+                    memo.active_evals.pop();
+                    memo.pop_level(level);
+                    res.map(|outcome| pop_outcome(level, outcome))
                 }
-                Ok(_) => Ok(None),
-                Err(e) => Err(e),
-            };
-            state.active.pop();
-            result
+                TryEvalDestructor::Cycle => {
+                    let hit_level = memo.eval_level(id);
+                    Ok(if hit_level == 0 {
+                        TagOutcome::Unknown
+                    } else {
+                        TagOutcome::CycleCutOff(CycleDeps::single(hit_level))
+                    })
+                }
+                TryEvalDestructor::LimitExceeded => Ok(TagOutcome::DepthCutOff),
+                TryEvalDestructor::Failed => Ok(TagOutcome::Unknown),
+            }
         }
         TypeInner::IntersectionT(_, rep) => {
             let key = TypeByPtr(t.dupe());
-            if let Some(cached) = state.memo.get(&key) {
-                return Ok(cached.clone());
+            if let Some(cached) = memo.permanent.get(&key) {
+                return Ok(match cached {
+                    Some(tags) => TagOutcome::Tags(tags.clone()),
+                    None => TagOutcome::Unknown,
+                });
             }
-            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
-                state.hit_cutoff = true;
-                return Ok(None);
+            if let Some(&deps) = memo.cycle_cutoff.get(&key) {
+                return Ok(TagOutcome::CycleCutOff(deps));
             }
-            state.active.push(t.dupe());
-            let prev_cutoff = state.hit_cutoff;
-            state.hit_cutoff = false;
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(TagOutcome::DepthCutOff);
+            }
             let mut acc = TypeTagSet::new();
-            let mut all_known = true;
-            let mut has_empty = false;
-            let mut err = None;
+            let mut saw_unknown = false;
+            let mut cycle_deps: Option<CycleDeps> = None;
             for member in rep.members_iter() {
-                match tag_of_t_rec(cx, member, state) {
-                    Ok(Some(tags)) if tags.is_empty() => {
-                        has_empty = true;
-                        break;
+                match tag_of_t_rec(cx, env, trace, member, memo)? {
+                    TagOutcome::Tags(tags) if tags.is_empty() => {
+                        memo.permanent.insert(key, Some(TypeTagSet::new()));
+                        return Ok(TagOutcome::Tags(TypeTagSet::new()));
                     }
-                    Ok(Some(tags)) => acc.extend(tags),
-                    Ok(None) => {
-                        all_known = false;
+                    TagOutcome::Tags(tags) => acc.extend(tags),
+                    TagOutcome::Unknown => saw_unknown = true,
+                    TagOutcome::CycleCutOff(deps) => {
+                        cycle_deps = Some(cycle_deps.map_or(deps, |cur| cur.merge(deps)));
                     }
-                    Err(e) => {
-                        err = Some(e);
-                        break;
-                    }
+                    TagOutcome::DepthCutOff => return Ok(TagOutcome::DepthCutOff),
                 }
             }
-            state.active.pop();
-            let subtree_cutoff = state.hit_cutoff;
-            state.hit_cutoff = prev_cutoff || subtree_cutoff;
-            if let Some(e) = err {
-                return Err(e);
-            }
-            let result = if has_empty {
-                Some(TypeTagSet::new())
-            } else if all_known {
+            if let Some(deps) = cycle_deps {
+                memo.insert_cycle_cutoff(key, deps);
+                Ok(TagOutcome::CycleCutOff(deps))
+            } else if saw_unknown {
+                memo.permanent.insert(key, None);
+                Ok(TagOutcome::Unknown)
+            } else {
                 // Sound over-approximation: a value of `A & B` may carry tags from any
                 // member (e.g. branded primitives, callable subclasses, `C & {...}`).
-                Some(acc)
-            } else {
-                None
-            };
-            if !subtree_cutoff {
-                state.memo.insert(key, result.clone());
+                memo.permanent.insert(key, Some(acc.clone()));
+                Ok(TagOutcome::Tags(acc))
             }
-            Ok(result)
         }
         TypeInner::UnionT(_, rep) => {
             let key = TypeByPtr(t.dupe());
-            if let Some(cached) = state.memo.get(&key) {
-                return Ok(cached.clone());
+            if let Some(cached) = memo.permanent.get(&key) {
+                return Ok(match cached {
+                    Some(tags) => TagOutcome::Tags(tags.clone()),
+                    None => TagOutcome::Unknown,
+                });
             }
-            if state.active.iter().any(|s| Type::ptr_eq(s, t)) {
-                state.hit_cutoff = true;
-                return Ok(None);
+            if let Some(&deps) = memo.cycle_cutoff.get(&key) {
+                return Ok(TagOutcome::CycleCutOff(deps));
             }
-            state.active.push(t.dupe());
-            let prev_cutoff = state.hit_cutoff;
-            state.hit_cutoff = false;
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(TagOutcome::DepthCutOff);
+            }
             let mut acc = TypeTagSet::new();
-            let mut all_known = true;
-            let mut err = None;
             for member in rep.members_iter() {
-                match tag_of_t_rec(cx, member, state) {
-                    Ok(Some(tags)) => acc.extend(tags),
-                    Ok(None) => {
-                        all_known = false;
-                        break;
+                match tag_of_t_rec(cx, env, trace, member, memo)? {
+                    TagOutcome::Tags(tags) => acc.extend(tags),
+                    TagOutcome::Unknown => {
+                        memo.permanent.insert(key, None);
+                        return Ok(TagOutcome::Unknown);
                     }
-                    Err(e) => {
-                        err = Some(e);
-                        break;
+                    TagOutcome::CycleCutOff(deps) => {
+                        memo.insert_cycle_cutoff(key, deps);
+                        return Ok(TagOutcome::CycleCutOff(deps));
                     }
+                    TagOutcome::DepthCutOff => return Ok(TagOutcome::DepthCutOff),
                 }
             }
-            state.active.pop();
-            let subtree_cutoff = state.hit_cutoff;
-            state.hit_cutoff = prev_cutoff || subtree_cutoff;
-            if let Some(e) = err {
-                return Err(e);
-            }
-            let result = all_known.then_some(acc);
-            if !subtree_cutoff {
-                state.memo.insert(key, result.clone());
-            }
-            Ok(result)
+            memo.permanent.insert(key, Some(acc.clone()));
+            Ok(TagOutcome::Tags(acc))
         }
         // Most of the types below should have boiled away thanks to concretization.
-        TypeInner::NamespaceT(ns) => tag_of_t_rec(cx, &ns.values_type, state),
-        TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => Ok(Some(
-            BTreeSet::from([type_tag::TypeTag(type_tag::TypeTagInner::StringTag)]),
-        )),
+        TypeInner::NamespaceT(ns) => {
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(TagOutcome::DepthCutOff);
+            }
+            tag_of_t_rec(cx, env, trace, &ns.values_type, memo)
+        }
+        TypeInner::TemplateLiteralT { .. } | TypeInner::StringMappingT { .. } => {
+            Ok(TagOutcome::Tags(BTreeSet::from([type_tag::TypeTag(
+                type_tag::TypeTagInner::StringTag,
+            )])))
+        }
         TypeInner::GenericT(..)
         | TypeInner::ThisTypeAppT(..)
         | TypeInner::TypeAppT(..)
@@ -381,7 +558,7 @@ fn tag_of_t_rec<'cx>(
         | TypeInner::NullProtoT(_)
         | TypeInner::KeysT(_, _)
         | TypeInner::AnyT(_, _)
-        | TypeInner::PlaceholderT(_) => Ok(None),
+        | TypeInner::PlaceholderT(_) => Ok(TagOutcome::Unknown),
     }
 }
 
@@ -390,29 +567,55 @@ pub fn tag_of_t<'cx>(
     env: &FlowJsEnv,
     t: &Type,
 ) -> Result<Option<TypeTagSet>, JobError> {
-    let mut state = TagState::new(env);
-    tag_of_t_rec(cx, t, &mut state)
+    let mut memo = TagMemo::default();
+    Ok(tag_of_t_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)?.into_option())
+}
+
+/// Whether following the `OpenT`/`AnnotT` chain from `t` hits a tvar already active on
+/// `caller_env` (whose resolution lives outside this walk and could contain `any`), rather than
+/// closing an internal cycle or unresolved self-loop.
+fn hits_caller_active_tvar<'cx>(
+    cx: &mut Context<'cx>,
+    caller_env: &FlowJsEnv,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> bool {
+    let mut hit_caller = false;
+    let Ok(_) = Context::find_resolved_with(cx, t, true, |cx, tvar| {
+        let id = tvar.id() as i32;
+        if caller_env.is_tvar_active(id) {
+            hit_caller = true;
+            return Ok::<_, std::convert::Infallible>(None);
+        }
+        if env.is_tvar_active(id) {
+            return Ok(None);
+        }
+        Ok(Some(cx.resolve_tvar(id)))
+    });
+    hit_caller
 }
 
 fn contains_any_or_placeholder<'cx>(
     cx: &mut Context<'cx>,
+    caller_env: &FlowJsEnv,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     t: &Type,
-    active: &mut Vec<Type>,
-    budget: &mut usize,
+    seen_safe_unions: &mut HashSet<TypeByPtr>,
 ) -> Result<bool, JobError> {
-    if *budget == 0 {
-        return Ok(true);
-    }
-    *budget -= 1;
     match t.deref() {
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(true),
         TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
-            let resolved = cx.find_resolved(t);
-            if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
-                Ok(false)
-            } else {
-                contains_any_or_placeholder(cx, env, &resolved, active, budget)
+            match flow_js_utils::find_resolved_with_env(cx, env, t) {
+                Some((resolved, next_env)) => contains_any_or_placeholder(
+                    cx,
+                    caller_env,
+                    next_env.as_ref().unwrap_or(env),
+                    trace,
+                    &resolved,
+                    seen_safe_unions,
+                ),
+                None => Ok(hits_caller_active_tvar(cx, caller_env, env, t)),
             }
         }
         TypeInner::EvalT {
@@ -420,81 +623,71 @@ fn contains_any_or_placeholder<'cx>(
             defer_use_t,
             id,
         } => {
-            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+            if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(true);
             }
-            active.push(t.dupe());
-            let found = match FlowJs::try_eval_destructor(
-                cx,
-                env,
-                flow_typing_type::type_::DepthTrace::dummy_trace(),
-                root,
-                defer_use_t,
-                id,
-            ) {
-                Ok(crate::flow_js::TryEvalDestructor::Evaluated(evaluated, _)) => {
-                    contains_any_or_placeholder(cx, env, &evaluated, active, budget)
-                }
-                Ok(_) => Ok(true),
-                Err(e) => Err(e),
-            };
-            active.pop();
-            found
+            match FlowJs::try_eval_destructor(cx, env, trace, root, defer_use_t, id)? {
+                TryEvalDestructor::Evaluated(evaluated, next_env) => contains_any_or_placeholder(
+                    cx,
+                    caller_env,
+                    &next_env,
+                    DepthTrace::rec_trace(trace),
+                    &evaluated,
+                    seen_safe_unions,
+                ),
+                TryEvalDestructor::Cycle => Ok(caller_env.is_eval_active(id)),
+                TryEvalDestructor::LimitExceeded | TryEvalDestructor::Failed => Ok(true),
+            }
         }
         TypeInner::UnionT(_, rep) => {
-            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+            let key = TypeByPtr(t.dupe());
+            if seen_safe_unions.contains(&key) {
                 return Ok(false);
             }
-            active.push(t.dupe());
-            let mut found = Ok(false);
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
+                return Ok(true);
+            }
             for m in rep.members_iter() {
-                match contains_any_or_placeholder(cx, env, m, active, budget) {
-                    Ok(true) => {
-                        found = Ok(true);
-                        break;
-                    }
-                    Ok(false) => {}
-                    Err(e) => {
-                        found = Err(e);
-                        break;
-                    }
+                if contains_any_or_placeholder(cx, caller_env, env, trace, m, seen_safe_unions)? {
+                    return Ok(true);
                 }
             }
-            active.pop();
-            found
+            seen_safe_unions.insert(key);
+            Ok(false)
         }
         _ => Ok(false),
     }
 }
 
+#[derive(Default)]
+struct FlattenState {
+    members: Vec<Type>,
+    has_intersection: bool,
+    visited_intersections: HashSet<TypeByPtr>,
+    seen_safe_unions: HashSet<TypeByPtr>,
+}
+
 fn flatten_intersection_members<'cx>(
     cx: &mut Context<'cx>,
+    caller_env: &FlowJsEnv,
     env: &FlowJsEnv,
+    trace: DepthTrace,
     t: &Type,
-    out: &mut Vec<Type>,
-    has_intersection: &mut bool,
-    active: &mut Vec<Type>,
-    budget: &mut usize,
+    state: &mut FlattenState,
 ) -> Result<bool, JobError> {
-    if *budget == 0 {
-        return Ok(false);
-    }
-    *budget -= 1;
     match t.deref() {
         TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _) => {
-            let resolved = cx.find_resolved(t);
-            if Type::ptr_eq(&resolved, t) || matches!(resolved.deref(), TypeInner::OpenT(_)) {
-                Ok(true)
-            } else {
-                flatten_intersection_members(
+            match flow_js_utils::find_resolved_with_env(cx, env, t) {
+                Some((resolved, next_env)) => flatten_intersection_members(
                     cx,
-                    env,
+                    caller_env,
+                    next_env.as_ref().unwrap_or(env),
+                    trace,
                     &resolved,
-                    out,
-                    has_intersection,
-                    active,
-                    budget,
-                )
+                    state,
+                ),
+                None => Ok(!hits_caller_active_tvar(cx, caller_env, env, t)),
             }
         }
         TypeInner::NominalT { nominal_type, .. } => {
@@ -504,104 +697,88 @@ fn flatten_intersection_members<'cx>(
             ) {
                 return Ok(false);
             }
-            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+            let Some(inner) = flow_js_utils::visible_underlying_t(cx, nominal_type)
+                .or(nominal_type.upper_t.as_ref())
+            else {
+                return Ok(true);
+            };
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(false);
             }
-            let inner = flow_js_utils::visible_underlying_t(cx, nominal_type)
-                .or(nominal_type.upper_t.as_ref());
-            match inner {
-                Some(inner) => {
-                    active.push(t.dupe());
-                    let ok = flatten_intersection_members(
-                        cx,
-                        env,
-                        inner,
-                        out,
-                        has_intersection,
-                        active,
-                        budget,
-                    );
-                    active.pop();
-                    ok
-                }
-                None => Ok(true),
+            if !matches!(
+                inner.deref(),
+                TypeInner::OpenT(_) | TypeInner::AnnotT(_, _, _)
+            ) && !flow_js_utils::is_recursive_inspection_target(inner)
+            {
+                return flatten_intersection_members(cx, caller_env, env, trace, inner, state);
             }
+            let Some(bound_env) = instantiation_utils::type_app_expansion::push_bound_unless_loop(
+                cx,
+                env,
+                &BoundedId::Nominal(nominal_type.dupe()),
+            ) else {
+                return Ok(false);
+            };
+            flatten_intersection_members(cx, caller_env, &bound_env, trace, inner, state)
         }
         TypeInner::EvalT {
             type_: root,
             defer_use_t,
             id,
         } => {
-            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+            if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(false);
             }
-            active.push(t.dupe());
-            let ok = match FlowJs::try_eval_destructor(
-                cx,
-                env,
-                flow_typing_type::type_::DepthTrace::dummy_trace(),
-                root,
-                defer_use_t,
-                id,
-            ) {
-                Ok(crate::flow_js::TryEvalDestructor::Evaluated(evaluated, _)) => {
-                    flatten_intersection_members(
-                        cx,
-                        env,
-                        &evaluated,
-                        out,
-                        has_intersection,
-                        active,
-                        budget,
-                    )
-                }
-                Ok(_) => Ok(false),
-                Err(e) => Err(e),
-            };
-            active.pop();
-            ok
+            match FlowJs::try_eval_destructor(cx, env, trace, root, defer_use_t, id)? {
+                TryEvalDestructor::Evaluated(evaluated, next_env) => flatten_intersection_members(
+                    cx,
+                    caller_env,
+                    &next_env,
+                    DepthTrace::rec_trace(trace),
+                    &evaluated,
+                    state,
+                ),
+                TryEvalDestructor::Cycle
+                | TryEvalDestructor::LimitExceeded
+                | TryEvalDestructor::Failed => Ok(false),
+            }
         }
         TypeInner::IntersectionT(_, rep) => {
-            if active.iter().any(|s| Type::ptr_eq(s, t)) {
+            state.has_intersection = true;
+            let key = TypeByPtr(t.dupe());
+            if state.visited_intersections.contains(&key) {
+                return Ok(true);
+            }
+            let trace = DepthTrace::rec_trace(trace);
+            if trace.depth() >= cx.recursion_limit() as u32 {
                 return Ok(false);
             }
-            *has_intersection = true;
-            active.push(t.dupe());
-            let mut ok = Ok(true);
             for member in rep.members_iter() {
-                match flatten_intersection_members(
-                    cx,
-                    env,
-                    member,
-                    out,
-                    has_intersection,
-                    active,
-                    budget,
-                ) {
-                    Ok(true) => {}
-                    Ok(false) => {
-                        ok = Ok(false);
-                        break;
-                    }
-                    Err(e) => {
-                        ok = Err(e);
-                        break;
-                    }
+                if !flatten_intersection_members(cx, caller_env, env, trace, member, state)? {
+                    return Ok(false);
                 }
             }
-            active.pop();
-            ok
+            state.visited_intersections.insert(key);
+            Ok(true)
         }
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(false),
         TypeInner::UnionT(_, _) => {
-            if contains_any_or_placeholder(cx, env, t, active, budget)? {
+            if contains_any_or_placeholder(
+                cx,
+                caller_env,
+                env,
+                trace,
+                t,
+                &mut state.seen_safe_unions,
+            )? {
                 return Ok(false);
             }
-            out.push(t.dupe());
+            state.members.push(t.dupe());
             Ok(true)
         }
         _ => {
-            out.push(t.dupe());
+            state.members.push(t.dupe());
             Ok(true)
         }
     }
@@ -612,31 +789,23 @@ fn constraining_member_tags<'cx>(
     env: &FlowJsEnv,
     t: &Type,
 ) -> Result<Option<(Vec<TypeTagSet>, bool)>, JobError> {
-    let mut members = Vec::new();
-    let mut has_intersection = false;
-    let mut active = Vec::new();
-    let mut budget = MAX_TAG_VISITS;
-    if !flatten_intersection_members(
-        cx,
-        env,
-        t,
-        &mut members,
-        &mut has_intersection,
-        &mut active,
-        &mut budget,
-    )? {
+    let mut state = FlattenState::default();
+    if !flatten_intersection_members(cx, env, env, DepthTrace::dummy_trace(), t, &mut state)? {
         return Ok(None);
     }
     let mut tag_sets = Vec::new();
-    for m in &members {
-        if let Some(tags) = tag_of_t(cx, env, m)? {
+    let mut memo = TagMemo::default();
+    for m in &state.members {
+        if let Some(tags) =
+            tag_of_t_rec(cx, env, DepthTrace::dummy_trace(), m, &mut memo)?.into_option()
+        {
             tag_sets.push(tags);
         }
     }
     if tag_sets.is_empty() {
         return Ok(None);
     }
-    if has_intersection {
+    if state.has_intersection {
         let obj_tag = type_tag::TypeTag(type_tag::TypeTagInner::ObjTag);
         // An object-tagged member of an intersection can serve as a structural mixin or
         // phantom brand on any non-nullish kind (e.g. `T & {__brand: 'Id'}`,
@@ -648,7 +817,7 @@ fn constraining_member_tags<'cx>(
             }
         }
     }
-    Ok(Some((tag_sets, has_intersection)))
+    Ok(Some((tag_sets, state.has_intersection)))
 }
 
 fn intersection_tags_overlap(t1s: &TypeTagSet, t2s: &TypeTagSet) -> bool {
