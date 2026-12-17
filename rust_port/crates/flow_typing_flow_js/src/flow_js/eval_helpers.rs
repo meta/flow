@@ -2067,29 +2067,61 @@ fn eval_destructor_inner<'cx>(
                     )
                 }
                 Destructor::EnumType => {
-                    for concrete_t in
-                        possible_concrete_types_for_enum_type(cx, env, Some(trace), reason, t)?
-                    {
-                        match concrete_t.deref() {
-                            TypeInner::DefT(enum_reason, def_t)
-                                if let DefTInner::EnumValueT(enum_info) = def_t.deref() =>
-                            {
-                                tout.add(Type::new(TypeInner::DefT(
-                                    enum_reason.dupe(),
-                                    DefT::new(DefTInner::EnumObjectT {
-                                        enum_value_t: t.dupe(),
-                                        enum_info: enum_info.dupe(),
-                                    }),
-                                )));
-                            }
-                            _ => tout.add(concrete_t),
-                        }
+                    for enum_t in eval_enum_type(cx, env, trace, reason, t, t)? {
+                        tout.add(enum_t);
                     }
                     Ok(())
                 }
             }
         }
     }
+}
+
+/// `$Enum<enum_value_t>` for the part `t` of `enum_value_t`: each enum value type that `t`
+/// concretizes to becomes its enum object, with the values `enum_value_t`, and each member of an
+/// intersection is mapped this way. Other types are kept as they are.
+fn eval_enum_type<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    enum_value_t: &Type,
+    t: &Type,
+) -> Result<Vec<Type>, FlowJsException> {
+    possible_concrete_types_for_enum_exhaustive_check(cx, env, Some(trace), reason, t)?
+        .into_iter()
+        .map(|concrete_t| match concrete_t.deref() {
+            TypeInner::DefT(enum_reason, def_t)
+                if let DefTInner::EnumValueT(enum_info) = def_t.deref() =>
+            {
+                Ok(Type::new(TypeInner::DefT(
+                    enum_reason.dupe(),
+                    DefT::new(DefTInner::EnumObjectT {
+                        enum_value_t: enum_value_t.dupe(),
+                        enum_info: enum_info.dupe(),
+                    }),
+                )))
+            }
+            TypeInner::IntersectionT(r, rep) => {
+                let mut members = rep
+                    .members_iter()
+                    .map(|member| {
+                        let ts = eval_enum_type(cx, env, trace, reason, enum_value_t, member)?;
+                        Ok(type_util::union_of_ts(reason_of_t(member).dupe(), ts, None))
+                    })
+                    .collect::<Result<Vec<_>, FlowJsException>>()?
+                    .into_iter();
+                Ok(match (members.next(), members.next()) {
+                    (Some(t0), Some(t1)) => Type::new(TypeInner::IntersectionT(
+                        r.dupe(),
+                        rep.with_members(t0, t1, members.collect()),
+                    )),
+                    _ => concrete_t.dupe(),
+                })
+            }
+            _ => Ok(concrete_t),
+        })
+        .collect()
 }
 
 /// `$KeyMirror<t>`: the object with the properties of `t`, each typed as its own key. An

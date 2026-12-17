@@ -51,3 +51,11 @@ f(true); // ERROR
   x === y; // OK
   y === x; // OK
 }
+
+// An intersection is mapped member by member, whichever member comes first
+{
+  declare const x: Enum<E & {}>;
+  x as typeof E; // OK
+  declare const y: Enum<{} & E>;
+  y as typeof E; // OK
+}

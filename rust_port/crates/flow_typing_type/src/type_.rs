@@ -6462,7 +6462,6 @@ pub enum ConcretizationKind {
     /// kept as they are.
     ConcretizeForObjectKit,
     ConcretizeForEnumExhaustiveCheck,
-    ConcretizeForEnumType,
     ConcretizeForPredicate(PredicateConcretetizerVariant),
     ConcretizeForOperatorsChecking,
     ConcretizeForComputedObjectKeys,
@@ -13390,9 +13389,6 @@ pub fn string_of_use_ctor(use_t: &UseT) -> String {
             }
             ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
                 "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
-            }
-            ConcretizationKind::ConcretizeForEnumType => {
-                "ConcretizeT ConcretizeForEnumType".to_string()
             }
             ConcretizationKind::ConcretizeForPredicate(v) => {
                 format!(

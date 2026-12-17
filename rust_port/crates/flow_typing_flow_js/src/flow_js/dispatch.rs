@@ -11123,8 +11123,7 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeT(
                 deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForEnumExhaustiveCheck
-                        | ConcretizationKind::ConcretizeForEnumType,
+                    kind: ConcretizationKind::ConcretizeForEnumExhaustiveCheck,
                     collector,
                     ..
                 }),
