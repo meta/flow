@@ -25,4 +25,4 @@ tsrs_printer = { path = "../tsrs_printer" }
 tsrs_pseudochecker = { path = "../tsrs_pseudochecker" }
 tsrs_scanner = { path = "../tsrs_scanner" }
 tsrs_tsoptions = { path = "../tsrs_tsoptions" }
-xxhash-rust = { version = "0.8.19", features = ["const_xxh3", "xxh3", "xxh64"] }
+xxhash-rust = { version = "0.8.21", features = ["const_xxh3", "xxh3", "xxh64"] }

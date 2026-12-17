@@ -17,4 +17,4 @@ tsrs_diagnostics = { path = "../tsrs_diagnostics" }
 tsrs_module = { path = "../tsrs_module" }
 tsrs_scanner = { path = "../tsrs_scanner" }
 tsrs_vfs = { path = "../tsrs_vfs", features = ["noembed"] }
-xxhash-rust = { version = "0.8.19", features = ["xxh3", "xxh64"] }
+xxhash-rust = { version = "0.8.21", features = ["xxh3", "xxh64"] }
