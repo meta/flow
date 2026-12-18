@@ -8,6 +8,7 @@
 use std::cell::LazyCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ops::Deref;
 use std::rc::Rc;
@@ -1094,10 +1095,107 @@ fn check_strict_comparison<'cx>(
                 return Ok(None);
             };
 
+            fn has_any_type(t: &Type) -> bool {
+                fn go(t: &Type, memo: &mut HashMap<usize, bool>) -> bool {
+                    match t.deref() {
+                        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
+                        TypeInner::UnionT(_, rep) => {
+                            let ptr = std::ptr::from_ref(t.deref()) as usize;
+                            if let Some(&res) = memo.get(&ptr) {
+                                return res;
+                            }
+                            let res = rep.members_iter().any(|m| go(m, memo));
+                            memo.insert(ptr, res);
+                            res
+                        }
+                        TypeInner::IntersectionT(_, rep) => {
+                            let ptr = std::ptr::from_ref(t.deref()) as usize;
+                            if let Some(&res) = memo.get(&ptr) {
+                                return res;
+                            }
+                            let res = rep.members_iter().all(|m| go(m, memo));
+                            memo.insert(ptr, res);
+                            res
+                        }
+                        _ => false,
+                    }
+                }
+                match t.deref() {
+                    TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
+                    TypeInner::UnionT(_, rep) => {
+                        let mut memo = HashMap::new();
+                        rep.members_iter().any(|m| go(m, &mut memo))
+                    }
+                    TypeInner::IntersectionT(_, _) => go(t, &mut HashMap::new()),
+                    _ => false,
+                }
+            }
             fn has_null_type<'cx>(cx: &mut Context<'cx>, t: &Type) -> Result<bool, JobError> {
-                match type_filter::not_null(cx, &FlowJsEnv::entry(), t.dupe())? {
-                    type_filter::FilterResult { changed: true, .. } => Ok(true),
-                    _ => Ok(false),
+                fn go<'cx>(
+                    cx: &mut Context<'cx>,
+                    t: &Type,
+                    memo: &mut HashMap<usize, bool>,
+                ) -> Result<bool, JobError> {
+                    match t.deref() {
+                        TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => Ok(true),
+                        TypeInner::DefT(_, d) => Ok(matches!(
+                            d.deref(),
+                            DefTInner::NullT(_)
+                                | DefTInner::MixedT(
+                                    MixedFlavor::MixedEverything | MixedFlavor::MixedNonVoid,
+                                    _,
+                                )
+                        )),
+                        TypeInner::UnionT(_, rep) => {
+                            let ptr = std::ptr::from_ref(t.deref()) as usize;
+                            if let Some(&res) = memo.get(&ptr) {
+                                return Ok(res);
+                            }
+                            let mut res = false;
+                            for member in rep.members_iter() {
+                                if go(cx, member, memo)? {
+                                    res = true;
+                                    break;
+                                }
+                            }
+                            memo.insert(ptr, res);
+                            Ok(res)
+                        }
+                        TypeInner::IntersectionT(_, rep) => {
+                            let ptr = std::ptr::from_ref(t.deref()) as usize;
+                            if let Some(&res) = memo.get(&ptr) {
+                                return Ok(res);
+                            }
+                            let mut res = true;
+                            for member in rep.members_iter() {
+                                if !go(cx, member, memo)? {
+                                    res = false;
+                                    break;
+                                }
+                            }
+                            memo.insert(ptr, res);
+                            Ok(res)
+                        }
+                        TypeInner::NominalT { .. } => {
+                            match type_filter::not_null(cx, &FlowJsEnv::entry(), t.dupe())? {
+                                type_filter::FilterResult { changed: true, .. } => Ok(true),
+                                _ => Ok(false),
+                            }
+                        }
+                        _ => Ok(false),
+                    }
+                }
+                match t.deref() {
+                    TypeInner::UnionT(_, rep) => {
+                        let mut memo = HashMap::new();
+                        for member in rep.members_iter() {
+                            if go(cx, member, &mut memo)? {
+                                return Ok(true);
+                            }
+                        }
+                        Ok(false)
+                    }
+                    _ => go(cx, t, &mut HashMap::new()),
                 }
             }
             // not_maybe will return emptyT if null or undefined is passed in.
@@ -1129,9 +1227,10 @@ fn check_strict_comparison<'cx>(
                 primary_loc: loc.dupe(),
                 info,
             };
+            if has_any_type(&left_op_t) || has_any_type(&right_op_t) {
+                return Ok(None);
+            }
             Ok(match (left_op_t.deref(), right_op_t.deref()) {
-                (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), _)
-                | (_, TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)) => None,
                 (TypeInner::DefT(_, d), _)
                     if matches!(d.deref(), DefTInner::VoidT(_) | DefTInner::TsVoidT) =>
                 {
@@ -1164,29 +1263,31 @@ fn check_strict_comparison<'cx>(
                         ),
                     }))
                 }
-                (_, TypeInner::DefT(_, d))
-                    if matches!(d.deref(), DefTInner::NullT(_))
-                        && !has_null_type(cx, &left_op_t)? =>
-                {
-                    Some(banned(StrictComparisonInfo::Null {
-                        null_loc: r_singleton_reason.loc().dupe(),
-                        other: flow_js_utils::type_reference_with_reason_for_error(
-                            &left_conc_t,
-                            l_singleton_reason.dupe(),
-                        ),
-                    }))
+                (_, TypeInner::DefT(_, d)) if matches!(d.deref(), DefTInner::NullT(_)) => {
+                    if has_null_type(cx, &left_op_t)? {
+                        None
+                    } else {
+                        Some(banned(StrictComparisonInfo::Null {
+                            null_loc: r_singleton_reason.loc().dupe(),
+                            other: flow_js_utils::type_reference_with_reason_for_error(
+                                &left_conc_t,
+                                l_singleton_reason.dupe(),
+                            ),
+                        }))
+                    }
                 }
-                (TypeInner::DefT(_, d), _)
-                    if matches!(d.deref(), DefTInner::NullT(_))
-                        && !has_null_type(cx, &right_op_t)? =>
-                {
-                    Some(banned(StrictComparisonInfo::Null {
-                        null_loc: l_singleton_reason.loc().dupe(),
-                        other: flow_js_utils::type_reference_with_reason_for_error(
-                            &right_conc_t,
-                            r_singleton_reason.dupe(),
-                        ),
-                    }))
+                (TypeInner::DefT(_, d), _) if matches!(d.deref(), DefTInner::NullT(_)) => {
+                    if has_null_type(cx, &right_op_t)? {
+                        None
+                    } else {
+                        Some(banned(StrictComparisonInfo::Null {
+                            null_loc: l_singleton_reason.loc().dupe(),
+                            other: flow_js_utils::type_reference_with_reason_for_error(
+                                &right_conc_t,
+                                r_singleton_reason.dupe(),
+                            ),
+                        }))
+                    }
                 }
                 _ => {
                     if filter_maybe_and_check_is_subtyping(cx, &left_conc_t, &right_conc_t)? {

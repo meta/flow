@@ -1767,6 +1767,93 @@ References:
                                     ^^^^ [1]
 
 
+Error --------------------------------------------------------------------------------------------- typed_check.js:368:3
+
+Cannot compare `any & string` [1] to `null` [2], because [2] is null and `any & string` [3] does not contain null.
+Perhaps you meant to use `==`, which checks for both `undefined` and `null`? [invalid-compare]
+
+   typed_check.js:368:3
+   368|   anyAndStr === null; // error, string does not contain null
+          ^^^^^^^^^^^^^^^^^^
+
+References:
+   typed_check.js:362:17
+   362|   declare const anyAndStr: any & string;
+                        ^^^^^^^^^ [1]
+   typed_check.js:368:17
+   368|   anyAndStr === null; // error, string does not contain null
+                        ^^^^ [2]
+   typed_check.js:362:28
+   362|   declare const anyAndStr: any & string;
+                                   ^^^^^^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- typed_check.js:369:3
+
+Cannot compare `(any | string) & number` [1] to `null` [2], because [2] is null and `(any | string) & number` [3] does
+not contain null. Perhaps you meant to use `==`, which checks for both `undefined` and `null`? [invalid-compare]
+
+   typed_check.js:369:3
+   369|   anyOrStrAndNum === null; // error, number does not contain null
+          ^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   typed_check.js:363:17
+   363|   declare const anyOrStrAndNum: (any | string) & number;
+                        ^^^^^^^^^^^^^^ [1]
+   typed_check.js:369:22
+   369|   anyOrStrAndNum === null; // error, number does not contain null
+                             ^^^^ [2]
+   typed_check.js:363:33
+   363|   declare const anyOrStrAndNum: (any | string) & number;
+                                        ^^^^^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- typed_check.js:403:5
+
+Cannot compare `OpqStr` [1] to `null` [2], because [2] is null and `OpqStr` [3] does not contain null. Perhaps you meant
+to use `==`, which checks for both `undefined` and `null`? [invalid-compare]
+
+   typed_check.js:403:5
+   403|     f === null; // error
+            ^^^^^^^^^^
+
+References:
+   typed_check.js:388:5
+   388|     f: OpqStr,
+            ^ [1]
+   typed_check.js:403:11
+   403|     f === null; // error
+                  ^^^^ [2]
+   typed_check.js:388:8
+   388|     f: OpqStr,
+               ^^^^^^ [3]
+
+
+Error --------------------------------------------------------------------------------------------- typed_check.js:404:5
+
+Cannot compare `OpqStr` [1] to `TNull` [2], because [3] is null and `OpqStr` [4] does not contain null. Perhaps you
+meant to use `==`, which checks for both `undefined` and `null`? [invalid-compare]
+
+   typed_check.js:404:5
+   404|     f === tn; // error
+            ^^^^^^^^
+
+References:
+   typed_check.js:388:5
+   388|     f: OpqStr,
+            ^ [1]
+   typed_check.js:389:5
+   389|     tn: TNull,
+            ^^ [2]
+   typed_check.js:404:11
+   404|     f === tn; // error
+                  ^^ [3]
+   typed_check.js:388:8
+   388|     f: OpqStr,
+               ^^^^^^ [4]
+
+
 Error ------------------------------------------------------------------------------------------------- unary_not.js:2:8
 
 This condition is falsy. [constant-condition]
@@ -1912,4 +1999,4 @@ This condition is falsy. [constant-condition]
 
 
 
-Found 175 errors
+Found 179 errors

@@ -323,3 +323,84 @@
 function generic<T extends ?string>(x: T) {
   x === null; // ok, the bound contains null
 }
+
+{
+  declare const cond: boolean;
+  declare const a1: any;
+  declare const a2: any;
+  const twoAnys = cond ? a1 : a2;
+  twoAnys === null; // ok
+  null === twoAnys; // ok
+  const coalesceAny = cond ? (a1 ?? null) : (a2 ?? null);
+  coalesceAny !== null; // ok
+
+  declare const anyOrStr: any | string;
+  declare const anyOrNum: any | number;
+  declare const anyOrVoid: any | void;
+  declare const anyOrNull: any | null;
+  declare const unkOrAny: unknown | any;
+  declare const nonNullUnkOrAny: NonNullable<unknown> | any;
+  declare const emptyOrAny: empty | any;
+  type AliasAny = any;
+  declare const aliasOrStr: AliasAny | string;
+  declare const emp: empty;
+
+  anyOrStr === null; // ok
+  null === anyOrNum; // ok
+  anyOrVoid === null; // ok
+  anyOrNull === null; // ok
+  unkOrAny === null; // ok
+  nonNullUnkOrAny === null; // ok
+  emptyOrAny === null; // ok
+  aliasOrStr === null; // ok
+  anyOrStr === emp; // ok
+  emp === anyOrStr; // ok
+
+  declare const anyAndAny: any & any;
+  declare const anyAndMaybe: any & ?string;
+  declare const maybeAndMaybe: ?string & ?number;
+  declare const anyAndStr: any & string;
+  declare const anyOrStrAndNum: (any | string) & number;
+
+  anyAndAny === null; // ok
+  anyAndMaybe === null; // ok
+  maybeAndMaybe === null; // ok
+  anyAndStr === null; // error, string does not contain null
+  anyOrStrAndNum === null; // error, number does not contain null
+}
+
+{
+  declare opaque type OpqAny: any;
+  declare opaque type OpqAnyOrStr: any | string;
+  declare opaque type OpqMaybeStr: ?string;
+  declare opaque type OpqStr: string;
+
+  function genericAny<
+    TAny extends any,
+    TAnyOrStr extends any | string,
+    TNull extends null,
+  >(
+    a: TAny | string,
+    b: TAnyOrStr,
+    c: OpqAny | string,
+    d: OpqAnyOrStr,
+    e: (?number) & OpqMaybeStr,
+    f: OpqStr,
+    tn: TNull,
+  ) {
+    a === null; // ok
+    null === a; // ok
+    a === 1; // ok
+    b === null; // ok
+    b === 1; // ok
+    c === null; // ok
+    c === 1; // ok
+    d === null; // ok
+    d === 1; // ok
+    e === null; // ok
+    e === tn; // ok
+    tn === e; // ok
+    f === null; // error
+    f === tn; // error
+  }
+}

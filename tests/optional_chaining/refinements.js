@@ -52,7 +52,7 @@ if (a && a.b && a.b.g) {
 }
 
 function f<T extends any>(x: ?T) {
-  if (x?.a === null) { // constant-condition error
+  if (x?.a === null) {
     return;
   }
   if (x) {
