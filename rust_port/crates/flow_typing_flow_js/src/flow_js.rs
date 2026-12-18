@@ -1953,32 +1953,7 @@ impl FlowJs {
             let Some(tparam) = poly.tparams.get(index) else {
                 continue;
             };
-            let mut subst_map: FlowOrdMap<SubstName, Type> = FlowOrdMap::new();
-            for (i, tp) in poly.tparams.iter().enumerate() {
-                let targ = match (targs.get(i), &tp.default) {
-                    (Some(targ), _) => targ.dupe(),
-                    (None, Some(default)) => type_subst::subst(
-                        cx,
-                        use_op.duped(),
-                        true,
-                        false,
-                        type_subst::Purpose::Normal,
-                        &subst_map,
-                        default.dupe(),
-                    ),
-                    (None, None) => break,
-                };
-                subst_map.insert(tp.name.dupe(), targ);
-            }
-            let bound = type_subst::subst(
-                cx,
-                use_op.duped(),
-                true,
-                false,
-                type_subst::Purpose::Normal,
-                &subst_map,
-                tparam.bound.dupe(),
-            );
+            let bound = Self::tparam_bound_with_targs(cx, use_op, &poly.tparams, &targs, tparam);
             // A bound that is the `infer` type itself says nothing about it.
             if matches!(bound.deref(), TypeInner::GenericT(g) if &g.name == name)
                 || matches!(bound.deref(), TypeInner::DefT(_, def_t)
@@ -2021,6 +1996,46 @@ impl FlowJs {
                 inter_rep::make(t0, t1, bounds.collect()),
             )),
         })
+    }
+
+    /// The bound of `tparam`, one of `tparams`, with `targs` (or the defaults past them) in place
+    /// of the type parameters. Kept out of line, so that the frame of `infer_type_implied_bound`
+    /// does not hold the substitution while it compares the bounds, which evaluates conditional
+    /// types that can force the implied bounds of further `infer` types.
+    #[inline(never)]
+    fn tparam_bound_with_targs<'cx>(
+        cx: &mut Context<'cx>,
+        use_op: Option<&UseOp>,
+        tparams: &[TypeParam],
+        targs: &[Type],
+        tparam: &TypeParam,
+    ) -> Type {
+        let mut subst_map: FlowOrdMap<SubstName, Type> = FlowOrdMap::new();
+        for (i, tp) in tparams.iter().enumerate() {
+            let targ = match (targs.get(i), &tp.default) {
+                (Some(targ), _) => targ.dupe(),
+                (None, Some(default)) => type_subst::subst(
+                    cx,
+                    use_op.duped(),
+                    true,
+                    false,
+                    type_subst::Purpose::Normal,
+                    &subst_map,
+                    default.dupe(),
+                ),
+                (None, None) => break,
+            };
+            subst_map.insert(tp.name.dupe(), targ);
+        }
+        type_subst::subst(
+            cx,
+            use_op.duped(),
+            true,
+            false,
+            type_subst::Purpose::Normal,
+            &subst_map,
+            tparam.bound.dupe(),
+        )
     }
 
     pub fn possible_concrete_types_for_enum_exhaustive_check<'cx>(
