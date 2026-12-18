@@ -1419,10 +1419,11 @@ fn detect_import_export_errors<'cx>(
     if cx.package_boundary() && !cx.is_global_lib_context() {
         detect_package_boundary_imports(cx, file_sig);
     }
-    // The UMD global is built from the builtins copy of this module, which cannot resolve
-    // imports, so it is not declared.
+    // When `ts_augmentation_support.global_enabled()` is false, the builtins copy of this module
+    // cannot resolve imports, so the UMD global is not declared.
     if !cx.is_global_lib_context()
         && has_dts_ext(cx.file().as_str())
+        && !cx.ts_augmentation_support().global_enabled()
         && !file_sig.requires().is_empty()
     {
         for stmt in program.statements.iter() {

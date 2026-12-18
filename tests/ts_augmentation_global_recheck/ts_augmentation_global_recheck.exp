@@ -36,8 +36,25 @@ References:
                         ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.ts:19:32
 
-Found 2 errors
+Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:19:32
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                                      ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:10:26
+   10| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:19:23
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                             ^^^^^^ [2]
+
+
+
+Found 3 errors
 
 === 3. Revert trans2.ts ===
 No errors!
@@ -60,8 +77,26 @@ References:
                         ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.ts:19:32
 
-Found 1 error
+Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `boolean` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:19:32
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                                      ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: boolean};
+                                ^^^^^^^ [1]
+   consumer.ts:19:23
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                             ^^^^^^ [2]
+
+
+
+Found 2 errors
 
 === 5. Revert dep.ts ===
 No errors!
@@ -184,8 +219,25 @@ References:
                         ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.ts:19:32
 
-Found 2 errors
+Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:19:32
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                                      ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:19:23
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                             ^^^^^^ [2]
+
+
+
+Found 3 errors
 Error ------------------------------------------------------------------------------------------------ consumer.ts:11:27
 
 Cannot assign `myWin.mid.leaf` to `s1` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -220,8 +272,25 @@ References:
                         ^^^^^^ [2]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.ts:19:32
 
-Found 2 errors
+Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:19:32
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                                      ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:19:23
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                             ^^^^^^ [2]
+
+
+
+Found 3 errors
 dep.ts:2:20,2:23
 
 === 13. Partial reinit when lib/globals.d.ts changes and aug.ts is deleted ===
@@ -317,5 +386,22 @@ References:
                             ^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------ consumer.ts:19:32
 
-Found 7 errors
+Cannot assign `umdMid.mid.leaf` to `umdLeaf` because `Leaf` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   consumer.ts:19:32
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                                      ^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:2:26
+    2| export type Mid = {leaf: Leaf};
+                                ^^^^ [1]
+   consumer.ts:19:23
+   19| export const umdLeaf: string = umdMid.mid.leaf;
+                             ^^^^^^ [2]
+
+
+
+Found 8 errors

@@ -15,3 +15,5 @@ export const s4: string = myWin.dtsTag;
 export const ev: number = myWin.customEvent.customProp;
 export const en: number = GlobalNumEnum.A;
 export const um: number = myWin.unannotatedMethod();
+declare const umdMid: UmdRecheck.UmdMid;
+export const umdLeaf: string = umdMid.mid.leaf;

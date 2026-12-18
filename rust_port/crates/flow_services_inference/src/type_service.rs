@@ -1747,14 +1747,41 @@ pub(crate) fn collect_reexport_edges(
     edges
 }
 
+/// Records `.d.ts` files with `export as namespace` and imports so lazy init, `check-contents`,
+/// saved-state reinit, and incremental recheck track their imported dependencies.
+fn index_umd_global_augmentation_files(
+    transaction: &Transaction,
+    ts_global_augmentation_files: &FlowOrdSet<FileKey>,
+    global_augmentation_files: &mut BTreeSet<FileKey>,
+) {
+    for file in ts_global_augmentation_files {
+        if has_dts_ext(file.as_str())
+            && transaction
+                .get_requires(file)
+                .is_some_and(|reqs| !reqs.is_empty())
+            && transaction
+                .get_ast(file)
+                .is_some_and(|ast| flow_parser::dts_file_kind::has_top_level_namespace_export(&ast))
+        {
+            global_augmentation_files.insert(file.dupe());
+        }
+    }
+}
+
 /// Under `experimental.ts_augmentation_support=all`, adds the augmentations of
 /// `ts_augmentation_files`, whose requires are resolved, to `index`.
 fn index_augmentations(
     transaction: &Transaction,
     all_unordered_libs: &BTreeSet<FlowSmolStr>,
+    ts_global_augmentation_files: &FlowOrdSet<FileKey>,
     ts_augmentation_files: &BTreeSet<FileKey>,
     index: &mut AugmentationIndex,
 ) {
+    index_umd_global_augmentation_files(
+        transaction,
+        ts_global_augmentation_files,
+        &mut index.global_augmentation_files,
+    );
     let mut walked_reexports = BTreeSet::new();
     for file in ts_augmentation_files {
         let Some(parse) = transaction.get_typed_parse(file) else {
@@ -2488,12 +2515,37 @@ pub(crate) mod recheck {
                 })
                 .map(|(file, _)| file.dupe())
                 .collect();
-            for file in &aug_index.global_augmentation_files {
-                if dirty_direct_dependents.contains(file)
-                    && !direct_reexport_providers(transaction, env.configured_libs(), file, true)
+            if !aug_index.module_augmentations.is_empty()
+                && aug_index
+                    .global_augmentation_files
+                    .iter()
+                    .any(|file| dirty_direct_dependents.contains(file))
+            {
+                let mut walked = BTreeSet::new();
+                let mut augmented_reexport_files = BTreeSet::new();
+                for target in aug_index.augmented_files() {
+                    walk_reexported_files(
+                        transaction,
+                        env.configured_libs(),
+                        &target,
+                        true,
+                        &mut walked,
+                        &mut augmented_reexport_files,
+                        None,
+                    );
+                }
+                for file in &augmented_reexport_files {
+                    if dirty_direct_dependents.contains(file)
+                        && !direct_reexport_providers(
+                            transaction,
+                            env.configured_libs(),
+                            file,
+                            true,
+                        )
                         .is_empty()
-                {
-                    changed_augmentations.insert(file.dupe());
+                    {
+                        changed_augmentations.insert(file.dupe());
+                    }
                 }
             }
             if !changed_augmentations.is_empty() {
@@ -2766,9 +2818,8 @@ pub(crate) mod recheck {
                 .master_cx()
                 .augmentation_index()
                 .global_augmentation_files;
-            let aug_dep_affected = aug_files.iter().any(|f| to_merge.mem(f));
-            let files_to_ensure_parsed = if aug_files.is_empty() {
-                to_merge.dupe().all()
+            let aug_closure: FlowOrdSet<FileKey> = if aug_files.is_empty() {
+                FlowOrdSet::new()
             } else {
                 let mut aug_closure: FlowOrdSet<FileKey> = aug_files.iter().duped().collect();
                 let mut frontier = aug_closure.dupe();
@@ -2783,13 +2834,19 @@ pub(crate) mod recheck {
                     );
                     aug_closure = aug_closure.union(frontier.dupe());
                 }
+                aug_closure
+            };
+            let files_to_ensure_parsed = if aug_closure.is_empty() {
+                to_merge.dupe().all()
+            } else {
                 let missing_aug_deps: FlowOrdSet<FileKey> = aug_closure
-                    .into_iter()
+                    .iter()
                     .filter(|f| {
                         transaction
                             .get_typed_parse(f)
                             .is_some_and(|p| !p.has_ast() || !p.has_type_sig())
                     })
+                    .duped()
                     .collect();
                 if missing_aug_deps.is_empty() {
                     to_merge.dupe().all()
@@ -2828,6 +2885,9 @@ pub(crate) mod recheck {
                 errors.suppressions.clone(),
             )?;
 
+            let aug_dep_affected = aug_closure
+                .iter()
+                .any(|f| sig_new_or_changed.contains(f) || dirty_direct_dependents.contains(f));
             if aug_dep_affected {
                 recheck_observer::notify_unknown();
                 let pending_dependents = to_check.dependents().dupe();
@@ -3905,6 +3965,7 @@ fn init_with_initial_state(
         index_augmentations(
             transaction,
             &all_unordered_libs_set,
+            &ts_global_augmentation_files,
             &ts_augmentation_files,
             &mut augmentation_index,
         );
@@ -3964,6 +4025,11 @@ fn init_with_initial_state(
             augmentation_index.global_augmentation_files.remove(file);
         }
         if options.ts_augmentation_support.global_enabled() {
+            index_umd_global_augmentation_files(
+                transaction,
+                &ts_global_augmentation_files,
+                &mut augmentation_index.global_augmentation_files,
+            );
             for file in &ts_augmentation_files {
                 if let Some(parse) = transaction.get_typed_parse(file)
                     && let Some(sig) = parse.type_sig()
@@ -4492,6 +4558,7 @@ pub fn init_from_scratch(
             index_augmentations(
                 transaction,
                 &all_unordered_libs_set,
+                &ts_global_augmentation_files,
                 &ts_augmentation_files,
                 &mut augmentation_index,
             );
@@ -4560,10 +4627,15 @@ pub fn init_from_scratch(
             };
 
             let master_cx = if options.ts_augmentation_support.global_enabled()
-                && !ts_augmentation_files.is_empty()
+                && (!ts_augmentation_files.is_empty() || !ts_global_augmentation_files.is_empty())
             {
                 let mut global_augmentation_files = BTreeSet::new();
                 let mut augmentation_files = BTreeSet::new();
+                index_umd_global_augmentation_files(
+                    transaction,
+                    &ts_global_augmentation_files,
+                    &mut global_augmentation_files,
+                );
                 for file in &ts_augmentation_files {
                     if let Some(parse) = transaction.get_typed_parse(file)
                         && let Some(sig) = parse.type_sig()

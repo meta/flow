@@ -36,8 +36,8 @@ pub struct AugmentationIndex {
     pub augmentation_files: BTreeSet<FileKey>,
 
     /// Source files that the builtins read, in `FileKey` order: those whose
-    /// `type_sig.global_augmentations` is `Some(...)`, those with `declare module` blocks, and the
-    /// modules that the blocks augment.
+    /// `type_sig.global_augmentations` is `Some(...)`, `.d.ts` files with `export as namespace`
+    /// and imports, those with `declare module` blocks, and the modules that the blocks augment.
     pub global_augmentation_files: BTreeSet<FileKey>,
 
     /// For each source file with `declare module` blocks, what the names of the blocks that
@@ -47,7 +47,7 @@ pub struct AugmentationIndex {
 
 impl AugmentationIndex {
     pub fn is_empty(&self) -> bool {
-        self.augmentation_files.is_empty()
+        self.augmentation_files.is_empty() && self.global_augmentation_files.is_empty()
     }
 
     pub fn has_global_or_builtin_augmentations(&self) -> bool {

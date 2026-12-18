@@ -866,6 +866,9 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
                     is_ts_file: true,
                     is_dts_file: flow_parser::file_key::has_dts_ext(src.as_str()),
                     enable_enums: true,
+                    enable_ts_syntax: true,
+                    for_builtins: false,
+                    is_lib_file: false,
                     ..opts.clone()
                 };
                 &aug_opts

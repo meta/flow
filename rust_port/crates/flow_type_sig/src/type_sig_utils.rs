@@ -254,6 +254,9 @@ fn parse_libs<'arena: 'ast, 'ast>(
                     .as_ref()
                     .is_some_and(|f| flow_parser::file_key::has_dts_ext(f.as_str())),
                 enable_enums: true,
+                enable_ts_syntax: true,
+                for_builtins: false,
+                is_lib_file: false,
                 ..opts.clone()
             };
             &file_opts

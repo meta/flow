@@ -75,6 +75,15 @@ const selfRefTitle: string = myWindow.selfRef.title;
 newFnWithTypeNs();
 const newFnNsRes: newFnWithTypeNs.Res = 'ok';
 
+declare const umdImported: UmdWithImports.UmdImported;
+const umdId: number = umdImported.payload.id;
+const umdShadowTag: 'shadowed-array' = umdImported.shadowed.tag;
+declare const umdObj: UmdWithImports.Object;
+const umdObjProp: number = umdObj.customProp;
+const umdObjAsObj: Object = umdObj;
+declare const umdExtra: UmdWithImports.ExtraConfig;
+const umdEnabled: boolean = umdExtra.enabled;
+
 // Negative checks — these MUST error:
 const bad1: string = myWindow.payload.id; // error: number ~> string
 const bad2: number = myWindow.token; // error: 'tok' ~> number
@@ -91,3 +100,6 @@ const bad12 = new LibAbstractIface(); // error: abstract class cannot be instant
 const bad13: number = box.clone().tag; // error: string ~> number
 const bad14: string = subBox.chain().sub; // error: boolean ~> string
 const bad15: number = newFnNsRes; // error: string ~> number
+const bad16: string = umdImported.payload.id; // error: number ~> string
+const bad17: number = umdExtra.enabled; // error: boolean ~> number
+const bad18: number = umdImported.shadowed.tag; // error: 'shadowed-array' ~> number

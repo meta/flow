@@ -1,252 +1,305 @@
-Error ------------------------------------------------------------------------------------------------ consumer.ts:79:22
+Error ------------------------------------------------------------------------------------------------ consumer.ts:88:22
 
 Cannot assign `myWindow.payload.id` to `bad1` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:79:22
-   79| const bad1: string = myWindow.payload.id; // error: number ~> string
+   consumer.ts:88:22
+   88| const bad1: string = myWindow.payload.id; // error: number ~> string
                             ^^^^^^^^^^^^^^^^^^^
 
 References:
    dep.ts:9:7
     9|   id: number;
              ^^^^^^ [1]
-   consumer.ts:79:13
-   79| const bad1: string = myWindow.payload.id; // error: number ~> string
+   consumer.ts:88:13
+   88| const bad1: string = myWindow.payload.id; // error: number ~> string
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:80:22
+Error ------------------------------------------------------------------------------------------------ consumer.ts:89:22
 
 Cannot assign `myWindow.token` to `bad2` because `"tok"` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   consumer.ts:80:22
-   80| const bad2: number = myWindow.token; // error: 'tok' ~> number
+   consumer.ts:89:22
+   89| const bad2: number = myWindow.token; // error: 'tok' ~> number
                             ^^^^^^^^^^^^^^
 
 References:
    aug1.ts:24:12
    24|     token: typeof localToken;
                   ^^^^^^^^^^^^^^^^^ [1]
-   consumer.ts:80:13
-   80| const bad2: number = myWindow.token; // error: 'tok' ~> number
+   consumer.ts:89:13
+   89| const bad2: number = myWindow.token; // error: 'tok' ~> number
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:81:22
+Error ------------------------------------------------------------------------------------------------ consumer.ts:90:22
 
 Cannot assign `box.unwrap()` to `bad3` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   consumer.ts:81:22
-   81| const bad3: string = box.unwrap(); // error: number ~> string
+   consumer.ts:90:22
+   90| const bad3: string = box.unwrap(); // error: number ~> string
                             ^^^^^^^^^^^^
 
 References:
    consumer.ts:18:26
    18| declare const box: MyBox<number>;
                                 ^^^^^^ [1]
-   consumer.ts:81:13
-   81| const bad3: string = box.unwrap(); // error: number ~> string
+   consumer.ts:90:13
+   90| const bad3: string = box.unwrap(); // error: number ~> string
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:82:22
+Error ------------------------------------------------------------------------------------------------ consumer.ts:91:22
 
 Cannot assign `overloaded(...)` to `bad4` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   consumer.ts:82:22
-   82| const bad4: number = overloaded('hi'); // error: boolean ~> number
+   consumer.ts:91:22
+   91| const bad4: number = overloaded('hi'); // error: boolean ~> number
                             ^^^^^^^^^^^^^^^^
 
 References:
    aug1.ts:35:35
    35|   function overloaded(x: string): boolean;
                                          ^^^^^^^ [1]
-   consumer.ts:82:13
-   82| const bad4: number = overloaded('hi'); // error: boolean ~> number
+   consumer.ts:91:13
+   91| const bad4: number = overloaded('hi'); // error: boolean ~> number
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:83:33
+Error ------------------------------------------------------------------------------------------------ consumer.ts:92:33
 
 Cannot assign object literal to `bad5` because object literal [1] is incompatible with `GlobalNs.Existing` [2]. For
 example, property `b` is missing in object literal [1] but exists in `{a: number, b: string, ...}` [2].
 [incompatible-type]
 
-   consumer.ts:83:33
-   83| const bad5: GlobalNs.Existing = {a: 1}; // error: missing `b`
+   consumer.ts:92:33
+   92| const bad5: GlobalNs.Existing = {a: 1}; // error: missing `b`
                                        ^^^^^^ [1]
 
 References:
-   consumer.ts:83:13
-   83| const bad5: GlobalNs.Existing = {a: 1}; // error: missing `b`
+   consumer.ts:92:13
+   92| const bad5: GlobalNs.Existing = {a: 1}; // error: missing `b`
                    ^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:84:22
+Error ------------------------------------------------------------------------------------------------ consumer.ts:93:22
 
 Cannot assign `globalThis.MY_GLOBAL_PAYLOAD.id` to `bad6` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:84:22
-   84| const bad6: string = globalThis.MY_GLOBAL_PAYLOAD.id; // error: number ~> string
+   consumer.ts:93:22
+   93| const bad6: string = globalThis.MY_GLOBAL_PAYLOAD.id; // error: number ~> string
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    dep.ts:9:7
     9|   id: number;
              ^^^^^^ [1]
-   consumer.ts:84:13
-   84| const bad6: string = globalThis.MY_GLOBAL_PAYLOAD.id; // error: number ~> string
+   consumer.ts:93:13
+   93| const bad6: string = globalThis.MY_GLOBAL_PAYLOAD.id; // error: number ~> string
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:85:30
+Error ------------------------------------------------------------------------------------------------ consumer.ts:94:30
 
 Cannot assign object literal to `bad7` because object literal [1] is incompatible with `BrandNewGlobal` [2]. For
 example, property `second` is missing in object literal [1] but exists in `{first: number, second: string, ...}` [2].
 [incompatible-type]
 
-   consumer.ts:85:30
-   85| const bad7: BrandNewGlobal = {first: 1}; // error: missing `second`
+   consumer.ts:94:30
+   94| const bad7: BrandNewGlobal = {first: 1}; // error: missing `second`
                                     ^^^^^^^^^^ [1]
 
 References:
-   consumer.ts:85:13
-   85| const bad7: BrandNewGlobal = {first: 1}; // error: missing `second`
+   consumer.ts:94:13
+   94| const bad7: BrandNewGlobal = {first: 1}; // error: missing `second`
                    ^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:86:22
+Error ------------------------------------------------------------------------------------------------ consumer.ts:95:22
 
 Cannot assign `[...].customFirst()` to `bad8` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:86:22
-   86| const bad8: string = [1, 2, 3].customFirst(); // error: number ~> string
+   consumer.ts:95:22
+   95| const bad8: string = [1, 2, 3].customFirst(); // error: number ~> string
                             ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   consumer.ts:86:23
-   86| const bad8: string = [1, 2, 3].customFirst(); // error: number ~> string
+   consumer.ts:95:23
+   95| const bad8: string = [1, 2, 3].customFirst(); // error: number ~> string
                              ^ [1]
-   consumer.ts:86:13
-   86| const bad8: string = [1, 2, 3].customFirst(); // error: number ~> string
+   consumer.ts:95:13
+   95| const bad8: string = [1, 2, 3].customFirst(); // error: number ~> string
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:87:22
+Error ------------------------------------------------------------------------------------------------ consumer.ts:96:22
 
 Cannot assign `myWindow.selfViaAlias.title` to `bad9` because `string` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   consumer.ts:87:22
-   87| const bad9: number = myWindow.selfViaAlias.title; // error: string ~> number
+   consumer.ts:96:22
+   96| const bad9: number = myWindow.selfViaAlias.title; // error: string ~> number
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    lib/globals.d.ts:9:10
     9|   title: string;
                 ^^^^^^ [1]
-   consumer.ts:87:13
-   87| const bad9: number = myWindow.selfViaAlias.title; // error: string ~> number
+   consumer.ts:96:13
+   96| const bad9: number = myWindow.selfViaAlias.title; // error: string ~> number
                    ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:88:23
+Error ------------------------------------------------------------------------------------------------ consumer.ts:97:23
 
 Cannot assign `linked.next.val` to `bad10` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   consumer.ts:88:23
-   88| const bad10: string = linked.next.val; // error: number ~> string
+   consumer.ts:97:23
+   97| const bad10: string = linked.next.val; // error: number ~> string
                              ^^^^^^^^^^^^^^^
 
 References:
    aug1.ts:63:10
    63|     val: number;
                 ^^^^^^ [1]
-   consumer.ts:88:14
-   88| const bad10: string = linked.next.val; // error: number ~> string
+   consumer.ts:97:14
+   97| const bad10: string = linked.next.val; // error: number ~> string
                     ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:89:23
+Error ------------------------------------------------------------------------------------------------ consumer.ts:98:23
 
 Cannot assign `nestedTarget.fromOuter.a` to `bad11` because `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:89:23
-   89| const bad11: string = nestedTarget.fromOuter.a; // error: number ~> string
+   consumer.ts:98:23
+   98| const bad11: string = nestedTarget.fromOuter.a; // error: number ~> string
                              ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    lib/globals.d.ts:20:8
    20|     a: number;
               ^^^^^^ [1]
-   consumer.ts:89:14
-   89| const bad11: string = nestedTarget.fromOuter.a; // error: number ~> string
+   consumer.ts:98:14
+   98| const bad11: string = nestedTarget.fromOuter.a; // error: number ~> string
                     ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:90:15
+Error ------------------------------------------------------------------------------------------------ consumer.ts:99:15
 
 Cannot instantiate an `abstract` class. [invalid-abstract]
 
-   90| const bad12 = new LibAbstractIface(); // error: abstract class cannot be instantiated
+   99| const bad12 = new LibAbstractIface(); // error: abstract class cannot be instantiated
                      ^^^^^^^^^^^^^^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:91:23
+Error ----------------------------------------------------------------------------------------------- consumer.ts:100:23
 
 Cannot assign `box.clone().tag` to `bad13` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   consumer.ts:91:23
-   91| const bad13: number = box.clone().tag; // error: string ~> number
-                             ^^^^^^^^^^^^^^^
+   consumer.ts:100:23
+   100| const bad13: number = box.clone().tag; // error: string ~> number
+                              ^^^^^^^^^^^^^^^
 
 References:
    aug1.ts:31:10
-   31|     tag: string;
-                ^^^^^^ [1]
-   consumer.ts:91:14
-   91| const bad13: number = box.clone().tag; // error: string ~> number
-                    ^^^^^^ [2]
+    31|     tag: string;
+                 ^^^^^^ [1]
+   consumer.ts:100:14
+   100| const bad13: number = box.clone().tag; // error: string ~> number
+                     ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:92:23
+Error ----------------------------------------------------------------------------------------------- consumer.ts:101:23
 
 Cannot assign `subBox.chain().sub` to `bad14` because `boolean` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   consumer.ts:92:23
-   92| const bad14: string = subBox.chain().sub; // error: boolean ~> string
-                             ^^^^^^^^^^^^^^^^^^
+   consumer.ts:101:23
+   101| const bad14: string = subBox.chain().sub; // error: boolean ~> string
+                              ^^^^^^^^^^^^^^^^^^
 
 References:
    consumer.ts:25:8
-   25|   sub: boolean;
-              ^^^^^^^ [1]
-   consumer.ts:92:14
-   92| const bad14: string = subBox.chain().sub; // error: boolean ~> string
-                    ^^^^^^ [2]
+    25|   sub: boolean;
+               ^^^^^^^ [1]
+   consumer.ts:101:14
+   101| const bad14: string = subBox.chain().sub; // error: boolean ~> string
+                     ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ consumer.ts:93:23
+Error ----------------------------------------------------------------------------------------------- consumer.ts:102:23
 
 Cannot assign `newFnNsRes` to `bad15` because `Res` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   consumer.ts:93:23
-   93| const bad15: number = newFnNsRes; // error: string ~> number
-                             ^^^^^^^^^^
+   consumer.ts:102:23
+   102| const bad15: number = newFnNsRes; // error: string ~> number
+                              ^^^^^^^^^^
 
 References:
    consumer.ts:76:19
-   76| const newFnNsRes: newFnWithTypeNs.Res = 'ok';
-                         ^^^^^^^^^^^^^^^^^^^ [1]
-   consumer.ts:93:14
-   93| const bad15: number = newFnNsRes; // error: string ~> number
-                    ^^^^^^ [2]
+    76| const newFnNsRes: newFnWithTypeNs.Res = 'ok';
+                          ^^^^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:102:14
+   102| const bad15: number = newFnNsRes; // error: string ~> number
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- consumer.ts:103:23
+
+Cannot assign `umdImported.payload.id` to `bad16` because `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   consumer.ts:103:23
+   103| const bad16: string = umdImported.payload.id; // error: number ~> string
+                              ^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:9:7
+     9|   id: number;
+              ^^^^^^ [1]
+   consumer.ts:103:14
+   103| const bad16: string = umdImported.payload.id; // error: number ~> string
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- consumer.ts:104:23
+
+Cannot assign `umdExtra.enabled` to `bad17` because `boolean` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   consumer.ts:104:23
+   104| const bad17: number = umdExtra.enabled; // error: boolean ~> number
+                              ^^^^^^^^^^^^^^^^
+
+References:
+   dep.ts:14:12
+    14|   enabled: boolean;
+                   ^^^^^^^ [1]
+   consumer.ts:104:14
+   104| const bad17: number = umdExtra.enabled; // error: boolean ~> number
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- consumer.ts:105:23
+
+Cannot assign `umdImported.shadowed.tag` to `bad18` because `"shadowed-array"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   consumer.ts:105:23
+   105| const bad18: number = umdImported.shadowed.tag; // error: 'shadowed-array' ~> number
+                              ^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   umd_imports.d.ts:11:20
+    11| type Array = {tag: 'shadowed-array'};
+                           ^^^^^^^^^^^^^^^^ [1]
+   consumer.ts:105:14
+   105| const bad18: number = umdImported.shadowed.tag; // error: 'shadowed-array' ~> number
+                     ^^^^^^ [2]
 
 
 
-Found 15 errors
+Found 18 errors
