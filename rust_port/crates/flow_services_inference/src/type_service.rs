@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -575,7 +576,7 @@ fn resolve_requires_for_recheck(
 #[derive(Default)]
 struct PendingResolutions {
     candidates: BTreeSet<FileKey>,
-    importers: FlowOrdSet<FileKey>,
+    importers: BTreeMap<FileKey, flow_services_module::PartialRequires>,
 }
 
 #[derive(Default)]
@@ -586,48 +587,35 @@ struct WorkerPendingResolutions {
 
 fn discover_candidates(
     pool: &ThreadPool,
-    transaction: &Arc<Transaction>,
-    options: &Arc<Options>,
-    cache: &flow_services_module::DiscoveryCache,
-    parsed: &FlowOrdSet<FileKey>,
+    wave: &flow_services_module::DiscoveryWave<'_>,
+    to_resolve: Vec<(FileKey, Option<flow_services_module::PartialRequires>)>,
     cancelable: bool,
-    not_found: &FlowOrdSet<FileKey>,
 ) -> Result<PendingResolutions, RecheckError> {
-    with_memory_timer(options, "ResolveRequires", || {
-        let node_modules_containers =
-            Arc::new(files::node_modules_containers.read().unwrap().clone());
+    with_memory_timer(wave.options, "ResolveRequires", || {
         if cancelable {
             check_recheck_canceled()?;
         }
-        let parsed_files: Vec<FileKey> = parsed.iter().map(|f| f.dupe()).collect();
         let next = flow_utils_concurrency::map_reduce::make_next(
             pool.num_workers(),
             None::<fn(i32, i32, i32)>,
             None,
-            parsed_files,
+            to_resolve,
         );
         let worker_pending = flow_utils_concurrency::map_reduce::call(
             pool,
             next,
             |acc: &mut WorkerPendingResolutions, batch| {
                 let local_cache = std::cell::RefCell::new(std::mem::take(&mut acc.local_cache));
-                for file in batch {
-                    if cancelable && worker_cancel::should_cancel() {
-                        break;
-                    }
-                    if let Err(candidates) = flow_services_module::discover_requires(
-                        options,
-                        transaction,
-                        &node_modules_containers,
-                        &file,
-                        not_found,
-                        cache,
-                        &local_cache,
-                    ) {
+                flow_services_module::discover_requires_batch(
+                    wave,
+                    batch,
+                    &local_cache,
+                    || cancelable && worker_cancel::should_cancel(),
+                    |file, candidates, partial| {
                         acc.pending.candidates.extend(candidates);
-                        acc.pending.importers.insert(file);
-                    }
-                }
+                        acc.pending.importers.insert(file, partial);
+                    },
+                );
                 acc.local_cache = local_cache.into_inner();
             },
             |acc, other| {
@@ -654,22 +642,25 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
     mut recheck: Option<(Option<&ServerOrchestratorHandle>, &mut FlowOrdSet<FileKey>)>,
 ) -> Result<(M, CollatedParseResults), RecheckError> {
     let mut discovered = CollatedParseResults::default();
-    let mut to_resolve = parsed.dupe();
-    let cache = flow_services_module::DiscoveryCache::new();
+    let mut to_resolve: Vec<(FileKey, Option<flow_services_module::PartialRequires>)> =
+        parsed.iter().map(|f| (f.dupe(), None)).collect();
+    let mut prev_changed_modules = HashSet::new();
+    let node_modules_containers = files::node_modules_containers.read().unwrap().clone();
+    let cache = flow_services_module::DiscoveryCache::new(options);
     loop {
         cache.clear_wave_cache();
+        let wave = flow_services_module::DiscoveryWave {
+            options,
+            transaction,
+            node_modules_containers: &node_modules_containers,
+            not_found: &discovered.not_found,
+            shared_cache: &cache,
+            prev_changed_modules: &prev_changed_modules,
+        };
         let PendingResolutions {
             candidates,
             mut importers,
-        } = discover_candidates(
-            pool,
-            transaction,
-            options,
-            &cache,
-            &to_resolve,
-            recheck.is_some(),
-            &discovered.not_found,
-        )?;
+        } = discover_candidates(pool, &wave, to_resolve, recheck.is_some())?;
         if candidates.is_empty() {
             return Ok((duplicate_providers, discovered));
         }
@@ -679,9 +670,14 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
             None::<fn(i32, i32, i32)>,
         );
         let mut batch = parse(pool, transaction, options, next);
-        let dirty_modules = std::mem::take(&mut batch.dirty_modules)
-            .into_iter()
-            .collect();
+        let dirty_modules: flow_common_modulename::ModulenameSet =
+            std::mem::take(&mut batch.dirty_modules)
+                .into_iter()
+                .collect();
+        // Every module dirtied by this wave transitioned from absent to present in the
+        // overlay; during reinit_full_check `commit_file` compares against the committed
+        // heap and may omit re-discovered files from `changed_modules`.
+        prev_changed_modules = dirty_modules.iter().cloned().collect();
         let (changed_modules, duplicates) = commit_modules(
             pool,
             options,
@@ -731,12 +727,23 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
                 discovered.parsed.extend(unchanged);
             }
         }
-        importers.extend(dependents.into_iter().filter(|file| {
+        let mut next_files = batch.parsed.dupe();
+        next_files.extend(dependents.into_iter().filter(|file| {
             transaction
                 .get_typed_parse(file)
                 .is_some_and(|p| p.has_ast())
         }));
-        to_resolve = importers.union(batch.parsed.dupe());
+        for file in &batch.parsed {
+            importers.remove(file);
+        }
+        to_resolve = Vec::with_capacity(importers.len() + next_files.len());
+        for (file, partial) in importers {
+            next_files.remove(&file);
+            to_resolve.push((file, Some(partial)));
+        }
+        for file in next_files {
+            to_resolve.push((file, None));
+        }
         discovered.extend(batch);
     }
 }

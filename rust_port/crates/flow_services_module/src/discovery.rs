@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::collections::hash_map::DefaultHasher;
 #[cfg(target_os = "linux")]
 use std::ffi::OsString;
@@ -31,17 +32,20 @@ use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_heap::heap_state::HeapReader;
 use flow_heap::parsing_heaps::Transaction;
 use flow_heap::resolved_requires::Dependency;
+use flow_heap::resolved_requires::ResolvedModule;
+use flow_heap::transaction::HeapAccess;
+use flow_parser::file_key;
 use flow_parser::file_key::FileKey;
+use flow_parser::file_key::FileKeyInner;
 use flow_parser_utils::package_json::PackageJson;
 
 use crate::ModuleLookup;
-use crate::ModuleResolver;
 use crate::PhantomAcc;
 use crate::imported_module_with_resolver;
 use crate::node;
 use crate::record_phantom_dependency;
 use crate::resolve_require;
-use crate::store_resolved_requires;
+use crate::store_resolved_requires_in_transaction;
 
 const CACHE_SHARDS: usize = 256;
 
@@ -162,6 +166,8 @@ struct MissingPackageJsonKey {
 
 /// Shared caches for one `discover_dependencies` run across all workers and waves.
 pub struct DiscoveryCache {
+    project_root: String,
+    flowlib_root: String,
     dirs: ShardedMap<PathBuf, Arc<DirInfo>>,
     probes: ShardedMap<ProbeKey, Arc<ProbeEntry>>,
     package_jsons: ShardedMap<FileKey, Arc<PackageJson>>,
@@ -170,21 +176,97 @@ pub struct DiscoveryCache {
     package_resolves: ShardedMap<PackageResolveKey, Arc<CachedPackageResolve>>,
 }
 
-impl Default for DiscoveryCache {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl DiscoveryCache {
-    pub fn new() -> Self {
+    pub fn new(_options: &Options) -> Self {
+        let project_root = file_key::get_project_root();
+        let flowlib_root = file_key::get_flowlib_root_opt().unwrap_or_default();
         Self {
+            project_root,
+            flowlib_root,
             dirs: ShardedMap::new(),
             probes: ShardedMap::new(),
             package_jsons: ShardedMap::new(),
             missing_package_jsons: ShardedMap::new(),
             package_resolves: ShardedMap::new(),
         }
+    }
+
+    fn strip_project_root_fast<'a>(&self, path: &'a str) -> Option<&'a str> {
+        #[cfg(not(windows))]
+        {
+            if !self.project_root.is_empty() {
+                return path.strip_prefix(&self.project_root);
+            }
+        }
+        let _ = path;
+        None
+    }
+
+    fn json_file_key(&self, path: &str) -> FileKey {
+        if let Some(suffix) = self.strip_project_root_fast(path) {
+            return FileKey::new(FileKeyInner::JsonFile(suffix.to_owned()));
+        }
+        FileKey::json_file_of_absolute(path)
+    }
+
+    fn filename_from_string(&self, file_options: &files::FileOptions, path: &str) -> FileKey {
+        if (self.flowlib_root.is_empty() || !path.starts_with(&self.flowlib_root))
+            && let Some(suffix) = self.strip_project_root_fast(path)
+            && !suffix.is_empty()
+            && !files::is_in_flowlib(file_options, path)
+        {
+            let ext = Path::new(suffix)
+                .file_name()
+                .and_then(|s| s.to_str())
+                .and_then(|base| {
+                    base.rfind('.')
+                        .filter(|&idx| idx > 0)
+                        .map(|idx| &base[idx..])
+                });
+            return match ext {
+                Some(".json") => FileKey::new(FileKeyInner::JsonFile(suffix.to_owned())),
+                Some(e) if file_options.module_resource_exts.contains(e) => {
+                    FileKey::new(FileKeyInner::ResourceFile(suffix.to_owned()))
+                }
+                _ if files::is_configured_lib_file(file_options, path) => {
+                    FileKey::lib_file_of_absolute(path)
+                }
+                _ => FileKey::new(FileKeyInner::SourceFile(suffix.to_owned())),
+            };
+        }
+        files::filename_from_string(file_options, path)
+    }
+
+    fn importing_file_dir(&self, file: &FileKey) -> Option<String> {
+        let suffix = file.suffix();
+        #[cfg(not(windows))]
+        if !self.project_root.is_empty()
+            && !suffix.is_empty()
+            && suffix != "-"
+            && !suffix.starts_with('/')
+            && !suffix.ends_with('/')
+            && !suffix.contains("//")
+            && !suffix.starts_with(file_key::FLOWLIB_MARKER)
+            && !suffix.split('/').any(|seg| seg == "." || seg == "..")
+        {
+            let dir = match suffix.rfind('/') {
+                Some(idx) => format!("{}{}", self.project_root, &suffix[..idx]),
+                None => {
+                    let trimmed = self.project_root.trim_end_matches('/');
+                    if trimmed.is_empty() {
+                        "/".to_owned()
+                    } else {
+                        trimmed.to_owned()
+                    }
+                }
+            };
+            return Some(dir);
+        }
+        let abs = file.to_absolute();
+        Path::new(&abs)
+            .parent()
+            .and_then(|p| p.to_str())
+            .map(str::to_owned)
     }
 
     pub fn clear_wave_cache(&self) {
@@ -286,12 +368,30 @@ fn load_dir_info(dir: &Path) -> DirInfo {
     }
 }
 
+enum ResolverAccess<'a> {
+    Owned(HeapAccess<'a>),
+    Borrowed(&'a HeapAccess<'a>),
+}
+
+impl ResolverAccess<'_> {
+    fn reader(&self) -> HeapReader<'_> {
+        match self {
+            Self::Owned(access) => access.reader(),
+            Self::Borrowed(access) => access.reader(),
+        }
+    }
+}
+
 /// Per-importer state used only while probing files in deferred directories.
 pub(super) struct Discovery<'a> {
-    resolver: ModuleResolver<'a>,
+    options: &'a Options,
+    transaction: &'a Transaction,
+    access: ResolverAccess<'a>,
+    symlink_paths: Option<&'a files::SymlinkMap>,
     not_found: Option<&'a FlowOrdSet<FileKey>>,
     shared_cache: Option<&'a DiscoveryCache>,
     local_cache: Option<&'a RefCell<LocalDiscoveryCache>>,
+    importing_file_dir: Option<String>,
     linked_parent: Option<PathBuf>,
     // Only the first candidate per specifier matters until we know what it provides.
     pending: RefCell<Option<FileKey>>,
@@ -301,11 +401,33 @@ pub(super) struct Discovery<'a> {
 
 impl ModuleLookup for Discovery<'_> {
     fn reader(&self) -> HeapReader<'_> {
-        self.resolver.reader()
+        self.access.reader()
     }
 
     fn resolve_symlinks<'b>(&self, path: &'b str) -> Cow<'b, str> {
-        self.resolver.resolve_symlinks(path)
+        let normalized_path = files::lexically_normalize_path(path);
+        let resolved_path = match self.symlink_paths {
+            Some(symlink_paths) => symlink_paths
+                .try_resolve(&normalized_path)
+                .unwrap_or_else(|| Cow::Borrowed(normalized_path.as_ref())),
+            None => {
+                let crawl_covers_path = files::initial_crawl_covers_path(
+                    &self.options.file_options,
+                    &self.options.root,
+                    Path::new(normalized_path.as_ref()),
+                );
+                if crawl_covers_path {
+                    files::canonicalize_path(&normalized_path)
+                } else {
+                    Cow::Borrowed(normalized_path.as_ref())
+                }
+            }
+        };
+        if resolved_path == path {
+            Cow::Borrowed(path)
+        } else {
+            Cow::Owned(resolved_path.into_owned())
+        }
     }
 
     fn discovery(&self) -> Option<&Discovery<'_>> {
@@ -317,13 +439,15 @@ impl<'a> Discovery<'a> {
     fn new(
         options: &'a Options,
         transaction: &'a Transaction,
+        access: ResolverAccess<'a>,
         file: &FileKey,
         not_found: Option<&'a FlowOrdSet<FileKey>>,
         shared_cache: Option<&'a DiscoveryCache>,
         local_cache: Option<&'a RefCell<LocalDiscoveryCache>>,
     ) -> Self {
+        let reader = access.reader();
         let linked_parent = files::linked_parent(&options.file_options, &options.root, file)
-            .filter(|_| transaction.get_parse(file).is_some())
+            .filter(|_| reader.get_parse(file).is_some())
             .map(|parent| {
                 // A linked entry under dist/ can import ../src. The manifest was
                 // discovered through the link and is keyed by its real path.
@@ -331,7 +455,7 @@ impl<'a> Discovery<'a> {
                     .ancestors()
                     .find(|dir| {
                         dir.join("package.json").to_str().is_some_and(|path| {
-                            transaction
+                            reader
                                 .get_package_info(&FileKey::json_file_of_absolute(path))
                                 .is_some()
                         })
@@ -339,15 +463,25 @@ impl<'a> Discovery<'a> {
                     .map(Path::to_path_buf)
                     .unwrap_or(parent)
             });
+        let importing_file_dir = shared_cache.and_then(|cache| cache.importing_file_dir(file));
+        let symlink_paths = transaction.symlink_paths();
         Self {
-            resolver: ModuleResolver::new(options, transaction),
+            options,
+            transaction,
+            access,
+            symlink_paths: symlink_paths.is_complete().then_some(symlink_paths),
             not_found,
             shared_cache,
             local_cache,
+            importing_file_dir,
             linked_parent,
             pending: RefCell::new(None),
             pending_packages: RefCell::new(Vec::new()),
         }
+    }
+
+    pub(super) fn importing_file_dir(&self) -> Option<&str> {
+        self.importing_file_dir.as_deref()
     }
 
     pub(super) fn has_pending(&self) -> bool {
@@ -367,8 +501,8 @@ impl<'a> Discovery<'a> {
 
     pub(super) fn deferred_directory(&self, parent: &str, dirname: &str) -> bool {
         let parent = Path::new(parent);
-        let root = &self.resolver.options.root;
-        let options = &self.resolver.options.file_options;
+        let root = &self.options.root;
+        let options = &self.options.file_options;
         // The initial walk already recorded ordinary containers. Only probe the
         // filesystem below deferred trees or when an include starts inside one.
         if self.linked_parent.is_none() && !files::under_node_modules(options, root, parent) {
@@ -392,7 +526,13 @@ impl<'a> Discovery<'a> {
         dir_info: Option<&DirInfo>,
         linked: bool,
     ) -> Option<FileKey> {
-        let options = self.resolver.options;
+        if path
+            .to_str()
+            .is_some_and(|s| s.ends_with('/') || s.ends_with('\\'))
+        {
+            return None;
+        }
+        let options = self.options;
         if !files::is_lazy_node_module_candidate_path(
             &options.file_options,
             &options.root,
@@ -432,13 +572,27 @@ impl<'a> Discovery<'a> {
         files::lazy_node_module_file(&options.file_options, &options.root, path, linked)
     }
 
+    fn filename_from_string(&self, path: &str) -> FileKey {
+        match self.shared_cache {
+            Some(cache) => cache.filename_from_string(&self.options.file_options, path),
+            None => files::filename_from_string(&self.options.file_options, path),
+        }
+    }
+
+    fn json_file_key(&self, path: &str) -> FileKey {
+        match self.shared_cache {
+            Some(cache) => cache.json_file_key(path),
+            None => FileKey::json_file_of_absolute(path),
+        }
+    }
+
     fn compute_probe_entry(
         &self,
         normalized_path: &str,
         linked: bool,
         package_json: bool,
     ) -> ProbeEntry {
-        let options = self.resolver.options;
+        let options = self.options;
         let logical = Path::new(normalized_path);
         let dir_info = self
             .shared_cache
@@ -466,12 +620,18 @@ impl<'a> Discovery<'a> {
             None
         };
         let logical_key = if package_json {
-            FileKey::json_file_of_absolute(normalized_path)
+            self.json_file_key(normalized_path)
         } else {
-            files::filename_from_string(&options.file_options, normalized_path)
+            self.filename_from_string(normalized_path)
         };
         let real_phantom_key = if declaration.is_none() && implementation.is_none() {
-            compute_real_phantom_key(&options.file_options, logical, dir_info_ref, package_json)
+            compute_real_phantom_key(
+                &options.file_options,
+                self.shared_cache,
+                logical,
+                dir_info_ref,
+                package_json,
+            )
         } else {
             None
         };
@@ -563,7 +723,8 @@ impl<'a> Discovery<'a> {
                 .shared_cache
                 .and_then(|cache| logical.parent().map(|parent| cache.dir_info(parent)));
             if let Some(real_key) = compute_real_phantom_key(
-                &self.resolver.options.file_options,
+                &self.options.file_options,
+                self.shared_cache,
                 logical,
                 dir_info.as_deref(),
                 package_json,
@@ -578,7 +739,7 @@ impl<'a> Discovery<'a> {
         path: &str,
         phantom_acc: Option<&mut PhantomAcc>,
     ) -> Option<FileKey> {
-        let options = self.resolver.options;
+        let options = self.options;
         let normalized_path = files::lexically_normalize_path(path);
         let logical = Path::new(normalized_path.as_ref());
         let linked = self
@@ -586,11 +747,8 @@ impl<'a> Discovery<'a> {
             .as_ref()
             .is_some_and(|dir| logical.starts_with(dir));
         if !linked && !files::under_node_modules(&options.file_options, &options.root, logical) {
-            let resolved = self.resolver.resolve_symlinks(path);
-            return Some(files::filename_from_string(
-                &options.file_options,
-                &resolved,
-            ));
+            let resolved = self.resolve_symlinks(path);
+            return Some(self.filename_from_string(&resolved));
         }
         if self.has_pending() {
             return None;
@@ -615,7 +773,7 @@ impl<'a> Discovery<'a> {
         package_filename: &str,
         mut phantom_acc: Option<&mut PhantomAcc>,
     ) -> Arc<PackageJson> {
-        let options = self.resolver.options;
+        let options = self.options;
         let normalized_path = files::lexically_normalize_path(package_filename);
         let logical = Path::new(normalized_path.as_ref());
         let linked = self
@@ -623,11 +781,11 @@ impl<'a> Discovery<'a> {
             .as_ref()
             .is_some_and(|dir| logical.starts_with(dir));
         if !linked && !files::under_node_modules(&options.file_options, &options.root, logical) {
-            let resolved = self.resolver.resolve_symlinks(package_filename);
-            let file_key = FileKey::json_file_of_absolute(&resolved);
+            let resolved = self.resolve_symlinks(package_filename);
+            let file_key = self.json_file_key(&resolved);
             if let Some(acc) = phantom_acc.as_deref_mut() {
                 self.record_phantom_file_key(file_key.dupe(), acc);
-                let link_key = FileKey::json_file_of_absolute(&normalized_path);
+                let link_key = self.json_file_key(&normalized_path);
                 if link_key != file_key {
                     self.record_phantom_file_key(link_key, acc);
                 }
@@ -697,7 +855,12 @@ impl<'a> Discovery<'a> {
                 let pair = shared
                     .missing_package_jsons
                     .get_or_insert_with(key.clone(), || {
-                        missing_package_json_keys(container_dir, dirname, package_name)
+                        missing_package_json_keys(
+                            Some(shared),
+                            container_dir,
+                            dirname,
+                            package_name,
+                        )
                     });
                 if let Some(local) = self.local_cache {
                     local
@@ -708,7 +871,7 @@ impl<'a> Discovery<'a> {
                 pair
             }
         } else {
-            missing_package_json_keys(container_dir, dirname, package_name)
+            missing_package_json_keys(None, container_dir, dirname, package_name)
         };
         self.record_phantom_file_key(file_key, acc);
         if let Some(link_key) = link_key {
@@ -725,7 +888,7 @@ impl<'a> Discovery<'a> {
         package_name: &str,
         package_subpath: &str,
     ) -> Option<Dependency> {
-        let options = self.resolver.options;
+        let options = self.options;
         let Some(shared) = self.shared_cache else {
             return node::resolve_relative(
                 options,
@@ -845,6 +1008,7 @@ impl<'a> Discovery<'a> {
 }
 
 fn missing_package_json_keys(
+    shared_cache: Option<&DiscoveryCache>,
     container_dir: &str,
     dirname: &str,
     package_name: &str,
@@ -854,10 +1018,14 @@ fn missing_package_json_keys(
         .join(package_name)
         .join("package.json");
     let raw = package_json_path.to_str().expect("UTF-8 path");
-    let file_key = FileKey::json_file_of_absolute(raw);
+    let make_json = |p: &str| match shared_cache {
+        Some(cache) => cache.json_file_key(p),
+        None => FileKey::json_file_of_absolute(p),
+    };
+    let file_key = make_json(raw);
     let normalized = files::lexically_normalize_path(raw);
     let link_key = if normalized.as_ref() != raw {
-        let link = FileKey::json_file_of_absolute(&normalized);
+        let link = make_json(&normalized);
         (link != file_key).then_some(link)
     } else {
         None
@@ -867,6 +1035,7 @@ fn missing_package_json_keys(
 
 fn compute_real_phantom_key(
     file_options: &files::FileOptions,
+    shared_cache: Option<&DiscoveryCache>,
     logical: &Path,
     dir_info: Option<&DirInfo>,
     package_json: bool,
@@ -890,9 +1059,15 @@ fn compute_real_phantom_key(
     let real_path = real.join(name);
     let path_str = real_path.to_str()?;
     Some(if package_json {
-        FileKey::json_file_of_absolute(path_str)
+        match shared_cache {
+            Some(cache) => cache.json_file_key(path_str),
+            None => FileKey::json_file_of_absolute(path_str),
+        }
     } else {
-        files::filename_from_string(file_options, path_str)
+        match shared_cache {
+            Some(cache) => cache.filename_from_string(file_options, path_str),
+            None => files::filename_from_string(file_options, path_str),
+        }
     })
 }
 
@@ -907,7 +1082,15 @@ pub fn discover_import(
     Result<Dependency, Option<FlowImportSpecifier>>,
     Option<FileKey>,
 ) {
-    let lookup = Discovery::new(options, transaction, file, None, None, None);
+    let lookup = Discovery::new(
+        options,
+        transaction,
+        ResolverAccess::Owned(transaction.latest_heap_reader()),
+        file,
+        None,
+        None,
+        None,
+    );
     let resolved = imported_module_with_resolver(
         options,
         &lookup,
@@ -919,49 +1102,162 @@ pub fn discover_import(
     (resolved, lookup.pending.take())
 }
 
-/// Commit resolutions and reverse edges only once all the candidates are in the heap.
-pub fn discover_requires(
-    options: &Options,
-    transaction: &Transaction,
-    node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
+/// Partially resolved requires retained across waves so already-finalized specifiers are not
+/// re-resolved while waiting on unrelated pending candidates.
+pub struct PartialRequires {
+    resolved_modules: Vec<ResolvedModule>,
+    pending_indices: Vec<usize>,
+    phantom_acc: PhantomAcc,
+    linked_parent: Option<PathBuf>,
+}
+
+impl PartialRequires {
+    fn is_affected_by(&self, changed_modules: &HashSet<Modulename>) -> bool {
+        if changed_modules.is_empty() {
+            return false;
+        }
+        self.phantom_acc.keys().any(|m| changed_modules.contains(m))
+            || self.resolved_modules.iter().any(|rm| {
+                rm.as_dependency()
+                    .is_some_and(|dep| changed_modules.contains(&dep.to_modulename()))
+            })
+    }
+}
+
+/// Shared read-only inputs for one wave of [`discover_requires_batch`].
+pub struct DiscoveryWave<'a> {
+    pub options: &'a Options,
+    pub transaction: &'a Transaction,
+    pub node_modules_containers: &'a BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
+    pub not_found: &'a FlowOrdSet<FileKey>,
+    pub shared_cache: &'a DiscoveryCache,
+    pub prev_changed_modules: &'a HashSet<Modulename>,
+}
+
+fn discover_requires_with_access(
+    wave: &DiscoveryWave<'_>,
+    access: &HeapAccess<'_>,
     file: &FileKey,
-    not_found: &FlowOrdSet<FileKey>,
-    shared_cache: &DiscoveryCache,
     local_cache: &RefCell<LocalDiscoveryCache>,
-) -> Result<(), BTreeSet<FileKey>> {
+    partial: Option<PartialRequires>,
+) -> Result<(), (BTreeSet<FileKey>, PartialRequires)> {
     let lookup = Discovery::new(
-        options,
-        transaction,
+        wave.options,
+        wave.transaction,
+        ResolverAccess::Borrowed(access),
         file,
-        Some(not_found),
-        Some(shared_cache),
+        Some(wave.not_found),
+        Some(wave.shared_cache),
         Some(local_cache),
     );
-    let requires = lookup.resolver.get_requires_unsafe(file);
-    let mut phantom_acc = PhantomAcc::default();
-    let mut pending = BTreeSet::new();
-    let resolved_modules = requires
-        .iter()
-        .map(|spec| {
+    let requires = lookup.reader().get_requires_unsafe(file);
+    let reusable = partial.filter(|state| {
+        state.resolved_modules.len() == requires.len()
+            && state.linked_parent == lookup.linked_parent
+            && !state.is_affected_by(wave.prev_changed_modules)
+    });
+    let mut candidates = BTreeSet::new();
+    let mut spec_phantoms = PhantomAcc::default();
+
+    let (resolved_modules, phantom_acc, pending_indices) = if let Some(mut state) = reusable {
+        let mut next_pending = Vec::new();
+        for idx in state.pending_indices {
+            let spec = &requires[idx];
             let resolved = resolve_require(
                 &lookup,
-                options,
-                transaction,
-                node_modules_containers,
+                wave.options,
+                wave.transaction,
+                wave.node_modules_containers,
                 file,
-                &mut phantom_acc,
+                &mut spec_phantoms,
                 spec,
             );
+            let mut spec_pending = false;
             if let Some(candidate) = lookup.pending.take() {
-                pending.insert(candidate);
+                candidates.insert(candidate);
+                spec_pending = true;
             }
-            pending.extend(lookup.pending_packages.borrow_mut().drain(..));
-            resolved
-        })
-        .collect();
-    if !pending.is_empty() {
-        return Err(pending);
+            for pkg in lookup.pending_packages.borrow_mut().drain(..) {
+                candidates.insert(pkg);
+                spec_pending = true;
+            }
+            if spec_pending {
+                next_pending.push(idx);
+                spec_phantoms.0.clear();
+            } else {
+                state.resolved_modules[idx] = resolved;
+                state.phantom_acc.0.append(&mut spec_phantoms.0);
+            }
+        }
+        (state.resolved_modules, state.phantom_acc, next_pending)
+    } else {
+        let mut resolved_modules = Vec::with_capacity(requires.len());
+        let mut pending_indices = Vec::new();
+        let mut phantom_acc = PhantomAcc::default();
+        for (idx, spec) in requires.iter().enumerate() {
+            let resolved = resolve_require(
+                &lookup,
+                wave.options,
+                wave.transaction,
+                wave.node_modules_containers,
+                file,
+                &mut spec_phantoms,
+                spec,
+            );
+            let mut spec_pending = false;
+            if let Some(candidate) = lookup.pending.take() {
+                candidates.insert(candidate);
+                spec_pending = true;
+            }
+            for pkg in lookup.pending_packages.borrow_mut().drain(..) {
+                candidates.insert(pkg);
+                spec_pending = true;
+            }
+            if spec_pending {
+                pending_indices.push(idx);
+                resolved_modules.push(ResolvedModule::null());
+                spec_phantoms.0.clear();
+            } else {
+                resolved_modules.push(resolved);
+                phantom_acc.0.append(&mut spec_phantoms.0);
+            }
+        }
+        (resolved_modules, phantom_acc, pending_indices)
+    };
+
+    if !pending_indices.is_empty() {
+        return Err((
+            candidates,
+            PartialRequires {
+                resolved_modules,
+                pending_indices,
+                phantom_acc,
+                linked_parent: lookup.linked_parent,
+            },
+        ));
     }
-    store_resolved_requires(&lookup.resolver, file, resolved_modules, phantom_acc);
+    store_resolved_requires_in_transaction(lookup.transaction, file, resolved_modules, phantom_acc);
     Ok(())
+}
+
+/// Resolves a worker batch under a single heap read guard, calling `on_pending` for each importer
+/// that still awaits newly discovered files.
+pub fn discover_requires_batch(
+    wave: &DiscoveryWave<'_>,
+    batch: Vec<(FileKey, Option<PartialRequires>)>,
+    local_cache: &RefCell<LocalDiscoveryCache>,
+    should_cancel: impl Fn() -> bool,
+    mut on_pending: impl FnMut(FileKey, BTreeSet<FileKey>, PartialRequires),
+) {
+    let access = wave.transaction.latest_heap_reader();
+    for (file, partial) in batch {
+        if should_cancel() {
+            break;
+        }
+        if let Err((candidates, partial)) =
+            discover_requires_with_access(wave, &access, &file, local_cache, partial)
+        {
+            on_pending(file, candidates, partial);
+        }
+    }
 }

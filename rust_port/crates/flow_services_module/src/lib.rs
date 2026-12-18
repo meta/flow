@@ -165,18 +165,16 @@ impl<'a> ModuleResolver<'a> {
     fn get_requires_unsafe(&self, file: &FileKey) -> Arc<[FlowImportSpecifier]> {
         self.access.reader().get_requires_unsafe(file)
     }
-
-    fn intern_dependency_from_modulename(&self, mname: Modulename) -> Dependency {
-        self.transaction.intern_dependency_from_modulename(mname)
-    }
 }
 
 mod discovery;
 
 pub use discovery::DiscoveryCache;
+pub use discovery::DiscoveryWave;
 pub use discovery::LocalDiscoveryCache;
+pub use discovery::PartialRequires;
 pub use discovery::discover_import;
-pub use discovery::discover_requires;
+pub use discovery::discover_requires_batch;
 
 trait ModuleLookup {
     fn discovery(&self) -> Option<&discovery::Discovery<'_>> {
@@ -1172,8 +1170,14 @@ mod node {
         mut phantom_acc: Option<&mut PhantomAcc>,
         import_specifier: &str,
     ) -> Option<Dependency> {
-        let file = importing_file.to_absolute();
-        let importing_file_dir = Path::new(&file).parent()?.to_str()?;
+        let file_buf;
+        let importing_file_dir =
+            if let Some(dir) = transaction.discovery().and_then(|d| d.importing_file_dir()) {
+                dir
+            } else {
+                file_buf = importing_file.to_absolute();
+                Path::new(&file_buf).parent()?.to_str()?
+            };
 
         if super::is_relative_or_absolute(import_specifier) {
             resolve_relative(
@@ -1486,11 +1490,17 @@ mod haste {
         importing_file: &FileKey,
         import_specifier: &str,
     ) -> Option<Dependency> {
-        let importing_file_abs = importing_file.to_absolute();
-        let importing_file_dir = Path::new(&importing_file_abs)
-            .parent()
-            .and_then(|p| p.to_str())
-            .unwrap_or("");
+        let importing_file_abs_buf;
+        let importing_file_dir =
+            if let Some(dir) = transaction.discovery().and_then(|d| d.importing_file_dir()) {
+                dir
+            } else {
+                importing_file_abs_buf = importing_file.to_absolute();
+                Path::new(&importing_file_abs_buf)
+                    .parent()
+                    .and_then(|p| p.to_str())
+                    .unwrap_or("")
+            };
 
         let dependency = resolve_haste_module(
             options,
@@ -1535,11 +1545,17 @@ mod haste {
         mut phantom_acc: Option<&mut PhantomAcc>,
         import_specifier: &str,
     ) -> Option<Dependency> {
-        let importing_file_abs = importing_file.to_absolute();
-        let importing_file_dir = Path::new(&importing_file_abs)
-            .parent()
-            .and_then(|p| p.to_str())
-            .unwrap_or("");
+        let importing_file_abs_buf;
+        let importing_file_dir =
+            if let Some(dir) = transaction.discovery().and_then(|d| d.importing_file_dir()) {
+                dir
+            } else {
+                importing_file_abs_buf = importing_file.to_absolute();
+                Path::new(&importing_file_abs_buf)
+                    .parent()
+                    .and_then(|p| p.to_str())
+                    .unwrap_or("")
+            };
 
         if super::is_relative_or_absolute(import_specifier) {
             return super::node::resolve_relative(
@@ -1818,10 +1834,17 @@ fn imported_module_with_resolver(
         FlowImportSpecifier::Userland(userland) if userland.as_str() == "react"
     ) {
         if options.typescript_library_definition_support && files::has_ts_ext(importing_file) {
-            let importing_file_abs = importing_file.to_absolute();
-            if let Some(importing_file_dir) = Path::new(&importing_file_abs)
-                .parent()
-                .and_then(|p| p.to_str())
+            let importing_file_abs_buf;
+            let importing_file_dir =
+                if let Some(dir) = transaction.discovery().and_then(|d| d.importing_file_dir()) {
+                    Some(dir)
+                } else {
+                    importing_file_abs_buf = importing_file.to_absolute();
+                    Path::new(&importing_file_abs_buf)
+                        .parent()
+                        .and_then(|p| p.to_str())
+                };
+            if let Some(importing_file_dir) = importing_file_dir
                 && let Some(dep) = node::resolve_at_types(
                     options,
                     transaction,
@@ -1893,8 +1916,8 @@ fn resolve_require(
     }
 }
 
-fn store_resolved_requires(
-    resolver: &ModuleResolver<'_>,
+fn store_resolved_requires_in_transaction(
+    transaction: &Transaction,
     file: &FileKey,
     resolved_modules: Vec<ResolvedModule>,
     phantom_acc: PhantomAcc,
@@ -1904,13 +1927,25 @@ fn store_resolved_requires(
         .into_iter()
         .map(|(mname, dep_opt)| match dep_opt {
             Some(dep) => dep,
-            None => resolver.intern_dependency_from_modulename(mname),
+            None => transaction.intern_dependency_from_modulename(mname),
         })
         .collect();
     let resolved_requires = ResolvedRequires::new(resolved_modules, phantom_dependencies);
-    resolver
-        .transaction
-        .set_resolved_requires(file, resolved_requires);
+    transaction.set_resolved_requires(file, resolved_requires);
+}
+
+fn store_resolved_requires(
+    resolver: &ModuleResolver<'_>,
+    file: &FileKey,
+    resolved_modules: Vec<ResolvedModule>,
+    phantom_acc: PhantomAcc,
+) {
+    store_resolved_requires_in_transaction(
+        resolver.transaction,
+        file,
+        resolved_modules,
+        phantom_acc,
+    );
 }
 
 pub fn add_parsed_resolved_requires(

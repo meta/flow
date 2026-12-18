@@ -203,6 +203,10 @@ pub fn get_flowlib_root() -> String {
         .expect("File_key: flowlib_root has not been set")
 }
 
+pub fn get_flowlib_root_opt() -> Option<String> {
+    FLOWLIB_ROOT.read().unwrap().clone()
+}
+
 pub fn relative_flowlib_path(path: &str) -> Option<String> {
     let guard = FLOWLIB_ROOT.read().unwrap();
     let root = guard.as_deref().filter(|root| !root.is_empty())?;
