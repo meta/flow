@@ -15378,7 +15378,7 @@ fn get_dict_values<'cx>(
     reason: &Reason,
     use_op: &UseOp,
     obj_t: &Type,
-    result: &UseT,
+    result: &Rc<ConcretizeTData>,
 ) -> Result<(), FlowJsException> {
     for t in
         FlowJs::possible_concrete_types_for_object_values(cx, env, use_op.dupe(), reason, obj_t)?

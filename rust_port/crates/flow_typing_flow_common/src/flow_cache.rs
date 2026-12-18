@@ -6,14 +6,15 @@
  */
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use flow_typing_context::Context;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::FlowCacheInsert;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
 use flow_typing_type::type_::eval as type_eval;
@@ -45,7 +46,7 @@ pub mod flow_constraint {
     }
 
     /// `u` with its use ops reduced to their toplevel structure, as the cache keys a use.
-    pub fn key_of_use_t(u: &UseT) -> UseT {
+    pub fn key_of_use_t(u: &Rc<ConcretizeTData>) -> Rc<ConcretizeTData> {
         mod_use_op_of_use_t(toplevel_use_op, u)
     }
 

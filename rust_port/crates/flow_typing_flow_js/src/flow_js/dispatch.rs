@@ -68,7 +68,6 @@ use flow_typing_type::type_::ThisTypeAppKind;
 use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner::*;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::ValueReference;
 use flow_typing_type::type_::concretize_seen::KeptIntersection;
 use flow_typing_type::type_::inter_rep::InterRep;
@@ -98,23 +97,23 @@ use crate::tvar_resolver;
 enum TailCall {
     /// Replaces a tail call to `rec_flow()` (e.g. from EvalT, OpenT handlers):
     /// uses given trace, propagates LimitExceeded.
-    RecFlow(Type, UseT, DepthTrace),
+    RecFlow(Type, Rc<ConcretizeTData>, DepthTrace),
     /// Replaces a tail call to `rec_flow()` under a derived `FlowJsEnv` (e.g.
     /// after `type_app_expansion::push_unless_loop`). When `expanding_type_app`
-    /// is `Some(app)`, `u` is a `ConcretizeT` and `app` stays on its
-    /// `expanding_type_apps` stack until the trampoline returns.
+    /// is `Some(app)`, `app` stays on the `expanding_type_apps` stack of `u` until the
+    /// trampoline returns.
     RecFlowInEnv {
         env: FlowJsEnv,
         l: Type,
-        u: UseT,
+        u: Rc<ConcretizeTData>,
         trace: DepthTrace,
         expanding_type_app: Option<Type>,
     },
 }
 
 struct ExpandingTypeAppGuard {
-    first: Option<(UseT, usize)>,
-    rest: Vec<(UseT, usize)>,
+    first: Option<(Rc<ConcretizeTData>, usize)>,
+    rest: Vec<(Rc<ConcretizeTData>, usize)>,
 }
 
 impl ExpandingTypeAppGuard {
@@ -125,7 +124,7 @@ impl ExpandingTypeAppGuard {
         }
     }
 
-    fn push(&mut self, u: &UseT, app: Type) {
+    fn push(&mut self, u: &Rc<ConcretizeTData>, app: Type) {
         let ConcretizeTData { seen, .. } = u.deref();
         seen.push_expanding_type_app(app);
         if let Some((last, count)) = self.rest.last_mut() {
@@ -163,7 +162,7 @@ impl Drop for ExpandingTypeAppGuard {
     }
 }
 
-fn upper_operation_reason_or(u: &UseT, fallback: &Reason) -> Reason {
+fn upper_operation_reason_or(u: &ConcretizeTData, fallback: &Reason) -> Reason {
     if let Some(reason) = u
         .kind
         .use_op()
@@ -449,7 +448,7 @@ pub(super) fn flow_in_trace<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    (l, u): (&Type, &UseT),
+    (l, u): (&Type, &Rc<ConcretizeTData>),
 ) -> Result<(), FlowJsException> {
     match trace {
         Some(trace) => rec_flow(cx, env, trace, (l, u)),
@@ -1221,7 +1220,7 @@ pub(super) fn has_own_prop<'cx>(
 fn unless_keys_flowing<'cx>(
     cx: &mut Context<'cx>,
     l: &Type,
-    u: &UseT,
+    u: &Rc<ConcretizeTData>,
     flow_keys: impl FnOnce(&mut Context<'cx>) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     let uses = cx.key_set_flows_mut().entry(l.dupe()).or_default();
@@ -1249,7 +1248,7 @@ fn flow_keys_to_use<'cx>(
     l: &Type,
     reason: &Reason,
     o: &Type,
-    u: &UseT,
+    u: &Rc<ConcretizeTData>,
 ) -> Result<(), FlowJsException> {
     let use_op = u.kind.use_op();
     unless_keys_flowing(cx, l, u, |cx| {
@@ -3362,7 +3361,7 @@ fn concretize_where_it_stands<'cx>(
     data: &ConcretizeTData,
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    let u = UseT::new(ConcretizeTData {
+    let u = Rc::new(ConcretizeTData {
         reason: data.reason.dupe(),
         kind: data.kind.clone(),
         seen: data.seen.for_members(),
@@ -7574,7 +7573,7 @@ fn sub_t_fast_paths<'cx>(
 pub(super) fn __flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &UseT),
+    (l, u): (&Type, &Rc<ConcretizeTData>),
     trace: DepthTrace,
 ) -> Result<(), FlowJsException> {
     let mut tc = __flow_impl(cx, env, (l, u), trace)?;
@@ -7897,7 +7896,7 @@ fn sub_t_prelude<'cx>(
 fn __flow_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &UseT),
+    (l, u): (&Type, &Rc<ConcretizeTData>),
     trace: DepthTrace,
 ) -> Result<Option<TailCall>, FlowJsException> {
     print_types_if_verbose(cx, &trace, None, l, u);
@@ -8322,7 +8321,7 @@ fn __flow_impl<'cx>(
                     MatchArgIntersections::Reduce
                 }
             };
-            let member_u = UseT::new(ConcretizeTData {
+            let member_u = Rc::new(ConcretizeTData {
                 reason: reason.dupe(),
                 kind: ConcretizationKind::ConcretizeForMatchArg {
                     unions: None,
@@ -8831,7 +8830,7 @@ fn __flow_impl<'cx>(
                 Some(ts.dupe()),
                 this_t,
                 ThisTypeAppKind::Value,
-                &Cont::Concretize(Box::new(u.dupe())),
+                &Cont::Concretize(u.dupe()),
             )?;
         }
         // A class's construct signature returns its this-abstracted instance, which the
@@ -8880,7 +8879,7 @@ fn __flow_impl<'cx>(
                     ts.dupe(),
                     this,
                     *kind,
-                    &Cont::Concretize(Box::new(u.dupe())),
+                    &Cont::Concretize(u.dupe()),
                 );
                 seen.pop_expanding_type_app();
                 result?;
@@ -9505,7 +9504,7 @@ fn __flow_impl<'cx>(
             if let KeptIntersection::New = seen.start_kept_intersection(rep) {
                 let walked = rep.members_iter().try_for_each(|member| {
                     let member_collector = type_collector::TypeCollector::create();
-                    let member_u = UseT::new(ConcretizeTData {
+                    let member_u = Rc::new(ConcretizeTData {
                         reason: reason.dupe(),
                         kind: kind.clone(),
                         seen: seen.for_members(),
@@ -9613,7 +9612,7 @@ fn __flow_impl<'cx>(
                 let sub_unions = unions
                     .as_ref()
                     .map(|_| type_collector::TypeCollector::create());
-                let sub_u = UseT::new(ConcretizeTData {
+                let sub_u = Rc::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForMatchArg {
                         unions: sub_unions.dupe(),
@@ -9655,7 +9654,7 @@ fn __flow_impl<'cx>(
                 }
             }
             if !matched {
-                let fallback_u = UseT::new(ConcretizeTData {
+                let fallback_u = Rc::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForMatchArg {
                         unions: unions.dupe(),
@@ -9697,7 +9696,7 @@ fn __flow_impl<'cx>(
                             }
                             kind => (kind.clone(), None),
                         };
-                        let branch_u = UseT::new(ConcretizeTData {
+                        let branch_u = Rc::new(ConcretizeTData {
                             reason: data.reason.dupe(),
                             kind: branch_kind,
                             seen: data.seen.clone(),
@@ -10571,7 +10570,7 @@ fn __flow_impl<'cx>(
                 trace,
                 reason,
                 static_,
-                &Cont::Concretize(Box::new(u.dupe())),
+                &Cont::Concretize(u.dupe()),
             )?;
         }
         // *****************************************

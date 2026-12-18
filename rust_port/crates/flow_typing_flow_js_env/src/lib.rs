@@ -39,6 +39,7 @@ use flow_aloc::ALocSet;
 use flow_typing_context::Narrowing;
 use flow_typing_errors::error_message::ErrorMessage;
 use flow_typing_type::type_::BoundedId;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::ImplicitTypeParam;
 use flow_typing_type::type_::NominalType;
@@ -48,7 +49,6 @@ use flow_typing_type::type_::SpeculationHintState;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::eval;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::type_collector::TypeCollector;
@@ -215,7 +215,7 @@ pub struct Reached {
 #[derive(Debug, Clone)]
 pub struct DeferredUnion {
     pub rep: UnionRep,
-    pub u: UseT,
+    pub u: Rc<ConcretizeTData>,
     pub env: FlowJsEnv,
     pub trace: DepthTrace,
     pub stuck_bound_flows: Vec<(Rc<NominalType>, Narrowing)>,

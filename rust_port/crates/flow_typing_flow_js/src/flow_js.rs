@@ -76,6 +76,7 @@ use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::ClassBinding;
 use flow_typing_type::type_::ConcretizationKind;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::Construct;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::DefT;
@@ -164,7 +165,6 @@ use flow_typing_type::type_::UnifyCause;
 use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -261,7 +261,7 @@ impl FlowJs {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         t: &Type,
-        use_t: &UseT,
+        use_t: &Rc<ConcretizeTData>,
     ) -> Result<(), FlowJsException> {
         helpers::flow(cx, env, (t, use_t))
     }
@@ -319,7 +319,7 @@ impl FlowJs {
         env: &FlowJsEnv,
         trace: DepthTrace,
         t: &Type,
-        use_t: &UseT,
+        use_t: &Rc<ConcretizeTData>,
     ) -> Result<(), FlowJsException> {
         helpers::rec_flow(cx, env, trace, (t, use_t))
     }
@@ -2253,7 +2253,7 @@ impl FlowJs {
 pub fn flow_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &UseT),
+    (l, u): (&Type, &Rc<ConcretizeTData>),
 ) -> Result<(), FlowJsException> {
     FlowJs::flow_with_env(cx, env, l, u)
 }
@@ -2462,7 +2462,10 @@ pub fn add_output_with_env<'cx>(
     flow_js_utils::add_output_with_env(cx, env, msg)
 }
 
-pub fn flow<'cx>(cx: &mut Context<'cx>, pair: (&Type, &UseT)) -> Result<(), FlowJsException> {
+pub fn flow<'cx>(
+    cx: &mut Context<'cx>,
+    pair: (&Type, &Rc<ConcretizeTData>),
+) -> Result<(), FlowJsException> {
     flow_with_env(cx, &FlowJsEnv::entry(), pair)
 }
 

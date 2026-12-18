@@ -10,7 +10,7 @@ use super::*;
 /// Returns true if flowing `any` into `u` succeeds trivially and can short-circuit.
 /// Returns false if `u` needs to be handled by `__flow` (for example, uses with an
 /// output collector or types that check/expand `any` specially).
-pub(super) fn any_short_circuits(u: &UseT) -> bool {
+pub(super) fn any_short_circuits(u: &ConcretizeTData) -> bool {
     matches!(
         u.kind,
         ConcretizationKind::ConcretizeForSuperCheck(_) | ConcretizationKind::ConcretizeForTypeApps

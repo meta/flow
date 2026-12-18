@@ -6,6 +6,8 @@
  */
 
 //! NOTE The unsafe functions below may throw SpeculationSingletonError exception
+use std::rc::Rc;
+
 use dupe::Dupe;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
@@ -13,13 +15,13 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
 
@@ -64,7 +66,7 @@ fn is_flow_successful_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     t: Type,
-    u: UseT,
+    u: Rc<ConcretizeTData>,
 ) -> Result<bool, FlowJsException> {
     match flow_typing_flow_js::speculation_kit::try_singleton_custom_throw_on_failure(
         cx,
@@ -104,7 +106,7 @@ pub fn resolved_lower_flow_unsafe<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     r: &Reason,
-    (l, u): (&Type, &UseT),
+    (l, u): (&Type, &Rc<ConcretizeTData>),
 ) -> Result<(), FlowJsException> {
     let concrete_types =
         FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, l)?;

@@ -2704,7 +2704,6 @@ impl<CX: ContextFamily> std::fmt::Debug for Construct<CX> {
     }
 }
 
-// Data structs for boxed UseTInner variants
 #[derive(Debug, Clone)]
 pub enum SpecializeMode {
     /// Expands the application, or the reference without type arguments, into `tout`.
@@ -2876,8 +2875,6 @@ pub struct ConcretizeTData {
     pub seen: concretize_seen::ConcretizeSeen,
     pub collector: type_collector::TypeCollector,
 }
-
-// Data structs for boxed UseTInner variants (with CX parameter - manual impls)
 
 pub struct CallTData<CX: ContextFamily = ()> {
     pub use_op: UseOp,
@@ -3162,10 +3159,6 @@ impl BoundedId {
         }
     }
 }
-
-/// The data of the concretization that a type flows into: a use of the constraint system that
-/// takes a type apart instead of comparing it.
-pub type UseT = Rc<ConcretizeTData>;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EnumCheck {
@@ -5033,7 +5026,7 @@ pub enum Cont {
     /// Collects the computed result without adding a subtyping constraint.
     Collect(type_collector::TypeCollector),
     /// Flows the computed result into a concretization.
-    Concretize(Box<UseT>),
+    Concretize(Rc<ConcretizeTData>),
 }
 
 impl Clone for Cont {
@@ -12779,7 +12772,7 @@ pub fn drop_generic(t: Type) -> Type {
 
 // Primitives, like string, will be promoted to their wrapper object types for
 // certain operations, like GetPropT, but not for others, like `UseT _`.
-pub fn primitive_promoting_use_t(use_t: &UseT) -> bool {
+pub fn primitive_promoting_use_t(use_t: &ConcretizeTData) -> bool {
     matches!(
         use_t.kind,
         ConcretizationKind::ConcretizeForGetProto
@@ -13083,8 +13076,8 @@ pub fn string_of_predicate_concretizer_variant(
     }
 }
 
-pub fn string_of_use_ctor(use_t: &UseT) -> String {
-    match &use_t.kind {
+pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
+    match kind {
         ConcretizationKind::ConcretizeForLowerBounds => {
             "ConcretizeT ConcretizeForLowerBounds".to_string()
         }

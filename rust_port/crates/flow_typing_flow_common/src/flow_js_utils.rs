@@ -66,6 +66,7 @@ use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ComponentRestParamCompatibilityData;
 use flow_typing_type::type_::ConcretizationKind;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::EvalMappedTypeData;
@@ -98,7 +99,6 @@ use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::UnaryArithKind;
 use flow_typing_type::type_::UniqueSymbolTData;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::arith_kind::ArithKind;
 use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::empty_t;
@@ -2197,7 +2197,7 @@ pub fn object_like(t: &Type) -> bool {
     }
 }
 
-pub fn object_like_op(u: &UseT) -> bool {
+pub fn object_like_op(u: &ConcretizeTData) -> bool {
     matches!(
         u.kind,
         ConcretizationKind::ConcretizeForGetProp { .. }
@@ -2595,7 +2595,7 @@ pub fn incompatible_specialization(spec: &Specialization) -> IncompatibleUpperDa
     }
 }
 
-pub fn error_message_loc_of_upper(u: &UseT) -> ALoc {
+pub fn error_message_loc_of_upper(u: &ConcretizeTData) -> ALoc {
     u.reason.loc().dupe()
 }
 
@@ -3537,10 +3537,10 @@ pub fn iter_union<'cx, T, E, F, J>(
     cx: &mut Context<'cx>,
     trace: &DepthTrace,
     rep: &flow_typing_type::type_::union_rep::UnionRep,
-    u: &UseT,
+    u: &Rc<ConcretizeTData>,
 ) -> Result<T, E>
 where
-    F: Fn(&mut Context<'cx>, &DepthTrace, (&Type, &UseT)) -> Result<T, E>,
+    F: Fn(&mut Context<'cx>, &DepthTrace, (&Type, &Rc<ConcretizeTData>)) -> Result<T, E>,
     J: Fn(T, T) -> T,
 {
     let mut acc = init;

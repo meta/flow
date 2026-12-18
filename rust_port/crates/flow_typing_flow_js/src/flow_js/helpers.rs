@@ -497,8 +497,8 @@ pub(super) fn empty_success_sub_t(u: &Type) -> bool {
 }
 
 /// Returns true when __flow should succeed immediately if EmptyT flows into u.
-pub(super) fn empty_success(u: &UseT) -> bool {
-    match u.deref() {
+pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
+    match u {
         // Work has to happen when Empty flows to these types
         ConcretizeTData {
             kind:
@@ -1149,7 +1149,7 @@ pub(super) fn handle_bounded<'cx>(
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
-    u: &UseT,
+    u: &Rc<ConcretizeTData>,
 ) -> Result<bool, FlowJsException> {
     if leaves_bounded(bound, bounded_id) {
         return Ok(false);
@@ -1569,7 +1569,7 @@ pub(super) fn handle_placeholder<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     tvar: &PlaceholderTData,
-    u: &UseT,
+    u: &Rc<ConcretizeTData>,
 ) -> Result<bool, FlowJsException> {
     let PlaceholderTData { reason, .. } = tvar;
     match u.deref() {
@@ -3315,7 +3315,7 @@ pub(super) fn flow_all_in_union<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     rep: &union_rep::UnionRep,
-    u: &UseT,
+    u: &Rc<ConcretizeTData>,
 ) -> Result<(), FlowJsException> {
     let data = u.deref();
     if env.defer_union(&data.collector, |env| DeferredUnion {
@@ -3364,7 +3364,7 @@ pub(super) fn rec_flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    (t1, t2): (&Type, &UseT),
+    (t1, t2): (&Type, &Rc<ConcretizeTData>),
 ) -> Result<(), FlowJsException> {
     __flow(cx, env, (t1, t2), DepthTrace::rec_trace(trace))
 }
@@ -3388,7 +3388,7 @@ pub(super) fn flow_opt<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    (t1, t2): (&Type, &UseT),
+    (t1, t2): (&Type, &Rc<ConcretizeTData>),
 ) -> Result<(), FlowJsException> {
     let trace = match trace {
         None => DepthTrace::unit_trace(),
@@ -3738,7 +3738,7 @@ pub(super) fn add_recursion_limit_error<'cx>(
 pub(super) fn flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (lower, upper): (&Type, &UseT),
+    (lower, upper): (&Type, &Rc<ConcretizeTData>),
 ) -> Result<(), FlowJsException> {
     match flow_opt(cx, env, None, (lower, upper)) {
         Ok(()) => Ok(()),
@@ -4057,8 +4057,8 @@ fn concretization_use(
     kind: ConcretizationKind,
     reason: &Reason,
     collector: &type_collector::TypeCollector,
-) -> UseT {
-    UseT::new(ConcretizeTData {
+) -> Rc<ConcretizeTData> {
+    Rc::new(ConcretizeTData {
         reason: reason.dupe(),
         kind,
         seen: concretize_seen::ConcretizeSeen::new(),
@@ -4184,7 +4184,7 @@ fn reach_concrete_types<'cx>(
     t: &Type,
 ) -> (ReachedList, Result<(), FlowJsException>) {
     let collector = type_collector::TypeCollector::create();
-    let u = UseT::new(ConcretizeTData {
+    let u = Rc::new(ConcretizeTData {
         reason: reason.dupe(),
         kind,
         seen: concretize_seen::ConcretizeSeen::new(),
@@ -4278,7 +4278,7 @@ pub(super) fn mod_use_op_of_cont(f: impl Fn(&UseOp) -> UseOp, cont: &Cont) -> Co
         Cont::Lower(use_op, l) => Cont::Lower(f(use_op), l.dupe()),
         Cont::Upper(use_op, u) => Cont::Upper(f(use_op), u.dupe()),
         Cont::Collect(collector) => Cont::Collect(collector.dupe()),
-        Cont::Concretize(u) => Cont::Concretize(Box::new(type_util::mod_use_op_of_use_t(f, u))),
+        Cont::Concretize(u) => Cont::Concretize(type_util::mod_use_op_of_use_t(f, u)),
     }
 }
 
@@ -4491,7 +4491,7 @@ fn reached_concrete_types<'cx>(
     t: &Type,
 ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    let u = UseT::new(ConcretizeTData {
+    let u = Rc::new(ConcretizeTData {
         reason: reason.dupe(),
         kind,
         seen: concretize_seen::ConcretizeSeen::new(),

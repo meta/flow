@@ -192,6 +192,7 @@ use flow_typing_errors::intermediate_error_types::ValueAsTypeReference;
 use flow_typing_type::type_;
 use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::CanonicalRendersForm;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
@@ -219,10 +220,9 @@ use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeMap;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::nominal;
+use flow_typing_type::type_::string_of_concretization_kind;
 use flow_typing_type::type_::string_of_ctor;
-use flow_typing_type::type_::string_of_use_ctor;
 use flow_typing_type::type_::string_of_use_op;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
@@ -937,25 +937,6 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
     }
 }
 
-fn dump_use_t_(depth: u32, cx: &Context, use_t: &UseT) -> String {
-    if depth == 0 {
-        return string_of_use_ctor(use_t);
-    }
-
-    fn p(_cx: &Context, use_t: &UseT, reason: bool, extra: &str) -> String {
-        let ctor = string_of_use_ctor(use_t);
-        let reason_str = String::new();
-        let sep = if reason && !extra.is_empty() {
-            ", "
-        } else {
-            ""
-        };
-        format!("{}({}{}{})", ctor, reason_str, sep, extra)
-    }
-
-    p(cx, use_t, true, "")
-}
-
 /// The upper type `t` of a subtyping check with the use `use_op`, as its use type `UseT` dumps.
 fn dump_sub_t_(
     depth: u32,
@@ -1081,8 +1062,14 @@ pub fn dump_t(depth: Option<u32>, cx: &Context, t: &Type) -> String {
     dump_t_(depth.unwrap_or(3), &mut BTreeSet::new(), cx, t)
 }
 
-pub fn dump_use_t(depth: Option<u32>, cx: &Context, use_t: &UseT) -> String {
-    dump_use_t_(depth.unwrap_or(3), cx, use_t)
+/// The concretization `data`, as the verbose trace prints what a type flows into.
+pub fn dump_concretization(depth: Option<u32>, data: &ConcretizeTData) -> String {
+    let kind = string_of_concretization_kind(&data.kind);
+    if depth == Some(0) {
+        kind
+    } else {
+        format!("{}()", kind)
+    }
 }
 
 pub fn dump_prop(depth: Option<u32>, cx: &Context, prop: &Property) -> String {
@@ -1097,12 +1084,12 @@ pub fn dump_tvar(depth: Option<u32>, cx: &Context, id: i32) -> String {
     dump_tvar_(depth.unwrap_or(3), &mut BTreeSet::new(), cx, id)
 }
 
-pub fn dump_flow(depth: Option<u32>, cx: &Context, t: &Type, use_t: &UseT) -> String {
+pub fn dump_flow(depth: Option<u32>, cx: &Context, t: &Type, data: &ConcretizeTData) -> String {
     let depth = depth.unwrap_or(3);
     format!(
         "Lower: {} ~>\n Upper: {}",
         dump_t(Some(depth), cx, t),
-        dump_use_t(Some(depth), cx, use_t)
+        dump_concretization(Some(depth), data)
     )
 }
 
@@ -4154,7 +4141,7 @@ pub mod verbose {
         trace: &DepthTrace,
         note: Option<&str>,
         t: &Type,
-        use_t: &UseT,
+        data: &ConcretizeTData,
     ) {
         if !cx.is_verbose() {
             return;
@@ -4172,7 +4159,7 @@ pub mod verbose {
                 None,
                 vec![
                     super::dump_t(Some(depth), cx, t),
-                    super::dump_use_t(Some(depth), cx, use_t),
+                    super::dump_concretization(Some(depth), data),
                 ],
             );
         }

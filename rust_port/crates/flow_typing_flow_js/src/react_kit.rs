@@ -34,6 +34,7 @@ use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ComponentKind;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
@@ -75,7 +76,6 @@ use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_::TypeofApplicationData;
 use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -397,7 +397,7 @@ fn add_optional_ref_prop_to_props<'cx>(
     props: &Type,
     reason_op: &Reason,
     instance: &Type,
-    tout: &UseT,
+    tout: &Rc<ConcretizeTData>,
 ) -> Result<(), FlowJsException> {
     let ref_setter_type = FlowJs::get_builtin_react_typeapp_with_env(
         cx,
@@ -479,7 +479,7 @@ fn props_to_tout<'cx>(
     component: &Type,
     use_op: &UseOp,
     reason_op: &Reason,
-    tout: &UseT,
+    tout: &Rc<ConcretizeTData>,
 ) -> Result<(), FlowJsException> {
     let dropped = drop_generic(component.dupe());
     match dropped.deref() {
@@ -1304,10 +1304,10 @@ pub(super) fn run_with_env<'cx>(
             l,
             use_op,
             reason_op,
-            &Cont::Concretize(Box::new(type_util::collect_lower_bounds_use_t(
+            &Cont::Concretize(type_util::collect_lower_bounds_use_t(
                 reason_op.dupe(),
                 tout.dupe(),
-            ))),
+            )),
         ),
     }
 }

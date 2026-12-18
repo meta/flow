@@ -38,6 +38,7 @@ use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::BinaryTest;
 use flow_typing_type::type_::CallArg;
+use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -63,7 +64,6 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumStar;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::elemt_of_arrtype;
 use flow_typing_type::type_::hint_unavailable;
 use flow_typing_type::type_::inter_rep;
@@ -4087,7 +4087,7 @@ pub(super) fn run_predicate_for_filtering_with_env<'cx>(
     env: &FlowJsEnv,
     t: &Type,
     p: &Predicate,
-    tout: &UseT,
+    tout: &Rc<ConcretizeTData>,
 ) -> Result<(), JobError> {
     let collector = collect_predicate_for_filtering_with_env(cx, env, t, p)?;
     for t in collector.collect_to_vec().iter() {

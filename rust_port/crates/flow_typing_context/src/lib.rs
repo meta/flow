@@ -498,7 +498,7 @@ pub struct ComponentT {
     running_bound_flows: HashMap<type_::eval::Id, usize>,
     // The key sets, and unions with key sets, whose keys are flowing into uses, each with those
     // uses.
-    key_set_flows: HashMap<Type, Vec<type_::UseT>>,
+    key_set_flows: HashMap<Type, Vec<Rc<type_::ConcretizeTData>>>,
     spread_cache: SpreadCache,
     const_fold_cache: ConstFoldMap,
 
@@ -734,7 +734,7 @@ pub enum Cx {}
 #[derive(Debug, Clone, Dupe, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Narrowing {
     Use(UseOp, Type),
-    Concretize(type_::UseT),
+    Concretize(Rc<type_::ConcretizeTData>),
     Construct(Rc<type_::Construct<Cx>>),
     GetProp(Rc<type_::GetPropTData<Cx>>),
     NullishFilter(Reason, type_::NullishFilter),
@@ -3838,7 +3838,7 @@ impl<'a> Context<'a> {
         &mut self.ccx_mut().running_bound_flows
     }
 
-    pub fn key_set_flows_mut(&mut self) -> &mut HashMap<Type, Vec<type_::UseT>> {
+    pub fn key_set_flows_mut(&mut self) -> &mut HashMap<Type, Vec<Rc<type_::ConcretizeTData>>> {
         &mut self.ccx_mut().key_set_flows
     }
 

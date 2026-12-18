@@ -87,7 +87,6 @@ use crate::type_::TypeStrictnessKind;
 use crate::type_::TypeofApplicationData;
 use crate::type_::UnionRepresentativeData;
 use crate::type_::UseOp;
-use crate::type_::UseT;
 use crate::type_::ValueReference;
 use crate::type_::ValueTypeReferenceData;
 use crate::type_::VirtualFrameUseOp;
@@ -395,7 +394,7 @@ pub fn is_in_common_interface_conformance_check(use_op: &UseOp) -> bool {
     )
 }
 
-pub fn mod_use_op_of_use_t<F>(f: F, u: &UseT) -> UseT
+pub fn mod_use_op_of_use_t<F>(f: F, u: &Rc<ConcretizeTData>) -> Rc<ConcretizeTData>
 where
     F: Fn(&UseOp) -> UseOp,
 {
@@ -410,7 +409,7 @@ where
     if let Some(op) = kind.use_op_mut() {
         *op = op_prime;
     }
-    UseT::new(ConcretizeTData {
+    Rc::new(ConcretizeTData {
         reason: u.reason.dupe(),
         kind,
         seen: u.seen.clone(),
@@ -2034,8 +2033,8 @@ pub fn class_type(t: Type, annot_loc: Option<ALoc>) -> Type {
 }
 
 /// The use that adds the concrete types of what flows into it to `collector`.
-pub fn collect_lower_bounds_use_t(reason: Reason, collector: TypeCollector) -> UseT {
-    UseT::new(ConcretizeTData {
+pub fn collect_lower_bounds_use_t(reason: Reason, collector: TypeCollector) -> Rc<ConcretizeTData> {
+    Rc::new(ConcretizeTData {
         reason,
         kind: ConcretizationKind::ConcretizeForLowerBounds,
         seen: ConcretizeSeen::new(),

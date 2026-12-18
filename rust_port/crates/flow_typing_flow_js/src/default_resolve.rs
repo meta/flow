@@ -35,7 +35,6 @@ use flow_typing_type::type_::SetPropData;
 use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::UseT;
 use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::inter_rep;
@@ -107,7 +106,7 @@ fn resolve_method_action(
 }
 
 /// Resolves the outputs of the element access `action` to `any`, recording `resolve_callee` as
-/// the callee of a call, as `default_resolve_touts` does.
+/// the callee of a call.
 pub fn default_resolve_elem_action(
     env: &FlowJsEnv,
     resolve_callee: Option<&(Reason, Vec<Type>)>,
@@ -123,7 +122,7 @@ pub fn default_resolve_elem_action(
 }
 
 /// Resolves the outputs of the private member access `action` to `any`, recording
-/// `resolve_callee` as the callee of a method call, as `default_resolve_touts` does.
+/// `resolve_callee` as the callee of a method call.
 pub fn default_resolve_private_member_action(
     env: &FlowJsEnv,
     resolve_callee: Option<&(Reason, Vec<Type>)>,
@@ -145,7 +144,7 @@ pub fn default_resolve_private_member_action(
 }
 
 /// Resolves the outputs of `upper`, what the object of an operation that can be part of an
-/// optional chain flows into, to `any`, as `default_resolve_touts` does.
+/// optional chain flows into, to `any`.
 pub fn default_resolve_chain_upper(
     env: &FlowJsEnv,
     loc: ALoc,
@@ -183,13 +182,13 @@ pub fn default_resolve_chain_upper(
     }
 }
 
-/// Resolves the output of the property read `data` to `any`, as `default_resolve_touts` does.
+/// Resolves the output of the property read `data` to `any`.
 pub fn default_resolve_get_prop(loc: ALoc, data: &GetPropTData<Cx>) {
     data.tout.add(any_t::at(AnySource::AnyError(None), loc));
 }
 
 /// Resolves the outputs of the method call `data` to `any`, recording `resolve_callee` as its
-/// callee, as `default_resolve_touts` does.
+/// callee.
 pub fn default_resolve_method(
     env: &FlowJsEnv,
     resolve_callee: Option<&(Reason, Vec<Type>)>,
@@ -200,15 +199,14 @@ pub fn default_resolve_method(
     resolve_method_action(env, resolve_callee, &any, &data.method_action);
 }
 
-/// Resolves the output of the property write `data` to `any`, as `default_resolve_touts` does.
+/// Resolves the output of the property write `data` to `any`.
 pub fn default_resolve_set_prop(loc: ALoc, data: &SetPropData) {
     if let Some(prop_tout) = &data.prop_tout {
         prop_tout.add(any_t::at(AnySource::AnyError(None), loc));
     }
 }
 
-/// Resolves the outputs of the call `call` to `any`, recording `resolve_callee` as its callee, as
-/// `default_resolve_touts` does.
+/// Resolves the outputs of the call `call` to `any`, recording `resolve_callee` as its callee.
 pub fn default_resolve_call(
     env: &FlowJsEnv,
     resolve_callee: Option<&(Reason, Vec<Type>)>,
@@ -230,13 +228,7 @@ pub fn default_resolve_call(
     }
 }
 
-/// Resolves the outputs of `u` to `any`.
-pub fn default_resolve_touts(_loc: ALoc, _u: &UseT) -> Result<(), FlowJsException> {
-    Ok(())
-}
-
-/// Resolves the outputs of the lookup action `action` to `any`, as `default_resolve_touts` does
-/// for a use.
+/// Resolves the outputs of the lookup action `action` to `any`.
 pub fn default_resolve_lookup_action(loc: ALoc, action: &LookupAction) {
     let any = any_t::at(AnySource::AnyError(None), loc);
     match action {
@@ -252,8 +244,7 @@ pub fn default_resolve_lookup_action(loc: ALoc, action: &LookupAction) {
     }
 }
 
-/// Resolves the outputs of the React tool `tool` to `any`, flowing with `flow`, as
-/// `default_resolve_touts` does for a use.
+/// Resolves the outputs of the React tool `tool` to `any`, flowing with `flow`.
 pub fn default_resolve_react_tool<C>(
     cx: &mut C,
     check: &dyn Fn(&mut C, &Type, &Type) -> Result<(), FlowJsException>,
@@ -271,12 +262,10 @@ pub fn default_resolve_react_tool<C>(
     }
 }
 
-/// Resolves the outputs of the continuation `cont` to `any`, as `default_resolve_touts` does for
-/// a use.
+/// Resolves the outputs of the continuation `cont` to `any`.
 pub fn default_resolve_cont(loc: ALoc, cont: &Cont) -> Result<(), FlowJsException> {
     match cont {
-        Cont::Concretize(use_) => default_resolve_touts(loc, use_),
-        Cont::Lower(..) | Cont::Upper(..) => Ok(()),
+        Cont::Concretize(_) | Cont::Lower(..) | Cont::Upper(..) => Ok(()),
         Cont::Collect(collector) => {
             collector.add(any_t::at(AnySource::AnyError(None), loc));
             Ok(())

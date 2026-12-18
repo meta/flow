@@ -26,8 +26,8 @@ pub(super) fn flow_constraint_nodes<'cx>(
 pub(super) fn flow_constraint_node_to_use<'cx>(
     cx: &mut Context<'cx>,
     id: i32,
-    u: &UseT,
-) -> (Type, UseT) {
+    u: &Rc<ConcretizeTData>,
+) -> (Type, Rc<ConcretizeTData>) {
     (cx.resolve_tvar(id), u.dupe())
 }
 
