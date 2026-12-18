@@ -20,8 +20,7 @@ pub(super) fn flow_constraint_nodes<'cx>(
 ) -> Result<(), FlowJsException> {
     let t2 = cx.resolve_tvar(id2);
     let t1 = cx.resolve_tvar(id1);
-    let t2_use = flow_use_op(env, unknown_use(), UseT::new(UseTInner::UseT(use_op, t2)));
-    rec_flow(cx, env, trace, (&t1, &t2_use))
+    rec_flow_t(cx, env, trace, use_op, (&t1, &t2))
 }
 
 pub(super) fn flow_constraint_node_to_use<'cx>(

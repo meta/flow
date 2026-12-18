@@ -2200,11 +2200,7 @@ pub fn object_like_op(u: &UseT) -> bool {
                 ..
             }),
         ) => true,
-        UseTInner::UseT(_, t) => matches!(
-            t.deref(),
-            TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_)
-        ),
-        _ => false,
+        UseTInner::ConcretizeT(..) => false,
     }
 }
 
@@ -2588,10 +2584,7 @@ pub fn incompatible_specialization(spec: &Specialization) -> IncompatibleUpperDa
 }
 
 pub fn error_message_loc_of_upper(u: &UseT) -> ALoc {
-    use flow_typing_type::type_util::loc_of_t;
-
     match u.deref() {
-        UseTInner::UseT(_, t) => loc_of_t(t).dupe(),
         UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
     }
 }

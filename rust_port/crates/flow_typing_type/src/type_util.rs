@@ -395,7 +395,6 @@ pub fn util_use_op_of_use_t<T>(
     let call_util = |op: &UseOp, make: &dyn Fn(UseOp) -> UseT| util(u, op, make);
 
     match u.deref() {
-        UseTInner::UseT(op, t) => call_util(op, &|op| UseT::new(UseTInner::UseT(op, t.dupe()))),
         UseTInner::ConcretizeT(data)
             if let ConcretizationKind::ConcretizeForSpecialize(use_op) = &data.kind =>
         {
@@ -2057,10 +2056,10 @@ pub fn slot_value_t(t: &Type, optional: bool) -> Type {
     ))
 }
 
-/// The use that checks a value flowing into a slot declared with type `t`: an optional slot also
-/// accepts `undefined`.
-pub fn slot_use_t(use_op: UseOp, t: Type, optional: bool) -> UseT {
-    UseT::new(UseTInner::UseT(use_op, slot_value_t(&t, optional)))
+/// The type that a value flowing into a slot declared with type `t` is checked against: an
+/// optional slot also accepts `undefined`.
+pub fn slot_upper_t(t: &Type, optional: bool) -> Type {
+    slot_value_t(t, optional)
 }
 
 /// The declared type of the optional slot that `t`, a union of `void` and that type built by

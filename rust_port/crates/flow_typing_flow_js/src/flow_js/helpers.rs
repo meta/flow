@@ -512,7 +512,6 @@ pub(super) fn empty_success(u: &UseT) -> bool {
                 ..
             }),
         ) => false,
-        UseTInner::UseT(_, t) => empty_success_sub_t(t),
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
@@ -2088,133 +2087,6 @@ fn hooklike_function(t: &Type) -> Option<Type> {
     }
 }
 
-pub(super) fn pick_use_op(env: &FlowJsEnv, op1: &UseOp, op2: &UseOp) -> UseOp {
-    use flow_typing_type::type_::FrameUseOp;
-    use flow_typing_type::type_::FunCallData;
-    use flow_typing_type::type_::FunCallMethodData;
-    use flow_typing_type::type_::RootUseOp;
-    use flow_typing_type::type_::VirtualFrameUseOp;
-    use flow_typing_type::type_::VirtualRootUseOp;
-    use flow_typing_type::type_::fold_use_op;
-    use flow_typing_type::type_::root_of_use_op;
-
-    let ignore_root_virtual = |root: &RootUseOp| -> bool {
-        match root {
-            VirtualRootUseOp::UnknownUse => true,
-            VirtualRootUseOp::Speculation { .. } => {
-                // If we are speculating then a Speculation use_op should be considered
-                // "opaque". If we are not speculating then Speculation use_ops that escaped
-                // (through benign tvars) should be ignored.
-                //
-                // Ideally we could replace the Speculation use_ops on benign tvars with their
-                // underlying use_op after speculation ends.
-                !env.speculating()
-            }
-            _ => false,
-        }
-    };
-    let ignore_root = |op: &UseOp| -> bool { ignore_root_virtual(root_of_use_op(op)) };
-    if ignore_root(op1) {
-        return op2.dupe();
-    }
-
-    let root_of_op2 = root_of_use_op(op2);
-    let should_replace = fold_use_op(
-        op2,
-        // If the root of the previous use_op is UnknownUse and our alternate
-        // use_op does not have an UnknownUse root then we use our
-        // alternate use_op.
-        |root| ignore_root_virtual(root),
-        &|should_replace: bool, frame: &FrameUseOp| -> bool {
-            match frame {
-                // If the use was added to an implicit type param then we want to use
-                // our alternate if the implicit type param use_op chain is inside
-                // the implicit type param instantiation. Since we can't directly compare
-                // abstract locations, we determine whether to do this using a heuristic
-                // based on the 'locality' of the use_op root.
-                VirtualFrameUseOp::ImplicitTypeParam(..) if !should_replace => match root_of_op2 {
-                    VirtualRootUseOp::FunCall(deref!(FunCallData { local, .. }))
-                    | VirtualRootUseOp::FunCallMethod(deref!(FunCallMethodData { local, .. })) => {
-                        *local
-                    }
-                    VirtualRootUseOp::AssignVar { .. }
-                    | VirtualRootUseOp::Coercion(_)
-                    | VirtualRootUseOp::DeleteVar { .. }
-                    | VirtualRootUseOp::DeleteProperty(..)
-                    | VirtualRootUseOp::FunImplicitReturn(..)
-                    | VirtualRootUseOp::FunReturnStatement { .. }
-                    | VirtualRootUseOp::GetExport(..)
-                    | VirtualRootUseOp::GetProperty(..)
-                    | VirtualRootUseOp::IndexedTypeAccess(..)
-                    | VirtualRootUseOp::InferBoundCompatibilityCheck { .. }
-                    | VirtualRootUseOp::EvalMappedType(..)
-                    | VirtualRootUseOp::SetProperty(..)
-                    | VirtualRootUseOp::UpdateProperty(..)
-                    | VirtualRootUseOp::JSXCreateElement(..)
-                    | VirtualRootUseOp::ObjectAddComputedProperty { .. }
-                    | VirtualRootUseOp::ObjectSpread { .. }
-                    | VirtualRootUseOp::ObjectRest { .. }
-                    | VirtualRootUseOp::ObjectChain { .. }
-                    | VirtualRootUseOp::TypeApplication { .. }
-                    | VirtualRootUseOp::MakeReadOnly { .. }
-                    | VirtualRootUseOp::Speculation(..)
-                    | VirtualRootUseOp::InitField { .. } => true,
-                    VirtualRootUseOp::Cast { .. }
-                    | VirtualRootUseOp::SwitchRefinementCheck(..)
-                    | VirtualRootUseOp::ClassExtendsCheck(..)
-                    | VirtualRootUseOp::ClassMethodDefinition { .. }
-                    | VirtualRootUseOp::ClassImplementsCheck(
-                        deref!(ClassImplementsCheckData { .. }),
-                    )
-                    | VirtualRootUseOp::ClassOwnProtoCheck(..)
-                    | VirtualRootUseOp::ConformToCommonInterface(..)
-                    | VirtualRootUseOp::MergedDeclaration(..)
-                    | VirtualRootUseOp::DeclareComponentRef { .. }
-                    | VirtualRootUseOp::GeneratorYield { .. }
-                    | VirtualRootUseOp::ReactCreateElementCall(..)
-                    | VirtualRootUseOp::ReactGetIntrinsic { .. }
-                    | VirtualRootUseOp::RecordCreate(..)
-                    | VirtualRootUseOp::TypeGuardIncompatibility(..)
-                    | VirtualRootUseOp::RenderTypeInstantiation { .. }
-                    | VirtualRootUseOp::ComponentRestParamCompatibility(..)
-                    | VirtualRootUseOp::PositiveTypeGuardConsistency(..)
-                    | VirtualRootUseOp::AssertionFunctionConsistency(..)
-                    | VirtualRootUseOp::ArraySpread(..)
-                    | VirtualRootUseOp::GeneratorReturn(..)
-                    | VirtualRootUseOp::ConditionalType(..)
-                    | VirtualRootUseOp::OpaqueTypeBound(..)
-                    | VirtualRootUseOp::TypeParamDefault(..)
-                    | VirtualRootUseOp::ForOf(..)
-                    | VirtualRootUseOp::UnknownUse => false,
-                },
-                VirtualFrameUseOp::UnifyFlip if !should_replace => match root_of_op2 {
-                    VirtualRootUseOp::TypeApplication { .. }
-                    | VirtualRootUseOp::MakeReadOnly { .. } => true,
-                    _ => should_replace,
-                },
-                _ => should_replace,
-            }
-        },
-    );
-    if should_replace {
-        op1.dupe()
-    } else {
-        op2.dupe()
-    }
-}
-
-pub(super) fn flow_use_op(env: &FlowJsEnv, op1: UseOp, u: UseT) -> UseT {
-    use flow_typing_type::type_::VirtualRootUseOp;
-    use flow_typing_type::type_::root_of_use_op;
-
-    match root_of_use_op(&op1) {
-        VirtualRootUseOp::UnknownUse => return u,
-        VirtualRootUseOp::Speculation { .. } if !env.speculating() => return u,
-        _ => {}
-    }
-    type_util::mod_use_op_of_use_t(|op2| pick_use_op(env, &op1, op2), &u)
-}
-
 pub(super) fn apply_method_action<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3606,15 +3478,14 @@ pub(super) fn flow_slot<'cx>(
     } else {
         type_util::slot_value_t(t1, optional1)
     };
-    flow_opt(
-        cx,
-        env,
-        trace,
-        (
-            &values,
-            &type_util::slot_use_t(use_op, t2.dupe(), optional2),
-        ),
-    )
+    let upper = type_util::slot_upper_t(t2, optional2);
+    // As `flow_opt`: a check with no trace of its own starts one, and a recursion limit it
+    // reaches is the caller's to trap.
+    let trace = match trace {
+        None => DepthTrace::unit_trace(),
+        Some(trace) => DepthTrace::rec_trace(trace),
+    };
+    sub_t(cx, env, trace, use_op, &values, &upper)
 }
 
 enum RecursionLimitUseOpPlacement {
@@ -3925,16 +3796,13 @@ pub(super) fn add_recursion_limit_error<'cx>(
     flow_js_utils::add_output_with_env(cx, env, msg)
 }
 
-/// Externally visible function for subtyping.
+/// Externally visible function for a concretization.
 /// Calls internal entry point and traps runaway recursion.
 pub(super) fn flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     (lower, upper): (&Type, &UseT),
 ) -> Result<(), FlowJsException> {
-    if let UseTInner::UseT(use_op, t) = upper.deref() {
-        return flow_t(cx, env, use_op.dupe(), (lower, t));
-    }
     match flow_opt(cx, env, None, (lower, upper)) {
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
@@ -4400,10 +4268,8 @@ fn reach_deferred_member<'cx>(
     member: &Type,
 ) -> (ReachedList, Result<(), FlowJsException>) {
     let env = &deferred.env;
-    let seen = match deferred.u.deref() {
-        UseTInner::ConcretizeT(data) => Some(&data.seen),
-        _ => None,
-    };
+    let UseTInner::ConcretizeT(data) = deferred.u.deref();
+    let seen = &data.seen;
     let stuck_depth = cx.stuck_bound_flows().len();
     if let Some(entered) = deferred.stuck_bound_flows.get(stuck_depth..) {
         cx.stuck_bound_flows_mut().extend(entered.iter().cloned());
@@ -4412,21 +4278,17 @@ fn reach_deferred_member<'cx>(
         cx.running_bound_flows_mut(),
         deferred.running_bound_flows.clone(),
     );
-    let expanding_depth = seen.map_or(0, |seen| seen.expanding_type_app_depth());
+    let expanding_depth = seen.expanding_type_app_depth();
     let expanding = deferred
         .expanding_type_apps
         .get(expanding_depth..)
         .unwrap_or_default();
-    if let Some(seen) = seen {
-        for app in expanding {
-            seen.push_expanding_type_app(app.dupe());
-        }
+    for app in expanding {
+        seen.push_expanding_type_app(app.dupe());
     }
     let result = rec_flow(cx, env, deferred.trace, (member, &deferred.u));
-    if let Some(seen) = seen {
-        for _ in expanding {
-            seen.pop_expanding_type_app();
-        }
+    for _ in expanding {
+        seen.pop_expanding_type_app();
     }
     *cx.running_bound_flows_mut() = running;
     cx.stuck_bound_flows_mut().truncate(stuck_depth);
@@ -4441,7 +4303,7 @@ pub(super) fn flow_repositioned_lower<'cx>(
     trace: DepthTrace,
     reason: &Reason,
     t: &Type,
-    u: &UseT,
+    cont: &Cont,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
         ConcretizationKind::ConcretizeForReposLower,
@@ -4453,24 +4315,34 @@ pub(super) fn flow_repositioned_lower<'cx>(
         |cx, Reached { t, env, trace, .. }| match t.deref() {
             // The use of an implicitly instantiated type argument is under its frame.
             TypeInner::OpenT(tvar) => {
-                let u = type_util::mod_use_op_of_use_t(
+                let cont = mod_use_op_of_cont(
                     |op| {
                         UseOp::frame(
                             VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
                             op.dupe(),
                         )
                     },
-                    u,
+                    cont,
                 );
                 let t = cx.resolve_tvar(tvar.id() as i32);
-                flow_repositioned_lower(cx, &env, trace, reason, &t, &u)
+                flow_repositioned_lower(cx, &env, trace, reason, &t, &cont)
             }
             _ => {
                 let repos = reposition_reason(cx, &env, Some(trace), reason, false, &t)?;
-                rec_flow(cx, &env, trace, (&repos, u))
+                continue_(cx, &env, trace, &repos, cont)
             }
         },
     )
+}
+
+/// `cont` with `f` applied to the use op it goes on with.
+pub(super) fn mod_use_op_of_cont(f: impl Fn(&UseOp) -> UseOp, cont: &Cont) -> Cont {
+    match cont {
+        Cont::Lower(use_op, l) => Cont::Lower(f(use_op), l.dupe()),
+        Cont::Upper(use_op, u) => Cont::Upper(f(use_op), u.dupe()),
+        Cont::Collect(collector) => Cont::Collect(collector.dupe()),
+        Cont::Concretize(u) => Cont::Concretize(Box::new(type_util::mod_use_op_of_use_t(f, u))),
+    }
 }
 
 /// Flows `l` into each possible type of `t`, an upper bound, repositioned to `reason`, where it is

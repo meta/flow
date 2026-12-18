@@ -14,7 +14,6 @@ use super::*;
 /// output collector or types that check/expand `any` specially).
 pub(super) fn any_short_circuits(u: &UseT) -> bool {
     match u.deref() {
-        UseTInner::UseT(_, t) => any_short_circuits_into(t),
         UseTInner::ConcretizeT(
             deref!(ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForSuperCheck(_)

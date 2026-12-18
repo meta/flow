@@ -132,8 +132,6 @@ use flow_typing_type::type_::UnifyCause;
 use flow_typing_type::type_::UnionEnum;
 use flow_typing_type::type_::UnionEnumSet;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner::*;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
@@ -316,25 +314,22 @@ pub(crate) fn has_keys_of<'cx>(
     })
 }
 
-fn flow_all_in_union<'cx>(
+/// Each member of the union `rep` is checked against `u` for the use `use_op`, under the branch
+/// location of the member where it has one.
+fn sub_t_all_in_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: &DepthTrace,
     rep: &union_rep::UnionRep,
-    u: &UseT,
+    use_op: UseOp,
+    u: &Type,
 ) -> Result<(), FlowJsException> {
     for (t, loc) in rep.members_with_branch_locs() {
-        match (loc, u.deref()) {
-            (Some(loc), UseT(use_op, u_type)) => FlowJs::rec_flow_t_with_env(
-                cx,
-                env,
-                *trace,
-                type_util::with_branch_loc(use_op.dupe(), Some(loc)),
-                t,
-                u_type,
-            )?,
-            _ => FlowJs::rec_flow_with_env(cx, env, *trace, t, u)?,
-        }
+        let use_op = match loc {
+            Some(loc) => type_util::with_branch_loc(use_op.dupe(), Some(loc)),
+            None => use_op.dupe(),
+        };
+        FlowJs::rec_flow_t_with_env(cx, env, *trace, use_op, t, u)?;
     }
     Ok(())
 }
@@ -5276,13 +5271,7 @@ fn flow_union_with_enum_representative<'cx>(
                                         )?;
                                     }
                                 } else {
-                                    flow_all_in_union(
-                                        cx,
-                                        env,
-                                        &trace,
-                                        rep,
-                                        &UseT::new(UseT(use_op.dupe(), u.dupe())),
-                                    )?;
+                                    sub_t_all_in_union(cx, env, &trace, rep, use_op.dupe(), u)?;
                                 }
                                 Ok(())
                             };
@@ -5297,13 +5286,7 @@ fn flow_union_with_enum_representative<'cx>(
                                 singleton_check(cx, UnionEnum::Num(x.dupe()))?;
                             }
                             _ => {
-                                flow_all_in_union(
-                                    cx,
-                                    env,
-                                    &trace,
-                                    rep,
-                                    &UseT::new(UseT(use_op, u.dupe())),
-                                )?;
+                                sub_t_all_in_union(cx, env, &trace, rep, use_op, u)?;
                             }
                         }
                     }
@@ -5312,7 +5295,7 @@ fn flow_union_with_enum_representative<'cx>(
             }
             Ok(())
         }
-        _ => flow_all_in_union(cx, env, &trace, rep, &UseT::new(UseT(use_op, u.dupe()))),
+        _ => sub_t_all_in_union(cx, env, &trace, rep, use_op, u),
     }
 }
 
@@ -6493,13 +6476,7 @@ pub fn rec_sub_t<'cx>(
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &filtered, &rest)
                 }
                 // Member by member, each `void` meeting the slot as `void` does.
-                _ => flow_all_in_union(
-                    cx,
-                    env,
-                    &trace,
-                    rep,
-                    &UseT::new(UseT(use_op, u.dupe())),
-                ),
+                _ => sub_t_all_in_union(cx, env, &trace, rep, use_op, u),
             }
         }
         // As `?T` is a union of `T`, `null` and `void`, a union with `null` and `void` members is
@@ -6555,7 +6532,7 @@ pub fn rec_sub_t<'cx>(
                     let use_op = type_util::with_branch_loc(use_op, bloc.as_ref());
                     FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &filtered, &rest)
                 }
-                _ => flow_all_in_union(cx, env, &trace, rep, &UseT::new(UseT(use_op, u.dupe()))),
+                _ => sub_t_all_in_union(cx, env, &trace, rep, use_op, u),
             }
         }
         // `undefined` in the upper union is matched only by `undefined` in the lower union, so
@@ -8935,7 +8912,7 @@ pub fn rec_sub_t<'cx>(
                 trace,
                 reason,
                 static_,
-                &UseT::new(UseT(use_op, u.dupe())),
+                &Cont::Upper(use_op, u.dupe()),
             )
         }
 

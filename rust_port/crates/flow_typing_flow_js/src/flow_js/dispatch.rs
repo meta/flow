@@ -127,23 +127,22 @@ impl ExpandingTypeAppGuard {
     }
 
     fn push(&mut self, u: &UseT, app: Type) {
-        if let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref() {
-            seen.push_expanding_type_app(app);
-            if let Some((last, count)) = self.rest.last_mut() {
-                if last.ptr_eq(u) {
-                    *count += 1;
-                } else {
-                    self.rest.push((u.dupe(), 1));
-                }
-            } else if let Some((first, count)) = self.first.as_mut() {
-                if first.ptr_eq(u) {
-                    *count += 1;
-                } else {
-                    self.rest.push((u.dupe(), 1));
-                }
+        let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref();
+        seen.push_expanding_type_app(app);
+        if let Some((last, count)) = self.rest.last_mut() {
+            if last.ptr_eq(u) {
+                *count += 1;
             } else {
-                self.first = Some((u.dupe(), 1));
+                self.rest.push((u.dupe(), 1));
             }
+        } else if let Some((first, count)) = self.first.as_mut() {
+            if first.ptr_eq(u) {
+                *count += 1;
+            } else {
+                self.rest.push((u.dupe(), 1));
+            }
+        } else {
+            self.first = Some((u.dupe(), 1));
         }
     }
 }
@@ -151,15 +150,13 @@ impl ExpandingTypeAppGuard {
 impl Drop for ExpandingTypeAppGuard {
     fn drop(&mut self) {
         for (u, count) in self.rest.drain(..).rev() {
-            if let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref() {
-                for _ in 0..count {
-                    seen.pop_expanding_type_app();
-                }
+            let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref();
+            for _ in 0..count {
+                seen.pop_expanding_type_app();
             }
         }
-        if let Some((u, count)) = self.first.take()
-            && let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref()
-        {
+        if let Some((u, count)) = self.first.take() {
+            let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref();
             for _ in 0..count {
                 seen.pop_expanding_type_app();
             }
@@ -173,11 +170,7 @@ fn upper_operation_reason_or(u: &UseT, fallback: &Reason) -> Reason {
     {
         return reason;
     }
-
-    match u.deref() {
-        UseT(_, t) => reason_of_t(t).dupe(),
-        _ => fallback.dupe(),
-    }
+    fallback.dupe()
 }
 
 fn call_callee_loc<'a>(mut use_op: &'a UseOp, fallback: &'a ALoc) -> &'a ALoc {
@@ -6488,7 +6481,7 @@ fn react_kit_concrete<'cx>(
                     default_resolve::default_resolve_react_tool(
                         cx,
                         &|cx: &mut Context<'cx>, l_inner, u_inner| {
-                            FlowJs::flow_with_env(cx, env, l_inner, u_inner)
+                            FlowJs::flow_t_with_env(cx, env, unknown_use(), l_inner, u_inner)
                         },
                         loc,
                         tool,
@@ -7583,9 +7576,6 @@ pub(super) fn __flow<'cx>(
     (l, u): (&Type, &UseT),
     trace: DepthTrace,
 ) -> Result<(), FlowJsException> {
-    if let UseT(use_op, t) = u.deref() {
-        return sub_t(cx, env, trace, use_op.dupe(), l, t);
-    }
     let mut tc = __flow_impl(cx, env, (l, u), trace)?;
     let mut tc_env: Option<FlowJsEnv> = None;
     let mut expanding_guard = ExpandingTypeAppGuard::new();
@@ -8168,7 +8158,6 @@ fn __flow_impl<'cx>(
                         false
                     }
                 }
-                _ => false,
             } {
                 let u = if tvar.implicit_type_param().is_some() {
                     type_util::mod_use_op_of_use_t(
@@ -8217,12 +8206,6 @@ fn __flow_impl<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
         }
 
-        // *************
-        // * Subtyping *
-        // *************
-        // Subtyping reaches `sub_t` through `__flow`, and a concretization's tail calls keep its
-        // own use, so this stands for the cases a check of a type against a type is given here.
-        (_, UseT(use_op, u_type)) => sub_t(cx, env, trace, use_op.dupe(), l, u_type)?,
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeT(deref!(ConcretizeTData { seen, .. })))
@@ -8390,9 +8373,8 @@ fn __flow_impl<'cx>(
                 collector: collector.dupe(),
             })));
             flow_all_in_union(cx, env, trace, urep, &member_u)?;
-            if let ConcretizeT(member_data) = member_u.deref() {
-                seen.extend_seen(&member_data.seen);
-            }
+            let ConcretizeT(member_data) = member_u.deref();
+            seen.extend_seen(&member_data.seen);
         }
         (
             DefT(reason, deref!(RendersT(form, _))),
@@ -8962,14 +8944,9 @@ fn __flow_impl<'cx>(
             _,
         ) => {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
-            let seen = match u.deref() {
-                ConcretizeT(deref!(ConcretizeTData { seen, .. })) => Some(seen),
-                _ => None,
-            };
-            if !seen.is_some_and(|seen| seen.is_expanding_type_app(l)) {
-                if let Some(seen) = seen {
-                    seen.push_expanding_type_app(l.dupe());
-                }
+            let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref();
+            if !seen.is_expanding_type_app(l) {
+                seen.push_expanding_type_app(l.dupe());
                 let result = FlowJs::instantiate_this_class_with_env(
                     cx,
                     env,
@@ -8982,9 +8959,7 @@ fn __flow_impl<'cx>(
                     *kind,
                     &Cont::Concretize(Box::new(u.dupe())),
                 );
-                if let Some(seen) = seen {
-                    seen.pop_expanding_type_app();
-                }
+                seen.pop_expanding_type_app();
                 result?;
             }
         }
@@ -9074,11 +9049,11 @@ fn __flow_impl<'cx>(
             // fresh tvar, and the expansion stack only counts growing targs, so an
             // application reappearing within its own expansion (e.g. `type T<X> = T<X>`)
             // would otherwise be expanded until the recursion limit.
-            let seen = match u.deref() {
-                ConcretizeT(deref!(ConcretizeTData { seen, .. })) => Some(seen),
-                _ => None,
+            let seen = {
+                let ConcretizeT(deref!(ConcretizeTData { seen, .. })) = u.deref();
+                seen
             };
-            if !seen.is_some_and(|seen| seen.is_expanding_type_app(l))
+            if !seen.is_expanding_type_app(l)
                 && let Some(env) = instantiation_utils::type_app_expansion::push_unless_loop(
                     cx,
                     env,
@@ -9105,7 +9080,7 @@ fn __flow_impl<'cx>(
                     l: t,
                     u: u.dupe(),
                     trace: DepthTrace::rec_trace(trace),
-                    expanding_type_app: seen.map(|_| l.dupe()),
+                    expanding_type_app: Some(l.dupe()),
                 }));
             } else if let ConcretizeT(
                 deref!(ConcretizeTData {
@@ -9784,9 +9759,8 @@ fn __flow_impl<'cx>(
                     Box::new(|cx, env| rec_flow(cx, env, trace, (member, &sub_u))),
                 ) {
                     Ok(()) => {
-                        if let ConcretizeT(sub_data) = sub_u.deref() {
-                            seen.extend_seen(&sub_data.seen);
-                        }
+                        let ConcretizeT(sub_data) = sub_u.deref();
+                        seen.extend_seen(&sub_data.seen);
                         for t in sub_collector.collect_to_vec() {
                             collector.add(t);
                         }
@@ -9860,9 +9834,8 @@ fn __flow_impl<'cx>(
                             collector: branch_collector.dupe(),
                         })));
                         rec_flow(cx, env, trace, (&member, &branch_u))?;
-                        if let ConcretizeT(branch_data) = branch_u.deref() {
-                            data.seen.extend_seen(&branch_data.seen);
-                        }
+                        let ConcretizeT(branch_data) = branch_u.deref();
+                        data.seen.extend_seen(&branch_data.seen);
                         for t in branch_collector.collect_to_vec() {
                             data.collector.add_including_empty(t);
                         }
@@ -10795,7 +10768,14 @@ fn __flow_impl<'cx>(
         // * functions statics - part B *
         // ******************************
         (DefT(reason, deref!(FunT(static_, _))), _) if flow_js_utils::object_like_op(u) => {
-            helpers::flow_repositioned_lower(cx, env, trace, reason, static_, u)?;
+            helpers::flow_repositioned_lower(
+                cx,
+                env,
+                trace,
+                reason,
+                static_,
+                &Cont::Concretize(Box::new(u.dupe())),
+            )?;
         }
         // *****************************************
         // * classes can have their prototype read *

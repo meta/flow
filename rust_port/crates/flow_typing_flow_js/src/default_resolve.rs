@@ -42,7 +42,6 @@ use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::react;
-use flow_typing_type::type_::unknown_use;
 
 /// Records `resolve_callee`, or `any`, as the callee of a call whose outputs are resolved to `any`.
 fn resolve_specialized_callee(
@@ -236,7 +235,6 @@ pub fn default_resolve_call(
 /// Resolves the outputs of `u` to `any`.
 pub fn default_resolve_touts(_loc: ALoc, u: &UseT) -> Result<(), FlowJsException> {
     match u.deref() {
-        UseTInner::UseT(..) => Ok(()),
         UseTInner::ConcretizeT(..) => Ok(()),
     }
 }
@@ -262,7 +260,7 @@ pub fn default_resolve_lookup_action(loc: ALoc, action: &LookupAction) {
 /// `default_resolve_touts` does for a use.
 pub fn default_resolve_react_tool<C>(
     cx: &mut C,
-    flow: &dyn Fn(&mut C, &Type, &UseT) -> Result<(), FlowJsException>,
+    check: &dyn Fn(&mut C, &Type, &Type) -> Result<(), FlowJsException>,
     loc: ALoc,
     tool: &react::Tool<Cx>,
 ) -> Result<(), FlowJsException> {
@@ -273,11 +271,7 @@ pub fn default_resolve_react_tool<C>(
             tout.add(any);
             Ok(())
         }
-        react::Tool::ConfigCheck { props } => flow(
-            cx,
-            &any,
-            &UseT::new(UseTInner::UseT(unknown_use(), props.dupe())),
-        ),
+        react::Tool::ConfigCheck { props } => check(cx, &any, props),
     }
 }
 

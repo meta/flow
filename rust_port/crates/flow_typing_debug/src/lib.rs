@@ -939,7 +939,7 @@ fn dump_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, t: &Type) -> Str
     }
 }
 
-fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT) -> String {
+fn dump_use_t_(depth: u32, cx: &Context, use_t: &UseT) -> String {
     if depth == 0 {
         return string_of_use_ctor(use_t);
     }
@@ -956,7 +956,6 @@ fn dump_use_t_(depth: u32, tvars: &mut BTreeSet<i32>, cx: &Context, use_t: &UseT
     }
 
     match use_t.deref() {
-        UseTInner::UseT(use_op, t) => dump_sub_t_(depth, tvars, cx, use_op, t),
         UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
     }
 }
@@ -1087,7 +1086,7 @@ pub fn dump_t(depth: Option<u32>, cx: &Context, t: &Type) -> String {
 }
 
 pub fn dump_use_t(depth: Option<u32>, cx: &Context, use_t: &UseT) -> String {
-    dump_use_t_(depth.unwrap_or(3), &mut BTreeSet::new(), cx, use_t)
+    dump_use_t_(depth.unwrap_or(3), cx, use_t)
 }
 
 pub fn dump_prop(depth: Option<u32>, cx: &Context, prop: &Property) -> String {

@@ -3164,9 +3164,6 @@ impl BoundedId {
 }
 
 pub enum UseTInner {
-    /// Use a definition type as an upper bound
-    UseT(UseOp, Type),
-
     // Tools for preprocessing types
     ConcretizeT(Box<ConcretizeTData>),
 }
@@ -3174,7 +3171,6 @@ pub enum UseTInner {
 impl Clone for UseTInner {
     fn clone(&self) -> Self {
         match self {
-            UseTInner::UseT(a, b) => UseTInner::UseT(a.clone(), b.clone()),
             UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
         }
     }
@@ -3183,9 +3179,7 @@ impl Clone for UseTInner {
 impl PartialEq for UseTInner {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => a1 == a2 && b1 == b2,
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
-            _ => false,
         }
     }
 }
@@ -3196,10 +3190,6 @@ impl std::hash::Hash for UseTInner {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         std::mem::discriminant(self).hash(state);
         match self {
-            UseTInner::UseT(a, b) => {
-                a.hash(state);
-                b.hash(state);
-            }
             UseTInner::ConcretizeT(a) => a.hash(state),
         }
     }
@@ -3213,22 +3203,8 @@ impl PartialOrd for UseTInner {
 
 impl Ord for UseTInner {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        fn variant_index(v: &UseTInner) -> u32 {
-            match v {
-                UseTInner::UseT(..) => 0,
-                UseTInner::ConcretizeT(..) => 42,
-            }
-        }
-        let disc = variant_index(self).cmp(&variant_index(other));
-        if disc != std::cmp::Ordering::Equal {
-            return disc;
-        }
         match (self, other) {
-            (UseTInner::UseT(a1, b1), UseTInner::UseT(a2, b2)) => {
-                a1.cmp(a2).then_with(|| b1.cmp(b2))
-            }
             (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
-            _ => std::cmp::Ordering::Equal,
         }
     }
 }
@@ -3236,7 +3212,6 @@ impl Ord for UseTInner {
 impl std::fmt::Debug for UseTInner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            UseTInner::UseT(a, b) => f.debug_tuple("UseT").field(a).field(b).finish(),
             UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
         }
     }
@@ -13558,7 +13533,6 @@ pub fn string_of_predicate_concretizer_variant(
 
 pub fn string_of_use_ctor(use_t: &UseT) -> String {
     match use_t.deref() {
-        UseTInner::UseT(op, t) => format!("UseT({}, {})", string_of_use_op(op), string_of_ctor(t)),
         UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
             ConcretizationKind::ConcretizeForLowerBounds => {
                 "ConcretizeT ConcretizeForLowerBounds".to_string()
