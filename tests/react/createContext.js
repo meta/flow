@@ -36,17 +36,8 @@ import * as React from 'react';
 {
   const Context = React.createContext(
     {foo: 0, bar: 0, baz: 0},
-    (a, b) => {
-      let result = 0;
-      if (a.foo !== b.foo) {
-        result |= 0b001;
-      }
-      if (a.bar !== b.bar) {
-        result |= 0b010;
-      }
-      return result;
-    },
-  );
+    (a: {foo: number, bar: number, baz: number}, b: {foo: number, bar: number, baz: number}) => 0,
+  ); // Error: extra arg (removed calculateChangedBits)
 }
 
 {

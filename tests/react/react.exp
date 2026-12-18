@@ -409,11 +409,28 @@ References:
                         ^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------------- createContext.js:53:24
+Error -------------------------------------------------------------------------------------------- createContext.js:39:5
+
+Cannot call `React.createContext` because no more than 1 argument is expected by function type [1]. [extra-arg]
+
+   createContext.js:39:5
+     39|     (a: {foo: number, bar: number, baz: number}, b: {foo: number, bar: number, baz: number}) => 0,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:1417:35
+                                           v---
+   1417|     declare function createContext<T>(
+   1418|       defaultValue: T,
+   1419|     ): React.Context<T>;
+             ------------------^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- createContext.js:44:24
 
 Cannot resolve name `createContext`. [cannot-resolve-name]
 
-   53|   const ThemeContext = createContext("light");
+   44|   const ThemeContext = createContext("light");
                               ^^^^^^^^^^^^^
 
 
@@ -1310,13 +1327,13 @@ References:
    profiler.js:33:3
      33|   <Profiler />; // Error: no "id" or "onRender" prop
            ^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1652:38
+   <BUILTINS>/react.js:1651:38
                                               v
-   1652|     declare const Profiler: component(
-   1653|       children?: React$Node,
-   1654|       id: string,
-   1655|       onRender: ProfilerOnRenderCallback,
-   1656|     );
+   1651|     declare const Profiler: component(
+   1652|       children?: React$Node,
+   1653|       id: string,
+   1654|       onRender: ProfilerOnRenderCallback,
+   1655|     );
              ^ [2]
 
 
@@ -1334,13 +1351,13 @@ References:
    profiler.js:34:3
      34|   <Profiler id="fake" />; // Error: no "onRender" prop
            ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1652:38
+   <BUILTINS>/react.js:1651:38
                                               v
-   1652|     declare const Profiler: component(
-   1653|       children?: React$Node,
-   1654|       id: string,
-   1655|       onRender: ProfilerOnRenderCallback,
-   1656|     );
+   1651|     declare const Profiler: component(
+   1652|       children?: React$Node,
+   1653|       id: string,
+   1654|       onRender: ProfilerOnRenderCallback,
+   1655|     );
              ^ [2]
 
 
@@ -1359,13 +1376,13 @@ References:
    profiler.js:35:3
      35|   <Profiler onRender={onRender} />; // Error: no "id" prop
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1652:38
+   <BUILTINS>/react.js:1651:38
                                               v
-   1652|     declare const Profiler: component(
-   1653|       children?: React$Node,
-   1654|       id: string,
-   1655|       onRender: ProfilerOnRenderCallback,
-   1656|     );
+   1651|     declare const Profiler: component(
+   1652|       children?: React$Node,
+   1653|       id: string,
+   1654|       onRender: ProfilerOnRenderCallback,
+   1655|     );
              ^ [2]
 
 
@@ -1379,8 +1396,8 @@ Cannot create `Profiler` element because in property `onRender`: `null` [1] is i
                                          ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1655:17
-   1655|       onRender: ProfilerOnRenderCallback,
+   <BUILTINS>/react.js:1654:17
+   1654|       onRender: ProfilerOnRenderCallback,
                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1446,8 +1463,8 @@ References:
      60|     interactions: Set<React.Interaction>,
      61|   ): void;
            ------^ [1]
-   <BUILTINS>/react.js:1655:17
-   1655|       onRender: ProfilerOnRenderCallback,
+   <BUILTINS>/react.js:1654:17
+   1654|       onRender: ProfilerOnRenderCallback,
                          ^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1735,8 +1752,8 @@ References:
    useCallback_hook.js:4:3
       4|   React.useCallback(); // Error: function requires another argument.
            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1780:40
-   1780|     declare hook useCallback<T extends (...args: empty) => unknown>(
+   <BUILTINS>/react.js:1779:40
+   1779|     declare hook useCallback<T extends (...args: empty) => unknown>(
                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1814,8 +1831,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -1870,48 +1887,48 @@ References:
                           ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------- useContext_hook.js:48:43
+Error ----------------------------------------------------------------------------------------- useContext_hook.js:33:43
 
 Cannot call `React.useContext` because no more than 1 argument is expected by function type [1]. [extra-arg]
 
-   useContext_hook.js:48:43
-     48|   const {foo} = React.useContext(Context, 0b001);
+   useContext_hook.js:33:43
+     33|   const {foo} = React.useContext(Context, 0b001);
                                                    ^^^^^
 
 References:
-   <BUILTINS>/react.js:1672:28
-   1672|     declare hook useContext<T>(context: React.Context<T>): T;
+   <BUILTINS>/react.js:1671:28
+   1671|     declare hook useContext<T>(context: React.Context<T>): T;
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ----------------------------------------------------------------------------------------- useContext_hook.js:50:43
+Error ----------------------------------------------------------------------------------------- useContext_hook.js:35:43
 
 Cannot call `React.useContext` because no more than 1 argument is expected by function type [1]. [extra-arg]
 
-   useContext_hook.js:50:43
-     50|   const {bar} = React.useContext(Context, 0b010);
+   useContext_hook.js:35:43
+     35|   const {bar} = React.useContext(Context, 0b010);
                                                    ^^^^^
 
 References:
-   <BUILTINS>/react.js:1672:28
-   1672|     declare hook useContext<T>(context: React.Context<T>): T;
+   <BUILTINS>/react.js:1671:28
+   1671|     declare hook useContext<T>(context: React.Context<T>): T;
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------ useContext_hook.js:52:3
+Error ------------------------------------------------------------------------------------------ useContext_hook.js:37:3
 
 Cannot cast `bar` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   useContext_hook.js:52:3
-   52|   bar as string; // Error: number is incompatible with string
+   useContext_hook.js:37:3
+   37|   bar as string; // Error: number is incompatible with string
          ^^^
 
 References:
-   useContext_hook.js:33:19
-   33|     {foo: 0, bar: 0, baz: 0},
-                         ^ [1]
-   useContext_hook.js:52:10
-   52|   bar as string; // Error: number is incompatible with string
+   useContext_hook.js:32:53
+   32|   const Context = React.createContext({foo: 0, bar: 0, baz: 0});
+                                                           ^ [1]
+   useContext_hook.js:37:10
+   37|   bar as string; // Error: number is incompatible with string
                 ^^^^^^ [2]
 
 
@@ -1924,8 +1941,8 @@ Cannot cast `voidValue` to `string` because `void` [1] is incompatible with `str
          ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1740:74
-   1740|     declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
+   <BUILTINS>/react.js:1739:74
+   1739|     declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
                                                                                   ^^^^ [1]
    useDebugValue_hook.js:6:14
       6| voidValue as string; // Error: void is incompatible with string
@@ -1957,12 +1974,12 @@ requires another argument. [incompatible-type]
                  ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1748:27
+   <BUILTINS>/react.js:1747:27
                                    v
-   1748|     declare hook useEffect(
-   1749|       create: () => MaybeCleanUpFn,
-   1750|       inputs?: ?ReadonlyArray<unknown>,
-   1751|     ): void;
+   1747|     declare hook useEffect(
+   1748|       create: () => MaybeCleanUpFn,
+   1749|       inputs?: ?ReadonlyArray<unknown>,
+   1750|     ): void;
              ------^ [1]
 
 
@@ -1976,8 +1993,8 @@ Cannot call `React.useEffect` with `1` bound to `create` because `1` [1] is inco
                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:1749:15
-   1749|       create: () => MaybeCleanUpFn,
+   <BUILTINS>/react.js:1748:15
+   1748|       create: () => MaybeCleanUpFn,
                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1991,8 +2008,8 @@ Cannot call `React.useEffect` with `1` bound to `inputs` because `1` [1] is inco
                                      ^ [1]
 
 References:
-   <BUILTINS>/react.js:1750:17
-   1750|       inputs?: ?ReadonlyArray<unknown>,
+   <BUILTINS>/react.js:1749:17
+   1749|       inputs?: ?ReadonlyArray<unknown>,
                          ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2029,13 +2046,13 @@ argument. [incompatible-type]
                  ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1802:37
+   <BUILTINS>/react.js:1801:37
                                              v--------------------
-   1802|     declare hook useImperativeHandle<T, R extends T = T>(
-   1803|       ref: React.RefSetter<T> | null | undefined,
-   1804|       create: () => R,
-   1805|       deps?: DependencyList,
-   1806|     ): void;
+   1801|     declare hook useImperativeHandle<T, R extends T = T>(
+   1802|       ref: React.RefSetter<T> | null | undefined,
+   1803|       create: () => R,
+   1804|       deps?: DependencyList,
+   1805|     ): void;
              ------^ [1]
 
 
@@ -2100,12 +2117,12 @@ Cannot call `React.useLayoutEffect` because
                  ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1769:33
+   <BUILTINS>/react.js:1768:33
                                          v
-   1769|     declare hook useLayoutEffect(
-   1770|       create: () => MaybeCleanUpFn,
-   1771|       inputs?: ?ReadonlyArray<unknown>,
-   1772|     ): void;
+   1768|     declare hook useLayoutEffect(
+   1769|       create: () => MaybeCleanUpFn,
+   1770|       inputs?: ?ReadonlyArray<unknown>,
+   1771|     ): void;
              ------^ [1]
 
 
@@ -2119,8 +2136,8 @@ Cannot call `React.useLayoutEffect` with `1` bound to `create` because `1` [1] i
                                  ^ [1]
 
 References:
-   <BUILTINS>/react.js:1770:15
-   1770|       create: () => MaybeCleanUpFn,
+   <BUILTINS>/react.js:1769:15
+   1769|       create: () => MaybeCleanUpFn,
                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2134,8 +2151,8 @@ Cannot call `React.useLayoutEffect` with `1` bound to `inputs` because `1` [1] i
                                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:1771:17
-   1771|       inputs?: ?ReadonlyArray<unknown>,
+   <BUILTINS>/react.js:1770:17
+   1770|       inputs?: ?ReadonlyArray<unknown>,
                          ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2172,12 +2189,12 @@ argument. [incompatible-type]
                  ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1791:25
+   <BUILTINS>/react.js:1790:25
                                  v---
-   1791|     declare hook useMemo<T>(
-   1792|       create: () => T,
-   1793|       inputs: ?ReadonlyArray<unknown>,
-   1794|     ): T;
+   1790|     declare hook useMemo<T>(
+   1791|       create: () => T,
+   1792|       inputs: ?ReadonlyArray<unknown>,
+   1793|     ): T;
              ---^ [1]
 
 
@@ -2208,8 +2225,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2222,8 +2239,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2236,8 +2253,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2250,8 +2267,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2264,8 +2281,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2278,8 +2295,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2292,8 +2309,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2306,8 +2323,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2320,8 +2337,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2195:26
-   2195|   declare export default typeof React;
+   <BUILTINS>/react.js:2194:26
+   2194|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2346,54 +2363,54 @@ Cannot call `React.useReducer` because: [incompatible-type]
                  ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1692:28
+   <BUILTINS>/react.js:1691:28
                                     v---------------------------
-   1692|     declare hook useReducer<S, A extends AnyActionArg>(
-   1693|       reducer: (state: S, ...args: A) => S,
-   1694|       initialState: S,
-   1695|     ): [S, ActionDispatch<A>];
+   1691|     declare hook useReducer<S, A extends AnyActionArg>(
+   1692|       reducer: (state: S, ...args: A) => S,
+   1693|       initialState: S,
+   1694|     ): [S, ActionDispatch<A>];
              ------------------------^ [1]
    useReducer_hook.js:4:3
       4|   React.useReducer(); // Error: function requires another argument.
            ^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:1697:28
+   <BUILTINS>/react.js:1696:28
                                     v---------------------------
-   1697|     declare hook useReducer<S, A extends AnyActionArg>(
-   1698|       reducer: (state: S, ...args: A) => S,
-   1699|       initialState: S,
-   1700|       init: undefined,
-   1701|     ): [S, ActionDispatch<A>];
+   1696|     declare hook useReducer<S, A extends AnyActionArg>(
+   1697|       reducer: (state: S, ...args: A) => S,
+   1698|       initialState: S,
+   1699|       init: undefined,
+   1700|     ): [S, ActionDispatch<A>];
              ------------------------^ [3]
-   <BUILTINS>/react.js:1703:28
+   <BUILTINS>/react.js:1702:28
                                     v------
-   1703|     declare hook useReducer<S, A>(
-   1704|       reducer: (state: S, action: A) => S,
-   1705|       initialState: S,
-   1706|     ): [S, Dispatch<A>];
+   1702|     declare hook useReducer<S, A>(
+   1703|       reducer: (state: S, action: A) => S,
+   1704|       initialState: S,
+   1705|     ): [S, Dispatch<A>];
              ------------------^ [4]
-   <BUILTINS>/react.js:1708:28
+   <BUILTINS>/react.js:1707:28
                                     v------
-   1708|     declare hook useReducer<S, A>(
-   1709|       reducer: (state: S, action: A) => S,
-   1710|       initialState: S,
-   1711|       init: undefined,
-   1712|     ): [S, Dispatch<A>];
+   1707|     declare hook useReducer<S, A>(
+   1708|       reducer: (state: S, action: A) => S,
+   1709|       initialState: S,
+   1710|       init: undefined,
+   1711|     ): [S, Dispatch<A>];
              ------------------^ [5]
-   <BUILTINS>/react.js:1714:28
+   <BUILTINS>/react.js:1713:28
                                     v------------------------------
-   1714|     declare hook useReducer<S, I, A extends AnyActionArg>(
-   1715|       reducer: (state: S, ...args: A) => S,
-   1716|       initialArg: I,
-   1717|       init: (initialArg: I) => S,
-   1718|     ): [S, ActionDispatch<A>];
+   1713|     declare hook useReducer<S, I, A extends AnyActionArg>(
+   1714|       reducer: (state: S, ...args: A) => S,
+   1715|       initialArg: I,
+   1716|       init: (initialArg: I) => S,
+   1717|     ): [S, ActionDispatch<A>];
              ------------------------^ [6]
-   <BUILTINS>/react.js:1720:28
+   <BUILTINS>/react.js:1719:28
                                     v---------
-   1720|     declare hook useReducer<S, A, I>(
-   1721|       reducer: (state: S, action: A) => S,
-   1722|       initialArg: I,
-   1723|       init: (initialArg: I) => S,
-   1724|     ): [S, Dispatch<A>];
+   1719|     declare hook useReducer<S, A, I>(
+   1720|       reducer: (state: S, action: A) => S,
+   1721|       initialArg: I,
+   1722|       init: (initialArg: I) => S,
+   1723|     ): [S, Dispatch<A>];
              ------------------^ [7]
 
 
@@ -2619,8 +2636,8 @@ References:
    useState_hook.js:5:42
       5| const [count, setCount] = React.useState<number>(1);
                                                   ^^^^^^ [2]
-   <BUILTINS>/react.js:1917:46
-   1917|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+   <BUILTINS>/react.js:1916:46
+   1916|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
                                                       ^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -2770,11 +2787,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2294:30
-   2294|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
+   <BUILTINS>/react.js:2293:30
+   2293|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:2292:31
-   2292|     [transitionType: string]: string,
+   <BUILTINS>/react.js:2291:31
+   2291|     [transitionType: string]: string,
                                        ^^^^^^ [3]
 
 
@@ -2792,11 +2809,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                      ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2292:31
-   2292|     [transitionType: string]: string,
+   <BUILTINS>/react.js:2291:31
+   2291|     [transitionType: string]: string,
                                        ^^^^^^ [2]
-   <BUILTINS>/react.js:2294:30
-   2294|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
+   <BUILTINS>/react.js:2293:30
+   2293|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -2817,14 +2834,14 @@ References:
    view_transition_and_cache.js:21:40
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                                 ^^ [1]
-   <BUILTINS>/react.js:2308:69
-   2308|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:2307:69
+   2307|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                              ^^^^^^^^^ [2]
    view_transition_and_cache.js:21:34
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                           ^^^^^^^^ [3]
-   <BUILTINS>/react.js:2308:55
-   2308|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:2307:55
+   2307|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                ^^^^ [4]
 
 
@@ -2838,8 +2855,8 @@ Cannot call `addTransitionType` with `42` bound to `type` because `42` [1] is in
                            ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2184:46
-   2184|     declare function addTransitionType(type: string): void;
+   <BUILTINS>/react.js:2183:46
+   2183|     declare function addTransitionType(type: string): void;
                                                       ^^^^^^ [2]
 
 
@@ -2868,10 +2885,10 @@ interface. [incompatible-type]
                ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2185:51
-   2185|     declare function cache<CachedFunction extends Function>(fn: CachedFunction): CachedFunction;
+   <BUILTINS>/react.js:2184:51
+   2184|     declare function cache<CachedFunction extends Function>(fn: CachedFunction): CachedFunction;
                                                            ^^^^^^^^ [2]
 
 
 
-Found 155 errors
+Found 156 errors

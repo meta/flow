@@ -14,7 +14,7 @@ const x: {
   ) renders null
 }
 
-'React.RefSetter' defined at (lib) react.js:1909:9
+'React.RefSetter' defined at (lib) react.js:1908:9
 
 lazy_ref.js:14:9,14:9
 
@@ -47,7 +47,7 @@ Flags:
 **@see**  https://react.dev/reference/react/Component
 class Component<Props, State = void, Snapshot = any>
 
-'Component' defined at (lib) react.js:1472:18
+'Component' defined at (lib) react.js:1471:18
 
 react_component.js:14:29,14:37
 
@@ -71,10 +71,10 @@ component Fragment<Renders extends React$Node = undefined>(
   ref?: React.RefSetter<React.FragmentInstance>
 ) renders Renders
 
-'Fragment' defined at (lib) react.js:1582:4
+'Fragment' defined at (lib) react.js:1581:4
 'React$Node' defined at (lib) react.js:15:13
-'React.FragmentInstance' defined at (lib) react.js:1910:9
-'React.RefSetter' defined at (lib) react.js:1909:9
+'React.FragmentInstance' defined at (lib) react.js:1909:9
+'React.RefSetter' defined at (lib) react.js:1908:9
 
 react_component.js:34:7,34:14
 

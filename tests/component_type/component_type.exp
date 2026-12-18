@@ -358,8 +358,8 @@ References:
    create_element.js:21:32
      21| const refBad = React.createRef<string>();
                                         ^^^^^^ [2]
-   <BUILTINS>/react.js:1446:28
-   1446|     ): React$RefObject<T | null>;
+   <BUILTINS>/react.js:1445:28
+   1445|     ): React$RefObject<T | null>;
                                     ^^^^ [3]
 
 

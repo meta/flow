@@ -53,8 +53,8 @@ Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-fu
          ^^^
 
 References:
-   <BUILTINS>/react.js:2233:29
-   2233|   declare export const jsx: React$CreateElement;
+   <BUILTINS>/react.js:2232:29
+   2232|   declare export const jsx: React$CreateElement;
                                      ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -67,8 +67,8 @@ Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:2267:32
-   2267|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:2266:32
+   2266|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -175,8 +175,8 @@ Cannot create `React.Activity` element because in property `name`: `123` [1] is 
                                ^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1643:14
-   1643|       name?: string,
+   <BUILTINS>/react.js:1642:14
+   1642|       name?: string,
                       ^^^^^^ [2]
 
 
@@ -193,13 +193,13 @@ References:
    test.js:42:1
      42| <React.Activity />; // error: missing children
          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1640:78
+   <BUILTINS>/react.js:1639:78
                                                                                       v
-   1640|     declare const Activity: component<Renders extends React.Node = undefined>(
-   1641|       children: React.Node,
-   1642|       mode?: 'visible' | 'hidden',
-   1643|       name?: string,
-   1644|     ) renders Renders;
+   1639|     declare const Activity: component<Renders extends React.Node = undefined>(
+   1640|       children: React.Node,
+   1641|       mode?: 'visible' | 'hidden',
+   1642|       name?: string,
+   1643|     ) renders Renders;
              ^ [2]
 
 
@@ -282,8 +282,8 @@ References:
    test.js:97:73
      97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
                                                                                  ^^^^^^ [4]
-   <BUILTINS>/react.js:1520:21
-   1520|       ): Snapshot | null;
+   <BUILTINS>/react.js:1519:21
+   1519|       ): Snapshot | null;
                              ^^^^ [5]
 
 
@@ -399,8 +399,8 @@ Cannot call `React.useImperativeHandle` with `null` bound to `deps` because `nul
                                                           ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1805:14
-   1805|       deps?: DependencyList,
+   <BUILTINS>/react.js:1804:14
+   1804|       deps?: DependencyList,
                       ^^^^^^^^^^^^^^ [2]
 
 

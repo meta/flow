@@ -16,12 +16,12 @@ Cannot cast `3` to `...` because `3` [1] is incompatible with component Fragment
          ^ [1]
 
 References:
-   <BUILTINS>/react.js:1582:5
+   <BUILTINS>/react.js:1581:5
              v------------------------------------------------------------------
-   1582|     declare component Fragment<Renders extends React$Node = undefined>(
-   1583|       children?: Renders,
-   1584|       ref?: React.RefSetter<React.FragmentInstance>,
-   1585|     ) renders Renders;
+   1581|     declare component Fragment<Renders extends React$Node = undefined>(
+   1582|       children?: Renders,
+   1583|       ref?: React.RefSetter<React.FragmentInstance>,
+   1584|     ) renders Renders;
              -----------------^ [2]
 
 

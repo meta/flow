@@ -29,22 +29,7 @@ type CustomType = {
 }
 
 {
-  const Context = React.createContext(
-    {foo: 0, bar: 0, baz: 0},
-    (a, b) => {
-      let result = 0;
-      if (a.foo !== b.foo) {
-        result |= 0b001;
-      }
-      if (a.bar !== b.bar) {
-        result |= 0b010;
-      }
-      if (a.baz !== b.baz) {
-        result |= 0b100;
-      }
-      return result;
-    },
-  );
+  const Context = React.createContext({foo: 0, bar: 0, baz: 0});
   const {foo} = React.useContext(Context, 0b001);
   foo as number; // Ok
   const {bar} = React.useContext(Context, 0b010);
