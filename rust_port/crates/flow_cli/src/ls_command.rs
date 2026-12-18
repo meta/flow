@@ -125,14 +125,14 @@ fn explain(
     let file = files::cached_canonicalize(Path::new(raw_file))
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_else(|_| raw_file.to_string());
-    let root_str = root.to_string_lossy().to_string();
+    let file_path = Path::new(&file);
     let result = {
         let (is_ignored, backup) = files::is_ignored(options, &file);
-        let is_lib = Path::new(&file).exists() && files::is_configured_lib_file(options, &file);
+        let is_lib = file_path.exists() && files::is_configured_lib_file(options, &file);
         if is_lib {
             // This is a lib file
             let flowtyped_path = files::get_flowtyped_path(root);
-            if file.starts_with(&flowtyped_path.to_string_lossy().to_string()) {
+            if file_path.starts_with(&flowtyped_path) {
                 FileResult::ImplicitLib
             } else {
                 FileResult::ExplicitLib
@@ -141,7 +141,7 @@ fn explain(
             FileResult::ConfigFile
         } else if is_ignored {
             FileResult::ExplicitlyIgnored(backup)
-        } else if file.starts_with(&root_str) {
+        } else if options.implicitly_include_root && file_path.starts_with(root) {
             FileResult::ImplicitlyIncluded
         } else if files::is_included(options, &file) {
             FileResult::ExplicitlyIncluded
@@ -228,17 +228,22 @@ fn make_options(
 
 // The problem with Files.wanted is that it says yes to everything except ignored files and libs.
 // So implicitly ignored files (like files in another directory) pass the Files.wanted check
-fn wanted(root: &Path, options: &FileOptions, file: &str) -> bool {
-    files::wanted(options, true, file) && {
-        let root_str = format!("{}/", root.to_string_lossy());
-        file.starts_with(&root_str) || files::is_included(options, file)
+fn wanted(root: &Path, config_file: &str, options: &FileOptions, file: &str) -> bool {
+    if file == config_file {
+        return true;
     }
+    let file_path = Path::new(file);
+    files::wanted(options, true, file)
+        && ((options.implicitly_include_root && file_path.starts_with(root))
+            || files::is_included(options, file)
+            || (file_path.exists() && files::is_configured_lib_file(options, file)))
 }
 
 // Directories will return a closure that returns every file under that
 // directory. Individual files will return a closure that returns just that file
 fn get_ls_files(
     root: &Path,
+    config_file: &str,
     all: bool,
     options: Arc<FileOptions>,
     imaginary: bool,
@@ -302,7 +307,7 @@ fn get_ls_files(
             if (Path::new(file).exists() || imaginary)
                 // Make flow ls never report flowlib files
                 && !files::is_in_flowlib(&options, file)
-                && (all || wanted(root, &options, file))
+                && (all || wanted(root, config_file, &options, file))
             {
                 let file = files::cached_canonicalize(Path::new(file))
                     .map(|p| p.to_string_lossy().to_string())
@@ -362,8 +367,8 @@ pub(crate) fn get_all_flow_files(flowconfig_name: &str, root: &Path) -> Vec<Stri
     let config_path = config_path.to_string_lossy().to_string();
     let (flowconfig, _) = flow_command_utils::read_config_and_hash_or_exit(&config_path, true);
     let options = flow_command_utils::file_options_of_flowconfig(root, &flowconfig);
-    let mut next_files = get_ls_files(root, false, options, false, None);
     let config_file = flow_server_files::server_files_js::config_file(flowconfig_name, root);
+    let mut next_files = get_ls_files(root, &config_file, false, options, false, None);
     next_files = get_next_append_const(next_files, vec![config_file]);
     files::get_all(&mut *next_files).into_iter().collect()
 }
@@ -436,23 +441,38 @@ fn main_impl(args: Args) {
         untyped_flag,
         declaration_flag,
     );
+    let config_file_absolute =
+        flow_server_files::server_files_js::config_file(&flowconfig_name, &root);
     let mut next_files: Box<dyn FnMut() -> Vec<String>> = if files_or_dirs.is_empty() {
-        get_ls_files(&root, all, Arc::clone(&options), imaginary, None)
+        get_ls_files(
+            &root,
+            &config_file_absolute,
+            all,
+            Arc::clone(&options),
+            imaginary,
+            None,
+        )
     } else {
         let get_nexts: Vec<Box<dyn FnMut() -> Vec<String>>> = files_or_dirs
             .iter()
-            .map(|f| get_ls_files(&root, all, Arc::clone(&options), imaginary, Some(f)))
+            .map(|f| {
+                get_ls_files(
+                    &root,
+                    &config_file_absolute,
+                    all,
+                    Arc::clone(&options),
+                    imaginary,
+                    Some(f),
+                )
+            })
             .collect();
         concat_get_next(get_nexts)
     };
     let root_str = format!("{}/", root.to_string_lossy());
-    let config_file_absolute =
-        flow_server_files::server_files_js::config_file(&flowconfig_name, &root);
-    let config_file_relative = files::relative_path(Path::new(&root_str), &config_file_absolute);
     let include_config_file = files_or_dirs.is_empty()
         || files_or_dirs
             .iter()
-            .any(|f| f == &config_file_relative || root_str.starts_with(f.as_str()));
+            .any(|f| Path::new(f).is_dir() && root.starts_with(Path::new(f)));
     if include_config_file {
         next_files = get_next_append_const(next_files, vec![config_file_absolute.clone()]);
     }

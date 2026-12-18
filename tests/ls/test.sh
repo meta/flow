@@ -127,3 +127,19 @@ echo ""
 
 echo "6. ../foobar is implicitly ignored and only listed with the --all flag"
 assert_ok "$FLOW" ls --strip-root --explain --all --imaginary --root src foobar src/foobar src/implicitly_included.js
+echo ""
+
+echo "================================================================================"
+echo "files.implicitly_include_root=false"
+echo "================================================================================"
+
+echo "1. Bare ls --explain reports explicitly included files under root as ExplicitlyIncluded"
+assert_ok "$FLOW" ls --strip-root --flowconfig-name .flowconfig.no_implicit_root --root src --explain | sort
+echo ""
+
+echo "2. Explicit file args filter out files under root not in [include] and keep libs and config"
+assert_ok "$FLOW" ls --strip-root --flowconfig-name .flowconfig.no_implicit_root --root src --input-file files.txt src/.flowconfig.no_implicit_root | sort
+echo ""
+
+echo "3. Explicit file args with --all --explain report un-included files under root as ImplicitlyIgnored"
+assert_ok "$FLOW" ls --strip-root --flowconfig-name .flowconfig.no_implicit_root --root src --all --explain --input-file files.txt src/.flowconfig.no_implicit_root | sort

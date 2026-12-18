@@ -1,0 +1,13 @@
+[ignore]
+explicitly_ignored.js
+
+[include]
+../other/explicitly_included.js
+explicitly_ignored_with_backup.js
+
+[libs]
+explicit_lib.js
+
+[options]
+all=true
+files.implicitly_include_root=false

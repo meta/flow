@@ -155,3 +155,30 @@ implicitly_included.js
 ImplicitlyIgnored     ../foobar
 ImplicitlyIncluded    foobar
 ImplicitlyIncluded    implicitly_included.js
+
+================================================================================
+files.implicitly_include_root=false
+================================================================================
+1. Bare ls --explain reports explicitly included files under root as ExplicitlyIncluded
+ConfigFile            .flowconfig.no_implicit_root
+ExplicitLib           explicit_lib.js
+ExplicitlyIncluded    ../other/explicitly_included.js
+ExplicitlyIncluded    explicitly_ignored_with_backup.js
+ImplicitLib           flow-typed/implicit_lib.js
+
+2. Explicit file args filter out files under root not in [include] and keep libs and config
+../other/explicitly_included.js
+.flowconfig.no_implicit_root
+explicit_lib.js
+explicitly_ignored_with_backup.js
+flow-typed/implicit_lib.js
+
+3. Explicit file args with --all --explain report un-included files under root as ImplicitlyIgnored
+ConfigFile            .flowconfig.no_implicit_root
+ExplicitLib           explicit_lib.js
+ExplicitlyIgnored     explicitly_ignored.js
+ExplicitlyIncluded    ../other/explicitly_included.js
+ExplicitlyIncluded    explicitly_ignored_with_backup.js
+ImplicitLib           flow-typed/implicit_lib.js
+ImplicitlyIgnored     ../other/implicitly_ignored.js
+ImplicitlyIgnored     implicitly_included.js
