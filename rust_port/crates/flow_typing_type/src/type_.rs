@@ -6559,6 +6559,56 @@ pub enum ConcretizationKind {
     ConcretizeAll,
 }
 
+impl ConcretizationKind {
+    /// The use op of the operation the concretization is for, if the kind carries one.
+    pub fn use_op(&self) -> Option<UseOp> {
+        match self {
+            ConcretizationKind::ConcretizeForSpecialize(use_op)
+            | ConcretizationKind::ConcretizeForObjectValues(use_op)
+            | ConcretizationKind::ConcretizeForElem { use_op, .. }
+            | ConcretizationKind::ConcretizeForKeys { use_op, .. }
+            | ConcretizationKind::ConcretizeForHasOwnProp(use_op)
+            | ConcretizationKind::ConcretizeForGetElem(use_op)
+            | ConcretizationKind::ConcretizeForCall(use_op)
+            | ConcretizationKind::ConcretizeForSetElem(use_op)
+            | ConcretizationKind::ConcretizeForGetPrivateProp(use_op)
+            | ConcretizationKind::ConcretizeForSetPrivateProp(use_op)
+            | ConcretizationKind::ConcretizeForPrivateMethod(use_op)
+            | ConcretizationKind::ConcretizeForConditional { use_op, .. }
+            | ConcretizationKind::ConcretizeForConstructor(use_op)
+            | ConcretizationKind::ConcretizeForTestProp(use_op)
+            | ConcretizationKind::ConcretizeForSetProp(use_op)
+            | ConcretizationKind::ConcretizeForMethod { use_op, .. }
+            | ConcretizationKind::ConcretizeForGetProp { use_op, .. } => Some(use_op.dupe()),
+            _ => None,
+        }
+    }
+
+    /// The use op that `use_op` reads, to replace it.
+    pub fn use_op_mut(&mut self) -> Option<&mut UseOp> {
+        match self {
+            ConcretizationKind::ConcretizeForSpecialize(use_op)
+            | ConcretizationKind::ConcretizeForObjectValues(use_op)
+            | ConcretizationKind::ConcretizeForElem { use_op, .. }
+            | ConcretizationKind::ConcretizeForKeys { use_op, .. }
+            | ConcretizationKind::ConcretizeForHasOwnProp(use_op)
+            | ConcretizationKind::ConcretizeForGetElem(use_op)
+            | ConcretizationKind::ConcretizeForCall(use_op)
+            | ConcretizationKind::ConcretizeForSetElem(use_op)
+            | ConcretizationKind::ConcretizeForGetPrivateProp(use_op)
+            | ConcretizationKind::ConcretizeForSetPrivateProp(use_op)
+            | ConcretizationKind::ConcretizeForPrivateMethod(use_op)
+            | ConcretizationKind::ConcretizeForConditional { use_op, .. }
+            | ConcretizationKind::ConcretizeForConstructor(use_op)
+            | ConcretizationKind::ConcretizeForTestProp(use_op)
+            | ConcretizationKind::ConcretizeForSetProp(use_op)
+            | ConcretizationKind::ConcretizeForMethod { use_op, .. }
+            | ConcretizationKind::ConcretizeForGetProp { use_op, .. } => Some(use_op),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ResolveSpreadType {
     pub rrt_resolved: flow_data_structure_wrapper::list::FlowOcamlList<ResolvedParam>,

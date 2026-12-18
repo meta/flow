@@ -386,221 +386,6 @@ pub fn mod_reason_of_defer_use_t(
     ))
 }
 
-pub fn util_use_op_of_use_t<T>(
-    nope: &dyn Fn(&UseT) -> T,
-    util: &dyn Fn(&UseT, &UseOp, &dyn Fn(UseOp) -> UseT) -> T,
-    u: &UseT,
-) -> T {
-    let call_util = |op: &UseOp, make: &dyn Fn(UseOp) -> UseT| util(u, op, make);
-
-    match u.deref() {
-        data if let ConcretizationKind::ConcretizeForSpecialize(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForSpecialize(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForObjectValues(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForObjectValues(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForElem {
-            use_op,
-            indexer_key,
-        } = &data.kind =>
-        {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForElem {
-                        use_op,
-                        indexer_key: indexer_key.dupe(),
-                    },
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForKeys {
-            use_op,
-            include_symbols,
-        } = &data.kind =>
-        {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForKeys {
-                        use_op,
-                        include_symbols: *include_symbols,
-                    },
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForHasOwnProp(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForHasOwnProp(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForGetElem(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForGetElem(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForCall(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForCall(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForSetElem(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForSetElem(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForGetPrivateProp(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForGetPrivateProp(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForSetPrivateProp(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForSetPrivateProp(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForPrivateMethod(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForPrivateMethod(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForConditional {
-            use_op,
-            distributive,
-        } = &data.kind =>
-        {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForConditional {
-                        use_op,
-                        distributive: *distributive,
-                    },
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForConstructor(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForConstructor(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForTestProp(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForTestProp(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForSetProp(use_op) = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForSetProp(use_op),
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForMethod {
-            use_op,
-            prop_reason,
-            prop_name,
-        } = &data.kind =>
-        {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForMethod {
-                        use_op,
-                        prop_reason: prop_reason.dupe(),
-                        prop_name: prop_name.dupe(),
-                    },
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        data if let ConcretizationKind::ConcretizeForGetProp { use_op, propref } = &data.kind => {
-            call_util(use_op, &|use_op| {
-                UseT::new(ConcretizeTData {
-                    reason: data.reason.dupe(),
-                    kind: ConcretizationKind::ConcretizeForGetProp {
-                        use_op,
-                        propref: propref.clone(),
-                    },
-                    seen: data.seen.clone(),
-                    collector: data.collector.dupe(),
-                })
-            })
-        }
-        _ => nope(u),
-    }
-}
-
 pub fn is_in_common_interface_conformance_check(use_op: &UseOp) -> bool {
     use crate::type_::VirtualRootUseOp;
     use crate::type_::root_of_use_op;
@@ -610,26 +395,27 @@ pub fn is_in_common_interface_conformance_check(use_op: &UseOp) -> bool {
     )
 }
 
-pub fn use_op_of_use_t(u: &UseT) -> Option<UseOp> {
-    util_use_op_of_use_t(&|_| None, &|_, op, _| Some(op.dupe()), u)
-}
-
 pub fn mod_use_op_of_use_t<F>(f: F, u: &UseT) -> UseT
 where
     F: Fn(&UseOp) -> UseOp,
 {
-    util_use_op_of_use_t(
-        &|u| u.dupe(),
-        &|u, op, make| {
-            let op_prime = f(op);
-            if op_prime.ptr_eq(op) {
-                u.dupe()
-            } else {
-                make(op_prime)
-            }
-        },
-        u,
-    )
+    let Some(op) = u.kind.use_op() else {
+        return u.dupe();
+    };
+    let op_prime = f(&op);
+    if op_prime.ptr_eq(&op) {
+        return u.dupe();
+    }
+    let mut kind = u.kind.clone();
+    if let Some(op) = kind.use_op_mut() {
+        *op = op_prime;
+    }
+    UseT::new(ConcretizeTData {
+        reason: u.reason.dupe(),
+        kind,
+        seen: u.seen.clone(),
+        collector: u.collector.dupe(),
+    })
 }
 
 pub fn mod_root_of_use_op<F>(f: F, use_op: &UseOp) -> UseOp

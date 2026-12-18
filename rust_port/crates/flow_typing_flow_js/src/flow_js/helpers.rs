@@ -1388,7 +1388,7 @@ pub(super) fn handle_bounded<'cx>(
             collector,
             ..
         } => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
             Ok(true)
         }
         // Support `new this.constructor ()`: the read goes on with the bounded type itself where
@@ -1408,7 +1408,7 @@ pub(super) fn handle_bounded<'cx>(
             && (!is_concrete(bound)
                 || matches!(bound.deref(), TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::InstanceT(_)))) =>
         {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
             Ok(true)
         }
         ConcretizeTData {
@@ -1419,7 +1419,7 @@ pub(super) fn handle_bounded<'cx>(
             if is_concrete(bound) {
                 // `construct` narrows the bound itself, where it runs.
                 if construction_narrows_bound(bound, bounded_id) {
-                    env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+                    env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
                     Ok(true)
                 } else {
                     Ok(false)
@@ -1445,7 +1445,7 @@ pub(super) fn handle_bounded<'cx>(
             collector,
             ..
         } => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
             Ok(true)
         }
         // A private method call takes the bounded type as `this`, and narrows the bound itself,
@@ -1455,7 +1455,7 @@ pub(super) fn handle_bounded<'cx>(
             collector,
             ..
         } => {
-            env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
+            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
             Ok(true)
         }
         // `get_keys` takes the keys of a generic whose keys are a generic of their own from the
@@ -1508,7 +1508,7 @@ pub(super) fn handle_bounded<'cx>(
                 collector,
                 make_generic(bound.dupe()),
                 trace,
-                type_util::use_op_of_use_t(u),
+                u.kind.use_op(),
             );
             Ok(true)
         }
@@ -3744,7 +3744,7 @@ pub(super) fn flow<'cx>(
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
             let rl = reason_of_t(lower).dupe();
-            let use_op = type_util::use_op_of_use_t(upper);
+            let use_op = upper.kind.use_op();
             let ru = match use_op
                 .as_ref()
                 .and_then(flow_js_utils::primary_reason_of_use_op)
