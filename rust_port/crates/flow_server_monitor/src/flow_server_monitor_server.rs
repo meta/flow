@@ -780,7 +780,7 @@ pub mod server_instance {
                 )
             }
             crate::flow_server_monitor_options::FileWatcher::EdenFS(edenfs_options) => {
-                // Try to initialize EdenFS watcher, fall back to the configured watcher on failure
+                // Try to initialize EdenFS watcher, fall back to DFind on failure
                 let edenfs_watcher = crate::file_watcher::edenfs_file_watcher::EdenFS::new(
                     _mergebase_with.clone(),
                     _server_options.clone(),
@@ -797,38 +797,16 @@ pub mod server_instance {
                         crate::file_watcher::AnyWatcher::EdenFS(edenfs_watcher)
                     }
                     Err(msg) => {
-                        let (fallback_name, fallback_watcher) =
-                            match &edenfs_options.edenfs_fallback {
-                                crate::flow_server_monitor_options::EdenfsFallback::Watchman(
-                                    watchman_options,
-                                ) => (
-                                    "Watchman",
-                                    crate::file_watcher::AnyWatcher::Watchman(
-                                        crate::file_watcher::watchman_file_watcher::Watchman::new(
-                                            _mergebase_with.clone(),
-                                            _server_options.clone(),
-                                            watchman_options.clone(),
-                                        ),
-                                    ),
-                                ),
-                                crate::flow_server_monitor_options::EdenfsFallback::DFind => (
-                                    "DFind",
-                                    crate::file_watcher::AnyWatcher::DFind(
-                                        crate::file_watcher::DFind::new(
-                                            _mergebase_with.clone(),
-                                            _server_options.clone(),
-                                        ),
-                                    ),
-                                ),
-                            };
                         flow_hh_logger::info!(
-                            "EdenFS watcher init failed: {}. Falling back to {}.",
-                            msg,
-                            fallback_name
+                            "EdenFS watcher init failed: {}. Falling back to DFind.",
+                            msg
                         );
                         flow_event_logger::edenfs_watcher_fallback(&msg);
-                        flow_event_logger::set_file_watcher(fallback_name);
-                        fallback_watcher
+                        flow_event_logger::set_file_watcher("DFind");
+                        crate::file_watcher::AnyWatcher::DFind(crate::file_watcher::DFind::new(
+                            _mergebase_with.clone(),
+                            _server_options.clone(),
+                        ))
                     }
                 }
             }

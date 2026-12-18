@@ -1334,7 +1334,6 @@ pub mod edenfs_file_watcher {
                 edenfs_defer_states,
                 edenfs_max_commit_distance,
                 edenfs_force_subprocess_mergebase,
-                edenfs_fallback: _,
             } = &self.edenfs_options;
             let settings = flow_edenfs_watcher::Settings {
                 root: self.root_path.clone(),

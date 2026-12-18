@@ -110,12 +110,6 @@ pub enum FileWatcher {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EdenfsFallback {
-    Watchman,
-    DFind,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LazyMode {
     Lazy,
     NonLazy,
@@ -179,7 +173,6 @@ pub mod opts {
         pub file_watcher_edenfs_timeout: u32,
         pub file_watcher_edenfs_max_commit_distance: u32,
         pub file_watcher_edenfs_subprocess_mergebase: bool,
-        pub file_watcher_edenfs_fallback: EdenfsFallback,
         pub file_watcher_mergebase_with: Option<String>,
         pub file_watcher_mergebase_with_git: Option<String>,
         pub file_watcher_mergebase_with_hg: Option<String>,
@@ -325,7 +318,6 @@ pub mod opts {
             file_watcher_edenfs_timeout: 60,
             file_watcher_edenfs_max_commit_distance: 0,
             file_watcher_edenfs_subprocess_mergebase: false,
-            file_watcher_edenfs_fallback: EdenfsFallback::Watchman,
             file_watcher_mergebase_with: None,
             file_watcher_mergebase_with_git: None,
             file_watcher_mergebase_with_hg: None,
@@ -1290,18 +1282,7 @@ pub mod opts {
         values: RawValues,
         config: &mut Opts,
     ) -> Result<(), OptError> {
-        enum_parser(
-            &[
-                ("watchman", EdenfsFallback::Watchman),
-                ("dfind", EdenfsFallback::DFind),
-            ],
-            |opts, v| {
-                opts.file_watcher_edenfs_fallback = v;
-                Ok(())
-            },
-            values,
-            config,
-        )
+        enum_parser(&[("dfind", ())], |_, ()| Ok(()), values, config)
     }
 
     fn file_watcher_mergebase_with_parser(

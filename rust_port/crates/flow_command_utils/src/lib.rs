@@ -1104,7 +1104,6 @@ pub fn make_options(
                 file_watcher_edenfs_timeout: _file_watcher_edenfs_timeout,
                 file_watcher_edenfs_max_commit_distance: _file_watcher_edenfs_max_commit_distance,
                 file_watcher_edenfs_subprocess_mergebase: _file_watcher_edenfs_subprocess_mergebase,
-                file_watcher_edenfs_fallback: _file_watcher_edenfs_fallback,
                 file_watcher_mergebase_with: _file_watcher_mergebase_with,
                 file_watcher_mergebase_with_git: _file_watcher_mergebase_with_git,
                 file_watcher_mergebase_with_hg: _file_watcher_mergebase_with_hg,
@@ -2187,32 +2186,10 @@ pub fn choose_file_watcher(
             })
         }
         flow_config::FileWatcher::EdenFS => {
-            let sync_timeout = sync_timeout.or(flowconfig.options.watchman_sync_timeout);
-            let defer_states = flowconfig.options.watchman_defer_states.clone();
-            let edenfs_fallback = match flowconfig.options.file_watcher_edenfs_fallback {
-                flow_config::EdenfsFallback::Watchman => {
-                    FlowServerMonitorOptions::EdenfsFallback::Watchman(
-                        FlowServerMonitorOptions::WatchmanOptions {
-                            debug: file_watcher_debug,
-                            defer_states: defer_states.clone(),
-                            sync_timeout,
-                        },
-                    )
-                }
-                flow_config::EdenfsFallback::DFind => {
-                    FlowServerMonitorOptions::EdenfsFallback::DFind
-                }
-            };
             if !flow_edenfs_watcher::is_available() {
-                return match edenfs_fallback {
-                    FlowServerMonitorOptions::EdenfsFallback::Watchman(watchman_options) => {
-                        FlowServerMonitorOptions::Watchman(watchman_options)
-                    }
-                    FlowServerMonitorOptions::EdenfsFallback::DFind => {
-                        FlowServerMonitorOptions::DFind
-                    }
-                };
+                return FlowServerMonitorOptions::DFind;
             }
+            let defer_states = flowconfig.options.watchman_defer_states.clone();
             // Watchman natively defers during hg operations via Defer_changes subscribe mode.
             // EdenFS requires explicit state names, so we hardcode the hg states here.
             let mut edenfs_defer_states =
@@ -2232,7 +2209,6 @@ pub fn choose_file_watcher(
                 edenfs_force_subprocess_mergebase: flowconfig
                     .options
                     .file_watcher_edenfs_subprocess_mergebase,
-                edenfs_fallback,
             })
         }
     }
