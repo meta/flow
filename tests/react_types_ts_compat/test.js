@@ -159,6 +159,15 @@ component ReducerAndImperativeTest(ref: React.RefSetter<{a: number}>) {
 1n as React.Key; // ok
 <div key={1n} />; // ok
 
+// Effect/memo/callback deps strictness
+component DepsTest() {
+  React.useEffect(() => {}, null); // error: null deps
+  React.useLayoutEffect(() => {}, null); // error: null deps
+  React.useInsertionEffect(() => {}, null); // error: null deps
+  React.useEffect(() => {}, undefined); // ok
+  return null;
+}
+
 import {Input, type InputProps} from 'lib';
 const Field: React.FC<InputProps> = Input;
 <Field value={1} onChange={() => {}} />;

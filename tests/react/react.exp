@@ -1749,6 +1749,25 @@ References:
 
 Error ------------------------------------------------------------------------------------------ useCallback_hook.js:4:9
 
+Cannot call `React.useCallback` because `(callback: undefined, deps: React.DependencyList) => undefined` [1] requires
+another argument. [incompatible-type]
+
+   useCallback_hook.js:4:9
+      4|   React.useCallback(); // Error: function requires another argument.
+                 ^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:1779:29
+                                     v---------------------------------------
+   1779|     declare hook useCallback<T extends (...args: empty) => unknown>(
+   1780|       callback: T,
+   1781|       deps: DependencyList,
+   1782|     ): T;
+             ---^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ useCallback_hook.js:4:9
+
 Cannot call `React.useCallback` because in type argument `T`: `undefined` [1] is incompatible with
 `(...args: empty) => unknown` [2]. [incompatible-type]
 
@@ -1775,7 +1794,7 @@ Cannot assign `callback()` to `str` because `number` [1] is incompatible with `s
 
 References:
    useCallback_hook.js:8:44
-    8|   const callback = React.useCallback(() => 123);
+    8|   const callback = React.useCallback(() => 123, []);
                                                   ^^^ [1]
    useCallback_hook.js:10:14
    10|   const str: string = callback();// Error: number is incompatible with string.
@@ -1796,7 +1815,7 @@ References:
    14|   const callback = React.useCallback((num: number, str: string) => {
    15|     num as number;
    16|     str as string;
-   17|   });
+   17|   }, []);
          ^ [1]
 
 
@@ -1828,6 +1847,40 @@ References:
    useCallback_hook.js:14:44
    14|   const callback = React.useCallback((num: number, str: string) => {
                                                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- useCallback_hook.js:24:9
+
+Cannot call `React.useCallback` because `(callback: () => number, deps: React.DependencyList) => () => number` [1]
+requires another argument. [incompatible-type]
+
+   useCallback_hook.js:24:9
+     24|   React.useCallback(() => 123); // Error: missing deps
+                 ^^^^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:1779:29
+                                     v---------------------------------------
+   1779|     declare hook useCallback<T extends (...args: empty) => unknown>(
+   1780|       callback: T,
+   1781|       deps: DependencyList,
+   1782|     ): T;
+             ---^ [1]
+
+
+Error ---------------------------------------------------------------------------------------- useCallback_hook.js:25:32
+
+Cannot call `React.useCallback` with `null` bound to `deps` because `null` [1] is incompatible with
+`React.DependencyList` [2]. [incompatible-type]
+
+   useCallback_hook.js:25:32
+     25|   React.useCallback(() => 123, null); // Error: null deps
+                                        ^^^^ [1]
+
+References:
+   <BUILTINS>/react.js:1781:13
+   1781|       deps: DependencyList,
+                     ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------- useContext_hook.js:4:9
@@ -1974,8 +2027,8 @@ References:
 
 Error -------------------------------------------------------------------------------------------- useEffect_hook.js:4:9
 
-Cannot call `React.useEffect` because `(create: () => MaybeCleanUpFn, inputs?: ?ReadonlyArray<unknown>) => void` [1]
-requires another argument. [incompatible-type]
+Cannot call `React.useEffect` because `(create: () => MaybeCleanUpFn, deps?: React.DependencyList) => void` [1] requires
+another argument. [incompatible-type]
 
    useEffect_hook.js:4:9
       4|   React.useEffect(); // Error: function requires another argument.
@@ -1986,7 +2039,7 @@ References:
                                    v
    1747|     declare hook useEffect(
    1748|       create: () => MaybeCleanUpFn,
-   1749|       inputs?: ?ReadonlyArray<unknown>,
+   1749|       deps?: DependencyList,
    1750|     ): void;
              ------^ [1]
 
@@ -2008,17 +2061,17 @@ References:
 
 Error ------------------------------------------------------------------------------------------ useEffect_hook.js:21:29
 
-Cannot call `React.useEffect` with `1` bound to `inputs` because `1` [1] is incompatible with
-`ReadonlyArray<unknown>` [2]. [incompatible-type]
+Cannot call `React.useEffect` with `1` bound to `deps` because `1` [1] is incompatible with `React.DependencyList` [2].
+[incompatible-type]
 
    useEffect_hook.js:21:29
      21|   React.useEffect(() => {}, 1); // Error: number is incompatible with function react-only array
                                      ^ [1]
 
 References:
-   <BUILTINS>/react.js:1749:17
-   1749|       inputs?: ?ReadonlyArray<unknown>,
-                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:1749:14
+   1749|       deps?: DependencyList,
+                      ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ useEffect_hook.js:22:30
@@ -2116,9 +2169,8 @@ References:
 
 Error -------------------------------------------------------------------------------------- useLayoutEffect_hook.js:4:9
 
-Cannot call `React.useLayoutEffect` because
-`(create: () => MaybeCleanUpFn, inputs?: ?ReadonlyArray<unknown>) => void` [1] requires another argument.
-[incompatible-type]
+Cannot call `React.useLayoutEffect` because `(create: () => MaybeCleanUpFn, deps?: React.DependencyList) => void` [1]
+requires another argument. [incompatible-type]
 
    useLayoutEffect_hook.js:4:9
       4|   React.useLayoutEffect(); // Error: function requires another argument.
@@ -2129,7 +2181,7 @@ References:
                                          v
    1768|     declare hook useLayoutEffect(
    1769|       create: () => MaybeCleanUpFn,
-   1770|       inputs?: ?ReadonlyArray<unknown>,
+   1770|       deps?: DependencyList,
    1771|     ): void;
              ------^ [1]
 
@@ -2151,17 +2203,17 @@ References:
 
 Error ------------------------------------------------------------------------------------ useLayoutEffect_hook.js:21:35
 
-Cannot call `React.useLayoutEffect` with `1` bound to `inputs` because `1` [1] is incompatible with
-`ReadonlyArray<unknown>` [2]. [incompatible-type]
+Cannot call `React.useLayoutEffect` with `1` bound to `deps` because `1` [1] is incompatible with
+`React.DependencyList` [2]. [incompatible-type]
 
    useLayoutEffect_hook.js:21:35
      21|   React.useLayoutEffect(() => {}, 1); // Error: number is incompatible with function react-only array
                                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:1770:17
-   1770|       inputs?: ?ReadonlyArray<unknown>,
-                         ^^^^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:1770:14
+   1770|       deps?: DependencyList,
+                      ^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------ useLayoutEffect_hook.js:22:36
@@ -2189,7 +2241,7 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- useMemo_hook.js:4:9
 
-Cannot call `React.useMemo` because `(create: () => any, inputs: ?ReadonlyArray<unknown>) => any` [1] requires another
+Cannot call `React.useMemo` because `(create: () => any, deps: React.DependencyList) => any` [1] requires another
 argument. [incompatible-type]
 
    useMemo_hook.js:4:9
@@ -2201,26 +2253,60 @@ References:
                                  v---
    1790|     declare hook useMemo<T>(
    1791|       create: () => T,
-   1792|       inputs: ?ReadonlyArray<unknown>,
+   1792|       deps: DependencyList,
    1793|     ): T;
              ---^ [1]
 
 
-Error -------------------------------------------------------------------------------------------- useMemo_hook.js:15:27
+Error --------------------------------------------------------------------------------------------- useMemo_hook.js:9:19
+
+Cannot call `React.useMemo` because `(create: () => 1, deps: React.DependencyList) => 1` [1] requires another argument.
+[incompatible-type]
+
+   useMemo_hook.js:9:19
+      9|   numeric = React.useMemo(() => 1); // Error: missing deps
+                           ^^^^^^^
+
+References:
+   <BUILTINS>/react.js:1790:25
+                                 v---
+   1790|     declare hook useMemo<T>(
+   1791|       create: () => T,
+   1792|       deps: DependencyList,
+   1793|     ): T;
+             ---^ [1]
+
+
+Error -------------------------------------------------------------------------------------------- useMemo_hook.js:10:36
+
+Cannot call `React.useMemo` with `null` bound to `deps` because `null` [1] is incompatible with
+`React.DependencyList` [2]. [incompatible-type]
+
+   useMemo_hook.js:10:36
+     10|   numeric = React.useMemo(() => 1, null); // Error: null deps
+                                            ^^^^ [1]
+
+References:
+   <BUILTINS>/react.js:1792:13
+   1792|       deps: DependencyList,
+                     ^^^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------- useMemo_hook.js:16:27
 
 Cannot assign `React.useMemo(...)` to `invalid` because `"abc"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   useMemo_hook.js:15:27
-   15|   const invalid: number = React.useMemo(() => "abc"); // Error: string is incompatible with number
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   useMemo_hook.js:16:27
+   16|   const invalid: number = React.useMemo(() => "abc", []); // Error: string is incompatible with number
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   useMemo_hook.js:15:47
-   15|   const invalid: number = React.useMemo(() => "abc"); // Error: string is incompatible with number
+   useMemo_hook.js:16:47
+   16|   const invalid: number = React.useMemo(() => "abc", []); // Error: string is incompatible with number
                                                      ^^^^^ [1]
-   useMemo_hook.js:15:18
-   15|   const invalid: number = React.useMemo(() => "abc"); // Error: string is incompatible with number
+   useMemo_hook.js:16:18
+   16|   const invalid: number = React.useMemo(() => "abc", []); // Error: string is incompatible with number
                         ^^^^^^ [2]
 
 
@@ -2899,4 +2985,4 @@ References:
 
 
 
-Found 156 errors
+Found 161 errors
