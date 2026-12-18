@@ -323,8 +323,8 @@ References:
    index_signature_relations.ts:26:46
      26| function toGeneric<K extends string>(o: {[k: string]: number}): Record<K, number> {
                                                       ^^^^^^ [1]
-   <BUILTINS>/lib.es5.js:1598:11
-   1598|     [P in K]: T;
+   <BUILTINS>/lib.es5.js:1596:11
+   1596|     [P in K]: T;
                    ^ [2]
 
 
