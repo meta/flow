@@ -6,10 +6,10 @@
 
 # dep_a.js <- dep_b.js <- {user1.js, user2.js}
 #
-# The `invalid-exported-annotation` error in dep_a.js is raised by annotation
-# inference in whichever checked file forces `P`. user1.js forces dep_b's
-# `A` namespace binding (merging dep_a) but not `P`; user2.js then forces `P`
-# through that same cached binding.
+# The `recursive-definition` error in dep_a.js is raised when forcing `P` in
+# whichever checked file forces `P`. user1.js forces dep_b's `A` namespace
+# binding (merging dep_a) but not `P`; user2.js then forces `P` through that
+# same cached binding.
 
 printf "\nFocus-check user2.js alone reports the error in dep_a.js:\n"
 assert_errors "$FLOW" focus-check --max-workers 1 user2.js

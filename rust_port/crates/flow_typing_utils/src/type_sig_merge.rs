@@ -1071,14 +1071,23 @@ fn eval<'cx>(
             let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::get_prop(cx, use_op, reason, None, name, t, strictness_kind)
+            type_annotation_cons_gen::get_prop(
+                cx,
+                use_op,
+                reason,
+                None,
+                name,
+                t,
+                strictness_kind,
+                false,
+            )
         }
         Op::TypeofMember(deref!(name)) => {
             let name = Name::new(name);
             let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::qualify_type(
+            type_annotation_cons_gen::qualify_type(
                 cx,
                 use_op,
                 reason.dupe(),
@@ -1087,6 +1096,7 @@ fn eval<'cx>(
                 t,
                 QualifiedMeaning::Typeof,
                 strictness_kind,
+                false,
             )
         }
         Op::AliasMember(deref!(name)) => {
@@ -1094,7 +1104,7 @@ fn eval<'cx>(
             let reason = reason::mk_reason(None, loc);
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::qualify_type(
+            type_annotation_cons_gen::qualify_type(
                 cx,
                 use_op,
                 reason.dupe(),
@@ -1103,6 +1113,7 @@ fn eval<'cx>(
                 t,
                 QualifiedMeaning::Alias,
                 strictness_kind,
+                false,
             )
         }
         Op::GetElem(deref!(index)) => {
@@ -1560,7 +1571,16 @@ pub fn merge_pattern<'cx>(
             let reason = reason::mk_reason(None, id_loc.dupe());
             // TODO: use_op
             let use_op = type_::unknown_use();
-            annotation_inference::get_prop(cx, use_op, reason, None, name, t, *strictness_kind)
+            type_annotation_cons_gen::get_prop(
+                cx,
+                use_op,
+                reason,
+                None,
+                name,
+                t,
+                *strictness_kind,
+                false,
+            )
         }
         Pack::Pattern::ComputedP {
             elem,
@@ -2053,7 +2073,7 @@ fn merge_tyref<'cx, R>(
                 kind: ExpressionReferenceKind::Code(FlowSmolStr::new(&qname)),
             })),
         ));
-        t = annotation_inference::qualify_type(
+        t = type_annotation_cons_gen::qualify_type(
             cx,
             use_op,
             id_reason,
@@ -2062,6 +2082,7 @@ fn merge_tyref<'cx, R>(
             t,
             QualifiedMeaning::Type,
             *strictness_kind,
+            false,
         );
         loc = q_loc.dupe();
     }

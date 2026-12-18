@@ -12,111 +12,6 @@ References:
         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------- ops_on_eval_conditional.js:8:19
-
-Cannot use property `f` on `T` [1] in an export position. Please provide an (alternative) annotation for property
-`f` [2]. [invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:8:19
-   8| export const x2 = t.f;
-                        ^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-   1| type T = void extends void ? any : empty;
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:17:19
-
-Cannot use exact on `T` [1] in an export position. Please provide an (alternative) annotation for exact [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:17:19
-   17| declare const y5: $Exact<T>;
-                         ^^^^^^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:21:19
-
-Cannot use statics on `T` [1] in an export position. Please provide an (alternative) annotation for statics [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:21:19
-   21| declare const y6: Class<T>;
-                         ^^^^^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:27:19
-
-Cannot use property `f` on `T` [1] in an export position. Please provide an (alternative) annotation for property
-`f` [2]. [invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:27:19
-   27| export const x7 = y7.f;
-                         ^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:42:20
-
-Cannot use `$KeyMirror` on `T` [1] in an export position. Please provide an (alternative) annotation for
-`$KeyMirror` [2]. [invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:42:20
-   42| declare const y12: $KeyMirror<T>;
-                          ^^^^^^^^^^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error --------------------------------------------------------------------------------- ops_on_eval_conditional.js:46:20
-
-Cannot use key set on `T` [1] in an export position. Please provide an (alternative) annotation for key set [2].
-[invalid-exported-annotation]
-
-   ops_on_eval_conditional.js:46:20
-   46| declare const y13: keyof T;
-                          ^^^^^^^ [2]
-
-References:
-   ops_on_eval_conditional.js:1:10
-    1| type T = void extends void ? any : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:14:19
-
-Cannot use property `f` on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation
-for property `f` [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:14:19
-   14| export const x2 = t.f;
-                         ^^^ [2]
-
-References:
-   ops_on_intersection.js:4:10
-    4| type T = typeof C & typeof D;
-                ^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_intersection.js:17:19
 
 Cannot get `t['']` because: [incompatible-use]
@@ -139,51 +34,6 @@ References:
                            ^^^^^^^^ [3]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:23:19
-
-Cannot use statics on `C & D` [1] in an export position. Please provide an (alternative) annotation for statics [2].
-[invalid-exported-annotation]
-
-   ops_on_intersection.js:23:19
-   23| declare const y6: Class<C & D>;
-                         ^^^^^^^^^^^^ [2]
-
-References:
-   ops_on_intersection.js:23:25
-   23| declare const y6: Class<C & D>;
-                               ^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:44:20
-
-Cannot use `$KeyMirror` on `{(): void, f: any, ...} & {g: any, ...}` [1] in an export position. Please provide an
-(alternative) annotation for `$KeyMirror` [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:44:20
-   44| declare const y12: $KeyMirror<S>;
-                          ^^^^^^^^^^^^^ [2]
-
-References:
-   ops_on_intersection.js:5:10
-    5| type S = { (): void, f: any, ... } & { g: any, ... };
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_intersection.js:48:20
-
-Cannot use key set on `typeof C & typeof D` [1] in an export position. Please provide an (alternative) annotation for
-key set [2]. [invalid-exported-annotation]
-
-   ops_on_intersection.js:48:20
-   48| declare const y13: keyof T;
-                          ^^^^^^^ [2]
-
-References:
-   ops_on_intersection.js:4:10
-    4| type T = typeof C & typeof D;
-                ^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:10:14
 
 Cannot extend `T` [1] with `x1` [2] because `{f?: number, g: number}` [3] is not inheritable. [incompatible-use]
@@ -201,21 +51,6 @@ References:
                                             ^ [3]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:13:19
-
-Cannot use property `f` on `T` [1] in an export position. Please provide an (alternative) annotation for property
-`f` [2]. [invalid-exported-annotation]
-
-   ops_on_react_config.js:13:19
-   13| export const x2 = t.f;
-                         ^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:16:21
 
 Cannot access `{f?: number, g: number}` [1] with computed property using `string` [2]. [invalid-computed-prop]
@@ -231,36 +66,6 @@ References:
    ops_on_react_config.js:16:27
    16| export const x3 = t['' as string];
                                  ^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:22:19
-
-Cannot use exact on `T` [1] in an export position. Please provide an (alternative) annotation for exact [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:22:19
-   22| declare const y5: $Exact<T>;
-                         ^^^^^^^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:26:19
-
-Cannot use statics on `T` [1] in an export position. Please provide an (alternative) annotation for statics [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:26:19
-   26| declare const y6: Class<T>;
-                         ^^^^^^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:27:19
@@ -294,21 +99,6 @@ References:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:32:19
-
-Cannot use property `f` on `T` [1] in an export position. Please provide an (alternative) annotation for property
-`f` [2]. [invalid-exported-annotation]
-
-   ops_on_react_config.js:32:19
-   32| export const x7 = y7.f;
-                         ^^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
 Error ------------------------------------------------------------------------------------- ops_on_react_config.js:38:32
 
 `{f?: number, g: number}` [1] is not a class. [not-a-class]
@@ -337,35 +127,5 @@ References:
                         ^ [1]
 
 
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:47:20
 
-Cannot use `$KeyMirror` on `T` [1] in an export position. Please provide an (alternative) annotation for
-`$KeyMirror` [2]. [invalid-exported-annotation]
-
-   ops_on_react_config.js:47:20
-   47| declare const y12: $KeyMirror<T>;
-                          ^^^^^^^^^^^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-Error ------------------------------------------------------------------------------------- ops_on_react_config.js:51:20
-
-Cannot use key set on `T` [1] in an export position. Please provide an (alternative) annotation for key set [2].
-[invalid-exported-annotation]
-
-   ops_on_react_config.js:51:20
-   51| declare const y13: keyof T;
-                          ^^^^^^^ [2]
-
-References:
-   ops_on_react_config.js:6:10
-    6| type T = {f?: number, g: number} extends (infer O) ? O : empty;
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-
-
-Found 24 errors
+Found 8 errors

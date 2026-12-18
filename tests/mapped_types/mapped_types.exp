@@ -1714,23 +1714,6 @@ References:
                     ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- import_values.js:53:1
-
-Cannot cast `selfKeyedProp` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
-
-   import_values.js:53:1
-   53| selfKeyedProp as string; // ERROR
-       ^^^^^^^^^^^^^
-
-References:
-   export_values.js:38:49
-   38| type SelfKeyed = {[K in 'a' | keyof SelfKeyed]: number};
-                                                       ^^^^^^ [1]
-   import_values.js:53:18
-   53| selfKeyedProp as string; // ERROR
-                        ^^^^^^ [2]
-
-
 Error ------------------------------------------------------------------------------------------------- instancet.js:9:3
 
 Cannot cast `i` to `interface {foo: number}` because property `foo` is read-only in
@@ -3129,4 +3112,4 @@ References:
 
 
 
-Found 186 errors
+Found 185 errors
