@@ -795,7 +795,7 @@ Flags: --strip-root
 
 **@see**  https://react.dev/blog/2024/12/05/react-19#ref-as-a-prop
 (property) forwardRef: <
-  Config extends {...},
+  Config extends interface {},
   Instance,
   Renders extends React$Node = React$Node
 >(render: (props: Config, ref: React.RefSetter<Instance>) => Renders) => component(

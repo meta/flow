@@ -23,8 +23,8 @@ References:
 
 Error ----------------------------------------------------------------------------------------- error_positions.js:10:95
 
-Cannot instantiate `React.ComponentType` because in type argument `P`: `unknown` [1] is incompatible with `{...}` [2].
-[incompatible-type]
+Cannot instantiate `React.ComponentType` because in type argument `P`: `unknown` [1] is incompatible with
+`interface {}` [2]. [incompatible-type]
 
    error_positions.js:10:95
     10| declare function bar<P>(x: React.ComponentType<{ m: number, ...P, ...}>): React.ComponentType<P>; // error: P is not known to be an object
@@ -32,8 +32,8 @@ Cannot instantiate `React.ComponentType` because in type argument `P`: `unknown`
 
 References:
    <BUILTINS>/react.js:728:50
-   728|   declare export type ComponentType<in P extends {...}> = component(...P);
-                                                         ^^^^^ [2]
+   728|   declare export type ComponentType<in P extends interface {}> = component(...P);
+                                                         ^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ error_positions.js:14:5

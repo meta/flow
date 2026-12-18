@@ -278,7 +278,7 @@ Flags: --pretty
     },
     {
       "name":"ComponentClass",
-      "type":"type ComponentClass<in P extends {...} = {...}, S = any> = component(...P)"
+      "type":"type ComponentClass<in P extends interface {} = {...}, S = any> = component(...P)"
     },
     {
       "name":"ComponentLifecycle",
@@ -286,7 +286,7 @@ Flags: --pretty
     },
     {
       "name":"ComponentProps",
-      "type":"type ComponentProps<T extends React$ElementType> = T extends component(...infer Props extends {...}) ? Props : T extends infer K extends keyof React$JSXIntrinsicElements ? React$JSXIntrinsicElements[K] : empty"
+      "type":"type ComponentProps<T extends React$ElementType> = T extends component(...infer Props extends interface {}) ? Props : T extends infer K extends keyof React$JSXIntrinsicElements ? React$JSXIntrinsicElements[K] : empty"
     },
     {
       "name":"ComponentPropsWithRef",
@@ -303,7 +303,7 @@ Flags: --pretty
     {"name":"ComponentState","type":"type ComponentState = any"},
     {
       "name":"ComponentType",
-      "type":"type ComponentType<in P extends {...}> = component(...P)"
+      "type":"type ComponentType<in P extends interface {}> = component(...P)"
     },
     {
       "name":"CompositionEvent",
@@ -389,7 +389,7 @@ Flags: --pretty
     },
     {
       "name":"ElementRef",
-      "type":"type ElementRef<C extends string | component(...empty)> = C extends empty ? any : C extends infer S extends string ? \"ref\" extends keyof React$JSXIntrinsicElements[S] ? React$JSXIntrinsicElements[S] extends {readonly ref?: React.RefSetter<infer I>, ...} ? NonNullable<I> : unknown : undefined : C extends component(...infer Props extends {...}) ? \"ref\" extends keyof Props ? Props extends {readonly ref?: React.RefSetter<infer I>, ...} ? I : unknown : undefined : empty"
+      "type":"type ElementRef<C extends string | component(...empty)> = C extends empty ? any : C extends infer S extends string ? \"ref\" extends keyof React$JSXIntrinsicElements[S] ? React$JSXIntrinsicElements[S] extends {readonly ref?: React.RefSetter<infer I>, ...} ? NonNullable<I> : unknown : undefined : C extends component(...infer Props extends interface {}) ? \"ref\" extends keyof Props ? Props extends interface {readonly ref?: React.RefSetter<infer I>} ? I : unknown : undefined : empty"
     },
     {"name":"ElementType","type":"type ElementType = string | component(...empty)"},
     {
@@ -403,9 +403,12 @@ Flags: --pretty
     {"name":"EventHandler","type":"type EventHandler<E> = (event: E) => void"},
     {
       "name":"ExoticComponent",
-      "type":"type ExoticComponent<in P extends {...} = {...}> = component(...P)"
+      "type":"type ExoticComponent<in P extends interface {} = {...}> = component(...P)"
     },
-    {"name":"FC","type":"type FC<in P extends {...} = {...}> = component(...P)"},
+    {
+      "name":"FC",
+      "type":"type FC<in P extends interface {} = {...}> = component(...P)"
+    },
     {
       "name":"FieldsetHTMLAttributes",
       "type":"type FieldsetHTMLAttributes<T> = React.HTMLAttributes<T>"
@@ -432,7 +435,7 @@ Flags: --pretty
     },
     {
       "name":"ForwardRefExoticComponent",
-      "type":"type ForwardRefExoticComponent<in P extends {...} = {...}> = component(...P)"
+      "type":"type ForwardRefExoticComponent<in P extends interface {} = {...}> = component(...P)"
     },
     {
       "name":"ForwardRefRenderFunction",
@@ -446,11 +449,11 @@ Flags: --pretty
     },
     {
       "name":"FunctionComponent",
-      "type":"type FunctionComponent<in P extends {...} = {...}> = component(...P)"
+      "type":"type FunctionComponent<in P extends interface {} = {...}> = component(...P)"
     },
     {
       "name":"FunctionComponentElement",
-      "type":"type FunctionComponentElement<P extends {...}> = React.ReactElement<P, React.FunctionComponent<P>>"
+      "type":"type FunctionComponentElement<P extends interface {}> = React.ReactElement<P, React.FunctionComponent<P>>"
     },
     {
       "name":"GetDerivedStateFromError",
@@ -521,7 +524,7 @@ Flags: --pretty
     },
     {
       "name":"JSXElementConstructor",
-      "type":"type JSXElementConstructor<in P extends {...} = {...}> = component(...P)"
+      "type":"type JSXElementConstructor<in P extends interface {} = {...}> = component(...P)"
     },
     {"name":"Key","type":"type Key = string | number"},
     {
@@ -596,7 +599,7 @@ Flags: --pretty
     },
     {
       "name":"NamedExoticComponent",
-      "type":"type NamedExoticComponent<in P extends {...} = {...}> = component(...P)"
+      "type":"type NamedExoticComponent<in P extends interface {} = {...}> = component(...P)"
     },
     {"name":"NewLifecycle","type":"interface NewLifecycle<P, S, SS>"},
     {

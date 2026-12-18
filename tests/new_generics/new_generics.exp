@@ -792,9 +792,9 @@ References:
    generic_error_message.js:46:9
     46|     el: <Comp a={1} />, // error: incompatible with B
                 ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:728:72
-   728|   declare export type ComponentType<in P extends {...}> = component(...P);
-                                                                               ^ [2]
+   <BUILTINS>/react.js:728:79
+   728|   declare export type ComponentType<in P extends interface {}> = component(...P);
+                                                                                      ^ [2]
 
 
 Error --------------------------------------------------------------------------------------------- intersection.js:12:3
@@ -1473,7 +1473,7 @@ with `{a: number, ...}` [3]. [incompatible-type]
 
 References:
    <BUILTINS>/react.js:728:40
-   728|   declare export type ComponentType<in P extends {...}> = component(...P);
+   728|   declare export type ComponentType<in P extends interface {}> = component(...P);
                                                ^ [1]
    react.js:11:40
     11|   declare const a: React.ComponentType<P>;

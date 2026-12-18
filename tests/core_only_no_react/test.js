@@ -8,3 +8,7 @@ hook useCounter() {
 
 const values: Set<number> = new Set([1, 2]);
 Iterator.from(values).map(n => n + 1).toArray()[0] as number;
+
+type ComponentWithRest = component(...{id: number});
+type InterfaceRest = component(...interface {id: number});
+type ArrayRest = component(...Array<string>); // error

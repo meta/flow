@@ -483,6 +483,7 @@ fn is_type_operation(tool: &object::Tool) -> bool {
             | object::Tool::Rest(deref!((object::rest::MergeMode::Omit, _)))
             | object::Tool::ObjectRep
             | object::Tool::ObjectMap(_)
+            | object::Tool::ReactCheckComponentConfig { .. }
     )
 }
 
@@ -1615,7 +1616,7 @@ fn check_config2<'cx>(
         reason,
         false,
         true,
-        None,
+        slice.interface.clone(),
         flow_common::subst_name::OpKind::CheckConfig,
         &flags,
         call,
@@ -2690,7 +2691,27 @@ pub fn resolved<'cx, A>(
                             let (first_done, rest_done) = done_rev.split_off_first();
                             merge(
                                 |s1, s2| {
-                                    intersect2_with_reason(cx, env, reason, loc.dupe(), s1, s2)
+                                    let mut slice =
+                                        intersect2_with_reason(cx, env, reason, loc.dupe(), s1, s2);
+                                    // An intersection of interfaces is still an interface for
+                                    // props checking, even when it couldn't be normalized first.
+                                    if matches!(
+                                        tool,
+                                        object::Tool::ReactCheckComponentConfig { .. }
+                                    ) && let (Some(left), Some(right)) =
+                                        (&s1.interface, &s2.interface)
+                                    {
+                                        slice.interface = Some(
+                                            if left.1.inst_call_t.is_some()
+                                                || left.1.inst_construct_t.is_some()
+                                            {
+                                                left.clone()
+                                            } else {
+                                                right.clone()
+                                            },
+                                        );
+                                    }
+                                    slice
                                 },
                                 x,
                                 (first_done.0, rest_done.into_iter().map(|r| r.0).collect()),
@@ -2957,6 +2978,15 @@ fn resolve_with_env<'cx, A>(
             );
         }
         TypeInner::DefT(r, def_t) => match def_t.deref() {
+            // JSX creates a plain object. Do not slice away a call or construct
+            // signature (even in an intersection) or the identity of a Flow class.
+            // These go to the invalid-object diagnostic below.
+            def if matches!(tool, object::Tool::ReactCheckComponentConfig { .. })
+                && (def.callable_object_signature().is_some()
+                    || matches!(def, DefTInner::InstanceT(instance)
+                        if instance.inst.inst_construct_t.is_some()
+                            || (matches!(instance.inst.inst_kind, InstanceKind::ClassKind)
+                                && !instance.inst.strictness_kind.is_typescript_loose()))) => {}
             // We extract the props from an ObjT. The statics of a TypeScript class also have the
             // statics they inherit from the superclass in their proto, which we recurse to collect.
             DefTInner::ObjT(obj) => {

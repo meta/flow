@@ -27,6 +27,7 @@ use flow_typing_visitors::type_visitor::TypeVisitor;
 
 use crate::component_declaration_config;
 use crate::component_params_intf::*;
+use crate::type_annotation;
 
 pub struct DeclarationConfig;
 
@@ -165,30 +166,15 @@ pub fn config<'a, C: Config>(
         Some(rest) => {
             let t = C::rest_type(rest);
             let rest_loc = C::rest_loc(rest);
-            let flags = Flags {
-                obj_kind: ObjKind::Inexact,
-                react_dro: Some(ReactDro(config_reason.loc().dupe(), DroType::Props)),
-            };
-            let call: Option<i32> = None;
-            let empty_pmap = cx.generate_property_map(properties::PropertiesMap::new());
             let rest_param_reason = flow_common::reason::mk_reason(None, rest_loc.dupe());
+            let props_bound = type_annotation::mk_empty_interface_type(cx, rest_loc.dupe())?;
             let use_op = UseOp::op(RootUseOp::ComponentRestParamCompatibility(Box::new(
                 ComponentRestParamCompatibilityData {
                     rest_param_loc: rest_loc,
                     rest_param: type_or_type_desc::TypeOrTypeDescT::Type(t.dupe()),
                 },
             )));
-            // The reason doesn't matter because in our special use_op handling we do not
-            // reference the object reason
-            let inexact_empty_obj = Type::new(mk_object_def_type(
-                config_reason.dupe(),
-                Some(flags),
-                call,
-                empty_pmap,
-                Type::new(TypeInner::ObjProtoT(rest_param_reason.dupe())),
-            ));
-            // The rest param must be an object type.
-            cx.add_post_inference_subtyping_check(t.dupe(), use_op, inexact_empty_obj);
+            cx.add_post_inference_subtyping_check(t.dupe(), use_op, props_bound);
             (t, rest_param_reason)
         }
     };

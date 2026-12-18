@@ -3137,15 +3137,6 @@ Error --------------------------------------------------------------------------
                                                             ^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------- rest_constraints.js:17:54
-
-Cannot use `[number, number]` [1] as a component rest param. Component rest params must use an object type and cannot be
-optional. [incompatible-type]
-
-   17| component DestructuredArrWithArrAnnot(...[foo, bar]: [number, number]) { // ERROR destructure array, array not an object
-                                                            ^^^^^^^^^^^^^^^^ [1]
-
-
 Error ----------------------------------------------------------------------------------------- rest_constraints.js:22:2
 
 Cannot create `DestructuredArr` element because properties `bar` and `foo` are missing in `{}` [1] but exist in
@@ -3510,4 +3501,4 @@ Strict mode function may not have duplicate parameter names [ParseError]
 
 
 
-Found 229 errors
+Found 228 errors

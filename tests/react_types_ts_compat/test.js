@@ -124,3 +124,10 @@ component ImpTest(ref: React.RefSetter<{a: number, ...}>) {
 declare const onProf: React.ProfilerOnRenderCallback;
 ({id: 'p', onRender: onProf, children: <div />}) as React.ProfilerProps; // ok
 type ExoticProfiler = React.ExoticComponent<React.ProfilerProps>; // ok: object type, no EClassToObject
+
+import {Input, type InputProps} from 'lib';
+const Field: React.FC<InputProps> = Input;
+<Field value={1} onChange={() => {}} />;
+<Field value={1} />; // error: missing onChange
+declare const inputProps: React.ComponentProps<typeof Input>;
+inputProps.onChange('bad'); // error: string ~> number

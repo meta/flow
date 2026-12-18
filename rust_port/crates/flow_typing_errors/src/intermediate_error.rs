@@ -5114,6 +5114,23 @@ where
             )
         }
 
+        (None, FriendlyMessageRecipe::UseOp(ref data))
+            if let VirtualRootUseOp::ComponentRestParamCompatibility(
+                deref!(ComponentRestParamCompatibilityData {
+                    rest_param_loc,
+                    rest_param,
+                }),
+            ) = root_of_use_op(&data.use_op) =>
+        {
+            mk_no_frame_or_explanation_error(
+                rest_param_loc,
+                Message::MessageIncompatibleComponentRestParam(MessageTypeReferenceData {
+                    loc: rest_param_loc.dupe(),
+                    desc: printed_type_desc(rest_param),
+                }),
+            )
+        }
+
         (
             None,
             FriendlyMessageRecipe::UseOp(
@@ -5133,21 +5150,7 @@ where
                 }),
             ),
         ) => {
-            if let VirtualRootUseOp::ComponentRestParamCompatibility(
-                deref!(ComponentRestParamCompatibilityData {
-                    rest_param_loc,
-                    rest_param,
-                }),
-            ) = root_of_use_op(&use_op)
-            {
-                mk_no_frame_or_explanation_error(
-                    rest_param_loc,
-                    Message::MessageIncompatibleComponentRestParam(MessageTypeReferenceData {
-                        loc: rest_param_loc.dupe(),
-                        desc: printed_type_desc(rest_param),
-                    }),
-                )
-            } else if let VirtualUseOpInner::Frame(
+            if let VirtualUseOpInner::Frame(
                 VirtualFrameUseOp::FunMissingArg(deref!(FunMissingArgData { def, op, def_t, .. })),
                 inner_use_op,
             ) = use_op.deref()
