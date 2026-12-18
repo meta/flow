@@ -690,43 +690,26 @@ fn private_member_access_of_concrete<'cx>(
         }
         // A union here is a union of literals of one kind, which would all fail alike: a single
         // member is tried first, and if it fails only its error is reported.
-        (TypeInner::UnionT(_, rep), _) => {
-            let representative = rep.members_iter().next().expect("a union has members");
-            let spec_access = PrivateMemberAccess {
-                use_op: UseOp::op(RootUseOp::Speculation(Arc::new(access.use_op.dupe()))),
-                ..access.clone()
-            };
-            match speculation_kit::try_singleton_custom_throw_on_failure(
-                cx,
-                env,
-                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                    private_member_access(cx, env, Some(trace), representative, &spec_access)
-                }),
-            ) {
-                Err(FlowJsException::SpeculationSingletonError) => {
-                    let use_op = flow_js_utils::union_representative_use_op(
-                        cx,
-                        l,
-                        representative,
-                        access.use_op.dupe(),
-                    );
-                    private_member_access(
-                        cx,
-                        env,
-                        Some(trace),
-                        representative,
-                        &PrivateMemberAccess {
-                            use_op,
-                            ..access.clone()
-                        },
-                    )
-                }
-                Ok(()) => rep.members_iter().try_for_each(|member| {
-                    private_member_access(cx, env, Some(trace), member, access)
-                }),
-                Err(e) => Err(e),
-            }
-        }
+        (TypeInner::UnionT(_, rep), _) => dispatch::flow_literal_union_members(
+            cx,
+            env,
+            l,
+            rep,
+            Some(&access.use_op),
+            &|cx, env, member, use_op| match use_op {
+                Some(use_op) => private_member_access(
+                    cx,
+                    env,
+                    Some(trace),
+                    member,
+                    &PrivateMemberAccess {
+                        use_op,
+                        ..access.clone()
+                    },
+                ),
+                None => private_member_access(cx, env, Some(trace), member, access),
+            },
+        ),
         _ => {
             let kind = match &access.action {
                 PrivateMemberAction::Get(_) => UpperKind::IncompatibleGetPrivatePropT,

@@ -551,7 +551,9 @@ fn flow_concrete_dict_key_to_keys<'cx>(
             keys(cx, env, inner_trace, use_op, &key)
         }
         KeysT(_, _) => keys(cx, env, inner_trace, use_op, key),
-        UnionT(_, rep) => flow_union_members(cx, env, key, rep, use_op, &member_keys),
+        UnionT(_, rep) => flow_union_members(cx, env, key, rep, use_op, &|cx, env, member, op| {
+            member_keys(cx, env, member, op.as_ref().or(use_op))
+        }),
         IntersectionT(_, rep) => {
             flow_intersection_members(cx, env, rep, reason_op, use_op, &member_keys)
         }
@@ -605,7 +607,9 @@ fn concrete_to_string<'cx>(
             out(cx, env, inner_trace, use_op, orig_t.unwrap_or(l))
         }
         KeysT(_, _) => out(cx, env, inner_trace, use_op, l),
-        UnionT(_, rep) => flow_union_members(cx, env, l, rep, use_op, &member_to_string),
+        UnionT(_, rep) => flow_union_members(cx, env, l, rep, use_op, &|cx, env, member, op| {
+            member_to_string(cx, env, member, op.as_ref().or(use_op))
+        }),
         IntersectionT(_, rep) => {
             flow_intersection_members(cx, env, rep, reason, use_op, &member_to_string)
         }
@@ -632,9 +636,10 @@ fn concrete_to_string<'cx>(
 }
 
 /// Runs `flow_member` with each member of the union `l`, as a union flowing into a use with the use
-/// op `use_op` does. The members of a union of literals of one kind are taken alike: one member
-/// goes first, and where it fails, only that failure is reported, at the union.
-fn flow_union_members<'cx>(
+/// op `use_op` (`None` for a use without one) does: `flow_member` gets the use op to run the member
+/// under in place of `use_op`, if any. A union of literals of one kind is taken as
+/// `flow_literal_union_members` takes it.
+pub(super) fn flow_union_members<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     l: &Type,
@@ -644,35 +649,57 @@ fn flow_union_members<'cx>(
         &mut Context<'cx>,
         &FlowJsEnv,
         &Type,
-        Option<&UseOp>,
+        Option<UseOp>,
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
-    let representative = match rep.check_enum_with_tag() {
-        Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-        _ => None,
-    };
-    if let Some(representative) = representative {
-        match speculation_kit::try_singleton_custom_throw_on_failure(
-            cx,
-            env,
-            Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                flow_member(cx, env, representative, use_op)
-            }),
-        ) {
-            Err(FlowJsException::SpeculationSingletonError) => {
-                let use_op = use_op.map(|use_op| {
-                    flow_js_utils::union_representative_use_op(cx, l, representative, use_op.dupe())
-                });
-                return flow_member(cx, env, representative, use_op.as_ref());
-            }
-            Ok(()) => {}
-            Err(e) => return Err(e),
+    if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) {
+        flow_literal_union_members(cx, env, l, rep, use_op, flow_member)
+    } else {
+        rep.members_iter()
+            .try_for_each(|member| flow_member(cx, env, member, None))
+    }
+}
+
+/// `flow_union_members` for `l`, a union of literals of one kind. Its members, which would all fail
+/// alike, are taken alike: the first is tried first, speculatively, and where it fails, only its
+/// failure is reported, at the union.
+pub(super) fn flow_literal_union_members<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    l: &Type,
+    rep: &union_rep::UnionRep,
+    use_op: Option<&UseOp>,
+    flow_member: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &Type,
+        Option<UseOp>,
+    ) -> Result<(), FlowJsException>,
+) -> Result<(), FlowJsException> {
+    let representative = rep
+        .members_iter()
+        .next()
+        .expect("should have members: a union has at least two");
+    let spec_use_op =
+        use_op.map(|use_op| UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))));
+    match speculation_kit::try_singleton_custom_throw_on_failure(
+        cx,
+        env,
+        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+            flow_member(cx, env, representative, spec_use_op)
+        }),
+    ) {
+        Err(FlowJsException::SpeculationSingletonError) => {
+            let use_op = use_op.map(|use_op| {
+                flow_js_utils::union_representative_use_op(cx, l, representative, use_op.dupe())
+            });
+            flow_member(cx, env, representative, use_op)
         }
+        Ok(()) => rep
+            .members_iter()
+            .try_for_each(|member| flow_member(cx, env, member, None)),
+        Err(e) => Err(e),
     }
-    for member in rep.members_iter() {
-        flow_member(cx, env, member, use_op)?;
-    }
-    Ok(())
 }
 
 /// Runs `flow_member` with the members of the intersection `rep` in turn, until it succeeds for
@@ -822,70 +849,19 @@ pub(super) fn get_keys<'cx>(
                 // literals that would all fail alike, a single member is tried first, and if it
                 // fails only its error is reported.
                 UnionT(_, rep) => {
-                    let representative = match rep.check_enum_with_tag() {
-                        Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                        _ => None,
-                    };
-                    let flowed_single = match representative {
-                        None => false,
-                        Some(representative) => {
-                            match speculation_kit::try_singleton_custom_throw_on_failure(
-                                cx,
-                                env,
-                                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                    get_keys(
-                                        cx,
-                                        env,
-                                        trace,
-                                        reason_op,
-                                        use_op,
-                                        representative,
-                                        keys_use_op,
-                                        keys,
-                                        include_symbols,
-                                    )
-                                }),
-                            ) {
-                                Err(FlowJsException::SpeculationSingletonError) => {
-                                    let use_op = flow_js_utils::union_representative_use_op(
-                                        cx,
-                                        l,
-                                        representative,
-                                        use_op.dupe(),
-                                    );
-                                    get_keys(
-                                        cx,
-                                        env,
-                                        trace,
-                                        reason_op,
-                                        &use_op,
-                                        representative,
-                                        keys_use_op,
-                                        keys,
-                                        include_symbols,
-                                    )?;
-                                    true
-                                }
-                                Ok(()) => false,
-                                Err(e) => return Err(e),
-                            }
-                        }
-                    };
-                    if !flowed_single {
-                        for member in rep.members_iter() {
-                            get_keys(
-                                cx,
-                                env,
-                                trace,
-                                reason_op,
-                                use_op,
-                                member,
-                                keys_use_op,
-                                keys,
-                                include_symbols,
-                            )?;
-                        }
-                    }
+                    flow_union_members(cx, env, l, rep, Some(use_op), &|cx, env, member, op| {
+                        get_keys(
+                            cx,
+                            env,
+                            trace,
+                            reason_op,
+                            op.as_ref().unwrap_or(use_op),
+                            member,
+                            keys_use_op,
+                            keys,
+                            include_symbols,
+                        )
+                    })?;
                 }
                 // the keys of an intersection are the keys of all its members; a member, or a
                 // possible type of a member, that is not an object has none
@@ -1799,42 +1775,21 @@ fn set_prop_at<'cx>(
         // A union here is a union of literals of one kind, which would all fail alike: a single
         // member is tried first, and if it fails only its error is reported.
         UnionT(_, rep) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            if let Some(representative) = representative {
-                let spec_data = SetPropData {
-                    use_op: UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))),
-                    ..data.clone()
-                };
-                match speculation_kit::try_singleton_custom_throw_on_failure(
-                    cx,
-                    env,
-                    Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                        set_prop(cx, env, Some(trace), representative, &spec_data)
-                    }),
-                ) {
-                    Err(FlowJsException::SpeculationSingletonError) => {
-                        let data = SetPropData {
-                            use_op: flow_js_utils::union_representative_use_op(
-                                cx,
-                                l,
-                                representative,
-                                use_op.dupe(),
-                            ),
+            flow_literal_union_members(cx, env, l, rep, Some(use_op), &|cx, env, member, use_op| {
+                match use_op {
+                    Some(use_op) => set_prop(
+                        cx,
+                        env,
+                        Some(trace),
+                        member,
+                        &SetPropData {
+                            use_op,
                             ..data.clone()
-                        };
-                        return set_prop(cx, env, Some(trace), representative, &data);
-                    }
-                    Ok(()) => {}
-                    Err(e) => return Err(e),
+                        },
+                    ),
+                    None => set_prop(cx, env, Some(trace), member, data),
                 }
-            }
-            for member in rep.members_iter() {
-                set_prop(cx, env, Some(trace), member, data)?;
-            }
-            Ok(())
+            })
         }
         _ => {
             let prop_loc = match &**propref {
@@ -2140,72 +2095,24 @@ fn elem_access_at<'cx>(
         // that would all fail alike, a single member is tried first, and if it fails only its error
         // is reported.
         (UnionT(_, rep), _) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            let flowed_single = match representative {
-                None => false,
-                Some(representative) => {
-                    let spec_use_op = map_elem_object_use_op(action, use_op, |use_op| {
-                        UseOp::op(RootUseOp::Speculation(Arc::new(use_op)))
-                    });
-                    match speculation_kit::try_singleton_custom_throw_on_failure(
-                        cx,
-                        env,
-                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            elem_access_in_trace(
-                                cx,
-                                env,
-                                trace,
-                                &spec_use_op,
-                                reason,
-                                key_loc,
-                                key,
-                                representative,
-                                action,
-                            )
-                        }),
-                    ) {
-                        Err(FlowJsException::SpeculationSingletonError) => {
-                            let use_op = map_elem_object_use_op(action, use_op, |use_op| {
-                                flow_js_utils::union_representative_use_op(
-                                    cx,
-                                    l,
-                                    representative,
-                                    use_op,
-                                )
-                            });
-                            elem_access_in_trace(
-                                cx,
-                                env,
-                                trace,
-                                &use_op,
-                                reason,
-                                key_loc,
-                                key,
-                                representative,
-                                action,
-                            )?;
-                            true
-                        }
-                        Ok(()) => false,
-                        Err(e) => return Err(e),
-                    }
-                }
-            };
-            if !flowed_single {
-                for member in rep.members_iter() {
+            flow_union_members(
+                cx,
+                env,
+                l,
+                rep,
+                elem_object_use_op(action, use_op).as_ref(),
+                &|cx, env, member, op| {
+                    let use_op = op.as_ref().unwrap_or(use_op);
                     match member.deref() {
                         IntersectionT(..) => elem_access_at(
                             cx, env, trace, use_op, reason, key_loc, key, member, action,
-                        )?,
+                        ),
                         _ => elem_access_in_trace(
                             cx, env, trace, use_op, reason, key_loc, key, member, action,
-                        )?,
+                        ),
                     }
-                }
-            }
+                },
+            )?;
         }
         _ => {
             let key_loc = key_loc.unwrap_or_else(|| loc_of_t(key)).dupe();
@@ -2616,61 +2523,19 @@ fn elem_at_key<'cx>(
         // Each key of a union is accessed on its own. Of a union of literals that would all fail
         // alike, a single member is tried first, and if it fails only its error is reported.
         (UnionT(_, rep), _, _) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            let flowed_single = match representative {
-                None => false,
-                Some(representative) => {
-                    let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
-                    match speculation_kit::try_singleton_custom_throw_on_failure(
-                        cx,
-                        env,
-                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            elem_at_key(
-                                cx,
-                                env,
-                                trace,
-                                &spec_use_op,
-                                reason,
-                                key_loc,
-                                representative,
-                                obj,
-                                action,
-                            )
-                        }),
-                    ) {
-                        Err(FlowJsException::SpeculationSingletonError) => {
-                            let use_op = flow_js_utils::union_representative_use_op(
-                                cx,
-                                l,
-                                representative,
-                                use_op.dupe(),
-                            );
-                            elem_at_key(
-                                cx,
-                                env,
-                                trace,
-                                &use_op,
-                                reason,
-                                key_loc,
-                                representative,
-                                obj,
-                                action,
-                            )?;
-                            true
-                        }
-                        Ok(()) => false,
-                        Err(e) => return Err(e),
-                    }
-                }
-            };
-            if !flowed_single {
-                for member in rep.members_iter() {
-                    elem_at_key(cx, env, trace, use_op, reason, key_loc, member, obj, action)?;
-                }
-            }
+            flow_union_members(cx, env, l, rep, Some(use_op), &|cx, env, member, op| {
+                elem_at_key(
+                    cx,
+                    env,
+                    trace,
+                    op.as_ref().unwrap_or(use_op),
+                    reason,
+                    key_loc,
+                    member,
+                    obj,
+                    action,
+                )
+            })?;
         }
         // A key that is an intersection is a key of the first of its members that is one, each
         // member concretized again as a key of its own. What a member reads is kept only if that
@@ -3282,62 +3147,26 @@ fn conditional_type_of_concrete<'cx>(
         // Of a union of literals that would all fail alike, a single member is tried first, and if
         // it fails only its error is reported.
         UnionT(_, rep) if conditional.distributive_tparam_name.is_some() => {
-            let representative = rep
-                .members_iter()
-                .next()
-                .expect("should have members: a union has at least two");
-            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
-            return match speculation_kit::try_singleton_custom_throw_on_failure(
+            return flow_literal_union_members(
                 cx,
                 env,
-                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                l,
+                rep,
+                Some(use_op),
+                &|cx, env, member, op| {
                     conditional_type_impl(
                         cx,
                         env,
                         trace,
-                        &spec_use_op,
-                        reason,
-                        representative,
-                        conditional,
-                        tout,
-                        for_constraint,
-                    )
-                }),
-            ) {
-                Err(FlowJsException::SpeculationSingletonError) => {
-                    let use_op = flow_js_utils::union_representative_use_op(
-                        cx,
-                        l,
-                        representative,
-                        use_op.dupe(),
-                    );
-                    conditional_type_impl(
-                        cx,
-                        env,
-                        trace,
-                        &use_op,
-                        reason,
-                        representative,
-                        conditional,
-                        tout,
-                        for_constraint,
-                    )
-                }
-                Ok(()) => rep.members_iter().try_for_each(|member| {
-                    conditional_type_impl(
-                        cx,
-                        env,
-                        trace,
-                        use_op,
+                        op.as_ref().unwrap_or(use_op),
                         reason,
                         member,
                         conditional,
                         tout,
                         for_constraint,
                     )
-                }),
-                Err(e) => Err(e),
-            };
+                },
+            );
         }
         _ => {}
     }
@@ -4357,27 +4186,9 @@ fn lookup_at<'cx>(
         // A union here is a union of literals of one kind, which would all fail alike: a single
         // member is tried first, and if it fails only its error is reported.
         (UnionT(_, rep), _) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            if let Some(representative) = representative {
-                match speculation_kit::try_singleton_custom_throw_on_failure(
-                    cx,
-                    env,
-                    Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                        lookup(cx, env, trace, representative, data)
-                    }),
-                ) {
-                    Err(FlowJsException::SpeculationSingletonError) => {
-                        return lookup(cx, env, trace, representative, data);
-                    }
-                    Ok(()) => {}
-                    Err(e) => return Err(e),
-                }
-            }
-            rep.members_iter()
-                .try_for_each(|member| lookup(cx, env, trace, member, data))?;
+            flow_literal_union_members(cx, env, l, rep, None, &|cx, env, member, _| {
+                lookup(cx, env, trace, member, data)
+            })?;
         }
         // An intersection is searched in its members in turn: since the property could be in any
         // of them, it is looked up in the first, with the rest pushed onto the alternatives the
@@ -5691,53 +5502,26 @@ fn method_at<'cx>(
         // all fail alike, a single member is tried first, and if it fails only its error is
         // reported.
         UnionT(_, rep) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            let called_single = match representative {
-                None => false,
-                Some(representative) => {
-                    let spec_data = MethodTData {
-                        use_op: UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe()))),
-                        ..data.clone()
-                    };
-                    match speculation_kit::try_singleton_custom_throw_on_failure(
+            flow_literal_union_members(
+                cx,
+                env,
+                l,
+                rep,
+                Some(use_op),
+                &|cx, env, member, use_op| match use_op {
+                    Some(use_op) => method(
                         cx,
                         env,
-                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            method(cx, env, Some(trace), representative, &spec_data)
-                        }),
-                    ) {
-                        Err(FlowJsException::SpeculationSingletonError) => {
-                            let use_op = flow_js_utils::union_representative_use_op(
-                                cx,
-                                l,
-                                representative,
-                                use_op.dupe(),
-                            );
-                            method(
-                                cx,
-                                env,
-                                Some(trace),
-                                representative,
-                                &MethodTData {
-                                    use_op,
-                                    ..data.clone()
-                                },
-                            )?;
-                            true
-                        }
-                        Ok(()) => false,
-                        Err(e) => return Err(e),
-                    }
-                }
-            };
-            if !called_single {
-                for member in rep.members_iter() {
-                    method(cx, env, Some(trace), member, data)?;
-                }
-            }
+                        Some(trace),
+                        member,
+                        &MethodTData {
+                            use_op,
+                            ..data.clone()
+                        },
+                    ),
+                    None => method(cx, env, Some(trace), member, data),
+                },
+            )?;
         }
         _ => {
             flow_js_utils::add_output_with_env(
@@ -6107,53 +5891,26 @@ fn get_prop_at<'cx>(
         // all fail alike, a single member is tried first, and if it fails only its error is
         // reported.
         UnionT(_, rep) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            let read_single = match representative {
-                None => false,
-                Some(representative) => {
-                    let spec_data = GetPropTData {
-                        use_op: UseOp::op(RootUseOp::Speculation(Arc::new(data.use_op.dupe()))),
-                        ..data.clone()
-                    };
-                    match speculation_kit::try_singleton_custom_throw_on_failure(
+            flow_literal_union_members(
+                cx,
+                env,
+                l,
+                rep,
+                Some(&data.use_op),
+                &|cx, env, member, use_op| match use_op {
+                    Some(use_op) => get_prop(
                         cx,
                         env,
-                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            get_prop(cx, env, Some(trace), representative, &spec_data)
-                        }),
-                    ) {
-                        Err(FlowJsException::SpeculationSingletonError) => {
-                            let use_op = flow_js_utils::union_representative_use_op(
-                                cx,
-                                l,
-                                representative,
-                                data.use_op.dupe(),
-                            );
-                            get_prop(
-                                cx,
-                                env,
-                                Some(trace),
-                                representative,
-                                &GetPropTData {
-                                    use_op,
-                                    ..data.clone()
-                                },
-                            )?;
-                            true
-                        }
-                        Ok(()) => false,
-                        Err(e) => return Err(e),
-                    }
-                }
-            };
-            if !read_single {
-                for member in rep.members_iter() {
-                    get_prop(cx, env, Some(trace), member, data)?;
-                }
-            }
+                        Some(trace),
+                        member,
+                        &GetPropTData {
+                            use_op,
+                            ..data.clone()
+                        },
+                    ),
+                    None => get_prop(cx, env, Some(trace), member, data),
+                },
+            )?;
         }
         _ => {
             flow_js_utils::add_output_with_env(
@@ -6741,41 +6498,16 @@ fn react_kit_concrete<'cx>(
             )
         }
         (UnionT(_, rep), _) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            if let Some(representative) = representative {
-                match speculation_kit::try_singleton_custom_throw_on_failure(
+            flow_union_members(cx, env, l, rep, Some(use_op), &|cx, env, member, op| {
+                react_kit_concrete(
                     cx,
                     env,
-                    Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                        react_kit_concrete(cx, env, trace, use_op, reason_op, representative, tool)
-                    }),
-                ) {
-                    Err(FlowJsException::SpeculationSingletonError) => {
-                        let use_op = flow_js_utils::union_representative_use_op(
-                            cx,
-                            l,
-                            representative,
-                            use_op.dupe(),
-                        );
-                        return react_kit_concrete(
-                            cx,
-                            env,
-                            trace,
-                            &use_op,
-                            reason_op,
-                            representative,
-                            tool,
-                        );
-                    }
-                    Ok(()) => {}
-                    Err(e) => return Err(e),
-                }
-            }
-            rep.members_iter().try_for_each(|member| {
-                react_kit_concrete(cx, env, trace, use_op, reason_op, member, tool)
+                    trace,
+                    op.as_ref().unwrap_or(use_op),
+                    reason_op,
+                    member,
+                    tool,
+                )
             })
         }
         (DefT(_, deref!(EmptyT)), _) => Ok(()),
@@ -6868,43 +6600,17 @@ fn call_concrete<'cx>(
         // A union here is a union of literals, kept whole. Of its members, which would all fail
         // alike, a single member is tried first, and if it fails only its error is reported.
         (UnionT(_, rep), _) => {
-            let representative = match rep.check_enum_with_tag() {
-                Some((enums, Some(_))) if enums.len() > 1 => rep.members_iter().next(),
-                _ => None,
-            };
-            let called_single = match representative {
-                None => false,
-                Some(representative) => {
-                    let spec_call = with_use_op(UseOp::op(RootUseOp::Speculation(Arc::new(
-                        call.use_op.dupe(),
-                    ))));
-                    match speculation_kit::try_singleton_custom_throw_on_failure(
-                        cx,
-                        env,
-                        Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            self::call(cx, env, Some(trace), &spec_call, representative)
-                        }),
-                    ) {
-                        Err(FlowJsException::SpeculationSingletonError) => {
-                            let call = with_use_op(flow_js_utils::union_representative_use_op(
-                                cx,
-                                l,
-                                representative,
-                                call.use_op.dupe(),
-                            ));
-                            self::call(cx, env, Some(trace), &call, representative)?;
-                            true
-                        }
-                        Ok(()) => false,
-                        Err(e) => return Err(e),
-                    }
-                }
-            };
-            if !called_single {
-                for member in rep.members_iter() {
-                    self::call(cx, env, Some(trace), call, member)?;
-                }
-            }
+            flow_literal_union_members(
+                cx,
+                env,
+                l,
+                rep,
+                Some(&call.use_op),
+                &|cx, env, member, use_op| match use_op {
+                    Some(use_op) => self::call(cx, env, Some(trace), &with_use_op(use_op), member),
+                    None => self::call(cx, env, Some(trace), call, member),
+                },
+            )?;
         }
         (IntersectionT(_, _), CallAction::ConcretizeCallee(tout)) => {
             tout.add(l.dupe());
@@ -7759,52 +7465,26 @@ fn construct_concrete<'cx>(
         }
         // Of a union of literals that would all fail alike, a single member is tried first, and if
         // it fails only its error is reported.
-        UnionT(_, rep) => {
-            let representative = rep
-                .members_iter()
-                .next()
-                .expect("should have members: a union has at least two");
-            let spec_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(ctor.use_op.dupe())));
-            match speculation_kit::try_singleton_custom_throw_on_failure(
-                cx,
-                env,
-                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                    construct(
-                        cx,
-                        env,
-                        Some(trace),
-                        representative,
-                        &Construct {
-                            use_op: spec_use_op,
-                            ..ctor.clone()
-                        },
-                    )
-                }),
-            ) {
-                Err(FlowJsException::SpeculationSingletonError) => {
-                    let use_op = flow_js_utils::union_representative_use_op(
-                        cx,
-                        l,
-                        representative,
-                        ctor.use_op.dupe(),
-                    );
-                    construct(
-                        cx,
-                        env,
-                        Some(trace),
-                        representative,
-                        &Construct {
-                            use_op,
-                            ..ctor.clone()
-                        },
-                    )
-                }
-                Ok(()) => rep
-                    .members_iter()
-                    .try_for_each(|member| construct(cx, env, Some(trace), member, ctor)),
-                Err(e) => Err(e),
-            }
-        }
+        UnionT(_, rep) => flow_literal_union_members(
+            cx,
+            env,
+            l,
+            rep,
+            Some(&ctor.use_op),
+            &|cx, env, member, use_op| match use_op {
+                Some(use_op) => construct(
+                    cx,
+                    env,
+                    Some(trace),
+                    member,
+                    &Construct {
+                        use_op,
+                        ..ctor.clone()
+                    },
+                ),
+                None => construct(cx, env, Some(trace), member, ctor),
+            },
+        ),
         // Only classes (and `any`) can be constructed.
         _ => {
             let callee_loc = call_callee_loc(&ctor.use_op, ctor.reason.loc()).dupe();

@@ -757,59 +757,24 @@ fn resolve_concrete_spread<'cx>(
         // members, which is reported for all of them if it cannot be spread, and member by member
         // otherwise.
         TypeInner::UnionT(_, rep) => {
-            let representative = rep
-                .members_iter()
-                .next()
-                .expect("should have members: a union has at least two")
-                .dupe();
-            let speculative_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
-            let spreadable = match speculation_kit::try_singleton_custom_throw_on_failure(
+            return dispatch::flow_literal_union_members(
                 cx,
                 env,
-                Box::new(|cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                l,
+                rep,
+                Some(use_op),
+                &|cx, env, member, op| {
                     resolve_concrete_spread(
                         cx,
                         env,
                         trace,
-                        &speculative_use_op,
+                        op.as_ref().unwrap_or(use_op),
                         reason_op,
-                        &representative,
+                        member,
                         resolve_spread_type,
                     )
-                }),
-            ) {
-                Ok(()) => true,
-                Err(FlowJsException::SpeculationSingletonError) => false,
-                Err(e) => return Err(e),
-            };
-            if !spreadable {
-                let use_op = flow_js_utils::union_representative_use_op(
-                    cx,
-                    l,
-                    &representative,
-                    use_op.dupe(),
-                );
-                return resolve_concrete_spread(
-                    cx,
-                    env,
-                    trace,
-                    &use_op,
-                    reason_op,
-                    &representative,
-                    resolve_spread_type,
-                );
-            }
-            return rep.members_iter().try_for_each(|member| {
-                resolve_concrete_spread(
-                    cx,
-                    env,
-                    trace,
-                    use_op,
-                    reason_op,
-                    member,
-                    resolve_spread_type,
-                )
-            });
+                },
+            );
         }
         // An intersection is spread as the first of its members whose spread, with the elements
         // after it, holds. Each member resolves into a collector of its own, which is committed
