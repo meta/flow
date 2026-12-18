@@ -344,11 +344,7 @@ pub fn get_prop<'a>(
             strictness_kind,
         };
         flow_js::get_prop_non_speculating(cx, (&l, &data))?;
-        Ok(tvar_resolver::merge_types_for_resolve(
-            cx,
-            &op_reason_inner,
-            collector.collect_to_vec(),
-        ))
+        tvar_resolver::try_merge_types_for_resolve(cx, &op_reason_inner, collector.collect_to_vec())
     };
     map_on_resolved_type(cx, op_reason, force_post_component, l, f)
 }
@@ -443,11 +439,11 @@ pub fn qualify_type<'a>(
                     };
                     flow_js::get_prop_non_speculating(cx, (&obj_t, &data))?;
                 }
-                let result = tvar_resolver::merge_types_for_resolve(
+                let result = tvar_resolver::try_merge_types_for_resolve(
                     cx,
                     &op_reason_inner,
                     collector.collect_to_vec(),
-                );
+                )?;
                 flow_js_utils::unwrap_fully_resolved_open_t(cx, &result, !force_post_component)
             })
         },
@@ -507,11 +503,11 @@ pub fn mk_instance<'a>(
                     &concrete,
                     &collector,
                 )?;
-                Ok(tvar_resolver::merge_types_for_resolve(
+                tvar_resolver::try_merge_types_for_resolve(
                     cx,
                     &instance_reason_clone,
                     collector.collect_to_vec(),
-                ))
+                )
             }
             _ => {
                 let t = flow_js_utils::flow_js_result_to_job_error(

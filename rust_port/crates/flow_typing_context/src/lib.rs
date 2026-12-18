@@ -3624,9 +3624,6 @@ impl<'a> Context<'a> {
         match self.find_constraints(id) {
             type_::constraint::Constraints::Resolved(t) => Ok(t.dupe()),
             type_::constraint::Constraints::FullyResolved(s) => {
-                if let Some(t) = s.forced() {
-                    return Ok(t);
-                }
                 let s = s.clone();
                 self.try_force_fully_resolved_tvar(&s)
             }

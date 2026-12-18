@@ -1606,6 +1606,40 @@ pub fn collect_lowers<'cx>(
     }
 }
 
+pub fn try_collect_lowers<'cx>(
+    filter_empty: bool,
+    cx: &mut Context<'cx>,
+    seen: &mut BTreeSet<i32>,
+    acc: &mut Vec<Type>,
+    ts: Vec<Type>,
+) -> Result<(), JobError> {
+    let mut work_list = VecDeque::from(ts);
+    while let Some(t) = work_list.pop_front() {
+        match t.deref() {
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                if seen.contains(&id) {
+                    continue;
+                } else {
+                    seen.insert(id);
+                    work_list.push_front(cx.try_resolve_tvar(id)?);
+                }
+            }
+            TypeInner::DefT(_, def_t) if filter_empty => {
+                if matches!(def_t.deref(), DefTInner::EmptyT) {
+                    continue;
+                } else {
+                    acc.push(t);
+                }
+            }
+            _ => {
+                acc.push(t);
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn merge_tvar_opt<'cx>(cx: &mut Context<'cx>, id: i32) -> Option<Type> {
     let mut t = cx.resolve_tvar(id);
     if let TypeInner::OpenT(tvar) = t.deref() {

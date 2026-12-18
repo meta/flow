@@ -522,7 +522,7 @@ pub(super) fn mk_type_destructor<'cx>(
             t.dupe(),
             move |cx, t| -> Result<Type, flow_utils_concurrency::job_error::JobError> {
                 let env = &FlowJsEnv::entry();
-                match crate::tvar_resolver::collect_and_fully_resolve_where(
+                match crate::tvar_resolver::try_collect_and_fully_resolve_where(
                     cx,
                     reason_clone.dupe(),
                     |cx, tout| {

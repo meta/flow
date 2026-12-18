@@ -898,11 +898,11 @@ fn eval_get_elem<'cx>(
                     &action,
                 ),
             )?;
-            let result = flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+            let result = flow_typing_flow_js::tvar_resolver::try_merge_types_for_resolve(
                 cx,
                 &reason_inner,
                 collector.collect_to_vec(),
-            );
+            )?;
             flow_js_utils::unwrap_fully_resolved_open_t(cx, &result, true)
         })
     })
@@ -935,11 +935,11 @@ fn eval_obj_rest<'cx>(
                 &collector,
             ),
         )?;
-        Ok(flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+        flow_typing_flow_js::tvar_resolver::try_merge_types_for_resolve(
             cx,
             &reason_inner,
             collector.collect_to_vec(),
-        ))
+        )
     })
 }
 
@@ -966,11 +966,11 @@ fn eval_arr_rest<'cx>(
                 &collector,
             ),
         )?;
-        Ok(flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+        flow_typing_flow_js::tvar_resolver::try_merge_types_for_resolve(
             cx,
             &reason_inner,
             collector.collect_to_vec(),
-        ))
+        )
     })
 }
 
@@ -1048,11 +1048,11 @@ fn eval_object_spread<'cx>(
             &t,
             &collector,
         )?;
-        Ok(flow_typing_flow_js::tvar_resolver::merge_types_for_resolve(
+        flow_typing_flow_js::tvar_resolver::try_merge_types_for_resolve(
             cx,
             &reason_inner,
             collector.collect_to_vec(),
-        ))
+        )
     })
 }
 

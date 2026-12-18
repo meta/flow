@@ -122,6 +122,37 @@ fn merge_types_for_resolve_with_branch_locs<'cx>(
     Type::new(TypeInner::UnionT(reason.dupe(), rep))
 }
 
+pub fn try_merge_types_for_resolve<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    ts: Vec<Type>,
+) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
+    match ts.as_slice() {
+        [] => Ok(default_no_lowers(reason)),
+        [t] if !matches!(t.deref(), TypeInner::OpenT(_)) => {
+            if matches!(
+                t.deref(),
+                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT)
+            ) {
+                Ok(default_no_lowers(reason))
+            } else {
+                Ok(t.dupe())
+            }
+        }
+        _ => {
+            let mut lowers = Vec::new();
+            flow_js_utils::try_collect_lowers(true, cx, &mut BTreeSet::new(), &mut lowers, ts)?;
+            let lowers: BTreeSet<Type> = lowers.into_iter().collect();
+            Ok(type_util::union_of_ts_opt(
+                reason.dupe(),
+                lowers.into_iter().collect(),
+                Some(UnionKind::ResolvedKind),
+            )
+            .unwrap_or_else(|| default_no_lowers(reason)))
+        }
+    }
+}
+
 /// A tvar born fully resolved if `t` has no placeholders, else `Resolved`.
 pub fn mk_fully_resolved_of_type<'cx>(cx: &mut Context<'cx>, reason: Reason, t: Type) -> Type {
     if flow_js_utils::tvar_visitors::has_placeholders(cx, &t) {
@@ -185,6 +216,23 @@ pub fn mk_fully_resolved_of_collector<'cx>(
     }
 }
 
+/// A tvar born resolved to the types that `collector` collected, propagating `JobError`.
+pub fn try_mk_fully_resolved_of_collector<'cx>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    collector: &TypeCollector,
+) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
+    let t = try_merge_types_for_resolve(cx, &reason, collector.collect_to_vec())?;
+    let t = mk_fully_resolved_of_type(cx, reason, t);
+    if collector.is_call_result()
+        && let TypeInner::OpenT(tvar) = t.deref()
+    {
+        Ok(Type::new(TypeInner::OpenT(tvar.with_call_result(true))))
+    } else {
+        Ok(t)
+    }
+}
+
 /// A tvar resolved as `mk_fully_resolved_of_collector` resolves it once it is first read, to what
 /// `collector` collected by then.
 pub fn mk_lazy_fully_resolved_of_collector<'cx>(
@@ -194,7 +242,7 @@ pub fn mk_lazy_fully_resolved_of_collector<'cx>(
 ) -> Type {
     let collector = collector.dupe();
     flow_typing_tvar::mk_fully_resolved_lazy(cx, reason.dupe(), false, move |cx| {
-        Ok(mk_fully_resolved_of_collector(cx, reason, &collector))
+        try_mk_fully_resolved_of_collector(cx, reason, &collector)
     })
 }
 
@@ -207,4 +255,19 @@ pub fn collect_and_fully_resolve_where<'cx, E>(
     let collector = TypeCollector::create();
     f(cx, &collector)?;
     Ok(mk_fully_resolved_of_collector(cx, reason, &collector))
+}
+
+/// Runs `f` with a collector and makes a tvar born resolved to what it collected, propagating
+/// `JobError` while resolving collected tvars.
+pub fn try_collect_and_fully_resolve_where<
+    'cx,
+    E: From<flow_utils_concurrency::job_error::JobError>,
+>(
+    cx: &mut Context<'cx>,
+    reason: Reason,
+    f: impl FnOnce(&mut Context<'cx>, &TypeCollector) -> Result<(), E>,
+) -> Result<Type, E> {
+    let collector = TypeCollector::create();
+    f(cx, &collector)?;
+    Ok(try_mk_fully_resolved_of_collector(cx, reason, &collector)?)
 }

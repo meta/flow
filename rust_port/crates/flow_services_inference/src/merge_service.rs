@@ -801,9 +801,12 @@ pub type CheckFileAccs = (
 /// the files checked after them.
 pub struct Checker {
     transaction: Arc<Transaction>,
+    options: Arc<Options>,
     tsrs_checker: bool,
     all_unordered_libs: Arc<BTreeSet<FlowSmolStr>>,
     global_libdefs: Arc<BTreeSet<FileKey>>,
+    master_cx: MasterContext,
+    shared_tsrs: Option<Arc<crate::tsrs_check::SharedTsrsState>>,
     base_metadata: Metadata,
     find_ref_request: flow_services_references::find_refs_types::Request,
     check_file_and_comp_env: check_service::CheckFileAndCompEnv,
@@ -812,6 +815,18 @@ pub struct Checker {
 }
 
 impl Checker {
+    fn reset_cache(&mut self) {
+        self.cache.clear();
+        self.check_file_and_comp_env = check_service::mk_check_file(
+            self.transaction.dupe(),
+            self.options.dupe(),
+            self.all_unordered_libs.dupe(),
+            &self.master_cx,
+            &mut self.cache,
+            self.shared_tsrs.clone(),
+        );
+    }
+
     /// Checks `file`, and hands its artifacts to `finish`, which has to be done with its context
     /// by the time it returns.
     pub fn check<R>(
@@ -822,11 +837,11 @@ impl Checker {
         match self.check_file(file.dupe(), finish) {
             Ok(opt) => CheckJobOutcome::Ok(opt),
             Err(flow_utils_concurrency::job_error::JobError::Canceled(c)) => {
-                self.clear_cache();
+                self.reset_cache();
                 CheckJobOutcome::Canceled(c)
             }
             Err(flow_utils_concurrency::job_error::JobError::TimedOut(t)) => {
-                self.clear_cache();
+                self.reset_cache();
                 let file_loc = ALoc::of_loc(Loc {
                     source: Some(file),
                     ..LOC_NONE
@@ -834,7 +849,7 @@ impl Checker {
                 CheckJobOutcome::PerFileError((file_loc, InternalError::check_timeout(t.elapsed)))
             }
             Err(flow_utils_concurrency::job_error::JobError::DebugThrow { loc }) => {
-                self.clear_cache();
+                self.reset_cache();
                 CheckJobOutcome::PerFileError((loc, InternalError::DebugThrow))
             }
         }
@@ -912,9 +927,12 @@ impl Checker {
     ) -> Result<Option<R>, flow_utils_concurrency::job_error::JobError> {
         let Checker {
             transaction,
+            options: _,
             tsrs_checker: _,
             all_unordered_libs: _,
             global_libdefs: _,
+            master_cx: _,
+            shared_tsrs: _,
             base_metadata: _,
             find_ref_request,
             check_file_and_comp_env:
@@ -1034,6 +1052,7 @@ impl Checker {
             };
             drop(ast_ref);
             let coverage = compute_coverage.then(|| file_coverage(&mut cx, &typed_ast));
+            cx.check_budget()?;
             let errors = cx.errors();
             let errors = if tolerable_errors.is_empty() {
                 errors
@@ -1139,7 +1158,7 @@ pub fn check_contents_context(
     let mut arena = ContextArena::new();
     let own = arena.id();
     let dependencies = cache.dependencies().id();
-    let (cx, typed_ast) = {
+    let result = {
         let mut cx = make_cx(
             cache.store(&mut arena),
             own,
@@ -1171,8 +1190,19 @@ pub fn check_contents_context(
             // the small set of roots needed by declared-types analysis from the
             // fresh AST instead of reusing its keyed signature.
             None,
-        )?;
-        (cx_id, typed_ast)
+        )
+        .and_then(|typed_ast| {
+            cx.check_budget()?;
+            Ok(typed_ast)
+        });
+        typed_ast.map(|typed_ast| (cx_id, typed_ast))
+    };
+    let (cx, typed_ast) = match result {
+        Ok(res) => res,
+        Err(e) => {
+            cache.clear();
+            return Err(e);
+        }
     };
     Ok((CheckedContext::new(arena, cx, cache), typed_ast))
 }
@@ -1238,7 +1268,7 @@ pub fn compute_env_of_contents(
     let mut arena = ContextArena::new();
     let own = arena.id();
     let dependencies = cache.dependencies().id();
-    let cx = {
+    let result = {
         let mut cx = make_cx(
             cache.store(&mut arena),
             own,
@@ -1256,8 +1286,18 @@ pub fn compute_env_of_contents(
             ast.as_ref(),
             aloc_ast,
             &file_sig,
-        )?;
-        cx.id()
+        )
+        .and_then(|()| {
+            cx.check_budget()?;
+            Ok(cx.id())
+        })
+    };
+    let cx = match result {
+        Ok(cx) => cx,
+        Err(e) => {
+            cache.clear();
+            return Err(e);
+        }
     };
     Ok(CheckedContext::new(arena, cx, cache))
 }
@@ -1436,17 +1476,20 @@ pub fn mk_check(
     let base_metadata = mk_context_metadata(&options, global_libdefs.dupe());
     let check_file_and_comp_env = check_service::mk_check_file(
         transaction.dupe(),
-        options,
+        options.dupe(),
         all_unordered_libs.dupe(),
         master_cx,
         &mut cache,
-        shared_tsrs,
+        shared_tsrs.clone(),
     );
     Checker {
         transaction,
+        options,
         tsrs_checker,
         all_unordered_libs,
         global_libdefs,
+        master_cx: master_cx.clone(),
+        shared_tsrs,
         base_metadata,
         find_ref_request,
         check_file_and_comp_env,
