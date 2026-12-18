@@ -173,6 +173,8 @@ impl<'a> ModuleResolver<'a> {
 
 mod discovery;
 
+pub use discovery::DiscoveryCache;
+pub use discovery::LocalDiscoveryCache;
 pub use discovery::discover_import;
 pub use discovery::discover_requires;
 
@@ -327,12 +329,12 @@ mod node {
         mut phantom_acc: Option<&mut PhantomAcc>,
         path: &str,
     ) -> Option<Dependency> {
-        let path = if let Some(discovery) = transaction.discovery() {
-            discovery.probe(path, phantom_acc.as_deref_mut(), false)
+        let file_key = if let Some(discovery) = transaction.discovery() {
+            discovery.probe_file(path, phantom_acc.as_deref_mut())?
         } else {
-            transaction.resolve_symlinks(path)
+            let path = transaction.resolve_symlinks(path);
+            files::filename_from_string(file_options, &path)
         };
-        let file_key = files::filename_from_string(file_options, &path);
         let mname = Modulename::eponymous_module(file_key);
 
         let dependency = transaction.reader().get_dependency(&mname);
@@ -427,18 +429,13 @@ mod node {
 
     fn parse_package(
         transaction: &impl ModuleLookup,
-        mut phantom_acc: Option<&mut PhantomAcc>,
+        phantom_acc: Option<&mut PhantomAcc>,
         package_filename: &str,
     ) -> Arc<PackageJson> {
-        let file_key = if let Some(discovery) = transaction.discovery() {
-            FileKey::json_file_of_absolute(&discovery.probe(
-                package_filename,
-                phantom_acc.as_deref_mut(),
-                true,
-            ))
-        } else {
-            package_json_file_key(transaction, package_filename)
-        };
+        if let Some(discovery) = transaction.discovery() {
+            return discovery.parse_package(package_filename, phantom_acc);
+        }
+        let file_key = package_json_file_key(transaction, package_filename);
 
         record_package_json_dependency(transaction, phantom_acc, package_filename, &file_key);
 
@@ -886,38 +883,61 @@ mod node {
                         discovery.deferred_directory(possible_node_module_container_dir, dirname)
                     }))
             {
-                if let Some(result) = resolve_relative(
-                    options,
-                    transaction,
-                    phantom_acc.as_deref_mut(),
-                    importing_file,
-                    possible_node_module_container_dir,
-                    Some(&package_subpath),
-                    &format!("{}{}{}", dirname, std::path::MAIN_SEPARATOR, package_name),
-                ) {
+                let result = if let Some(discovery) = transaction.discovery() {
+                    discovery.resolve_node_module_package(
+                        phantom_acc.as_deref_mut(),
+                        importing_file,
+                        possible_node_module_container_dir,
+                        dirname,
+                        &package_name,
+                        &package_subpath,
+                    )
+                } else {
+                    resolve_relative(
+                        options,
+                        transaction,
+                        phantom_acc.as_deref_mut(),
+                        importing_file,
+                        possible_node_module_container_dir,
+                        Some(&package_subpath),
+                        &format!("{}{}{}", dirname, std::path::MAIN_SEPARATOR, package_name),
+                    )
+                };
+                if let Some(result) = result {
                     return Some(result);
+                }
+                if transaction
+                    .discovery()
+                    .is_some_and(|discovery| discovery.has_pending())
+                {
+                    return None;
                 }
             } else if Path::new(possible_node_module_container_dir)
                 .starts_with(options.root.as_path())
             {
-                // The crawl found no such directory here. A package installed into one later
-                // brings its package.json, which is what makes this resolution change.
-                let package_json_path = Path::new(possible_node_module_container_dir)
-                    .join(dirname)
-                    .join(&package_name)
-                    .join("package.json");
-                let package_json_path = package_json_path.to_str().unwrap();
-                let file_key = if options.lazy_node_modules {
-                    FileKey::json_file_of_absolute(package_json_path)
+                if let Some(discovery) = transaction.discovery() {
+                    discovery.record_missing_package_json(
+                        possible_node_module_container_dir,
+                        dirname,
+                        &package_name,
+                        phantom_acc.as_deref_mut(),
+                    );
                 } else {
-                    package_json_file_key(transaction, package_json_path)
-                };
-                record_package_json_dependency(
-                    transaction,
-                    phantom_acc.as_deref_mut(),
-                    package_json_path,
-                    &file_key,
-                );
+                    // The crawl found no such directory here. A package installed into one later
+                    // brings its package.json, which is what makes this resolution change.
+                    let package_json_path = Path::new(possible_node_module_container_dir)
+                        .join(dirname)
+                        .join(&package_name)
+                        .join("package.json");
+                    let package_json_path = package_json_path.to_str().unwrap();
+                    let file_key = package_json_file_key(transaction, package_json_path);
+                    record_package_json_dependency(
+                        transaction,
+                        phantom_acc.as_deref_mut(),
+                        package_json_path,
+                        &file_key,
+                    );
+                }
             }
         }
 
@@ -1060,6 +1080,12 @@ mod node {
             };
             match result {
                 None => {
+                    if transaction
+                        .discovery()
+                        .is_some_and(|discovery| discovery.has_pending())
+                    {
+                        return None;
+                    }
                     // No phantom dep needed here: the underlying [node_module] call already
                     // populated [phantom_acc] with the paths it tried, so re-resolution will
                     // trigger when any of those files appear.

@@ -9,9 +9,19 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+#[cfg(target_os = "linux")]
+use std::ffi::OsString;
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::RwLock;
 
+use dupe::Dupe;
+use dupe::IterDupedExt;
 use flow_common::files;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common::options::Options;
@@ -22,22 +32,271 @@ use flow_heap::heap_state::HeapReader;
 use flow_heap::parsing_heaps::Transaction;
 use flow_heap::resolved_requires::Dependency;
 use flow_parser::file_key::FileKey;
+use flow_parser_utils::package_json::PackageJson;
 
 use crate::ModuleLookup;
 use crate::ModuleResolver;
 use crate::PhantomAcc;
 use crate::imported_module_with_resolver;
+use crate::node;
 use crate::record_phantom_dependency;
 use crate::resolve_require;
 use crate::store_resolved_requires;
+
+const CACHE_SHARDS: usize = 256;
+
+struct ShardedMap<K, V> {
+    shards: [RwLock<HashMap<K, V>>; CACHE_SHARDS],
+}
+
+impl<K: Eq + Hash, V: Clone> ShardedMap<K, V> {
+    fn new() -> Self {
+        Self {
+            shards: std::array::from_fn(|_| RwLock::new(HashMap::new())),
+        }
+    }
+
+    fn shard_for<Q: Hash + ?Sized>(&self, key: &Q) -> &RwLock<HashMap<K, V>> {
+        let mut hasher = DefaultHasher::new();
+        key.hash(&mut hasher);
+        &self.shards[(hasher.finish() as usize) % CACHE_SHARDS]
+    }
+
+    fn get<Q>(&self, key: &Q) -> Option<V>
+    where
+        K: std::borrow::Borrow<Q>,
+        Q: Eq + Hash + ?Sized,
+    {
+        self.shard_for(key)
+            .read()
+            .expect("discovery cache lock should not be poisoned")
+            .get(key)
+            .cloned()
+    }
+
+    fn get_or_insert_with(&self, key: K, compute: impl FnOnce() -> V) -> V {
+        let shard = self.shard_for(&key);
+        if let Some(value) = shard
+            .read()
+            .expect("discovery cache lock should not be poisoned")
+            .get(&key)
+        {
+            return value.clone();
+        }
+        let value = compute();
+        let mut guard = shard
+            .write()
+            .expect("discovery cache lock should not be poisoned");
+        guard.entry(key).or_insert(value).clone()
+    }
+
+    fn insert(&self, key: K, value: V) -> V {
+        let shard = self.shard_for(&key);
+        let mut guard = shard
+            .write()
+            .expect("discovery cache lock should not be poisoned");
+        guard.entry(key).or_insert(value).clone()
+    }
+
+    fn clear(&self) {
+        for shard in &self.shards {
+            shard
+                .write()
+                .expect("discovery cache lock should not be poisoned")
+                .clear();
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy)]
+enum DirEntryKind {
+    RegularFile,
+    Directory,
+    Other,
+}
+
+struct DirInfo {
+    exists_as_dir: bool,
+    real_parent: Option<PathBuf>,
+    #[cfg(target_os = "linux")]
+    entries: Option<HashMap<OsString, DirEntryKind>>,
+}
+
+#[derive(Hash, PartialEq, Eq, Clone)]
+struct ProbeKey {
+    path: String,
+    linked: bool,
+    package_json: bool,
+}
+
+struct ProbeEntry {
+    declaration: Option<(FileKey, FileKey)>,
+    implementation: Option<(FileKey, FileKey)>,
+    logical_key: FileKey,
+    real_phantom_key: Option<FileKey>,
+}
+
+#[derive(Hash, PartialEq, Eq, Clone)]
+struct PackageResolveKey {
+    container_dir: FlowSmolStr,
+    dirname: FlowSmolStr,
+    package_name: FlowSmolStr,
+    subpath: FlowSmolStr,
+    platforms: Option<Vec<FlowSmolStr>>,
+}
+
+struct CachedPackageResolve {
+    result: Option<Dependency>,
+    pending: Option<FileKey>,
+    pending_packages: Vec<FileKey>,
+    phantoms: Vec<(Modulename, Option<Dependency>)>,
+}
+
+#[derive(Hash, PartialEq, Eq, Clone)]
+struct MissingPackageJsonKey {
+    container_dir: FlowSmolStr,
+    dirname: FlowSmolStr,
+    package_name: FlowSmolStr,
+}
+
+/// Shared caches for one `discover_dependencies` run across all workers and waves.
+pub struct DiscoveryCache {
+    dirs: ShardedMap<PathBuf, Arc<DirInfo>>,
+    probes: ShardedMap<ProbeKey, Arc<ProbeEntry>>,
+    package_jsons: ShardedMap<FileKey, Arc<PackageJson>>,
+    missing_package_jsons: ShardedMap<MissingPackageJsonKey, (FileKey, Option<FileKey>)>,
+    /// Per-wave cache of `node_module` container package resolutions; cleared before each wave.
+    package_resolves: ShardedMap<PackageResolveKey, Arc<CachedPackageResolve>>,
+}
+
+impl Default for DiscoveryCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DiscoveryCache {
+    pub fn new() -> Self {
+        Self {
+            dirs: ShardedMap::new(),
+            probes: ShardedMap::new(),
+            package_jsons: ShardedMap::new(),
+            missing_package_jsons: ShardedMap::new(),
+            package_resolves: ShardedMap::new(),
+        }
+    }
+
+    pub fn clear_wave_cache(&self) {
+        self.package_resolves.clear();
+    }
+
+    fn dir_info(&self, dir: &Path) -> Arc<DirInfo> {
+        if let Some(info) = self.dirs.get(dir) {
+            return info;
+        }
+        self.dirs
+            .get_or_insert_with(dir.to_path_buf(), || Arc::new(load_dir_info(dir)))
+    }
+
+    fn load_package_json(&self, options: &Options, file: &FileKey) -> Arc<PackageJson> {
+        self.package_jsons.get_or_insert_with(file.dupe(), || {
+            let Ok(content) = std::fs::read_to_string(file.to_absolute()) else {
+                return Arc::new(PackageJson::empty());
+            };
+            let node_main_fields: Vec<_> = options
+                .node_main_fields
+                .iter()
+                .map(FlowSmolStr::new)
+                .collect();
+            let ((_loc, obj), parse_errors) = flow_parser::parse_package_json_file(
+                false,
+                None,
+                None,
+                Some(file.dupe()),
+                Ok(content.as_str()),
+            );
+            if !parse_errors.is_empty() {
+                Arc::new(PackageJson::empty())
+            } else {
+                Arc::new(PackageJson::parse(&node_main_fields, &obj))
+            }
+        })
+    }
+}
+
+/// Unsynchronized per-worker cache sitting in front of [`DiscoveryCache`] for one wave to avoid
+/// cross-core lock contention on hot packages.
+#[derive(Default)]
+pub struct LocalDiscoveryCache {
+    probes: HashMap<ProbeKey, Arc<ProbeEntry>>,
+    package_resolves: HashMap<PackageResolveKey, Arc<CachedPackageResolve>>,
+    missing_package_jsons: HashMap<MissingPackageJsonKey, (FileKey, Option<FileKey>)>,
+}
+
+fn load_dir_info(dir: &Path) -> DirInfo {
+    let Ok(real) = files::cached_canonicalize(dir) else {
+        return DirInfo {
+            exists_as_dir: false,
+            real_parent: None,
+            #[cfg(target_os = "linux")]
+            entries: Some(HashMap::new()),
+        };
+    };
+    #[cfg(target_os = "linux")]
+    {
+        match std::fs::read_dir(&real) {
+            Ok(read_dir) => {
+                let mut entries = HashMap::new();
+                let mut complete = true;
+                for entry in read_dir {
+                    let Ok(entry) = entry else {
+                        complete = false;
+                        break;
+                    };
+                    let kind = match entry.file_type() {
+                        Ok(ft) if ft.is_file() => DirEntryKind::RegularFile,
+                        Ok(ft) if ft.is_dir() => DirEntryKind::Directory,
+                        Ok(_) | Err(_) => DirEntryKind::Other,
+                    };
+                    entries.insert(entry.file_name(), kind);
+                }
+                DirInfo {
+                    exists_as_dir: true,
+                    real_parent: Some(real),
+                    entries: complete.then_some(entries),
+                }
+            }
+            Err(_) => {
+                let exists_as_dir = real.is_dir();
+                DirInfo {
+                    exists_as_dir,
+                    real_parent: Some(real),
+                    entries: (!exists_as_dir).then(HashMap::new),
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        DirInfo {
+            exists_as_dir: real.is_dir(),
+            real_parent: Some(real),
+        }
+    }
+}
 
 /// Per-importer state used only while probing files in deferred directories.
 pub(super) struct Discovery<'a> {
     resolver: ModuleResolver<'a>,
     not_found: Option<&'a FlowOrdSet<FileKey>>,
+    shared_cache: Option<&'a DiscoveryCache>,
+    local_cache: Option<&'a RefCell<LocalDiscoveryCache>>,
     linked_parent: Option<PathBuf>,
     // Only the first candidate per specifier matters until we know what it provides.
     pending: RefCell<Option<FileKey>>,
+    // Unparsed package.json files read ahead to discover their entrypoint in the same wave.
+    pending_packages: RefCell<Vec<FileKey>>,
 }
 
 impl ModuleLookup for Discovery<'_> {
@@ -60,6 +319,8 @@ impl<'a> Discovery<'a> {
         transaction: &'a Transaction,
         file: &FileKey,
         not_found: Option<&'a FlowOrdSet<FileKey>>,
+        shared_cache: Option<&'a DiscoveryCache>,
+        local_cache: Option<&'a RefCell<LocalDiscoveryCache>>,
     ) -> Self {
         let linked_parent = files::linked_parent(&options.file_options, &options.root, file)
             .filter(|_| transaction.get_parse(file).is_some())
@@ -81,8 +342,26 @@ impl<'a> Discovery<'a> {
         Self {
             resolver: ModuleResolver::new(options, transaction),
             not_found,
+            shared_cache,
+            local_cache,
             linked_parent,
             pending: RefCell::new(None),
+            pending_packages: RefCell::new(Vec::new()),
+        }
+    }
+
+    pub(super) fn has_pending(&self) -> bool {
+        self.pending.borrow().is_some()
+    }
+
+    fn is_not_found(&self, file: &FileKey) -> bool {
+        self.not_found.is_some_and(|files| files.contains(file))
+    }
+
+    fn dir_is_dir(&self, dir: &Path) -> bool {
+        match self.shared_cache {
+            Some(cache) => cache.dir_info(dir).exists_as_dir,
+            None => dir.is_dir(),
         }
     }
 
@@ -102,17 +381,203 @@ impl<'a> Discovery<'a> {
                 .stems()
                 .iter()
                 .any(|stem| stem.starts_with(&dir))
-                && dir.is_dir();
+                && self.dir_is_dir(&dir);
         }
-        parent.join(dirname).is_dir()
+        self.dir_is_dir(&parent.join(dirname))
     }
 
-    pub(super) fn probe<'b>(
+    fn candidate_in_dir(
         &self,
-        path: &'b str,
-        phantom_acc: Option<&mut PhantomAcc>,
+        path: &Path,
+        dir_info: Option<&DirInfo>,
+        linked: bool,
+    ) -> Option<FileKey> {
+        let options = self.resolver.options;
+        if !files::is_lazy_node_module_candidate_path(
+            &options.file_options,
+            &options.root,
+            path,
+            linked,
+        ) {
+            return None;
+        }
+        if let Some(dir_info) = dir_info {
+            if !dir_info.exists_as_dir {
+                return None;
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(entries) = &dir_info.entries {
+                let name = path.file_name()?;
+                return match entries.get(name) {
+                    None | Some(DirEntryKind::Directory) => None,
+                    Some(DirEntryKind::RegularFile) => {
+                        let real_parent = dir_info.real_parent.as_ref()?;
+                        files::lazy_node_module_file_of_real_path(
+                            &options.file_options,
+                            &options.root,
+                            path,
+                            &real_parent.join(name),
+                            linked,
+                        )
+                    }
+                    Some(DirEntryKind::Other) => files::lazy_node_module_file(
+                        &options.file_options,
+                        &options.root,
+                        path,
+                        linked,
+                    ),
+                };
+            }
+        }
+        files::lazy_node_module_file(&options.file_options, &options.root, path, linked)
+    }
+
+    fn compute_probe_entry(
+        &self,
+        normalized_path: &str,
+        linked: bool,
         package_json: bool,
-    ) -> Cow<'b, str> {
+    ) -> ProbeEntry {
+        let options = self.resolver.options;
+        let logical = Path::new(normalized_path);
+        let dir_info = self
+            .shared_cache
+            .and_then(|cache| logical.parent().map(|parent| cache.dir_info(parent)));
+        let dir_info_ref = dir_info.as_deref();
+
+        // A standalone .js.flow provides the name of the (possibly absent) .js next to its real path.
+        let declaration = if !package_json && !normalized_path.ends_with(files::FLOW_EXT) {
+            let flow_path = format!("{normalized_path}{}", files::FLOW_EXT);
+            self.candidate_in_dir(Path::new(&flow_path), dir_info_ref, linked)
+                .map(|file| {
+                    let provider = files::chop_flow_ext(&file);
+                    (file, provider)
+                })
+        } else {
+            None
+        };
+        let implementation = if declaration.is_none() {
+            self.candidate_in_dir(logical, dir_info_ref, linked)
+                .map(|file| {
+                    let provider = files::chop_flow_ext(&file);
+                    (file, provider)
+                })
+        } else {
+            None
+        };
+        let logical_key = if package_json {
+            FileKey::json_file_of_absolute(normalized_path)
+        } else {
+            files::filename_from_string(&options.file_options, normalized_path)
+        };
+        let real_phantom_key = if declaration.is_none() && implementation.is_none() {
+            compute_real_phantom_key(&options.file_options, logical, dir_info_ref, package_json)
+        } else {
+            None
+        };
+        ProbeEntry {
+            declaration,
+            implementation,
+            logical_key,
+            real_phantom_key,
+        }
+    }
+
+    fn get_probe_entry(
+        &self,
+        normalized_path: &str,
+        linked: bool,
+        package_json: bool,
+    ) -> Arc<ProbeEntry> {
+        let Some(shared) = self.shared_cache else {
+            return Arc::new(self.compute_probe_entry(normalized_path, linked, package_json));
+        };
+        let key = ProbeKey {
+            path: normalized_path.to_owned(),
+            linked,
+            package_json,
+        };
+        if let Some(local) = self.local_cache
+            && let Some(entry) = local.borrow().probes.get(&key)
+        {
+            return entry.dupe();
+        }
+        let entry = shared.probes.get_or_insert_with(key.clone(), || {
+            Arc::new(self.compute_probe_entry(normalized_path, linked, package_json))
+        });
+        if let Some(local) = self.local_cache {
+            local.borrow_mut().probes.insert(key, entry.dupe());
+        }
+        entry
+    }
+
+    fn choose_candidate(
+        &self,
+        entry: &ProbeEntry,
+        logical: &Path,
+        linked: bool,
+    ) -> Option<(FileKey, FileKey)> {
+        match &entry.declaration {
+            Some((file, provider)) if !self.is_not_found(file) => {
+                Some((file.dupe(), provider.dupe()))
+            }
+            Some(_) => {
+                // Rare: declaration existed when probed, then vanished during parse.
+                let dir_info = self
+                    .shared_cache
+                    .and_then(|cache| logical.parent().map(|parent| cache.dir_info(parent)));
+                self.candidate_in_dir(logical, dir_info.as_deref(), linked)
+                    .filter(|f| !self.is_not_found(f))
+                    .map(|file| {
+                        let provider = files::chop_flow_ext(&file);
+                        (file, provider)
+                    })
+            }
+            None => match &entry.implementation {
+                Some((file, provider)) if !self.is_not_found(file) => {
+                    Some((file.dupe(), provider.dupe()))
+                }
+                _ => None,
+            },
+        }
+    }
+
+    fn record_phantom_file_key(&self, key: FileKey, acc: &mut PhantomAcc) {
+        let mname = Modulename::eponymous_module(key);
+        let dep = self.reader().get_dependency(&mname);
+        record_phantom_dependency(mname, dep, Some(acc));
+    }
+
+    fn record_miss_real_phantom(
+        &self,
+        entry: &ProbeEntry,
+        logical: &Path,
+        package_json: bool,
+        acc: &mut PhantomAcc,
+    ) {
+        if let Some(real_key) = &entry.real_phantom_key {
+            self.record_phantom_file_key(real_key.dupe(), acc);
+        } else if entry.declaration.is_some() || entry.implementation.is_some() {
+            // Rare: entry originally hit on disk, then vanished into `not_found`.
+            let dir_info = self
+                .shared_cache
+                .and_then(|cache| logical.parent().map(|parent| cache.dir_info(parent)));
+            if let Some(real_key) = compute_real_phantom_key(
+                &self.resolver.options.file_options,
+                logical,
+                dir_info.as_deref(),
+                package_json,
+            ) {
+                self.record_phantom_file_key(real_key, acc);
+            }
+        }
+    }
+
+    pub(super) fn probe_file(
+        &self,
+        path: &str,
+        phantom_acc: Option<&mut PhantomAcc>,
+    ) -> Option<FileKey> {
         let options = self.resolver.options;
         let normalized_path = files::lexically_normalize_path(path);
         let logical = Path::new(normalized_path.as_ref());
@@ -121,49 +586,314 @@ impl<'a> Discovery<'a> {
             .as_ref()
             .is_some_and(|dir| logical.starts_with(dir));
         if !linked && !files::under_node_modules(&options.file_options, &options.root, logical) {
-            return self.resolver.resolve_symlinks(path);
-        }
-        if self.pending.borrow().is_some() {
-            return normalized_path;
-        }
-        let candidate = |path: &str| {
-            files::lazy_node_module_file(
+            let resolved = self.resolver.resolve_symlinks(path);
+            return Some(files::filename_from_string(
                 &options.file_options,
-                &options.root,
-                Path::new(path),
-                linked,
-            )
-            .filter(|f| !self.not_found.is_some_and(|files| files.contains(f)))
-        };
-        // A standalone .js.flow provides the name of the (possibly absent) .js next to its real path.
-        let declaration = if !package_json && !normalized_path.ends_with(files::FLOW_EXT) {
-            candidate(&format!("{normalized_path}{}", files::FLOW_EXT))
-        } else {
-            None
-        };
-        if let Some(file) = declaration.or_else(|| candidate(&normalized_path)) {
-            let provider = files::chop_flow_ext(&file);
+                &resolved,
+            ));
+        }
+        if self.has_pending() {
+            return None;
+        }
+        let entry = self.get_probe_entry(&normalized_path, linked, false);
+        if let Some((file, provider)) = self.choose_candidate(&entry, logical, linked) {
             if phantom_acc.is_some() && self.reader().get_parse(&file).is_none() {
                 *self.pending.borrow_mut() = Some(file);
             }
-            return Cow::Owned(provider.to_absolute());
+            return Some(provider);
         }
         // Watchers report the real path when a higher-priority candidate appears
         // under a package symlink. Record the miss there as well as at the link.
-        if let Some(acc) = phantom_acc
-            && let Some(parent) = logical.parent()
-            && let Ok(real) = files::cached_canonicalize(parent)
-            && real != parent
-            && let Some(name) = logical.file_name()
-            && let Some(path) = real.join(name).to_str()
-        {
-            let key = files::filename_from_string(&options.file_options, path);
-            let mname = Modulename::eponymous_module(key);
-            let dep = self.reader().get_dependency(&mname);
-            record_phantom_dependency(mname, dep, Some(acc));
+        if let Some(acc) = phantom_acc {
+            self.record_miss_real_phantom(&entry, logical, false, acc);
         }
-        normalized_path
+        Some(entry.logical_key.dupe())
     }
+
+    pub(super) fn parse_package(
+        &self,
+        package_filename: &str,
+        mut phantom_acc: Option<&mut PhantomAcc>,
+    ) -> Arc<PackageJson> {
+        let options = self.resolver.options;
+        let normalized_path = files::lexically_normalize_path(package_filename);
+        let logical = Path::new(normalized_path.as_ref());
+        let linked = self
+            .linked_parent
+            .as_ref()
+            .is_some_and(|dir| logical.starts_with(dir));
+        if !linked && !files::under_node_modules(&options.file_options, &options.root, logical) {
+            let resolved = self.resolver.resolve_symlinks(package_filename);
+            let file_key = FileKey::json_file_of_absolute(&resolved);
+            if let Some(acc) = phantom_acc.as_deref_mut() {
+                self.record_phantom_file_key(file_key.dupe(), acc);
+                let link_key = FileKey::json_file_of_absolute(&normalized_path);
+                if link_key != file_key {
+                    self.record_phantom_file_key(link_key, acc);
+                }
+            }
+            return self
+                .reader()
+                .get_package_info(&file_key)
+                .unwrap_or_else(|| Arc::new(PackageJson::empty()));
+        }
+        if self.has_pending() {
+            return Arc::new(PackageJson::empty());
+        }
+        let entry = self.get_probe_entry(&normalized_path, linked, true);
+        if let Some((file, _)) = self.choose_candidate(&entry, logical, linked) {
+            if let Some(acc) = phantom_acc.as_deref_mut() {
+                self.record_phantom_file_key(file.dupe(), acc);
+                if entry.logical_key != file {
+                    self.record_phantom_file_key(entry.logical_key.dupe(), acc);
+                }
+            }
+            if self.reader().get_parse(&file).is_some() {
+                return self
+                    .reader()
+                    .get_package_info(&file)
+                    .unwrap_or_else(|| Arc::new(PackageJson::empty()));
+            }
+            if let Some(shared) = self.shared_cache {
+                self.pending_packages.borrow_mut().push(file.dupe());
+                return shared.load_package_json(options, &file);
+            }
+            if phantom_acc.is_some() {
+                *self.pending.borrow_mut() = Some(file);
+            }
+            return Arc::new(PackageJson::empty());
+        }
+        if let Some(acc) = phantom_acc {
+            self.record_miss_real_phantom(&entry, logical, true, acc);
+            self.record_phantom_file_key(entry.logical_key.dupe(), acc);
+        }
+        Arc::new(PackageJson::empty())
+    }
+
+    pub(super) fn record_missing_package_json(
+        &self,
+        container_dir: &str,
+        dirname: &str,
+        package_name: &str,
+        phantom_acc: Option<&mut PhantomAcc>,
+    ) {
+        let Some(acc) = phantom_acc else {
+            return;
+        };
+        if self.has_pending() {
+            return;
+        }
+        let (file_key, link_key) = if let Some(shared) = self.shared_cache {
+            let key = MissingPackageJsonKey {
+                container_dir: FlowSmolStr::new(container_dir),
+                dirname: FlowSmolStr::new(dirname),
+                package_name: FlowSmolStr::new(package_name),
+            };
+            if let Some(local) = self.local_cache
+                && let Some(cached) = local.borrow().missing_package_jsons.get(&key)
+            {
+                cached.clone()
+            } else {
+                let pair = shared
+                    .missing_package_jsons
+                    .get_or_insert_with(key.clone(), || {
+                        missing_package_json_keys(container_dir, dirname, package_name)
+                    });
+                if let Some(local) = self.local_cache {
+                    local
+                        .borrow_mut()
+                        .missing_package_jsons
+                        .insert(key, pair.clone());
+                }
+                pair
+            }
+        } else {
+            missing_package_json_keys(container_dir, dirname, package_name)
+        };
+        self.record_phantom_file_key(file_key, acc);
+        if let Some(link_key) = link_key {
+            self.record_phantom_file_key(link_key, acc);
+        }
+    }
+
+    pub(super) fn resolve_node_module_package(
+        &self,
+        phantom_acc: Option<&mut PhantomAcc>,
+        importing_file: &FileKey,
+        container_dir: &str,
+        dirname: &str,
+        package_name: &str,
+        package_subpath: &str,
+    ) -> Option<Dependency> {
+        let options = self.resolver.options;
+        let Some(shared) = self.shared_cache else {
+            return node::resolve_relative(
+                options,
+                self,
+                phantom_acc,
+                importing_file,
+                container_dir,
+                Some(package_subpath),
+                &format!("{dirname}{}{package_name}", std::path::MAIN_SEPARATOR),
+            );
+        };
+        let Some(acc) = phantom_acc else {
+            return node::resolve_relative(
+                options,
+                self,
+                None,
+                importing_file,
+                container_dir,
+                Some(package_subpath),
+                &format!("{dirname}{}{package_name}", std::path::MAIN_SEPARATOR),
+            );
+        };
+        if self.linked_parent.is_some() || self.has_pending() {
+            return node::resolve_relative(
+                options,
+                self,
+                Some(acc),
+                importing_file,
+                container_dir,
+                Some(package_subpath),
+                &format!("{dirname}{}{package_name}", std::path::MAIN_SEPARATOR),
+            );
+        }
+        let platforms = if options.file_options.multi_platform {
+            node::ordered_allowed_implicit_platform_specific_import(
+                &options.file_options,
+                importing_file.as_str(),
+                None,
+            )
+        } else {
+            None
+        };
+        let key = PackageResolveKey {
+            container_dir: FlowSmolStr::new(container_dir),
+            dirname: FlowSmolStr::new(dirname),
+            package_name: FlowSmolStr::new(package_name),
+            subpath: FlowSmolStr::new(package_subpath),
+            platforms,
+        };
+        let cached = if let Some(local) = self.local_cache {
+            local.borrow().package_resolves.get(&key).map(Dupe::dupe)
+        } else {
+            None
+        };
+        let cached = cached.or_else(|| {
+            let entry = shared.package_resolves.get(&key)?;
+            if let Some(local) = self.local_cache {
+                local
+                    .borrow_mut()
+                    .package_resolves
+                    .insert(key.clone(), entry.dupe());
+            }
+            Some(entry)
+        });
+        if let Some(entry) = cached {
+            if let Some(file) = &entry.pending {
+                *self.pending.borrow_mut() = Some(file.dupe());
+            }
+            if !entry.pending_packages.is_empty() {
+                self.pending_packages
+                    .borrow_mut()
+                    .extend(entry.pending_packages.iter().duped());
+            }
+            for (mname, dep) in &entry.phantoms {
+                record_phantom_dependency(mname.clone(), dep.dupe(), Some(acc));
+            }
+            return entry.result.dupe();
+        }
+        let mut sub_phantom = PhantomAcc::default();
+        let saved_packages = std::mem::take(&mut *self.pending_packages.borrow_mut());
+        let result = node::resolve_relative(
+            options,
+            self,
+            Some(&mut sub_phantom),
+            importing_file,
+            container_dir,
+            Some(package_subpath),
+            &format!("{dirname}{}{package_name}", std::path::MAIN_SEPARATOR),
+        );
+        let pending = self.pending.borrow().dupe();
+        let new_packages =
+            std::mem::replace(&mut *self.pending_packages.borrow_mut(), saved_packages);
+        self.pending_packages
+            .borrow_mut()
+            .extend(new_packages.iter().duped());
+        let phantoms: Vec<(Modulename, Option<Dependency>)> =
+            if pending.is_none() && new_packages.is_empty() {
+                for (mname, dep) in &sub_phantom.0 {
+                    record_phantom_dependency(mname.clone(), dep.dupe(), Some(acc));
+                }
+                sub_phantom.0.into_iter().collect()
+            } else {
+                Vec::new()
+            };
+        let entry = Arc::new(CachedPackageResolve {
+            result: result.dupe(),
+            pending,
+            pending_packages: new_packages,
+            phantoms,
+        });
+        let entry = shared.package_resolves.insert(key.clone(), entry);
+        if let Some(local) = self.local_cache {
+            local.borrow_mut().package_resolves.insert(key, entry);
+        }
+        result
+    }
+}
+
+fn missing_package_json_keys(
+    container_dir: &str,
+    dirname: &str,
+    package_name: &str,
+) -> (FileKey, Option<FileKey>) {
+    let package_json_path = Path::new(container_dir)
+        .join(dirname)
+        .join(package_name)
+        .join("package.json");
+    let raw = package_json_path.to_str().expect("UTF-8 path");
+    let file_key = FileKey::json_file_of_absolute(raw);
+    let normalized = files::lexically_normalize_path(raw);
+    let link_key = if normalized.as_ref() != raw {
+        let link = FileKey::json_file_of_absolute(&normalized);
+        (link != file_key).then_some(link)
+    } else {
+        None
+    };
+    (file_key, link_key)
+}
+
+fn compute_real_phantom_key(
+    file_options: &files::FileOptions,
+    logical: &Path,
+    dir_info: Option<&DirInfo>,
+    package_json: bool,
+) -> Option<FileKey> {
+    let parent = logical.parent()?;
+    let real_buf;
+    let real = match dir_info {
+        Some(info) => info.real_parent.as_deref()?,
+        None => {
+            let Ok(canonical) = files::cached_canonicalize(parent) else {
+                return None;
+            };
+            real_buf = canonical;
+            real_buf.as_path()
+        }
+    };
+    if real == parent {
+        return None;
+    }
+    let name = logical.file_name()?;
+    let real_path = real.join(name);
+    let path_str = real_path.to_str()?;
+    Some(if package_json {
+        FileKey::json_file_of_absolute(path_str)
+    } else {
+        files::filename_from_string(file_options, path_str)
+    })
 }
 
 pub fn discover_import(
@@ -177,7 +907,7 @@ pub fn discover_import(
     Result<Dependency, Option<FlowImportSpecifier>>,
     Option<FileKey>,
 ) {
-    let lookup = Discovery::new(options, transaction, file, None);
+    let lookup = Discovery::new(options, transaction, file, None, None, None);
     let resolved = imported_module_with_resolver(
         options,
         &lookup,
@@ -196,8 +926,17 @@ pub fn discover_requires(
     node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
     file: &FileKey,
     not_found: &FlowOrdSet<FileKey>,
+    shared_cache: &DiscoveryCache,
+    local_cache: &RefCell<LocalDiscoveryCache>,
 ) -> Result<(), BTreeSet<FileKey>> {
-    let lookup = Discovery::new(options, transaction, file, Some(not_found));
+    let lookup = Discovery::new(
+        options,
+        transaction,
+        file,
+        Some(not_found),
+        Some(shared_cache),
+        Some(local_cache),
+    );
     let requires = lookup.resolver.get_requires_unsafe(file);
     let mut phantom_acc = PhantomAcc::default();
     let mut pending = BTreeSet::new();
@@ -216,6 +955,7 @@ pub fn discover_requires(
             if let Some(candidate) = lookup.pending.take() {
                 pending.insert(candidate);
             }
+            pending.extend(lookup.pending_packages.borrow_mut().drain(..));
             resolved
         })
         .collect();

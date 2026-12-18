@@ -1112,11 +1112,15 @@ fn wanted_filter(options: &FileOptions, path: &Path, all: bool, include_libdef: 
     all || wanted(options, include_libdef, &path_str)
 }
 
+fn is_valid_or_lib_path(options: &FileOptions, path_str: &str, include_libdef: bool) -> bool {
+    is_valid_path(options, path_str)
+        || (include_libdef && is_dynamically_discovered_builtin_ts_libdef(options, path_str))
+        || (include_libdef && is_configured_lib_file(options, path_str))
+}
+
 fn realpath_filter(options: &FileOptions, path: &Path, all: bool, include_libdef: bool) -> bool {
     let path_str = path.to_string_lossy();
-    (is_valid_path(options, &path_str)
-        || (include_libdef && is_dynamically_discovered_builtin_ts_libdef(options, &path_str))
-        || (include_libdef && is_configured_lib_file(options, &path_str)))
+    is_valid_or_lib_path(options, &path_str, include_libdef)
         && wanted_filter(options, path, all, include_libdef)
 }
 
@@ -1166,6 +1170,37 @@ pub fn linked_parent(options: &FileOptions, root: &Path, file: &FileKey) -> Opti
     Some(path)
 }
 
+/// Fast pre-filter before touching the filesystem: checks extension validity and crawl scope
+/// without running `[ignore]` globs.
+pub fn is_lazy_node_module_candidate_path(
+    options: &FileOptions,
+    root: &Path,
+    path: &Path,
+    linked: bool,
+) -> bool {
+    let path_str = path.to_string_lossy();
+    is_valid_or_lib_path(options, &path_str, true)
+        && (linked || path_is_in_crawl_scope(options, root, None, path, true))
+}
+
+/// Apply the crawl filters given a logical path and its already-verified canonical regular-file
+/// path.
+pub fn lazy_node_module_file_of_real_path(
+    options: &FileOptions,
+    root: &Path,
+    path: &Path,
+    real_path: &Path,
+    linked: bool,
+) -> Option<FileKey> {
+    if !is_lazy_node_module_candidate_path(options, root, path, linked)
+        || !wanted_filter(options, path, false, true)
+        || (real_path != path && !realpath_filter(options, real_path, false, true))
+    {
+        return None;
+    }
+    Some(filename_from_string(options, real_path.to_str()?))
+}
+
 /// Apply the crawl filters to both the requested path and the canonical heap key.
 pub fn lazy_node_module_file(
     options: &FileOptions,
@@ -1173,15 +1208,14 @@ pub fn lazy_node_module_file(
     path: &Path,
     linked: bool,
 ) -> Option<FileKey> {
-    if !(linked || path_is_in_crawl_scope(options, root, None, path, true))
-        || !realpath_filter(options, path, false, true)
-    {
+    if !is_lazy_node_module_candidate_path(options, root, path, linked) {
         return None;
     }
     let Ok(real_path) = cached_canonicalize(path) else {
         return None;
     };
     if !real_path.is_file()
+        || !wanted_filter(options, path, false, true)
         || (real_path != path && !realpath_filter(options, &real_path, false, true))
     {
         return None;

@@ -578,10 +578,17 @@ struct PendingResolutions {
     importers: FlowOrdSet<FileKey>,
 }
 
+#[derive(Default)]
+struct WorkerPendingResolutions {
+    pending: PendingResolutions,
+    local_cache: flow_services_module::LocalDiscoveryCache,
+}
+
 fn discover_candidates(
     pool: &ThreadPool,
     transaction: &Arc<Transaction>,
     options: &Arc<Options>,
+    cache: &flow_services_module::DiscoveryCache,
     parsed: &FlowOrdSet<FileKey>,
     cancelable: bool,
     not_found: &FlowOrdSet<FileKey>,
@@ -599,13 +606,14 @@ fn discover_candidates(
             None,
             parsed_files,
         );
-        let pending = flow_utils_concurrency::map_reduce::call(
+        let worker_pending = flow_utils_concurrency::map_reduce::call(
             pool,
             next,
-            |acc: &mut PendingResolutions, batch| {
+            |acc: &mut WorkerPendingResolutions, batch| {
+                let local_cache = std::cell::RefCell::new(std::mem::take(&mut acc.local_cache));
                 for file in batch {
                     if cancelable && worker_cancel::should_cancel() {
-                        return;
+                        break;
                     }
                     if let Err(candidates) = flow_services_module::discover_requires(
                         options,
@@ -613,21 +621,24 @@ fn discover_candidates(
                         &node_modules_containers,
                         &file,
                         not_found,
+                        cache,
+                        &local_cache,
                     ) {
-                        acc.candidates.extend(candidates);
-                        acc.importers.insert(file);
+                        acc.pending.candidates.extend(candidates);
+                        acc.pending.importers.insert(file);
                     }
                 }
+                acc.local_cache = local_cache.into_inner();
             },
             |acc, other| {
-                acc.candidates.extend(other.candidates);
-                acc.importers.extend(other.importers);
+                acc.pending.candidates.extend(other.pending.candidates);
+                acc.pending.importers.extend(other.pending.importers);
             },
         );
         if cancelable {
             check_recheck_canceled()?;
         }
-        Ok(pending)
+        Ok(worker_pending.pending)
     })
 }
 
@@ -644,7 +655,9 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
 ) -> Result<(M, CollatedParseResults), RecheckError> {
     let mut discovered = CollatedParseResults::default();
     let mut to_resolve = parsed.dupe();
+    let cache = flow_services_module::DiscoveryCache::new();
     loop {
+        cache.clear_wave_cache();
         let PendingResolutions {
             candidates,
             mut importers,
@@ -652,6 +665,7 @@ fn discover_dependencies<M: DuplicateProvidersMap>(
             pool,
             transaction,
             options,
+            &cache,
             &to_resolve,
             recheck.is_some(),
             &discovered.not_found,
