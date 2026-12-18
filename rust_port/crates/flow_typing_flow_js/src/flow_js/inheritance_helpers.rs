@@ -487,7 +487,7 @@ pub(super) fn inst_structural_subtype<'cx>(
                 strictness_kind,
                 lit: false,
                 check_extra_lower_dicts: false,
-                allow_flow_covariant_sub_dicts: !strictness_kind.is_typescript_loose(),
+                typescript_upper: strictness_kind.is_typescript_loose(),
                 lower_upper_subtyping_obj_ts: None,
             }
             .check_dicts(cx, &collected_lower_dicts, inst_dicts)?;

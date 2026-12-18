@@ -293,6 +293,191 @@ References:
             ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
+Error -------------------------------------------------------------------------------- index_signature_relations.ts:15:1
+
+Cannot cast `narrowWrongValue` to `{[k: string]: number}` because in the indexer property: `string` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   index_signature_relations.ts:15:1
+   15| narrowWrongValue satisfies {[k: string]: number}; // ERROR: string ~> number
+       ^^^^^^^^^^^^^^^^
+
+References:
+   index_signature_relations.ts:14:74
+   14| declare const narrowWrongValue: {[k: `a${string}`]: number, [k: number]: string};
+                                                                                ^^^^^^ [1]
+   index_signature_relations.ts:15:42
+   15| narrowWrongValue satisfies {[k: string]: number}; // ERROR: string ~> number
+                                                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- index_signature_relations.ts:27:10
+
+Cannot return `o` because in the indexer property's key: `string` [1] is incompatible with `K` [2]. [incompatible-type]
+
+   index_signature_relations.ts:27:10
+     27|   return o; // ERROR: `string` is not `K`
+                  ^
+
+References:
+   index_signature_relations.ts:26:46
+     26| function toGeneric<K extends string>(o: {[k: string]: number}): Record<K, number> {
+                                                      ^^^^^^ [1]
+   <BUILTINS>/lib.es5.js:1598:11
+   1598|     [P in K]: T;
+                   ^ [2]
+
+
+Error -------------------------------------------------------------------------------- index_signature_relations.ts:42:1
+
+Cannot cast `mixedValues` to `UnionKeyed` because `MixedValues` [1] is incompatible with `UnionKeyed` [2]. For example,
+`string` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   index_signature_relations.ts:42:1
+   42| mixedValues satisfies UnionKeyed; // ERROR: string ~> number
+       ^^^^^^^^^^^
+
+References:
+   index_signature_relations.ts:41:28
+   41| declare const mixedValues: MixedValues;
+                                  ^^^^^^^^^^^ [1]
+   index_signature_relations.ts:42:23
+   42| mixedValues satisfies UnionKeyed; // ERROR: string ~> number
+                             ^^^^^^^^^^ [2]
+   index_signature_relations.ts:39:16
+   39|   [k: symbol]: string;
+                      ^^^^^^ [3]
+   index_signature_relations.ts:35:25
+   35|   [k: string | symbol]: number;
+                               ^^^^^^ [4]
+
+
+Error -------------------------------------------------------------------------------- index_signature_relations.ts:58:1
+
+Cannot cast `narrowIface` to `StringKeyed` because `NarrowIface` [1] is incompatible with `StringKeyed` [2]. For
+example, `string` [3] is incompatible with `` `a${string}` `` [4]. [incompatible-type]
+
+   index_signature_relations.ts:58:1
+   58| narrowIface satisfies StringKeyed; // ERROR: no index signature applies to `string`
+       ^^^^^^^^^^^
+
+References:
+   index_signature_relations.ts:51:28
+   51| declare const narrowIface: NarrowIface;
+                                  ^^^^^^^^^^^ [1]
+   index_signature_relations.ts:58:23
+   58| narrowIface satisfies StringKeyed; // ERROR: no index signature applies to `string`
+                             ^^^^^^^^^^^ [2]
+   index_signature_relations.ts:56:7
+   56|   [k: string]: number;
+             ^^^^^^ [3]
+   index_signature_relations.ts:49:7
+   49|   [k: `a${string}`]: number;
+             ^^^^^^^^^^^^ [4]
+
+
+Error -------------------------------------------------------------------------------- index_signature_relations.ts:60:1
+
+Cannot cast `callable` to `{[k: string]: number}` because in the callable signature: `() => void` [1] is incompatible
+with `number` [2]. [incompatible-type]
+
+   index_signature_relations.ts:60:1
+   60| callable satisfies {[k: string]: number}; // ERROR: no index signature applies to `string`
+       ^^^^^^^^
+
+References:
+   index_signature_relations.ts:59:26
+   59| declare const callable: {(): void, [k: `a${string}`]: number};
+                                ^^^^^^^^ [1]
+   index_signature_relations.ts:60:34
+   60| callable satisfies {[k: string]: number}; // ERROR: no index signature applies to `string`
+                                        ^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------- index_signature_relations.ts:60:1
+
+Cannot cast `callable` to `{[k: string]: number}` because in the indexer property's key: `string` [1] is incompatible
+with `` `a${string}` `` [2]. [incompatible-type]
+
+   index_signature_relations.ts:60:1
+   60| callable satisfies {[k: string]: number}; // ERROR: no index signature applies to `string`
+       ^^^^^^^^
+
+References:
+   index_signature_relations.ts:60:25
+   60| callable satisfies {[k: string]: number}; // ERROR: no index signature applies to `string`
+                               ^^^^^^ [1]
+   index_signature_relations.ts:59:40
+   59| declare const callable: {(): void, [k: `a${string}`]: number};
+                                              ^^^^^^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------- index_signature_relations.ts:68:1
+
+Cannot cast `numericStringKeyed` to `NumberKeyed` because `NumericStringKeyed` [1] is incompatible with
+`NumberKeyed` [2]. For example, `number` [3] is incompatible with `` `${number}` `` [4]. [incompatible-type]
+
+   index_signature_relations.ts:68:1
+   68| numericStringKeyed satisfies NumberKeyed; // ERROR: `number` does not apply to `${number}`
+       ^^^^^^^^^^^^^^^^^^
+
+References:
+   index_signature_relations.ts:67:35
+   67| declare const numericStringKeyed: NumericStringKeyed;
+                                         ^^^^^^^^^^^^^^^^^^ [1]
+   index_signature_relations.ts:68:30
+   68| numericStringKeyed satisfies NumberKeyed; // ERROR: `number` does not apply to `${number}`
+                                    ^^^^^^^^^^^ [2]
+   index_signature_relations.ts:65:7
+   65|   [k: number]: number;
+             ^^^^^^ [3]
+   index_signature_relations.ts:62:7
+   62|   [k: `${number}`]: number;
+             ^^^^^^^^^^^ [4]
+
+
+Error ------------------------------------------------------------------------------- index_signature_relations.ts:72:10
+
+Cannot return `o` because in the indexer property's key: `string` [1] is incompatible with `` `a${K}` `` [2].
+[incompatible-type]
+
+   index_signature_relations.ts:72:10
+   72|   return o; // ERROR: `string` is not `a${K}`
+                ^
+
+References:
+   index_signature_relations.ts:71:54
+   71| function toTemplateGeneric<K extends string>(o: {[k: string]: number}): Record<`a${K}`, number> {
+                                                            ^^^^^^ [1]
+   index_signature_relations.ts:71:80
+   71| function toTemplateGeneric<K extends string>(o: {[k: string]: number}): Record<`a${K}`, number> {
+                                                                                      ^^^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------- index_signature_relations.ts:78:1
+
+Cannot cast `mixedValues` to `AliasedUnionKeyed` because `MixedValues` [1] is incompatible with `AliasedUnionKeyed` [2].
+For example, `string` [3] is incompatible with `number` [4]. [incompatible-type]
+
+   index_signature_relations.ts:78:1
+   78| mixedValues satisfies AliasedUnionKeyed; // ERROR: string ~> number
+       ^^^^^^^^^^^
+
+References:
+   index_signature_relations.ts:41:28
+   41| declare const mixedValues: MixedValues;
+                                  ^^^^^^^^^^^ [1]
+   index_signature_relations.ts:78:23
+   78| mixedValues satisfies AliasedUnionKeyed; // ERROR: string ~> number
+                             ^^^^^^^^^^^^^^^^^ [2]
+   index_signature_relations.ts:39:16
+   39|   [k: symbol]: string;
+                      ^^^^^^ [3]
+   index_signature_relations.ts:76:20
+   76|   [k: AliasedKey]: number;
+                          ^^^^^^ [4]
+
+
 Error ------------------------------------------------------------------------------- indexer_key_pattern_usage.js:23:18
 
 Cannot cast object literal to `DataAttributes` because in property `data-testid`: [incompatible-type]
@@ -1018,4 +1203,4 @@ References:
 
 
 
-Found 54 errors
+Found 63 errors

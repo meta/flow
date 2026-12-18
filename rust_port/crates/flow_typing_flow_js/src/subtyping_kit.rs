@@ -58,6 +58,7 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_common::string_case_transform;
+use flow_typing_flow_common::type_subst;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_flow_js_env::type_app_expansion;
 use flow_typing_generics::GenericId;
@@ -147,10 +148,12 @@ use flow_typing_type::type_::mk_functiontype;
 use flow_typing_type::type_::name_of_propref;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::nominal::GenericTupleElement;
+use flow_typing_type::type_::num_module_t;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::react;
 use flow_typing_type::type_::root_of_use_op;
+use flow_typing_type::type_::str_module_t;
 use flow_typing_type::type_::type_or_type_desc;
 use flow_typing_type::type_::union_rep;
 use flow_typing_type::type_::unknown_use;
@@ -2203,7 +2206,8 @@ pub(crate) struct DictsSubtypingContext<'a> {
     pub(crate) strictness_kind: TypeStrictnessKind,
     pub(crate) lit: bool,
     pub(crate) check_extra_lower_dicts: bool,
-    pub(crate) allow_flow_covariant_sub_dicts: bool,
+    /// Whether the upper index signatures are related as TypeScript relates them.
+    pub(crate) typescript_upper: bool,
     pub(crate) lower_upper_subtyping_obj_ts: Option<(Type, Type)>,
 }
 
@@ -2365,6 +2369,140 @@ impl DictsSubtypingContext<'_> {
                 check_prop_against_ud(cx, &lp_type, lower_prop_loc, ud)
             };
 
+        let key_sub = |cx: &mut Context<'cx>, a: &Type, b: &Type| {
+            flow_js_utils::indexer_key_subtype(a, b, |x, y| {
+                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, x, y)
+            })
+        };
+
+        // A TypeScript upper index signature is related as TypeScript relates it
+        // (`indexSignaturesRelatedTo`): one whose key is generic as a mapped type over that key,
+        // which the lower keys must be keys of; one whose value is `any` beside a `string` one
+        // always holds; and otherwise, for each member of its key, its value is related to those
+        // of the lower index signatures that apply to the member, or, when none does and the lower
+        // type is an object type without call signatures, whose index signatures TypeScript
+        // infers, to those of each lower one whose key applies to the member. A member that no
+        // lower index signature applies to is missing. A key applies to an index signature whose
+        // key it is a subtype of, a number also to one that covers every string, and a numeric
+        // string also to one that covers every number (`isApplicableIndexType`).
+        if self.typescript_upper {
+            let is_sub = |cx: &mut Context<'cx>, a: &Type, b: &Type| {
+                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, b)
+            };
+            let str_t = str_module_t::make(lreason.dupe());
+            let num_t = num_module_t::make(lreason.dupe());
+            let num_str_t = Type::new(TemplateLiteralT {
+                reason: lreason.dupe(),
+                from_annot: false,
+                quasis: vec![FlowSmolStr::new_inline(""), FlowSmolStr::new_inline("")],
+                types: vec![num_t.dupe()],
+            });
+            let applies = |cx: &mut Context<'cx>, k: &Type, target: &Type| {
+                Ok::<_, FlowJsException>(
+                    is_sub(cx, k, target)?
+                        || (is_sub(cx, &str_t, target)? && is_sub(cx, k, &num_t)?)
+                        || (is_sub(cx, &num_t, target)? && is_sub(cx, k, &num_str_t)?),
+                )
+            };
+            let inferable = matches!(
+                l.deref(),
+                DefT(_, d) if matches!(d.deref(), ObjT(o) if o.call_t.is_none())
+            );
+            let mut has_string_index = None;
+            for ud in udicts {
+                if !type_subst::free_var_finder(cx, None, &ud.key).is_empty() {
+                    for ld in ldicts {
+                        check_key(
+                            cx,
+                            &ld.key,
+                            ld.dict_polarity,
+                            &ud.key,
+                            ud.dict_polarity,
+                            false,
+                        )?;
+                        check_value(cx, ld, ud)?;
+                    }
+                    continue;
+                }
+                let values = FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    type_util::reason_of_t(&ud.value),
+                    &ud.value,
+                )?;
+                if values.iter().any(|t| matches!(t.deref(), AnyT(..))) {
+                    let has = match has_string_index {
+                        Some(has) => has,
+                        None => {
+                            let mut has = false;
+                            for d in udicts {
+                                if is_sub(cx, &str_t, &d.key)? {
+                                    has = true;
+                                    break;
+                                }
+                            }
+                            has_string_index = Some(has);
+                            has
+                        }
+                    };
+                    if has {
+                        continue;
+                    }
+                }
+                let members = FlowJs::possible_concrete_types_for_inspection_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    type_util::reason_of_t(&ud.key),
+                    &ud.key,
+                )?;
+                for member in &members {
+                    let mut applicable = Vec::new();
+                    for ld in ldicts {
+                        if applies(cx, member, &ld.key)? {
+                            applicable.push(ld);
+                        }
+                    }
+                    if !applicable.is_empty() {
+                        let specific = flow_js_utils::most_specific_dicts(applicable, |a, b| {
+                            is_sub(cx, a, b)
+                        })?;
+                        if let [ld] = specific.as_slice() {
+                            check_value(cx, ld, ud)?;
+                        } else {
+                            let combined_prop = flow_js_utils::get_prop_t_kit::property_of_dicts(
+                                cx,
+                                env,
+                                lreason,
+                                &specific,
+                                |t| t,
+                            );
+                            let lp_type = property::property_type(&combined_prop);
+                            check_prop_against_ud(cx, &lp_type, None, ud)?;
+                        }
+                    } else if inferable {
+                        for ld in ldicts {
+                            if applies(cx, &ld.key, member)? {
+                                check_value(cx, ld, ud)?;
+                            }
+                        }
+                    } else {
+                        let all_lkeys = flow_js_utils::union_of_dict_keys(lreason.dupe(), ldicts);
+                        FlowJs::rec_flow_t_with_env(
+                            cx,
+                            env,
+                            trace,
+                            mk_key_use_op(),
+                            member,
+                            &all_lkeys,
+                        )?;
+                    }
+                }
+            }
+            return Ok(());
+        }
+
         if let ([ld], [ud]) = (ldicts, udicts) {
             // Don't report polarity errors on keys when check_value immediately checks them.
             check_key(
@@ -2379,11 +2517,6 @@ impl DictsSubtypingContext<'_> {
             return Ok(());
         }
 
-        let key_sub = |cx: &mut Context<'cx>, a: &Type, b: &Type| {
-            flow_js_utils::indexer_key_subtype(a, b, |x, y| {
-                FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, x, y)
-            })
-        };
         let is_any_key = |cx: &mut Context<'cx>, k: &Type| {
             flow_js_utils::is_any_indexer_key(k, |x, y| {
                 FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, x, y)
@@ -2529,8 +2662,7 @@ impl DictsSubtypingContext<'_> {
                 for ld in unshadowed_sub_dicts.into_iter().chain(unshadowed_partial) {
                     check_value(cx, ld, ud)?;
                 }
-            } else if self.allow_flow_covariant_sub_dicts
-                && (lit || ud.dict_polarity == Polarity::Positive)
+            } else if (lit || ud.dict_polarity == Polarity::Positive)
                 && !ordinary_sub_dicts.is_empty()
             {
                 // Check all unshadowed sub-dicts (including numeric sub-indexers like `[number]`)
@@ -2543,29 +2675,15 @@ impl DictsSubtypingContext<'_> {
             } else {
                 let all_lkeys = flow_js_utils::union_of_dict_keys(lreason.dupe(), ldicts);
                 let lpolarity = combined_polarity(ldicts);
-                if !self.allow_flow_covariant_sub_dicts {
-                    // In TypeScript strictness, `rec_flow_p_inner` checks keys covariantly, which
-                    // would vacuously accept `{[k: `a${string}`]: T, [k: number]: T} <: {[string]: U}`
-                    // without requiring `string` to be covered. Flow `ud.key ~> all_lkeys` directly.
-                    FlowJs::rec_flow_t_with_env(
-                        cx,
-                        env,
-                        trace,
-                        mk_key_use_op(),
-                        &ud.key,
-                        &all_lkeys,
-                    )?;
-                } else {
-                    // Only report polarity errors on keys when no `check_value` runs below.
-                    check_key(
-                        cx,
-                        &all_lkeys,
-                        lpolarity,
-                        &ud.key,
-                        ud.dict_polarity,
-                        unshadowed_sub_dicts.is_empty() && unshadowed_partial.is_empty(),
-                    )?;
-                }
+                // Only report polarity errors on keys when no `check_value` runs below.
+                check_key(
+                    cx,
+                    &all_lkeys,
+                    lpolarity,
+                    &ud.key,
+                    ud.dict_polarity,
+                    unshadowed_sub_dicts.is_empty() && unshadowed_partial.is_empty(),
+                )?;
                 for ld in unshadowed_sub_dicts.into_iter().chain(unshadowed_partial) {
                     check_value(cx, ld, ud)?;
                 }
@@ -2643,7 +2761,7 @@ fn flow_obj_to_obj<'cx>(
             strictness_kind,
             lit,
             check_extra_lower_dicts: !ustrictness_kind.is_typescript_loose(),
-            allow_flow_covariant_sub_dicts: !ustrictness_kind.is_typescript_loose(),
+            typescript_upper: ustrictness_kind.is_typescript_loose(),
             lower_upper_subtyping_obj_ts: Some((l_t, u_t)),
         }
         .check_dicts(cx, ldicts, udicts)?;
