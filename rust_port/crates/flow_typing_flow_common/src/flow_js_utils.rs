@@ -1724,7 +1724,6 @@ pub mod invalid_cyclic_type_validation {
     type Acc = (BTreeSet<i32>, bool, bool);
 
     struct TvarForcingVisitor {
-        propagate_job_error: bool,
         err: Option<JobError>,
     }
 
@@ -1858,17 +1857,12 @@ pub mod invalid_cyclic_type_validation {
             let (forced_t, cyclic_err) = match cx.find_constraints(id) {
                 Constraints::FullyResolved(s) => {
                     let s = s.clone();
-                    if self.propagate_job_error {
-                        match cx.try_force_fully_resolved_tvar(&s) {
-                            Ok(t) => (t, s.already_forced_with_cyclic_error()),
-                            Err(e) => {
-                                self.err = Some(e);
-                                return (seen, force_all, true);
-                            }
+                    match cx.try_force_fully_resolved_tvar(&s) {
+                        Ok(t) => (t, s.already_forced_with_cyclic_error()),
+                        Err(e) => {
+                            self.err = Some(e);
+                            return (seen, force_all, true);
                         }
-                    } else {
-                        let t = cx.force_fully_resolved_tvar(&s);
-                        (t, s.already_forced_with_cyclic_error())
                     }
                 }
                 Constraints::Resolved(t) => (t.dupe(), false),
@@ -1930,10 +1924,7 @@ pub mod invalid_cyclic_type_validation {
         if !needs_cyclic_validation(t) {
             return Ok(());
         }
-        let mut visitor = TvarForcingVisitor {
-            propagate_job_error: true,
-            err: None,
-        };
+        let mut visitor = TvarForcingVisitor { err: None };
         visitor.type_(
             cx,
             Polarity::Positive,
@@ -1944,19 +1935,6 @@ pub mod invalid_cyclic_type_validation {
             Some(e) => Err(e),
             None => Ok(()),
         }
-    }
-
-    /// Validates a signature type for `annotation_inference` callers until `annotation_inference`
-    /// is removed.
-    pub fn validate_type_sig_type<'cx>(cx: &mut Context<'cx>, t: &Type) {
-        if !needs_cyclic_validation(t) {
-            return;
-        }
-        let mut visitor = TvarForcingVisitor {
-            propagate_job_error: false,
-            err: None,
-        };
-        visitor.type_(cx, Polarity::Positive, (BTreeSet::new(), true, false), t);
     }
 }
 

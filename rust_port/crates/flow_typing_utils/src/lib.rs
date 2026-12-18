@@ -8,8 +8,6 @@
 #![feature(deref_patterns)]
 
 pub mod abnormal;
-pub mod annotation_inference;
-pub mod avar;
 pub mod convert_types;
 pub mod exhaustive;
 pub mod members;

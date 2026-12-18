@@ -67,7 +67,6 @@ use flow_typing_context::mk_context_metadata;
 use flow_typing_type::type_;
 use flow_typing_type::type_::ModuleType;
 use flow_typing_type::type_::Type;
-use flow_typing_utils::annotation_inference;
 use flow_typing_utils::type_sig_merge;
 use flow_typing_utils::type_sig_merge::Exports;
 
@@ -734,7 +733,7 @@ pub fn mk_check_file(
                                         const_decl,
                                     )
                                 }));
-                            annotation_inference::mk_sig_tvar(cx, reason_for_tvar, resolved)
+                            type_sig_merge::mk_sig_tvar(cx, reason_for_tvar, resolved)
                         };
                         let reason2 = reason.dupe();
                         let def2 = def.dupe();
@@ -771,7 +770,7 @@ pub fn mk_check_file(
                                     &remote_ref2,
                                 )
                             }));
-                        let t = annotation_inference::mk_sig_tvar(cx, reason.dupe(), resolved);
+                        let t = type_sig_merge::mk_sig_tvar(cx, reason.dupe(), resolved);
                         let reason2 = reason.dupe();
                         let remote_ref2 = remote_ref.clone();
                         let resolved_for_extends: LazyType =
@@ -787,7 +786,7 @@ pub fn mk_check_file(
                         let reason3 = reason.dupe();
                         let t_for_extends: LazyType =
                             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                annotation_inference::mk_sig_tvar(cx, reason3, resolved_for_extends)
+                                type_sig_merge::mk_sig_tvar(cx, reason3, resolved_for_extends)
                             }));
                         let reason2 = reason.dupe();
                         let resolved_for_type: LazyType =
@@ -801,7 +800,7 @@ pub fn mk_check_file(
                             }));
                         let t_for_type: LazyType =
                             Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                                annotation_inference::mk_sig_tvar(cx, reason, resolved_for_type)
+                                type_sig_merge::mk_sig_tvar(cx, reason, resolved_for_type)
                             }));
                         (loc, name, t, t_for_extends, t_for_type)
                     }));

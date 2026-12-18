@@ -82,7 +82,6 @@ use flow_typing_type::type_::TypeStrictnessKind;
 use flow_typing_type::type_util;
 use vec1::Vec1;
 
-use crate::annotation_inference;
 use crate::type_annotation_cons_gen;
 use crate::type_operation_utils;
 
@@ -174,7 +173,7 @@ fn mk_targeted_sig_tvar<'cx>(
         let file = cx.sig_file(file_id);
         resolve(cx, &file)
     }));
-    annotation_inference::mk_sig_tvar(cx, reason, resolved)
+    mk_sig_tvar(cx, reason, resolved)
 }
 
 fn merge_targeted_module_impl<'cx, L: Ord>(
@@ -422,7 +421,11 @@ fn specialize<'cx>(
 /// lazy tvar indirection, which updates the reason on the new OpenT.
 fn reposition_sig_tvar<'cx>(cx: &mut Context<'cx>, loc: ALoc, t: Type) -> Type {
     let reason = type_util::reason_of_t(&t).dupe().reposition(loc);
-    annotation_inference::mk_sig_tvar(cx, reason, Rc::new(flow_lazy::Lazy::new_forced(t)))
+    mk_sig_lazy_tvar_result(cx, reason, move |_cx| Ok(t))
+}
+
+pub fn mk_sig_tvar<'cx>(cx: &mut Context<'cx>, reason: Reason, resolved: LazyType) -> Type {
+    mk_sig_lazy_tvar_result(cx, reason, move |cx| Ok(resolved.get_forced(cx).dupe()))
 }
 
 fn unwrap_open_t_head<'cx>(
@@ -458,13 +461,21 @@ where
             let mut src_cx = cx.switch_to(src_id);
             src_cx.run_in_signature_tvar_env(|cx| {
                 let t = f(cx)?;
-                unwrap_open_t_head(cx, &t)
+                let t = unwrap_open_t_head(cx, &t)?;
+                if !matches!(&*t, type_::TypeInner::NamespaceT(_)) {
+                    flow_js_utils::invalid_cyclic_type_validation::validate_type(cx, &t, true)?;
+                }
+                Ok(t)
             })
         },
         |cx: &mut Context<'_>, t: &Type| {
-            cx.run_in_signature_tvar_env(|cx| {
-                flow_js_utils::invalid_cyclic_type_validation::validate_type(cx, t, true)
-            })
+            if matches!(&**t, type_::TypeInner::NamespaceT(_)) {
+                cx.run_in_signature_tvar_env(|cx| {
+                    flow_js_utils::invalid_cyclic_type_validation::validate_type(cx, t, true)
+                })
+            } else {
+                Ok(())
+            }
         },
     )
 }
@@ -7894,7 +7905,7 @@ pub fn merge_builtins(
                         Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
                             once_resolved.get_forced(cx).dupe()
                         }));
-                    annotation_inference::mk_sig_tvar(cx, reason_for_tvar, resolved)
+                    mk_sig_tvar(cx, reason_for_tvar, resolved)
                 }))
             };
             (loc, name, make_type(false), make_type(true))
@@ -7920,7 +7931,7 @@ pub fn merge_builtins(
                         let file = cx.sig_file(file_id);
                         merge_remote_ref(cx, &file, reason2, &rref2)
                     }));
-                let t = annotation_inference::mk_sig_tvar(cx, reason.dupe(), resolved);
+                let t = mk_sig_tvar(cx, reason.dupe(), resolved);
                 let reason2 = reason.dupe();
                 let rref2 = rref.clone();
                 let resolved_for_extends: LazyType =
@@ -7931,7 +7942,7 @@ pub fn merge_builtins(
                 let reason3 = reason.dupe();
                 let t_for_extends: LazyType =
                     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        annotation_inference::mk_sig_tvar(cx, reason3, resolved_for_extends)
+                        mk_sig_tvar(cx, reason3, resolved_for_extends)
                     }));
                 let reason2 = reason.dupe();
                 let resolved_for_type: LazyType =
@@ -7941,7 +7952,7 @@ pub fn merge_builtins(
                     }));
                 let t_for_type: LazyType =
                     Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
-                        annotation_inference::mk_sig_tvar(cx, reason, resolved_for_type)
+                        mk_sig_tvar(cx, reason, resolved_for_type)
                     }));
                 (loc, name, t, t_for_extends, t_for_type)
             }))
