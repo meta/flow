@@ -14,3 +14,11 @@ async function testRace() {
     const y: Promise<?string> = Promise.race(x);
     const z: ?string = await y;
 }
+
+function testPromiseLikeCovariance(
+  pNum: PromiseLike<number>,
+  pUnion: PromiseLike<number | string>,
+) {
+  pNum as PromiseLike<number | string>; // ok
+  pUnion as PromiseLike<number>; // error
+}

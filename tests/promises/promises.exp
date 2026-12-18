@@ -348,6 +348,27 @@ References:
                                                 ^ [3]
 
 
+Error ----------------------------------------------------------------------------------------------- covariance.js:23:3
+
+Cannot cast `pUnion` to `PromiseLike<number>` because in type argument `T` [1]: `string` [2] is incompatible with
+`number` [3]. [incompatible-type]
+
+   covariance.js:23:3
+    23|   pUnion as PromiseLike<number>; // error
+          ^^^^^^
+
+References:
+   <BUILTINS>/misc.js:401:27
+   401| interface PromiseLike<out T> {}
+                                  ^ [1]
+   covariance.js:20:32
+    20|   pUnion: PromiseLike<number | string>,
+                                       ^^^^^^ [2]
+   covariance.js:23:25
+    23|   pUnion as PromiseLike<number>; // error
+                                ^^^^^^ [3]
+
+
 Error -------------------------------------------------------------------------------------------------- finally.js:12:1
 
 Cannot cast `p.finally(...)` to `Promise<string>` because in type argument `T` [1]: `number` [2] is incompatible with
@@ -1259,4 +1280,4 @@ References:
 
 
 
-Found 62 errors
+Found 63 errors
