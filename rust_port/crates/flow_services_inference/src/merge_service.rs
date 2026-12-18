@@ -530,7 +530,7 @@ pub fn sig_hash(
                 Table::init(module.local_defs.len(), |i| {
                     let def = module.local_defs.get(Index::<()>::new(i));
                     let mut hash_val = content_hash_of(def);
-                    if check_dirty_set && dirty_indices.contains(&i) {
+                    if check_dirty_set && dirty_indices.contains(&(i as u32)) {
                         hash_val = !hash_val;
                     }
                     let hash = Rc::new(Cell::new(hash_val));
@@ -572,7 +572,7 @@ pub fn sig_hash(
                 Table::init(module.pattern_defs.len(), |i| {
                     let pdef = module.pattern_defs.get(Index::<()>::new(i));
                     let mut hash_val = content_hash_of(pdef);
-                    if check_dirty_set && dirty_indices.contains(&i) {
+                    if check_dirty_set && dirty_indices.contains(&(i as u32)) {
                         hash_val = !hash_val;
                     }
                     let hash = Rc::new(Cell::new(hash_val));
@@ -745,7 +745,7 @@ fn merge_component(
     let mut suppressions = ErrorSuppressions::empty();
     for (file, typed_parse) in &typed_component {
         worker_cancel::check_should_cancel()?;
-        let docblock = typed_parse.docblock_unsafe(file);
+        let docblock = typed_parse.docblock_value_unsafe(file);
         let metadata = Metadata {
             overridable: OverridableMetadata {
                 strict: docblock.flow == Some(FlowMode::OptInStrict),

@@ -783,15 +783,17 @@ fn pack<'arena, 'ast>(
         )
     };
 
-    let global_augmentations = global_augs.map(|(values, types)| GlobalAugmentations {
-        values: values
-            .into_iter()
-            .map(|(k, b)| (k, pack::pack_builtin(b)))
-            .collect(),
-        types: types
-            .into_iter()
-            .map(|(k, b)| (k, pack::pack_builtin(b)))
-            .collect(),
+    let global_augmentations = global_augs.map(|(values, types)| {
+        Box::new(GlobalAugmentations {
+            values: values
+                .into_iter()
+                .map(|(k, b)| (k, pack::pack_builtin(b)))
+                .collect(),
+            types: types
+                .into_iter()
+                .map(|(k, b)| (k, pack::pack_builtin(b)))
+                .collect(),
+        })
     });
     let module_augmentations = module_augs
         .into_iter()
@@ -807,7 +809,8 @@ fn pack<'arena, 'ast>(
                 .map(|(k, b)| (k, pack::pack_builtin(b)))
                 .collect(),
         })
-        .collect();
+        .collect::<Vec<_>>()
+        .into_boxed_slice();
 
     let module = Module {
         module_kind,
@@ -903,13 +906,13 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
                     },
                     module_refs: Table::empty(),
                     local_defs: Table::empty(),
-                    dirty_local_defs: vec![],
+                    dirty_local_defs: Box::new([]),
                     remote_refs: Table::empty(),
                     pattern_defs: Table::empty(),
-                    dirty_pattern_defs: vec![],
+                    dirty_pattern_defs: Box::new([]),
                     patterns: Table::empty(),
                     global_augmentations: None,
-                    module_augmentations: vec![],
+                    module_augmentations: Box::new([]),
                 },
                 roots: BTreeMap::new(),
             },
@@ -1014,7 +1017,7 @@ pub fn parse_and_pack_targets<'arena: 'ast, 'ast>(
         dirty_pattern_defs,
         patterns,
         global_augmentations: None,
-        module_augmentations: vec![],
+        module_augmentations: Box::new([]),
     };
 
     (

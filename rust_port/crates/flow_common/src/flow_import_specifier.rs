@@ -42,6 +42,11 @@ impl Userland {
     pub fn display(&self) -> &str {
         &self.0
     }
+
+    #[inline]
+    pub fn clone_unshared(&self) -> Self {
+        Self(self.0.clone_unshared())
+    }
 }
 
 #[derive(

@@ -78,20 +78,20 @@ use dupe::Dupe;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Index<Marker> {
-    pub(crate) index: usize,
+    pub(crate) index: u32,
     pub(crate) _phantom: std::marker::PhantomData<Marker>,
 }
 
 impl<Marker> Index<Marker> {
     pub fn new(index: usize) -> Self {
         Index {
-            index,
+            index: u32::try_from(index).expect("compact table index should fit in u32"),
             _phantom: std::marker::PhantomData,
         }
     }
 
     pub fn as_usize(&self) -> usize {
-        self.index
+        self.index as usize
     }
 }
 
@@ -440,10 +440,7 @@ impl<'a, T> Builder<'a, T> {
 impl<'a, Marker> Node<'a, Marker> {
     pub fn index_opt<T>(&self) -> Option<Index<T>> {
         let index = self.inner.index.get();
-        (index >= 0).then_some(Index {
-            index: index as usize,
-            _phantom: std::marker::PhantomData,
-        })
+        (index >= 0).then(|| Index::new(index as usize))
     }
 
     pub fn index_exn<T>(&self) -> Index<T> {
@@ -462,18 +459,21 @@ pub(super) struct Indexed<'a, T> {
 }
 
 impl<'a, T> Indexed<'a, T> {
-    pub(super) fn copy<F, U>(mut self, mut f: F) -> (Table<U>, Vec<usize>)
+    pub(super) fn copy<F, U>(mut self, mut f: F) -> (Table<U>, Box<[u32]>)
     where
         F: FnMut(&T) -> U,
     {
         match self.inner.take() {
-            None => (Table(Vec::with_capacity(0)), Vec::with_capacity(0)),
+            None => (Table(Box::new([])), Box::new([])),
             Some(CompactedNodes { head, size }) => {
                 let mut dst = Vec::with_capacity(size);
                 dst.push(f(&head.take_data()));
                 let mut dirty_indices =
                     if head.mark_status.borrow().deref() == &MarkStatus::MarkedDirty {
-                        vec![head.index.get() as usize]
+                        vec![
+                            u32::try_from(head.index.get())
+                                .expect("compact table index should fit in u32"),
+                        ]
                     } else {
                         Vec::new()
                     };
@@ -484,12 +484,18 @@ impl<'a, T> Indexed<'a, T> {
                     } else {
                         dst.push(f(&node.take_data()));
                         if node.mark_status.borrow().deref() == &MarkStatus::MarkedDirty {
-                            dirty_indices.push(node.index.get() as usize);
+                            dirty_indices.push(
+                                u32::try_from(node.index.get())
+                                    .expect("compact table index should fit in u32"),
+                            );
                         }
                         node = node.next.get().unwrap();
                     }
                 }
-                (Table(dst), dirty_indices)
+                (
+                    Table(dst.into_boxed_slice()),
+                    dirty_indices.into_boxed_slice(),
+                )
             }
         }
     }
@@ -504,7 +510,7 @@ impl<'a, T> Drop for Indexed<'a, T> {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-pub struct Table<T>(Vec<T>);
+pub struct Table<T>(Box<[T]>);
 
 impl<T: std::hash::Hash> std::hash::Hash for Table<T> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
@@ -514,7 +520,7 @@ impl<T: std::hash::Hash> std::hash::Hash for Table<T> {
 
 impl<T> Table<T> {
     pub fn empty() -> Self {
-        Table(Vec::new())
+        Table(Box::new([]))
     }
 
     pub fn len(&self) -> usize {
@@ -530,19 +536,19 @@ impl<T> Table<T> {
     }
 
     pub fn get<M>(&self, index: Index<M>) -> &T {
-        &self.0[index.index]
+        &self.0[index.index as usize]
     }
 
     pub fn get_mut<M>(&mut self, index: Index<M>) -> &mut T {
-        &mut self.0[index.index]
+        &mut self.0[index.index as usize]
     }
 
     pub fn into_vec(self) -> Vec<T> {
-        self.0
+        self.0.into_vec()
     }
 
     pub fn init(size: usize, f: impl FnMut(usize) -> T) -> Self {
-        Table((0..size).map(f).collect())
+        Table((0..size).map(f).collect::<Vec<_>>().into_boxed_slice())
     }
 
     pub fn iteri(&self, mut f: impl FnMut(usize, &T)) {
@@ -552,11 +558,18 @@ impl<T> Table<T> {
     }
 
     pub fn map<U>(&self, f: impl FnMut(&T) -> U) -> Table<U> {
-        Table(self.0.iter().map(f).collect())
+        Table(self.0.iter().map(f).collect::<Vec<_>>().into_boxed_slice())
     }
 
     pub fn mapi<U>(&self, mut f: impl FnMut(usize, &T) -> U) -> Table<U> {
-        Table(self.0.iter().enumerate().map(|(i, x)| f(i, x)).collect())
+        Table(
+            self.0
+                .iter()
+                .enumerate()
+                .map(|(i, x)| f(i, x))
+                .collect::<Vec<_>>()
+                .into_boxed_slice(),
+        )
     }
 
     pub fn to_array_map<U>(&self, f: impl FnMut(&T) -> U) -> Table<U> {

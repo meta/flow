@@ -11,8 +11,6 @@ use std::sync::Arc;
 
 pub use cache::ReaderCache;
 use dupe::Dupe;
-use flow_aloc::PackedALocTable;
-use flow_common::docblock::Docblock;
 use flow_imports_exports::exports::Exports;
 use flow_imports_exports::imports::Imports;
 use flow_parser::ast::Program;
@@ -20,7 +18,6 @@ use flow_parser::file_key::FileKey;
 use flow_parser::loc::DESERIALIZE_FILE_KEY;
 use flow_parser::loc::Loc;
 use flow_parser_utils::file_sig::FileSig;
-use flow_type_sig::packed_type_sig::Module;
 use flow_type_sig::signature_error::TolerableError;
 
 fn compress(data: &[u8]) -> Vec<u8> {
@@ -53,68 +50,6 @@ pub fn deserialize_ast(file_key: &FileKey, bytes: &[u8]) -> Arc<Program<Loc, Loc
             .expect("failed to deserialize AST");
     clear_file_key();
     Arc::new(ast)
-}
-
-pub fn serialize_docblock(docblock: &Docblock) -> Vec<u8> {
-    let bytes = bincode::serde::encode_to_vec(docblock, bincode::config::standard())
-        .expect("failed to serialize Docblock");
-    compress(&bytes)
-}
-
-pub fn deserialize_docblock(file_key: &FileKey, bytes: &[u8]) -> Arc<Docblock> {
-    let decompressed = decompress(bytes);
-    set_file_key(file_key);
-    let (docblock, _): (Docblock, _) =
-        bincode::serde::decode_from_slice(&decompressed, bincode::config::standard())
-            .expect("failed to deserialize Docblock");
-    clear_file_key();
-    Arc::new(docblock)
-}
-
-pub fn serialize_aloc_table(table: &PackedALocTable) -> Vec<u8> {
-    let bytes = bincode::serde::encode_to_vec(table, bincode::config::standard())
-        .expect("failed to serialize PackedALocTable");
-    compress(&bytes)
-}
-
-pub fn deserialize_aloc_table(bytes: &[u8]) -> Arc<PackedALocTable> {
-    let decompressed = decompress(bytes);
-    let (table, _): (PackedALocTable, _) =
-        bincode::serde::decode_from_slice(&decompressed, bincode::config::standard())
-            .expect("failed to deserialize PackedALocTable");
-    Arc::new(table)
-}
-
-pub fn serialize_type_sig(module: &Module<Loc>) -> Vec<u8> {
-    let bytes = bincode::serde::encode_to_vec(module, bincode::config::standard())
-        .expect("failed to serialize type sig Module");
-    compress(&bytes)
-}
-
-pub fn deserialize_type_sig(file_key: &FileKey, bytes: &[u8]) -> Arc<Module<Loc>> {
-    let decompressed = decompress(bytes);
-    set_file_key(file_key);
-    let (module, _): (Module<Loc>, _) =
-        bincode::serde::decode_from_slice(&decompressed, bincode::config::standard())
-            .expect("failed to deserialize type sig Module");
-    clear_file_key();
-    Arc::new(module)
-}
-
-pub fn serialize_file_sig(file_sig: &FileSig) -> Vec<u8> {
-    let bytes = bincode::serde::encode_to_vec(file_sig, bincode::config::standard())
-        .expect("failed to serialize FileSig");
-    compress(&bytes)
-}
-
-pub fn deserialize_file_sig(file_key: &FileKey, bytes: &[u8]) -> Arc<FileSig> {
-    let decompressed = decompress(bytes);
-    set_file_key(file_key);
-    let (file_sig, _): (FileSig, _) =
-        bincode::serde::decode_from_slice(&decompressed, bincode::config::standard())
-            .expect("failed to deserialize FileSig");
-    clear_file_key();
-    Arc::new(file_sig)
 }
 
 pub fn serialize_exports(exports: &Exports) -> Vec<u8> {

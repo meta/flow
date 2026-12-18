@@ -56,13 +56,13 @@ pub struct Module<Loc> {
     pub module_kind: ModuleKind<Index<Loc>>,
     pub module_refs: Table<Userland>,
     pub local_defs: Table<PackedDef<Index<Loc>>>,
-    pub dirty_local_defs: Vec<usize>,
+    pub dirty_local_defs: Box<[u32]>,
     pub remote_refs: Table<RemoteRef<Index<Loc>>>,
     pub pattern_defs: Table<Packed<Index<Loc>>>,
-    pub dirty_pattern_defs: Vec<usize>,
+    pub dirty_pattern_defs: Box<[u32]>,
     pub patterns: Table<Pattern<Index<Loc>>>,
-    pub global_augmentations: Option<GlobalAugmentations<Index<Loc>>>,
-    pub module_augmentations: Vec<ModuleAugmentation<Index<Loc>>>,
+    pub global_augmentations: Option<Box<GlobalAugmentations<Index<Loc>>>>,
+    pub module_augmentations: Box<[ModuleAugmentation<Index<Loc>>]>,
 }
 
 #[derive(Debug, Hash, serde::Serialize, serde::Deserialize)]

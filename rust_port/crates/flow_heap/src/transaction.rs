@@ -1606,39 +1606,44 @@ impl Transaction {
 
     fn parse_from_serialized(serialized: SerializedParse, files: &[FileKey]) -> io::Result<Parse> {
         match serialized {
-            SerializedParse::Typed(typed) => Ok(Parse::Typed(TypedParse {
-                file_hash: typed.file_hash,
-                dts_file_kind: typed.dts_file_kind,
-                has_ts_global_augmentation: typed.has_ts_global_augmentation,
-                has_ts_augmentations: typed.has_ts_augmentations,
-                ast: typed.ast.map(|bytes| Arc::from(bytes.into_boxed_slice())),
-                docblock: typed
-                    .docblock
-                    .map(|bytes| Arc::from(bytes.into_boxed_slice())),
-                aloc_table: typed
-                    .aloc_table
-                    .map(|bytes| Arc::from(bytes.into_boxed_slice())),
-                type_sig: typed
-                    .type_sig
-                    .map(|bytes| Arc::from(bytes.into_boxed_slice())),
-                type_sig_options: None,
-                file_sig: typed
-                    .file_sig
-                    .map(|bytes| Arc::from(bytes.into_boxed_slice())),
-                exports: Arc::from(typed.exports.into_boxed_slice()),
-                requires: Arc::from(typed.requires.into_boxed_slice()),
-                resolved_requires: Some(Self::resolved_requires_from_serialized(
-                    typed.resolved_requires,
-                    files,
-                )?),
-                imports: Arc::from(typed.imports.into_boxed_slice()),
-                leader: typed
-                    .leader
-                    .map(|file| Self::file_from_index(files, file))
-                    .transpose()?,
-                sig_hash: typed.sig_hash,
-                merge_hashes: typed.merge_hashes.map(Arc::new),
-            })),
+            SerializedParse::Typed(typed) => {
+                if typed.docblock.is_some()
+                    || typed.aloc_table.is_some()
+                    || typed.type_sig.is_some()
+                {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "hh_load_heap: unexpected serialized parse payload in heap dump",
+                    ));
+                }
+                Ok(Parse::Typed(TypedParse {
+                    file_hash: typed.file_hash,
+                    dts_file_kind: typed.dts_file_kind,
+                    has_ts_global_augmentation: typed.has_ts_global_augmentation,
+                    has_ts_augmentations: typed.has_ts_augmentations,
+                    ast: typed.ast.map(|bytes| Arc::from(bytes.into_boxed_slice())),
+                    docblock: None,
+                    aloc_table: None,
+                    type_sig: None,
+                    type_sig_options: None,
+                    file_sig: typed
+                        .file_sig
+                        .map(|bytes| Arc::from(bytes.into_boxed_slice())),
+                    exports: Arc::from(typed.exports.into_boxed_slice()),
+                    requires: Arc::from(typed.requires.into_boxed_slice()),
+                    resolved_requires: Some(Self::resolved_requires_from_serialized(
+                        typed.resolved_requires,
+                        files,
+                    )?),
+                    imports: Arc::from(typed.imports.into_boxed_slice()),
+                    leader: typed
+                        .leader
+                        .map(|file| Self::file_from_index(files, file))
+                        .transpose()?,
+                    sig_hash: typed.sig_hash,
+                    merge_hashes: typed.merge_hashes.map(Arc::new),
+                }))
+            }
             SerializedParse::Untyped { file_hash } => {
                 Ok(Parse::Untyped(UntypedParse::new(file_hash)))
             }

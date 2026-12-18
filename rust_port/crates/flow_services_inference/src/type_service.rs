@@ -1659,7 +1659,7 @@ fn direct_reexport_providers(
     let Some(parse) = transaction.get_typed_parse(file) else {
         return Vec::new();
     };
-    let Some(sig) = parse.type_sig(file) else {
+    let Some(sig) = parse.type_sig() else {
         return Vec::new();
     };
     let mrefs = flow_type_sig::type_sig_utils::reexport_module_refs(&sig);
@@ -1760,7 +1760,7 @@ fn index_augmentations(
         let Some(parse) = transaction.get_typed_parse(file) else {
             continue;
         };
-        let Some(sig) = parse.type_sig(file) else {
+        let Some(sig) = parse.type_sig() else {
             continue;
         };
         if sig.global_augmentations.is_some() {
@@ -3966,7 +3966,7 @@ fn init_with_initial_state(
         if options.ts_augmentation_support.global_enabled() {
             for file in &ts_augmentation_files {
                 if let Some(parse) = transaction.get_typed_parse(file)
-                    && let Some(sig) = parse.type_sig(file)
+                    && let Some(sig) = parse.type_sig()
                 {
                     if sig.global_augmentations.is_some() {
                         augmentation_index.augmentation_files.insert(file.dupe());
@@ -4566,7 +4566,7 @@ pub fn init_from_scratch(
                 let mut augmentation_files = BTreeSet::new();
                 for file in &ts_augmentation_files {
                     if let Some(parse) = transaction.get_typed_parse(file)
-                        && let Some(sig) = parse.type_sig(file)
+                        && let Some(sig) = parse.type_sig()
                     {
                         if sig.global_augmentations.is_some() {
                             augmentation_files.insert(file.dupe());

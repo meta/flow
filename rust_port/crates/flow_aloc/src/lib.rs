@@ -13,6 +13,7 @@ use std::mem::align_of;
 use std::mem::size_of;
 use std::mem::transmute;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dupe::Dupe;
 use flow_packed_locs::packed_locs;
@@ -968,7 +969,10 @@ impl std::fmt::Display for ALoc {
 
 impl ALocTable {
     pub fn pack(&self) -> PackedALocTable {
-        PackedALocTable(packed_locs::pack(self.locs.len(), self.locs.iter()))
+        PackedALocTable(Arc::from(packed_locs::pack(
+            self.locs.len(),
+            self.locs.iter(),
+        )))
     }
 
     pub fn unpack(file: FileKey, packed: &PackedALocTable) -> Self {
@@ -981,8 +985,8 @@ impl ALocTable {
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct PackedALocTable(Vec<u8>);
+#[derive(Debug, Clone, Dupe)]
+pub struct PackedALocTable(Arc<[u8]>);
 
 #[cfg(test)]
 mod tests {

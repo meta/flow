@@ -98,9 +98,9 @@ impl<Loc> RemoteRef<Loc> {
                 strictness_kind,
             } => RemoteRef::Import {
                 id_loc: f(id_loc),
-                name: name.dupe(),
+                name: clone_unshared(name),
                 index: *index,
-                remote: remote.dupe(),
+                remote: clone_unshared(remote),
                 strictness_kind: *strictness_kind,
             },
             RemoteRef::ImportType {
@@ -111,9 +111,9 @@ impl<Loc> RemoteRef<Loc> {
                 strictness_kind,
             } => RemoteRef::ImportType {
                 id_loc: f(id_loc),
-                name: name.dupe(),
+                name: clone_unshared(name),
                 index: *index,
-                remote: remote.dupe(),
+                remote: clone_unshared(remote),
                 strictness_kind: *strictness_kind,
             },
             RemoteRef::ImportTypeof {
@@ -124,9 +124,9 @@ impl<Loc> RemoteRef<Loc> {
                 strictness_kind,
             } => RemoteRef::ImportTypeof {
                 id_loc: f(id_loc),
-                name: name.dupe(),
+                name: clone_unshared(name),
                 index: *index,
-                remote: remote.dupe(),
+                remote: clone_unshared(remote),
                 strictness_kind: *strictness_kind,
             },
             RemoteRef::ImportTypeofNs {
@@ -136,7 +136,7 @@ impl<Loc> RemoteRef<Loc> {
                 strictness_kind,
             } => RemoteRef::ImportTypeofNs {
                 id_loc: f(id_loc),
-                name: name.dupe(),
+                name: clone_unshared(name),
                 index: *index,
                 strictness_kind: *strictness_kind,
             },
@@ -147,7 +147,7 @@ impl<Loc> RemoteRef<Loc> {
                 strictness_kind,
             } => RemoteRef::ImportTypeNs {
                 id_loc: f(id_loc),
-                name: name.dupe(),
+                name: clone_unshared(name),
                 index: *index,
                 strictness_kind: *strictness_kind,
             },
@@ -158,7 +158,7 @@ impl<Loc> RemoteRef<Loc> {
                 strictness_kind,
             } => RemoteRef::ImportNs {
                 id_loc: f(id_loc),
-                name: name.dupe(),
+                name: clone_unshared(name),
                 index: *index,
                 strictness_kind: *strictness_kind,
             },
@@ -212,7 +212,7 @@ impl<Loc> PackedRef<Loc> {
             PackedRef::BuiltinRef(inner) => PackedRef::BuiltinRef(Box::new(PackedRefBuiltin {
                 ref_loc: f(&inner.ref_loc),
                 type_ref: inner.type_ref,
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
             })),
         }
     }
@@ -245,7 +245,7 @@ impl<Loc> TyRef<Loc> {
             TyRef::Qualified(inner) => TyRef::Qualified(Box::new(TyRefQualified {
                 loc: f(&inner.loc),
                 id_loc: f(&inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 qualification: Box::new(inner.qualification.map(f)),
                 strictness_kind: inner.strictness_kind,
             })),
@@ -416,7 +416,7 @@ impl<Loc> TypeExport<Loc> {
 impl<Loc> CJSModuleInfo<Loc> {
     pub fn map<Loc2>(&self, f: &impl Fn(&Loc) -> Loc2) -> CJSModuleInfo<Loc2> {
         CJSModuleInfo {
-            type_export_keys: self.type_export_keys.clone(),
+            type_export_keys: clone_vec_unshared(&self.type_export_keys),
             type_stars: self
                 .type_stars
                 .iter()
@@ -432,15 +432,15 @@ impl<Loc> CJSModuleInfo<Loc> {
 impl<Loc> ESModuleInfo<Loc> {
     pub fn map<Loc2>(&self, f: &impl Fn(&Loc) -> Loc2) -> ESModuleInfo<Loc2> {
         ESModuleInfo {
-            type_export_keys: self.type_export_keys.clone(),
+            type_export_keys: clone_vec_unshared(&self.type_export_keys),
             type_stars: self
                 .type_stars
                 .iter()
                 .map(|(loc, idx)| (f(loc), *idx))
                 .collect(),
-            export_keys: self.export_keys.clone(),
+            export_keys: clone_vec_unshared(&self.export_keys),
             stars: self.stars.iter().map(|(loc, idx)| (f(loc), *idx)).collect(),
-            ts_pending_keys: self.ts_pending_keys.clone(),
+            ts_pending_keys: clone_vec_unshared(&self.ts_pending_keys),
             strict: self.strict,
             platform_availability_set: self.platform_availability_set.clone(),
             strictness_kind: self.strictness_kind,
@@ -500,7 +500,9 @@ impl<Loc> TsPendingExport<Loc> {
             } => TsPendingExport::TsExportRef {
                 export_loc: f(export_loc),
                 ref_: ref_.map(f),
-                import_provenance: import_provenance.clone(),
+                import_provenance: import_provenance
+                    .as_ref()
+                    .map(|(idx, name)| (*idx, clone_unshared(name))),
             },
             TsPendingExport::TsExportFrom {
                 export_loc,
@@ -509,7 +511,7 @@ impl<Loc> TsPendingExport<Loc> {
             } => TsPendingExport::TsExportFrom {
                 export_loc: f(export_loc),
                 mref: *mref,
-                remote_name: remote_name.dupe(),
+                remote_name: clone_unshared(remote_name),
             },
         }
     }
@@ -626,7 +628,7 @@ impl<Loc> Pattern<Loc> {
                 strictness_kind,
             } => Pattern::PropP {
                 id_loc: f(id_loc),
-                name: name.dupe(),
+                name: clone_unshared(name),
                 def: Index {
                     index: def.index,
                     _phantom: std::marker::PhantomData,
@@ -656,7 +658,7 @@ impl<Loc> Pattern<Loc> {
                 strictness_kind,
             } => Pattern::ObjRestP {
                 loc: f(loc),
-                xs: xs.clone(),
+                xs: clone_vec_unshared(xs),
                 def: Index {
                     index: def.index,
                     _phantom: std::marker::PhantomData,

@@ -1144,7 +1144,6 @@ dependencies = [
  "bincode",
  "dupe",
  "flow_aloc",
- "flow_common",
  "flow_imports_exports",
  "flow_parser",
  "flow_parser_utils",

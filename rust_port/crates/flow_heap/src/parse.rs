@@ -10,6 +10,9 @@ use std::sync::Arc;
 use dupe::Dupe;
 use flow_aloc::PackedALocTable;
 use flow_common::docblock::Docblock;
+use flow_common::docblock::FlowMode;
+use flow_common::docblock::JsxPragma;
+use flow_common::docblock::JsxRuntimePragma;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common_modulename::HasteModuleInfo;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
@@ -151,6 +154,58 @@ pub enum MergeHashes {
     },
 }
 
+/// Compact in-memory representation of a file's docblock.
+/// The common flags fit inline with no heap allocation; rare JSX/platform pragmas spill to `extra`.
+#[derive(Debug, Clone, Dupe)]
+pub(crate) struct StoredDocblock {
+    flow: Option<FlowMode>,
+    prevent_munge: bool,
+    check_jsdoc: bool,
+    jsx_runtime: Option<JsxRuntimePragma>,
+    extra: Option<Arc<DocblockExtra>>,
+}
+
+#[derive(Debug)]
+struct DocblockExtra {
+    jsx: Option<Arc<JsxPragma>>,
+    supports_platform: Option<Vec<FlowSmolStr>>,
+}
+
+impl StoredDocblock {
+    fn from_docblock(docblock: Docblock) -> Self {
+        let extra = if docblock.jsx.is_some() || docblock.supports_platform.is_some() {
+            Some(Arc::new(DocblockExtra {
+                jsx: docblock.jsx,
+                supports_platform: docblock.supports_platform,
+            }))
+        } else {
+            None
+        };
+        Self {
+            flow: docblock.flow,
+            prevent_munge: docblock.prevent_munge,
+            check_jsdoc: docblock.check_jsdoc,
+            jsx_runtime: docblock.jsx_runtime,
+            extra,
+        }
+    }
+
+    fn to_docblock(&self) -> Docblock {
+        let (jsx, supports_platform) = match &self.extra {
+            Some(extra) => (extra.jsx.dupe(), extra.supports_platform.clone()),
+            None => (None, None),
+        };
+        Docblock {
+            flow: self.flow,
+            prevent_munge: self.prevent_munge,
+            check_jsdoc: self.check_jsdoc,
+            jsx,
+            jsx_runtime: self.jsx_runtime,
+            supports_platform,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Dupe)]
 pub struct TypedParse {
     pub(crate) file_hash: u64,
@@ -158,9 +213,9 @@ pub struct TypedParse {
     pub(crate) has_ts_global_augmentation: bool,
     pub(crate) has_ts_augmentations: bool,
     pub(crate) ast: Option<CompressedBytes>,
-    pub(crate) docblock: Option<CompressedBytes>,
-    pub(crate) aloc_table: Option<CompressedBytes>,
-    pub(crate) type_sig: Option<CompressedBytes>,
+    pub(crate) docblock: Option<StoredDocblock>,
+    pub(crate) aloc_table: Option<PackedALocTable>,
+    pub(crate) type_sig: Option<Arc<Module<Loc>>>,
     pub(crate) type_sig_options: Option<Arc<TypeSigOptions>>,
     pub(crate) file_sig: Option<CompressedBytes>,
     pub(crate) exports: CompressedBytes,
@@ -179,8 +234,8 @@ impl TypedParse {
         dts_file_kind: Option<DtsFileKind>,
         has_ts_global_augmentation: bool,
         ast: Option<Arc<Program<Loc, Loc>>>,
-        docblock: Option<Arc<Docblock>>,
-        aloc_table: Option<Arc<PackedALocTable>>,
+        docblock: Option<Docblock>,
+        aloc_table: Option<PackedALocTable>,
         type_sig: Option<Arc<Module<Loc>>>,
         type_sig_options: Option<Arc<TypeSigOptions>>,
         file_sig: Option<(Arc<FileSig>, Arc<[TolerableError<Loc>]>)>,
@@ -200,10 +255,9 @@ impl TypedParse {
             has_ts_global_augmentation,
             has_ts_augmentations,
             ast: ast.map(|a| Arc::from(flow_heap_serialization::serialize_ast(&a))),
-            docblock: docblock.map(|d| Arc::from(flow_heap_serialization::serialize_docblock(&d))),
-            aloc_table: aloc_table
-                .map(|a| Arc::from(flow_heap_serialization::serialize_aloc_table(&a))),
-            type_sig: type_sig.map(|t| Arc::from(flow_heap_serialization::serialize_type_sig(&t))),
+            docblock: docblock.map(StoredDocblock::from_docblock),
+            aloc_table,
+            type_sig,
             type_sig_options,
             file_sig: file_sig.map(|(f, e)| {
                 Arc::from(flow_heap_serialization::serialize_file_sig_with_errors(
@@ -255,10 +309,8 @@ impl TypedParse {
         self.type_sig.is_some()
     }
 
-    pub fn type_sig(&self, file: &FileKey) -> Option<Arc<Module<Loc>>> {
-        self.type_sig
-            .as_ref()
-            .map(|bytes| flow_heap_serialization::deserialize_type_sig(file, bytes))
+    pub fn type_sig(&self) -> Option<Arc<Module<Loc>>> {
+        self.type_sig.dupe()
     }
 
     pub fn tolerable_file_sig_unsafe(
@@ -271,16 +323,16 @@ impl TypedParse {
         }
     }
 
-    pub fn aloc_table_unsafe(&self, file: &FileKey) -> Arc<PackedALocTable> {
+    pub fn aloc_table_unsafe(&self, file: &FileKey) -> PackedALocTable {
         match &self.aloc_table {
-            Some(bytes) => flow_heap_serialization::deserialize_aloc_table(bytes),
+            Some(table) => table.dupe(),
             None => panic!("ALocTable not found for file: {}", file.as_str()),
         }
     }
 
     pub fn type_sig_unsafe(&self, file: &FileKey) -> Arc<Module<Loc>> {
         match &self.type_sig {
-            Some(bytes) => flow_heap_serialization::deserialize_type_sig(file, bytes),
+            Some(module) => module.dupe(),
             None => panic!("Type signature not found for file: {}", file.as_str()),
         }
     }
@@ -308,11 +360,17 @@ impl TypedParse {
         self.leader.dupe().expect("Leader should be set")
     }
 
+    pub fn docblock_value(&self) -> Option<Docblock> {
+        self.docblock.as_ref().map(StoredDocblock::to_docblock)
+    }
+
+    pub fn docblock_value_unsafe(&self, file: &FileKey) -> Docblock {
+        self.docblock_value()
+            .unwrap_or_else(|| panic!("Docblock not found for file: {}", file.as_str()))
+    }
+
     pub fn docblock_unsafe(&self, file: &FileKey) -> Arc<Docblock> {
-        match &self.docblock {
-            Some(bytes) => flow_heap_serialization::deserialize_docblock(file, bytes),
-            None => panic!("Docblock not found for file: {}", file.as_str()),
-        }
+        Arc::new(self.docblock_value_unsafe(file))
     }
 
     /// Deserialize exports from compressed bytes

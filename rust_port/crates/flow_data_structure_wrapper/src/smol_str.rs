@@ -137,6 +137,18 @@ impl FlowSmolStr {
         self.as_str().is_empty()
     }
 
+    /// Clones this string without sharing a cross-thread atomic reference count.
+    /// Inline and static strings have no reference count and are copied as-is;
+    /// heap-backed strings allocate a fresh copy with reference count 1.
+    #[inline]
+    pub fn clone_unshared(&self) -> Self {
+        if self.heap_header().is_some() {
+            Self::heap(self.as_str())
+        } else {
+            self.dupe()
+        }
+    }
+
     /// Creates a new FlowSmolStr from a `&'static str` without allocating.
     pub fn new_inline(s: &'static str) -> Self {
         let addr = s.as_ptr().addr() as u64;

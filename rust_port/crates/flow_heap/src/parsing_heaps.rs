@@ -276,12 +276,8 @@ impl Transaction {
     }
 
     pub fn get_docblock(&self, file: &FileKey) -> Option<Arc<Docblock>> {
-        self.get_typed_parse(file).and_then(|typed| {
-            typed
-                .docblock
-                .as_ref()
-                .map(|bytes| flow_heap_serialization::deserialize_docblock(file, bytes))
-        })
+        self.get_typed_parse(file)
+            .and_then(|typed| typed.docblock_value().map(Arc::new))
     }
 
     pub fn get_docblock_unsafe(&self, file: &FileKey) -> Arc<Docblock> {
@@ -289,17 +285,13 @@ impl Transaction {
         typed.docblock_unsafe(file)
     }
 
-    pub fn get_aloc_table_unsafe(&self, file: &FileKey) -> Arc<PackedALocTable> {
+    pub fn get_aloc_table_unsafe(&self, file: &FileKey) -> PackedALocTable {
         let typed = self.get_typed_parse_unsafe(file);
         typed.aloc_table_unsafe(file)
     }
 
-    pub fn get_aloc_table(&self, file: &FileKey) -> Option<Arc<PackedALocTable>> {
-        self.get_typed_parse(file).and_then(|t| {
-            t.aloc_table
-                .as_ref()
-                .map(|bytes| flow_heap_serialization::deserialize_aloc_table(bytes))
-        })
+    pub fn get_aloc_table(&self, file: &FileKey) -> Option<PackedALocTable> {
+        self.get_typed_parse(file).and_then(|t| t.aloc_table.dupe())
     }
 
     fn get_unpacked_aloc_table(&self, file: &FileKey) -> Option<Arc<ALocTable>> {
@@ -328,12 +320,8 @@ impl Transaction {
     }
 
     pub fn get_type_sig(&self, file: &FileKey) -> Option<Arc<TypeSigModule<Loc>>> {
-        self.get_typed_parse(file).and_then(|typed| {
-            typed
-                .type_sig
-                .as_ref()
-                .map(|bytes| flow_heap_serialization::deserialize_type_sig(file, bytes))
-        })
+        self.get_typed_parse(file)
+            .and_then(|typed| typed.type_sig.dupe())
     }
 
     pub fn get_exports(&self, file: &FileKey) -> Option<Arc<Exports>> {
@@ -632,8 +620,8 @@ impl Transaction {
         has_ts_global_augmentation: bool,
         haste_module_info: Option<HasteModuleInfo>,
         ast: Option<Arc<Program<Loc, Loc>>>,
-        docblock: Option<Arc<Docblock>>,
-        aloc_table: Option<Arc<PackedALocTable>>,
+        docblock: Option<Docblock>,
+        aloc_table: Option<PackedALocTable>,
         type_sig: Option<Arc<TypeSigModule<Loc>>>,
         type_sig_options: Option<Arc<TypeSigOptions>>,
         file_sig: Option<(Arc<FileSig>, Arc<[TolerableError<Loc>]>)>,

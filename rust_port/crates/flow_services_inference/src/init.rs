@@ -193,7 +193,7 @@ fn load_lib_files<'cx>(
             })
             .filter_map(|(file, ..)| {
                 let parse = reader.get_typed_parse(file)?;
-                let (strict, platform_availability_set) = match &parse.type_sig(file)?.module_kind {
+                let (strict, platform_availability_set) = match &parse.type_sig()?.module_kind {
                     ModuleKind::CJSModule { info, .. } => {
                         (info.strict, info.platform_availability_set.clone())
                     }

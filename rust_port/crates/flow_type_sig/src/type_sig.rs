@@ -24,7 +24,6 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use dupe::Dupe;
 use flow_common::flow_import_specifier;
 use flow_common::polarity::Polarity;
 use flow_common::type_strictness::TypeStrictnessKind;
@@ -34,6 +33,39 @@ pub use flow_parser::ast::types::TypeGuardKind;
 use vec1::Vec1;
 
 use crate::signature_error;
+
+/// Clone a `FlowSmolStr` without sharing a cross-thread atomic reference count.
+///
+/// Type signatures live in the shared heap and are read concurrently by every worker checking a
+/// dependent file. Heap-backed `FlowSmolStr` values share an atomic reference count in the same
+/// cache line as their UTF-8 bytes; duplicating them directly into a worker's
+/// `Context`/`PropertiesMap` causes heavy cross-core cache-line bouncing during checking.
+#[inline]
+pub(crate) fn clone_unshared(s: &FlowSmolStr) -> FlowSmolStr {
+    s.clone_unshared()
+}
+
+#[inline]
+pub(crate) fn clone_opt_unshared(s: &Option<FlowSmolStr>) -> Option<FlowSmolStr> {
+    s.as_ref().map(FlowSmolStr::clone_unshared)
+}
+
+#[inline]
+pub(crate) fn clone_vec_unshared(v: &[FlowSmolStr]) -> Vec<FlowSmolStr> {
+    v.iter().map(FlowSmolStr::clone_unshared).collect()
+}
+
+#[inline]
+pub(crate) fn clone_set_unshared(s: &BTreeSet<FlowSmolStr>) -> BTreeSet<FlowSmolStr> {
+    s.iter().map(FlowSmolStr::clone_unshared).collect()
+}
+
+#[inline]
+pub(crate) fn clone_userland_unshared(
+    u: &flow_import_specifier::Userland,
+) -> flow_import_specifier::Userland {
+    u.clone_unshared()
+}
 
 #[derive(Debug, Clone, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TArg<Loc, T> {
@@ -77,7 +109,10 @@ impl<Loc, T> TypeGuard<Loc, T> {
     ) -> TypeGuard<Loc2, T2> {
         TypeGuard {
             loc: f_loc(cx, &self.loc),
-            param_name: (f_loc(cx, &self.param_name.0), self.param_name.1.dupe()),
+            param_name: (
+                f_loc(cx, &self.param_name.0),
+                clone_unshared(&self.param_name.1),
+            ),
             type_guard: self.type_guard.as_ref().map(|t| f_t(cx, t)),
             kind: self.kind,
         }
@@ -104,7 +139,7 @@ impl<Loc, T> TParam<Loc, T> {
     ) -> TParam<Loc2, T2> {
         TParam {
             name_loc: f_loc(cx, &self.name_loc),
-            name: self.name.dupe(),
+            name: clone_unshared(&self.name),
             polarity: self.polarity,
             bound: self.bound.as_ref().map(|t| f_t(cx, t)),
             default: self.default.as_ref().map(|t| f_t(cx, t)),
@@ -193,7 +228,7 @@ pub struct FunParam<T> {
 impl<T> FunParam<T> {
     pub fn map<CX, T2>(&self, cx: &mut CX, f_t: impl Fn(&mut CX, &T) -> T2) -> FunParam<T2> {
         FunParam {
-            name: self.name.dupe(),
+            name: clone_opt_unshared(&self.name),
             t: f_t(cx, &self.t),
         }
     }
@@ -214,7 +249,7 @@ impl<Loc, T> FunRestParam<Loc, T> {
         f_t: impl Fn(&mut CX, &T) -> T2,
     ) -> FunRestParam<Loc2, T2> {
         FunRestParam {
-            name: self.name.dupe(),
+            name: clone_opt_unshared(&self.name),
             loc: f_loc(cx, &self.loc),
             t: f_t(cx, &self.t),
         }
@@ -326,7 +361,7 @@ impl<Loc, T> ComponentParam<Loc, T> {
         f_t: impl Fn(&mut CX, &T) -> T2,
     ) -> ComponentParam<Loc2, T2> {
         ComponentParam {
-            name: self.name.dupe(),
+            name: clone_unshared(&self.name),
             name_loc: f_loc(cx, &self.name_loc),
             t: f_t(cx, &self.t),
         }
@@ -440,7 +475,7 @@ impl<Loc, T> TupleElement<Loc, T> {
                 }),
             ) => TupleElement::TupleElement(Box::new(TupleElementData {
                 loc: f_loc(cx, loc),
-                name: name.dupe(),
+                name: clone_opt_unshared(name),
                 t: f_t(cx, t),
                 polarity: *polarity,
                 optional: *optional,
@@ -448,7 +483,7 @@ impl<Loc, T> TupleElement<Loc, T> {
             TupleElement::TupleSpread(deref!(TupleSpreadData { loc, name, t })) => {
                 TupleElement::TupleSpread(Box::new(TupleSpreadData {
                     loc: f_loc(cx, loc),
-                    name: name.dupe(),
+                    name: clone_opt_unshared(name),
                     t: f_t(cx, t),
                 }))
             }
@@ -794,7 +829,7 @@ pub struct ObjAnnotDict<T> {
 impl<T> ObjAnnotDict<T> {
     pub fn map<CX, T2>(&self, cx: &mut CX, f_t: impl Fn(&mut CX, &T) -> T2) -> ObjAnnotDict<T2> {
         ObjAnnotDict {
-            name: self.name.dupe(),
+            name: clone_opt_unshared(&self.name),
             polarity: self.polarity,
             key: f_t(cx, &self.key),
             value: f_t(cx, &self.value),
@@ -836,7 +871,7 @@ impl<Loc, T> ObjSpreadAnnotElem<Loc, T> {
                 dicts: dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
                 props: props
                     .iter()
-                    .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                    .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                     .collect(),
                 computed_props: computed_props
                     .iter()
@@ -884,7 +919,7 @@ impl<Loc, T> ObjValueSpreadElem<Loc, T> {
                 ObjValueSpreadElem::ObjValueSpreadSlice(Box::new(
                     props
                         .iter()
-                        .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                        .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                         .collect(),
                 ))
             }
@@ -1070,17 +1105,17 @@ impl<Loc, T> ClassSig<Loc, T> {
             static_props: self
                 .static_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             proto_props: self
                 .proto_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             own_props: self
                 .own_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             computed_own_props: self
                 .computed_own_props
@@ -1099,11 +1134,11 @@ impl<Loc, T> ClassSig<Loc, T> {
                 .collect(),
             dicts: self.dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             abstract_: self.abstract_,
-            abstract_props: self.abstract_props.clone(),
+            abstract_props: clone_set_unshared(&self.abstract_props),
             private_props: self
                 .private_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             strictness_kind: self.strictness_kind,
         }
@@ -1218,17 +1253,17 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
             static_props: self
                 .static_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             own_props: self
                 .own_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             proto_props: self
                 .proto_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             computed_own_props: self
                 .computed_own_props
@@ -1251,11 +1286,11 @@ impl<Loc, T> DeclareClassSig<Loc, T> {
             dicts: self.dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             static_dicts: self.static_dicts.iter().map(|d| d.map(cx, &f_t)).collect(),
             abstract_: self.abstract_,
-            abstract_props: self.abstract_props.clone(),
+            abstract_props: clone_set_unshared(&self.abstract_props),
             private_props: self
                 .private_props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             strictness_kind: self.strictness_kind,
         }
@@ -1319,7 +1354,7 @@ impl<Loc, T> InterfaceSig<Loc, T> {
             props: self
                 .props
                 .iter()
-                .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                 .collect(),
             computed_props: self
                 .computed_props
@@ -1740,14 +1775,14 @@ impl<Loc: Clone, T> Def<Loc, T> {
                     .custom_error_loc_opt
                     .as_ref()
                     .map(|loc| f_loc(cx, loc)),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 tparams: inner.tparams.map(cx, &f_loc, &f_t),
                 body: f_t(cx, &inner.body),
                 strictness_kind: inner.strictness_kind,
             })),
             Def::OpaqueType(inner) => Def::OpaqueType(Box::new(DefOpaqueType {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 tparams: inner.tparams.map(cx, &f_loc, &f_t),
                 lower_bound: inner.lower_bound.as_ref().map(|t| f_t(cx, t)),
                 upper_bound: inner.upper_bound.as_ref().map(|t| f_t(cx, t)),
@@ -1756,47 +1791,47 @@ impl<Loc: Clone, T> Def<Loc, T> {
             })),
             Def::Interface(inner) => Def::Interface(Box::new(DefInterface {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 tparams: inner.tparams.map(cx, &f_loc, &f_t),
                 def: inner.def.map(cx, &f_loc, &f_t),
             })),
             Def::ClassBinding(inner) => Def::ClassBinding(Box::new(DefClassBinding {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 def: inner.def.map(cx, &f_loc, &f_t),
                 namespace_types: inner
                     .namespace_types
                     .iter()
-                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                     .collect(),
             })),
             Def::DeclareClassBinding(inner) => {
                 Def::DeclareClassBinding(Box::new(DefDeclareClassBinding {
                     id_loc: f_loc(cx, &inner.id_loc),
-                    name: inner.name.dupe(),
+                    name: clone_unshared(&inner.name),
                     def: inner.def.map(cx, &f_loc, &f_t),
                     namespace_types: inner
                         .namespace_types
                         .iter()
-                        .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                        .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                         .collect(),
                 }))
             }
             Def::RecordBinding(inner) => Def::RecordBinding(Box::new(DefRecordBinding {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 def: inner.def.map(cx, &f_loc, &f_t),
-                defaulted_props: inner.defaulted_props.clone(),
+                defaulted_props: clone_set_unshared(&inner.defaulted_props),
             })),
             Def::DisabledRecordBinding(inner) => {
                 Def::DisabledRecordBinding(Box::new(DefDisabledRecordBinding {
                     id_loc: f_loc(cx, &inner.id_loc),
-                    name: inner.name.dupe(),
+                    name: clone_unshared(&inner.name),
                 }))
             }
             Def::FunBinding(inner) => Def::FunBinding(Box::new(DefFunBinding {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 async_: inner.async_,
                 generator: inner.generator,
                 fn_loc: f_loc(cx, &inner.fn_loc),
@@ -1805,31 +1840,31 @@ impl<Loc: Clone, T> Def<Loc, T> {
                     .statics
                     .iter()
                     .map(|(k, (loc, t, polarity))| {
-                        (k.dupe(), (f_loc(cx, loc), f_t(cx, t), *polarity))
+                        (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t), *polarity))
                     })
                     .collect(),
                 namespace_types: inner
                     .namespace_types
                     .iter()
-                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                     .collect(),
             })),
             Def::DeclareFun(inner) => Def::DeclareFun(Box::new(DefDeclareFun {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 fn_loc: f_loc(cx, &inner.fn_loc),
                 def: inner.def.map(cx, &f_loc, &f_t),
                 statics: inner
                     .statics
                     .iter()
                     .map(|(k, (loc, t, polarity))| {
-                        (k.dupe(), (f_loc(cx, loc), f_t(cx, t), *polarity))
+                        (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t), *polarity))
                     })
                     .collect(),
                 namespace_types: inner
                     .namespace_types
                     .iter()
-                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                     .collect(),
                 tail: inner
                     .tail
@@ -1841,64 +1876,81 @@ impl<Loc: Clone, T> Def<Loc, T> {
             })),
             Def::ComponentBinding(inner) => Def::ComponentBinding(Box::new(DefComponentBinding {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 fn_loc: f_loc(cx, &inner.fn_loc),
                 def: inner.def.map(cx, &f_loc, &f_t),
             })),
             Def::DisabledComponentBinding(inner) => {
                 Def::DisabledComponentBinding(Box::new(DefDisabledComponentBinding {
                     id_loc: f_loc(cx, &inner.id_loc),
-                    name: inner.name.dupe(),
+                    name: clone_unshared(&inner.name),
                 }))
             }
             Def::Variable(inner) => Def::Variable(Box::new(DefVariable {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 def: f_t(cx, &inner.def),
                 namespace_types: inner
                     .namespace_types
                     .iter()
-                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                     .collect(),
             })),
             Def::Parameter(inner) => Def::Parameter(Box::new(DefParameter {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 def: f_t(cx, &inner.def),
                 tparams: inner.tparams.map(cx, &f_loc, &f_t),
                 strictness_kind: inner.strictness_kind,
             })),
             Def::EnumBinding(inner) => Def::EnumBinding(Box::new(DefEnumBinding {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 rep: inner.rep,
                 members: inner
                     .members
                     .iter()
-                    .map(|(k, loc)| (k.dupe(), f_loc(cx, loc)))
+                    .map(|(k, loc)| (clone_unshared(k), f_loc(cx, loc)))
                     .collect(),
-                member_values: inner.member_values.clone(),
+                member_values: inner.member_values.as_ref().map(|map| {
+                    map.iter()
+                        .map(|(k, v)| {
+                            let v = match v {
+                                TsEnumMemberValue::TSEnumMemberNumber(n, raw) => {
+                                    TsEnumMemberValue::TSEnumMemberNumber(*n, clone_unshared(raw))
+                                }
+                                TsEnumMemberValue::TSEnumMemberString(s) => {
+                                    TsEnumMemberValue::TSEnumMemberString(clone_unshared(s))
+                                }
+                                TsEnumMemberValue::TSEnumMemberComputed => {
+                                    TsEnumMemberValue::TSEnumMemberComputed
+                                }
+                            };
+                            (clone_unshared(k), v)
+                        })
+                        .collect()
+                }),
                 has_unknown_members: inner.has_unknown_members,
                 strictness_kind: inner.strictness_kind,
             })),
             Def::DisabledEnumBinding(inner) => {
                 Def::DisabledEnumBinding(Box::new(DefDisabledEnumBinding {
                     id_loc: f_loc(cx, &inner.id_loc),
-                    name: inner.name.dupe(),
+                    name: clone_unshared(&inner.name),
                 }))
             }
             Def::NamespaceBinding(inner) => Def::NamespaceBinding(Box::new(DefNamespaceBinding {
                 id_loc: f_loc(cx, &inner.id_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
                 values: inner
                     .values
                     .iter()
-                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                     .collect(),
                 types: inner
                     .types
                     .iter()
-                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                     .collect(),
                 strictness_kind: inner.strictness_kind,
             })),
@@ -2160,28 +2212,32 @@ impl<Loc, T> Value<Loc, T> {
                 statics: inner
                     .statics
                     .iter()
-                    .map(|(k, (loc, t))| (k.dupe(), (f_loc(cx, loc), f_t(cx, t))))
+                    .map(|(k, (loc, t))| (clone_unshared(k), (f_loc(cx, loc), f_t(cx, t))))
                     .collect(),
             })),
             Value::StringVal(loc) => Value::StringVal(Box::new(f_loc(cx, loc))),
             Value::StringLit(inner) => {
-                Value::StringLit(Box::new((f_loc(cx, &inner.0), inner.1.dupe())))
+                Value::StringLit(Box::new((f_loc(cx, &inner.0), clone_unshared(&inner.1))))
             }
             Value::TemplateLiteral(inner) => {
                 Value::TemplateLiteral(Box::new(ValueTemplateLiteral {
                     loc: f_loc(cx, &inner.loc),
-                    quasis: inner.quasis.clone(),
+                    quasis: clone_vec_unshared(&inner.quasis),
                     types: inner.types.iter().map(|t| f_t(cx, t)).collect(),
                 }))
             }
             Value::NumberVal(loc) => Value::NumberVal(Box::new(f_loc(cx, loc))),
-            Value::NumberLit(inner) => {
-                Value::NumberLit(Box::new((f_loc(cx, &inner.0), inner.1, inner.2.dupe())))
-            }
+            Value::NumberLit(inner) => Value::NumberLit(Box::new((
+                f_loc(cx, &inner.0),
+                inner.1,
+                clone_unshared(&inner.2),
+            ))),
             Value::BigIntVal(loc) => Value::BigIntVal(Box::new(f_loc(cx, loc))),
-            Value::BigIntLit(inner) => {
-                Value::BigIntLit(Box::new((f_loc(cx, &inner.0), inner.1, inner.2.dupe())))
-            }
+            Value::BigIntLit(inner) => Value::BigIntLit(Box::new((
+                f_loc(cx, &inner.0),
+                inner.1,
+                clone_unshared(&inner.2),
+            ))),
             Value::BooleanVal(loc) => Value::BooleanVal(Box::new(f_loc(cx, loc))),
             Value::BooleanLit(inner) => Value::BooleanLit(Box::new((f_loc(cx, &inner.0), inner.1))),
             Value::UniqueSymbol(loc) => Value::UniqueSymbol(Box::new(f_loc(cx, loc))),
@@ -2190,11 +2246,11 @@ impl<Loc, T> Value<Loc, T> {
                 Value::DeclareModuleImplicitlyExportedObject(Box::new(
                     ValueDeclareModuleImplicitlyExportedObject {
                         loc: f_loc(cx, &inner.loc),
-                        module_name: inner.module_name.clone(),
+                        module_name: clone_userland_unshared(&inner.module_name),
                         props: inner
                             .props
                             .iter()
-                            .map(|(k, v)| (k.dupe(), v.map(cx, f_loc, f_t)))
+                            .map(|(k, v)| (clone_unshared(k), v.map(cx, f_loc, f_t)))
                             .collect(),
                         strictness_kind: inner.strictness_kind,
                     },
@@ -2210,7 +2266,7 @@ impl<Loc, T> Value<Loc, T> {
                 props: inner
                     .props
                     .iter()
-                    .map(|(k, v)| (k.dupe(), v.map(cx, f_loc, f_t)))
+                    .map(|(k, v)| (clone_unshared(k), v.map(cx, f_loc, f_t)))
                     .collect(),
                 strictness_kind: inner.strictness_kind,
             })),
@@ -2979,14 +3035,18 @@ impl<Loc, T> Annot<Loc, T> {
                 Annot::ReadOnlyArray(Box::new((f_loc(cx, &inner.0), f_t(cx, &inner.1))))
             }
             Annot::SingletonString(inner) => {
-                Annot::SingletonString(Box::new((f_loc(cx, &inner.0), inner.1.dupe())))
+                Annot::SingletonString(Box::new((f_loc(cx, &inner.0), clone_unshared(&inner.1))))
             }
-            Annot::SingletonNumber(inner) => {
-                Annot::SingletonNumber(Box::new((f_loc(cx, &inner.0), inner.1, inner.2.dupe())))
-            }
-            Annot::SingletonBigInt(inner) => {
-                Annot::SingletonBigInt(Box::new((f_loc(cx, &inner.0), inner.1, inner.2.dupe())))
-            }
+            Annot::SingletonNumber(inner) => Annot::SingletonNumber(Box::new((
+                f_loc(cx, &inner.0),
+                inner.1,
+                clone_unshared(&inner.2),
+            ))),
+            Annot::SingletonBigInt(inner) => Annot::SingletonBigInt(Box::new((
+                f_loc(cx, &inner.0),
+                inner.1,
+                clone_unshared(&inner.2),
+            ))),
             Annot::SingletonBoolean(inner) => {
                 Annot::SingletonBoolean(Box::new((f_loc(cx, &inner.0), inner.1)))
             }
@@ -3005,13 +3065,13 @@ impl<Loc, T> Annot<Loc, T> {
             Annot::TemplateLiteral(inner) => {
                 Annot::TemplateLiteral(Box::new(AnnotTemplateLiteral {
                     loc: f_loc(cx, &inner.loc),
-                    quasis: inner.quasis.clone(),
+                    quasis: clone_vec_unshared(&inner.quasis),
                     types: inner.types.iter().map(|t| f_t(cx, t)).collect(),
                 }))
             }
             Annot::Typeof(inner) => Annot::Typeof(Box::new(AnnotTypeof {
                 loc: f_loc(cx, &inner.loc),
-                qname: inner.qname.clone(),
+                qname: clone_vec_unshared(&inner.qname),
                 t: f_t(cx, &inner.t),
                 targs: inner
                     .targs
@@ -3020,13 +3080,13 @@ impl<Loc, T> Annot<Loc, T> {
             })),
             Annot::Bound(inner) => Annot::Bound(Box::new(AnnotBound {
                 ref_loc: f_loc(cx, &inner.ref_loc),
-                name: inner.name.dupe(),
+                name: clone_unshared(&inner.name),
             })),
             Annot::NoInfer(t) => Annot::NoInfer(Box::new(f_t(cx, t))),
             Annot::PropertyType(inner) => Annot::PropertyType(Box::new(AnnotPropertyType {
                 loc: f_loc(cx, &inner.loc),
                 obj: f_t(cx, &inner.obj),
-                prop: inner.prop.dupe(),
+                prop: clone_unshared(&inner.prop),
             })),
             Annot::ElementType(inner) => Annot::ElementType(Box::new(AnnotElementType {
                 loc: f_loc(cx, &inner.loc),
@@ -3086,9 +3146,11 @@ impl<Loc, T> Annot<Loc, T> {
                 Annot::Values(Box::new((f_loc(cx, &inner.0), f_t(cx, &inner.1))))
             }
             Annot::Exact(inner) => Annot::Exact(Box::new((f_loc(cx, &inner.0), f_t(cx, &inner.1)))),
-            Annot::ExportsT(inner) => {
-                Annot::ExportsT(Box::new((f_loc(cx, &inner.0), inner.1.clone(), inner.2)))
-            }
+            Annot::ExportsT(inner) => Annot::ExportsT(Box::new((
+                f_loc(cx, &inner.0),
+                clone_userland_unshared(&inner.1),
+                inner.2,
+            ))),
             Annot::Conditional(inner) => Annot::Conditional(Box::new(AnnotConditional {
                 loc: f_loc(cx, &inner.loc),
                 distributive_tparam: inner
@@ -3143,7 +3205,7 @@ impl<Loc, T> Annot<Loc, T> {
                 props: inner
                     .props
                     .iter()
-                    .map(|(k, v)| (k.dupe(), v.map(cx, &f_loc, &f_t)))
+                    .map(|(k, v)| (clone_unshared(k), v.map(cx, &f_loc, &f_t)))
                     .collect(),
                 computed_props: inner
                     .computed_props
@@ -3200,9 +3262,9 @@ impl<T> Op<T> {
     pub fn map<CX, T2>(&self, cx: &mut CX, f_t: impl Fn(&mut CX, &T) -> T2) -> Op<T2> {
         match self {
             Op::Arith(deref!((op, t))) => Op::Arith(Box::new((*op, f_t(cx, t)))),
-            Op::GetProp(s) => Op::GetProp(s.clone()),
-            Op::TypeofMember(s) => Op::TypeofMember(s.clone()),
-            Op::AliasMember(s) => Op::AliasMember(s.clone()),
+            Op::GetProp(s) => Op::GetProp(Box::new(clone_unshared(s))),
+            Op::TypeofMember(s) => Op::TypeofMember(Box::new(clone_unshared(s))),
+            Op::AliasMember(s) => Op::AliasMember(Box::new(clone_unshared(s))),
             Op::GetElem(deref!(t)) => Op::GetElem(Box::new(f_t(cx, t))),
             Op::Unary(op) => Op::Unary(*op),
             Op::Update => Op::Update,

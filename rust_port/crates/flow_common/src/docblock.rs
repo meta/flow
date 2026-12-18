@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use dupe::Dupe;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast::expression::Expression;
 use flow_parser::loc::Loc;
@@ -15,6 +16,7 @@ use flow_parser::loc::Loc;
     Debug,
     Clone,
     Copy,
+    Dupe,
     PartialEq,
     Eq,
     serde::Serialize,
@@ -37,6 +39,7 @@ pub struct JsxPragma {
     Debug,
     Clone,
     Copy,
+    Dupe,
     PartialEq,
     Eq,
     serde::Serialize,
