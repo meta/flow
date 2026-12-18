@@ -190,42 +190,9 @@ impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, !> for JsdocTypeNormalizer {
                     }),
                 })
             }
-            TypeInner::ConstructorType {
-                loc,
-                abstract_,
-                from_jsdoc: false,
-                inner,
-            } => types::Type::new(TypeInner::ConstructorType {
-                loc: loc.dupe(),
-                abstract_: *abstract_,
-                from_jsdoc: true,
-                inner: inner.dupe(),
-            }),
             TypeInner::Generic { loc, inner } => normalize_jsdoc_generic(loc.dupe(), inner),
             _ => mapped,
         }
-    }
-
-    fn map_generic_identifier_import_type(
-        &mut self,
-        import_type: &'ast types::generic::ImportType<Loc, Loc>,
-    ) -> types::generic::ImportType<Loc, Loc> {
-        let mut mapped = ast_visitor::map_generic_identifier_import_type_default(self, import_type);
-        mapped.from_jsdoc = true;
-        mapped
-    }
-
-    fn map_typeof_expression(
-        &mut self,
-        target: &'ast types::typeof_::Target<Loc, Loc>,
-    ) -> types::typeof_::Target<Loc, Loc> {
-        let mut mapped = ast_visitor::map_typeof_expression_default(self, target);
-        if let types::typeof_::Target::Import(it) = &mut mapped {
-            let mut updated = (**it).clone();
-            updated.from_jsdoc = true;
-            *it = Arc::new(updated);
-        }
-        mapped
     }
 }
 

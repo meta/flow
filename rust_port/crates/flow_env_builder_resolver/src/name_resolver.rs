@@ -10054,7 +10054,6 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             | TypeInner::ConstructorType {
                 loc: _,
                 abstract_: _,
-                from_jsdoc: _,
                 inner: _,
             }
             | TypeInner::Component { loc: _, inner: _ }

@@ -713,10 +713,7 @@ mod tests {
         ));
         assert!(matches!(
             parse_ty("* @type {function(new: Date, string)} ").deref(),
-            TypeInner::ConstructorType {
-                from_jsdoc: true,
-                ..
-            }
+            TypeInner::ConstructorType { .. }
         ));
         assert!(matches!(
             parse_ty("* @type {string?[]} ").deref(),
@@ -742,7 +739,7 @@ mod tests {
             types::function::ParamKind::Labeled { name, .. } if name.name == "String"
         ));
 
-        // Import types are marked `from_jsdoc: true`.
+        // Import types parse to an `ImportTypeAnnot` qualification.
         let import_t = parse_ty("* @type {import('./types').Pet} ");
         let TypeInner::Generic { inner: g, .. } = import_t.deref() else {
             panic!("expected Generic");
@@ -752,7 +749,7 @@ mod tests {
         };
         assert!(matches!(
             &q.qualification,
-            types::generic::Identifier::ImportTypeAnnot(it) if it.from_jsdoc
+            types::generic::Identifier::ImportTypeAnnot(_)
         ));
 
         // Combined tags (`@flow` / `@deprecated` + `@type`) and nested braces in `@param`.

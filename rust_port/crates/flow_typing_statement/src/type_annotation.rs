@@ -2077,7 +2077,6 @@ fn convert_inner<'a>(
                         (ast::types::generic::ImportType {
                             loc: (import_loc.dupe(), m),
                             source: source.clone(),
-                            from_jsdoc: import.from_jsdoc,
                             comments: import_comments.clone(),
                         })
                         .into(),
@@ -3886,7 +3885,6 @@ fn convert_inner<'a>(
         TypeInner::ConstructorType {
             loc,
             abstract_,
-            from_jsdoc,
             inner: func,
         } => {
             // Desugar `new (params) => T` to an inline interface whose [inst_construct_t]
@@ -4002,7 +4000,6 @@ fn convert_inner<'a>(
             ast::types::Type::new(TypeInner::ConstructorType {
                 loc: (loc.dupe(), with_construct),
                 abstract_: *abstract_,
-                from_jsdoc: *from_jsdoc,
                 inner: func_ast.into(),
             })
         }
@@ -4198,7 +4195,6 @@ fn convert_qualification_with_lookup_mode<'a>(
                     ast::types::generic::ImportType {
                         loc: (import.loc.dupe(), t),
                         source: import.source.clone(),
-                        from_jsdoc: import.from_jsdoc,
                         comments: import.comments.dupe(),
                     }
                     .into(),
@@ -4495,7 +4491,6 @@ fn convert_typeof<'a>(
                     ast::types::generic::ImportType {
                         loc: (import.loc.dupe(), t),
                         source: import.source.clone(),
-                        from_jsdoc: import.from_jsdoc,
                         comments: import.comments.dupe(),
                     }
                     .into(),

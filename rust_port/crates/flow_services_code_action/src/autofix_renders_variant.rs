@@ -79,14 +79,10 @@ impl NormalizeTypeLocAndCommentMapper {
                 inner: inner.dupe(),
             },
             TypeInner::ConstructorType {
-                abstract_,
-                from_jsdoc,
-                inner,
-                ..
+                abstract_, inner, ..
             } => TypeInner::ConstructorType {
                 loc: LOC_NONE,
                 abstract_: *abstract_,
-                from_jsdoc: *from_jsdoc,
                 inner: inner.dupe(),
             },
             TypeInner::Component { inner, .. } => TypeInner::Component {
