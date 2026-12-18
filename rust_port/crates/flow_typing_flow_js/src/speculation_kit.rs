@@ -735,12 +735,6 @@ where
                 let (use_op, upper) = match upper {
                     IntersectionUpper::Use(use_op, upper) => (use_op, upper),
                     IntersectionUpper::Call(call) => {
-                        default_resolve::default_resolve_call(
-                            env,
-                            Some(&resolve_callee_pair),
-                            reason_lower.loc().dupe(),
-                            call,
-                        );
                         flow_js_utils::add_output_with_env(
                             cx,
                             env,
@@ -752,30 +746,35 @@ where
                                 },
                             )),
                         )?;
+                        default_resolve::default_resolve_call(
+                            env,
+                            Some(&resolve_callee_pair),
+                            reason_lower.loc().dupe(),
+                            call,
+                        );
                         return Ok(());
                     }
                     IntersectionUpper::Method(data) => {
+                        flow_js_utils::add_output_with_env(
+                            cx,
+                            env,
+                            ErrorMessage::EIncompatibleSpeculation(Box::new(
+                                EIncompatibleSpeculationData {
+                                    use_op: Some(data.use_op.dupe()),
+                                    loc: data.reason.loc().dupe(),
+                                    branches: msgs,
+                                },
+                            )),
+                        )?;
                         default_resolve::default_resolve_method(
                             env,
                             Some(&resolve_callee_pair),
                             reason_lower.loc().dupe(),
                             data,
                         );
-                        flow_js_utils::add_output_with_env(
-                            cx,
-                            env,
-                            ErrorMessage::EIncompatibleSpeculation(Box::new(
-                                EIncompatibleSpeculationData {
-                                    use_op: Some(data.use_op.dupe()),
-                                    loc: data.reason.loc().dupe(),
-                                    branches: msgs,
-                                },
-                            )),
-                        )?;
                         return Ok(());
                     }
                     IntersectionUpper::GetProp(data) => {
-                        default_resolve::default_resolve_get_prop(reason_lower.loc().dupe(), data);
                         flow_js_utils::add_output_with_env(
                             cx,
                             env,
@@ -787,6 +786,7 @@ where
                                 },
                             )),
                         )?;
+                        default_resolve::default_resolve_get_prop(reason_lower.loc().dupe(), data);
                         return Ok(());
                     }
                 };
