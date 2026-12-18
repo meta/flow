@@ -526,7 +526,7 @@ Flags: --pretty
       "name":"JSXElementConstructor",
       "type":"type JSXElementConstructor<in P extends interface {} = {...}> = component(...P)"
     },
-    {"name":"Key","type":"type Key = string | number"},
+    {"name":"Key","type":"type Key = string | number | bigint"},
     {
       "name":"KeyboardEvent",
       "type":"type KeyboardEvent<T = Element> = React.UIEvent<T>"

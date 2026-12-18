@@ -368,6 +368,7 @@ Error --------------------------------------------------------------------------
 Cannot create `C` element because in property `key`: [incompatible-type]
  - Either object literal [1] is incompatible with `string` [2].
  - Or object literal [1] is incompatible with `number` [3].
+ - Or object literal [1] is incompatible with `bigint` [4].
 
    create_element.js:25:49
    25| const _h = <C foo={3} bar="string" baz={4} key={{bad: 3}} />; // Error bad key
@@ -375,11 +376,14 @@ Cannot create `C` element because in property `key`: [incompatible-type]
 
 References:
    <BUILTINS>/react.js:79:26
-   79| declare type React$Key = string | number;
+   79| declare type React$Key = string | number | bigint;
                                 ^^^^^^ [2]
    <BUILTINS>/react.js:79:35
-   79| declare type React$Key = string | number;
+   79| declare type React$Key = string | number | bigint;
                                          ^^^^^^ [3]
+   <BUILTINS>/react.js:79:44
+   79| declare type React$Key = string | number | bigint;
+                                                  ^^^^^^ [4]
 
 
 Error ---------------------------------------------------------------------------------------------- destructors.js:9:13

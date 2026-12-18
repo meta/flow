@@ -404,33 +404,33 @@ References:
                       ^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:161:2
+Error ---------------------------------------------------------------------------------------------------- test.js:165:2
 
 Cannot create `Field` element because `{value: 1}` [1] is incompatible with
 `interface {onChange(this: InputProps, value: number): void; readonly value: number}` [2]. For example, property
 `onChange` is missing in `{value: 1}` [1] but exists in
 `{onChange(this: InputProps, value: number): void, readonly value: number, ...}` [2]. [incompatible-type]
 
-   test.js:161:2
-   161| <Field value={1} />; // error: missing onChange
+   test.js:165:2
+   165| <Field value={1} />; // error: missing onChange
          ^^^^^
 
 References:
-   test.js:161:1
-   161| <Field value={1} />; // error: missing onChange
+   test.js:165:1
+   165| <Field value={1} />; // error: missing onChange
         ^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:159:23
-   159| const Field: React.FC<InputProps> = Input;
+   test.js:163:23
+   163| const Field: React.FC<InputProps> = Input;
                               ^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:163:21
+Error --------------------------------------------------------------------------------------------------- test.js:167:21
 
 Cannot call `inputProps.onChange` with `'bad'` bound to `value` because `"bad"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.js:163:21
-   163| inputProps.onChange('bad'); // error: string ~> number
+   test.js:167:21
+   167| inputProps.onChange('bad'); // error: string ~> number
                             ^^^^^ [1]
 
 References:

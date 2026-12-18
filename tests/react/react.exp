@@ -1205,111 +1205,119 @@ References:
              ^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- key.js:10:11
+Error ----------------------------------------------------------------------------------------------------- key.js:11:11
 
 Cannot create `Foo` element because in property `key`: [incompatible-type]
  - Either `true` [1] is incompatible with `string` [2].
  - Or `true` [1] is incompatible with `number` [3].
+ - Or `true` [1] is incompatible with `bigint` [4].
 
-   key.js:10:11
-   10| <Foo key={true} />; // Error
+   key.js:11:11
+   11| <Foo key={true} />; // Error
                  ^^^^ [1]
 
 References:
    <BUILTINS>/react.js:79:26
-   79| declare type React$Key = string | number;
+   79| declare type React$Key = string | number | bigint;
                                 ^^^^^^ [2]
    <BUILTINS>/react.js:79:35
-   79| declare type React$Key = string | number;
+   79| declare type React$Key = string | number | bigint;
                                          ^^^^^^ [3]
+   <BUILTINS>/react.js:79:44
+   79| declare type React$Key = string | number | bigint;
+                                                  ^^^^^^ [4]
 
 
-Error ----------------------------------------------------------------------------------------------------- key.js:19:16
+Error ----------------------------------------------------------------------------------------------------- key.js:21:16
 
 Cannot create `FooExact` element because in property `key`: [incompatible-type]
  - Either `true` [1] is incompatible with `string` [2].
  - Or `true` [1] is incompatible with `number` [3].
+ - Or `true` [1] is incompatible with `bigint` [4].
 
-   key.js:19:16
-   19| <FooExact key={true} />; // Error
+   key.js:21:16
+   21| <FooExact key={true} />; // Error
                       ^^^^ [1]
 
 References:
    <BUILTINS>/react.js:79:26
-   79| declare type React$Key = string | number;
+   79| declare type React$Key = string | number | bigint;
                                 ^^^^^^ [2]
    <BUILTINS>/react.js:79:35
-   79| declare type React$Key = string | number;
+   79| declare type React$Key = string | number | bigint;
                                          ^^^^^^ [3]
+   <BUILTINS>/react.js:79:44
+   79| declare type React$Key = string | number | bigint;
+                                                  ^^^^^^ [4]
 
 
-Error ----------------------------------------------------------------------------------------------------- key.js:21:10
+Error ----------------------------------------------------------------------------------------------------- key.js:23:10
 
 Cannot spread [1] an object that contains a `key` property [2] [invalid-spread-prop]
 
-   key.js:21:10
-   21| <Foo {...{key: 42}} />; // error
+   key.js:23:10
+   23| <Foo {...{key: 42}} />; // error
                 ^^^^^^^^^ [1]
 
 References:
-   key.js:21:11
-   21| <Foo {...{key: 42}} />; // error
+   key.js:23:11
+   23| <Foo {...{key: 42}} />; // error
                  ^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- key.js:24:14
+Error ----------------------------------------------------------------------------------------------------- key.js:26:14
 
 Cannot spread [1] an object that contains a `key` property [2] [invalid-spread-prop]
 
-   key.js:24:14
-   24|     <Foo {...keyProps} />; // error
+   key.js:26:14
+   26|     <Foo {...keyProps} />; // error
                     ^^^^^^^^ [1]
 
 References:
-   key.js:23:51
-   23|     declare const keyProps: {foo: number, ...} | {key: string, ...};
+   key.js:25:51
+   25|     declare const keyProps: {foo: number, ...} | {key: string, ...};
                                                          ^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- key.js:28:14
+Error ----------------------------------------------------------------------------------------------------- key.js:30:14
 
 Cannot spread [1] an object that contains a `key` property [2] [invalid-spread-prop]
 
-   key.js:28:14
-   28|     <Foo {...keyProps} />; // error
+   key.js:30:14
+   30|     <Foo {...keyProps} />; // error
                     ^^^^^^^^ [1]
 
 References:
-   key.js:27:60
-   27|     declare const keyProps: Readonly<{foo: number, ...} | {key: string, ...}>;
+   key.js:29:60
+   29|     declare const keyProps: Readonly<{foo: number, ...} | {key: string, ...}>;
                                                                   ^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- key.js:32:14
+Error ----------------------------------------------------------------------------------------------------- key.js:34:14
 
 Cannot spread [1] an object that contains a `key` property [2] [invalid-spread-prop]
 
-   key.js:32:14
-   32|     <Foo {...keyProps.foo} />; // error
+   key.js:34:14
+   34|     <Foo {...keyProps.foo} />; // error
                     ^^^^^^^^^^^^ [1]
 
 References:
-   key.js:31:67
-   31|     declare const keyProps: { foo: Readonly<{foo: number, ...} | {key: string, ...}>, ...};
+   key.js:33:67
+   33|     declare const keyProps: { foo: Readonly<{foo: number, ...} | {key: string, ...}>, ...};
                                                                          ^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- key.js:37:14
+Error ----------------------------------------------------------------------------------------------------- key.js:39:14
 
 Cannot spread [1] an object that contains a `key` property [2] [invalid-spread-prop]
 
-   key.js:37:14
-   37|     <Foo {...keyProps} />; // error
+   key.js:39:14
+   39|     <Foo {...keyProps} />; // error
                     ^^^^^^^^ [1]
 
 References:
-   key.js:35:26
-   35|     type PropsWithKey = {key: string};
+   key.js:37:26
+   37|     type PropsWithKey = {key: string};
                                 ^^^ [2]
 
 

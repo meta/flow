@@ -155,6 +155,10 @@ component ReducerAndImperativeTest(ref: React.RefSetter<{a: number}>) {
   return null;
 }
 
+// bigint React.Key
+1n as React.Key; // ok
+<div key={1n} />; // ok
+
 import {Input, type InputProps} from 'lib';
 const Field: React.FC<InputProps> = Input;
 <Field value={1} onChange={() => {}} />;

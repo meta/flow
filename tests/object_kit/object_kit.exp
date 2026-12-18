@@ -239,6 +239,7 @@ Error --------------------------------------------------------------------------
 Cannot create `DictComponent` element because in property `key`: [incompatible-type]
  - Either `unknown` [1] is incompatible with `string` [2].
  - Or `unknown` [1] is incompatible with `number` [3].
+ - Or `unknown` [1] is incompatible with `bigint` [4].
 
    dict_polarity.js:160:22
    160|   <DictComponent {...writeonly} />; // ERROR: writeonly indexer cannot provide a key
@@ -249,11 +250,14 @@ References:
    159|   declare const writeonly: WriteonlyDict;
                                    ^^^^^^^^^^^^^ [1]
    <BUILTINS>/react.js:79:26
-    79| declare type React$Key = string | number;
+    79| declare type React$Key = string | number | bigint;
                                  ^^^^^^ [2]
    <BUILTINS>/react.js:79:35
-    79| declare type React$Key = string | number;
+    79| declare type React$Key = string | number | bigint;
                                           ^^^^^^ [3]
+   <BUILTINS>/react.js:79:44
+    79| declare type React$Key = string | number | bigint;
+                                                   ^^^^^^ [4]
 
 
 
