@@ -476,6 +476,13 @@ fn try_property_method_bivariant<'cx>(
         _ => return Ok(false),
     };
     let lt = cx.find_resolved(&lt);
+    // A lower method is seen as `property_type_for_subtyping` sees it, without its implicit
+    // receiver.
+    let lt = if property::is_method(lower_property) {
+        properties::method_to_function_for_subtyping(&lt)
+    } else {
+        lt
+    };
     try_method_bivariant(cx, env, trace, use_op, &lt, &ut)
 }
 

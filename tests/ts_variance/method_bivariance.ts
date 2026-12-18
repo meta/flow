@@ -298,3 +298,7 @@ interface DogConfigurableOnce {
 }
 declare const dogConfigurableOnce: DogConfigurableOnce;
 const singleSignature: AnimalConfigurableOnce = dogConfigurableOnce; // ERROR
+
+// The implicit receiver of a class or interface method is not compared with
+// the `this` of an object type's method.
+const classMethodAsMethod: MethodHolder = classMethodSource; // OK
