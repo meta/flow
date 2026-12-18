@@ -5,7 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use std::ops::Deref;
 use std::rc::Rc;
 
 use dupe::Dupe;
@@ -37,7 +36,6 @@ use flow_typing_type::type_::SpecializedCallee;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::WritePropData;
 use flow_typing_type::type_::any_t;
 use flow_typing_type::type_::inter_rep;
@@ -233,10 +231,8 @@ pub fn default_resolve_call(
 }
 
 /// Resolves the outputs of `u` to `any`.
-pub fn default_resolve_touts(_loc: ALoc, u: &UseT) -> Result<(), FlowJsException> {
-    match u.deref() {
-        UseTInner::ConcretizeT(..) => Ok(()),
-    }
+pub fn default_resolve_touts(_loc: ALoc, _u: &UseT) -> Result<(), FlowJsException> {
+    Ok(())
 }
 
 /// Resolves the outputs of the lookup action `action` to `any`, as `default_resolve_touts` does

@@ -5,24 +5,16 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use flow_typing_type::type_::ConcretizeTData;
-
 use super::*;
 
 /// Returns true if flowing `any` into `u` succeeds trivially and can short-circuit.
 /// Returns false if `u` needs to be handled by `__flow` (for example, uses with an
 /// output collector or types that check/expand `any` specially).
 pub(super) fn any_short_circuits(u: &UseT) -> bool {
-    match u.deref() {
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSuperCheck(_)
-                    | ConcretizationKind::ConcretizeForTypeApps,
-                ..
-            }),
-        ) => true,
-        UseTInner::ConcretizeT(..) => false,
-    }
+    matches!(
+        u.kind,
+        ConcretizationKind::ConcretizeForSuperCheck(_) | ConcretizationKind::ConcretizeForTypeApps
+    )
 }
 
 /// `any_short_circuits` for checking `any` against the type `t`.

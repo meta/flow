@@ -500,31 +500,27 @@ pub(super) fn empty_success_sub_t(u: &Type) -> bool {
 pub(super) fn empty_success(u: &UseT) -> bool {
     match u.deref() {
         // Work has to happen when Empty flows to these types
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLowerBounds
-                    | ConcretizationKind::ConcretizeForDefaultProps { .. }
-                    | ConcretizationKind::ConcretizeForUnionResolution
-                    | ConcretizationKind::ConcretizeForTypeDestructor
-                    | ConcretizationKind::ConcretizeForObjectKit
-                    | ConcretizationKind::ConcretizeForConditional { .. },
-                ..
-            }),
-        ) => false,
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
-                    maybe: true,
-                    ..
-                }) | ConcretizationKind::ConcretizeForHooklike
-                    | ConcretizationKind::ConcretizeForValueToTypeReference
-                    | ConcretizationKind::ConcretizeForSealGeneric
-                    | ConcretizationKind::ConcretizeForReposLower
-                    | ConcretizationKind::ConcretizeForReposUse
-                    | ConcretizationKind::ConcretizeForSpecialize(_),
-                ..
-            }),
-        ) => false,
+        ConcretizeTData {
+            kind:
+                ConcretizationKind::ConcretizeForLowerBounds
+                | ConcretizationKind::ConcretizeForDefaultProps { .. }
+                | ConcretizationKind::ConcretizeForUnionResolution
+                | ConcretizationKind::ConcretizeForTypeDestructor
+                | ConcretizationKind::ConcretizeForObjectKit
+                | ConcretizationKind::ConcretizeForConditional { .. },
+            ..
+        } => false,
+        ConcretizeTData {
+            kind:
+                ConcretizationKind::ConcretizeForNullishFilter(NullishFilter { maybe: true, .. })
+                | ConcretizationKind::ConcretizeForHooklike
+                | ConcretizationKind::ConcretizeForValueToTypeReference
+                | ConcretizationKind::ConcretizeForSealGeneric
+                | ConcretizationKind::ConcretizeForReposLower
+                | ConcretizationKind::ConcretizeForReposUse
+                | ConcretizationKind::ConcretizeForSpecialize(_),
+            ..
+        } => false,
         _ => true,
     }
 }
@@ -1207,30 +1203,25 @@ pub(super) fn handle_bounded<'cx>(
     match u.deref() {
         // In this set of cases, we flow the generic's upper bound to u. This is what we normally would do
         // in the catch-all generic case anyways, but these rules are to avoid wildcards elsewhere in __flow.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForOperatorsChecking,
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForOptionalChain
-                    | ConcretizationKind::ConcretizeForTestProp(_),
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForOperatorsChecking,
+            ..
+        }
+        | ConcretizeTData {
+            kind:
+                ConcretizationKind::ConcretizeForOptionalChain
+                | ConcretizationKind::ConcretizeForTestProp(_),
+            ..
+        } => {
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;
             Ok(true)
         }
         // A computed object key keeps its identity, over each member of a union bound.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForComputedObjectKeys,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForComputedObjectKeys,
+            ..
+        } => {
             if matches!(bound.deref(), TypeInner::UnionT(..)) {
                 distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
             } else if is_concrete(bound) {
@@ -1241,26 +1232,22 @@ pub(super) fn handle_bounded<'cx>(
         }
         // A match argument keeps its identity. The exhaustiveness check takes its bound apart and
         // puts the identity back on what the patterns leave of it.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMatchArg {
-                    keep_bounded: true,
-                    ..
+        ConcretizeTData {
+            kind:
+                ConcretizationKind::ConcretizeForMatchArg {
+                    keep_bounded: true, ..
                 },
-                collector,
-                ..
-            }),
-        ) => {
+            collector,
+            ..
+        } => {
             collector.add(make_generic(bound.dupe()));
             Ok(true)
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReactKit
-                    | ConcretizationKind::ConcretizeForObjectKit,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind:
+                ConcretizationKind::ConcretizeForReactKit | ConcretizationKind::ConcretizeForObjectKit,
+            ..
+        } => {
             if is_concrete(bound) {
                 distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
             } else {
@@ -1269,14 +1256,12 @@ pub(super) fn handle_bounded<'cx>(
         }
         // A generic or opaque type converted to a string keeps its identity, with its bound
         // converted.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                reason: to_string_reason,
-                kind: ConcretizationKind::ConcretizeForToString(orig_t),
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            reason: to_string_reason,
+            kind: ConcretizationKind::ConcretizeForToString(orig_t),
+            collector,
+            ..
+        } => {
             narrow_bound(
                 cx,
                 env,
@@ -1306,14 +1291,12 @@ pub(super) fn handle_bounded<'cx>(
         }
         // A generic indexer key stays generic in the key set, the same way it does where a
         // non-symbol key is converted to a string.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                reason: keys_reason,
-                kind: ConcretizationKind::ConcretizeForDictKey { include_symbols },
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            reason: keys_reason,
+            kind: ConcretizationKind::ConcretizeForDictKey { include_symbols },
+            collector,
+            ..
+        } => {
             narrow_bound(
                 cx,
                 env,
@@ -1341,14 +1324,12 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                reason: dro_reason,
-                kind: ConcretizationKind::ConcretizeForDeepReadOnly(dro),
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            reason: dro_reason,
+            kind: ConcretizationKind::ConcretizeForDeepReadOnly(dro),
+            collector,
+            ..
+        } => {
             narrow_bound(
                 cx,
                 env,
@@ -1364,14 +1345,12 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                reason: hooklike_reason,
-                kind: ConcretizationKind::ConcretizeForHooklike,
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            reason: hooklike_reason,
+            kind: ConcretizationKind::ConcretizeForHooklike,
+            collector,
+            ..
+        } => {
             narrow_bound(
                 cx,
                 env,
@@ -1394,56 +1373,49 @@ pub(super) fn handle_bounded<'cx>(
             )?;
             Ok(true)
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                reason: filter_reason,
-                kind: ConcretizationKind::ConcretizeForNullishFilter(filter),
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            reason: filter_reason,
+            kind: ConcretizationKind::ConcretizeForNullishFilter(filter),
+            collector,
+            ..
+        } => {
             filter_generic(cx, filter_reason, *filter, Cont::Collect(collector.dupe()))?;
             Ok(true)
         }
         // `obj_rest` narrows the bound itself, where it runs.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjRest(_),
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForObjRest(_),
+            collector,
+            ..
+        } => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
         // Support `new this.constructor ()`: the read goes on with the bounded type itself where
         // it runs (see `get_prop`).
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProp {
-                    propref: PropRef::Named {
-                        name: prop_name,
-                        ..
-                    },
+        ConcretizeTData {
+            kind:
+                ConcretizationKind::ConcretizeForGetProp {
+                    propref:
+                        PropRef::Named {
+                            name: prop_name, ..
+                        },
                     ..
                 },
-                collector,
-                ..
-            }),
-        ) if prop_name.matches_str("constructor")
+            collector,
+            ..
+        } if prop_name.matches_str("constructor")
             && (!is_concrete(bound)
                 || matches!(bound.deref(), TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::InstanceT(_)))) =>
         {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConstructor(_),
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForConstructor(_),
+            collector,
+            ..
+        } => {
             if is_concrete(bound) {
                 // `construct` narrows the bound itself, where it runs.
                 if construction_narrows_bound(bound, bounded_id) {
@@ -1456,12 +1428,10 @@ pub(super) fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForElem { .. },
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForElem { .. },
+            ..
+        } => {
             if is_concrete(bound) {
                 distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
             } else {
@@ -1470,41 +1440,36 @@ pub(super) fn handle_bounded<'cx>(
         }
         // A method call takes the bounded type as `this`, and goes on with the bound itself where
         // it runs (see `method`).
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForMethod { .. },
+            collector,
+            ..
+        } => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
         // A private method call takes the bounded type as `this`, and narrows the bound itself,
         // where it runs.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForPrivateMethod(_),
-                collector,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForPrivateMethod(_),
+            collector,
+            ..
+        } => {
             env.add_reached_type(collector, l.dupe(), trace, type_util::use_op_of_use_t(u));
             Ok(true)
         }
         // `get_keys` takes the keys of a generic whose keys are a generic of their own from the
         // generic itself.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                reason: keys_reason,
-                kind: ConcretizationKind::ConcretizeForKeys {
+        ConcretizeTData {
+            reason: keys_reason,
+            kind:
+                ConcretizationKind::ConcretizeForKeys {
                     include_symbols: true,
                     ..
                 },
-                collector,
-                ..
-            }),
-        ) if keys_of_type_param(
+            collector,
+            ..
+        } if keys_of_type_param(
             cx,
             env,
             Some(trace),
@@ -1518,13 +1483,11 @@ pub(super) fn handle_bounded<'cx>(
         }
         // A generic whose keys are a generic of their own stays itself: `has_own_prop` checks the
         // key against those keys.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForHasOwnProp(_),
-                collector,
-                ..
-            }),
-        ) if keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForHasOwnProp(_),
+            collector,
+            ..
+        } if keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
             .is_some() =>
         {
             collector.add(make_generic(bound.dupe()));
@@ -1532,13 +1495,11 @@ pub(super) fn handle_bounded<'cx>(
         }
         // Reading one of the keys of a generic bounded by `mixed` gives a value of it, which can be
         // anything: an element read takes the generic itself, where it was reached.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetElem(_),
-                collector,
-                ..
-            }),
-        ) if let TypeInner::DefT(_, def_t) = bound.deref()
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForGetElem(_),
+            collector,
+            ..
+        } if let TypeInner::DefT(_, def_t) = bound.deref()
             && let DefTInner::MixedT(..) = def_t.deref()
             && keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
                 .is_some() =>
@@ -1551,24 +1512,20 @@ pub(super) fn handle_bounded<'cx>(
             );
             Ok(true)
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForTypeDestructor,
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForTypeDestructor,
+            ..
+        } => {
             if is_concrete(bound) {
                 Ok(false)
             } else {
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
         }
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSpread,
-                ..
-            }),
-        ) if !is_concrete(bound) => {
+        ConcretizeTData {
+            kind: ConcretizationKind::ConcretizeForSpread,
+            ..
+        } if !is_concrete(bound) => {
             wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
         }
         _ => Ok(false),
@@ -1622,40 +1579,39 @@ pub(super) fn handle_placeholder<'cx>(
         // These would otherwise be caught by wildcard cases in __flow. A generic
         // is seen through its bound here too, either by `handle_bounded` or by
         // the react kit itself.
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProp { .. }
-                    | ConcretizationKind::ConcretizeForSpecialize(_)
-                    | ConcretizationKind::ConcretizeForOperatorsChecking
-                    | ConcretizationKind::ConcretizeForReactKit
-                    | ConcretizationKind::ConcretizeForConstructor(_)
-                    | ConcretizationKind::ConcretizeForComputedObjectKeys
-                    | ConcretizationKind::ConcretizeForOptionalChain
-                    | ConcretizationKind::ConcretizeForStatics
-                    | ConcretizationKind::ConcretizeAll
-                    | ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForThisSpecialize
-                    | ConcretizationKind::ConcretizeForValues
-                    | ConcretizationKind::ConcretizeForKeys { .. }
-                    | ConcretizationKind::ConcretizeForHasOwnProp(_)
-                    | ConcretizationKind::ConcretizeForArrRest
-                    | ConcretizationKind::ConcretizeForExtends
-                    | ConcretizationKind::ConcretizeForSpread
-                    | ConcretizationKind::ConcretizeForElem { .. }
-                    | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForSetElem(_)
-                    | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                    | ConcretizationKind::ConcretizeForObjRest(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_)
-                    | ConcretizationKind::ConcretizeForCall(_)
-                    | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. },
-                ..
-            }),
-        ) => {
+        ConcretizeTData {
+            kind:
+                ConcretizationKind::ConcretizeForGetProp { .. }
+                | ConcretizationKind::ConcretizeForSpecialize(_)
+                | ConcretizationKind::ConcretizeForOperatorsChecking
+                | ConcretizationKind::ConcretizeForReactKit
+                | ConcretizationKind::ConcretizeForConstructor(_)
+                | ConcretizationKind::ConcretizeForComputedObjectKeys
+                | ConcretizationKind::ConcretizeForOptionalChain
+                | ConcretizationKind::ConcretizeForStatics
+                | ConcretizationKind::ConcretizeAll
+                | ConcretizationKind::ConcretizeForGetProto
+                | ConcretizationKind::ConcretizeForThisSpecialize
+                | ConcretizationKind::ConcretizeForValues
+                | ConcretizationKind::ConcretizeForKeys { .. }
+                | ConcretizationKind::ConcretizeForHasOwnProp(_)
+                | ConcretizationKind::ConcretizeForArrRest
+                | ConcretizationKind::ConcretizeForExtends
+                | ConcretizationKind::ConcretizeForSpread
+                | ConcretizationKind::ConcretizeForElem { .. }
+                | ConcretizationKind::ConcretizeForGetElem(_)
+                | ConcretizationKind::ConcretizeForSetElem(_)
+                | ConcretizationKind::ConcretizeForCallElem
+                | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+                | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                | ConcretizationKind::ConcretizeForObjRest(_)
+                | ConcretizationKind::ConcretizeForTestProp(_)
+                | ConcretizationKind::ConcretizeForSetProp(_)
+                | ConcretizationKind::ConcretizeForCall(_)
+                | ConcretizationKind::ConcretizeForLookup
+                | ConcretizationKind::ConcretizeForMethod { .. },
+            ..
+        } => {
             let bound = env.placeholder_bound(tvar);
             let repos_bound = reposition_reason(cx, env, Some(trace), reason, false, &bound)?;
             rec_flow(cx, env, trace, (&repos_bound, u))?;
@@ -3361,17 +3317,16 @@ pub(super) fn flow_all_in_union<'cx>(
     rep: &union_rep::UnionRep,
     u: &UseT,
 ) -> Result<(), FlowJsException> {
-    if let UseTInner::ConcretizeT(data) = u.deref()
-        && env.defer_union(&data.collector, |env| DeferredUnion {
-            rep: rep.dupe(),
-            u: u.dupe(),
-            env,
-            trace,
-            stuck_bound_flows: cx.stuck_bound_flows().to_vec(),
-            running_bound_flows: cx.running_bound_flows().clone(),
-            expanding_type_apps: data.seen.expanding_type_apps(),
-        })
-    {
+    let data = u.deref();
+    if env.defer_union(&data.collector, |env| DeferredUnion {
+        rep: rep.dupe(),
+        u: u.dupe(),
+        env,
+        trace,
+        stuck_bound_flows: cx.stuck_bound_flows().to_vec(),
+        running_bound_flows: cx.running_bound_flows().clone(),
+        expanding_type_apps: data.seen.expanding_type_apps(),
+    }) {
         return Ok(());
     }
     flow_js_utils::iter_union(
@@ -4103,12 +4058,12 @@ fn concretization_use(
     reason: &Reason,
     collector: &type_collector::TypeCollector,
 ) -> UseT {
-    UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+    UseT::new(ConcretizeTData {
         reason: reason.dupe(),
         kind,
         seen: concretize_seen::ConcretizeSeen::new(),
         collector: collector.dupe(),
-    })))
+    })
 }
 
 /// Goes on with `f` from each possible type of `t` for `kind`, in the order reached, under the env
@@ -4229,12 +4184,12 @@ fn reach_concrete_types<'cx>(
     t: &Type,
 ) -> (ReachedList, Result<(), FlowJsException>) {
     let collector = type_collector::TypeCollector::create();
-    let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+    let u = UseT::new(ConcretizeTData {
         reason: reason.dupe(),
         kind,
         seen: concretize_seen::ConcretizeSeen::new(),
         collector: collector.dupe(),
-    })));
+    });
     let env = env.reaching_types(&collector, true);
     let result = rec_flow(cx, &env, trace, (t, &u));
     (env.take_reached_types(), result)
@@ -4250,7 +4205,7 @@ fn reach_deferred_member<'cx>(
     member: &Type,
 ) -> (ReachedList, Result<(), FlowJsException>) {
     let env = &deferred.env;
-    let UseTInner::ConcretizeT(data) = deferred.u.deref();
+    let data = deferred.u.deref();
     let seen = &data.seen;
     let stuck_depth = cx.stuck_bound_flows().len();
     if let Some(entered) = deferred.stuck_bound_flows.get(stuck_depth..) {
@@ -4536,12 +4491,12 @@ fn reached_concrete_types<'cx>(
     t: &Type,
 ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    let u = UseT::new(UseTInner::ConcretizeT(Box::new(ConcretizeTData {
+    let u = UseT::new(ConcretizeTData {
         reason: reason.dupe(),
         kind,
         seen: concretize_seen::ConcretizeSeen::new(),
         collector: collector.dupe(),
-    })));
+    });
     let env = env.reaching_types(&collector, false);
     match trace {
         Some(trace) => rec_flow(cx, &env, trace, (t, &u))?,

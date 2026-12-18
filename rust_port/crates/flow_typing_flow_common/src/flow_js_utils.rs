@@ -66,7 +66,6 @@ use flow_typing_type::type_::ClassExtendsCheckData;
 use flow_typing_type::type_::ClassImplementsCheckData;
 use flow_typing_type::type_::ComponentRestParamCompatibilityData;
 use flow_typing_type::type_::ConcretizationKind;
-use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::EvalMappedTypeData;
@@ -100,7 +99,6 @@ use flow_typing_type::type_::UnaryArithKind;
 use flow_typing_type::type_::UniqueSymbolTData;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::arith_kind::ArithKind;
 use flow_typing_type::type_::constraint::Constraints;
 use flow_typing_type::type_::empty_t;
@@ -2200,62 +2198,22 @@ pub fn object_like(t: &Type) -> bool {
 }
 
 pub fn object_like_op(u: &UseT) -> bool {
-    match u.deref() {
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProp { .. },
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProto,
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys { .. },
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForHasOwnProp(_),
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForValues,
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjRest(_),
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSetElem(_)
-                    | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_)
-                    | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. },
-                ..
-            }),
-        )
-        | UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSuperCheck(_),
-                ..
-            }),
-        ) => true,
-        UseTInner::ConcretizeT(..) => false,
-    }
+    matches!(
+        u.kind,
+        ConcretizationKind::ConcretizeForGetProp { .. }
+            | ConcretizationKind::ConcretizeForGetProto
+            | ConcretizationKind::ConcretizeForKeys { .. }
+            | ConcretizationKind::ConcretizeForHasOwnProp(_)
+            | ConcretizationKind::ConcretizeForValues
+            | ConcretizationKind::ConcretizeForObjRest(_)
+            | ConcretizationKind::ConcretizeForSetElem(_)
+            | ConcretizationKind::ConcretizeForGetElem(_)
+            | ConcretizationKind::ConcretizeForTestProp(_)
+            | ConcretizationKind::ConcretizeForSetProp(_)
+            | ConcretizationKind::ConcretizeForLookup
+            | ConcretizationKind::ConcretizeForMethod { .. }
+            | ConcretizationKind::ConcretizeForSuperCheck(_)
+    )
 }
 
 pub fn is_union_resolvable(t: &Type) -> bool {
@@ -2638,9 +2596,7 @@ pub fn incompatible_specialization(spec: &Specialization) -> IncompatibleUpperDa
 }
 
 pub fn error_message_loc_of_upper(u: &UseT) -> ALoc {
-    match u.deref() {
-        UseTInner::ConcretizeT(data) => data.reason.loc().dupe(),
-    }
+    u.reason.loc().dupe()
 }
 
 pub fn primary_reason_of_use_op(use_op: &UseOp) -> Option<Reason> {

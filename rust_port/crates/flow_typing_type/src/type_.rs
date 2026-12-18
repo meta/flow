@@ -3163,129 +3163,9 @@ impl BoundedId {
     }
 }
 
-pub enum UseTInner {
-    // Tools for preprocessing types
-    ConcretizeT(Box<ConcretizeTData>),
-}
-
-impl Clone for UseTInner {
-    fn clone(&self) -> Self {
-        match self {
-            UseTInner::ConcretizeT(a) => UseTInner::ConcretizeT(a.clone()),
-        }
-    }
-}
-
-impl PartialEq for UseTInner {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1 == a2,
-        }
-    }
-}
-
-impl Eq for UseTInner {}
-
-impl std::hash::Hash for UseTInner {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        std::mem::discriminant(self).hash(state);
-        match self {
-            UseTInner::ConcretizeT(a) => a.hash(state),
-        }
-    }
-}
-
-impl PartialOrd for UseTInner {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for UseTInner {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        match (self, other) {
-            (UseTInner::ConcretizeT(a1), UseTInner::ConcretizeT(a2)) => a1.cmp(a2),
-        }
-    }
-}
-
-impl std::fmt::Debug for UseTInner {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            UseTInner::ConcretizeT(a) => f.debug_tuple("ConcretizeT").field(a).finish(),
-        }
-    }
-}
-
-pub struct UseT(Rc<UseTInner>);
-
-impl Clone for UseT {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
-
-impl Dupe for UseT {}
-
-impl Hash for UseT {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.0.hash(state);
-    }
-}
-
-impl PartialEq for UseT {
-    fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0) || self.0 == other.0
-    }
-}
-
-impl Eq for UseT {}
-
-impl PartialOrd for UseT {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for UseT {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        if Rc::ptr_eq(&self.0, &other.0) {
-            std::cmp::Ordering::Equal
-        } else {
-            self.0.cmp(&other.0)
-        }
-    }
-}
-
-impl std::fmt::Debug for UseT {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl Deref for UseT {
-    type Target = UseTInner;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl UseT {
-    pub fn new(inner: UseTInner) -> Self {
-        Self(Rc::new(inner))
-    }
-
-    pub fn ptr_eq(&self, other: &UseT) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
-    }
-}
-
-impl From<UseTInner> for UseT {
-    fn from(inner: UseTInner) -> Self {
-        UseT::new(inner)
-    }
-}
+/// The data of the concretization that a type flows into: a use of the constraint system that
+/// takes a type apart instead of comparing it.
+pub type UseT = Rc<ConcretizeTData>;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EnumCheck {
@@ -12850,29 +12730,18 @@ pub fn drop_generic(t: Type) -> Type {
 // Primitives, like string, will be promoted to their wrapper object types for
 // certain operations, like GetPropT, but not for others, like `UseT _`.
 pub fn primitive_promoting_use_t(use_t: &UseT) -> bool {
-    match use_t.deref() {
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForMethod { .. }
-                    | ConcretizationKind::ConcretizeForGetProp { .. },
-                ..
-            }),
-        ) => true,
-        // A lookup, which should not be made directly on a primitive, but it's OK if it is in
-        // practice. TODO: consider making this an internal error
-        UseTInner::ConcretizeT(
-            deref!(ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
-                ..
-            }),
-        ) => true,
-        // TODO: enumerate all use types
-        _ => false,
-    }
+    matches!(
+        use_t.kind,
+        ConcretizationKind::ConcretizeForGetProto
+            | ConcretizationKind::ConcretizeForGetElem(_)
+            | ConcretizationKind::ConcretizeForCallElem
+            | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+            | ConcretizationKind::ConcretizeForMethod { .. }
+            | ConcretizationKind::ConcretizeForGetProp { .. }
+            // A lookup, which should not be made directly on a primitive, but it's OK if it is in
+            // practice. TODO: consider making this an internal error
+            | ConcretizationKind::ConcretizeForLookup
+    )
 }
 
 pub fn fold_virtual_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord, F1, F2, T>(
@@ -13165,223 +13034,207 @@ pub fn string_of_predicate_concretizer_variant(
 }
 
 pub fn string_of_use_ctor(use_t: &UseT) -> String {
-    match use_t.deref() {
-        UseTInner::ConcretizeT(deref!(ConcretizeTData { kind, .. })) => match kind {
-            ConcretizationKind::ConcretizeForLowerBounds => {
-                "ConcretizeT ConcretizeForLowerBounds".to_string()
-            }
-            ConcretizationKind::ConcretizeForImportsExports => {
-                "ConcretizeT ConcretizeForImportsExports".to_string()
-            }
-            ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports => {
-                "ConcretizeT ConcretizeForCJSExtractNamedExportsAndTypeExports".to_string()
-            }
-            ConcretizationKind::ConcretizeForTypeCast => {
-                "ConcretizeT ConcretizeForTypeCast".to_string()
-            }
-            ConcretizationKind::ConcretizeForOptionalChain => {
-                "ConcretizeT ConcretizeForOptionalChain".to_string()
-            }
-            ConcretizationKind::ConcretizeForInspection => {
-                "ConcretizeT ConcretizeForInspection".to_string()
-            }
-            ConcretizationKind::ConcretizeForWalk(_) => "ConcretizeT ConcretizeForWalk".to_string(),
-            ConcretizationKind::ConcretizeForClassExtends(_) => {
-                "ConcretizeT ConcretizeForClassExtends".to_string()
-            }
-            ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
-                maybe,
-                keep_ts_void,
-            }) => {
-                format!(
-                    "ConcretizeT ConcretizeForNullishFilter {{maybe={}, keep_ts_void={}}}",
-                    maybe, keep_ts_void
-                )
-            }
-            ConcretizationKind::ConcretizeForDeepReadOnly(_) => {
-                "ConcretizeT ConcretizeForDeepReadOnly".to_string()
-            }
-            ConcretizationKind::ConcretizeForHooklike => {
-                "ConcretizeT ConcretizeForHooklike".to_string()
-            }
-            ConcretizationKind::ConcretizeForObjectKit => {
-                "ConcretizeT ConcretizeForObjectKit".to_string()
-            }
-            ConcretizationKind::ConcretizeForReactKit => {
-                "ConcretizeT ConcretizeForReactKit".to_string()
-            }
-            ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
-                "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
-            }
-            ConcretizationKind::ConcretizeForPredicate(v) => {
-                format!(
-                    "ConcretizeT ConcretizeForPredicate({})",
-                    string_of_predicate_concretizer_variant(v)
-                )
-            }
-            ConcretizationKind::ConcretizeForSentinelPropTest => {
-                "ConcretizeT ConcretizeForPredicate".to_string()
-            }
-            ConcretizationKind::ConcretizeForUnusedPromiseCheck => {
-                "ConcretizeT ConcretizeForUnusedPromiseCheck".to_string()
-            }
-            ConcretizationKind::ConcretizeForConstructorReturn => {
-                "ConcretizeT ConcretizeForConstructorReturn".to_string()
-            }
-            ConcretizationKind::ConcretizeForSpread => {
-                "ConcretizeT ConcretizeForSpread".to_string()
-            }
-            ConcretizationKind::ConcretizeForUnionResolution => {
-                "ConcretizeT ConcretizeForUnionResolution".to_string()
-            }
-            ConcretizationKind::ConcretizeForTypeDestructor => {
-                "ConcretizeT ConcretizeForTypeDestructor".to_string()
-            }
-            ConcretizationKind::ConcretizeForConditional { distributive, .. } => {
-                format!(
-                    "ConcretizeT ConcretizeForConditional {{distributive={}}}",
-                    distributive
-                )
-            }
-            ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
-                format!(
-                    "ConcretizeT ConcretizeForDefaultProps {{keep_opaque={}}}",
-                    keep_opaque
-                )
-            }
-            ConcretizationKind::ConcretizeForStatics => {
-                "ConcretizeT ConcretizeForStatics".to_string()
-            }
-            ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),
-            ConcretizationKind::ConcretizeForGetProto => {
-                "ConcretizeT ConcretizeForGetProto".to_string()
-            }
-            ConcretizationKind::ConcretizeForThisSpecialize => {
-                "ConcretizeT ConcretizeForThisSpecialize".to_string()
-            }
-            ConcretizationKind::ConcretizeForValueToTypeReference => {
-                "ConcretizeT ConcretizeForValueToTypeReference".to_string()
-            }
-            ConcretizationKind::ConcretizeForSuperCheck(_) => {
-                "ConcretizeT ConcretizeForSuperCheck".to_string()
-            }
-            ConcretizationKind::ConcretizeForExtends => {
-                "ConcretizeT ConcretizeForExtends".to_string()
-            }
-            ConcretizationKind::ConcretizeForSealGeneric => {
-                "ConcretizeT ConcretizeForSealGeneric".to_string()
-            }
-            ConcretizationKind::ConcretizeForReposLower => {
-                "ConcretizeT ConcretizeForReposLower".to_string()
-            }
-            ConcretizationKind::ConcretizeForReposUse => {
-                "ConcretizeT ConcretizeForReposUse".to_string()
-            }
-            ConcretizationKind::ConcretizeForCall(_) => "ConcretizeT ConcretizeForCall".to_string(),
-            ConcretizationKind::ConcretizeForTypeApps => {
-                "ConcretizeT ConcretizeForTypeApps".to_string()
-            }
-            ConcretizationKind::ConcretizeForSpecialize(_) => {
-                "ConcretizeT ConcretizeForSpecialize".to_string()
-            }
-            ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
-            ConcretizationKind::ConcretizeForOperatorsChecking => {
-                "ConcretizeT ConcretizeForOperatorsChecking".to_string()
-            }
-            ConcretizationKind::ConcretizeForComputedObjectKeys => {
-                "ConcretizeT ConcretizeForComputedObjectKeys".to_string()
-            }
-            ConcretizationKind::ConcretizeForObjectAssign => {
-                "ConcretizeT ConcretizeForObjectAssign".to_string()
-            }
-            ConcretizationKind::ConcretizeForObjectValues(_) => {
-                "ConcretizeT ConcretizeForObjectValues".to_string()
-            }
-            ConcretizationKind::ConcretizeForValues => {
-                "ConcretizeT ConcretizeForValues".to_string()
-            }
-            ConcretizationKind::ConcretizeForKeys {
-                include_symbols, ..
-            } => format!(
-                "ConcretizeT ConcretizeForKeys {{include_symbols={}}}",
-                include_symbols
-            ),
-            ConcretizationKind::ConcretizeForHasOwnProp(_) => {
-                "ConcretizeT ConcretizeForHasOwnProp".to_string()
-            }
-            ConcretizationKind::ConcretizeForElem { .. } => {
-                "ConcretizeT ConcretizeForElem".to_string()
-            }
-            ConcretizationKind::ConcretizeForGetElem(_) => {
-                "ConcretizeT ConcretizeForGetElem".to_string()
-            }
-            ConcretizationKind::ConcretizeForSetElem(_) => {
-                "ConcretizeT ConcretizeForSetElem".to_string()
-            }
-            ConcretizationKind::ConcretizeForCallElem => {
-                "ConcretizeT ConcretizeForCallElem".to_string()
-            }
-            ConcretizationKind::ConcretizeForGetPrivateProp(_) => {
-                "ConcretizeT ConcretizeForGetPrivateProp".to_string()
-            }
-            ConcretizationKind::ConcretizeForSetPrivateProp(_) => {
-                "ConcretizeT ConcretizeForSetPrivateProp".to_string()
-            }
-            ConcretizationKind::ConcretizeForPrivateMethod(_) => {
-                "ConcretizeT ConcretizeForPrivateMethod".to_string()
-            }
-            ConcretizationKind::ConcretizeForConstructor(_) => {
-                "ConcretizeT ConcretizeForConstructor".to_string()
-            }
-            ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
-                "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
-                include_symbols
-            ),
-            ConcretizationKind::ConcretizeForToString(_) => {
-                "ConcretizeT ConcretizeForToString".to_string()
-            }
-            ConcretizationKind::ConcretizeForDestructuring => {
-                "ConcretizeT ConcretizeForDestructuring".to_string()
-            }
-            ConcretizationKind::ConcretizeForArrRest => {
-                "ConcretizeT ConcretizeForArrRest".to_string()
-            }
-            ConcretizationKind::ConcretizeForObjRest(_) => {
-                "ConcretizeT ConcretizeForObjRest".to_string()
-            }
-            ConcretizationKind::ConcretizeForTestProp(_) => {
-                "ConcretizeT ConcretizeForTestProp".to_string()
-            }
-            ConcretizationKind::ConcretizeForSetProp(_) => {
-                "ConcretizeT ConcretizeForSetProp".to_string()
-            }
-            ConcretizationKind::ConcretizeForLookup => {
-                "ConcretizeT ConcretizeForLookup".to_string()
-            }
-            ConcretizationKind::ConcretizeForMethod { .. } => {
-                "ConcretizeT ConcretizeForMethod".to_string()
-            }
-            ConcretizationKind::ConcretizeForGetProp { .. } => {
-                "ConcretizeT ConcretizeForGetProp".to_string()
-            }
-            ConcretizationKind::ConcretizeForMatchArg {
-                unions,
+    match &use_t.kind {
+        ConcretizationKind::ConcretizeForLowerBounds => {
+            "ConcretizeT ConcretizeForLowerBounds".to_string()
+        }
+        ConcretizationKind::ConcretizeForImportsExports => {
+            "ConcretizeT ConcretizeForImportsExports".to_string()
+        }
+        ConcretizationKind::ConcretizeForCJSExtractNamedExportsAndTypeExports => {
+            "ConcretizeT ConcretizeForCJSExtractNamedExportsAndTypeExports".to_string()
+        }
+        ConcretizationKind::ConcretizeForTypeCast => {
+            "ConcretizeT ConcretizeForTypeCast".to_string()
+        }
+        ConcretizationKind::ConcretizeForOptionalChain => {
+            "ConcretizeT ConcretizeForOptionalChain".to_string()
+        }
+        ConcretizationKind::ConcretizeForInspection => {
+            "ConcretizeT ConcretizeForInspection".to_string()
+        }
+        ConcretizationKind::ConcretizeForWalk(_) => "ConcretizeT ConcretizeForWalk".to_string(),
+        ConcretizationKind::ConcretizeForClassExtends(_) => {
+            "ConcretizeT ConcretizeForClassExtends".to_string()
+        }
+        ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
+            maybe,
+            keep_ts_void,
+        }) => {
+            format!(
+                "ConcretizeT ConcretizeForNullishFilter {{maybe={}, keep_ts_void={}}}",
+                maybe, keep_ts_void
+            )
+        }
+        ConcretizationKind::ConcretizeForDeepReadOnly(_) => {
+            "ConcretizeT ConcretizeForDeepReadOnly".to_string()
+        }
+        ConcretizationKind::ConcretizeForHooklike => {
+            "ConcretizeT ConcretizeForHooklike".to_string()
+        }
+        ConcretizationKind::ConcretizeForObjectKit => {
+            "ConcretizeT ConcretizeForObjectKit".to_string()
+        }
+        ConcretizationKind::ConcretizeForReactKit => {
+            "ConcretizeT ConcretizeForReactKit".to_string()
+        }
+        ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
+            "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
+        }
+        ConcretizationKind::ConcretizeForPredicate(v) => {
+            format!(
+                "ConcretizeT ConcretizeForPredicate({})",
+                string_of_predicate_concretizer_variant(v)
+            )
+        }
+        ConcretizationKind::ConcretizeForSentinelPropTest => {
+            "ConcretizeT ConcretizeForPredicate".to_string()
+        }
+        ConcretizationKind::ConcretizeForUnusedPromiseCheck => {
+            "ConcretizeT ConcretizeForUnusedPromiseCheck".to_string()
+        }
+        ConcretizationKind::ConcretizeForConstructorReturn => {
+            "ConcretizeT ConcretizeForConstructorReturn".to_string()
+        }
+        ConcretizationKind::ConcretizeForSpread => "ConcretizeT ConcretizeForSpread".to_string(),
+        ConcretizationKind::ConcretizeForUnionResolution => {
+            "ConcretizeT ConcretizeForUnionResolution".to_string()
+        }
+        ConcretizationKind::ConcretizeForTypeDestructor => {
+            "ConcretizeT ConcretizeForTypeDestructor".to_string()
+        }
+        ConcretizationKind::ConcretizeForConditional { distributive, .. } => {
+            format!(
+                "ConcretizeT ConcretizeForConditional {{distributive={}}}",
+                distributive
+            )
+        }
+        ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
+            format!(
+                "ConcretizeT ConcretizeForDefaultProps {{keep_opaque={}}}",
+                keep_opaque
+            )
+        }
+        ConcretizationKind::ConcretizeForStatics => "ConcretizeT ConcretizeForStatics".to_string(),
+        ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),
+        ConcretizationKind::ConcretizeForGetProto => {
+            "ConcretizeT ConcretizeForGetProto".to_string()
+        }
+        ConcretizationKind::ConcretizeForThisSpecialize => {
+            "ConcretizeT ConcretizeForThisSpecialize".to_string()
+        }
+        ConcretizationKind::ConcretizeForValueToTypeReference => {
+            "ConcretizeT ConcretizeForValueToTypeReference".to_string()
+        }
+        ConcretizationKind::ConcretizeForSuperCheck(_) => {
+            "ConcretizeT ConcretizeForSuperCheck".to_string()
+        }
+        ConcretizationKind::ConcretizeForExtends => "ConcretizeT ConcretizeForExtends".to_string(),
+        ConcretizationKind::ConcretizeForSealGeneric => {
+            "ConcretizeT ConcretizeForSealGeneric".to_string()
+        }
+        ConcretizationKind::ConcretizeForReposLower => {
+            "ConcretizeT ConcretizeForReposLower".to_string()
+        }
+        ConcretizationKind::ConcretizeForReposUse => {
+            "ConcretizeT ConcretizeForReposUse".to_string()
+        }
+        ConcretizationKind::ConcretizeForCall(_) => "ConcretizeT ConcretizeForCall".to_string(),
+        ConcretizationKind::ConcretizeForTypeApps => {
+            "ConcretizeT ConcretizeForTypeApps".to_string()
+        }
+        ConcretizationKind::ConcretizeForSpecialize(_) => {
+            "ConcretizeT ConcretizeForSpecialize".to_string()
+        }
+        ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
+        ConcretizationKind::ConcretizeForOperatorsChecking => {
+            "ConcretizeT ConcretizeForOperatorsChecking".to_string()
+        }
+        ConcretizationKind::ConcretizeForComputedObjectKeys => {
+            "ConcretizeT ConcretizeForComputedObjectKeys".to_string()
+        }
+        ConcretizationKind::ConcretizeForObjectAssign => {
+            "ConcretizeT ConcretizeForObjectAssign".to_string()
+        }
+        ConcretizationKind::ConcretizeForObjectValues(_) => {
+            "ConcretizeT ConcretizeForObjectValues".to_string()
+        }
+        ConcretizationKind::ConcretizeForValues => "ConcretizeT ConcretizeForValues".to_string(),
+        ConcretizationKind::ConcretizeForKeys {
+            include_symbols, ..
+        } => format!(
+            "ConcretizeT ConcretizeForKeys {{include_symbols={}}}",
+            include_symbols
+        ),
+        ConcretizationKind::ConcretizeForHasOwnProp(_) => {
+            "ConcretizeT ConcretizeForHasOwnProp".to_string()
+        }
+        ConcretizationKind::ConcretizeForElem { .. } => "ConcretizeT ConcretizeForElem".to_string(),
+        ConcretizationKind::ConcretizeForGetElem(_) => {
+            "ConcretizeT ConcretizeForGetElem".to_string()
+        }
+        ConcretizationKind::ConcretizeForSetElem(_) => {
+            "ConcretizeT ConcretizeForSetElem".to_string()
+        }
+        ConcretizationKind::ConcretizeForCallElem => {
+            "ConcretizeT ConcretizeForCallElem".to_string()
+        }
+        ConcretizationKind::ConcretizeForGetPrivateProp(_) => {
+            "ConcretizeT ConcretizeForGetPrivateProp".to_string()
+        }
+        ConcretizationKind::ConcretizeForSetPrivateProp(_) => {
+            "ConcretizeT ConcretizeForSetPrivateProp".to_string()
+        }
+        ConcretizationKind::ConcretizeForPrivateMethod(_) => {
+            "ConcretizeT ConcretizeForPrivateMethod".to_string()
+        }
+        ConcretizationKind::ConcretizeForConstructor(_) => {
+            "ConcretizeT ConcretizeForConstructor".to_string()
+        }
+        ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
+            "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
+            include_symbols
+        ),
+        ConcretizationKind::ConcretizeForToString(_) => {
+            "ConcretizeT ConcretizeForToString".to_string()
+        }
+        ConcretizationKind::ConcretizeForDestructuring => {
+            "ConcretizeT ConcretizeForDestructuring".to_string()
+        }
+        ConcretizationKind::ConcretizeForArrRest => "ConcretizeT ConcretizeForArrRest".to_string(),
+        ConcretizationKind::ConcretizeForObjRest(_) => {
+            "ConcretizeT ConcretizeForObjRest".to_string()
+        }
+        ConcretizationKind::ConcretizeForTestProp(_) => {
+            "ConcretizeT ConcretizeForTestProp".to_string()
+        }
+        ConcretizationKind::ConcretizeForSetProp(_) => {
+            "ConcretizeT ConcretizeForSetProp".to_string()
+        }
+        ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
+        ConcretizationKind::ConcretizeForMethod { .. } => {
+            "ConcretizeT ConcretizeForMethod".to_string()
+        }
+        ConcretizationKind::ConcretizeForGetProp { .. } => {
+            "ConcretizeT ConcretizeForGetProp".to_string()
+        }
+        ConcretizationKind::ConcretizeForMatchArg {
+            unions,
+            keep_bounded,
+            intersections,
+        } => {
+            let intersections = match intersections {
+                MatchArgIntersections::Reduce => "reduce",
+                MatchArgIntersections::Keep => "keep",
+                MatchArgIntersections::RecordOtherMembers(_) => "record_other_members",
+            };
+            format!(
+                "ConcretizeT ConcretizeForMatchArg {{record_unions={}, keep_bounded={}, intersections={}}}",
+                unions.is_some(),
                 keep_bounded,
-                intersections,
-            } => {
-                let intersections = match intersections {
-                    MatchArgIntersections::Reduce => "reduce",
-                    MatchArgIntersections::Keep => "keep",
-                    MatchArgIntersections::RecordOtherMembers(_) => "record_other_members",
-                };
-                format!(
-                    "ConcretizeT ConcretizeForMatchArg {{record_unions={}, keep_bounded={}, intersections={}}}",
-                    unions.is_some(),
-                    keep_bounded,
-                    intersections
-                )
-            }
-        },
+                intersections
+            )
+        }
     }
 }
 

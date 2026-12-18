@@ -165,7 +165,6 @@ use flow_typing_type::type_::UnresolvedParam;
 use flow_typing_type::type_::UnsoundnessKind;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;

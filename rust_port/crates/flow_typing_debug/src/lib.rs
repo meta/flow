@@ -220,7 +220,6 @@ use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::TypeMap;
 use flow_typing_type::type_::UseOp;
 use flow_typing_type::type_::UseT;
-use flow_typing_type::type_::UseTInner;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::string_of_ctor;
 use flow_typing_type::type_::string_of_use_ctor;
@@ -954,9 +953,7 @@ fn dump_use_t_(depth: u32, cx: &Context, use_t: &UseT) -> String {
         format!("{}({}{}{})", ctor, reason_str, sep, extra)
     }
 
-    match use_t.deref() {
-        UseTInner::ConcretizeT { .. } => p(cx, use_t, true, ""),
-    }
+    p(cx, use_t, true, "")
 }
 
 /// The upper type `t` of a subtyping check with the use `use_op`, as its use type `UseT` dumps.
