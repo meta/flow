@@ -145,34 +145,7 @@ Found 1 error
 
 
 ======adding an import to a UMD contributor rebuilds globals======
-Error ----------------------------------------------------------------------------------------------------- umd.d.ts:5:1
-
-`export as namespace` is not supported in a module with imports or re-exports. The global will not be declared.
-[unsupported-syntax]
-
-   5| export as namespace UmdGlobal; // ERROR
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------- umd_consumer.js:1:20
-
-Cannot resolve name `UmdGlobal`. [cannot-resolve-name]
-
-   1| declare const umd: UmdGlobal.T;
-                         ^^^^^^^^^
-
-
-Error --------------------------------------------------------------------------------------------- umd_consumer.js:1:20
-
-Cannot use `T` as a type because it is an `any`-typed value. Type `T` properly, so it is no longer `any`-typed, to use
-it as an annotation. [value-as-type]
-
-   1| declare const umd: UmdGlobal.T;
-                         ^^^^^^^^^^^
-
-
-
-Found 3 errors
+No errors!
 
 
 ======removing the module indicator of a UMD contributor rebuilds globals======

@@ -8,7 +8,6 @@
 use flow_aloc::ALoc;
 use flow_common::options::JsxMode;
 use flow_common::options::ReactRuntime;
-use flow_common::options::TsAugmentationSupport;
 use flow_parser::file_key::FileKey;
 use flow_typing_errors::error_message::ErrorMessage;
 
@@ -21,9 +20,6 @@ pub trait Context {
     fn strict_property_initialization(&self) -> bool;
     fn ban_declare_function_with_implementation(&self) -> bool;
     fn stylex_shorthand_prop(&self) -> Option<&str>;
-    fn ts_augmentation_support(&self) -> TsAugmentationSupport {
-        TsAugmentationSupport::Off
-    }
     /// Whether the top-level `declare module` block `name` of the file augments a module.
     fn augments_module(&mut self, _name: &str) -> bool {
         false

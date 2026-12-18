@@ -1,3 +1,2 @@
 [options]
 all=true
-experimental.ban_combined_default_and_named_type_imports=true

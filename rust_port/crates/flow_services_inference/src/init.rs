@@ -135,7 +135,6 @@ fn load_lib_files<'cx>(
     files: &[OrderedLibInput],
     augmentation_index: &AugmentationIndex,
 ) -> (bool, MasterContext, Option<Context<'cx>>, Exports) {
-    let module_enabled = options.ts_augmentation_support.module_enabled();
     let mut ok = true;
     let mut ordered_asts: Vec<(
         flow_common::type_strictness::TypeStrictnessKind,
@@ -152,11 +151,9 @@ fn load_lib_files<'cx>(
                     ast,
                 );
                 if reader.has_ts_global_augmentation(file)
-                    || (module_enabled
-                        && augmentation_index.global_augmentation_files.contains(file))
+                    || augmentation_index.global_augmentation_files.contains(file)
                 {
-                    let file_sig = reader.get_file_sig_unsafe(file);
-                    global_augmentation_asts.push((file, ast.0, ast.1, file_sig));
+                    global_augmentation_asts.push((file, ast.0, ast.1));
                 } else {
                     ordered_asts.push(ast);
                 }
@@ -172,80 +169,54 @@ fn load_lib_files<'cx>(
     let no_module_augmentations = BTreeMap::new();
     // The builtins pack the blocks of a file, and a module that blocks augment (plus any
     // transitive re-export target of an augmented module), like its own signature.
-    let (augmented_files, reexport_edges, own_signatures): (
-        BTreeSet<FileKey>,
-        ReexportEdges,
-        BTreeMap<&FileKey, _>,
-    ) = if module_enabled {
-        let augmented_files = augmentation_index.augmented_files();
-        let reexport_edges = crate::type_service::collect_reexport_edges(
-            reader,
-            &all_unordered_libs,
-            &augmented_files,
-        );
-        let reexport_targets: BTreeSet<&FileKey> = reexport_edges.values().collect();
-        let own_signatures = global_augmentation_asts
-            .iter()
-            .filter(|(file, ..)| {
-                augmentation_index.module_augmentations.contains_key(*file)
-                    || augmented_files.contains(*file)
-                    || reexport_targets.contains(*file)
-            })
-            .filter_map(|(file, ..)| {
-                let parse = reader.get_typed_parse(file)?;
-                let (strict, platform_availability_set) = match &parse.type_sig()?.module_kind {
-                    ModuleKind::CJSModule { info, .. } => {
-                        (info.strict, info.platform_availability_set.clone())
-                    }
-                    ModuleKind::ESModule { info, .. } => {
-                        (info.strict, info.platform_availability_set.clone())
-                    }
-                };
-                Some((
-                    *file,
-                    (
-                        parse.type_sig_options_unsafe(file),
-                        strict,
-                        platform_availability_set,
-                    ),
-                ))
-            })
-            .collect();
-        (augmented_files, reexport_edges, own_signatures)
-    } else {
-        (BTreeSet::new(), BTreeMap::new(), BTreeMap::new())
-    };
+    let augmented_files = augmentation_index.augmented_files();
+    let reexport_edges: ReexportEdges =
+        crate::type_service::collect_reexport_edges(reader, &all_unordered_libs, &augmented_files);
+    let reexport_targets: BTreeSet<&FileKey> = reexport_edges.values().collect();
+    let own_signatures: BTreeMap<&FileKey, _> = global_augmentation_asts
+        .iter()
+        .filter(|(file, ..)| {
+            augmentation_index.module_augmentations.contains_key(*file)
+                || augmented_files.contains(*file)
+                || reexport_targets.contains(*file)
+        })
+        .filter_map(|(file, ..)| {
+            let parse = reader.get_typed_parse(file)?;
+            let (strict, platform_availability_set) = match &parse.type_sig()?.module_kind {
+                ModuleKind::CJSModule { info, .. } => {
+                    (info.strict, info.platform_availability_set.clone())
+                }
+                ModuleKind::ESModule { info, .. } => {
+                    (info.strict, info.platform_availability_set.clone())
+                }
+            };
+            Some((
+                *file,
+                (
+                    parse.type_sig_options_unsafe(file),
+                    strict,
+                    platform_availability_set,
+                ),
+            ))
+        })
+        .collect();
     let source_modules: Vec<_> = global_augmentation_asts
         .iter()
-        .map(|(file, strictness_kind, ast, file_sig)| {
-            if module_enabled {
-                BuiltinSourceModule {
-                    ast,
-                    strictness_kind: *strictness_kind,
-                    file_sig,
-                    module_augmentations: augmentation_index
-                        .module_augmentations
-                        .get(*file)
-                        .unwrap_or(&no_module_augmentations),
-                    own_signature: own_signatures.get(*file).map(
-                        |(opts, strict, platform_availability_set)| OwnSignature {
-                            opts,
-                            strict: *strict,
-                            platform_availability_set: platform_availability_set.clone(),
-                        },
-                    ),
-                    augmented: augmented_files.contains(*file),
-                }
-            } else {
-                BuiltinSourceModule {
-                    ast,
-                    strictness_kind: *strictness_kind,
-                    file_sig,
-                    module_augmentations: &no_module_augmentations,
-                    own_signature: None,
-                    augmented: false,
-                }
-            }
+        .map(|(file, strictness_kind, ast)| BuiltinSourceModule {
+            ast,
+            strictness_kind: *strictness_kind,
+            module_augmentations: augmentation_index
+                .module_augmentations
+                .get(*file)
+                .unwrap_or(&no_module_augmentations),
+            own_signature: own_signatures.get(*file).map(
+                |(opts, strict, platform_availability_set)| OwnSignature {
+                    opts,
+                    strict: *strict,
+                    platform_availability_set: platform_availability_set.clone(),
+                },
+            ),
+            augmented: augmented_files.contains(*file),
         })
         .collect();
     let (builtin_exports, master_cx, cx_opt) = if ok {
@@ -298,7 +269,7 @@ fn load_lib_files<'cx>(
                     ordered_asts
                         .iter()
                         .map(|(_, ast)| ast)
-                        .chain(global_augmentation_asts.iter().map(|(_, _, ast, _)| ast))
+                        .chain(global_augmentation_asts.iter().map(|(_, _, ast)| ast))
                         .map(|ast| {
                             let loc = &ast.loc;
                             let source = loc
@@ -322,8 +293,7 @@ fn load_lib_files<'cx>(
                 for error in suppression_errors {
                     // The check of a file that the builtins read only for its `declare module`
                     // blocks, or because blocks augment it, reports its suppression errors.
-                    if module_enabled
-                        && let Some(file) = error.loc_of_msg().and_then(|loc| loc.source().duped())
+                    if let Some(file) = error.loc_of_msg().and_then(|loc| loc.source().duped())
                         && own_signatures.contains_key(&file)
                         && !reader.has_ts_global_augmentation(&file)
                     {

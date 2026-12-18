@@ -307,7 +307,6 @@ pub enum NamespaceExportDeclarationKind {
     NotTopLevel,
     NotInModule,
     NotInDeclarationFile,
-    ModuleWithImports,
 }
 
 #[derive(

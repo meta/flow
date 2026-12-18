@@ -27,7 +27,8 @@ export interface MyInterface { /* ... */ };
 **`imports.js`**
 
 ```js
-import type MyClass, {MyObject, MyInterface} from './exports';
+import type MyClass from './exports';
+import type {MyObject, MyInterface} from './exports';
 ```
 
 > ***Don't forget to add `@flow` at the top of your file, otherwise Flow won't report errors***.

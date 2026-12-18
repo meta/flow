@@ -11566,9 +11566,6 @@ where
                             NotTopLevel => " may only appear at the top level.",
                             NotInModule => " may only appear in module files.",
                             NotInDeclarationFile => " may only appear in declaration files.",
-                            ModuleWithImports => {
-                                " is not supported in a module with imports or re-exports. The global will not be declared."
-                            }
                         };
                         friendly::Message(vec![code("export as namespace"), text(suffix)])
                     }

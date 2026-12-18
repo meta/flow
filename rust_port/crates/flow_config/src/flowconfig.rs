@@ -19,7 +19,6 @@ use flow_common::options::ReactRule;
 use flow_common::options::ReactRuntime;
 use flow_common::options::SavedStateFetcher;
 use flow_common::options::SupportedOs;
-use flow_common::options::TsAugmentationSupport;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lint_settings::lint_settings::LintSettings;
 use flow_lint_settings::severity::Severity;
@@ -151,8 +150,6 @@ pub mod opts {
         pub autoimports_ranked_by_usage_boost_exact_match_min_length: u32,
         pub automatic_require_default: Option<bool>,
         pub babel_loose_array_spread: Option<bool>,
-        pub ban_call_internal_slot: bool,
-        pub ban_combined_default_and_named_type_imports: bool,
         pub ban_declare_function_with_implementation: bool,
         pub ban_spread_key_props: Option<bool>,
         pub component_syntax: bool,
@@ -257,7 +254,6 @@ pub mod opts {
         pub strict_property_initialization: bool,
         pub export_star_excludes_default: Option<bool>,
         pub check_jsdoc: bool,
-        pub ts_augmentation_support: TsAugmentationSupport,
         pub ts_syntax: Option<bool>,
         pub tsrs_checker: bool,
         pub typescript_library_definition_support: bool,
@@ -296,8 +292,6 @@ pub mod opts {
             autoimports_ranked_by_usage_boost_exact_match_min_length: 5,
             automatic_require_default: None,
             babel_loose_array_spread: None,
-            ban_call_internal_slot: false,
-            ban_combined_default_and_named_type_imports: false,
             ban_declare_function_with_implementation: false,
             ban_spread_key_props: None,
             component_syntax: true,
@@ -417,7 +411,6 @@ pub mod opts {
             strict_property_initialization: false,
             export_star_excludes_default: None,
             check_jsdoc: false,
-            ts_augmentation_support: TsAugmentationSupport::Off,
             ts_syntax: None,
             tsrs_checker: false,
             typescript_library_definition_support: false,
@@ -2045,27 +2038,11 @@ pub mod opts {
                 |values, config| async_component_syntax_includes_parser(values, config),
             ),
             ("experimental.ban_call_internal_slot", |values, config| {
-                parse_boolean(
-                    |opts, v| {
-                        opts.ban_call_internal_slot = v;
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
+                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             (
                 "experimental.ban_combined_default_and_named_type_imports",
-                |values, config| {
-                    parse_boolean(
-                        |opts, v| {
-                            opts.ban_combined_default_and_named_type_imports = v;
-                            Ok(())
-                        },
-                        values,
-                        config,
-                    )
-                },
+                |values, config| enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config),
             ),
             (
                 "experimental.ban_declare_function_with_implementation",
@@ -2312,22 +2289,7 @@ pub mod opts {
                 )
             }),
             ("experimental.ts_augmentation_support", |values, config| {
-                enum_parser(
-                    &[
-                        ("off", TsAugmentationSupport::Off),
-                        (
-                            "declare-global-only",
-                            TsAugmentationSupport::DeclareGlobalOnly,
-                        ),
-                        ("all", TsAugmentationSupport::All),
-                    ],
-                    |opts, v| {
-                        opts.ts_augmentation_support = v;
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
+                enum_parser(&[("all", ())], |_opts, ()| Ok(()), values, config)
             }),
             ("experimental.ts_syntax", |values, config| {
                 parse_boolean(

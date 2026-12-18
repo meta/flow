@@ -144,7 +144,7 @@ printf "\n\n======adding an import to a UMD contributor rebuilds globals======\n
 before=$(reinit_count)
 cp umd-import.d.ts.ignored umd.d.ts
 assert_ok "$FLOW" force-recheck umd.d.ts
-assert_errors "$FLOW" status .
+assert_ok "$FLOW" status .
 assert_reinit_since "$before"
 
 printf "\n\n======removing the module indicator of a UMD contributor rebuilds globals======\n"

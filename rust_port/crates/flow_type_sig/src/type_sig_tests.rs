@@ -17,8 +17,6 @@ use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::FileKeyInner;
 use flow_parser::parse_program_without_file;
-use flow_parser_utils::file_sig::FileSig;
-use flow_parser_utils::file_sig::FileSigOptions;
 use pretty_assertions::assert_eq;
 
 use crate::type_sig_options::TypeSigOptions;
@@ -69,7 +67,7 @@ fn default_sig_options() -> TypeSigOptions {
         is_ts_file: false,
         is_dts_file: false,
         check_jsdoc: false,
-        ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
+        ts_augmentation_support: true,
         is_lib_file: false,
     }
 }
@@ -199,21 +197,14 @@ fn print_builtins_with_global_augmentations(
         .iter()
         .map(|ast| (ast, flow_common::type_strictness::TypeStrictnessKind::Flow))
         .collect();
-    let file_key = FileKey::new(FileKeyInner::SourceFile("test.ts".to_owned()));
-    let file_sigs: Vec<_> = global_augmentation_asts
-        .iter()
-        .map(|ast| FileSig::from_program(&file_key, ast, &FileSigOptions::default()))
-        .collect();
     let no_module_augmentations = BTreeMap::new();
     let source_modules: Vec<_> = global_augmentation_asts
         .iter()
-        .zip(&file_sigs)
-        .map(|(ast, file_sig)| type_sig_utils::BuiltinSourceModule {
+        .map(|ast| type_sig_utils::BuiltinSourceModule {
             ast,
             strictness_kind: flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(
                 true,
             ),
-            file_sig,
             module_augmentations: &no_module_augmentations,
             own_signature: None,
             augmented: false,
@@ -360,17 +351,15 @@ fn print_builtins_with_source_modules(
                 file.clone(),
                 Ok(&contents),
             );
-            let file_sig = FileSig::from_program(&file, &ast, &FileSigOptions::default());
             let module_augmentations: BTreeMap<_, _> = module_augmentations
                 .into_iter()
                 .map(|(name, target)| (FlowSmolStr::new(name), target))
                 .collect();
-            (ast, file_sig, module_augmentations, augmented)
+            (ast, module_augmentations, augmented)
         })
         .collect();
     let opts = TypeSigOptions {
         for_builtins: true,
-        ts_augmentation_support: flow_common::options::TsAugmentationSupport::All,
         ..default_sig_options()
     };
     let arena = bumpalo::Bump::new();
@@ -380,17 +369,16 @@ fn print_builtins_with_source_modules(
         .collect();
     let source_modules: Vec<_> = parsed
         .iter()
-        .map(|(ast, file_sig, module_augmentations, augmented)| {
-            type_sig_utils::BuiltinSourceModule {
+        .map(
+            |(ast, module_augmentations, augmented)| type_sig_utils::BuiltinSourceModule {
                 ast,
                 strictness_kind:
                     flow_common::type_strictness::TypeStrictnessKind::from_is_typescript(true),
-                file_sig,
                 module_augmentations,
                 own_signature: None,
                 augmented: *augmented,
-            }
-        })
+            },
+        )
         .collect();
     let (errors, locs, builtins) = type_sig_utils::parse_and_pack_builtins(
         &opts,
@@ -25940,49 +25928,6 @@ CJSModule {
 }
 
 #[test]
-fn builtin_umd_global_skipped_with_imports() {
-    let augmentation = r#"
-        import type {T} from './other';
-        export declare const x: T;
-        export as namespace Umd;
-    "#;
-    let expected_output = r#"
-Locs:
-0. [0:0]
-Local defs:
-0. NamespaceBinding(
-    DefNamespaceBinding {
-        id_loc: 0,
-        name: "globalThis",
-        values: {
-            "globalThis": (
-                0,
-                Ref(
-                    LocalRef(
-                        PackedRefLocal {
-                            ref_loc: 0,
-                            index: 0,
-                        },
-                    ),
-                ),
-            ),
-        },
-        types: {},
-        strictness_kind: TypeScriptLoose,
-    },
-)
-Builtin global value globalThis
-    "#;
-    assert_eq!(
-        dedent_trim(expected_output),
-        dedent_trim(&print_builtins_with_global_augmentations(
-            vec![],
-            vec![augmentation],
-        ))
-    )
-}
-
-#[test]
 fn builtin_umd_global_first_in_wins() {
     let builtins = r#"
         declare var Taken: number;
@@ -26674,7 +26619,6 @@ Module {
             Some(flow_parser::PERMISSIVE_PARSE_OPTIONS),
             Some(|opts: &mut TypeSigOptions| {
                 opts.is_ts_file = true;
-                opts.ts_augmentation_support = flow_common::options::TsAugmentationSupport::All;
             }),
         ))
     )

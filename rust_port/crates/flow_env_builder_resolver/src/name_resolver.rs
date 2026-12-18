@@ -74,7 +74,6 @@ use flow_parser::ast_utils;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::loc_sig::LocSig;
-use flow_parser_utils::file_sig::FileSig;
 use flow_parser_utils::type_param_analysis::analyze_type_params;
 use flow_typing_errors::error_message::BindingError;
 use flow_typing_errors::error_message::EAssignConstLikeBindingData;
@@ -567,18 +566,6 @@ mod full_env {
                 scopes: vec![scope],
                 is_ts,
             }
-        }
-
-        pub(super) fn isolated_globals(&self) -> Self {
-            let root_scope = self.scopes.first().expect("Missing global scope");
-            let globals = root_scope
-                .value_local_stacked_env
-                .iter()
-                .filter_map(|(name, stack)| {
-                    stack.first().map(|binding| (name.dupe(), binding.dupe()))
-                })
-                .collect();
-            FullEnv::init(globals, root_scope.values.dupe(), self.is_ts)
         }
 
         fn current_values(&self) -> &RefCell<EnvValues> {
@@ -2122,7 +2109,6 @@ struct PendingJsdocFunc {
 }
 
 struct NameResolver<'a, Cx: Context, Fl: Flow<Cx = Cx>> {
-    has_imports: bool,
     cx: &'a mut Cx,
     class_stack: FlowVector<ALoc>,
     env_state: NameResolverState,
@@ -2236,7 +2222,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
             cx,
             env_state,
             cache,
-            has_imports: false,
             simplify_cache: RefCell::new(HashMap::new()),
             enable_enums,
             is_ts,
@@ -3838,14 +3823,6 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
                 Err(e)
             }
         }
-    }
-
-    fn with_isolated_env<T>(&mut self, visit: impl FnOnce(&mut Self) -> T) -> T {
-        let isolated_globals = self.env_state.env.isolated_globals();
-        let outer_env = std::mem::replace(&mut self.env_state.env, isolated_globals);
-        let result = visit(self);
-        self.env_state.env = outer_env;
-        result
     }
 
     fn run<
@@ -13546,7 +13523,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         let saved_declare_module = self.env_state.current_declare_module.replace(module.dupe());
         // Like TypeScript, a name that a module augmentation declares refers to the declaration
         // merged into the module, like a name that a `declare global` block declares.
-        if self.cx.ts_augmentation_support().module_enabled() && self.cx.augments_module(&module) {
+        if self.cx.augments_module(&module) {
             self.statements_with_global_bindings(block_loc.dupe(), bindings, statements);
         } else {
             self.statements_with_bindings(block_loc.dupe(), bindings, statements);
@@ -13671,13 +13648,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         };
         let saved_exclude_syms = std::mem::take(&mut self.env_state.exclude_syms);
         let _completion = if matches!(id, Id::Global(_)) {
-            if self.has_imports && !self.cx.ts_augmentation_support().global_enabled() {
-                self.with_isolated_env(|resolver| {
-                    resolver.statements_with_global_bindings(block_loc.dupe(), bindings, statements)
-                })
-            } else {
-                self.statements_with_global_bindings(block_loc.dupe(), bindings, statements)
-            }
+            self.statements_with_global_bindings(block_loc.dupe(), bindings, statements)
         } else {
             self.statements_with_bindings(block_loc.dupe(), bindings, statements)
         };
@@ -14736,7 +14707,6 @@ impl NameResolverResult {
 /// flow is modeled.
 pub fn prepass<Cx: Context>(
     cx: &Cx,
-    file_sig: &FileSig,
     program: &Program<ALoc, ALoc>,
 ) -> (
     ALoc,
@@ -14755,16 +14725,9 @@ pub fn prepass<Cx: Context>(
         JsxMode::JsxPragma(_, ast) => Some(ast),
     };
     let enable_enums = cx.enable_enums();
-    let allow_declare_global_captures =
-        file_sig.requires().is_empty() || cx.ts_augmentation_support().global_enabled();
-    let scopes = scope_builder::program(enable_enums, true, allow_declare_global_captures, program);
+    let scopes = scope_builder::program(enable_enums, true, true, program);
     let (_ssa_completion_state, (ssa_values, mut unbound_names)) =
-        ssa_builder::program_with_scope_and_jsx_pragma(
-            enable_enums,
-            jsx_ast,
-            allow_declare_global_captures,
-            program,
-        );
+        ssa_builder::program_with_scope_and_jsx_pragma(enable_enums, jsx_ast, true, program);
     let jsdoc_types = cx.jsdoc_types();
     if !jsdoc_types.is_empty() {
         struct JsdocIdentCollector<'a>(&'a mut BTreeSet<FlowSmolStr>);
@@ -14800,10 +14763,9 @@ pub fn program_with_scope<Cx: Context, Fl: Flow<Cx = Cx>>(
     cx: &mut Cx,
     is_lib: bool,
     exclude_syms: FlowOrdSet<FlowSmolStr>,
-    file_sig: &FileSig,
     program: &Program<ALoc, ALoc>,
 ) -> (Option<AbruptCompletion>, NameResolverResult) {
-    let (loc, scopes, ssa_values, unbound_names, providers) = prepass(cx, file_sig, program);
+    let (loc, scopes, ssa_values, unbound_names, providers) = prepass(cx, program);
     walk_with_prepass::<Cx, Fl>(
         cx,
         is_lib,
@@ -14814,7 +14776,6 @@ pub fn program_with_scope<Cx: Context, Fl: Flow<Cx = Cx>>(
         unbound_names,
         providers,
         BTreeMap::new(),
-        file_sig,
         program,
         program,
     )
@@ -14837,7 +14798,6 @@ pub fn walk_with_prepass<Cx: Context, Fl: Flow<Cx = Cx>>(
     unbound_names: BTreeSet<FlowSmolStr>,
     providers: Rc<provider_api::Info<ALoc>>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
-    file_sig: &FileSig,
     program: &Program<ALoc, ALoc>,
     typed_program: &Program<ALoc, ALoc>,
 ) -> (Option<AbruptCompletion>, NameResolverResult) {
@@ -14852,7 +14812,6 @@ pub fn walk_with_prepass<Cx: Context, Fl: Flow<Cx = Cx>>(
         assertion_calls,
         program_loc,
     );
-    env_walk.has_imports = !file_sig.requires().is_empty();
     let completion_state = env_walk.visit_program(program);
     env_walk.cache.borrow_mut().clear();
     // Fill in dead code reads
@@ -14924,9 +14883,8 @@ pub fn program<Cx: Context, Fl: Flow<Cx = Cx>>(
     cx: &mut Cx,
     is_lib: bool,
     exclude_syms: FlowOrdSet<FlowSmolStr>,
-    file_sig: &FileSig,
     program: &Program<ALoc, ALoc>,
 ) -> NameResolverResult {
-    let (_, result) = program_with_scope::<Cx, Fl>(cx, is_lib, exclude_syms, file_sig, program);
+    let (_, result) = program_with_scope::<Cx, Fl>(cx, is_lib, exclude_syms, program);
     result
 }

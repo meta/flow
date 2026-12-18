@@ -38,6 +38,7 @@ Shadowed as number;
 declare const a: Dup.A;
 declare const b: Dup.B; // ERROR
 
-// No global for a module with imports or an invalid declaration
-declare const y: UmdImports.I; // ERROR
+// A module with imports declares a global too
+declare const y: UmdImports.I; // ERROR: `I` is not an export
+// No global for an invalid declaration
 declare const sc: Script; // ERROR

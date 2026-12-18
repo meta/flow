@@ -35,7 +35,7 @@ pub struct TypeSigOptions {
     // treated as computed rather than auto-numbered literals.
     pub is_dts_file: bool,
     pub check_jsdoc: bool,
-    pub ts_augmentation_support: flow_common::options::TsAugmentationSupport,
+    pub ts_augmentation_support: bool,
     pub is_lib_file: bool,
 }
 
@@ -89,7 +89,7 @@ impl TypeSigOptions {
                 && check_jsdoc
                 && !is_lib_file
                 && !flow_common::files::has_ts_ext(file),
-            ts_augmentation_support: options.ts_augmentation_support,
+            ts_augmentation_support: true,
             is_lib_file,
         }
     }
@@ -117,7 +117,7 @@ impl TypeSigOptions {
             is_ts_file: false,
             is_dts_file: false,
             check_jsdoc: false,
-            ts_augmentation_support: options.ts_augmentation_support,
+            ts_augmentation_support: true,
             is_lib_file: true,
         }
     }

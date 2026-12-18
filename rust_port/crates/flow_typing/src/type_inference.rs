@@ -691,10 +691,6 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.stylex_shorthand_prop()
     }
 
-    fn ts_augmentation_support(&self) -> flow_common::options::TsAugmentationSupport {
-        self.0.ts_augmentation_support()
-    }
-
     fn augments_module(&mut self, name: &str) -> bool {
         if !self.0.is_ts_module_augmentation() {
             return false;
@@ -756,11 +752,6 @@ fn initialize_env_with_mode<'cx>(
         Result<Option<declared_types::ResolvedAnalysis>, env_api::EnvInvariant<ALoc>>,
         flow_utils_concurrency::job_error::JobError,
     > = (|| {
-        let empty_file_sig = FileSig::empty();
-        let file_sig = match &declared_types_mode {
-            DeclaredTypesMode::Skip => &empty_file_sig,
-            DeclaredTypesMode::Compute { file_sig, .. } => *file_sig,
-        };
         let jsdoc_types = if !lib && cx.check_jsdoc() {
             flow_parser_utils::jsdoc_type::JsdocTypeMap::from_program(aloc_ast)
         } else {
@@ -768,7 +759,7 @@ fn initialize_env_with_mode<'cx>(
         };
         cx.set_jsdoc_types(jsdoc_types.dupe());
         let (program_loc, scopes, ssa_values, unbound_names, providers) =
-            name_resolver::prepass(&DepSigsContext(cx), file_sig, aloc_ast);
+            name_resolver::prepass(&DepSigsContext(cx), aloc_ast);
         // The targeted callee analysis runs between the prepass and the
         // resolver walk; files without candidates return early from packing.
         let resolved_declared_types = match declared_types_mode {
@@ -806,7 +797,6 @@ fn initialize_env_with_mode<'cx>(
                 unbound_names,
                 providers,
                 assertion_calls.clone(),
-                file_sig,
                 aloc_ast,
                 typed_aloc_ast,
             );

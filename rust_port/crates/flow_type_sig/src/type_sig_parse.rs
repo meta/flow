@@ -858,8 +858,7 @@ impl<'arena, 'ast> Tables<'arena, 'ast> {
             let aug_opts;
             let effective_opts = if let Some(source_opts) = &source_opts {
                 source_opts.as_ref()
-            } else if opts.ts_augmentation_support.global_enabled()
-                && strictness_kind.is_typescript_loose()
+            } else if strictness_kind.is_typescript_loose()
                 && let Some(ref src) = current_source
             {
                 aug_opts = TypeSigOptions {
@@ -17266,7 +17265,7 @@ fn namespace_decl<'arena: 'ast, 'ast, F>(
             if let Some(global_target) = scope::declare_module_global_target(scopes, scope) {
                 let augmentation_scope = scope::push_declare_global(scopes, scope, global_target);
                 declare_global(opts, augmentation_scope, scopes, tbls, decl);
-            } else if opts.ts_augmentation_support.global_enabled()
+            } else if opts.ts_augmentation_support
                 && let Some(augmentation_scope) =
                     scope::get_or_push_global_augmentation(scopes, scope)
             {
@@ -18728,7 +18727,7 @@ pub(super) fn statement<'arena: 'ast, 'ast>(
         S::DeclareModule { loc: _, inner } => {
             let ast::statement::DeclareModule { id, body, .. } = inner.as_ref();
             use ast::statement::declare_module::Id;
-            if opts.ts_augmentation_support.module_enabled()
+            if opts.ts_augmentation_support
                 && let Id::Literal((lit_loc, lit)) = id
                 && !flow_common::flow_import_specifier::has_multiple_wildcards(lit.value.as_str())
                 && let Some(aug_scope) = scope::get_or_push_module_augmentation(

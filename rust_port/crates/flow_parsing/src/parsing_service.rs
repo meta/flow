@@ -253,7 +253,6 @@ pub fn parse_file_sig(
         relay_integration_module_prefix,
         is_lib_file: semantic_role.is_global_libdef(),
         check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),
-        ts_augmentation_support: options.ts_augmentation_support.module_enabled(),
     };
 
     FileSig::from_program(file, ast, &file_sig_opts)
@@ -465,9 +464,7 @@ fn file_has_ts_augmentation(options: &Options, file: &FileKey, content: &str) ->
     let (ast, parse_errors) = parse_source_file(options, Ok(content), file, false);
     parse_errors.is_empty()
         && (has_ts_global_augmentation(options, false, file, &ast)
-            || (options.ts_augmentation_support.global_enabled()
-                && is_external_module(&ast)
-                && has_top_level_declare_global(&ast)))
+            || (is_external_module(&ast) && has_top_level_declare_global(&ast)))
 }
 
 fn file_contributes_to_global_scope(options: &Options, file: &FileKey, content: &str) -> bool {
@@ -489,9 +486,7 @@ fn file_contributes_to_global_scope(options: &Options, file: &FileKey, content: 
     }
     dts_file_kind(file, &ast) == Some(DtsFileKind::GlobalLibdef)
         || has_ts_global_augmentation(options, false, file, &ast)
-        || (options.ts_augmentation_support.global_enabled()
-            && is_external_module(&ast)
-            && has_top_level_declare_global(&ast))
+        || (is_external_module(&ast) && has_top_level_declare_global(&ast))
 }
 
 /// An update for an uncrawled file may invalidate a phantom dependency, but is not

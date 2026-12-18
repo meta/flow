@@ -10,7 +10,6 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lint_settings::lint_settings::LintSettings;
@@ -108,34 +107,6 @@ pub struct LogSaving {
     pub rate: f64,
 }
 
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    Dupe,
-    PartialEq,
-    Eq,
-    Default,
-    serde::Serialize,
-    serde::Deserialize
-)]
-pub enum TsAugmentationSupport {
-    #[default]
-    Off,
-    DeclareGlobalOnly,
-    All,
-}
-
-impl TsAugmentationSupport {
-    pub fn global_enabled(self) -> bool {
-        matches!(self, Self::DeclareGlobalOnly | Self::All)
-    }
-
-    pub fn module_enabled(self) -> bool {
-        matches!(self, Self::All)
-    }
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct Options {
     pub all: bool,
@@ -146,8 +117,6 @@ pub struct Options {
     pub autoimports_ranked_by_usage_boost_exact_match_min_length: i32,
     pub automatic_require_default: bool,
     pub babel_loose_array_spread: bool,
-    pub ban_call_internal_slot: bool,
-    pub ban_combined_default_and_named_type_imports: bool,
     pub ban_declare_function_with_implementation: bool,
     pub ban_spread_key_props: bool,
     pub component_syntax: bool,
@@ -242,7 +211,6 @@ pub struct Options {
     pub temp_dir: FlowSmolStr,
     pub export_star_excludes_default: bool,
     pub check_jsdoc: bool,
-    pub ts_augmentation_support: TsAugmentationSupport,
     pub ts_syntax: bool,
     pub tsrs_checker: bool,
     pub typescript_library_definition_support: bool,

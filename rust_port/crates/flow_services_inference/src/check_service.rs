@@ -208,10 +208,9 @@ pub fn mk_check_file(
 ) -> CheckFileAndCompEnv {
     let base_metadata = mk_context_metadata(&options, master_cx.global_libdefs());
     let has_module_name_mappers = !options.module_name_mappers.is_empty();
-    let has_source_refs = options.ts_augmentation_support.global_enabled()
-        && master_cx
-            .builtins_group()
-            .is_some_and(|g| !g.builtins.module_ref_sources.is_empty());
+    let has_source_refs = master_cx
+        .builtins_group()
+        .is_some_and(|g| !g.builtins.module_ref_sources.is_empty());
 
     let mk_builtins_fn = cache.builtins(|arena| {
         let source_resolver = has_source_refs.then(|| {
@@ -334,9 +333,7 @@ pub fn mk_check_file(
                     }
                     // Like TypeScript, every file sees the module with the blocks that augment it
                     // merged in.
-                    _ if cx.ts_augmentation_support().module_enabled()
-                        && let Some(typed) = typed_augmented_module_opt(cx, &dep_file_key) =>
-                    {
+                    _ if let Some(typed) = typed_augmented_module_opt(cx, &dep_file_key) => {
                         ResolvedRequire::TypedModule(typed, Some(dep_file_key.dupe()))
                     }
                     _ => match transaction.get_typed_parse(&dep_file_key) {
@@ -890,11 +887,9 @@ pub fn mk_check_file(
                         &ast,
                     );
                 // The files whose `declare module` blocks `FileSig::module_augmentations` lists.
-                metadata.overridable.is_ts_module_augmentation =
-                    options.ts_augmentation_support.module_enabled()
-                        && !file_key.is_lib_file()
-                        && files::has_ts_ext(&file_key)
-                        && flow_parser::dts_file_kind::is_external_module(&ast);
+                metadata.overridable.is_ts_module_augmentation = !file_key.is_lib_file()
+                    && files::has_ts_ext(&file_key)
+                    && flow_parser::dts_file_kind::is_external_module(&ast);
                 // The requires are resolved in the context, so it resolves none until it exists.
                 let unresolved_require: ResolveRequire =
                     Rc::new(|_cx: &mut Context<'_>, mref: &FlowImportSpecifier| {

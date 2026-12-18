@@ -1,5 +1,5 @@
 export const something: number;
 
-declare module '*.in-module-dts' { // ERROR: non-libdef declare module
+declare module '*.in-module-dts' {
   export const nope: number;
 }

@@ -434,9 +434,6 @@ fn extend_unchecked_augmentation_dependencies(
     master_cx: &MasterContext,
     unchecked: &mut FlowOrdSet<FileKey>,
 ) {
-    if !options.ts_augmentation_support.global_enabled() {
-        return;
-    }
     for aug_file in &master_cx.augmentation_index().global_augmentation_files {
         if transaction.get_typed_parse(aug_file).is_some()
             && transaction.get_leader(aug_file).is_none()

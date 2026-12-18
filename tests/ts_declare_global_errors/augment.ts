@@ -11,9 +11,9 @@ type PrivateAlias = PrivateType;
 const privateValue = 1;
 
 declare global {
-  type FromImport = PrivateType; // ERROR
-  type FromAlias = PrivateAlias; // ERROR
-  type FromValue = typeof privateValue; // ERROR
+  type FromImport = PrivateType;
+  type FromAlias = PrivateAlias;
+  type FromValue = typeof privateValue;
   type InlineImport = import("./dependency").PrivateType;
 
   export type ExportedFromGlobal = string; // ERROR

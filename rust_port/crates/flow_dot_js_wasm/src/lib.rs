@@ -245,7 +245,7 @@ fn builtin_sig_options() -> TypeSigOptions {
         is_ts_file: false,
         is_dts_file: false,
         check_jsdoc: false,
-        ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
+        ts_augmentation_support: true,
         is_lib_file: true,
     }
 }
@@ -264,7 +264,6 @@ fn file_sig_options(
         relay_integration_module_prefix: options.relay_integration_module_prefix.dupe(),
         is_lib_file: false,
         check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),
-        ts_augmentation_support: options.ts_augmentation_support.module_enabled(),
     }
 }
 
@@ -649,15 +648,14 @@ fn init_builtins(params: &Value) -> Result<Value, String> {
         .collect();
     let ts_modules: Vec<_> = ts_modules
         .into_iter()
-        .map(|(_, strictness_kind, parsed)| (strictness_kind, parsed.ast, parsed.file_sig))
+        .map(|(_, strictness_kind, parsed)| (strictness_kind, parsed.ast))
         .collect();
     let no_module_augmentations = BTreeMap::new();
     let source_modules: Vec<_> = ts_modules
         .iter()
-        .map(|(strictness_kind, ast, file_sig)| BuiltinSourceModule {
+        .map(|(strictness_kind, ast)| BuiltinSourceModule {
             ast,
             strictness_kind: *strictness_kind,
-            file_sig,
             module_augmentations: &no_module_augmentations,
             own_signature: None,
             augmented: false,

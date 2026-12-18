@@ -62,7 +62,6 @@ pub struct FileSigOptions {
     pub relay_integration_module_prefix: Option<FlowSmolStr>,
     pub is_lib_file: bool,
     pub check_jsdoc: bool,
-    pub ts_augmentation_support: bool,
 }
 
 // We track information about dependencies for each unique module reference in a
@@ -338,8 +337,7 @@ impl FileSig {
         if !opts.is_lib_file {
             calc.add_multiplatform_synthetic_imports();
             let Ok(()) = calc.program(ast);
-            if opts.ts_augmentation_support
-                && flow_common::files::has_ts_ext(file_key)
+            if flow_common::files::has_ts_ext(file_key)
                 && flow_parser::dts_file_kind::is_external_module(ast)
             {
                 for stmt in ast.statements.iter() {

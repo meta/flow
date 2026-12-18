@@ -1768,8 +1768,7 @@ fn index_umd_global_augmentation_files(
     }
 }
 
-/// Under `experimental.ts_augmentation_support=all`, adds the augmentations of
-/// `ts_augmentation_files`, whose requires are resolved, to `index`.
+/// Adds the augmentations of `ts_augmentation_files`, whose requires are resolved, to `index`.
 fn index_augmentations(
     transaction: &Transaction,
     all_unordered_libs: &BTreeSet<FlowSmolStr>,
@@ -2089,7 +2088,6 @@ pub(crate) mod recheck {
     }
 
     fn reparse_global_scope_changes(
-        options: &Options,
         transaction: &Transaction,
         env: &EnvTransaction,
         locs_to_dirtify_empty: bool,
@@ -2111,12 +2109,11 @@ pub(crate) mod recheck {
                     .augmentation_files
                     .contains(file)
                 // The builtins also read the modules that `declare module` blocks augment.
-                || (options.ts_augmentation_support.module_enabled()
-                    && env
-                        .master_cx()
-                        .augmentation_index()
-                        .global_augmentation_files
-                        .contains(file));
+                || env
+                    .master_cx()
+                    .augmentation_index()
+                    .global_augmentation_files
+                    .contains(file);
             let is_discovered = discovered_after.contains(file);
             let is_aug = parse_results.ts_global_augmentation_files.contains(file)
                 || parse_results.ts_augmentation_files.contains(file);
@@ -2224,7 +2221,6 @@ pub(crate) mod recheck {
             let locs_to_dirtify_empty =
                 flow_services_get_def::get_def_utils::all_locs_of_def_info(def_info).is_empty();
             let changed_globals = reparse_global_scope_changes(
-                options,
                 transaction,
                 env,
                 locs_to_dirtify_empty,
@@ -2474,8 +2470,7 @@ pub(crate) mod recheck {
                 Some((orchestrator, &mut dirty_direct_dependents)),
             )?;
             duplicate_providers = duplicates;
-            let changed_globals =
-                reparse_global_scope_changes(options, transaction, env, true, &extra);
+            let changed_globals = reparse_global_scope_changes(transaction, env, true, &extra);
             if !changed_globals.is_empty() {
                 return Err(RecheckError::GlobalDeclarationChanged(changed_globals));
             }
@@ -2499,60 +2494,53 @@ pub(crate) mod recheck {
             resolve_requires_for_recheck(pool, transaction, options, &parsed_set_for_resolve)?;
         }
         check_recheck_canceled()?;
-        if options.ts_augmentation_support.module_enabled() {
-            // The builtins merge each `declare module` block into the module its name resolves
-            // to (and follow re-exports from that module), so resolving either a `declare module`
-            // target or a re-export inside an augmented module chain to another provider changes
-            // the builtins.
-            let aug_index = env.master_cx().augmentation_index();
-            let mut changed_augmentations: FlowOrdSet<FileKey> = aug_index
-                .module_augmentations
+        // The builtins merge each `declare module` block into the module its name resolves
+        // to (and follow re-exports from that module), so resolving either a `declare module`
+        // target or a re-export inside an augmented module chain to another provider changes
+        // the builtins.
+        let aug_index = env.master_cx().augmentation_index();
+        let mut changed_augmentations: FlowOrdSet<FileKey> = aug_index
+            .module_augmentations
+            .iter()
+            .filter(|(file, targets)| {
+                dirty_direct_dependents.contains(*file)
+                    && module_augmentation_targets(transaction, env.configured_libs(), file)
+                        != **targets
+            })
+            .map(|(file, _)| file.dupe())
+            .collect();
+        if !aug_index.module_augmentations.is_empty()
+            && aug_index
+                .global_augmentation_files
                 .iter()
-                .filter(|(file, targets)| {
-                    dirty_direct_dependents.contains(*file)
-                        && module_augmentation_targets(transaction, env.configured_libs(), file)
-                            != **targets
-                })
-                .map(|(file, _)| file.dupe())
-                .collect();
-            if !aug_index.module_augmentations.is_empty()
-                && aug_index
-                    .global_augmentation_files
-                    .iter()
-                    .any(|file| dirty_direct_dependents.contains(file))
-            {
-                let mut walked = BTreeSet::new();
-                let mut augmented_reexport_files = BTreeSet::new();
-                for target in aug_index.augmented_files() {
-                    walk_reexported_files(
-                        transaction,
-                        env.configured_libs(),
-                        &target,
-                        true,
-                        &mut walked,
-                        &mut augmented_reexport_files,
-                        None,
-                    );
-                }
-                for file in &augmented_reexport_files {
-                    if dirty_direct_dependents.contains(file)
-                        && !direct_reexport_providers(
-                            transaction,
-                            env.configured_libs(),
-                            file,
-                            true,
-                        )
+                .any(|file| dirty_direct_dependents.contains(file))
+        {
+            let mut walked = BTreeSet::new();
+            let mut augmented_reexport_files = BTreeSet::new();
+            for target in aug_index.augmented_files() {
+                walk_reexported_files(
+                    transaction,
+                    env.configured_libs(),
+                    &target,
+                    true,
+                    &mut walked,
+                    &mut augmented_reexport_files,
+                    None,
+                );
+            }
+            for file in &augmented_reexport_files {
+                if dirty_direct_dependents.contains(file)
+                    && !direct_reexport_providers(transaction, env.configured_libs(), file, true)
                         .is_empty()
-                    {
-                        changed_augmentations.insert(file.dupe());
-                    }
+                {
+                    changed_augmentations.insert(file.dupe());
                 }
             }
-            if !changed_augmentations.is_empty() {
-                return Err(RecheckError::GlobalDeclarationChanged(
-                    changed_augmentations,
-                ));
-            }
+        }
+        if !changed_augmentations.is_empty() {
+            return Err(RecheckError::GlobalDeclarationChanged(
+                changed_augmentations,
+            ));
         }
 
         flow_hh_logger::info!("Recalculating dependency graph");
@@ -3759,17 +3747,15 @@ fn init_with_initial_state(
         .chain(saved_discovered_global_libdefs)
         .chain(saved_global_augmentations.iter().duped())
         .collect();
-    if options.ts_augmentation_support.module_enabled() {
-        // The builtins also read the files with `declare module` blocks and the modules they
-        // augment.
-        additional_lib_files.extend(
-            saved_augmentation_index
-                .global_augmentation_files
-                .iter()
-                .filter(|file| !saved_global_augmentations.contains(*file))
-                .duped(),
-        );
-    }
+    // The builtins also read the files with `declare module` blocks and the modules they
+    // augment.
+    additional_lib_files.extend(
+        saved_augmentation_index
+            .global_augmentation_files
+            .iter()
+            .filter(|file| !saved_global_augmentations.contains(*file))
+            .duped(),
+    );
     let reparsed_lib_files: FlowOrdSet<FileKey> = additional_lib_files.iter().duped().collect();
     let next: parsing_service::Next = {
         let mut files = Some(additional_lib_files);
@@ -3817,282 +3803,169 @@ fn init_with_initial_state(
         .filter(|(file, _)| !reparsed_lib_files.contains(file))
         .collect();
 
-    let (
-        libs_ok,
-        local_errors,
-        warnings,
-        suppressions,
-        lib_exports,
-        master_cx,
-        parsed,
-        unparsed,
-        duplicate_providers,
-    ) = if options.ts_augmentation_support.module_enabled() {
-        // The libraries are loaded once the requires are resolved, so that the modules that
-        // `declare module` blocks augment are known.
-        let mut augmentation_index = saved_augmentation_index;
-        for file in &reparsed_lib_files {
-            augmentation_index.augmentation_files.remove(file);
-            augmentation_index.global_augmentation_files.remove(file);
-            augmentation_index.module_augmentations.remove(file);
-        }
+    // The libraries are loaded once the requires are resolved, so that the modules that
+    // `declare module` blocks augment are known.
+    let mut augmentation_index = saved_augmentation_index;
+    for file in &reparsed_lib_files {
+        augmentation_index.augmentation_files.remove(file);
+        augmentation_index.global_augmentation_files.remove(file);
+        augmentation_index.module_augmentations.remove(file);
+    }
 
-        // The caller's sets may still place a library where it was before the parse above:
-        // `reinit_full_check` passes the previous environment's, and a saved state lists
-        // discovered globals among its parsed files. That parse decides where each library
-        // belongs now.
-        let parsed = FlowOrdSet::from(
-            parsed
-                .into_inner()
-                .relative_complement(reparsed_lib_files.dupe().into_inner())
-                .union(additional_parsed.dupe().into_inner()),
-        );
-        let unparsed = FlowOrdSet::from(
-            unparsed
-                .into_inner()
-                .relative_complement(reparsed_lib_files.into_inner())
-                .union(additional_unparsed.dupe().into_inner()),
-        );
-        let dirty_modules: flow_common_modulename::ModulenameSet = dirty_modules
-            .into_iter()
-            .chain(additional_dirty_modules)
-            .collect();
+    // The caller's sets may still place a library where it was before the parse above:
+    // `reinit_full_check` passes the previous environment's, and a saved state lists
+    // discovered globals among its parsed files. That parse decides where each library
+    // belongs now.
+    let parsed = FlowOrdSet::from(
+        parsed
+            .into_inner()
+            .relative_complement(reparsed_lib_files.dupe().into_inner())
+            .union(additional_parsed.dupe().into_inner()),
+    );
+    let unparsed = FlowOrdSet::from(
+        unparsed
+            .into_inner()
+            .relative_complement(reparsed_lib_files.into_inner())
+            .union(additional_unparsed.dupe().into_inner()),
+    );
+    let dirty_modules: flow_common_modulename::ModulenameSet = dirty_modules
+        .into_iter()
+        .chain(additional_dirty_modules)
+        .collect();
 
-        let mut duplicate_providers = if options.lazy_node_modules {
-            saved_duplicate_providers
-        } else {
-            resolve_for_init(
-                pool,
-                transaction,
-                options,
-                &additional_parsed,
-                saved_duplicate_providers,
-                dirty_modules,
-            )
-        };
-        let (mut parsed, mut unparsed, mut additional_local_errors) =
-            (parsed, unparsed, additional_local_errors);
-
-        // When a barrel or intermediate re-export module changed before saved-state load (or a
-        // new re-export chain appeared), newly reachable re-export origins may still have `ast: None`
-        // in the saved-state heap. Reparse them to a fixed point so `index_augmentations` and
-        // `parse_libs` see their ASTs and resolved requires.
-        loop {
-            let mut roots: BTreeSet<FileKey> = augmentation_index.augmented_files();
-            for file in &ts_augmentation_files {
-                for target in
-                    module_augmentation_targets(transaction, &all_unordered_libs_set, file)
-                        .into_values()
-                {
-                    if let ModuleAugmentationTarget::File(target) = target {
-                        roots.insert(target);
-                    }
-                }
-            }
-            let mut walked = BTreeSet::new();
-            let mut reachable = BTreeSet::new();
-            for root in &roots {
-                walk_reexported_files(
-                    transaction,
-                    &all_unordered_libs_set,
-                    root,
-                    false,
-                    &mut walked,
-                    &mut reachable,
-                    None,
-                );
-            }
-            let missing: Vec<FileKey> = reachable
-                .into_iter()
-                .filter(|file| {
-                    !transaction
-                        .get_typed_parse(file)
-                        .is_some_and(|p| p.has_ast())
-                })
-                .collect();
-            if missing.is_empty() {
-                break;
-            }
-            let missing_set: FlowOrdSet<FileKey> = missing.iter().duped().collect();
-            let next: parsing_service::Next = {
-                let mut files = Some(missing);
-                Box::new(move || files.take().filter(|files| !files.is_empty()))
-            };
-            let mut extra_results = parse(pool, transaction, options, next);
-            if extra_results.parsed.is_empty() {
-                break;
-            }
-            if options.lazy_node_modules {
-                duplicate_providers = discover_for_init(
-                    pool,
-                    transaction,
-                    options,
-                    &mut extra_results,
-                    duplicate_providers,
-                );
-                additional_parsed.extend(extra_results.parsed.iter().duped());
-                additional_unparsed.extend(extra_results.unparsed.iter().duped());
-                additional_not_found.extend(extra_results.not_found);
-                package_json_files.extend(extra_results.package_json_files);
-            }
-            parsed = FlowOrdSet::from(
-                parsed
-                    .into_inner()
-                    .relative_complement(missing_set.dupe().into_inner())
-                    .union(extra_results.parsed.dupe().into_inner()),
-            );
-            unparsed = FlowOrdSet::from(
-                unparsed
-                    .into_inner()
-                    .relative_complement(missing_set.into_inner())
-                    .union(extra_results.unparsed.dupe().into_inner()),
-            );
-            additional_local_errors =
-                merge_error_maps(additional_local_errors, extra_results.local_errors);
-            if !options.lazy_node_modules {
-                let (_, updated_dups) = commit_modules(
-                    pool,
-                    options,
-                    transaction,
-                    duplicate_providers,
-                    extra_results.dirty_modules.into_iter().collect(),
-                );
-                duplicate_providers = updated_dups;
-                resolve_requires(pool, transaction, options, &extra_results.parsed);
-            }
-        }
-
-        index_augmentations(
-            transaction,
-            &all_unordered_libs_set,
-            &ts_global_augmentation_files,
-            &ts_augmentation_files,
-            &mut augmentation_index,
-        );
-        let (libs_ok, local_errors, warnings, suppressions, lib_exports, master_cx) = init_libs(
-            options,
-            transaction,
-            all_unordered_libs_set.dupe(),
-            init::assemble_ordered_lib_inputs(
-                &options.file_options,
-                &ordered_libs,
-                &discovered_global_libdefs,
-                &ts_global_augmentation_files.dupe().union(
-                    augmentation_index
-                        .global_augmentation_files
-                        .iter()
-                        .duped()
-                        .collect(),
-                ),
-            ),
-            &augmentation_index,
-            local_errors,
-            BTreeMap::new(),
-            ErrorSuppressions::empty(),
-        );
-        let master_cx = Arc::new(master_cx.with_augmentation_index(Arc::new(augmentation_index)));
-        let local_errors = merge_error_maps(local_errors, additional_local_errors);
-        (
-            libs_ok,
-            local_errors,
-            warnings,
-            suppressions,
-            lib_exports,
-            master_cx,
-            parsed,
-            unparsed,
-            duplicate_providers,
-        )
+    let mut duplicate_providers = if options.lazy_node_modules {
+        saved_duplicate_providers
     } else {
-        let (libs_ok, local_errors, warnings, suppressions, lib_exports, master_cx) = init_libs(
-            options,
+        resolve_for_init(
+            pool,
             transaction,
-            all_unordered_libs_set.dupe(),
-            init::assemble_ordered_lib_inputs(
-                &options.file_options,
-                &ordered_libs,
-                &discovered_global_libdefs,
-                &ts_global_augmentation_files,
-            ),
-            &AugmentationIndex::default(),
-            local_errors,
-            BTreeMap::new(),
-            ErrorSuppressions::empty(),
-        );
-        let mut augmentation_index = saved_augmentation_index;
-        for file in &reparsed_lib_files {
-            augmentation_index.augmentation_files.remove(file);
-            augmentation_index.global_augmentation_files.remove(file);
-        }
-        if options.ts_augmentation_support.global_enabled() {
-            index_umd_global_augmentation_files(
-                transaction,
-                &ts_global_augmentation_files,
-                &mut augmentation_index.global_augmentation_files,
-            );
-            for file in &ts_augmentation_files {
-                if let Some(parse) = transaction.get_typed_parse(file)
-                    && let Some(sig) = parse.type_sig()
-                {
-                    if sig.global_augmentations.is_some() {
-                        augmentation_index.augmentation_files.insert(file.dupe());
-                        augmentation_index
-                            .global_augmentation_files
-                            .insert(file.dupe());
-                    } else if !sig.module_augmentations.is_empty() {
-                        augmentation_index.augmentation_files.insert(file.dupe());
-                    }
-                }
-            }
-        }
-        let master_cx = Arc::new(master_cx.with_augmentation_index(Arc::new(augmentation_index)));
-
-        // The caller's sets may still place a library where it was before the parse above:
-        // `reinit_full_check` passes the previous environment's, and a saved state lists
-        // discovered globals among its parsed files. That parse decides where each library
-        // belongs now.
-        let parsed = FlowOrdSet::from(
-            parsed
-                .into_inner()
-                .relative_complement(reparsed_lib_files.dupe().into_inner())
-                .union(additional_parsed.dupe().into_inner()),
-        );
-        let unparsed = FlowOrdSet::from(
-            unparsed
-                .into_inner()
-                .relative_complement(reparsed_lib_files.into_inner())
-                .union(additional_unparsed.dupe().into_inner()),
-        );
-        let dirty_modules: flow_common_modulename::ModulenameSet = dirty_modules
-            .into_iter()
-            .chain(additional_dirty_modules)
-            .collect();
-        let local_errors = merge_error_maps(local_errors, additional_local_errors);
-
-        let duplicate_providers = if options.lazy_node_modules {
-            saved_duplicate_providers
-        } else {
-            resolve_for_init(
-                pool,
-                transaction,
-                options,
-                &additional_parsed,
-                saved_duplicate_providers,
-                dirty_modules,
-            )
-        };
-        (
-            libs_ok,
-            local_errors,
-            warnings,
-            suppressions,
-            lib_exports,
-            master_cx,
-            parsed,
-            unparsed,
-            duplicate_providers,
+            options,
+            &additional_parsed,
+            saved_duplicate_providers,
+            dirty_modules,
         )
     };
+    let (mut parsed, mut unparsed, mut additional_local_errors) =
+        (parsed, unparsed, additional_local_errors);
+
+    // When a barrel or intermediate re-export module changed before saved-state load (or a
+    // new re-export chain appeared), newly reachable re-export origins may still have `ast: None`
+    // in the saved-state heap. Reparse them to a fixed point so `index_augmentations` and
+    // `parse_libs` see their ASTs and resolved requires.
+    loop {
+        let mut roots: BTreeSet<FileKey> = augmentation_index.augmented_files();
+        for file in &ts_augmentation_files {
+            for target in module_augmentation_targets(transaction, &all_unordered_libs_set, file)
+                .into_values()
+            {
+                if let ModuleAugmentationTarget::File(target) = target {
+                    roots.insert(target);
+                }
+            }
+        }
+        let mut walked = BTreeSet::new();
+        let mut reachable = BTreeSet::new();
+        for root in &roots {
+            walk_reexported_files(
+                transaction,
+                &all_unordered_libs_set,
+                root,
+                false,
+                &mut walked,
+                &mut reachable,
+                None,
+            );
+        }
+        let missing: Vec<FileKey> = reachable
+            .into_iter()
+            .filter(|file| {
+                !transaction
+                    .get_typed_parse(file)
+                    .is_some_and(|p| p.has_ast())
+            })
+            .collect();
+        if missing.is_empty() {
+            break;
+        }
+        let missing_set: FlowOrdSet<FileKey> = missing.iter().duped().collect();
+        let next: parsing_service::Next = {
+            let mut files = Some(missing);
+            Box::new(move || files.take().filter(|files| !files.is_empty()))
+        };
+        let mut extra_results = parse(pool, transaction, options, next);
+        if extra_results.parsed.is_empty() {
+            break;
+        }
+        if options.lazy_node_modules {
+            duplicate_providers = discover_for_init(
+                pool,
+                transaction,
+                options,
+                &mut extra_results,
+                duplicate_providers,
+            );
+            additional_parsed.extend(extra_results.parsed.iter().duped());
+            additional_unparsed.extend(extra_results.unparsed.iter().duped());
+            additional_not_found.extend(extra_results.not_found);
+            package_json_files.extend(extra_results.package_json_files);
+        }
+        parsed = FlowOrdSet::from(
+            parsed
+                .into_inner()
+                .relative_complement(missing_set.dupe().into_inner())
+                .union(extra_results.parsed.dupe().into_inner()),
+        );
+        unparsed = FlowOrdSet::from(
+            unparsed
+                .into_inner()
+                .relative_complement(missing_set.into_inner())
+                .union(extra_results.unparsed.dupe().into_inner()),
+        );
+        additional_local_errors =
+            merge_error_maps(additional_local_errors, extra_results.local_errors);
+        if !options.lazy_node_modules {
+            let (_, updated_dups) = commit_modules(
+                pool,
+                options,
+                transaction,
+                duplicate_providers,
+                extra_results.dirty_modules.into_iter().collect(),
+            );
+            duplicate_providers = updated_dups;
+            resolve_requires(pool, transaction, options, &extra_results.parsed);
+        }
+    }
+
+    index_augmentations(
+        transaction,
+        &all_unordered_libs_set,
+        &ts_global_augmentation_files,
+        &ts_augmentation_files,
+        &mut augmentation_index,
+    );
+    let (libs_ok, local_errors, warnings, suppressions, lib_exports, master_cx) = init_libs(
+        options,
+        transaction,
+        all_unordered_libs_set.dupe(),
+        init::assemble_ordered_lib_inputs(
+            &options.file_options,
+            &ordered_libs,
+            &discovered_global_libdefs,
+            &ts_global_augmentation_files.dupe().union(
+                augmentation_index
+                    .global_augmentation_files
+                    .iter()
+                    .duped()
+                    .collect(),
+            ),
+        ),
+        &augmentation_index,
+        local_errors,
+        BTreeMap::new(),
+        ErrorSuppressions::empty(),
+    );
+    let master_cx = Arc::new(master_cx.with_augmentation_index(Arc::new(augmentation_index)));
+    let local_errors = merge_error_maps(local_errors, additional_local_errors);
     let dependency_info = restore_dependency_info();
 
     // The libdefs parsed above joined `parsed`, and so `env.files`, but the
@@ -4530,143 +4403,52 @@ pub fn init_from_scratch(
                     .collect()
             };
 
-        let (
-            libs_ok,
-            local_errors,
-            warnings,
-            suppressions,
-            lib_exports,
-            master_cx,
-            duplicate_providers,
-        ) = if options.ts_augmentation_support.module_enabled() {
-            let duplicate_providers = if let Some(providers) = early_providers {
-                providers
-            } else {
-                resolve_for_init(
-                    pool,
-                    transaction,
-                    options,
-                    &parsed_set,
-                    BTreeMap::new(),
-                    dirty_modules_ordered,
-                )
-            };
-
-            // The libraries are loaded once the requires are resolved, so that the modules
-            // that `declare module` blocks augment are known.
-            let mut augmentation_index = AugmentationIndex::default();
-            index_augmentations(
-                transaction,
-                &all_unordered_libs_set,
-                &ts_global_augmentation_files,
-                &ts_augmentation_files,
-                &mut augmentation_index,
-            );
-            flow_hh_logger::info!("Loading libraries");
-            let (libs_ok, local_errors, warnings, suppressions, lib_exports, master_cx) = init_libs(
-                options,
-                transaction,
-                all_unordered_libs_set.dupe(),
-                init::assemble_ordered_lib_inputs(
-                    &options.file_options,
-                    &ordered_libs,
-                    &discovered_global_libdefs,
-                    &ts_global_augmentation_files.dupe().union(
-                        augmentation_index
-                            .global_augmentation_files
-                            .iter()
-                            .duped()
-                            .collect(),
-                    ),
-                ),
-                &augmentation_index,
-                local_errors,
-                warnings,
-                ErrorSuppressions::empty(),
-            );
-            let master_cx =
-                Arc::new(master_cx.with_augmentation_index(Arc::new(augmentation_index)));
-            (
-                libs_ok,
-                local_errors,
-                warnings,
-                suppressions,
-                lib_exports,
-                master_cx,
-                duplicate_providers,
-            )
+        let duplicate_providers = if let Some(providers) = early_providers {
+            providers
         } else {
-            flow_hh_logger::info!("Loading libraries");
-            let (libs_ok, local_errors, warnings, suppressions, lib_exports, master_cx) = init_libs(
-                options,
+            resolve_for_init(
+                pool,
                 transaction,
-                all_unordered_libs_set.dupe(),
-                init::assemble_ordered_lib_inputs(
-                    &options.file_options,
-                    &ordered_libs,
-                    &discovered_global_libdefs,
-                    &ts_global_augmentation_files,
-                ),
-                &AugmentationIndex::default(),
-                local_errors,
-                warnings,
-                ErrorSuppressions::empty(),
-            );
-
-            let duplicate_providers = if let Some(providers) = early_providers {
-                providers
-            } else {
-                resolve_for_init(
-                    pool,
-                    transaction,
-                    options,
-                    &parsed_set,
-                    BTreeMap::new(),
-                    dirty_modules_ordered,
-                )
-            };
-
-            let master_cx = if options.ts_augmentation_support.global_enabled()
-                && (!ts_augmentation_files.is_empty() || !ts_global_augmentation_files.is_empty())
-            {
-                let mut global_augmentation_files = BTreeSet::new();
-                let mut augmentation_files = BTreeSet::new();
-                index_umd_global_augmentation_files(
-                    transaction,
-                    &ts_global_augmentation_files,
-                    &mut global_augmentation_files,
-                );
-                for file in &ts_augmentation_files {
-                    if let Some(parse) = transaction.get_typed_parse(file)
-                        && let Some(sig) = parse.type_sig()
-                    {
-                        if sig.global_augmentations.is_some() {
-                            augmentation_files.insert(file.dupe());
-                            global_augmentation_files.insert(file.dupe());
-                        } else if !sig.module_augmentations.is_empty() {
-                            augmentation_files.insert(file.dupe());
-                        }
-                    }
-                }
-                let augmentation_index = flow_common::augmentation_index::AugmentationIndex {
-                    augmentation_files,
-                    global_augmentation_files,
-                    module_augmentations: BTreeMap::new(),
-                };
-                Arc::new(master_cx.with_augmentation_index(Arc::new(augmentation_index)))
-            } else {
-                master_cx
-            };
-            (
-                libs_ok,
-                local_errors,
-                warnings,
-                suppressions,
-                lib_exports,
-                master_cx,
-                duplicate_providers,
+                options,
+                &parsed_set,
+                BTreeMap::new(),
+                dirty_modules_ordered,
             )
         };
+
+        // The libraries are loaded once the requires are resolved, so that the modules
+        // that `declare module` blocks augment are known.
+        let mut augmentation_index = AugmentationIndex::default();
+        index_augmentations(
+            transaction,
+            &all_unordered_libs_set,
+            &ts_global_augmentation_files,
+            &ts_augmentation_files,
+            &mut augmentation_index,
+        );
+        flow_hh_logger::info!("Loading libraries");
+        let (libs_ok, local_errors, warnings, suppressions, lib_exports, master_cx) = init_libs(
+            options,
+            transaction,
+            all_unordered_libs_set.dupe(),
+            init::assemble_ordered_lib_inputs(
+                &options.file_options,
+                &ordered_libs,
+                &discovered_global_libdefs,
+                &ts_global_augmentation_files.dupe().union(
+                    augmentation_index
+                        .global_augmentation_files
+                        .iter()
+                        .duped()
+                        .collect(),
+                ),
+            ),
+            &augmentation_index,
+            local_errors,
+            warnings,
+            ErrorSuppressions::empty(),
+        );
+        let master_cx = Arc::new(master_cx.with_augmentation_index(Arc::new(augmentation_index)));
 
         monitor_rpc::status_update(server_status::Event::CalculatingDependenciesProgress);
         let dependency_info = with_memory_timer(options, "CalcDepsTypecheck", || {

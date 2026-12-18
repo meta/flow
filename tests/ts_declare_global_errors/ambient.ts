@@ -7,8 +7,8 @@
 
 export {};
 
-declare module "ambient" { // ERROR
-  declare global {
+declare module "ambient" {
+  declare global { // ERROR
     const ambientGlobal: string;
   }
 }

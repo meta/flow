@@ -22,14 +22,6 @@ Invalid trivially recursive definition of this type.  [recursive-definition]
                       ^^^^^^^^^^^
 
 
-Error --------------------------------------------------------------------------------------------- module_dts.d.ts:3:16
-
-`declare module` statement is only supported at the toplevel of a library file. [unsupported-syntax]
-
-   3| declare module '*.in-module-dts' { // ERROR: non-libdef declare module
-                     ^^^^^^^^^^^^^^^^^
-
-
 Error ------------------------------------------------------------------------------------------------------ test.js:7:1
 
 Cannot cast `missingCss['btn']` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
@@ -651,4 +643,4 @@ Cannot resolve module `./x.in-module-dts`. [cannot-resolve-module]
 
 
 
-Found 44 errors
+Found 43 errors

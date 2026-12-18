@@ -23,7 +23,6 @@ use flow_parser::ast::statement::declare_module;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::LOC_NONE;
 use flow_parser::loc::Loc;
-use flow_parser_utils::file_sig::FileSig;
 
 use crate::compact_table::Index;
 use crate::compact_table::Indexed;
@@ -72,7 +71,6 @@ pub struct OwnSignature<'a> {
 pub struct BuiltinSourceModule<'a> {
     pub ast: &'a Program<Loc, Loc>,
     pub strictness_kind: TypeStrictnessKind,
-    pub file_sig: &'a FileSig,
     /// What the names of its top-level `declare module` blocks resolve to.
     pub module_augmentations: &'a BTreeMap<FlowSmolStr, ModuleAugmentationTarget>,
     /// For a module with `declare module` blocks or that blocks augment, how its own signature is
@@ -224,28 +222,21 @@ fn parse_libs<'arena: 'ast, 'ast>(
     }
     // Like TypeScript, the blocks that augment modules merge into them once every module is
     // parsed.
-    let module_enabled = opts.ts_augmentation_support.module_enabled();
-    let reexport_target_files: BTreeSet<&FileKey> = if module_enabled {
-        reexport_edges.values().collect()
-    } else {
-        BTreeSet::new()
-    };
+    let reexport_target_files: BTreeSet<&FileKey> = reexport_edges.values().collect();
     let mut augmentation_blocks = Vec::new();
     let mut parsed_modules = AugmentedModules::new();
     let mut active_augmented: BTreeSet<FileKey> = BTreeSet::new();
     for BuiltinSourceModule {
         ast,
         strictness_kind,
-        file_sig,
         module_augmentations,
         own_signature,
         augmented,
     } in source_modules
     {
         tbls.set_strictness_kind(*strictness_kind);
-        let global_enabled = opts.ts_augmentation_support.global_enabled();
         let file_opts;
-        let aug_opts = if global_enabled && strictness_kind.is_typescript_loose() {
+        let aug_opts = if strictness_kind.is_typescript_loose() {
             file_opts = TypeSigOptions {
                 is_ts_file: true,
                 is_dts_file: ast
@@ -264,17 +255,16 @@ fn parse_libs<'arena: 'ast, 'ast>(
             opts
         };
         let module_opts = match own_signature {
-            Some(own) if module_enabled => own.opts,
-            _ => aug_opts,
+            Some(own) => own.opts,
+            None => aug_opts,
         };
-        let source_opts = module_enabled.then(|| Rc::new(module_opts.clone()));
-        let augmented = module_enabled && *augmented;
-        let is_reexport_target = module_enabled
-            && ast
-                .loc
-                .source
-                .as_ref()
-                .is_some_and(|f| reexport_target_files.contains(f));
+        let source_opts = Rc::new(module_opts.clone());
+        let augmented = *augmented;
+        let is_reexport_target = ast
+            .loc
+            .source
+            .as_ref()
+            .is_some_and(|f| reexport_target_files.contains(f));
         let track_module_exports = augmented || is_reexport_target;
         let (strict, platform_availability_set) = match own_signature {
             Some(own) if track_module_exports => {
@@ -282,9 +272,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
             }
             _ => (true, None),
         };
-        if global_enabled {
-            tbls.set_current_source(ast.loc.source.dupe());
-        }
+        tbls.set_current_source(ast.loc.source.dupe());
         let module_scope = parse::scope::create_augmentation_module(
             &mut scopes,
             global_scope,
@@ -292,13 +280,8 @@ fn parse_libs<'arena: 'ast, 'ast>(
             platform_availability_set,
             *strictness_kind,
         );
-        let parent = if file_sig.requires().is_empty() || global_enabled {
-            module_scope
-        } else {
-            global_scope
-        };
         let augmentation_scope =
-            parse::scope::push_declare_global(&mut scopes, parent, global_scope);
+            parse::scope::push_declare_global(&mut scopes, module_scope, global_scope);
         let mut has_umd_global = false;
         for stmt in ast.statements.iter() {
             if let flow_parser::ast::statement::StatementInner::DeclareNamespace {
@@ -320,14 +303,10 @@ fn parse_libs<'arena: 'ast, 'ast>(
                 inner,
                 ..
             } = &**stmt
-                // A UMD global aliases this copy of the module, which can only resolve imports
-                // when `global_enabled` populates `module_ref_sources`.
-                && (file_sig.requires().is_empty() || global_enabled)
             {
                 parse::scope::bind_umd_global(&mut scopes, &mut tbls, module_scope, &inner.id);
                 has_umd_global = true;
-            } else if let Some(source_opts) = &source_opts
-                && let StatementInner::DeclareModule { inner, .. } = &**stmt
+            } else if let StatementInner::DeclareModule { inner, .. } = &**stmt
                 && let declare_module::Id::Literal((_, lit)) = &inner.id
                 && let Some(target) = module_augmentations.get(&lit.value)
             {
@@ -340,7 +319,7 @@ fn parse_libs<'arena: 'ast, 'ast>(
                     target,
                 ));
             } else if own_signature.is_some() {
-                tbls.set_source_opts(source_opts.dupe());
+                tbls.set_source_opts(Some(source_opts.dupe()));
                 parse::statement(module_opts, module_scope, &mut scopes, &mut tbls, stmt);
                 tbls.set_source_opts(None);
             } else {
@@ -361,11 +340,9 @@ fn parse_libs<'arena: 'ast, 'ast>(
         } else if has_umd_global {
             parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
         }
-        if global_enabled {
-            tbls.set_current_source(None);
-        }
+        tbls.set_current_source(None);
     }
-    if module_enabled && !reexport_edges.is_empty() {
+    if !reexport_edges.is_empty() {
         let reexport_targets = reexport_edges
             .iter()
             .filter_map(|((from_file, spec), to_file)| {
@@ -612,13 +589,12 @@ fn parse_module<'arena: 'ast, 'ast>(
             flow_parser_utils::jsdoc_type::JsdocTypeMap::empty()
         };
     let mut tbls = parse::Tables::new(arenas, strictness_kind, jsdoc_types);
-    let allow_augmentations = opts.ts_augmentation_support.global_enabled()
-        && (opts.is_ts_file || opts.is_dts_file)
+    let allow_augmentations = (opts.is_ts_file || opts.is_dts_file)
         && !opts.is_lib_file
         && flow_parser::dts_file_kind::is_external_module(ast);
     let mut parse_opts = opts.clone();
     if !allow_augmentations {
-        parse_opts.ts_augmentation_support = flow_common::options::TsAugmentationSupport::Off;
+        parse_opts.ts_augmentation_support = false;
     }
     let file_loc = tbls.push_loc(Loc { source, ..LOC_NONE });
     for stmt in ast.statements.iter() {

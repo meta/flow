@@ -40,7 +40,6 @@ use flow_parser::ast;
 use flow_parser::ast_visitor;
 use flow_parser::ast_visitor::AstVisitor;
 use flow_parser::file_key::FileKey;
-use flow_parser::file_key::has_dts_ext;
 use flow_parser::loc::Loc;
 use flow_parser::loc_sig::LocSig;
 use flow_parser_utils::file_sig::FileSig;
@@ -77,9 +76,7 @@ use flow_typing_errors::flow_error::FlowError;
 use flow_typing_errors::intermediate_error_types::ConstantConditionKind;
 use flow_typing_errors::intermediate_error_types::ConstantConditionWarning;
 use flow_typing_errors::intermediate_error_types::ExpressionReferenceData;
-use flow_typing_errors::intermediate_error_types::NamespaceExportDeclarationKind;
 use flow_typing_errors::intermediate_error_types::StrictComparisonInfo;
-use flow_typing_errors::intermediate_error_types::UnsupportedSyntax;
 use flow_typing_exists_check::ExistsCheck;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::type_subst;
@@ -1406,6 +1403,13 @@ fn check_union_opt<'cx>(cx: &mut Context<'cx>) -> Result<(), JobError> {
 
 fn detect_import_export_errors<'cx>(
     cx: &mut Context<'cx>,
+    #[cfg_attr(
+        not(fbcode_build),
+        expect(
+            unused_variables,
+            reason = "only the fbcode-only package boundary check reads the file signature"
+        )
+    )]
     file_sig: &FileSig,
     program: &ast::Program<ALoc, ALoc>,
     metadata: &Metadata,
@@ -1418,28 +1422,6 @@ fn detect_import_export_errors<'cx>(
     #[cfg(fbcode_build)]
     if cx.package_boundary() && !cx.is_global_lib_context() {
         detect_package_boundary_imports(cx, file_sig);
-    }
-    // When `ts_augmentation_support.global_enabled()` is false, the builtins copy of this module
-    // cannot resolve imports, so the UMD global is not declared.
-    if !cx.is_global_lib_context()
-        && has_dts_ext(cx.file().as_str())
-        && !cx.ts_augmentation_support().global_enabled()
-        && !file_sig.requires().is_empty()
-    {
-        for stmt in program.statements.iter() {
-            if let ast::statement::StatementInner::NamespaceExportDeclaration { loc, .. } = &**stmt
-            {
-                flow_js_utils::add_output_non_speculating(
-                    cx,
-                    ErrorMessage::EUnsupportedSyntax(Box::new((
-                        loc.dupe(),
-                        UnsupportedSyntax::NamespaceExportDeclaration(
-                            NamespaceExportDeclarationKind::ModuleWithImports,
-                        ),
-                    ))),
-                );
-            }
-        }
     }
 }
 
@@ -2408,15 +2390,9 @@ pub fn merge_lib_files(
         .first()
         .and_then(|(_, ast)| ast.loc.source.dupe())
         .or_else(|| {
-            sig_opts
-                .ts_augmentation_support
-                .global_enabled()
-                .then(|| {
-                    source_modules
-                        .first()
-                        .and_then(|source_module| source_module.ast.loc.source.dupe())
-                })
-                .flatten()
+            source_modules
+                .first()
+                .and_then(|source_module| source_module.ast.loc.source.dupe())
         });
     let ordered_asts: Vec<_> = ordered_asts
         .iter()

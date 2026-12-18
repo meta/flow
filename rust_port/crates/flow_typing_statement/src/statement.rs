@@ -4535,8 +4535,7 @@ fn statement_<'a>(
             })
         }
         StatementInner::ImportDeclaration { inner, .. } => {
-            if cx.ban_combined_default_and_named_type_imports()
-                && inner.import_kind == statement::ImportKind::ImportType
+            if inner.import_kind == statement::ImportKind::ImportType
                 && inner.default.is_some()
                 && inner.specifiers.is_some()
             {
@@ -5765,7 +5764,7 @@ pub fn declare_namespace<'a>(
     let is_supported_global = matches!(id, statement::declare_namespace::Id::Global(_))
         && cx.is_ts_global_augmentation()
         && type_env::in_toplevel_scope(cx);
-    let scope_kind = if is_supported_global && cx.ts_augmentation_support().global_enabled() {
+    let scope_kind = if is_supported_global {
         flow_env_builder::name_def_types::ScopeKind::DeclareNamespace
     } else {
         flow_env_builder::name_def_types::ScopeKind::DeclareModule

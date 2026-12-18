@@ -236,7 +236,6 @@ mod tests {
                 &mut DepSigsContext(cx),
                 false,
                 FlowOrdSet::new(),
-                &FileSig::empty(),
                 &fake_program,
             );
             let env = LocEnv::with_info(
@@ -319,7 +318,7 @@ mod tests {
                 is_ts_file: false,
                 is_dts_file: false,
                 check_jsdoc: false,
-                ts_augmentation_support: flow_common::options::TsAugmentationSupport::Off,
+                ts_augmentation_support: true,
                 is_lib_file: true,
             };
             let (_, master_cx) =

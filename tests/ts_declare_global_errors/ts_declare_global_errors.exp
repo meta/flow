@@ -1,33 +1,13 @@
-Error ------------------------------------------------------------------------------------------------- ambient.ts:10:16
+Error -------------------------------------------------------------------------------------------------- ambient.ts:11:3
 
-`declare module` statement is only supported at the toplevel of a library file. [unsupported-syntax]
+Cannot use nested declare global statements with in `declare module`. The statement will be ignored.
+[unsupported-syntax]
 
-   10| declare module "ambient" { // ERROR
-                      ^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- augment.ts:14:21
-
-Cannot resolve name `PrivateType`. [cannot-resolve-name]
-
-   14|   type FromImport = PrivateType; // ERROR
-                           ^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- augment.ts:15:20
-
-Cannot resolve name `PrivateAlias`. [cannot-resolve-name]
-
-   15|   type FromAlias = PrivateAlias; // ERROR
-                          ^^^^^^^^^^^^
-
-
-Error ------------------------------------------------------------------------------------------------- augment.ts:16:27
-
-Cannot resolve name `privateValue`. [cannot-resolve-name]
-
-   16|   type FromValue = typeof privateValue; // ERROR
-                                 ^^^^^^^^^^^^
+         v------------------------
+   11|   declare global { // ERROR
+   12|     const ambientGlobal: string;
+   13|   }
+         ^
 
 
 Error -------------------------------------------------------------------------------------------------- augment.ts:19:3
@@ -118,4 +98,4 @@ Declaration without `declare` is not enabled. [unsupported-syntax]
 
 
 
-Found 14 errors
+Found 11 errors

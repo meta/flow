@@ -23,7 +23,6 @@ use std::time::Instant;
 use dupe::Dupe;
 use flow_common::files::FileOptions;
 use flow_common::flow_import_specifier::FlowImportSpecifier;
-use flow_common::options::TsAugmentationSupport;
 use flow_common::type_strictness::TypeStrictnessKind;
 use flow_flowlib::BuiltinLib;
 use flow_parser::PERMISSIVE_PARSE_OPTIONS;
@@ -380,7 +379,7 @@ impl TslibStore {
         extra_ref_libs: &[String],
         extra_test_libs: &[String],
         extra_global_asts: &[&ast::Program<Loc, Loc>],
-        extra_global_aug_asts: &[(&ast::Program<Loc, Loc>, &FileSig)],
+        extra_global_aug_asts: &[&ast::Program<Loc, Loc>],
     ) -> packed_type_sig::Builtins<Loc> {
         let mut lib_files = self.lib_files_for_options(opts);
         if !extra_ref_libs.is_empty() {
@@ -443,10 +442,9 @@ impl TslibStore {
         let empty_module_augmentations = BTreeMap::new();
         let augs: Vec<type_sig_utils::BuiltinSourceModule<'_>> = extra_global_aug_asts
             .iter()
-            .map(|&(ast, file_sig)| type_sig_utils::BuiltinSourceModule {
+            .map(|&ast| type_sig_utils::BuiltinSourceModule {
                 ast,
                 strictness_kind: TypeStrictnessKind::from_is_typescript(true),
-                file_sig,
                 module_augmentations: &empty_module_augmentations,
                 own_signature: None,
                 augmented: false,
@@ -537,7 +535,7 @@ fn default_builtin_sig_options() -> TypeSigOptions {
         is_ts_file: true,
         is_dts_file: true,
         check_jsdoc: false,
-        ts_augmentation_support: TsAugmentationSupport::All,
+        ts_augmentation_support: true,
         is_lib_file: true,
     }
 }
@@ -562,7 +560,7 @@ fn module_sig_options(file_name: &str) -> TypeSigOptions {
         is_ts_file: true,
         is_dts_file: is_dts,
         check_jsdoc: false,
-        ts_augmentation_support: TsAugmentationSupport::All,
+        ts_augmentation_support: true,
         is_lib_file: false,
     }
 }
@@ -1257,7 +1255,6 @@ fn execute_flow_pipeline(
         relay_integration_module_prefix: None,
         is_lib_file: false,
         check_jsdoc: false,
-        ts_augmentation_support: true,
     };
 
     let allow_js =
@@ -1376,7 +1373,7 @@ fn execute_flow_pipeline(
             .filter(|(j, dep)| *j != idx && !dep.is_external)
             .map(|(_, dep)| &dep.ast)
             .collect();
-        let global_aug_asts: Vec<(&ast::Program<Loc, Loc>, &FileSig)> = parsed_units
+        let global_aug_asts: Vec<&ast::Program<Loc, Loc>> = parsed_units
             .iter()
             .enumerate()
             .filter(|(j, dep)| {
@@ -1389,7 +1386,7 @@ fn execute_flow_pipeline(
                         )
                     })
             })
-            .map(|(_, dep)| (&dep.ast, &dep.file_sig))
+            .map(|(_, dep)| &dep.ast)
             .collect();
 
         let (cached_b, uncached_b) = if global_script_asts.is_empty() && global_aug_asts.is_empty()
