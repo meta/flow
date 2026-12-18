@@ -1502,7 +1502,7 @@ fn funt_to_funt_method_bivariant<'cx>(
 }
 
 // Returns true if (lt, ut) is a method-shape pair (FunT/FunT, compatible
-// PolyT/PolyT, or overload intersections of those shapes) and the bivariant
+// PolyT/PolyT, or overload intersections of FunT and PolyT signatures) and the bivariant
 // subtyping was applied. Returns false to signal the caller to fall back to
 // the standard subtyping path. The PolyT case mirrors the `PolyT ~> PolyT`
 // instantiation logic (see flow_obj_to_obj callers below) so generic methods
@@ -1527,9 +1527,11 @@ fn try_method_bivariant<'cx>(
         env: &FlowJsEnv,
         trace: DepthTrace,
         use_op: UseOp,
-        reason: &Reason,
-        poly: &PolyTData,
+        t: &Type,
     ) -> Result<Type, FlowJsException> {
+        let DefT(reason, deref!(PolyT(poly))) = t.deref() else {
+            return Ok(t.dupe());
+        };
         let tparams = Vec1::try_from_vec(poly.tparams.to_vec())
             .expect("a polymorphic type should have type parameters");
         let targs = tparams
@@ -1567,22 +1569,11 @@ fn try_method_bivariant<'cx>(
                 Ok(true)
             }
             // Like TypeScript's `signaturesRelatedTo`, compare the signatures of an overload set
-            // with their type parameters erased to `any`.
-            #[rustfmt::skip]
-            (
-                DefT(lreason, deref!(PolyT(poly1 @ deref!(PolyTData {
-                    tparams: ps1,
-                    t_out: deref!(DefT(_, deref!(FunT(_, _)))),
-                    ..
-                })))),
-                DefT(ureason, deref!(PolyT(poly2 @ deref!(PolyTData {
-                    tparams: ps2,
-                    t_out: deref!(DefT(_, deref!(FunT(_, _)))),
-                    ..
-                })))),
-            ) if erase && ps1.len() == ps2.len() => {
-                let erased1 = erase_type_params(cx, env, trace, use_op.dupe(), lreason, poly1)?;
-                let erased2 = erase_type_params(cx, env, trace, use_op.dupe(), ureason, poly2)?;
+            // with the type parameters of each erased to `any`, whether or not the other one is
+            // generic.
+            _ if erase => {
+                let erased1 = erase_type_params(cx, env, trace, use_op.dupe(), lt)?;
+                let erased2 = erase_type_params(cx, env, trace, use_op.dupe(), ut)?;
                 if !direct_method_bivariant(cx, env, trace, use_op, false, &erased1, &erased2)? {
                     flow_js_utils::add_output_with_env(
                         cx,
@@ -1726,14 +1717,14 @@ fn try_method_bivariant<'cx>(
         }
     }
 
-    fn can_try_method_bivariant(lt: &Type, ut: &Type) -> bool {
+    fn can_try_method_bivariant(erase: bool, lt: &Type, ut: &Type) -> bool {
         match (lt.deref(), ut.deref()) {
             (_, IntersectionT(_, rep)) => rep
                 .members_iter()
-                .all(|ut| can_try_method_bivariant(lt, ut)),
+                .all(|ut| can_try_method_bivariant(erase, lt, ut)),
             (IntersectionT(_, rep), _) => rep
                 .members_iter()
-                .any(|lt| can_try_method_bivariant(lt, ut)),
+                .any(|lt| can_try_method_bivariant(erase, lt, ut)),
             (DefT(_, deref!(FunT(_, _))), DefT(_, deref!(FunT(_, _)))) => true,
             #[rustfmt::skip]
             (
@@ -1748,7 +1739,7 @@ fn try_method_bivariant<'cx>(
                     ..
                 })))),
             ) if ps1.len() == ps2.len() => true,
-            _ => false,
+            _ => erase && signature_count(lt) == 1 && signature_count(ut) == 1,
         }
     }
 
@@ -1774,7 +1765,7 @@ fn try_method_bivariant<'cx>(
                 > = vec![];
                 for lt in rep
                     .members_iter()
-                    .filter(|lt| can_try_method_bivariant(lt, ut))
+                    .filter(|lt| can_try_method_bivariant(erase, lt, ut))
                 {
                     let lt = lt.dupe();
                     let ut = ut.dupe();
@@ -1810,8 +1801,8 @@ fn try_method_bivariant<'cx>(
         }
     }
 
-    if can_try_method_bivariant(lt, ut) {
-        let erase = signature_count(lt) > 1 || signature_count(ut) > 1;
+    let erase = signature_count(lt) > 1 || signature_count(ut) > 1;
+    if can_try_method_bivariant(erase, lt, ut) {
         apply_method_bivariant(cx, env, trace, use_op, erase, lt, ut)?;
         Ok(true)
     } else {

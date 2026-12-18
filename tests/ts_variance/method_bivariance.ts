@@ -302,3 +302,16 @@ const singleSignature: AnimalConfigurableOnce = dogConfigurableOnce; // ERROR
 // The implicit receiver of a class or interface method is not compared with
 // the `this` of an object type's method.
 const classMethodAsMethod: MethodHolder = classMethodSource; // OK
+
+// A generic signature of an overload set is erased against a non-generic one
+// too, as the DOM's `Navigation#addEventListener` overloads are against a
+// single listener signature.
+interface PreciseListenable {
+  addEventListener<K extends keyof PreciseEventMap>(type: K, listener: Listener<PreciseEventMap[K]>): void;
+  addEventListener(type: string, listener: EventListenerObjectLike): void;
+}
+interface DogListenable {
+  addEventListener(type: "dog", listener: Listener<Dog>): void;
+}
+declare const preciseListenable: PreciseListenable;
+const genericOverloadErased: DogListenable = preciseListenable; // OK
