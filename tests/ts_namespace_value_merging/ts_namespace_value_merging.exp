@@ -1,3 +1,53 @@
+Error --------------------------------------------------------------------------------------- cyclic_self_esm.d.ts:11:20
+
+Invalid type annotation for `X`. It contains a reference [1] to the binding being declared. [recursive-definition]
+
+   cyclic_self_esm.d.ts:11:20
+   11| export declare var X: typeof X;
+                          ^
+
+References:
+   cyclic_self_esm.d.ts:11:30
+   11| export declare var X: typeof X;
+                                    ^ [1]
+
+
+Error --------------------------------------------------------------------------------------- cyclic_self_esm.d.ts:11:30
+
+Invalid trivially recursive definition of this type.  [recursive-definition]
+
+   11| export declare var X: typeof X;
+                                    ^
+
+
+Error ----------------------------------------------------------------------------- cyclic_self_export_equals.d.ts:11:13
+
+Invalid type annotation for `Y`. It contains a reference [1] to the binding being declared. [recursive-definition]
+
+   cyclic_self_export_equals.d.ts:11:13
+   11| declare var Y: typeof Y;
+                   ^
+
+References:
+   cyclic_self_export_equals.d.ts:11:23
+   11| declare var Y: typeof Y;
+                             ^ [1]
+
+
+Error ------------------------------------------------------------------------------------- cyclic_self_union.d.ts:11:20
+
+Invalid type annotation for `U`. It contains a reference [1] to the binding being declared. [recursive-definition]
+
+   cyclic_self_union.d.ts:11:20
+   11| export declare var U: typeof U | string;
+                          ^
+
+References:
+   cyclic_self_union.d.ts:11:30
+   11| export declare var U: typeof U | string;
+                                    ^ [1]
+
+
 Error ------------------------------------------------------------------------------------------ flow_namespaces.js:5:19
 
 Cannot declare `N` [1] because the name is already bound. [name-already-bound]
@@ -48,4 +98,4 @@ References:
 
 
 
-Found 3 errors
+Found 7 errors

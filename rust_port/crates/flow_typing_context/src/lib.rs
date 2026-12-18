@@ -998,6 +998,7 @@ pub struct Context<'a> {
     /// a dependency keeps it, so errors raised while forcing a dependency's signature reach the
     /// file whose check forced it, however long the dependency context is cached.
     annot_error_dst: Option<ContextId>,
+    validating_post_force_tvars: IntHashSet<i32>,
 }
 
 /// A [Context] switched to another context until this is dropped.
@@ -1314,6 +1315,7 @@ impl<'a> Context<'a> {
             id,
             position,
             annot_error_dst: None,
+            validating_post_force_tvars: IntHashSet::default(),
         }
     }
 
@@ -3524,10 +3526,30 @@ impl<'a> Context<'a> {
 
     pub fn is_validated_cyclic_tvar(&self, id: i32) -> bool {
         self.ccx().validated_cyclic_tvars.contains(&id)
+            || self
+                .find_in_fallbacks(|ccx| ccx.validated_cyclic_tvars.contains(&id).then_some(()))
+                .is_some()
     }
 
     pub fn mark_validated_cyclic_tvar(&mut self, id: i32) {
         self.ccx_mut().validated_cyclic_tvars.insert(id);
+    }
+
+    pub fn is_validating_post_force_tvar(&self, id: i32) -> bool {
+        self.validating_post_force_tvars.contains(&id)
+    }
+
+    pub fn with_validating_post_force_tvar<R>(
+        &mut self,
+        id: i32,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let inserted = self.validating_post_force_tvars.insert(id);
+        let result = f(self);
+        if inserted {
+            self.validating_post_force_tvars.remove(&id);
+        }
+        result
     }
 
     pub fn on_cyclic_tvar_error(&mut self, reason: Reason) -> Type {

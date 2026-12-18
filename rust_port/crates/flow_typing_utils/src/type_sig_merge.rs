@@ -452,30 +452,20 @@ where
     F: FnOnce(&mut Context<'_>) -> Result<Type, flow_utils_concurrency::job_error::JobError>
         + 'static,
 {
-    let src_id = cx.id();
     flow_typing_tvar::mk_fully_resolved_lazy_with_post_force(
         cx,
         reason,
         false,
         move |cx: &mut Context<'_>| {
-            let mut src_cx = cx.switch_to(src_id);
-            src_cx.run_in_signature_tvar_env(|cx| {
+            cx.run_in_signature_tvar_env(|cx| {
                 let t = f(cx)?;
-                let t = unwrap_open_t_head(cx, &t)?;
-                if !matches!(&*t, type_::TypeInner::NamespaceT(_)) {
-                    flow_js_utils::invalid_cyclic_type_validation::validate_type(cx, &t, true)?;
-                }
-                Ok(t)
+                unwrap_open_t_head(cx, &t)
             })
         },
-        |cx: &mut Context<'_>, t: &Type| {
-            if matches!(&**t, type_::TypeInner::NamespaceT(_)) {
-                cx.run_in_signature_tvar_env(|cx| {
-                    flow_js_utils::invalid_cyclic_type_validation::validate_type(cx, t, true)
-                })
-            } else {
-                Ok(())
-            }
+        |cx: &mut Context<'_>, id: i32, t: &Type| {
+            cx.run_in_signature_tvar_env(|cx| {
+                flow_js_utils::invalid_cyclic_type_validation::validate_post_force_tvar(cx, id, t)
+            })
         },
     )
 }

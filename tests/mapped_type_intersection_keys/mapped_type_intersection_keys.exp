@@ -166,41 +166,6 @@ References:
                              ^^^^^^ [2]
 
 
-Error -------------------------------------------------------------------------------------------- import_values.js:19:1
-
-Cannot cast `recursiveInUnionProp` to `empty` because `number` [1] is incompatible with `empty` [2]. [incompatible-type]
-
-   import_values.js:19:1
-   19| recursiveInUnionProp as empty; // OK: unsupported key
-       ^^^^^^^^^^^^^^^^^^^^
-
-References:
-   export_values.js:20:67
-   20| declare const recursiveInUnion: {[K in RecursiveInUnion<string>]: number};
-                                                                         ^^^^^^ [1]
-   import_values.js:19:25
-   19| recursiveInUnionProp as empty; // OK: unsupported key
-                               ^^^^^ [2]
-
-
-Error -------------------------------------------------------------------------------------------- import_values.js:20:1
-
-Cannot cast `recursiveInUnionLastProp` to `empty` because `number` [1] is incompatible with `empty` [2].
-[incompatible-type]
-
-   import_values.js:20:1
-   20| recursiveInUnionLastProp as empty; // OK: unsupported key
-       ^^^^^^^^^^^^^^^^^^^^^^^^
-
-References:
-   export_values.js:25:40
-   25|   [K in RecursiveInUnionLast<string>]: number,
-                                              ^^^^^^ [1]
-   import_values.js:20:29
-   20| recursiveInUnionLastProp as empty; // OK: unsupported key
-                                   ^^^^^ [2]
-
-
 Error -------------------------------------------------------------------------------------------- import_values.js:23:1
 
 Cannot cast `accessedByIntersectionProp` to `empty` because `number` [1] is incompatible with `empty` [2].
@@ -287,4 +252,4 @@ References:
 
 
 
-Found 19 errors
+Found 17 errors

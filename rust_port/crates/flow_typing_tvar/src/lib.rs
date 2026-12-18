@@ -57,9 +57,15 @@ pub fn mk_fully_resolved_lazy_with_post_force<'cx>(
         &mut Context<'a>,
     ) -> Result<Type, flow_utils_concurrency::job_error::JobError>
     + 'static,
-    post_force: flow_typing_type::type_::constraint::forcing_state::PostForceFn<Cx, Type>,
+    post_force: impl for<'a> FnOnce(
+        &mut Context<'a>,
+        i32,
+        &Type,
+    ) -> Result<(), flow_utils_concurrency::job_error::JobError>
+    + 'static,
 ) -> Type {
     let cx_id = cx.id();
+    let id = mk_id() as i32;
     let state = ForcingState::<Cx>::try_of_lazy_t_with_post_force(
         reason.dupe(),
         move |forcing_cx| {
@@ -69,9 +75,15 @@ pub fn mk_fully_resolved_lazy_with_post_force<'cx>(
                 f(&mut forcing_cx.switch_to(cx_id))
             }
         },
-        post_force,
+        move |forcing_cx, t| {
+            if forcing_cx.id() == cx_id {
+                post_force(forcing_cx, id, t)
+            } else {
+                post_force(&mut forcing_cx.switch_to(cx_id), id, t)
+            }
+        },
     );
-    let id = mk_fully_resolved_helper(cx, state.clone());
+    cx.add_fresh_tvar(id, constraint::Constraints::FullyResolved(state.clone()));
     if force_post_component {
         cx.add_post_component_tvar_forcing_state(id, state);
     }

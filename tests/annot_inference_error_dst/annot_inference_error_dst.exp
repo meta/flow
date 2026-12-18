@@ -1,11 +1,11 @@
 
 Focus-check user2.js alone reports the error in dep_a.js:
-Error ---------------------------------------------------------------------------------------------------- dep_a.js:1:13
+Error ---------------------------------------------------------------------------------------------------- dep_a.js:1:17
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
    1| export type P = P; // ERROR
-                  ^
+                      ^
 
 
 
@@ -14,12 +14,12 @@ Found 1 error
 Checked 2/5 files.
 
 Focus-check user1.js and user2.js in one batch reports the same error:
-Error ---------------------------------------------------------------------------------------------------- dep_a.js:1:13
+Error ---------------------------------------------------------------------------------------------------- dep_a.js:1:17
 
 Invalid trivially recursive definition of this type.  [recursive-definition]
 
    1| export type P = P; // ERROR
-                  ^
+                      ^
 
 
 

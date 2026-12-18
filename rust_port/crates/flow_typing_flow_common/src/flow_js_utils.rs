@@ -1844,6 +1844,13 @@ pub mod invalid_cyclic_type_validation {
             }
             let (mut seen, force_all, hit) = acc;
             let id = id as i32;
+            if cx.is_validating_post_force_tvar(id) {
+                if let Constraints::FullyResolved(s) = cx.find_constraints(id) {
+                    let s = s.clone();
+                    s.force_cyclic_error(cx, |cx, r| cx.on_cyclic_tvar_error(r.dupe()));
+                }
+                return (seen, force_all, true);
+            }
             if cx.is_validated_cyclic_tvar(id) {
                 return (seen, force_all, hit);
             }
@@ -1854,21 +1861,24 @@ pub mod invalid_cyclic_type_validation {
                 return (seen, force_all, hit);
             }
             seen.insert(id);
-            let (forced_t, cyclic_err) = match cx.find_constraints(id) {
+            let (forced_t, cyclic_err, is_resolved) = match cx.find_constraints(id) {
                 Constraints::FullyResolved(s) => {
                     let s = s.clone();
                     match cx.try_force_fully_resolved_tvar(&s) {
-                        Ok(t) => (t, s.already_forced_with_cyclic_error()),
+                        Ok(t) => (t, s.already_forced_with_cyclic_error(), false),
                         Err(e) => {
                             self.err = Some(e);
                             return (seen, force_all, true);
                         }
                     }
                 }
-                Constraints::Resolved(t) => (t.dupe(), false),
+                Constraints::Resolved(t) => (t.dupe(), false, true),
             };
+            if !is_resolved && !cyclic_err && cx.is_validated_cyclic_tvar(id) {
+                return (seen, force_all, hit);
+            }
             let (seen, _, child_hit) = self.type_(cx, pole, (seen, true, false), &forced_t);
-            let tvar_hit = child_hit || cyclic_err;
+            let tvar_hit = child_hit || cyclic_err || is_resolved;
             if self.err.is_none() && !tvar_hit {
                 cx.mark_validated_cyclic_tvar(id);
             }
@@ -1910,7 +1920,10 @@ pub mod invalid_cyclic_type_validation {
                 | DefTInner::SingletonBoolT { .. }
                 | DefTInner::SingletonBigIntT { .. } => false,
                 DefTInner::ObjT(obj) => needs_cyclic_validation(&obj.proto_t),
-                DefTInner::ClassT(_) | DefTInner::TypeT(_, _) | DefTInner::PolyT(_) => true,
+                DefTInner::ClassT(inner) | DefTInner::TypeT(_, inner) => {
+                    needs_cyclic_validation(inner)
+                }
+                DefTInner::PolyT(deref!(PolyTData { t_out, .. })) => needs_cyclic_validation(t_out),
             },
             _ => true,
         }
@@ -1935,6 +1948,35 @@ pub mod invalid_cyclic_type_validation {
             Some(e) => Err(e),
             None => Ok(()),
         }
+    }
+
+    pub fn validate_post_force_tvar<'cx>(
+        cx: &mut Context<'cx>,
+        id: i32,
+        t: &Type,
+    ) -> Result<(), JobError> {
+        if !needs_cyclic_validation(t) {
+            cx.mark_validated_cyclic_tvar(id);
+            return Ok(());
+        }
+        cx.with_validating_post_force_tvar(id, |cx| {
+            let mut visitor = TvarForcingVisitor { err: None };
+            let (_, _, hit) =
+                visitor.type_(cx, Polarity::Positive, (BTreeSet::new(), true, false), t);
+            if let Some(e) = visitor.err {
+                return Err(e);
+            }
+            if !hit {
+                let is_cyclic = matches!(
+                    cx.find_constraints(id),
+                    Constraints::FullyResolved(s) if s.already_forced_with_cyclic_error()
+                );
+                if !is_cyclic {
+                    cx.mark_validated_cyclic_tvar(id);
+                }
+            }
+            Ok(())
+        })
     }
 }
 
