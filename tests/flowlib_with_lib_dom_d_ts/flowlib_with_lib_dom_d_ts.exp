@@ -42,8 +42,8 @@ Cannot cast `element.align` to `number` because `string` [1] is incompatible wit
           ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.dom.d.ts:13651:12
-   13651|     align: string;
+   <BUILTINS>/lib.dom.d.ts:17697:12
+   17697|     align: string;
                      ^^^^^^ [1]
    test.js:31:18
       31| element.align as number; // ERROR
@@ -80,8 +80,8 @@ Cannot cast `form[0]` to `number` because `Element` [1] is incompatible with `nu
           ^^^^^^^
 
 References:
-   <BUILTINS>/lib.dom.d.ts:14163:22
-   14163|     [index: number]: Element;
+   <BUILTINS>/lib.dom.d.ts:18210:22
+   18210|     [index: number]: Element;
                                ^^^^^^^ [1]
    test.js:37:12
       37| form[0] as number; // ERROR
@@ -99,22 +99,22 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
    test.js:42:1
-     42| Array.from(form) as Array<number>; // ERROR
-         ^^^^^^^^^^^^^^^^
+      42| Array.from(form) as Array<number>; // ERROR
+          ^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.dom.iterable.d.ts:177:40
-    177|     [Symbol.iterator](): ArrayIterator<Element>;
-                                                ^^^^^^^ [1]
+   <BUILTINS>/lib.dom.d.ts:44702:40
+   44702|     [Symbol.iterator](): ArrayIterator<Element>;
+                                                 ^^^^^^^ [1]
    test.js:42:27
-     42| Array.from(form) as Array<number>; // ERROR
-                                   ^^^^^^ [2]
+      42| Array.from(form) as Array<number>; // ERROR
+                                    ^^^^^^ [2]
    <BUILTINS>/lib.es5.js:1488:59
-   1488|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
-                                                                   ^^^^^^^^ [3]
+    1488|     static from<T>(iterable: Iterable<T> | ArrayLike<T>): Array<T>;
+                                                                    ^^^^^^^^ [3]
    test.js:42:21
-     42| Array.from(form) as Array<number>; // ERROR
-                             ^^^^^^^^^^^^^ [4]
+      42| Array.from(form) as Array<number>; // ERROR
+                              ^^^^^^^^^^^^^ [4]
 
 
 

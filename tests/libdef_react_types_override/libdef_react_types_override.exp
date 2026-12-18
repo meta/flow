@@ -4,13 +4,13 @@ This name declaration overrides an existing binding `SVGMatrix` [1]. Overriding 
 surprising behaviors. [libdef-override]
 
    libs/dom.js:1:14
-      1| declare type SVGMatrix = string; // intentional-libdef-override of the bundled lib.dom.d.ts
-                      ^^^^^^^^^
+       1| declare type SVGMatrix = string; // intentional-libdef-override of the bundled lib.dom.d.ts
+                       ^^^^^^^^^
 
 References:
-   <BUILTINS>/lib.dom.d.ts:8831:6
-   8831| type SVGMatrix = DOMMatrix;
-              ^^^^^^^^^ [1]
+   <BUILTINS>/lib.dom.d.ts:11578:6
+   11578| type SVGMatrix = DOMMatrix;
+               ^^^^^^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------- libs/react.js:1:14
