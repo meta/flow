@@ -3546,22 +3546,6 @@ where
     Ok(acc)
 }
 
-pub fn map_union<'cx, F>(
-    f: F,
-    cx: &mut Context<'cx>,
-    trace: &DepthTrace,
-    rep: &flow_typing_type::type_::union_rep::UnionRep,
-    reason: Reason,
-) -> Result<Type, FlowJsException>
-where
-    F: Fn(&mut Context<'cx>, &DepthTrace, &Type) -> Result<Type, FlowJsException>,
-{
-    use flow_typing_type::type_util::union_of_ts;
-
-    let ts: Result<Vec<_>, _> = rep.members_iter().map(|t| f(cx, trace, t)).collect();
-    Ok(union_of_ts(reason, ts?, None))
-}
-
 pub fn map_inter<'cx, F>(
     f: F,
     cx: &mut Context<'cx>,

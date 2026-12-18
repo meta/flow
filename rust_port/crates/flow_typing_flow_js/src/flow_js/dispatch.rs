@@ -8252,7 +8252,7 @@ fn __flow_impl<'cx>(
         ) if type_util::optional_slot_type(l).is_none() => {
             collector.add(l.dupe());
         }
-        // A maybe filter and deep read-only take a union apart themselves.
+        // A maybe filter takes a union apart itself.
         (
             UnionT(_, _),
             ConcretizeT(
@@ -8260,7 +8260,7 @@ fn __flow_impl<'cx>(
                     kind: ConcretizationKind::ConcretizeForNullishFilter(NullishFilter {
                         maybe: true,
                         ..
-                    }) | ConcretizationKind::ConcretizeForDeepReadOnly(_),
+                    }),
                     collector,
                     ..
                 }),
@@ -8268,13 +8268,15 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // Making a type hook-like takes a union apart itself: an optional slot and a union of
-        // literals as they are, and any other union with its members concretized where it stands.
+        // Deep read-only and making a type hook-like take a union apart themselves: an optional
+        // slot and a union of literals as they are, and any other union with its members
+        // concretized where it stands. Deep read-only keeps each member as one member.
         (
             UnionT(r, rep),
             ConcretizeT(
                 data @ deref!(ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForHooklike,
+                    kind: ConcretizationKind::ConcretizeForDeepReadOnly(_)
+                        | ConcretizationKind::ConcretizeForHooklike,
                     ..
                 }),
             ),
@@ -8290,7 +8292,9 @@ fn __flow_impl<'cx>(
                 if rep.check_enum().is_some() {
                     l.dupe()
                 } else {
-                    concretize_kept_union(cx, env, trace, l, r, rep, data, false)?
+                    let nested =
+                        matches!(data.kind, ConcretizationKind::ConcretizeForDeepReadOnly(_));
+                    concretize_kept_union(cx, env, trace, l, r, rep, data, nested)?
                 }
             };
             data.collector.add(t);

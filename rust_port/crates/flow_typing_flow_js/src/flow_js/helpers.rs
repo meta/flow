@@ -661,28 +661,7 @@ pub(super) fn seal_generic<'cx>(
         reason,
         t,
         |cx, Reached { t, env, trace, .. }| {
-            // A narrowed union holds the type variables the narrowing fills for its members. What
-            // flows into a narrowed bounded type through its lower bound is checked against its
-            // bound, so it is sealed with their concrete types.
-            let bound = match t.deref() {
-                TypeInner::UnionT(union_reason, rep)
-                    if bounded_id.lower_t().is_some()
-                        && rep
-                            .members_iter()
-                            .any(|member| matches!(member.deref(), TypeInner::OpenT(_))) =>
-                {
-                    let ts = possible_concrete_types_for_inspection(
-                        cx,
-                        &env,
-                        Some(trace),
-                        union_reason,
-                        &t,
-                    )?;
-                    type_util::union_of_ts(union_reason.dupe(), ts, None)
-                }
-                _ => t.dupe(),
-            };
-            let sealed = bounded_id.with_bound(reason_of_t(&t).dupe(), bound);
+            let sealed = bounded_id.with_bound(reason_of_t(&t).dupe(), t.dupe());
             cont(cx, &env, trace, &sealed)
         },
     )
@@ -1818,24 +1797,24 @@ pub(super) fn filter_nullish<'cx>(
                         let members = rep
                             .members_iter()
                             .map(|member| {
-                                tvar_resolver::collect_and_fully_resolve_where(
+                                let member_out = type_collector::TypeCollector::create();
+                                filter_nullish(
                                     cx,
-                                    type_util::reason_of_t(member).dupe(),
-                                    |cx, member_out| {
-                                        filter_nullish(
-                                            cx,
-                                            env,
-                                            trace.map(DepthTrace::rec_trace),
-                                            reason,
-                                            member,
-                                            filter,
-                                            member_out,
-                                        )
-                                    },
-                                )
+                                    env,
+                                    trace.map(DepthTrace::rec_trace),
+                                    reason,
+                                    member,
+                                    filter,
+                                    &member_out,
+                                )?;
+                                Ok(member_out.union_opt(type_util::reason_of_t(member).dupe()))
                             })
-                            .collect::<Result<Vec<_>, _>>()?;
-                        tout.add(type_util::union_of_ts(union_reason.dupe(), members, None));
+                            .collect::<Result<Vec<_>, FlowJsException>>()?;
+                        tout.add(type_util::union_of_ts(
+                            union_reason.dupe(),
+                            members.into_iter().flatten().collect(),
+                            None,
+                        ));
                     }
                 }
             }
@@ -1875,108 +1854,117 @@ pub(super) fn deep_read_only<'cx>(
     dro: &ReactDro,
     tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let member = |cx: &mut Context<'cx>, trace: &DepthTrace, t: &Type| {
-        tvar_resolver::collect_and_fully_resolve_where(
-            cx,
-            type_util::reason_of_t(t).dupe(),
-            |cx, member_out| deep_read_only(cx, env, *trace, reason, t, dro, member_out),
-        )
-    };
     let kind = ConcretizationKind::ConcretizeForDeepReadOnly(dro.dupe());
     for l in possible_concrete_types(kind, cx, env, Some(trace), reason, t)? {
-        let new_l = match l.deref() {
-            // A union comes whole. The values of an optional slot: only its type is made deep
-            // read-only.
-            TypeInner::UnionT(..) if let Some(t) = type_util::optional_slot_type(&l) => {
-                let new_t = tvar_resolver::collect_and_fully_resolve_where(
-                    cx,
-                    reason.dupe(),
-                    |cx, slot_out| {
-                        deep_read_only(
-                            cx,
-                            env,
-                            DepthTrace::rec_trace(trace),
-                            reason,
-                            &t,
-                            dro,
-                            slot_out,
-                        )
-                    },
-                )?;
-                type_util::slot_value_t(&new_t, true)
-            }
-            TypeInner::UnionT(union_reason, rep) => {
-                if !rep.is_optimized_finally() {
-                    rep.optimize_enum_only(cx, |cx, ts| {
-                        flow_typing_visitors::type_mapper::union_flatten(cx, ts.duped())
-                    });
-                }
-                if rep.check_enum().is_some() {
-                    l.dupe()
-                } else {
-                    flow_js_utils::map_union(
-                        member,
-                        cx,
-                        &DepthTrace::rec_trace(trace),
-                        rep,
-                        union_reason.dupe(),
-                    )?
-                }
-            }
-            // An intersection comes whole, with its members concretized where it stands.
-            TypeInner::IntersectionT(inter_reason, rep) => flow_js_utils::map_inter(
-                member,
-                cx,
-                &DepthTrace::rec_trace(trace),
-                rep,
-                inter_reason.dupe(),
-            )?,
-            TypeInner::DefT(r, deref!(DefTInner::ObjT(o))) => Type::new(TypeInner::DefT(
-                r.dupe(),
-                DefT::new(DefTInner::ObjT(Rc::new(ObjType {
-                    flags: Flags {
-                        react_dro: Some(dro.dupe()),
-                        ..o.flags.clone()
-                    },
-                    ..(**o).clone()
-                }))),
-            )),
-            TypeInner::DefT(r, deref!(DefTInner::ArrT(arr))) => Type::new(TypeInner::DefT(
-                r.dupe(),
-                DefT::new(DefTInner::ArrT(Rc::new(match arr.deref() {
-                    ArrType::TupleAT(data) => ArrType::TupleAT(Box::new(TupleATData {
-                        react_dro: Some(dro.dupe()),
-                        ..(**data).clone()
-                    })),
-                    ArrType::ArrayAT(data) => ArrType::ArrayAT(Box::new(ArrayATData {
-                        react_dro: Some(dro.dupe()),
-                        ..(**data).clone()
-                    })),
-                    ArrType::ROArrayAT(data) => ArrType::ROArrayAT(Box::new(ROArrayATData {
-                        react_dro: Some(dro.dupe()),
-                        ..(**data).clone()
-                    })),
-                }))),
-            )),
-            TypeInner::DefT(r, deref!(DefTInner::InstanceT(instance))) => {
-                Type::new(TypeInner::DefT(
-                    r.dupe(),
-                    DefT::new(DefTInner::InstanceT(Rc::new(InstanceT::new(
-                        InstanceTInner {
-                            inst: InstType::new(InstTypeInner {
-                                inst_react_dro: Some(dro.dupe()),
-                                ..instance.inst.deref().clone()
-                            }),
-                            ..instance.deref().deref().clone()
-                        },
-                    )))),
-                ))
-            }
-            _ => l.dupe(),
-        };
-        tout.add(new_l);
+        let read_only = deep_read_only_of_concrete(cx, env, trace, reason, &l, dro)?;
+        tout.add(read_only);
     }
     Ok(())
+}
+
+/// A possible type of what `deep_read_only` makes deep read-only, made deep read-only. A union is
+/// made deep read-only member by member, as its members come concretized. The type of an optional
+/// slot, which comes as it is, is made deep read-only on its own, and the slot keeps its
+/// `undefined`.
+fn deep_read_only_of_concrete<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    l: &Type,
+    dro: &ReactDro,
+) -> Result<Type, FlowJsException> {
+    Ok(match l.deref() {
+        TypeInner::UnionT(..) if let Some(t) = type_util::optional_slot_type(l) => {
+            let new_t = tvar_resolver::collect_and_fully_resolve_where(
+                cx,
+                reason.dupe(),
+                |cx, slot_out| {
+                    deep_read_only(
+                        cx,
+                        env,
+                        DepthTrace::rec_trace(trace),
+                        reason,
+                        &t,
+                        dro,
+                        slot_out,
+                    )
+                },
+            )?;
+            type_util::slot_value_t(&new_t, true)
+        }
+        TypeInner::UnionT(_, rep) if rep.check_enum().is_some() => l.dupe(),
+        TypeInner::UnionT(union_reason, rep) => {
+            let members = rep
+                .members_iter()
+                .map(|member| {
+                    deep_read_only_of_concrete(
+                        cx,
+                        env,
+                        DepthTrace::rec_trace(trace),
+                        reason,
+                        member,
+                        dro,
+                    )
+                })
+                .collect::<Result<Vec<_>, FlowJsException>>()?;
+            type_util::union_of_ts(union_reason.dupe(), members, None)
+        }
+        // An intersection comes whole, with its members concretized where it stands.
+        TypeInner::IntersectionT(inter_reason, rep) => flow_js_utils::map_inter(
+            |cx: &mut Context<'cx>, trace: &DepthTrace, t: &Type| {
+                tvar_resolver::collect_and_fully_resolve_where(
+                    cx,
+                    type_util::reason_of_t(t).dupe(),
+                    |cx, member_out| deep_read_only(cx, env, *trace, reason, t, dro, member_out),
+                )
+            },
+            cx,
+            &DepthTrace::rec_trace(trace),
+            rep,
+            inter_reason.dupe(),
+        )?,
+        TypeInner::DefT(r, deref!(DefTInner::ObjT(o))) => Type::new(TypeInner::DefT(
+            r.dupe(),
+            DefT::new(DefTInner::ObjT(Rc::new(ObjType {
+                flags: Flags {
+                    react_dro: Some(dro.dupe()),
+                    ..o.flags.clone()
+                },
+                ..(**o).clone()
+            }))),
+        )),
+        TypeInner::DefT(r, deref!(DefTInner::ArrT(arr))) => Type::new(TypeInner::DefT(
+            r.dupe(),
+            DefT::new(DefTInner::ArrT(Rc::new(match arr.deref() {
+                ArrType::TupleAT(data) => ArrType::TupleAT(Box::new(TupleATData {
+                    react_dro: Some(dro.dupe()),
+                    ..(**data).clone()
+                })),
+                ArrType::ArrayAT(data) => ArrType::ArrayAT(Box::new(ArrayATData {
+                    react_dro: Some(dro.dupe()),
+                    ..(**data).clone()
+                })),
+                ArrType::ROArrayAT(data) => ArrType::ROArrayAT(Box::new(ROArrayATData {
+                    react_dro: Some(dro.dupe()),
+                    ..(**data).clone()
+                })),
+            }))),
+        )),
+        TypeInner::DefT(r, deref!(DefTInner::InstanceT(instance))) => Type::new(TypeInner::DefT(
+            r.dupe(),
+            DefT::new(DefTInner::InstanceT(Rc::new(InstanceT::new(
+                InstanceTInner {
+                    inst: InstType::new(InstTypeInner {
+                        inst_react_dro: Some(dro.dupe()),
+                        ..instance.inst.deref().clone()
+                    }),
+                    ..instance.deref().deref().clone()
+                },
+            )))),
+        )),
+        _ => l.dupe(),
+    })
 }
 
 /// Adds to `tout` the possible types of `t` made hook-like: a function that may have arbitrary
@@ -2021,13 +2009,7 @@ fn hooklike_of_concrete<'cx>(
             let members = rep
                 .members_iter()
                 .map(|member| {
-                    let member_reason = type_util::reason_of_t(member);
-                    let hooklike = hooklike_of_concrete(cx, env, trace, member_reason, member)?;
-                    Ok(tvar_resolver::mk_fully_resolved_of_types(
-                        cx,
-                        member_reason.dupe(),
-                        vec![hooklike],
-                    ))
+                    hooklike_of_concrete(cx, env, trace, type_util::reason_of_t(member), member)
                 })
                 .collect::<Result<Vec<_>, FlowJsException>>()?;
             type_util::union_of_ts(union_reason.dupe(), members, None)
