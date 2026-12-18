@@ -26,11 +26,14 @@ import {
   SubCompCtor,
   LitComputedCtor,
   BothCtors,
+  type IfaceMixedComputed,
   type CompFirst,
   type SymObjOrder,
   type CompFieldSandwich,
   type ObjMixed,
 } from './defs';
+import {m as cjsMixedM} from './cjs_mixed';
+import type {FlowBase} from 'flow-ambient-mod';
 
 // 1. Global libdef process.send? overloads
 const p1: boolean | undefined = proc.send?.('hi');
@@ -255,3 +258,41 @@ const badSpreadPrint: number = spreadMethods; // ERROR: prints exact object type
 type InterSpreadB = {m?: number} & SpreadB;
 declare const spreadInter: {...InterSpreadB};
 const badInterPrint: number = spreadInter; // ERROR: prints exact object type, not `?`
+
+// 15. Spread, rest destructuring, and CJS named export on mixed TS interfaces
+interface LocalMixedTagged {
+  tag: string;
+  m(x: string): number;
+}
+interface LocalMixedTagged {
+  m?(x: number): string;
+}
+declare const lmt: LocalMixedTagged;
+const spLmt = {...lmt};
+const spLmtM = spLmt.m;
+if (spLmtM) {
+  const r1: number = spLmtM('a');
+  const r2: string = spLmtM(1);
+}
+const {tag: _lmtTag, ...restLmt} = lmt;
+const restLmt1: number | undefined = restLmt.m?.('a');
+const restLmt2: string | undefined = restLmt.m?.(1);
+
+interface TsExtendsFlowBase extends FlowBase {
+  tag: string;
+}
+declare const tefb: TsExtendsFlowBase;
+const {tag: _tefbTag, ...restTefb} = tefb;
+const restTefbFn: (this: TsExtendsFlowBase) => number = restTefb.baseMethod;
+restTefb.baseMethod(); // ERROR: receiver missing `tag` (original `this` type preserved)
+
+declare const imc: IfaceMixedComputed;
+const {m: imcM} = {...imc};
+if (imcM) {
+  const r1: number = imcM('a');
+  const r2: string = imcM(1);
+}
+if (cjsMixedM) {
+  const r1: number = cjsMixedM('a');
+  const r2: string = cjsMixedM(1);
+}

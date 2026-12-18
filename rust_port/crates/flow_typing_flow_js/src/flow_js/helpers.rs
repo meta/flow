@@ -4972,10 +4972,23 @@ pub(super) fn obj_rest<'cx>(
     rest: &ObjRest,
     tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
+    obj_rest_impl(cx, env, trace, reason_op, t, rest, tout, false)
+}
+
+fn obj_rest_impl<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason_op: &Reason,
+    t: &Type,
+    rest: &ObjRest,
+    tout: &type_collector::TypeCollector,
+    include_interface_proto: bool,
+) -> Result<(), FlowJsException> {
     // At the top level, the depth of the supers of an instance is counted from here, and the
     // recursion limit is reported as a top-level flow reports it.
     let Some(trace) = trace else {
-        return match obj_rest(
+        return match obj_rest_impl(
             cx,
             env,
             Some(DepthTrace::dummy_trace()),
@@ -4983,6 +4996,7 @@ pub(super) fn obj_rest<'cx>(
             t,
             rest,
             tout,
+            include_interface_proto,
         ) {
             Err(FlowJsException::LimitExceeded) => {
                 let reason = reason_of_t(t);
@@ -5002,7 +5016,18 @@ pub(super) fn obj_rest<'cx>(
         |cx,
          Reached {
              t: l, env, trace, ..
-         }| { obj_rest_of_concrete(cx, &env, trace, reason_op, &l, rest, tout) },
+         }| {
+            obj_rest_of_concrete(
+                cx,
+                &env,
+                trace,
+                reason_op,
+                &l,
+                rest,
+                tout,
+                include_interface_proto,
+            )
+        },
     )
 }
 
@@ -5017,6 +5042,7 @@ fn obj_rest_of_concrete<'cx>(
     l: &Type,
     rest: &ObjRest,
     tout: &type_collector::TypeCollector,
+    include_interface_proto: bool,
 ) -> Result<(), FlowJsException> {
     match l.deref() {
         // Objects can be copied.
@@ -5053,13 +5079,15 @@ fn obj_rest_of_concrete<'cx>(
         }
         TypeInner::DefT(reason, deref!(DefTInner::InstanceT(inst_t))) => {
             let inst = &inst_t.inst;
+            let include_proto = matches!(inst.inst_kind, InstanceKind::InterfaceKind { .. })
+                && (include_interface_proto || inst.strictness_kind.is_typescript_loose());
             // Spread fields from super into an object
             let super_ = reposition_reason(cx, env, Some(trace), reason, false, &inst_t.super_)?;
             let obj_super = tvar_resolver::collect_and_fully_resolve_where(
                 cx,
                 reason_op.dupe(),
                 |cx, tvar| {
-                    obj_rest(
+                    obj_rest_impl(
                         cx,
                         env,
                         Some(trace),
@@ -5072,13 +5100,23 @@ fn obj_rest_of_concrete<'cx>(
                             strictness_kind: rest.strictness_kind,
                         },
                         tvar,
+                        include_proto,
                     )
                 },
             )?;
+            let props_id = if include_proto {
+                let mut props = cx.find_props(inst.proto_props.dupe());
+                for (k, v) in cx.find_props(inst.own_props.dupe()).iter() {
+                    props.insert(k.dupe(), v.dupe());
+                }
+                cx.generate_property_map(props)
+            } else {
+                inst.own_props.dupe()
+            };
             let o = flow_js_utils::objt_to_obj_rest(
                 cx,
                 env,
-                inst.own_props.dupe(),
+                props_id,
                 ObjKind::Exact,
                 reason_op,
                 reason,
@@ -5167,7 +5205,7 @@ fn obj_rest_of_concrete<'cx>(
                 &bounded_id,
                 &|| Narrowing::ObjRest(reason_op.dupe(), rest.dupe()),
                 &|cx, bound_env, repos_bound, narrowed| {
-                    obj_rest(
+                    obj_rest_impl(
                         cx,
                         bound_env,
                         Some(trace),
@@ -5180,6 +5218,7 @@ fn obj_rest_of_concrete<'cx>(
                             strictness_kind: rest.strictness_kind,
                         },
                         narrowed,
+                        include_interface_proto,
                     )
                 },
                 Cont::Collect(tout.dupe()),
@@ -5201,7 +5240,7 @@ fn obj_rest_of_concrete<'cx>(
                             literal: rest.literal,
                             strictness_kind: rest.strictness_kind,
                         };
-                        obj_rest(
+                        obj_rest_impl(
                             cx,
                             env,
                             Some(trace),
@@ -5209,6 +5248,7 @@ fn obj_rest_of_concrete<'cx>(
                             &member,
                             &member_rest,
                             &member_tout,
+                            include_interface_proto,
                         )?;
                         (member_tout.collect_to_vec().into_iter()).for_each(|t| tout.add(t));
                         Ok(())

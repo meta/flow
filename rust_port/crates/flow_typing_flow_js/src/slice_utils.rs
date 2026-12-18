@@ -3053,11 +3053,14 @@ fn resolve_with_env<'cx, A>(
                         tool.spread_target(),
                         Some(object::spread::Target::Value { .. })
                     ) && inst.strictness_kind.is_typescript_loose();
+                let is_typescript_interface_rest = matches!(tool, object::Tool::Rest(_))
+                    && inst.strictness_kind.is_typescript_loose();
                 let include_proto_props = match inst_kind {
                     InstanceKind::InterfaceKind { .. } => {
                         is_type_operation(tool)
                             || is_type_spread
                             || is_typescript_interface_value_spread
+                            || is_typescript_interface_rest
                     }
                     // TypeScript classes are structural, and their methods are members like an
                     // interface's. A spread copies only their own properties, as in TypeScript.
@@ -4016,7 +4019,11 @@ pub fn super_<'cx, A>(
                     let inst = &inst_t.inst;
                     let include_proto_props = match inst.inst_kind {
                         InstanceKind::InterfaceKind { .. } => {
-                            tool.spread_target().is_some() || is_type_operation(tool)
+                            tool.spread_target().is_some()
+                                || is_type_operation(tool)
+                                || (matches!(tool, object::Tool::Rest(_))
+                                    && (acc.strictness_kind.is_typescript_loose()
+                                        || inst.strictness_kind.is_typescript_loose()))
                         }
                         InstanceKind::ClassKind => {
                             is_type_operation(tool) && inst.strictness_kind.is_typescript_loose()

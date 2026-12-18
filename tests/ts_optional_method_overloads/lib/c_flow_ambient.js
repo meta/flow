@@ -16,4 +16,8 @@ declare module 'flow-ambient-mod' {
   declare export class FlowDeclClsCompOptCtor {
     [KEY_CTOR]?(x: number): void;
   }
+
+  export interface FlowBase {
+    baseMethod(): number;
+  }
 }

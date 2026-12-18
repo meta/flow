@@ -113,6 +113,11 @@ export declare class BothCtors {
 }
 
 export const KEY_M = 'm' as const;
+export interface IfaceMixedComputed {
+  tag: string;
+  m(x: string): number;
+  [KEY_M]?(x: number): string;
+}
 
 export type CompFirst = {
   [KEY_M]?(x: 'magic'): boolean;
