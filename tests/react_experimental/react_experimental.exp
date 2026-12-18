@@ -8,8 +8,8 @@ argument. [incompatible-type]
                ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1828:37
-   1828|     declare function startTransition(callback: TransitionFunction): void;
+   <BUILTINS>/react.js:1827:37
+   1827|     declare function startTransition(callback: TransitionFunction): void;
                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -22,8 +22,8 @@ Cannot call `React.useTransition` because no arguments are expected by function 
                              ^^
 
 References:
-   <BUILTINS>/react.js:1821:31
-   1821|     declare hook useTransition(): [boolean, TransitionStartFunction];
+   <BUILTINS>/react.js:1820:31
+   1820|     declare hook useTransition(): [boolean, TransitionStartFunction];
                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -37,8 +37,8 @@ Cannot cast `isPending` to `(cb: () => void) => void` because `boolean` [1] is i
          ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1821:36
-   1821|     declare hook useTransition(): [boolean, TransitionStartFunction];
+   <BUILTINS>/react.js:1820:36
+   1820|     declare hook useTransition(): [boolean, TransitionStartFunction];
                                             ^^^^^^^ [1]
    useTransition_hook.js:12:14
      12| isPending as (cb: () => void) => void; // Error: boolean is incompatible with function type
@@ -55,8 +55,8 @@ Cannot cast `startTransition` to `boolean` because `React.TransitionStartFunctio
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1821:45
-   1821|     declare hook useTransition(): [boolean, TransitionStartFunction];
+   <BUILTINS>/react.js:1820:45
+   1820|     declare hook useTransition(): [boolean, TransitionStartFunction];
                                                      ^^^^^^^^^^^^^^^^^^^^^^^ [1]
    useTransition_hook.js:13:20
      13| startTransition as boolean; // Error: function type is incompatible with boolean

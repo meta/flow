@@ -168,6 +168,10 @@ component DepsTest() {
   return null;
 }
 
+// Suspense rejects extra props
+<React.Suspense fallback={null} name="s"><div /></React.Suspense>; // ok
+<React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
+
 import {Input, type InputProps} from 'lib';
 const Field: React.FC<InputProps> = Input;
 <Field value={1} onChange={() => {}} />;

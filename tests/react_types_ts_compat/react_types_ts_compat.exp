@@ -53,8 +53,8 @@ Cannot call `jsx` because `React.CreateElement` [1] is not a function. [not-a-fu
          ^^^
 
 References:
-   <BUILTINS>/react.js:2232:29
-   2232|   declare export const jsx: React$CreateElement;
+   <BUILTINS>/react.js:2231:29
+   2231|   declare export const jsx: React$CreateElement;
                                      ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -67,8 +67,8 @@ Cannot call `jsxDEV` because `React.CreateElement` [1] is not a function. [not-a
          ^^^^^^
 
 References:
-   <BUILTINS>/react.js:2266:32
-   2266|   declare export const jsxDEV: React$CreateElement;
+   <BUILTINS>/react.js:2265:32
+   2265|   declare export const jsxDEV: React$CreateElement;
                                         ^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -175,8 +175,8 @@ Cannot create `React.Activity` element because in property `name`: `123` [1] is 
                                ^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1642:14
-   1642|       name?: string,
+   <BUILTINS>/react.js:1641:14
+   1641|       name?: string,
                       ^^^^^^ [2]
 
 
@@ -193,13 +193,13 @@ References:
    test.js:42:1
      42| <React.Activity />; // error: missing children
          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1639:78
+   <BUILTINS>/react.js:1638:78
                                                                                       v
-   1639|     declare const Activity: component<Renders extends React.Node = undefined>(
-   1640|       children: React.Node,
-   1641|       mode?: 'visible' | 'hidden',
-   1642|       name?: string,
-   1643|     ) renders Renders;
+   1638|     declare const Activity: component<Renders extends React.Node = undefined>(
+   1639|       children: React.Node,
+   1640|       mode?: 'visible' | 'hidden',
+   1641|       name?: string,
+   1642|     ) renders Renders;
              ^ [2]
 
 
@@ -399,8 +399,8 @@ Cannot call `React.useImperativeHandle` with `null` bound to `deps` because `nul
                                                           ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1804:14
-   1804|       deps?: DependencyList,
+   <BUILTINS>/react.js:1803:14
+   1803|       deps?: DependencyList,
                       ^^^^^^^^^^^^^^ [2]
 
 
@@ -414,8 +414,8 @@ Cannot call `React.useEffect` with `null` bound to `deps` because `null` [1] is 
                                      ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1749:14
-   1749|       deps?: DependencyList,
+   <BUILTINS>/react.js:1748:14
+   1748|       deps?: DependencyList,
                       ^^^^^^^^^^^^^^ [2]
 
 
@@ -429,8 +429,8 @@ Cannot call `React.useLayoutEffect` with `null` bound to `deps` because `null` [
                                            ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1770:14
-   1770|       deps?: DependencyList,
+   <BUILTINS>/react.js:1769:14
+   1769|       deps?: DependencyList,
                       ^^^^^^^^^^^^^^ [2]
 
 
@@ -444,38 +444,63 @@ Cannot call `React.useInsertionEffect` with `null` bound to `deps` because `null
                                               ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1850:14
-   1850|       deps?: DependencyList,
+   <BUILTINS>/react.js:1849:14
+   1849|       deps?: DependencyList,
                       ^^^^^^^^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:174:2
+Error ---------------------------------------------------------------------------------------------------- test.js:173:2
+
+Cannot create `React.Suspense` element because property `style` is extra in
+`{children: React.MixedElement, fallback: null, style: {}}` [1] but missing in
+`{readonly children?: React.MixedElement, readonly fallback?: null, readonly name?: string}` [2]. Exact objects do not
+accept extra props. [incompatible-type]
+
+   test.js:173:2
+    173| <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
+          ^^^^^^^^^^^^^^
+
+References:
+   test.js:173:1
+    173| <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:1629:6
+              v
+   1629|     >(
+   1630|       children?: TChildren,
+   1631|       fallback?: TFallback,
+   1632|       name?: string,
+   1633|     ) renders (TChildren | TFallback); // 16.6+
+             ^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:178:2
 
 Cannot create `Field` element because `{value: 1}` [1] is incompatible with
 `interface {onChange(this: InputProps, value: number): void; readonly value: number}` [2]. For example, property
 `onChange` is missing in `{value: 1}` [1] but exists in
 `{onChange(this: InputProps, value: number): void, readonly value: number, ...}` [2]. [incompatible-type]
 
-   test.js:174:2
-   174| <Field value={1} />; // error: missing onChange
+   test.js:178:2
+   178| <Field value={1} />; // error: missing onChange
          ^^^^^
 
 References:
-   test.js:174:1
-   174| <Field value={1} />; // error: missing onChange
+   test.js:178:1
+   178| <Field value={1} />; // error: missing onChange
         ^^^^^^^^^^^^^^^^^^^ [1]
-   test.js:172:23
-   172| const Field: React.FC<InputProps> = Input;
+   test.js:176:23
+   176| const Field: React.FC<InputProps> = Input;
                               ^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:176:21
+Error --------------------------------------------------------------------------------------------------- test.js:180:21
 
 Cannot call `inputProps.onChange` with `'bad'` bound to `value` because `"bad"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.js:176:21
-   176| inputProps.onChange('bad'); // error: string ~> number
+   test.js:180:21
+   180| inputProps.onChange('bad'); // error: string ~> number
                             ^^^^^ [1]
 
 References:
@@ -485,4 +510,4 @@ References:
 
 
 
-Found 27 errors
+Found 28 errors
