@@ -2157,18 +2157,18 @@ pub fn object_update_optionality<'cx>(
         let polarity_for = |orig: Polarity| {
             if *frozen { Polarity::Positive } else { orig }
         };
+        let optional = match kind {
+            ObjectUpdateOptionalityKind::Partial => true,
+            ObjectUpdateOptionalityKind::Required => false,
+        };
         let props_map: properties::PropertiesMap = props
             .iter()
             .map(|(k, p)| {
-                // Methods pass through optionality unchanged. Fields become optional or
-                // required per `kind`, plus the frozen-overridden polarity.
+                // Fields and methods become optional or required per `kind`, plus the
+                // frozen-overridden polarity.
                 let polarity = polarity_for(property::polarity(p));
                 let new_p = match p.deref() {
                     PropertyInner::Field(fd) => {
-                        let optional = match kind {
-                            ObjectUpdateOptionalityKind::Partial => true,
-                            ObjectUpdateOptionalityKind::Required => false,
-                        };
                         if fd.polarity == polarity
                             && fd.optional == optional
                             && fd.value_loc_extra().is_none()
@@ -2186,18 +2186,24 @@ pub fn object_update_optionality<'cx>(
                     PropertyInner::Method {
                         key_loc,
                         type_,
-                        optional: true,
+                        optional: method_optional,
                         writable,
-                    } if matches!(kind, ObjectUpdateOptionalityKind::Required) => {
-                        Property::new(PropertyInner::Method {
-                            key_loc: key_loc.dupe(),
-                            type_: type_.dupe(),
-                            optional: false,
-                            writable: if *frozen { false } else { *writable },
-                        })
-                    }
-                    PropertyInner::Method { .. } if *frozen => {
-                        property::with_polarity(p, Polarity::Positive)
+                    } => {
+                        let p = if *method_optional == optional {
+                            p.dupe()
+                        } else {
+                            Property::new(PropertyInner::Method {
+                                key_loc: key_loc.dupe(),
+                                type_: type_.dupe(),
+                                optional,
+                                writable: *writable,
+                            })
+                        };
+                        if *frozen {
+                            property::with_polarity(&p, Polarity::Positive)
+                        } else {
+                            p
+                        }
                     }
                     _ => p.dupe(),
                 };

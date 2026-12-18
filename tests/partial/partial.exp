@@ -293,6 +293,35 @@ References:
                ^^^^^^ [2]
 
 
+Error ---------------------------------------------------------------------------------------------------- test.js:76:37
+
+Cannot assign object literal to `g3` because property `m` is missing in object literal [1] but exists in
+`{m(this: MFace): void, ...}` [2]. [incompatible-type]
+
+   test.js:76:37
+   76| let g3 : Required<Partial<MFace>> = {}; // error
+                                           ^^ [1]
+
+References:
+   test.js:76:27
+   76| let g3 : Required<Partial<MFace>> = {}; // error
+                                 ^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------------- test.js:78:4
+
+Cannot call `g4.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.js:78:4
+   78| g4.m(); // error, `m` may be undefined
+          ^
+
+References:
+   test.js:71:5
+   71|     m() : void,
+           ^^^^^^^^^^ [1]
+
+
 Error ------------------------------------------------------------------------------------------------- variance.js:11:5
 
 Cannot assign `1` to `x.r` because property `r` is not writable. [cannot-write]
@@ -318,4 +347,4 @@ Cannot assign `1` to `x.k` because property `k` is not writable. [cannot-write]
 
 
 
-Found 22 errors
+Found 24 errors

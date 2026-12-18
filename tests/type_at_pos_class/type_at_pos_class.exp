@@ -576,7 +576,7 @@ member_reference_eval.js:21:9,21:9
 
 member_reference_eval.js:23:9
 Flags:
-(method) m(): string
+(method) m: (() => string) | undefined
 member_reference_eval.js:23:9,23:9
 
 member_reference_eval.js:28:7
@@ -586,7 +586,7 @@ member_reference_eval.js:28:7,28:7
 
 member_reference_eval.js:30:7
 Flags:
-(method) NamedPartial.m(): string
+(method) NamedPartial.m: (() => string) | undefined
 member_reference_eval.js:30:7,30:7
 
 member_reference_eval.js:34:10

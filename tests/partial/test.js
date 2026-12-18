@@ -66,3 +66,13 @@ let f8 : Partial<JFace> = {x : "", y : "", z : undefined};
 let f9 : Partial<JFace> = {x : null}; // error
 let f10 : Partial<JFace> = {z : 3}; // error
 let f11 : Partial<JFace> = {x : 3}; // error
+
+interface MFace {
+    m() : void,
+}
+
+let g1 : Partial<MFace> = {}; // ok, methods are optional too
+let g2 : Partial<{m() : void}> = {}; // ok
+let g3 : Required<Partial<MFace>> = {}; // error
+declare const g4 : Partial<MFace>;
+g4.m(); // error, `m` may be undefined
