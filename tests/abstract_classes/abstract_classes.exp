@@ -167,6 +167,42 @@ The `abstract` modifier cannot be used with a private identifier. [ParseError]
                  ^^^^^
 
 
+Error --------------------------------------------------------------------------------------------- generic_super.js:9:3
+
+Non-`abstract` class `C` does not implement inherited `abstract` member m [1]. [invalid-abstract]
+
+   generic_super.js:9:3
+   9|   class C extends B {} // ERROR: m not implemented
+        ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   generic_super.js:5:12
+   5|   abstract m(): number;
+                 ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- generic_super.js:13:14
+
+`abstract` member `m` cannot be accessed via `super`. [invalid-abstract]
+
+   13|       return super.m(); // ERROR: abstract super call
+                    ^^^^^
+
+
+Error -------------------------------------------------------------------------------------------- generic_super.js:21:1
+
+Non-`abstract` class `E` does not implement inherited `abstract` member m [1]. [invalid-abstract]
+
+   generic_super.js:21:1
+   21| class E extends OB {} // ERROR: m not implemented
+       ^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   generic_super.js:5:12
+    5|   abstract m(): number;
+                  ^ [1]
+
+
 Error -------------------------------------------------------------------------------------- inheritance_override.js:6:8
 
 Cannot extend `A` [1] with `B` [2] because in property `m` > the first parameter: `string` [3] is incompatible with
@@ -474,4 +510,4 @@ Cannot instantiate an `abstract` class. [invalid-abstract]
 
 
 
-Found 43 errors
+Found 46 errors

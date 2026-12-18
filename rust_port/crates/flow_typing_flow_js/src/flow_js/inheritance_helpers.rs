@@ -862,7 +862,7 @@ fn check_implements_rec<'cx>(
                 let mut supers = vec![(super_.dupe(), checked_names)];
                 let mut seen_classes = BTreeSet::new();
                 while let Some((super_, checked_names)) = supers.pop() {
-                    for super_t in possible_concrete_types_for_inspection(
+                    for super_t in possible_concrete_types_for_extends(
                         cx,
                         env,
                         Some(trace),

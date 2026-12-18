@@ -1496,7 +1496,15 @@ fn concrete_types_for_inspection<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, JobError> {
-    match FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t) {
+    concrete_types(FlowJs::possible_concrete_types_for_inspection_with_env(
+        cx, env, None, reason, t,
+    ))
+}
+
+/// The types a concretization gives, or none when it fails for a reason other than cancellation,
+/// a timeout or a debug throw.
+fn concrete_types(result: Result<Vec<Type>, FlowJsException>) -> Result<Vec<Type>, JobError> {
+    match result {
         Ok(ts) => Ok(ts),
         Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
         Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
@@ -1651,12 +1659,20 @@ fn class_extends<'cx>(
     };
     let mut super_ = instance.super_.dupe();
     loop {
-        let supers = concrete_types_for_inspection(cx, env, reason_of_t(&super_), &super_)?;
+        let supers = concrete_types(FlowJs::possible_concrete_types_for_extends_with_env(
+            cx,
+            env,
+            None,
+            reason_of_t(&super_),
+            &super_,
+        ))?;
         let [t] = supers.as_slice() else {
             return Ok(None);
         };
         match t.deref() {
-            TypeInner::ObjProtoT(_) | TypeInner::NullProtoT(_) => return Ok(Some(false)),
+            TypeInner::ObjProtoT(_) | TypeInner::DefT(_, deref!(DefTInner::NullT(_))) => {
+                return Ok(Some(false));
+            }
             _ => match class_instance(t) {
                 Some(instance) if same_class(cx, instance, target) => return Ok(Some(true)),
                 Some(instance) => match visit_class(&seen, instance) {

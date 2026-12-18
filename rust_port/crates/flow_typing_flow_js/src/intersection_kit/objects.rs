@@ -495,7 +495,7 @@ impl<'a> ApparentCollector<'a> {
             if !seen.insert(cur.dupe()) {
                 continue;
             }
-            for concrete in FlowJs::possible_concrete_types_for_inspection_with_env(
+            for concrete in FlowJs::possible_concrete_types_for_extends_with_env(
                 cx,
                 self.env,
                 self.trace,

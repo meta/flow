@@ -306,3 +306,21 @@ declare class ThreeD extends Point {
     }
   }
 }
+
+// A class's supers include the classes it mixes in, as well as the class it
+// extends.
+{
+  declare class Animal {}
+  declare class Pet {}
+  declare class Cat extends Animal mixins Pet {}
+
+  declare const c: Cat;
+
+  match (c) { // OK
+    Animal {...} => {}
+  }
+
+  match (c) { // OK
+    Pet {...} => {}
+  }
+}

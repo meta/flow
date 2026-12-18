@@ -128,7 +128,6 @@ use flow_typing_loc_env::func_class_sig_types;
 use flow_typing_type::type_;
 use flow_typing_type::type_::LazyHintT;
 use flow_typing_type::type_::ROArrayATData;
-use flow_typing_type::type_::ThisInstanceTData;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
@@ -7267,7 +7266,7 @@ fn check_super_abstract<'a>(
         t: &Type,
     ) -> Result<FoundKind, JobError> {
         let concretes = cx.with_suppressed_errors(|cx| {
-            FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(t), t)
+            FlowJs::possible_concrete_types_for_extends(cx, reason_of_t(t), t)
         });
         let concretes = match concretes {
             Ok(v) => v,
@@ -7290,7 +7289,6 @@ fn check_super_abstract<'a>(
         t: &Type,
     ) -> Result<FoundKind, JobError> {
         let inst_t_opt: Option<&InstanceT> = match t.deref() {
-            TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => Some(instance),
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::InstanceT(instance_t) => Some(instance_t),
                 _ => None,

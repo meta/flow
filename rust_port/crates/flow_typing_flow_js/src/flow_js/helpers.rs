@@ -142,8 +142,7 @@ pub(super) fn constructor_field<'cx>(
     let mut seen_classes = BTreeSet::new();
     let mut ts = VecDeque::from([t.dupe()]);
     while let Some(t) = ts.pop_front() {
-        for t in possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(&t), &t)?
-        {
+        for t in possible_concrete_types_for_extends(cx, env, Some(trace), reason_of_t(&t), &t)? {
             match t.deref() {
                 TypeInner::IntersectionT(_, rep) => ts.extend(rep.members_iter().duped()),
                 TypeInner::DefT(_, def_t)

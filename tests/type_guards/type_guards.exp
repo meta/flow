@@ -6482,5 +6482,22 @@ References:
                                                 ^ [3]
 
 
+Error --------------------------------------------------------------------------------------- unrelated_classes.js:118:5
 
-Found 349 errors
+Cannot cast `x` to `empty` because `B` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   unrelated_classes.js:118:5
+   118|     x as empty; // error B ~> empty
+            ^
+
+References:
+   unrelated_classes.js:115:24
+   115|   declare const x: E | B;
+                               ^ [1]
+   unrelated_classes.js:118:10
+   118|     x as empty; // error B ~> empty
+                 ^^^^^ [2]
+
+
+
+Found 350 errors

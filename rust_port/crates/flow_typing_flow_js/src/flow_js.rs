@@ -780,6 +780,16 @@ impl FlowJs {
         helpers::reached_concrete_types_for_inspection(cx, env, trace, reason, t)
     }
 
+    pub fn possible_concrete_types_for_extends_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        helpers::possible_concrete_types_for_extends(cx, env, trace, reason, t)
+    }
+
     pub(super) fn resolve_union_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -1793,6 +1803,14 @@ impl FlowJs {
             reason,
             t,
         )
+    }
+
+    pub fn possible_concrete_types_for_extends<'cx>(
+        cx: &mut Context<'cx>,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        Self::possible_concrete_types_for_extends_with_env(cx, &FlowJsEnv::entry(), None, reason, t)
     }
 
     /// The bound of the type parameter `name`, named at `name_loc`, of an `infer` type whose bound

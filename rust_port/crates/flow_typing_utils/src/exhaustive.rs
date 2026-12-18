@@ -129,10 +129,24 @@ fn get_super_class_ids<'cx>(
     fn loop_<'cx>(
         cx: &mut Context<'cx>,
         class_id: &ALocId,
+        acc: FlowOrdSet<ALocId>,
+        t: &Type,
+    ) -> Result<FlowOrdSet<ALocId>, JobError> {
+        flow_js_utils::flow_js_result_to_job_error(FlowJs::possible_concrete_types_for_extends(
+            cx,
+            reason_of_t(t),
+            t,
+        ))?
+        .iter()
+        .try_fold(acc, |acc, t| loop_concrete(cx, class_id, acc, t))
+    }
+    fn loop_concrete<'cx>(
+        cx: &mut Context<'cx>,
+        class_id: &ALocId,
         mut acc: FlowOrdSet<ALocId>,
         t: &Type,
     ) -> Result<FlowOrdSet<ALocId>, JobError> {
-        Ok(match singleton_concrete_type(cx, t)?.deref() {
+        Ok(match t.deref() {
             TypeInner::DefT(_, d) => match d.deref() {
                 DefTInner::InstanceT(inst_rc) => {
                     let inst = inst_rc.deref();
@@ -155,6 +169,9 @@ fn get_super_class_ids<'cx>(
                 }
                 _ => acc,
             },
+            TypeInner::IntersectionT(_, rep) => rep
+                .members_iter()
+                .try_fold(acc, |acc, t| loop_concrete(cx, class_id, acc, t))?,
             _ => acc,
         })
     }

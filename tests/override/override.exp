@@ -150,6 +150,14 @@ Member `missing` can't have an `override` modifier because it isn't declared in 
                   ^^^^^^^
 
 
+Error -------------------------------------------------------------------------------------------- generic_base.js:11:14
+
+Member `y` can't have an `override` modifier because it isn't declared in the base class `Base`. [invalid-override]
+
+   11|     override y(): void {} // ERROR: not in `Base`
+                    ^
+
+
 Error ----------------------------------------------------------------------------------------- implements_only.js:10:12
 
 Member `greet` can't have an `override` modifier because its containing class `Greeter` doesn't extend another class.
@@ -436,4 +444,4 @@ Member `i` can't have an `override` modifier because it isn't declared in the ba
 
 
 
-Found 34 errors
+Found 35 errors

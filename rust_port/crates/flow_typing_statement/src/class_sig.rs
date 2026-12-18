@@ -1909,7 +1909,7 @@ fn post_inference_check_abstract_obligations<'cx>(
         t: &Type,
     ) -> Result<(), FlowJsException> {
         let concretes = cx.with_suppressed_errors(|cx| {
-            FlowJs::possible_concrete_types_for_inspection(cx, type_util::reason_of_t(t), t)
+            FlowJs::possible_concrete_types_for_extends(cx, type_util::reason_of_t(t), t)
         })?;
         for c in &concretes {
             walk_one(cx, process_inst, c)?;
@@ -1922,11 +1922,6 @@ fn post_inference_check_abstract_obligations<'cx>(
         t: &Type,
     ) -> Result<(), FlowJsException> {
         match t.deref() {
-            TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. }))
-                if process_inst(cx, &instance.inst) =>
-            {
-                walk(cx, process_inst, &instance.super_)?;
-            }
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::InstanceT(inst_t) if process_inst(cx, &inst_t.inst) => {
                     walk(cx, process_inst, &inst_t.super_)?;
@@ -1987,13 +1982,14 @@ fn post_inference_check_abstract_obligations<'cx>(
 // implements it. Members [x] itself re-declared as abstract do not
 // satisfy the obligation (those names live in [x.instance.abstract_members]).
 // Skipped entirely when [x] is itself abstract — an abstract subclass may
-// leave obligations open for its own concrete subclasses.
+// leave obligations open for its own concrete subclasses — and for
+// structural sigs ([interface] and the like), which implement nothing.
 fn check_abstract_obligations<'cx, C: crate::func_params_intf::Config>(
     cx: &mut Context<'cx>,
     def_reason: Reason,
     x: &class_types::Class<C>,
 ) {
-    if x.abstract_ {
+    if x.abstract_ || structural(x) {
         return;
     }
     // Set of names [x] re-declares as abstract; these do not implement
@@ -2043,7 +2039,7 @@ fn check_abstract_obligations<'cx, C: crate::func_params_intf::Config>(
 fn super_has_real_extends<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     fn check(t: &Type) -> bool {
         match t.deref() {
-            TypeInner::NullProtoT(_) | TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => false,
+            TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => false,
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::NullT(_) | DefTInner::MixedT(_, _) => false,
                 _ => true,
@@ -2054,7 +2050,7 @@ fn super_has_real_extends<'cx>(cx: &mut Context<'cx>, t: &Type) -> bool {
     }
     let concretes = cx
         .with_suppressed_errors(|cx| {
-            FlowJs::possible_concrete_types_for_inspection(cx, type_util::reason_of_t(t), t)
+            FlowJs::possible_concrete_types_for_extends(cx, type_util::reason_of_t(t), t)
         })
         .unwrap_or_default();
     concretes.iter().any(check)
@@ -2182,7 +2178,7 @@ fn collect_inherited_members_both_sides<'cx>(
             }
             let static_concretes = cx
                 .with_suppressed_errors(|cx| {
-                    FlowJs::possible_concrete_types_for_inspection(
+                    FlowJs::possible_concrete_types_for_extends(
                         cx,
                         type_util::reason_of_t(&instance_t.static_),
                         &instance_t.static_,
@@ -2201,7 +2197,7 @@ fn collect_inherited_members_both_sides<'cx>(
         t: &Type,
     ) -> Result<(), FlowJsException> {
         let concretes = cx.with_suppressed_errors(|cx| {
-            FlowJs::possible_concrete_types_for_inspection(cx, type_util::reason_of_t(t), t)
+            FlowJs::possible_concrete_types_for_extends(cx, type_util::reason_of_t(t), t)
         })?;
         for c in &concretes {
             walk_one(cx, process_inst, c)?;
@@ -2214,11 +2210,6 @@ fn collect_inherited_members_both_sides<'cx>(
         t: &Type,
     ) -> Result<(), FlowJsException> {
         match t.deref() {
-            TypeInner::ThisInstanceT(deref!(ThisInstanceTData { instance, .. })) => {
-                if process_inst(cx, instance) {
-                    walk(cx, process_inst, &instance.super_)?;
-                }
-            }
             TypeInner::DefT(_, def_t) => match def_t.deref() {
                 DefTInner::InstanceT(inst_t) if process_inst(cx, inst_t) => {
                     walk(cx, process_inst, &inst_t.super_)?;
@@ -2481,7 +2472,7 @@ fn check_override_obligations<'cx, C: crate::func_params_intf::Config>(
     cx.add_post_inference_validation_callback(Box::new(move |cx: &mut Context<'_>| {
         // One super-chain walk feeds both sides — each ancestor's
         // static slot lives on the same [InstanceT] we're already
-        // visiting. Halves the [possible_concrete_types_for_inspection]
+        // visiting. Halves the [possible_concrete_types_for_extends]
         // work versus the prior two-walk shape.
         let (instance_inherited, static_inherited, immediate_super_name) =
             collect_inherited_members_both_sides(cx, &super_)?;
