@@ -125,6 +125,36 @@ declare const onProf: React.ProfilerOnRenderCallback;
 ({id: 'p', onRender: onProf, children: <div />}) as React.ProfilerProps; // ok
 type ExoticProfiler = React.ExoticComponent<React.ProfilerProps>; // ok: object type, no EClassToObject
 
+// ProviderExoticComponent interface props, ActionDispatch, useReducer 0-arg, useImperativeHandle deps?, transitions
+interface IfaceProviderProps {
+  value: number;
+}
+type IfaceProviderExotic = React.ProviderExoticComponent<IfaceProviderProps>; // ok
+type BadActionDispatch = React.ActionDispatch<[number, string]>; // error: violates AnyActionArg
+type ReadonlyActionDispatch = React.ActionDispatch<Readonly<[string]>>; // ok
+type OptionalActionDispatch = React.ActionDispatch<[a?: string]>; // ok
+component ReducerAndImperativeTest(ref: React.RefSetter<{a: number}>) {
+  const [count, inc] = React.useReducer((s: number) => s + 1, 0);
+  count as number; // ok
+  inc(); // ok: 0-arg dispatch
+  inc(1); // error: extra arg
+  const [, dOpt] = React.useReducer((s: number, a?: string) => s, 0);
+  dOpt(); // ok: optional action
+  dOpt('x'); // ok
+  dOpt(1); // error
+  const [, dNull] = React.useReducer((s: number, a: ?string) => s, 0);
+  dNull('x'); // ok
+  dNull(null); // ok
+  const [, dExpl] = React.useReducer<number, string>((s, a) => s, 0);
+  dExpl('x'); // ok
+  dExpl(1); // error
+  React.useImperativeHandle(ref, () => ({a: 1})); // ok: optional deps
+  React.useImperativeHandle(ref, () => ({a: 1}), null); // error: null deps rejected
+  const [, startTr] = React.useTransition();
+  startTr as React.TransitionStartFunction; // ok
+  return null;
+}
+
 import {Input, type InputProps} from 'lib';
 const Field: React.FC<InputProps> = Input;
 <Field value={1} onChange={() => {}} />;

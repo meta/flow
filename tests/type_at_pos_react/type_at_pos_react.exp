@@ -14,7 +14,7 @@ const x: {
   ) renders null
 }
 
-'React.RefSetter' defined at (lib) react.js:1892:9
+'React.RefSetter' defined at (lib) react.js:1909:9
 
 lazy_ref.js:14:9,14:9
 
@@ -73,8 +73,8 @@ component Fragment<Renders extends React$Node = undefined>(
 
 'Fragment' defined at (lib) react.js:1582:4
 'React$Node' defined at (lib) react.js:15:13
-'React.FragmentInstance' defined at (lib) react.js:1893:9
-'React.RefSetter' defined at (lib) react.js:1892:9
+'React.FragmentInstance' defined at (lib) react.js:1910:9
+'React.RefSetter' defined at (lib) react.js:1909:9
 
 react_component.js:34:7,34:14
 

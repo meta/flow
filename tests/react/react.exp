@@ -1735,8 +1735,8 @@ References:
    useCallback_hook.js:4:3
       4|   React.useCallback(); // Error: function requires another argument.
            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1763:40
-   1763|     declare hook useCallback<T extends (...args: empty) => unknown>(
+   <BUILTINS>/react.js:1780:40
+   1780|     declare hook useCallback<T extends (...args: empty) => unknown>(
                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1814,8 +1814,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -1924,8 +1924,8 @@ Cannot cast `voidValue` to `string` because `void` [1] is incompatible with `str
          ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1723:74
-   1723|     declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
+   <BUILTINS>/react.js:1740:74
+   1740|     declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
                                                                                   ^^^^ [1]
    useDebugValue_hook.js:6:14
       6| voidValue as string; // Error: void is incompatible with string
@@ -1957,12 +1957,12 @@ requires another argument. [incompatible-type]
                  ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1731:27
+   <BUILTINS>/react.js:1748:27
                                    v
-   1731|     declare hook useEffect(
-   1732|       create: () => MaybeCleanUpFn,
-   1733|       inputs?: ?ReadonlyArray<unknown>,
-   1734|     ): void;
+   1748|     declare hook useEffect(
+   1749|       create: () => MaybeCleanUpFn,
+   1750|       inputs?: ?ReadonlyArray<unknown>,
+   1751|     ): void;
              ------^ [1]
 
 
@@ -1976,8 +1976,8 @@ Cannot call `React.useEffect` with `1` bound to `create` because `1` [1] is inco
                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:1732:15
-   1732|       create: () => MaybeCleanUpFn,
+   <BUILTINS>/react.js:1749:15
+   1749|       create: () => MaybeCleanUpFn,
                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1991,8 +1991,8 @@ Cannot call `React.useEffect` with `1` bound to `inputs` because `1` [1] is inco
                                      ^ [1]
 
 References:
-   <BUILTINS>/react.js:1733:17
-   1733|       inputs?: ?ReadonlyArray<unknown>,
+   <BUILTINS>/react.js:1750:17
+   1750|       inputs?: ?ReadonlyArray<unknown>,
                          ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2021,7 +2021,7 @@ References:
 Error ---------------------------------------------------------------------------------- useImperativeHandle_hook.js:4:9
 
 Cannot call `React.useImperativeHandle` because
-`(ref: ?React.RefSetter<unknown>, create: () => unknown, inputs: ?ReadonlyArray<unknown>) => void` [1] requires another
+`(ref: ?React.RefSetter<unknown>, create: () => unknown, deps?: React.DependencyList) => void` [1] requires another
 argument. [incompatible-type]
 
    useImperativeHandle_hook.js:4:9
@@ -2029,13 +2029,13 @@ argument. [incompatible-type]
                  ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1785:37
+   <BUILTINS>/react.js:1802:37
                                              v--------------------
-   1785|     declare hook useImperativeHandle<T, R extends T = T>(
-   1786|       ref: React.RefSetter<T> | null | undefined,
-   1787|       create: () => R,
-   1788|       inputs: ?ReadonlyArray<unknown>,
-   1789|     ): void;
+   1802|     declare hook useImperativeHandle<T, R extends T = T>(
+   1803|       ref: React.RefSetter<T> | null | undefined,
+   1804|       create: () => R,
+   1805|       deps?: DependencyList,
+   1806|     ): void;
              ------^ [1]
 
 
@@ -2100,12 +2100,12 @@ Cannot call `React.useLayoutEffect` because
                  ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1752:33
+   <BUILTINS>/react.js:1769:33
                                          v
-   1752|     declare hook useLayoutEffect(
-   1753|       create: () => MaybeCleanUpFn,
-   1754|       inputs?: ?ReadonlyArray<unknown>,
-   1755|     ): void;
+   1769|     declare hook useLayoutEffect(
+   1770|       create: () => MaybeCleanUpFn,
+   1771|       inputs?: ?ReadonlyArray<unknown>,
+   1772|     ): void;
              ------^ [1]
 
 
@@ -2119,8 +2119,8 @@ Cannot call `React.useLayoutEffect` with `1` bound to `create` because `1` [1] i
                                  ^ [1]
 
 References:
-   <BUILTINS>/react.js:1753:15
-   1753|       create: () => MaybeCleanUpFn,
+   <BUILTINS>/react.js:1770:15
+   1770|       create: () => MaybeCleanUpFn,
                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2134,8 +2134,8 @@ Cannot call `React.useLayoutEffect` with `1` bound to `inputs` because `1` [1] i
                                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:1754:17
-   1754|       inputs?: ?ReadonlyArray<unknown>,
+   <BUILTINS>/react.js:1771:17
+   1771|       inputs?: ?ReadonlyArray<unknown>,
                          ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2172,12 +2172,12 @@ argument. [incompatible-type]
                  ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1774:25
+   <BUILTINS>/react.js:1791:25
                                  v---
-   1774|     declare hook useMemo<T>(
-   1775|       create: () => T,
-   1776|       inputs: ?ReadonlyArray<unknown>,
-   1777|     ): T;
+   1791|     declare hook useMemo<T>(
+   1792|       create: () => T,
+   1793|       inputs: ?ReadonlyArray<unknown>,
+   1794|     ): T;
              ---^ [1]
 
 
@@ -2208,8 +2208,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2222,8 +2222,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2236,8 +2236,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2250,8 +2250,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2264,8 +2264,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2278,8 +2278,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2292,8 +2292,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2306,8 +2306,8 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
@@ -2320,19 +2320,25 @@ Cannot call `React.useMutationEffect` because property `useMutationEffect` is mi
                  ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:2178:26
-   2178|   declare export default typeof React;
+   <BUILTINS>/react.js:2195:26
+   2195|   declare export default typeof React;
                                   ^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- useReducer_hook.js:4:9
 
 Cannot call `React.useReducer` because: [incompatible-type]
- - Either `(reducer: (state: undefined, action: any) => undefined, initialState: undefined) => [undefined, Reac...` [1]
+ - Either `(reducer: (state: undefined, ...args: any) => undefined, initialState: undefined) => [undefined, Rea...` [1]
    requires another argument from call of method `useReducer` [2].
- - Or `(reducer: (state: undefined, action: any) => undefined, initialState: undefined, init: undefined) =>...` [3]
+ - Or `(reducer: (state: undefined, ...args: any) => undefined, initialState: undefined, init: undefined) =...` [3]
    requires another argument from call of method `useReducer` [2].
- - Or `(reducer: (state: any, action: any) => any, initialArg: undefined, init: (initialArg: undefined) => ...` [4]
+ - Or `(reducer: (state: undefined, action: any) => undefined, initialState: undefined) => [undefined, Reac...` [4]
+   requires another argument from call of method `useReducer` [2].
+ - Or `(reducer: (state: undefined, action: any) => undefined, initialState: undefined, init: undefined) =>...` [5]
+   requires another argument from call of method `useReducer` [2].
+ - Or `(reducer: (state: any, ...args: any) => any, initialArg: undefined, init: (initialArg: undefined) =>...` [6]
+   requires another argument from call of method `useReducer` [2].
+ - Or `(reducer: (state: any, action: any) => any, initialArg: undefined, init: (initialArg: undefined) => ...` [7]
    requires another argument from call of method `useReducer` [2].
 
    useReducer_hook.js:4:9
@@ -2341,31 +2347,54 @@ Cannot call `React.useReducer` because: [incompatible-type]
 
 References:
    <BUILTINS>/react.js:1692:28
-                                    v------
-   1692|     declare hook useReducer<S, A>(
-   1693|       reducer: (state: S, action: A) => S,
+                                    v---------------------------
+   1692|     declare hook useReducer<S, A extends AnyActionArg>(
+   1693|       reducer: (state: S, ...args: A) => S,
    1694|       initialState: S,
-   1695|     ): [S, Dispatch<A>];
-             ------------------^ [1]
+   1695|     ): [S, ActionDispatch<A>];
+             ------------------------^ [1]
    useReducer_hook.js:4:3
       4|   React.useReducer(); // Error: function requires another argument.
            ^^^^^^^^^^^^^^^^^^ [2]
    <BUILTINS>/react.js:1697:28
-                                    v------
-   1697|     declare hook useReducer<S, A>(
-   1698|       reducer: (state: S, action: A) => S,
+                                    v---------------------------
+   1697|     declare hook useReducer<S, A extends AnyActionArg>(
+   1698|       reducer: (state: S, ...args: A) => S,
    1699|       initialState: S,
    1700|       init: undefined,
-   1701|     ): [S, Dispatch<A>];
-             ------------------^ [3]
+   1701|     ): [S, ActionDispatch<A>];
+             ------------------------^ [3]
    <BUILTINS>/react.js:1703:28
-                                    v---------
-   1703|     declare hook useReducer<S, A, I>(
+                                    v------
+   1703|     declare hook useReducer<S, A>(
    1704|       reducer: (state: S, action: A) => S,
-   1705|       initialArg: I,
-   1706|       init: (initialArg: I) => S,
-   1707|     ): [S, Dispatch<A>];
+   1705|       initialState: S,
+   1706|     ): [S, Dispatch<A>];
              ------------------^ [4]
+   <BUILTINS>/react.js:1708:28
+                                    v------
+   1708|     declare hook useReducer<S, A>(
+   1709|       reducer: (state: S, action: A) => S,
+   1710|       initialState: S,
+   1711|       init: undefined,
+   1712|     ): [S, Dispatch<A>];
+             ------------------^ [5]
+   <BUILTINS>/react.js:1714:28
+                                    v------------------------------
+   1714|     declare hook useReducer<S, I, A extends AnyActionArg>(
+   1715|       reducer: (state: S, ...args: A) => S,
+   1716|       initialArg: I,
+   1717|       init: (initialArg: I) => S,
+   1718|     ): [S, ActionDispatch<A>];
+             ------------------------^ [6]
+   <BUILTINS>/react.js:1720:28
+                                    v---------
+   1720|     declare hook useReducer<S, A, I>(
+   1721|       reducer: (state: S, action: A) => S,
+   1722|       initialArg: I,
+   1723|       init: (initialArg: I) => S,
+   1724|     ): [S, Dispatch<A>];
+             ------------------^ [7]
 
 
 Error ------------------------------------------------------------------------------------------ useReducer_hook.js:27:3
@@ -2590,8 +2619,8 @@ References:
    useState_hook.js:5:42
       5| const [count, setCount] = React.useState<number>(1);
                                                   ^^^^^^ [2]
-   <BUILTINS>/react.js:1900:46
-   1900|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+   <BUILTINS>/react.js:1917:46
+   1917|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
                                                       ^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -2741,11 +2770,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2277:30
-   2277|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
+   <BUILTINS>/react.js:2294:30
+   2294|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:2275:31
-   2275|     [transitionType: string]: string,
+   <BUILTINS>/react.js:2292:31
+   2292|     [transitionType: string]: string,
                                        ^^^^^^ [3]
 
 
@@ -2763,11 +2792,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                      ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2275:31
-   2275|     [transitionType: string]: string,
+   <BUILTINS>/react.js:2292:31
+   2292|     [transitionType: string]: string,
                                        ^^^^^^ [2]
-   <BUILTINS>/react.js:2277:30
-   2277|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
+   <BUILTINS>/react.js:2294:30
+   2294|   type ViewTransitionClass = ViewTransitionClassPerType | ViewTransitionClassPerType[string];
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -2788,14 +2817,14 @@ References:
    view_transition_and_cache.js:21:40
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                                 ^^ [1]
-   <BUILTINS>/react.js:2291:69
-   2291|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:2308:69
+   2308|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                              ^^^^^^^^^ [2]
    view_transition_and_cache.js:21:34
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                           ^^^^^^^^ [3]
-   <BUILTINS>/react.js:2291:55
-   2291|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:2308:55
+   2308|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                ^^^^ [4]
 
 
@@ -2809,8 +2838,8 @@ Cannot call `addTransitionType` with `42` bound to `type` because `42` [1] is in
                            ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2167:46
-   2167|     declare function addTransitionType(type: string): void;
+   <BUILTINS>/react.js:2184:46
+   2184|     declare function addTransitionType(type: string): void;
                                                       ^^^^^^ [2]
 
 
@@ -2839,8 +2868,8 @@ interface. [incompatible-type]
                ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2168:51
-   2168|     declare function cache<CachedFunction extends Function>(fn: CachedFunction): CachedFunction;
+   <BUILTINS>/react.js:2185:51
+   2185|     declare function cache<CachedFunction extends Function>(fn: CachedFunction): CachedFunction;
                                                            ^^^^^^^^ [2]
 
 

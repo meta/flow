@@ -705,7 +705,7 @@ Flags: --strip-root
   ...
 }
 
-'React.ChildrenArray' defined at (lib) react.js:1899:9
+'React.ChildrenArray' defined at (lib) react.js:1916:9
 
 react_api.js:3:7,3:14
 
@@ -753,7 +753,7 @@ Flags: --strip-root
   calculateChangedBits: ?(a: T, b: T) => number
 ) => React.Context<T>
 
-'React.Context' defined at (lib) react.js:1895:9
+'React.Context' defined at (lib) react.js:1912:9
 
 react_api.js:11:7,11:19
 
@@ -803,7 +803,7 @@ Flags: --strip-root
 ) renders Renders
 
 'React$Node' defined at (lib) react.js:15:13
-'React.RefSetter' defined at (lib) react.js:1892:9
+'React.RefSetter' defined at (lib) react.js:1909:9
 
 react_api.js:17:7,17:16
 
@@ -820,7 +820,7 @@ Flags: --strip-root
   React.ReactSetStateFunction<S>
 ]
 
-'React.ReactSetStateFunction' defined at (lib) react.js:1900:9
+'React.ReactSetStateFunction' defined at (lib) react.js:1917:9
 
 react_api.js:19:7,19:14
 
@@ -833,6 +833,15 @@ Flags: --strip-root
 
 **@see**  https://react.dev/reference/react/useReducer
 (property) useReducer:
+  & (hook <S, A extends React.AnyActionArg>(
+      reducer: (state: S, ...args: A) => S,
+      initialState: S
+    ) => [S, React.ActionDispatch<A>])
+  & (hook <S, A extends React.AnyActionArg>(
+      reducer: (state: S, ...args: A) => S,
+      initialState: S,
+      init: undefined
+    ) => [S, React.ActionDispatch<A>])
   & (hook <S, A>(reducer: (state: S, action: A) => S, initialState: S) => [
       S,
       React.Dispatch<A>
@@ -842,13 +851,20 @@ Flags: --strip-root
       initialState: S,
       init: undefined
     ) => [S, React.Dispatch<A>])
+  & (hook <S, I, A extends React.AnyActionArg>(
+      reducer: (state: S, ...args: A) => S,
+      initialArg: I,
+      init: (initialArg: I) => S
+    ) => [S, React.ActionDispatch<A>])
   & (hook <S, A, I>(
       reducer: (state: S, action: A) => S,
       initialArg: I,
       init: (initialArg: I) => S
     ) => [S, React.Dispatch<A>])
 
-'React.Dispatch' defined at (lib) react.js:2105:9
+'React.ActionDispatch' defined at (lib) react.js:2178:9
+'React.AnyActionArg' defined at (lib) react.js:2130:9
+'React.Dispatch' defined at (lib) react.js:2122:9
 
 react_api.js:21:7,21:16
 

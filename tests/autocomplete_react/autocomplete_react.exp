@@ -170,7 +170,7 @@ Flags: --pretty
     },
     {
       "name":"ActionDispatch",
-      "type":"type ActionDispatch<in ActionArg extends ReadonlyArray<any> = Readonly<[]>> = (...args: ActionArg) => void"
+      "type":"type ActionDispatch<in ActionArg extends React.AnyActionArg> = (...args: ActionArg) => void"
     },
     {
       "name":"ActivityProps",
@@ -192,7 +192,7 @@ Flags: --pretty
       "name":"AnimationEventHandler",
       "type":"type AnimationEventHandler<T = Element> = React.EventHandler<React.AnimationEvent<T>>"
     },
-    {"name":"AnyActionArg","type":"type AnyActionArg = Readonly<[]> | [any]"},
+    {"name":"AnyActionArg","type":"type AnyActionArg = Readonly<[action?: any]>"},
     {
       "name":"AreaHTMLAttributes",
       "type":"type AreaHTMLAttributes<T> = React.HTMLAttributes<T>"
@@ -682,7 +682,7 @@ Flags: --pretty
     },
     {
       "name":"ProviderExoticComponent",
-      "type":"type ProviderExoticComponent<in P extends {...}> = React.ExoticComponent<P>"
+      "type":"type ProviderExoticComponent<in P extends interface {}> = React.ExoticComponent<P>"
     },
     {
       "name":"ProviderProps",
