@@ -8186,16 +8186,8 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForSentinelPropTest
                     | ConcretizationKind::ConcretizeForTypeCast
-                    | ConcretizationKind::ConcretizeForUnionResolution,
-                collector,
-                ..
-            },
-        )
-        | (
-            UnionT(_, _),
-            ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForPredicate(
+                    | ConcretizationKind::ConcretizeForUnionResolution
+                    | ConcretizationKind::ConcretizeForPredicate(
                         PredicateConcretetizerVariant::ConcretizeRHSForLiteralPredicateTest,
                     ),
                 collector,
@@ -9249,7 +9241,9 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForUnionResolution,
+                kind:
+                    ConcretizationKind::ConcretizeForUnionResolution
+                    | ConcretizationKind::ConcretizeForNullishFilter(_),
                 collector,
                 ..
             },
@@ -9271,23 +9265,12 @@ fn __flow_impl<'cx>(
                 resolve(cx)?;
             }
         }
-        // Don't split the union type into its constituent members.
-        // Instead, reposition the entire union type.
-        (
-            UnionT(_, _),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReposLower,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
-        }
         (
             UnionT(..),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForSealGeneric
+                    ConcretizationKind::ConcretizeForReposLower
+                    | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForObjectKit,
                 collector,
                 ..
@@ -9328,11 +9311,8 @@ fn __flow_impl<'cx>(
                 cx, env, trace, l, r, rep, data, nested,
             )?);
         }
-        // An index signature key, a conversion to a string, a React tool, the object of an element
-        // access, of a private member access, of a property write, of a lookup or of a method
-        // call, the class of a construction and a callee take the members of a union of literals
-        // of one kind alike, so that a failure is reported once for the union, and go through the
-        // members of any other union.
+        // A union of literals of one kind can report one failure for the whole union. Operations
+        // that consume raw members need those members themselves to be literals, not aliases.
         (
             UnionT(_, rep),
             ConcretizeTData {
@@ -9371,44 +9351,8 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForCall(_)
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod { .. }
-                    | ConcretizationKind::ConcretizeForGetProp { .. },
-                collector,
-                ..
-            },
-        ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
-        }
-        (
-            UnionT(_, urep),
-            ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForDictKey { .. }
-                    | ConcretizationKind::ConcretizeForToString(_)
-                    | ConcretizationKind::ConcretizeForReactKit
-                    | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForSetElem(_)
-                    | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                    | ConcretizationKind::ConcretizeForConstructor(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_)
-                    | ConcretizationKind::ConcretizeForCall(_)
-                    | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. }
-                    | ConcretizationKind::ConcretizeForGetProp { .. },
-                ..
-            },
-        ) => {
-            flow_all_in_union(cx, env, trace, urep, u)?;
-        }
-        // A distributive conditional type takes the members of a union of literals of one kind
-        // alike too (see `conditional_type_of_concrete`).
-        (
-            UnionT(_, rep),
-            ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForConditional {
+                    | ConcretizationKind::ConcretizeForGetProp { .. }
+                    | ConcretizationKind::ConcretizeForConditional {
                         distributive: true, ..
                     },
                 collector,
@@ -9417,36 +9361,16 @@ fn __flow_impl<'cx>(
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
             env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
         }
-        // A property read in a conditional test goes through the members of a union.
-        (
-            UnionT(_, urep),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForTestProp(_),
-                ..
-            },
-        ) => {
-            flow_all_in_union(cx, env, trace, urep, u)?;
-        }
         (UnionT(_, rep), _)
-            if match u {
-                ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForConditional { distributive, .. },
+            if !matches!(
+                u.kind,
+                ConcretizationKind::ConcretizeForConditional {
+                    distributive: false,
                     ..
-                } => *distributive,
-                _ => true,
-            } =>
+                }
+            ) =>
         {
             flow_all_in_union(cx, env, trace, rep, u)?;
-        }
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForNullishFilter(_),
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         // special treatment for some operations on intersections: these
         // rules fire for particular UBs whose constraints can (or must)

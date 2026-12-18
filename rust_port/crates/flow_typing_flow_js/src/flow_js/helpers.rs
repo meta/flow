@@ -1201,15 +1201,11 @@ pub(super) fn handle_bounded<'cx>(
     }
 
     match u {
-        // In this set of cases, we flow the generic's upper bound to u. This is what we normally would do
-        // in the catch-all generic case anyways, but these rules are to avoid wildcards elsewhere in __flow.
+        // Take the bound before a catch-all can capture the bounded type itself.
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForOperatorsChecking,
-            ..
-        }
-        | ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForOptionalChain
+                ConcretizationKind::ConcretizeForOperatorsChecking
+                | ConcretizationKind::ConcretizeForOptionalChain
                 | ConcretizationKind::ConcretizeForTestProp(_),
             ..
         } => {
@@ -1245,7 +1241,9 @@ pub(super) fn handle_bounded<'cx>(
         }
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForReactKit | ConcretizationKind::ConcretizeForObjectKit,
+                ConcretizationKind::ConcretizeForReactKit
+                | ConcretizationKind::ConcretizeForObjectKit
+                | ConcretizationKind::ConcretizeForElem { .. },
             ..
         } => {
             if is_concrete(bound) {
@@ -1382,9 +1380,13 @@ pub(super) fn handle_bounded<'cx>(
             filter_generic(cx, filter_reason, *filter, Cont::Collect(collector.dupe()))?;
             Ok(true)
         }
-        // `obj_rest` narrows the bound itself, where it runs.
+        // A method takes the bounded type as `this`. The call and the object rest operate on
+        // the bound themselves, where the type was reached.
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForObjRest,
+            kind:
+                ConcretizationKind::ConcretizeForObjRest
+                | ConcretizationKind::ConcretizeForMethod { .. }
+                | ConcretizationKind::ConcretizeForPrivateMethod(_),
             collector,
             ..
         } => {
@@ -1427,36 +1429,6 @@ pub(super) fn handle_bounded<'cx>(
             } else {
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
-        }
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForElem { .. },
-            ..
-        } => {
-            if is_concrete(bound) {
-                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
-            } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
-            }
-        }
-        // A method call takes the bounded type as `this`, and goes on with the bound itself where
-        // it runs (see `method`).
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForMethod { .. },
-            collector,
-            ..
-        } => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
-            Ok(true)
-        }
-        // A private method call takes the bounded type as `this`, and narrows the bound itself,
-        // where it runs.
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForPrivateMethod(_),
-            collector,
-            ..
-        } => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
-            Ok(true)
         }
         // `get_keys` takes the keys of a generic whose keys are a generic of their own from the
         // generic itself.
@@ -1513,17 +1485,9 @@ pub(super) fn handle_bounded<'cx>(
             Ok(true)
         }
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForTypeDestructor,
-            ..
-        } => {
-            if is_concrete(bound) {
-                Ok(false)
-            } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
-            }
-        }
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForSpread,
+            kind:
+                ConcretizationKind::ConcretizeForTypeDestructor
+                | ConcretizationKind::ConcretizeForSpread,
             ..
         } if !is_concrete(bound) => {
             wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
