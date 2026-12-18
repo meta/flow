@@ -8562,7 +8562,7 @@ fn __flow_impl<'cx>(
                 ..
             }
             | ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjRest(_),
+                kind: ConcretizationKind::ConcretizeForObjRest,
                 ..
             },
         ) if let inst = &instance.inst
@@ -8681,7 +8681,7 @@ fn __flow_impl<'cx>(
                 ..
             }
             | ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjRest(_),
+                kind: ConcretizationKind::ConcretizeForObjRest,
                 ..
             },
         ) if let inst = &instance.inst
@@ -9468,7 +9468,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForGetProp { .. }
                     | ConcretizationKind::ConcretizeForReposLower
                     | ConcretizationKind::ConcretizeForSealGeneric
-                    | ConcretizationKind::ConcretizeForObjRest(_)
+                    | ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                     | ConcretizationKind::ConcretizeForSetPrivateProp(_)
@@ -10278,7 +10278,7 @@ fn __flow_impl<'cx>(
             | AnyT(_, _)
             | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjRest(_),
+                kind: ConcretizationKind::ConcretizeForObjRest,
                 collector,
                 ..
             },
@@ -11211,7 +11211,7 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForObjRest(_)
+                    ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ConcretizeForGetElem(_)
                     | ConcretizationKind::ConcretizeForSetElem(_)
                     | ConcretizationKind::ConcretizeForCallElem

@@ -2205,7 +2205,7 @@ pub fn object_like_op(u: &ConcretizeTData) -> bool {
             | ConcretizationKind::ConcretizeForKeys { .. }
             | ConcretizationKind::ConcretizeForHasOwnProp(_)
             | ConcretizationKind::ConcretizeForValues
-            | ConcretizationKind::ConcretizeForObjRest(_)
+            | ConcretizationKind::ConcretizeForObjRest
             | ConcretizationKind::ConcretizeForSetElem(_)
             | ConcretizationKind::ConcretizeForGetElem(_)
             | ConcretizationKind::ConcretizeForTestProp(_)

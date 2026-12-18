@@ -1384,7 +1384,7 @@ pub(super) fn handle_bounded<'cx>(
         }
         // `obj_rest` narrows the bound itself, where it runs.
         ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForObjRest(_),
+            kind: ConcretizationKind::ConcretizeForObjRest,
             collector,
             ..
         } => {
@@ -1604,7 +1604,7 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForCallElem
                 | ConcretizationKind::ConcretizeForGetPrivateProp(_)
                 | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                | ConcretizationKind::ConcretizeForObjRest(_)
+                | ConcretizationKind::ConcretizeForObjRest
                 | ConcretizationKind::ConcretizeForTestProp(_)
                 | ConcretizationKind::ConcretizeForSetProp(_)
                 | ConcretizationKind::ConcretizeForCall(_)
@@ -4961,7 +4961,7 @@ fn obj_rest_impl<'cx>(
         };
     };
     for_each_reached_concrete_type(
-        ConcretizationKind::ConcretizeForObjRest(rest.dupe()),
+        ConcretizationKind::ConcretizeForObjRest,
         cx,
         env,
         trace,

@@ -6442,7 +6442,7 @@ pub enum ConcretizationKind {
     /// For the rest of an object: keeps an intersection whole, and a type known only through its
     /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForObjRest(ObjRest),
+    ConcretizeForObjRest,
     /// For the object of a property read in a conditional test, with the use of the read: keeps an
     /// intersection whole, for the read to look the property up in its members in turn. The types
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
@@ -13247,9 +13247,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForDestructuring".to_string()
         }
         ConcretizationKind::ConcretizeForArrRest => "ConcretizeT ConcretizeForArrRest".to_string(),
-        ConcretizationKind::ConcretizeForObjRest(_) => {
-            "ConcretizeT ConcretizeForObjRest".to_string()
-        }
+        ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForTestProp(_) => {
             "ConcretizeT ConcretizeForTestProp".to_string()
         }
