@@ -51,8 +51,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/misc.js:242:24
-   242| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:236:24
+   236| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [5]
    map.js:28:22
     28|     let x = new Map(['foo', 123]); // error
@@ -76,7 +76,7 @@ Cannot assign `new Map(...)` to `y` because in type argument `K` [1]: `"foo"` [2
 
 References:
    <BUILTINS>/misc.js:220:15
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
                       ^ [1]
    map.js:29:16
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
@@ -94,7 +94,7 @@ Cannot assign `new Map(...)` to `y` because in type argument `V` [1]: `123` [2] 
 
 References:
    <BUILTINS>/misc.js:220:18
-   220| interface Map<K, V> extends ReadonlyMap<K, V> {
+   220| interface Map<K, V> extends ReadonlyMap<K, V> {}
                          ^ [1]
    map.js:29:24
     29|     let y: Map<number, string> = new Map([['foo', 123]]); // error
@@ -149,139 +149,121 @@ References:
                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:41:7
+Error ----------------------------------------------------------------------------------------------------- map.js:41:19
 
-Cannot call `x.getOrInsert` because `123` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot call `x.getOrInsert` with `123` bound to `key` because `123` [1] is incompatible with `string` [2].
+[incompatible-type]
 
-   map.js:41:7
-   41|     x.getOrInsert(123, 123); // error, wrong key type
-             ^^^^^^^^^^^
-
-References:
    map.js:41:19
    41|     x.getOrInsert(123, 123); // error, wrong key type
                          ^^^ [1]
+
+References:
    map.js:39:19
    39|   function(x: Map<string, number>) {
                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:42:7
+Error ----------------------------------------------------------------------------------------------------- map.js:42:26
 
-Cannot call `x.getOrInsert` because `"bar"` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot call `x.getOrInsert` with `'bar'` bound to `defaultValue` because `"bar"` [1] is incompatible with `number` [2].
+[incompatible-type]
 
-   map.js:42:7
-   42|     x.getOrInsert('foo', 'bar'); // error, wrong value type
-             ^^^^^^^^^^^
-
-References:
    map.js:42:26
    42|     x.getOrInsert('foo', 'bar'); // error, wrong value type
                                 ^^^^^ [1]
+
+References:
    map.js:39:27
    39|   function(x: Map<string, number>) {
                                  ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:48:7
+Error ----------------------------------------------------------------------------------------------------- map.js:48:27
 
-Cannot call `x.getOrInsertComputed` because `123` [1] is incompatible with `string` [2]. [incompatible-type]
+Cannot call `x.getOrInsertComputed` with `123` bound to `key` because `123` [1] is incompatible with `string` [2].
+[incompatible-type]
 
-   map.js:48:7
-   48|     x.getOrInsertComputed(123, () => 123); // error, wrong key type
-             ^^^^^^^^^^^^^^^^^^^
-
-References:
    map.js:48:27
    48|     x.getOrInsertComputed(123, () => 123); // error, wrong key type
                                  ^^^ [1]
+
+References:
    map.js:39:19
    39|   function(x: Map<string, number>) {
                          ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:49:7
+Error ----------------------------------------------------------------------------------------------------- map.js:49:40
 
-Cannot call `x.getOrInsertComputed` because in the return value: `"bar"` [1] is incompatible with `number` [2].
-[incompatible-type]
+Cannot call `x.getOrInsertComputed` with function bound to `callback` because in the return value: `"bar"` [1] is
+incompatible with `number` [2]. [incompatible-type]
 
-   map.js:49:7
-   49|     x.getOrInsertComputed('foo', () => 'bar'); // error, wrong value type
-             ^^^^^^^^^^^^^^^^^^^
-
-References:
    map.js:49:40
    49|     x.getOrInsertComputed('foo', () => 'bar'); // error, wrong value type
                                               ^^^^^ [1]
+
+References:
    map.js:39:27
    39|   function(x: Map<string, number>) {
                                  ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:55:7
+Error ----------------------------------------------------------------------------------------------------- map.js:55:19
 
-Cannot call `x.getOrInsert` because `"foo"` [1] is incompatible with `{foo: string}` [2]. [incompatible-type]
+Cannot call `x.getOrInsert` with `'foo'` bound to `key` because `"foo"` [1] is incompatible with `{foo: string}` [2].
+[incompatible-type]
 
-   map.js:55:7
-   55|     x.getOrInsert('foo', 123); // error, wrong key type
-             ^^^^^^^^^^^
-
-References:
    map.js:55:19
    55|     x.getOrInsert('foo', 123); // error, wrong key type
                          ^^^^^ [1]
+
+References:
    map.js:53:23
    53|   function(x: WeakMap<{foo: string}, number>, key: {foo: string}) {
                              ^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:56:7
+Error ----------------------------------------------------------------------------------------------------- map.js:56:24
 
-Cannot call `x.getOrInsert` because `"bar"` [1] is incompatible with `number` [2]. [incompatible-type]
+Cannot call `x.getOrInsert` with `'bar'` bound to `defaultValue` because `"bar"` [1] is incompatible with `number` [2].
+[incompatible-type]
 
-   map.js:56:7
-   56|     x.getOrInsert(key, 'bar'); // error, wrong value type
-             ^^^^^^^^^^^
-
-References:
    map.js:56:24
    56|     x.getOrInsert(key, 'bar'); // error, wrong value type
                               ^^^^^ [1]
+
+References:
    map.js:53:38
    53|   function(x: WeakMap<{foo: string}, number>, key: {foo: string}) {
                                             ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:62:7
+Error ----------------------------------------------------------------------------------------------------- map.js:62:27
 
-Cannot call `x.getOrInsertComputed` because `"foo"` [1] is incompatible with `{foo: string}` [2]. [incompatible-type]
+Cannot call `x.getOrInsertComputed` with `'foo'` bound to `key` because `"foo"` [1] is incompatible with
+`{foo: string}` [2]. [incompatible-type]
 
-   map.js:62:7
-   62|     x.getOrInsertComputed('foo', () => 123); // error, wrong key type
-             ^^^^^^^^^^^^^^^^^^^
-
-References:
    map.js:62:27
    62|     x.getOrInsertComputed('foo', () => 123); // error, wrong key type
                                  ^^^^^ [1]
+
+References:
    map.js:53:23
    53|   function(x: WeakMap<{foo: string}, number>, key: {foo: string}) {
                              ^^^^^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------------ map.js:63:7
+Error ----------------------------------------------------------------------------------------------------- map.js:63:38
 
-Cannot call `x.getOrInsertComputed` because in the return value: `"bar"` [1] is incompatible with `number` [2].
-[incompatible-type]
+Cannot call `x.getOrInsertComputed` with function bound to `callback` because in the return value: `"bar"` [1] is
+incompatible with `number` [2]. [incompatible-type]
 
-   map.js:63:7
-   63|     x.getOrInsertComputed(key, () => 'bar'); // error, wrong value type
-             ^^^^^^^^^^^^^^^^^^^
-
-References:
    map.js:63:38
    63|     x.getOrInsertComputed(key, () => 'bar'); // error, wrong value type
                                             ^^^^^ [1]
+
+References:
    map.js:53:38
    53|   function(x: WeakMap<{foo: string}, number>, key: {foo: string}) {
                                             ^^^^^^ [2]
@@ -572,8 +554,8 @@ Cannot cast `numSet` to `Set<number | string>` because in type argument `T` [1]:
         ^^^^^^
 
 References:
-   <BUILTINS>/misc.js:232:15
-   232| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:226:15
+   226| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:25:24
     25| numSet as Set<number | string>; // error
@@ -593,8 +575,8 @@ Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: `string` 
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:232:15
-   232| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:226:15
+   226| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:31:14
     31| inter as Set<string>; // error
@@ -615,8 +597,8 @@ Cannot cast `inter` to `Set<string>` because in type argument `T` [1]: [incompat
         ^^^^^
 
 References:
-   <BUILTINS>/misc.js:232:15
-   232| interface Set<T> extends ReadonlySet<T> {}
+   <BUILTINS>/misc.js:226:15
+   226| interface Set<T> extends ReadonlySet<T> {}
                       ^ [1]
    set_methods.js:28:29
     28| declare const unionSet: Set<number | string>;

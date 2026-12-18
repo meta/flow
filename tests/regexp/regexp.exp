@@ -43,8 +43,8 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
         ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:242:24
-   242| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:236:24
+   236| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [1]
    <BUILTINS>/lib.es5.js:949:13
    949|     index?: number;
@@ -67,8 +67,8 @@ https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-
         ^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/misc.js:242:24
-   242| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:236:24
+   236| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [1]
    <BUILTINS>/lib.es5.js:953:13
    953|     input?: string;

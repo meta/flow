@@ -525,8 +525,8 @@ References:
    <BUILTINS>/lib.es2015.iterable.js:48:26
     48|     [Symbol.iterator](): Iterator<T, TReturn, TNext>;
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/misc.js:242:24
-   242| interface Iterator<out T, out TReturn, in TNext> {}
+   <BUILTINS>/misc.js:236:24
+   236| interface Iterator<out T, out TReturn, in TNext> {}
                                ^ [3]
    -:3:33
      3|   [Symbol.iterator](): Iterator<number>,
