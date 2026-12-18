@@ -5496,7 +5496,8 @@ fn method_at<'cx>(
             )?;
         }
         IntersectionT(_, rep) => {
-            speculation_kit::try_method_intersection(cx, env, trace, data, l.dupe(), rep)?;
+            let data = helpers::with_intersection_this(l, data);
+            speculation_kit::try_method_intersection(cx, env, trace, &data, l.dupe(), rep)?;
         }
         // A union here is a union of literals of one kind, kept whole. Of its members, which would
         // all fail alike, a single member is tried first, and if it fails only its error is

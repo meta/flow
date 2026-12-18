@@ -47,3 +47,19 @@ withoutArgs('prefix', 1) as boolean;
 const withSpread = receiver.method.bind(receiver, ...(['prefix'] as [string]));
 withSpread(1) as boolean;
 withSpread('bad'); // ERROR
+
+declare function overloaded(x: string): number;
+declare function overloaded(x: number): string;
+const boundOverloaded = overloaded.bind(null);
+boundOverloaded('a') as number; // ok
+boundOverloaded(1) as string; // ok
+declare const maybeOverloaded: ?typeof overloaded;
+const maybeBound = maybeOverloaded?.bind(null);
+maybeBound?.(1) as ?string; // ok
+function bindGeneric<T extends typeof overloaded>(f: T) {
+  f.bind(null) as T; // ok
+}
+// An optional call takes the receiver without null and void as `this`, as tsc does.
+type WithThis = {a: number, n(this: WithThis): number, ...};
+declare const maybeWithThis: ?WithThis & {b: string, ...};
+maybeWithThis?.n(); // ok

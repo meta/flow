@@ -6,11 +6,13 @@
  */
 
 use std::ops::Deref;
+use std::rc::Rc;
 
 use dupe::Dupe;
 use flow_typing_context::Context;
 use flow_typing_context::Cx;
 use flow_typing_errors::intermediate_error_types::ExpressionReferenceData;
+use flow_typing_flow_common::flow_cache;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::flow_js_utils::callee_recorder;
 use flow_typing_flow_js_env::FlowJsEnv;
@@ -18,12 +20,18 @@ use flow_typing_type::type_::AnySource;
 use flow_typing_type::type_::ChainUpper;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
+use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::Type;
+use flow_typing_type::type_::TypeDestructorT;
+use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::type_collector::TypeCollector;
+use flow_typing_type::type_::unknown_use;
+use flow_typing_type::type_util;
 
 use crate::default_resolve;
+use crate::flow_js;
 use crate::flow_js::FlowJs;
 use crate::speculation_kit;
 
@@ -90,13 +98,33 @@ fn run_on_concretized<'cx>(
                         ..data.as_ref().clone()
                     }))
                 }
+                ChainUpper::Method(data) => {
+                    // An optional call takes the receiver without null and void as `this`, as
+                    // tsc takes the non-nullable type of the receiver (`getThisArgumentType`):
+                    // here the intersection of its members without null and void.
+                    let rep = rep.ident_map(|member| {
+                        flow_cache::eval::id(
+                            cx,
+                            member.dupe(),
+                            TypeDestructorT::new(TypeDestructorTInner(
+                                unknown_use(),
+                                reason.dupe(),
+                                Rc::new(Destructor::NonMaybeType),
+                            )),
+                        )
+                    });
+                    let receiver = Type::new(TypeInner::IntersectionT(
+                        type_util::reason_of_t(l).dupe(),
+                        rep,
+                    ));
+                    ChainUpper::Method(Box::new(flow_js::with_intersection_this(&receiver, data)))
+                }
                 ChainUpper::GetProp(_)
                 | ChainUpper::Call(_)
                 | ChainUpper::Elem { .. }
                 | ChainUpper::PrivateMember(_)
                 | ChainUpper::TestProp(_)
-                | ChainUpper::SetProp(_)
-                | ChainUpper::Method(_) => upper.clone(),
+                | ChainUpper::SetProp(_) => upper.clone(),
             };
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record

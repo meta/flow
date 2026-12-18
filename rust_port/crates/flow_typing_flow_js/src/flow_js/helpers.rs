@@ -64,6 +64,7 @@ use flow_typing_type::type_::LookupDefaultResult;
 use flow_typing_type::type_::LookupPropsForSubtypingData;
 use flow_typing_type::type_::MatchArgIntersections;
 use flow_typing_type::type_::MergedDeclarationData;
+use flow_typing_type::type_::MethodTData;
 use flow_typing_type::type_::NonstrictReturningData;
 use flow_typing_type::type_::NullishFilter;
 use flow_typing_type::type_::ObjRestGuardKey;
@@ -789,6 +790,24 @@ pub(super) fn with_meth_generic_this(l: Type, action: &MethodAction<Cx>) -> Meth
             specialized_callee: specialized_callee.clone(),
         })),
         MethodAction::NoMethodAction(t) => MethodAction::NoMethodAction(t.dupe()),
+    }
+}
+
+/// The method call `data` on the intersection `l` with `l` as `this`, as TypeScript calls a method
+/// with the type of its receiver, unless the call already has its `this`, such as the generic `l`
+/// bounds.
+pub(crate) fn with_intersection_this(l: &Type, data: &MethodTData<Cx>) -> MethodTData<Cx> {
+    match data.method_action.as_ref() {
+        MethodAction::CallM(deref!(CallMData { methodcalltype, .. }))
+        | MethodAction::ChainM(deref!(ChainMData { methodcalltype, .. }))
+            if methodcalltype.meth_generic_this.is_none() =>
+        {
+            MethodTData {
+                method_action: Box::new(with_meth_generic_this(l.dupe(), &data.method_action)),
+                ..data.clone()
+            }
+        }
+        _ => data.clone(),
     }
 }
 
