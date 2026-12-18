@@ -77,7 +77,6 @@ use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
-use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
 use flow_typing_type::type_::fold_virtual_use_op;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 pub use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT as TypeOrTypeDesc;
@@ -133,7 +132,6 @@ use crate::intermediate_error_types::MessageCannotResolveBuiltinModuleData;
 use crate::intermediate_error_types::MessageCannotSpreadGeneralData;
 use crate::intermediate_error_types::MessageCannotSpreadInexactMayOverwriteIndexerData;
 use crate::intermediate_error_types::MessageCannotUseEnumMemberUsedAsTypeData;
-use crate::intermediate_error_types::MessageCannotUseTypeForAnnotationInferenceData;
 use crate::intermediate_error_types::MessageCannotUseTypeGuardWithFunctionParamHavocedData;
 use crate::intermediate_error_types::MessageCannotUseTypeInValuePositionData;
 use crate::intermediate_error_types::MessageConstructSignatureMissingData;
@@ -1073,52 +1071,6 @@ pub enum RecordErrorKind<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
         loc: L,
         kind: RecordDeclarationInvalidSyntax<L>,
     },
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct EAnnotationInferenceData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
-    pub loc: L,
-    pub operation: AnnotationInferenceOperation,
-    pub operation_loc: L,
-    pub target_loc: L,
-    pub target_desc: ErrorTypeDesc,
-}
-
-// The normalized target type is presentation-only, so it does not affect error identity.
-impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> PartialEq for EAnnotationInferenceData<L> {
-    fn eq(&self, other: &Self) -> bool {
-        self.loc == other.loc
-            && self.operation == other.operation
-            && self.operation_loc == other.operation_loc
-            && self.target_loc == other.target_loc
-    }
-}
-
-impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Eq for EAnnotationInferenceData<L> {}
-
-impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq + Hash> Hash for EAnnotationInferenceData<L> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.loc.hash(state);
-        self.operation.hash(state);
-        self.operation_loc.hash(state);
-        self.target_loc.hash(state);
-    }
-}
-
-impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> PartialOrd for EAnnotationInferenceData<L> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> Ord for EAnnotationInferenceData<L> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.loc
-            .cmp(&other.loc)
-            .then_with(|| self.operation.cmp(&other.operation))
-            .then_with(|| self.operation_loc.cmp(&other.operation_loc))
-            .then_with(|| self.target_loc.cmp(&other.target_loc))
-    }
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -4012,8 +3964,6 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
 
     EInvalidGraphQL(Box<(L, GraphqlError)>),
 
-    EAnnotationInference(Box<EAnnotationInferenceData<L>>),
-
     ETrivialRecursiveDefinition(L),
 
     ETrivialRecursiveTypeParameter(Box<(L, FlowSmolStr)>),
@@ -6712,22 +6662,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             })),
 
             EInvalidGraphQL(deref!((loc, err))) => EInvalidGraphQL(Box::new((f(loc), err))),
-
-            EAnnotationInference(
-                deref!(EAnnotationInferenceData {
-                    loc,
-                    operation,
-                    operation_loc,
-                    target_loc,
-                    target_desc,
-                }),
-            ) => EAnnotationInference(Box::new(EAnnotationInferenceData {
-                loc: f(loc),
-                operation,
-                operation_loc: f(operation_loc),
-                target_loc: f(target_loc),
-                target_desc,
-            })),
 
             ETrivialRecursiveDefinition(loc) => ETrivialRecursiveDefinition(f(loc)),
             ETrivialRecursiveTypeParameter(deref!((loc, name))) => {
@@ -9893,7 +9827,6 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
                 deref!(EComponentThisReferenceData { this_loc: loc, .. }),
             )
             | Self::EInvalidGraphQL(deref!((loc, _)))
-            | Self::EAnnotationInference(deref!(EAnnotationInferenceData { loc, .. }))
             | Self::EInvalidCatchParameterAnnotation { loc, .. }
             | Self::EInvalidMappedType { loc, .. }
             | Self::EInvalidTemplateLiteralType { loc, .. }
@@ -11710,22 +11643,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 }),
             )),
 
-            ErrorMessage::EAnnotationInference(
-                deref!(EAnnotationInferenceData {
-                    loc: _,
-                    operation,
-                    operation_loc,
-                    target_loc,
-                    target_desc,
-                }),
-            ) => Normal(Message::MessageCannotUseTypeForAnnotationInference(
-                Box::new(MessageCannotUseTypeForAnnotationInferenceData {
-                    operation,
-                    operation_loc,
-                    target_loc,
-                    target_desc,
-                }),
-            )),
             ErrorMessage::ETrivialRecursiveDefinition(_) => {
                 Normal(Message::MessageInvalidTrivialRecursiveDefinition)
             }
@@ -14489,7 +14406,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 }),
             ) => Some(ReactRuleHook),
             ErrorMessage::EInvalidGraphQL { .. } => Some(InvalidGraphQL),
-            ErrorMessage::EAnnotationInference { .. } => Some(InvalidExportedAnnotation),
             ErrorMessage::ETrivialRecursiveDefinition(_) => Some(RecursiveDefinition),
             ErrorMessage::ETrivialRecursiveTypeParameter(_) => Some(RecursiveDefinition),
             ErrorMessage::EClassTypeParamInStatic(_) => Some(CannotResolveName),

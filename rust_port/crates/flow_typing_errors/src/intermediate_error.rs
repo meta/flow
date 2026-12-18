@@ -84,7 +84,6 @@ use flow_typing_type::type_::VirtualFrameUseOp;
 use flow_typing_type::type_::VirtualRootUseOp;
 use flow_typing_type::type_::VirtualUseOp;
 use flow_typing_type::type_::VirtualUseOpInner;
-use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
 use flow_typing_type::type_::fold_virtual_use_op;
 use flow_typing_type::type_::implicit_instantiation_reference_kind;
 use flow_typing_type::type_::root_of_use_op;
@@ -133,7 +132,6 @@ use super::intermediate_error_types::MessageCannotResolveBuiltinModuleData;
 use super::intermediate_error_types::MessageCannotSpreadGeneralData;
 use super::intermediate_error_types::MessageCannotSpreadInexactMayOverwriteIndexerData;
 use super::intermediate_error_types::MessageCannotUseEnumMemberUsedAsTypeData;
-use super::intermediate_error_types::MessageCannotUseTypeForAnnotationInferenceData;
 use super::intermediate_error_types::MessageCannotUseTypeGuardWithFunctionParamHavocedData;
 use super::intermediate_error_types::MessageCannotUseTypeInValuePositionData;
 use super::intermediate_error_types::MessageConstructSignatureMissingData;
@@ -5542,53 +5540,6 @@ where
     intermediate_error
 }
 
-fn annotation_inference_operation_description(
-    operation: &AnnotationInferenceOperation,
-) -> FlowSmolStr {
-    use AnnotationInferenceOperation::*;
-
-    match operation {
-        ImportsAndExports => "imports and exports".into(),
-        CommonJSExports => "CommonJS exports".into(),
-        Inspection => "type inspection".into(),
-        ImportTypeof(name) => format!("`import typeof` of `{}`", name).into(),
-        Export(name) => format!("export `{}`", name.display_smol_str()).into(),
-        ClassExtends => "class extends".into(),
-        ClassMixins => "class mixins".into(),
-        TypeApplication => "type application".into(),
-        ThisSpecialization => "`this` specialization".into(),
-        TypeReference => "type reference".into(),
-        Property(Some(name)) => format!("property `{}`", name.display_smol_str()).into(),
-        Property(None) | ComputedProperty => "computed property".into(),
-        Enum => "enum".into(),
-        Statics => "statics".into(),
-        Exact => "exact".into(),
-        ReactCheckComponentConfig => "React component config check".into(),
-        ReadOnly => "readonly".into(),
-        Partial => "partial".into(),
-        Required => "required".into(),
-        Spread => "spread".into(),
-        Rest => "rest".into(),
-        ReactConfig => "React config".into(),
-        Object => "object".into(),
-        MappedType => "mapped type".into(),
-        Prototype => "prototype".into(),
-        Mixins => "mixins".into(),
-        Arithmetic(operator) => format!("arithmetic operator `{}`", operator).into(),
-        UnaryPlus => "unary plus".into(),
-        UnaryMinus => "unary minus".into(),
-        BitwiseNot => "bitwise not".into(),
-        Update => "update".into(),
-        UnaryNot => "unary not".into(),
-        ObjectKeyMirror => "`$KeyMirror`".into(),
-        DeepReadOnly => "deep readonly".into(),
-        KeySet => "key set".into(),
-        ToString => "string conversion".into(),
-        Values => "values".into(),
-        ArrayRest => "array rest".into(),
-    }
-}
-
 #[allow(dead_code)]
 pub fn to_printable_error<L, F, G>(
     loc_of_aloc: F,
@@ -8425,32 +8376,6 @@ where
                     text(" is expected to occur only in "),
                     text(&format!("{} positions.", expected)),
                 ])
-            }
-            MessageCannotUseTypeForAnnotationInference(
-                deref!(MessageCannotUseTypeForAnnotationInferenceData {
-                    operation,
-                    operation_loc,
-                    target_loc,
-                    target_desc,
-                }),
-            ) => {
-                let operation_desc = annotation_inference_operation_description(operation);
-                let mut features = vec![
-                    text("Cannot use "),
-                ];
-                features.extend(friendly::message_of_string::<Loc>(&operation_desc).0);
-                features.extend(vec![
-                    text(" on "),
-                    ref_of_type_desc(target_loc, target_desc),
-                    text(" in an export position. "),
-                    text("Please provide an (alternative) annotation for "),
-                    friendly::hardcoded_string_desc_ref(
-                        &operation_desc,
-                        loc_of_aloc(operation_loc),
-                    ),
-                    text("."),
-                ]);
-                friendly::Message(features)
             }
             MessageCannotUseTypeGuardWithFunctionParamHavoced(
                 deref!(MessageCannotUseTypeGuardWithFunctionParamHavocedData {

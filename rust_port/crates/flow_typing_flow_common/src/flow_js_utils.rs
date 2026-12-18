@@ -3186,12 +3186,7 @@ pub fn add_output_non_speculating<'cx>(cx: &mut Context<'cx>, msg: ErrorMessage<
     }
 }
 
-// In annotation inference, errors are created in the exporting side (cx), and
-// are recorded on the file being checked (cx.annot_error_dst()).
-pub fn add_annot_inference_error(cx: &mut Context, msg: ErrorMessage<ALoc>) {
-    let dst_cx = cx.annot_error_dst();
-    add_output_generic(cx, dst_cx, &FlowJsEnv::entry(), msg).unwrap()
-}
+pub type ConcretizeForImportsExportsFn = Rc<dyn for<'a> Fn(&mut Context<'a>, Type) -> Type>;
 
 pub fn exact_obj_error<'cx>(
     cx: &mut Context<'cx>,
@@ -6446,7 +6441,6 @@ pub mod import_default_t_kit {
     use flow_common_utils::utils_js::typo_suggestion;
     use flow_data_structure_wrapper::smol_str::FlowSmolStr;
     use flow_typing_context::Context;
-    use flow_typing_context::Cx;
     use flow_typing_errors::error_message::ErrorMessage;
     use flow_typing_flow_js_env::FlowJsEnv;
     use flow_typing_type::type_::AnySource;
@@ -6455,9 +6449,9 @@ pub mod import_default_t_kit {
     use flow_typing_type::type_::ModuleTypeInner;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
-    use flow_typing_type::type_::aconstraint::AnnotConcretizeForImportsExportsFn;
     use flow_typing_type::type_util;
 
+    use super::ConcretizeForImportsExportsFn;
     use super::FlowJsException;
     use super::add_output_with_env;
     use super::check_nonstrict_import;
@@ -6468,7 +6462,7 @@ pub mod import_default_t_kit {
         with_concretized_type: &dyn Fn(
             &mut Context<'cx>,
             Reason,
-            AnnotConcretizeForImportsExportsFn<Cx>,
+            ConcretizeForImportsExportsFn,
             Type,
         ) -> Type,
         reason: Reason,
@@ -6498,7 +6492,7 @@ pub mod import_default_t_kit {
         with_concretized_type: &dyn Fn(
             &mut Context<'cx>,
             Reason,
-            AnnotConcretizeForImportsExportsFn<Cx>,
+            ConcretizeForImportsExportsFn,
             Type,
         ) -> Type,
         reason: Reason,
@@ -6651,7 +6645,6 @@ pub mod import_named_t_kit {
     use flow_common_utils::utils_js::typo_suggestion;
     use flow_data_structure_wrapper::smol_str::FlowSmolStr;
     use flow_typing_context::Context;
-    use flow_typing_context::Cx;
     use flow_typing_errors::error_message::ErrorMessage;
     use flow_typing_flow_js_env::FlowJsEnv;
     use flow_typing_type::type_::AnySource;
@@ -6662,10 +6655,10 @@ pub mod import_named_t_kit {
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::TypeStrictnessKind;
-    use flow_typing_type::type_::aconstraint::AnnotConcretizeForImportsExportsFn;
     use flow_typing_type::type_::exports;
     use flow_typing_type::type_util;
 
+    use super::ConcretizeForImportsExportsFn;
     use super::FlowJsException;
     use super::add_output_with_env;
     use super::check_nonstrict_import;
@@ -6707,7 +6700,7 @@ pub mod import_named_t_kit {
         with_concretized_type: &dyn Fn(
             &mut Context<'cx>,
             Reason,
-            AnnotConcretizeForImportsExportsFn<Cx>,
+            ConcretizeForImportsExportsFn,
             Type,
         ) -> Type,
         reason: Reason,
@@ -6738,7 +6731,7 @@ pub mod import_named_t_kit {
         with_concretized_type: &dyn Fn(
             &mut Context<'cx>,
             Reason,
-            AnnotConcretizeForImportsExportsFn<Cx>,
+            ConcretizeForImportsExportsFn,
             Type,
         ) -> Type,
         reason: Reason,
@@ -7716,7 +7709,6 @@ pub mod import_export_utils {
     use flow_data_structure_wrapper::smol_str::FlowSmolStr;
     use flow_parser::ast::statement::ImportKind as AstImportKind;
     use flow_typing_context::Context;
-    use flow_typing_context::Cx;
     use flow_typing_context::ResolvedRequire;
     use flow_typing_errors::error_message::EExpectedModuleLookupFailedData;
     use flow_typing_errors::error_message::EMissingPlatformSupportWithAvailablePlatformsData;
@@ -7730,12 +7722,12 @@ pub mod import_export_utils {
     use flow_typing_type::type_::NamespaceType;
     use flow_typing_type::type_::Type;
     use flow_typing_type::type_::TypeInner;
-    use flow_typing_type::type_::aconstraint::AnnotConcretizeForImportsExportsFn;
     use flow_typing_type::type_::any_t;
     use flow_typing_type::type_::exports;
     use flow_typing_type::type_util::def_loc_of_t;
     use flow_utils_concurrency::job_error::JobError;
 
+    use super::ConcretizeForImportsExportsFn;
     use super::ExportClassification;
     use super::FlowJsException;
     use super::add_output_with_env;
@@ -7878,16 +7870,13 @@ pub mod import_export_utils {
         let is_strict = cx.is_strict();
         let strictness_kind = cx.type_strictness_kind();
         let mut name_def_loc_ref: Option<ALoc> = None;
-        let with_concretized_type = |cx: &mut Context<'cx>,
-                                     r: Reason,
-                                     f: AnnotConcretizeForImportsExportsFn<Cx>,
-                                     t: Type|
-         -> Type {
-            match singleton_concretize_type_for_imports_exports(cx, r.dupe(), t) {
-                Ok(t) => f(cx, t),
-                Err(_) => Type::new(TypeInner::AnyT(r, AnySource::AnyError(None))),
-            }
-        };
+        let with_concretized_type =
+            |cx: &mut Context<'cx>, r: Reason, f: ConcretizeForImportsExportsFn, t: Type| -> Type {
+                match singleton_concretize_type_for_imports_exports(cx, r.dupe(), t) {
+                    Ok(t) => f(cx, t),
+                    Err(_) => Type::new(TypeInner::AnyT(r, AnySource::AnyError(None))),
+                }
+            };
         let t = match source_module {
             Ok(m) => {
                 if remote_name == "default" {

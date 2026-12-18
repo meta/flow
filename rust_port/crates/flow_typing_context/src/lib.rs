@@ -83,32 +83,20 @@ use flow_typing_type::source_or_generated_id::ExactIdMap;
 use flow_typing_type::source_or_generated_id::ExactIdSet;
 use flow_typing_type::type_;
 use flow_typing_type::type_::ConstFoldMap;
-use flow_typing_type::type_::DroType;
 use flow_typing_type::type_::EvalIdCacheMap;
 use flow_typing_type::type_::FixCacheMap;
 use flow_typing_type::type_::IdCacheMap;
-use flow_typing_type::type_::IndexerFallbackData;
 use flow_typing_type::type_::MergedDeclarationConflict;
 use flow_typing_type::type_::MergedDeclarationData;
 use flow_typing_type::type_::ModuleType;
-use flow_typing_type::type_::PropRef;
 use flow_typing_type::type_::RootUseOp;
 use flow_typing_type::type_::ThisSpecializeCacheMap;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeContext;
 use flow_typing_type::type_::TypeInner;
-use flow_typing_type::type_::TypeTKind;
-use flow_typing_type::type_::UnaryArithKind;
 use flow_typing_type::type_::UseOp;
-use flow_typing_type::type_::aconstraint::AConstraint;
-use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
-use flow_typing_type::type_::aconstraint::Op;
-use flow_typing_type::type_::aconstraint::OpInner;
 use flow_typing_type::type_::any_t;
-use flow_typing_type::type_::arith_kind::ArithKind;
 use flow_typing_type::type_::constraint::forcing_state::ForcingState;
-use flow_typing_type::type_::object::ResolveTool;
-use flow_typing_type::type_::object::Tool;
 use flow_typing_type::type_::placeholder_t;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
@@ -518,7 +506,6 @@ pub struct ComponentT {
     delayed_forcing_tvars: FlowOrdSet<i32>,
     post_component_tvar_forcing_states: FlowVector<ForcingState<Cx>>,
     active_tvar_forcing_states: Vec<ForcingState<Cx>>,
-    active_annot_evaluations: HashSet<type_::eval::Id>,
     /// The this-specializations under way: a class, the `this` it is specialized with, and what
     /// goes on with the instance. Ordered, as the constraint cache is, so that a lookup compares
     /// keys only until they differ.
@@ -581,11 +568,6 @@ pub struct ComponentT {
     infer_extends_types: BTreeMap<ALoc, Rc<RefCell<Option<Type>>>>,
     env_value_cache: IntHashMap<i32, PossiblyRefinedWriteState>,
     env_type_cache: IntHashMap<i32, PossiblyRefinedWriteState>,
-    // map from annot tvar ids to nodes used during annotation processing
-    annot_graph: IntHashMap<i32, AConstraint<Cx>>,
-    // Shares one lazy indirection per `elab_open` demand so that repeated
-    // demands tie the knot instead of expanding forever.
-    elab_open_memo: MultiLevelMap<ElabOpenMemoKey, Type>,
     // Used to power an autofix that takes the lower bounds of types where we emit missing-local-annot
     // and turn them into annotations. This has to exist outside of the tvar graph because we will
     // eventually not use unresolved tvars to represent unannotated parameters. We use an ALocFuzzyMap
@@ -1246,7 +1228,6 @@ fn make_ccx() -> ComponentT {
         delayed_forcing_tvars: CACHED_ORD_SET.with(|c| c.clone()),
         post_component_tvar_forcing_states: FlowVector::new(),
         active_tvar_forcing_states: Vec::new(),
-        active_annot_evaluations: HashSet::new(),
         active_this_specializations: BTreeSet::new(),
         fully_forced_tvars: IntHashSet::default(),
         validated_cyclic_tvars: IntHashSet::default(),
@@ -1285,8 +1266,6 @@ fn make_ccx() -> ComponentT {
         key_set_flows: HashMap::new(),
         spread_cache: SpreadCache::new(),
         const_fold_cache: Default::default(),
-        annot_graph: IntHashMap::default(),
-        elab_open_memo: MultiLevelMap::new(),
         exhaustive_checks: ALocMap::new(),
         signature_help_callee: ALocMap::new(),
         ctor_callee: ALocMap::new(),
@@ -3072,217 +3051,6 @@ pub struct CacheSnapshot {
     snapshot_evaluated: type_::eval::Map<Type>,
 }
 
-/// Memoizes `elab_open` demands so cyclic annotations terminate instead
-/// of overflowing the stack. Each variant must key all data that can
-/// change elaboration (`use_op`/`reason` only affect error text and are
-/// excluded). Unkeyable or side-effecting ops skip via `None`.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum ElabOpenMemoTag {
-    GetProp {
-        prop_ref: PropRef,
-        strictness_kind: TypeStrictnessKind,
-    },
-    Lookup {
-        prop_ref: PropRef,
-        type_: Type,
-        indexer_fallback: Option<Box<IndexerFallbackData>>,
-        strictness_kind: TypeStrictnessKind,
-    },
-    ThisSpecialize {
-        this: Type,
-    },
-    // `AnnotSpecializeT.types` selects the specialization: same avar
-    // specialized with different type args must not share an indirection.
-    // `use_op`/`reason`/`reason2` are error text only.
-    Specialize {
-        types: Option<Rc<[Type]>>,
-        operation: AnnotationInferenceOperation,
-    },
-    // Every op with elaboration-relevant data gets a precise variant:
-    // sharing an indirection across different payloads produces wrong
-    // types. `use_op`/`reason` are error text only and always excluded.
-    ImportTypeof {
-        name: FlowSmolStr,
-    },
-    AssertExportIsType {
-        name: Name,
-    },
-    UseTType {
-        kind: TypeTKind,
-        strictness_kind: TypeStrictnessKind,
-        this_t: Option<Type>,
-    },
-    GetTypeFromNamespace {
-        name: Name,
-        meaning: flow_typing_type::type_::QualifiedMeaning,
-        strictness_kind: TypeStrictnessKind,
-    },
-    GetElem {
-        key: Type,
-        strictness_kind: TypeStrictnessKind,
-    },
-    Elem {
-        from_annot: bool,
-        source: Type,
-        strictness_kind: TypeStrictnessKind,
-    },
-    ObjKit {
-        resolve_tool: ResolveTool,
-        tool: Tool,
-    },
-    Arith {
-        flip: bool,
-        rhs_t: Type,
-        kind: ArithKind,
-    },
-    UnaryArith {
-        kind: UnaryArithKind,
-    },
-    DeepReadOnly {
-        loc: ALoc,
-        dro_type: DroType,
-    },
-    ToString {
-        orig_t: Option<Type>,
-    },
-    ObjRest {
-        keys: Rc<[FlowSmolStr]>,
-        strictness_kind: TypeStrictnessKind,
-    },
-    // Payload-free ops: the variant alone identifies the demand.
-    ConcretizeForCJS,
-    GetEnum,
-    GetStatics,
-    ObjTestProto,
-    Mixin,
-    Not,
-    ObjKeyMirror,
-    GetKeys,
-    GetKeysDictKey,
-    GetValues,
-    FilterOptional,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ElabOpenMemoKey {
-    pub tag: ElabOpenMemoTag,
-    pub id: i32,
-}
-
-/// Key for `elab_open`'s memo: the annotation variable and operation identify
-/// the semantic demand. `seen` is deliberately excluded: it is checked before
-/// lookup, and memoized thunks start with a canonical set containing only their
-/// own id. `use_op` and `reason` are error text only and are excluded. `None`
-/// keeps old behavior for concretize ops: one applies an opaque closure
-/// (unkeyable), while the others write to collectors (memoizing would skip
-/// collection on re-demands). The match is exhaustive so new op kinds fail to
-/// compile until classified.
-pub fn elab_open_memo_key(op: &Op<Cx>, id: i32) -> Option<ElabOpenMemoKey> {
-    let tag = match &**op {
-        OpInner::AnnotGetPropT(data) => ElabOpenMemoTag::GetProp {
-            prop_ref: data.prop_ref.clone(),
-            strictness_kind: data.strictness_kind,
-        },
-        OpInner::AnnotLookupT(data) => ElabOpenMemoTag::Lookup {
-            prop_ref: data.prop_ref.clone(),
-            type_: data.type_.dupe(),
-            indexer_fallback: data.indexer_fallback.clone(),
-            strictness_kind: data.strictness_kind,
-        },
-        OpInner::AnnotThisSpecializeT { type_: this, .. } => {
-            ElabOpenMemoTag::ThisSpecialize { this: this.dupe() }
-        }
-        OpInner::AnnotSpecializeT(data) => ElabOpenMemoTag::Specialize {
-            types: data.types.clone(),
-            operation: data.operation.dupe(),
-        },
-        OpInner::AnnotImportTypeofT { name, .. } => {
-            ElabOpenMemoTag::ImportTypeof { name: name.clone() }
-        }
-        OpInner::AnnotAssertExportIsTypeT { name, .. } => {
-            ElabOpenMemoTag::AssertExportIsType { name: name.clone() }
-        }
-        OpInner::AnnotUseTTypeT {
-            kind,
-            strictness_kind,
-            this_t,
-            ..
-        } => ElabOpenMemoTag::UseTType {
-            kind: *kind,
-            strictness_kind: *strictness_kind,
-            this_t: this_t.dupe(),
-        },
-        OpInner::AnnotGetTypeFromNamespaceT(data) => ElabOpenMemoTag::GetTypeFromNamespace {
-            name: data.prop_ref.1.clone(),
-            meaning: data.meaning,
-            strictness_kind: data.strictness_kind,
-        },
-        OpInner::AnnotGetElemT {
-            key,
-            strictness_kind,
-            ..
-        } => ElabOpenMemoTag::GetElem {
-            key: key.dupe(),
-            strictness_kind: *strictness_kind,
-        },
-        OpInner::AnnotElemT {
-            from_annot,
-            source,
-            strictness_kind,
-            ..
-        } => ElabOpenMemoTag::Elem {
-            from_annot: *from_annot,
-            source: source.dupe(),
-            strictness_kind: *strictness_kind,
-        },
-        OpInner::AnnotObjKitT(data) => ElabOpenMemoTag::ObjKit {
-            resolve_tool: data.resolve_tool.clone(),
-            tool: data.tool.clone(),
-        },
-        OpInner::AnnotArithT(data) => ElabOpenMemoTag::Arith {
-            flip: data.flip,
-            rhs_t: data.rhs_t.dupe(),
-            kind: data.kind.clone(),
-        },
-        OpInner::AnnotUnaryArithT { kind, .. } => ElabOpenMemoTag::UnaryArith { kind: *kind },
-        OpInner::AnnotDeepReadOnlyT(data) => ElabOpenMemoTag::DeepReadOnly {
-            loc: data.loc.clone(),
-            dro_type: data.dro_type.clone(),
-        },
-        OpInner::AnnotToStringT { orig_t, .. } => ElabOpenMemoTag::ToString {
-            orig_t: orig_t.clone(),
-        },
-        OpInner::AnnotObjRestT {
-            keys,
-            strictness_kind,
-            ..
-        } => ElabOpenMemoTag::ObjRest {
-            keys: keys.clone(),
-            strictness_kind: *strictness_kind,
-        },
-        // `ConcretizeForImportsExports` applies an opaque closure: unkeyable.
-        // The other concretize ops write to collectors: memoizing would skip
-        // collection on re-demands. All keep old behavior.
-        OpInner::AnnotConcretizeForImportsExports(..)
-        | OpInner::AnnotConcretizeForInspection { .. }
-        | OpInner::AnnotConcretizeForClassExtends { .. } => return None,
-        OpInner::AnnotConcretizeForCJSExtractNamedExportsAndTypeExports(..) => {
-            ElabOpenMemoTag::ConcretizeForCJS
-        }
-        OpInner::AnnotGetEnumT(..) => ElabOpenMemoTag::GetEnum,
-        OpInner::AnnotGetStaticsT(..) => ElabOpenMemoTag::GetStatics,
-        OpInner::AnnotObjTestProtoT(..) => ElabOpenMemoTag::ObjTestProto,
-        OpInner::AnnotMixinT(..) => ElabOpenMemoTag::Mixin,
-        OpInner::AnnotNotT(..) => ElabOpenMemoTag::Not,
-        OpInner::AnnotObjKeyMirror(..) => ElabOpenMemoTag::ObjKeyMirror,
-        OpInner::AnnotGetKeysT(..) => ElabOpenMemoTag::GetKeys,
-        OpInner::AnnotGetKeysDictKeyT(..) => ElabOpenMemoTag::GetKeysDictKey,
-        OpInner::AnnotGetValuesT(..) => ElabOpenMemoTag::GetValues,
-        OpInner::AnnotFilterOptionalT(..) => ElabOpenMemoTag::FilterOptional,
-    };
-    Some(ElabOpenMemoKey { tag, id })
-}
-
 impl<'a> Context<'a> {
     pub fn take_cache_snapshot(&mut self) -> CacheSnapshot {
         let ccx = self.ccx_mut();
@@ -3293,7 +3061,6 @@ impl<'a> Context<'a> {
         ccx.this_specialize_cache.push_level();
         ccx.narrowing_cache.push_level();
         ccx.const_fold_cache.push_level();
-        ccx.elab_open_memo.push_level();
         let constraint_cache_level_count = ccx.constraint_cache.level_count();
         ccx.constraint_cache.push_level();
         CacheSnapshot {
@@ -3319,7 +3086,6 @@ impl<'a> Context<'a> {
         ccx.this_specialize_cache.pop_level();
         ccx.narrowing_cache.pop_level();
         ccx.const_fold_cache.pop_level();
-        ccx.elab_open_memo.pop_level();
         ccx.spread_cache = snapshot_spread_cache;
         self.set_evaluated(snapshot_evaluated);
     }
@@ -3795,16 +3561,6 @@ impl<'a> Context<'a> {
         t
     }
 
-    /// Records that the signature evaluation of the destructor `id` is under way. Returns whether
-    /// it was not already, so that an evaluation that needs its own result stops.
-    pub fn enter_annot_evaluation(&mut self, id: type_::eval::Id) -> bool {
-        self.ccx_mut().active_annot_evaluations.insert(id)
-    }
-
-    pub fn leave_annot_evaluation(&mut self, id: &type_::eval::Id) {
-        self.ccx_mut().active_annot_evaluations.remove(id);
-    }
-
     /// Records that `c` is being this-specialized with `this` for the continuation `k`. Returns
     /// whether it was not already under way.
     pub fn enter_this_specialization(&mut self, key: (Type, Type, type_::Cont)) -> bool {
@@ -4085,45 +3841,6 @@ impl<'a> Context<'a> {
 
     pub fn exhaustive_check(&self, loc: &ALoc) -> Option<(Vec<ALoc>, bool)> {
         self.ccx().exhaustive_checks.get(loc).cloned()
-    }
-
-    pub fn add_avar(&mut self, id: i32, constraint_: AConstraint<Cx>) {
-        self.ccx_mut().annot_graph.insert(id, constraint_);
-    }
-
-    pub fn find_avar(&self, id: i32) -> AConstraint<Cx> {
-        self.ccx()
-            .annot_graph
-            .get(&id)
-            .expect("find_avar: id not found in annot_graph")
-            .dupe()
-    }
-
-    pub fn find_avar_opt(&self, id: i32) -> Option<AConstraint<Cx>> {
-        self.ccx().annot_graph.get(&id).duped()
-    }
-
-    pub fn elab_open_memo_get(&self, key: &ElabOpenMemoKey) -> Option<Type> {
-        self.ccx().elab_open_memo.get(key).duped()
-    }
-
-    pub fn elab_open_memo_insert(&mut self, key: ElabOpenMemoKey, t: Type) {
-        self.ccx_mut().elab_open_memo.insert(key, t);
-    }
-
-    pub fn remove_avar(&mut self, id: i32) {
-        self.ccx_mut().annot_graph.remove(&id);
-    }
-
-    pub fn iter_annot_dependent_set<F>(&mut self, mut f: F, set: &FlowOrdSet<i32>)
-    where
-        F: FnMut(&mut Self, i32, &type_::aconstraint::Op<Cx>),
-    {
-        for &i in set {
-            let constraints = self.find_avar(i);
-            let op = constraints.to_annot_op_exn();
-            f(self, i, op);
-        }
     }
 
     /// A specialized callee recorded by the checker, which never runs inside a

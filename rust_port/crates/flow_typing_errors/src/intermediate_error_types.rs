@@ -41,7 +41,6 @@ use flow_type_sig::signature_error::SignatureError;
 use flow_typing_type::type_::ImplicitInstantiationReferenceKind;
 use flow_typing_type::type_::MergedDeclarationConflict;
 use flow_typing_type::type_::UnionEnum;
-use flow_typing_type::type_::aconstraint::AnnotationInferenceOperation;
 use flow_typing_type::type_::type_or_type_desc::ErrorTypeDesc;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT as TypeOrTypeDesc;
 use flow_typing_type::type_::union_rep::OptimizedError;
@@ -1517,14 +1516,6 @@ pub struct MessageCannotUseEnumMemberUsedAsTypeData<L: Dupe> {
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct MessageCannotUseTypeForAnnotationInferenceData<L: Dupe> {
-    pub operation: AnnotationInferenceOperation,
-    pub operation_loc: L,
-    pub target_loc: L,
-    pub target_desc: ErrorTypeDesc,
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MessageCannotUseTypeGuardWithFunctionParamHavocedData<L: Dupe> {
     pub type_guard: TypeGuardReferenceKind,
     pub param: TypeGuardReferenceData<L>,
@@ -2289,10 +2280,6 @@ pub enum Message<L: Dupe> {
         expected_polarity: Polarity,
         actual_polarity: Polarity,
     },
-
-    MessageCannotUseTypeForAnnotationInference(
-        Box<MessageCannotUseTypeForAnnotationInferenceData<L>>,
-    ),
 
     MessageCannotUseTypeGuardWithFunctionParamHavoced(
         Box<MessageCannotUseTypeGuardWithFunctionParamHavocedData<L>>,

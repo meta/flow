@@ -26,7 +26,6 @@ use flow_typing_context::Context;
 use flow_typing_default::Default;
 use flow_typing_errors::error_message::CallTypeArityCallee;
 use flow_typing_errors::error_message::EAbstractClassData;
-use flow_typing_errors::error_message::EAnnotationInferenceData;
 use flow_typing_errors::error_message::EArithmeticOperandData;
 use flow_typing_errors::error_message::EAssertionFunctionFalsyAtExitData;
 use flow_typing_errors::error_message::EAssignConstLikeBindingData;
@@ -3626,23 +3625,6 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 "EInvalidGraphQL ({}) ({})",
                 string_of_aloc(None, loc),
                 err_str
-            )
-        }
-        ErrorMessage::EAnnotationInference(
-            deref!(EAnnotationInferenceData {
-                loc,
-                operation,
-                operation_loc: _,
-                target_loc,
-                target_desc,
-            }),
-        ) => {
-            format!(
-                "EAnnotationInference ({}) ({:?}) ({}) ({:?})",
-                string_of_aloc(None, loc),
-                operation,
-                string_of_aloc(None, target_loc),
-                target_desc,
             )
         }
         ErrorMessage::ETrivialRecursiveDefinition(loc) => {

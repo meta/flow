@@ -511,7 +511,7 @@ fn resolve_module_type_or_any_src<'cx>(
 fn with_concretized_type<'cx>(
     cx: &mut Context<'cx>,
     r: Reason,
-    f: type_::aconstraint::AnnotConcretizeForImportsExportsFn<Cx>,
+    f: flow_js_utils::ConcretizeForImportsExportsFn,
     t: Type,
 ) -> Type {
     let r_inner = r.dupe();
