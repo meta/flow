@@ -358,8 +358,8 @@ Cannot cast `pUnion` to `PromiseLike<number>` because in type argument `T` [1]: 
           ^^^^^^
 
 References:
-   <BUILTINS>/misc.js:401:27
-   401| interface PromiseLike<out T> {}
+   <BUILTINS>/misc.js:391:27
+   391| interface PromiseLike<out T> {}
                                   ^ [1]
    covariance.js:20:32
     20|   pUnion: PromiseLike<number | string>,
