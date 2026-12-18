@@ -1,3 +1,11 @@
+Error ------------------------------------------------------------------------------------------------ arith_dep.js:3:24
+
+Cannot perform arithmetic operation because `string` is not a number or bigint. [unsafe-arithmetic]
+
+   3| export const negImg = -img;
+                             ^^^
+
+
 Error ------------------------------------------------------------------------------------------------------ test.js:2:8
 
 Cannot resolve module `./foo`. [cannot-resolve-module]
@@ -51,4 +59,4 @@ References:
 
 
 
-Found 5 errors
+Found 6 errors

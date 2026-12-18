@@ -432,19 +432,22 @@ fn unwrap_open_t_head<'cx>(
     cx: &mut Context<'cx>,
     t: &Type,
 ) -> Result<Type, flow_utils_concurrency::job_error::JobError> {
-    match &**t {
-        type_::TypeInner::OpenT(tvar) => {
-            let id = tvar.id() as i32;
-            match cx.find_constraints(id) {
-                type_::constraint::Constraints::FullyResolved(s) => {
-                    let s = s.clone();
-                    cx.try_force_fully_resolved_tvar(&s)
-                }
-                type_::constraint::Constraints::Resolved(resolved_t) => Ok(resolved_t.dupe()),
-            }
+    let mut curr = t.dupe();
+    let mut seen = BTreeSet::new();
+    while let type_::TypeInner::OpenT(tvar) = &*curr {
+        let id = tvar.id() as i32;
+        if !seen.insert(id) {
+            break;
         }
-        _ => Ok(t.dupe()),
+        curr = match cx.find_constraints(id) {
+            type_::constraint::Constraints::FullyResolved(s) => {
+                let s = s.clone();
+                cx.try_force_fully_resolved_tvar(&s)?
+            }
+            type_::constraint::Constraints::Resolved(resolved_t) => resolved_t.dupe(),
+        };
     }
+    Ok(curr)
 }
 
 fn mk_sig_lazy_tvar_result<'cx, F>(cx: &mut Context<'cx>, reason: Reason, f: F) -> Type
@@ -777,6 +780,15 @@ fn lazy_cjs_extract_named_exports(
     }))
 }
 
+fn loc_or_fallback(t: &Type, fallback: &Reason) -> ALoc {
+    let loc = type_util::loc_of_t(t);
+    if loc.source().is_some() {
+        loc.dupe()
+    } else {
+        fallback.loc().dupe()
+    }
+}
+
 fn eval_arith<'cx>(
     cx: &mut Context<'cx>,
     loc: ALoc,
@@ -791,8 +803,8 @@ fn eval_arith<'cx>(
         cx.run_in_signature_tvar_env(|cx| {
             let lhs_t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &lhs_t, true)?;
             let rhs_t = flow_js_utils::unwrap_fully_resolved_open_t(cx, &rhs_t, true)?;
-            let lhs_loc = type_util::loc_of_t(&lhs_t).dupe();
-            let rhs_loc = type_util::loc_of_t(&rhs_t).dupe();
+            let lhs_loc = loc_or_fallback(&lhs_t, &reason_inner);
+            let rhs_loc = loc_or_fallback(&rhs_t, &reason_inner);
             let result = type_operation_utils::operators::arith(
                 cx,
                 &reason_inner,
@@ -815,7 +827,7 @@ fn eval_unary_arith<'cx>(
 ) -> Type {
     let reason_inner = reason.dupe();
     flow_js_utils::map_on_resolved_type(cx, reason, false, t, move |cx, t| {
-        let operand_loc = type_util::loc_of_t(&t).dupe();
+        let operand_loc = loc_or_fallback(&t, &reason_inner);
         type_operation_utils::operators::unary_arith(cx, &reason_inner, operand_loc, &kind, &t)
     })
 }
@@ -1003,19 +1015,10 @@ fn eval_mk_non_generic_render_type<'cx>(
         )
     }
     fn is_iterable_fn<'cx>(
-        cx: &mut Context<'cx>,
-        t: &Type,
+        _cx: &mut Context<'cx>,
+        _t: &Type,
     ) -> Result<bool, flow_utils_concurrency::job_error::JobError> {
-        let r = type_util::reason_of_t(t).dupe();
-        let error_r = type_::any_t::error(r.dupe());
-        let iterable_t = flow_typing_flow_js::flow_js::FlowJs::get_builtin_typeapp(
-            cx,
-            &r,
-            None,
-            "Iterable",
-            vec![error_r.dupe(), error_r.dupe(), error_r],
-        );
-        flow_typing_flow_js::flow_js::FlowJs::speculative_subtyping_succeeds(cx, t, &iterable_t)
+        Ok(false)
     }
     flow_js_utils::render_types::mk_non_generic_render_type(
         cx,
@@ -1889,41 +1892,36 @@ pub fn merge_remote_ref_for_type<'cx>(
         let remote2 = remote.dupe();
         let local2 = name.dupe();
         let strictness_kind = *strictness_kind;
-        return flow_typing_tvar::mk_fully_resolved_lazy(
-            cx,
-            reason,
-            false,
-            move |cx: &mut Context<'_>| {
-                let has_type_export = match &resolved_require {
-                    ResolvedRequire::TypedModule(f, _) => match f(cx)? {
-                        Ok(m) => cx
-                            .find_exports(m.module_export_types.type_exports_tmap)
-                            .contains_key(&Name::new(remote2.dupe())),
-                        Err(_) => false,
-                    },
-                    ResolvedRequire::UncheckedModule(_)
-                    | ResolvedRequire::MissingModule
-                    | ResolvedRequire::GlobalLibdefModule(_) => false,
-                };
-                let import_kind = if has_type_export {
-                    type_::ImportKind::ImportType
-                } else {
-                    type_::ImportKind::ImportValue
-                };
-                let t = sig_import_named(
-                    cx,
-                    reason2,
-                    import_kind,
-                    &remote2,
-                    mref,
-                    false,
-                    strictness_kind,
-                    resolved_require,
-                );
-                let _ = local2;
-                Ok(t)
-            },
-        );
+        return mk_sig_lazy_tvar_result(cx, reason, move |cx: &mut Context<'_>| {
+            let has_type_export = match &resolved_require {
+                ResolvedRequire::TypedModule(f, _) => match f(cx)? {
+                    Ok(m) => cx
+                        .find_exports(m.module_export_types.type_exports_tmap)
+                        .contains_key(&Name::new(remote2.dupe())),
+                    Err(_) => false,
+                },
+                ResolvedRequire::UncheckedModule(_)
+                | ResolvedRequire::MissingModule
+                | ResolvedRequire::GlobalLibdefModule(_) => false,
+            };
+            let import_kind = if has_type_export {
+                type_::ImportKind::ImportType
+            } else {
+                type_::ImportKind::ImportValue
+            };
+            let t = sig_import_named(
+                cx,
+                reason2,
+                import_kind,
+                &remote2,
+                mref,
+                false,
+                strictness_kind,
+                resolved_require,
+            );
+            let _ = local2;
+            Ok(t)
+        });
     }
     merge_remote_ref(cx, file, reason, remote_ref)
 }

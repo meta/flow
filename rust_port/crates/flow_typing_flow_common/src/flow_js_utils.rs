@@ -5418,6 +5418,7 @@ pub mod value_to_type_reference_transform {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         reason_op: &Reason,
+        strictness_kind: flow_typing_type::type_::TypeStrictnessKind,
         l: Type,
     ) -> Type {
         use flow_typing_type::type_util;
@@ -5429,7 +5430,6 @@ pub mod value_to_type_reference_transform {
             lookup_builtin_type_with_env(cx, env, "React$RendersExactly", elem_reason.dupe());
         let t = flow_typing_tvar::mk_fully_resolved(cx, elem_reason.dupe(), builtin_t);
 
-        let strictness_kind = cx.type_strictness_kind();
         type_util::typeapp(false, false, elem_reason, t, vec![l], strictness_kind)
     }
 
@@ -5438,6 +5438,7 @@ pub mod value_to_type_reference_transform {
         use_op: UseOp,
         reason_op: &Reason,
         kind: TypeTKind,
+        strictness_kind: flow_typing_type::type_::TypeStrictnessKind,
         t: Type,
     ) -> Result<Type, FlowJsException> {
         run_on_concrete_type_with_env(
@@ -5447,6 +5448,7 @@ pub mod value_to_type_reference_transform {
             reason_op,
             kind,
             false,
+            strictness_kind,
             None,
             t,
         )
@@ -5459,6 +5461,7 @@ pub mod value_to_type_reference_transform {
         reason_op: &Reason,
         kind: TypeTKind,
         from_typeapp: bool,
+        caller_strictness_kind: flow_typing_type::type_::TypeStrictnessKind,
         this_t: Option<&Type>,
         t: Type,
     ) -> Result<Type, FlowJsException> {
@@ -5493,7 +5496,13 @@ pub mod value_to_type_reference_transform {
                         t_out.dupe(),
                     );
 
-                    Ok(run_on_abstract_component(cx, env, reason_op, substituted))
+                    Ok(run_on_abstract_component(
+                        cx,
+                        env,
+                        reason_op,
+                        caller_strictness_kind,
+                        substituted,
+                    ))
                 }
 
                 DefTInner::PolyT(
@@ -5530,6 +5539,7 @@ pub mod value_to_type_reference_transform {
                         reason_op,
                         kind,
                         from_typeapp,
+                        caller_strictness_kind,
                         this_t,
                         poly,
                     )
@@ -5645,9 +5655,13 @@ pub mod value_to_type_reference_transform {
                     Ok(any_t::error(reason_op.dupe()))
                 }
 
-                DefTInner::ReactAbstractComponentT(_) => {
-                    Ok(run_on_abstract_component(cx, env, reason_op, t.dupe()))
-                }
+                DefTInner::ReactAbstractComponentT(_) => Ok(run_on_abstract_component(
+                    cx,
+                    env,
+                    reason_op,
+                    caller_strictness_kind,
+                    t.dupe(),
+                )),
 
                 DefTInner::EmptyT => {
                     add_annot_output(
@@ -6271,7 +6285,6 @@ pub mod cjs_require_t_kit {
 
                 let t = if standard_cjs_esm_interop {
                     let exports_namespace = mk_exports_namespace(cx);
-                    let strictness_kind = cx.type_strictness_kind();
                     lookup_builtin_typeapp_with_env(
                         cx,
                         env,

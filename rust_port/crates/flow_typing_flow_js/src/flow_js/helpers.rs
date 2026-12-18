@@ -2719,6 +2719,7 @@ pub(super) fn value_to_type_reference<'cx>(
                         reason_op,
                         kind,
                         from_typeapp,
+                        strictness_kind,
                         this_t,
                         l,
                     )?,

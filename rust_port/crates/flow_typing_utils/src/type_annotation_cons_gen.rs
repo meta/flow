@@ -516,6 +516,7 @@ pub fn mk_instance<'a>(
                         unknown_use(),
                         &instance_reason_clone,
                         type_t_kind,
+                        strictness_kind,
                         concrete,
                     ),
                 )?;

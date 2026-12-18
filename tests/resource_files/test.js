@@ -17,3 +17,7 @@ require('./bar.png') as number; // error, string ~> number
 import './qux.webp'; // ok
 import './qux'; // error, .webp extension cannot be omitted
 require('./qux.webp') as number;  // error, string ~> number
+
+import {negImg, addImg} from './arith_dep';
+negImg as number;
+addImg as string;
