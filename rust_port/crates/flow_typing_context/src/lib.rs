@@ -496,9 +496,9 @@ pub struct ComponentT {
     // The evaluations still running whose references are flowing their upper bounds, each with
     // how many times it is.
     running_bound_flows: HashMap<type_::eval::Id, usize>,
-    // The key sets, and unions with key sets, whose keys are flowing into uses, each with those
-    // uses.
-    key_set_flows: HashMap<Type, Vec<Rc<type_::ConcretizeTData>>>,
+    // The key sets, and unions with key sets, whose keys are flowing into uses, each with what
+    // those uses have seen, which identifies them.
+    key_set_flows: HashMap<Type, Vec<Rc<type_::concretize_seen::ConcretizeSeen>>>,
     spread_cache: SpreadCache,
     const_fold_cache: ConstFoldMap,
 
@@ -3838,7 +3838,9 @@ impl<'a> Context<'a> {
         &mut self.ccx_mut().running_bound_flows
     }
 
-    pub fn key_set_flows_mut(&mut self) -> &mut HashMap<Type, Vec<Rc<type_::ConcretizeTData>>> {
+    pub fn key_set_flows_mut(
+        &mut self,
+    ) -> &mut HashMap<Type, Vec<Rc<type_::concretize_seen::ConcretizeSeen>>> {
         &mut self.ccx_mut().key_set_flows
     }
 

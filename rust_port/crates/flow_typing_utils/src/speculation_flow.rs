@@ -6,8 +6,6 @@
  */
 
 //! NOTE The unsafe functions below may throw SpeculationSingletonError exception
-use std::rc::Rc;
-
 use dupe::Dupe;
 use flow_common::reason::Reason;
 use flow_typing_context::Context;
@@ -66,13 +64,13 @@ fn is_flow_successful_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     t: Type,
-    u: Rc<ConcretizeTData>,
+    u: &ConcretizeTData,
 ) -> Result<bool, FlowJsException> {
     match flow_typing_flow_js::speculation_kit::try_singleton_custom_throw_on_failure(
         cx,
         env,
         Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-            FlowJs::rec_flow_with_env(cx, env, DepthTrace::dummy_trace(), &t, &u)
+            FlowJs::rec_flow_with_env(cx, env, DepthTrace::dummy_trace(), &t, u)
         }),
     ) {
         Ok(()) => Ok(true),
@@ -106,7 +104,7 @@ pub fn resolved_lower_flow_unsafe<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     r: &Reason,
-    (l, u): (&Type, &Rc<ConcretizeTData>),
+    (l, u): (&Type, &ConcretizeTData),
 ) -> Result<(), FlowJsException> {
     let concrete_types =
         FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, l)?;
@@ -118,9 +116,9 @@ pub fn resolved_lower_flow_unsafe<'cx>(
             (l, u),
         )?),
         [l0, ls @ ..] => {
-            let mut successful = is_flow_successful_with_env(cx, env, l0.dupe(), u.dupe())?;
+            let mut successful = is_flow_successful_with_env(cx, env, l0.dupe(), u)?;
             for l in ls {
-                let r = is_flow_successful_with_env(cx, env, l.dupe(), u.dupe())?;
+                let r = is_flow_successful_with_env(cx, env, l.dupe(), u)?;
                 successful = successful || r;
             }
             if !successful {

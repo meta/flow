@@ -394,27 +394,27 @@ pub fn is_in_common_interface_conformance_check(use_op: &UseOp) -> bool {
     )
 }
 
-pub fn mod_use_op_of_use_t<F>(f: F, u: &Rc<ConcretizeTData>) -> Rc<ConcretizeTData>
+pub fn mod_use_op_of_use_t<F>(f: F, u: &ConcretizeTData) -> ConcretizeTData
 where
     F: Fn(&UseOp) -> UseOp,
 {
     let Some(op) = u.kind.use_op() else {
-        return u.dupe();
+        return u.clone();
     };
     let op_prime = f(&op);
     if op_prime.ptr_eq(&op) {
-        return u.dupe();
+        return u.clone();
     }
     let mut kind = u.kind.clone();
     if let Some(op) = kind.use_op_mut() {
         *op = op_prime;
     }
-    Rc::new(ConcretizeTData {
+    ConcretizeTData {
         reason: u.reason.dupe(),
         kind,
-        seen: u.seen.clone(),
+        seen: Rc::new(ConcretizeSeen::clone(&u.seen)),
         collector: u.collector.dupe(),
-    })
+    }
 }
 
 pub fn mod_root_of_use_op<F>(f: F, use_op: &UseOp) -> UseOp
@@ -2033,13 +2033,13 @@ pub fn class_type(t: Type, annot_loc: Option<ALoc>) -> Type {
 }
 
 /// The use that adds the concrete types of what flows into it to `collector`.
-pub fn collect_lower_bounds_use_t(reason: Reason, collector: TypeCollector) -> Rc<ConcretizeTData> {
-    Rc::new(ConcretizeTData {
+pub fn collect_lower_bounds_use_t(reason: Reason, collector: TypeCollector) -> ConcretizeTData {
+    ConcretizeTData {
         reason,
         kind: ConcretizationKind::ConcretizeForLowerBounds,
-        seen: ConcretizeSeen::new(),
+        seen: Rc::new(ConcretizeSeen::new()),
         collector,
-    })
+    }
 }
 
 pub fn poly_type(

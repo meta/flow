@@ -397,7 +397,7 @@ fn add_optional_ref_prop_to_props<'cx>(
     props: &Type,
     reason_op: &Reason,
     instance: &Type,
-    tout: &Rc<ConcretizeTData>,
+    tout: &ConcretizeTData,
 ) -> Result<(), FlowJsException> {
     let ref_setter_type = FlowJs::get_builtin_react_typeapp_with_env(
         cx,
@@ -479,7 +479,7 @@ fn props_to_tout<'cx>(
     component: &Type,
     use_op: &UseOp,
     reason_op: &Reason,
-    tout: &Rc<ConcretizeTData>,
+    tout: &ConcretizeTData,
 ) -> Result<(), FlowJsException> {
     let dropped = drop_generic(component.dupe());
     match dropped.deref() {
@@ -1304,10 +1304,10 @@ pub(super) fn run_with_env<'cx>(
             l,
             use_op,
             reason_op,
-            &Cont::Concretize(type_util::collect_lower_bounds_use_t(
+            &Cont::Concretize(Rc::new(type_util::collect_lower_bounds_use_t(
                 reason_op.dupe(),
                 tout.dupe(),
-            )),
+            ))),
         ),
     }
 }

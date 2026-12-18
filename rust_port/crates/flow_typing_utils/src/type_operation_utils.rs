@@ -611,23 +611,21 @@ pub mod operators {
             on_left(cx, env, &ts)?;
             let mut raw = BTreeSet::new();
             let mut include_right = false;
-            let mut collect = |cx: &mut Context<'cx>,
-                               loc: &ALoc,
-                               f: &dyn Fn(
-                &mut Context<'cx>,
-                &Rc<ConcretizeTData>,
-            ) -> Result<(), FlowJsException>|
-             -> Result<(), FlowJsException> {
-                let c = TypeCollector::create();
-                f(
-                    cx,
-                    &type_util::collect_lower_bounds_use_t(reason.dupe(), c.dupe()),
-                )?;
-                for t in c.collect_to_vec() {
-                    raw.insert((t, loc.dupe()));
-                }
-                Ok(())
-            };
+            let mut collect =
+                |cx: &mut Context<'cx>,
+                 loc: &ALoc,
+                 f: &dyn Fn(&mut Context<'cx>, &ConcretizeTData) -> Result<(), FlowJsException>|
+                 -> Result<(), FlowJsException> {
+                    let c = TypeCollector::create();
+                    f(
+                        cx,
+                        &type_util::collect_lower_bounds_use_t(reason.dupe(), c.dupe()),
+                    )?;
+                    for t in c.collect_to_vec() {
+                        raw.insert((t, loc.dupe()));
+                    }
+                    Ok(())
+                };
             for (left, item_loc) in &ts {
                 let (want_left, want_right) = classify(cx, env, left)?;
                 if want_left {

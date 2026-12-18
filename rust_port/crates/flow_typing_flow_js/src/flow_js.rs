@@ -261,7 +261,7 @@ impl FlowJs {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         t: &Type,
-        use_t: &Rc<ConcretizeTData>,
+        use_t: &ConcretizeTData,
     ) -> Result<(), FlowJsException> {
         helpers::flow(cx, env, (t, use_t))
     }
@@ -319,7 +319,7 @@ impl FlowJs {
         env: &FlowJsEnv,
         trace: DepthTrace,
         t: &Type,
-        use_t: &Rc<ConcretizeTData>,
+        use_t: &ConcretizeTData,
     ) -> Result<(), FlowJsException> {
         helpers::rec_flow(cx, env, trace, (t, use_t))
     }
@@ -694,9 +694,9 @@ impl FlowJs {
                     Narrowing::Use(use_op, t) => {
                         Narrowing::Use(flow_cache::flow_constraint::toplevel_use_op(&use_op), t)
                     }
-                    Narrowing::Concretize(u) => {
-                        Narrowing::Concretize(flow_cache::flow_constraint::key_of_use_t(&u))
-                    }
+                    Narrowing::Concretize(u) => Narrowing::Concretize(Rc::new(
+                        flow_cache::flow_constraint::key_of_use_t(&u),
+                    )),
                     narrowing => narrowing,
                 };
                 let same_args = |cx: &mut Context<'cx>, prev: &NominalType| {
@@ -2253,7 +2253,7 @@ impl FlowJs {
 pub fn flow_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &Rc<ConcretizeTData>),
+    (l, u): (&Type, &ConcretizeTData),
 ) -> Result<(), FlowJsException> {
     FlowJs::flow_with_env(cx, env, l, u)
 }
@@ -2464,7 +2464,7 @@ pub fn add_output_with_env<'cx>(
 
 pub fn flow<'cx>(
     cx: &mut Context<'cx>,
-    pair: (&Type, &Rc<ConcretizeTData>),
+    pair: (&Type, &ConcretizeTData),
 ) -> Result<(), FlowJsException> {
     flow_with_env(cx, &FlowJsEnv::entry(), pair)
 }

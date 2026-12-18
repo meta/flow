@@ -215,7 +215,7 @@ pub struct Reached {
 #[derive(Debug, Clone)]
 pub struct DeferredUnion {
     pub rep: UnionRep,
-    pub u: Rc<ConcretizeTData>,
+    pub u: ConcretizeTData,
     pub env: FlowJsEnv,
     pub trace: DepthTrace,
     pub stuck_bound_flows: Vec<(Rc<NominalType>, Narrowing)>,

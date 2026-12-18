@@ -69,6 +69,7 @@ use flow_typing_type::type_::ThisTypeAppTData;
 use flow_typing_type::type_::TypeAppTData;
 use flow_typing_type::type_::TypeInner::*;
 use flow_typing_type::type_::ValueReference;
+use flow_typing_type::type_::concretize_seen::ConcretizeSeen;
 use flow_typing_type::type_::concretize_seen::KeptIntersection;
 use flow_typing_type::type_::inter_rep::InterRep;
 use flow_typing_type::type_::type_or_type_desc::TypeOrTypeDescT;
@@ -96,24 +97,25 @@ use crate::tvar_resolver;
 /// these as continuations for the trampoline to process iteratively.
 enum TailCall {
     /// Replaces a tail call to `rec_flow()` (e.g. from EvalT, OpenT handlers):
-    /// uses given trace, propagates LimitExceeded.
-    RecFlow(Type, Rc<ConcretizeTData>, DepthTrace),
+    /// uses given trace, propagates LimitExceeded. The concretization flowed into is the current
+    /// one, unless the tail call gives another.
+    RecFlow(Type, Option<Box<ConcretizeTData>>, DepthTrace),
     /// Replaces a tail call to `rec_flow()` under a derived `FlowJsEnv` (e.g.
     /// after `type_app_expansion::push_unless_loop`). When `expanding_type_app`
-    /// is `Some(app)`, `app` stays on the `expanding_type_apps` stack of `u` until the
-    /// trampoline returns.
+    /// is `Some(app)`, `app` stays on the `expanding_type_apps` stack of the concretization until
+    /// the trampoline returns.
     RecFlowInEnv {
         env: FlowJsEnv,
         l: Type,
-        u: Rc<ConcretizeTData>,
+        u: Option<Box<ConcretizeTData>>,
         trace: DepthTrace,
         expanding_type_app: Option<Type>,
     },
 }
 
 struct ExpandingTypeAppGuard {
-    first: Option<(Rc<ConcretizeTData>, usize)>,
-    rest: Vec<(Rc<ConcretizeTData>, usize)>,
+    first: Option<(Rc<ConcretizeSeen>, usize)>,
+    rest: Vec<(Rc<ConcretizeSeen>, usize)>,
 }
 
 impl ExpandingTypeAppGuard {
@@ -124,37 +126,34 @@ impl ExpandingTypeAppGuard {
         }
     }
 
-    fn push(&mut self, u: &Rc<ConcretizeTData>, app: Type) {
-        let ConcretizeTData { seen, .. } = u.deref();
+    fn push(&mut self, seen: &Rc<ConcretizeSeen>, app: Type) {
         seen.push_expanding_type_app(app);
         if let Some((last, count)) = self.rest.last_mut() {
-            if Rc::ptr_eq(last, u) {
+            if Rc::ptr_eq(last, seen) {
                 *count += 1;
             } else {
-                self.rest.push((u.dupe(), 1));
+                self.rest.push((seen.dupe(), 1));
             }
         } else if let Some((first, count)) = self.first.as_mut() {
-            if Rc::ptr_eq(first, u) {
+            if Rc::ptr_eq(first, seen) {
                 *count += 1;
             } else {
-                self.rest.push((u.dupe(), 1));
+                self.rest.push((seen.dupe(), 1));
             }
         } else {
-            self.first = Some((u.dupe(), 1));
+            self.first = Some((seen.dupe(), 1));
         }
     }
 }
 
 impl Drop for ExpandingTypeAppGuard {
     fn drop(&mut self) {
-        for (u, count) in self.rest.drain(..).rev() {
-            let ConcretizeTData { seen, .. } = u.deref();
+        for (seen, count) in self.rest.drain(..).rev() {
             for _ in 0..count {
                 seen.pop_expanding_type_app();
             }
         }
-        if let Some((u, count)) = self.first.take() {
-            let ConcretizeTData { seen, .. } = u.deref();
+        if let Some((seen, count)) = self.first.take() {
             for _ in 0..count {
                 seen.pop_expanding_type_app();
             }
@@ -448,7 +447,7 @@ pub(super) fn flow_in_trace<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    (l, u): (&Type, &Rc<ConcretizeTData>),
+    (l, u): (&Type, &ConcretizeTData),
 ) -> Result<(), FlowJsException> {
     match trace {
         Some(trace) => rec_flow(cx, env, trace, (l, u)),
@@ -1220,14 +1219,14 @@ pub(super) fn has_own_prop<'cx>(
 fn unless_keys_flowing<'cx>(
     cx: &mut Context<'cx>,
     l: &Type,
-    u: &Rc<ConcretizeTData>,
+    u: &ConcretizeTData,
     flow_keys: impl FnOnce(&mut Context<'cx>) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     let uses = cx.key_set_flows_mut().entry(l.dupe()).or_default();
-    if uses.iter().any(|flowing| Rc::ptr_eq(flowing, u)) {
+    if uses.iter().any(|flowing| Rc::ptr_eq(flowing, &u.seen)) {
         return Ok(());
     }
-    uses.push(u.dupe());
+    uses.push(u.seen.dupe());
     let result = flow_keys(cx);
     if let Entry::Occupied(mut uses) = cx.key_set_flows_mut().entry(l.dupe()) {
         uses.get_mut().pop();
@@ -1248,7 +1247,7 @@ fn flow_keys_to_use<'cx>(
     l: &Type,
     reason: &Reason,
     o: &Type,
-    u: &Rc<ConcretizeTData>,
+    u: &ConcretizeTData,
 ) -> Result<(), FlowJsException> {
     let use_op = u.kind.use_op();
     unless_keys_flowing(cx, l, u, |cx| {
@@ -1263,7 +1262,7 @@ fn flow_keys_to_use<'cx>(
             &|cx, env, trace, use_op, key| {
                 let u = match use_op {
                     Some(use_op) => type_util::mod_use_op_of_use_t(|_| use_op.dupe(), u),
-                    None => u.dupe(),
+                    None => u.clone(),
                 };
                 flow_in_trace(cx, env, trace, (key, &u))
             },
@@ -3361,12 +3360,12 @@ fn concretize_where_it_stands<'cx>(
     data: &ConcretizeTData,
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
-    let u = Rc::new(ConcretizeTData {
+    let u = ConcretizeTData {
         reason: data.reason.dupe(),
         kind: data.kind.clone(),
-        seen: data.seen.for_members(),
+        seen: Rc::new(data.seen.for_members()),
         collector: collector.dupe(),
-    });
+    };
     let env = env.reaching_types(&collector, false);
     rec_flow(cx, &env, trace, (t, &u))?;
     let mut ts = collector.collect_to_vec();
@@ -7573,17 +7572,18 @@ fn sub_t_fast_paths<'cx>(
 pub(super) fn __flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &Rc<ConcretizeTData>),
+    (l, u): (&Type, &ConcretizeTData),
     trace: DepthTrace,
 ) -> Result<(), FlowJsException> {
     let mut tc = __flow_impl(cx, env, (l, u), trace)?;
     let mut tc_env: Option<FlowJsEnv> = None;
+    let mut tc_u: Option<Box<ConcretizeTData>> = None;
     let mut expanding_guard = ExpandingTypeAppGuard::new();
 
     // Process tail calls iteratively instead of recursing
     while let Some(tail_call) = tc {
-        let (tc_l, tc_u, tc_trace) = match tail_call {
-            TailCall::RecFlow(l, u, t) => (l, u, t),
+        let (tc_l, new_u, tc_trace, expanding_type_app) = match tail_call {
+            TailCall::RecFlow(l, u, t) => (l, u, t, None),
             TailCall::RecFlowInEnv {
                 env: new_env,
                 l,
@@ -7592,14 +7592,18 @@ pub(super) fn __flow<'cx>(
                 expanding_type_app,
             } => {
                 tc_env = Some(new_env);
-                if let Some(app) = expanding_type_app {
-                    expanding_guard.push(&u, app);
-                }
-                (l, u, trace)
+                (l, u, trace, expanding_type_app)
             }
         };
+        if new_u.is_some() {
+            tc_u = new_u;
+        }
+        let cur_u = tc_u.as_deref().unwrap_or(u);
+        if let Some(app) = expanding_type_app {
+            expanding_guard.push(&cur_u.seen, app);
+        }
         let cur_env = tc_env.as_ref().unwrap_or(env);
-        tc = __flow_impl(cx, cur_env, (&tc_l, &tc_u), tc_trace)?;
+        tc = __flow_impl(cx, cur_env, (&tc_l, cur_u), tc_trace)?;
     }
     Ok(())
 }
@@ -7896,7 +7900,7 @@ fn sub_t_prelude<'cx>(
 fn __flow_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
-    (l, u): (&Type, &Rc<ConcretizeTData>),
+    (l, u): (&Type, &ConcretizeTData),
     trace: DepthTrace,
 ) -> Result<Option<TailCall>, FlowJsException> {
     print_types_if_verbose(cx, &trace, None, l, u);
@@ -7929,7 +7933,7 @@ fn __flow_impl<'cx>(
         return Ok(None);
     }
     // START OF PATTERN MATCH
-    match (l.deref(), u.deref()) {
+    match (l.deref(), u) {
         // ********
         // * eval *
         // ********
@@ -7965,7 +7969,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForWalk(_),
                 collector,
                 ..
-            } = u.deref()
+            } = u
                 && env.is_reaching_collector(collector)
             {
                 let Some(next_env) = env.push_eval_unless_loop(id) else {
@@ -7988,7 +7992,7 @@ fn __flow_impl<'cx>(
                 return Ok(Some(TailCall::RecFlowInEnv {
                     env: next_env,
                     l: result,
-                    u: u.dupe(),
+                    u: None,
                     trace: DepthTrace::rec_trace(trace),
                     expanding_type_app: None,
                 }));
@@ -8008,7 +8012,7 @@ fn __flow_impl<'cx>(
             // Tail call: in OCaml this is the last call in the match arm
             return Ok(Some(TailCall::RecFlow(
                 result,
-                u.dupe(),
+                None,
                 DepthTrace::rec_trace(trace),
             )));
         }
@@ -8091,7 +8095,7 @@ fn __flow_impl<'cx>(
                 seen,
                 collector,
                 ..
-            } = u.deref()
+            } = u
                 && env.is_reaching_collector(collector)
             {
                 let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
@@ -8104,8 +8108,8 @@ fn __flow_impl<'cx>(
                     return Ok(None);
                 }
                 seen.insert(tvar_id);
-                let u = if tvar.implicit_type_param().is_some() {
-                    type_util::mod_use_op_of_use_t(
+                let u = tvar.implicit_type_param().map(|_| {
+                    Box::new(type_util::mod_use_op_of_use_t(
                         |op| {
                             UseOp::frame(
                                 VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
@@ -8113,11 +8117,9 @@ fn __flow_impl<'cx>(
                             )
                         },
                         u,
-                    )
-                } else {
-                    u.dupe()
-                };
-                let (l, u) = flow_constraint_node_to_use(cx, tvar_id, &u);
+                    ))
+                });
+                let l = cx.resolve_tvar(tvar_id);
                 return Ok(Some(TailCall::RecFlowInEnv {
                     env: next_env,
                     l,
@@ -8132,8 +8134,8 @@ fn __flow_impl<'cx>(
             // (especially EvalT from type sig), so we defend it again here.
             if !u.seen.contains(&tvar_id) {
                 u.seen.insert(tvar_id);
-                let u = if tvar.implicit_type_param().is_some() {
-                    type_util::mod_use_op_of_use_t(
+                let u = tvar.implicit_type_param().map(|_| {
+                    Box::new(type_util::mod_use_op_of_use_t(
                         |op| {
                             UseOp::frame(
                                 VirtualFrameUseOp::ImplicitTypeParam(ImplicitTypeParamLoc(None)),
@@ -8141,11 +8143,9 @@ fn __flow_impl<'cx>(
                             )
                         },
                         u,
-                    )
-                } else {
-                    u.dupe()
-                };
-                let (l, u) = flow_constraint_node_to_use(cx, tvar_id, &u);
+                    ))
+                });
+                let l = cx.resolve_tvar(tvar_id);
                 return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
             }
         }
@@ -8321,19 +8321,18 @@ fn __flow_impl<'cx>(
                     MatchArgIntersections::Reduce
                 }
             };
-            let member_u = Rc::new(ConcretizeTData {
+            let member_u = Box::new(ConcretizeTData {
                 reason: reason.dupe(),
                 kind: ConcretizationKind::ConcretizeForMatchArg {
                     unions: None,
                     keep_bounded: *keep_bounded,
                     intersections: union_intersections,
                 },
-                seen: seen.clone(),
+                seen: Rc::new(ConcretizeSeen::clone(seen)),
                 collector: collector.dupe(),
             });
             flow_all_in_union(cx, env, trace, urep, &member_u)?;
-            let member_data = member_u.deref();
-            seen.extend_seen(&member_data.seen);
+            seen.extend_seen(&member_u.seen);
         }
         (
             DefT(reason, deref!(RendersT(form, _))),
@@ -8467,7 +8466,7 @@ fn __flow_impl<'cx>(
                 if matches!(repos_t.deref(), OpenT(t2) if t2.id() as i32 == tvar_id) {
                     return Ok(Some(TailCall::RecFlow(
                         repos_t,
-                        u.dupe(),
+                        None,
                         DepthTrace::rec_trace(trace),
                     )));
                 }
@@ -8479,7 +8478,7 @@ fn __flow_impl<'cx>(
                 return Ok(Some(TailCall::RecFlowInEnv {
                     env: next_env,
                     l: repos_t,
-                    u: u.dupe(),
+                    u: None,
                     trace: DepthTrace::rec_trace(trace),
                     expanding_type_app: None,
                 }));
@@ -8497,7 +8496,7 @@ fn __flow_impl<'cx>(
             };
             return Ok(Some(TailCall::RecFlow(
                 repos_t,
-                u.dupe(),
+                None,
                 DepthTrace::rec_trace(trace),
             )));
         }
@@ -8574,7 +8573,7 @@ fn __flow_impl<'cx>(
             let (_, _, key_t, _) = &inst.type_args[0];
             let (_, _, val_t, _) = &inst.type_args[1];
 
-            match u.deref() {
+            match u {
                 ConcretizeTData {
                     kind:
                         ConcretizationKind::ConcretizeForMethod {
@@ -8691,7 +8690,7 @@ fn __flow_impl<'cx>(
             && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx) =>
         {
             let (_, _, elem_t, _) = &inst.type_args[0];
-            match u.deref() {
+            match u {
                 ConcretizeTData {
                     kind:
                         ConcretizationKind::ConcretizeForMethod {
@@ -8779,7 +8778,7 @@ fn __flow_impl<'cx>(
         (UnionT(_, rep), _)
             if type_util::optional_slot_type(l).is_some()
                 && !matches!(
-                    u.deref(),
+                    u,
                     ConcretizeTData {
                         kind: ConcretizationKind::ConcretizeForReposLower
                             | ConcretizationKind::ConcretizeForObjectKit
@@ -8790,7 +8789,7 @@ fn __flow_impl<'cx>(
                         ..
                     }
                 )
-                && match u.deref() {
+                && match u {
                     ConcretizeTData {
                         kind: ConcretizationKind::ConcretizeForConditional { distributive, .. },
                         ..
@@ -8830,7 +8829,7 @@ fn __flow_impl<'cx>(
                 Some(ts.dupe()),
                 this_t,
                 ThisTypeAppKind::Value,
-                &Cont::Concretize(u.dupe()),
+                &Cont::Concretize(Rc::new(u.clone())),
             )?;
         }
         // A class's construct signature returns its this-abstracted instance, which the
@@ -8866,7 +8865,7 @@ fn __flow_impl<'cx>(
             _,
         ) => {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
-            let ConcretizeTData { seen, .. } = u.deref();
+            let seen = &u.seen;
             if !seen.is_expanding_type_app(l) {
                 seen.push_expanding_type_app(l.dupe());
                 let result = FlowJs::instantiate_this_class_with_env(
@@ -8879,7 +8878,7 @@ fn __flow_impl<'cx>(
                     ts.dupe(),
                     this,
                     *kind,
-                    &Cont::Concretize(u.dupe()),
+                    &Cont::Concretize(Rc::new(u.clone())),
                 );
                 seen.pop_expanding_type_app();
                 result?;
@@ -8930,7 +8929,7 @@ fn __flow_impl<'cx>(
             )?;
             return Ok(Some(TailCall::RecFlow(
                 t,
-                u.dupe(),
+                None,
                 DepthTrace::rec_trace(trace),
             )));
         }
@@ -8966,10 +8965,7 @@ fn __flow_impl<'cx>(
             // fresh tvar, and the expansion stack only counts growing targs, so an
             // application reappearing within its own expansion (e.g. `type T<X> = T<X>`)
             // would otherwise be expanded until the recursion limit.
-            let seen = {
-                let ConcretizeTData { seen, .. } = u.deref();
-                seen
-            };
+            let seen = &u.seen;
             if !seen.is_expanding_type_app(l)
                 && let Some(env) = instantiation_utils::type_app_expansion::push_unless_loop(
                     cx,
@@ -8995,7 +8991,7 @@ fn __flow_impl<'cx>(
                 return Ok(Some(TailCall::RecFlowInEnv {
                     env,
                     l: t,
-                    u: u.dupe(),
+                    u: None,
                     trace: DepthTrace::rec_trace(trace),
                     expanding_type_app: Some(l.dupe()),
                 }));
@@ -9005,7 +9001,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForWalk(_),
                 collector,
                 ..
-            } = u.deref()
+            } = u
                 && env.is_reaching_collector(collector)
                 && collector.add_if_new(l.dupe())
             {
@@ -9153,7 +9149,7 @@ fn __flow_impl<'cx>(
                 cx,
                 env,
                 l,
-                || Narrowing::Concretize(u.dupe()),
+                || Narrowing::Concretize(Rc::new(u.clone())),
                 |cx| rec_flow(cx, env, trace, (t, u)),
             )?;
         }
@@ -9168,7 +9164,7 @@ fn __flow_impl<'cx>(
                 cx,
                 env,
                 l,
-                || Narrowing::Concretize(u.dupe()),
+                || Narrowing::Concretize(Rc::new(u.clone())),
                 |cx| rec_flow(cx, env, trace, (t, u)),
             )?;
         }
@@ -9432,7 +9428,7 @@ fn __flow_impl<'cx>(
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
         (UnionT(_, rep), _)
-            if match u.deref() {
+            if match u {
                 ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForConditional { distributive, .. },
                     ..
@@ -9504,10 +9500,10 @@ fn __flow_impl<'cx>(
             if let KeptIntersection::New = seen.start_kept_intersection(rep) {
                 let walked = rep.members_iter().try_for_each(|member| {
                     let member_collector = type_collector::TypeCollector::create();
-                    let member_u = Rc::new(ConcretizeTData {
+                    let member_u = Box::new(ConcretizeTData {
                         reason: reason.dupe(),
                         kind: kind.clone(),
-                        seen: seen.for_members(),
+                        seen: Rc::new(seen.for_members()),
                         collector: member_collector.dupe(),
                     });
                     rec_flow(cx, env, trace, (member, &member_u))?;
@@ -9612,14 +9608,14 @@ fn __flow_impl<'cx>(
                 let sub_unions = unions
                     .as_ref()
                     .map(|_| type_collector::TypeCollector::create());
-                let sub_u = Rc::new(ConcretizeTData {
+                let sub_u = Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForMatchArg {
                         unions: sub_unions.dupe(),
                         keep_bounded: *keep_bounded,
                         intersections: MatchArgIntersections::RecordOtherMembers(sub_other.dupe()),
                     },
-                    seen: seen.clone(),
+                    seen: Rc::new(ConcretizeSeen::clone(seen)),
                     collector: sub_collector.dupe(),
                 });
                 match speculation_kit::try_singleton_custom_throw_on_failure(
@@ -9628,8 +9624,7 @@ fn __flow_impl<'cx>(
                     Box::new(|cx, env| rec_flow(cx, env, trace, (member, &sub_u))),
                 ) {
                     Ok(()) => {
-                        let sub_data = sub_u.deref();
-                        seen.extend_seen(&sub_data.seen);
+                        seen.extend_seen(&sub_u.seen);
                         for t in sub_collector.collect_to_vec() {
                             collector.add(t);
                         }
@@ -9654,14 +9649,14 @@ fn __flow_impl<'cx>(
                 }
             }
             if !matched {
-                let fallback_u = Rc::new(ConcretizeTData {
+                let fallback_u = Box::new(ConcretizeTData {
                     reason: reason.dupe(),
                     kind: ConcretizationKind::ConcretizeForMatchArg {
                         unions: unions.dupe(),
                         keep_bounded: *keep_bounded,
                         intersections: MatchArgIntersections::Reduce,
                     },
-                    seen: seen.clone(),
+                    seen: Rc::new(ConcretizeSeen::clone(seen)),
                     collector: collector.dupe(),
                 });
                 rec_flow(cx, env, trace, (l, &fallback_u))?;
@@ -9696,15 +9691,14 @@ fn __flow_impl<'cx>(
                             }
                             kind => (kind.clone(), None),
                         };
-                        let branch_u = Rc::new(ConcretizeTData {
+                        let branch_u = Box::new(ConcretizeTData {
                             reason: data.reason.dupe(),
                             kind: branch_kind,
-                            seen: data.seen.clone(),
+                            seen: Rc::new(ConcretizeSeen::clone(&data.seen)),
                             collector: branch_collector.dupe(),
                         });
                         rec_flow(cx, env, trace, (&member, &branch_u))?;
-                        let branch_data = branch_u.deref();
-                        data.seen.extend_seen(&branch_data.seen);
+                        data.seen.extend_seen(&branch_u.seen);
                         for t in branch_collector.collect_to_vec() {
                             data.collector.add_including_empty(t);
                         }
@@ -9933,7 +9927,7 @@ fn __flow_impl<'cx>(
             _,
         ) if flow_js_utils::object_like_op(u)
             || matches!(
-                u.deref(),
+                u,
                 ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForCallElem,
                     ..
@@ -10540,7 +10534,7 @@ fn __flow_impl<'cx>(
                 cx,
                 env,
                 l,
-                || Narrowing::Concretize(u.dupe()),
+                || Narrowing::Concretize(Rc::new(u.clone())),
                 |cx| rec_flow(cx, env, trace, (t, &u_mod)),
             )?;
         }
@@ -10570,7 +10564,7 @@ fn __flow_impl<'cx>(
                 trace,
                 reason,
                 static_,
-                &Cont::Concretize(u.dupe()),
+                &Cont::Concretize(Rc::new(u.clone())),
             )?;
         }
         // *****************************************
@@ -10796,7 +10790,7 @@ fn __flow_impl<'cx>(
                 helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
             return Ok(Some(TailCall::RecFlow(
                 obj_proto,
-                u.dupe(),
+                None,
                 DepthTrace::rec_trace(trace),
             )));
         }
@@ -10814,7 +10808,7 @@ fn __flow_impl<'cx>(
             )?;
             return Ok(Some(TailCall::RecFlow(
                 fun_proto,
-                u.dupe(),
+                None,
                 DepthTrace::rec_trace(trace),
             )));
         }
@@ -10889,7 +10883,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            match u.deref() {
+            match u {
                 ConcretizeTData {
                     kind: ConcretizationKind::ConcretizeForMethod {
                         use_op,

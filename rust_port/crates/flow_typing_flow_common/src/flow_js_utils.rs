@@ -3537,10 +3537,10 @@ pub fn iter_union<'cx, T, E, F, J>(
     cx: &mut Context<'cx>,
     trace: &DepthTrace,
     rep: &flow_typing_type::type_::union_rep::UnionRep,
-    u: &Rc<ConcretizeTData>,
+    u: &ConcretizeTData,
 ) -> Result<T, E>
 where
-    F: Fn(&mut Context<'cx>, &DepthTrace, (&Type, &Rc<ConcretizeTData>)) -> Result<T, E>,
+    F: Fn(&mut Context<'cx>, &DepthTrace, (&Type, &ConcretizeTData)) -> Result<T, E>,
     J: Fn(T, T) -> T,
 {
     let mut acc = init;

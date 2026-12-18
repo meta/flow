@@ -2872,7 +2872,9 @@ impl FromIterator<ChainLink> for Chain {
 pub struct ConcretizeTData {
     pub reason: Reason,
     pub kind: ConcretizationKind,
-    pub seen: concretize_seen::ConcretizeSeen,
+    /// What the concretization has reached so far, updated in place as it goes. Every copy of the
+    /// concretization shares it; a concretization made from another one gets its own.
+    pub seen: Rc<concretize_seen::ConcretizeSeen>,
     pub collector: type_collector::TypeCollector,
 }
 

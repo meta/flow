@@ -4087,7 +4087,7 @@ pub(super) fn run_predicate_for_filtering_with_env<'cx>(
     env: &FlowJsEnv,
     t: &Type,
     p: &Predicate,
-    tout: &Rc<ConcretizeTData>,
+    tout: &ConcretizeTData,
 ) -> Result<(), JobError> {
     let collector = collect_predicate_for_filtering_with_env(cx, env, t, p)?;
     for t in collector.collect_to_vec().iter() {

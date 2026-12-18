@@ -23,14 +23,6 @@ pub(super) fn flow_constraint_nodes<'cx>(
     rec_flow_t(cx, env, trace, use_op, (&t1, &t2))
 }
 
-pub(super) fn flow_constraint_node_to_use<'cx>(
-    cx: &mut Context<'cx>,
-    id: i32,
-    u: &Rc<ConcretizeTData>,
-) -> (Type, Rc<ConcretizeTData>) {
-    (cx.resolve_tvar(id), u.dupe())
-}
-
 // unification
 
 pub(super) fn unify_flip(use_op: UseOp) -> UseOp {
