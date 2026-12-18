@@ -225,6 +225,7 @@ pub mod opts {
         pub multi_platform_extension_group_mapping: Vec<(FlowSmolStr, Vec<FlowSmolStr>)>,
         pub munge_underscores: bool,
         pub builtin_lib: BuiltinLib,
+        pub no_comment_syntax: bool,
         pub no_implicit_override: bool,
         pub no_reposition: bool,
         pub no_unchecked_indexed_access: bool,
@@ -374,6 +375,7 @@ pub mod opts {
             multi_platform_extension_group_mapping: Vec::new(),
             munge_underscores: false,
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
+            no_comment_syntax: false,
             no_implicit_override: false,
             no_reposition: false,
             no_unchecked_indexed_access: false,
@@ -2200,6 +2202,16 @@ pub mod opts {
                 "experimental.multi_platform.extension_group_mapping",
                 |values, config| multi_platform_extension_group_mapping_parser(values, config),
             ),
+            ("experimental.no_comment_syntax", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.no_comment_syntax = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
             ("experimental.no_reposition", |values, config| {
                 parse_boolean(
                     |opts, v| {

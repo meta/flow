@@ -1,0 +1,10 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:4:10
+
+Cannot resolve name `T`. [cannot-resolve-name]
+
+   4| const b: T = 1; // error: T is not declared
+               ^
+
+
+
+Found 1 error

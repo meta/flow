@@ -279,6 +279,7 @@ impl TsrsDepProvider for FlowTransactionDepProvider {
         let parse_opts = flow_parser::ParseOptions {
             enums: self.options.enums,
             types: false,
+            enable_types_in_comments: !self.options.no_comment_syntax,
             use_strict: self.options.modules_are_use_strict,
             ..Default::default()
         };

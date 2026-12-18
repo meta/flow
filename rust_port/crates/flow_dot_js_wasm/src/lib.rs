@@ -193,6 +193,7 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         hook_compatibility: true,
         lint_severities,
         max_header_tokens: 10,
+        no_comment_syntax: bool_config(config, "experimental.no_comment_syntax", false),
         no_reposition: bool_config(config, "experimental.no_reposition", false),
         oxc_type_feature_parser_rules: bool_config(
             config,
@@ -278,6 +279,7 @@ fn parse_file(file_key: FileKey, content: &str, options: &Options) -> ParsedFile
         false,
         None,
         Some(ParseOptions {
+            enable_types_in_comments: !options.no_comment_syntax,
             oxc_type_feature_parser_rules: options.oxc_type_feature_parser_rules,
             ..PERMISSIVE_PARSE_OPTIONS
         }),
