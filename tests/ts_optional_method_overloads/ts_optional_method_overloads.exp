@@ -357,31 +357,45 @@ References:
           ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:154:8
+Error ---------------------------------------------------------------------------------------------------- test.ts:140:4
+
+Cannot call `ac.m` because `undefined` [1] is not a function. [not-a-function]
+
+   test.ts:140:4
+   140| ac.m('a'); // ERROR: unnarrowed
+           ^
+
+References:
+   defs.d.ts:59:3
+    59|   m?(x: string): number;
+          ^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.ts:155:8
 
 Cannot assign function to `oo.m` because in the first parameter: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.ts:154:8
-   154| oo.m = (x: string): number => 1; // ERROR: missing number overload
+   test.ts:155:8
+   155| oo.m = (x: string): number => 1; // ERROR: missing number overload
                ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    defs.d.ts:17:9
     17|   m?(x: number): string;
                 ^^^^^^ [1]
-   test.ts:154:12
-   154| oo.m = (x: string): number => 1; // ERROR: missing number overload
+   test.ts:155:12
+   155| oo.m = (x: string): number => 1; // ERROR: missing number overload
                    ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:154:21
+Error --------------------------------------------------------------------------------------------------- test.ts:155:21
 
 Cannot assign function to `oo.m` because in the return value: `number` [1] is incompatible with `string` [2].
 [incompatible-type]
 
-   test.ts:154:21
-   154| oo.m = (x: string): number => 1; // ERROR: missing number overload
+   test.ts:155:21
+   155| oo.m = (x: string): number => 1; // ERROR: missing number overload
                             ^^^^^^ [1]
 
 References:
@@ -390,15 +404,15 @@ References:
                          ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:157:5
+Error ---------------------------------------------------------------------------------------------------- test.ts:158:5
 
 Cannot assign `undefined` to `roo.m` because property `m` is not writable. [cannot-write]
 
-   157| roo.m = undefined; // ERROR: cannot-write
+   158| roo.m = undefined; // ERROR: cannot-write
             ^
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:167:1
+Error ---------------------------------------------------------------------------------------------------- test.ts:169:1
 
 All branches are incompatible: [incompatible-use]
  - Either cannot call `toFn` as a standalone function because its `this` parameter requires `ThisOpt` [1] as the
@@ -406,8 +420,8 @@ All branches are incompatible: [incompatible-use]
  - Or cannot call `toFn` as a standalone function because its `this` parameter requires `ThisOpt` [2] as the receiver.
    Call it as a method, or bind it to its receiver before calling it.
 
-   test.ts:167:1
-   167| toFn?.('a'); // ERROR: explicit this mismatch
+   test.ts:169:1
+   169| toFn?.('a'); // ERROR: explicit this mismatch
         ^^^^
 
 References:
@@ -419,62 +433,62 @@ References:
                    ^^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:182:3
+Error ---------------------------------------------------------------------------------------------------- test.ts:184:3
 
 Cannot extend `ReqOver` [1] with `BadSub` [2] because in property `m`: `undefined` [3] is incompatible with
 `(this: this, x: string) => number` [4]. [incompatible-type]
 
-   test.ts:182:3
-   182|   m?(x: string): number; // ERROR: widening required to optional
+   test.ts:184:3
+   184|   m?(x: string): number; // ERROR: widening required to optional
           ^^^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   test.ts:181:26
-   181| interface BadSub extends ReqOver {
+   test.ts:183:26
+   183| interface BadSub extends ReqOver {
                                  ^^^^^^^ [1]
-   test.ts:181:1
+   test.ts:183:1
         v---------------------------------
-   181| interface BadSub extends ReqOver {
-   182|   m?(x: string): number; // ERROR: widening required to optional
-   183|   m?(x: number): string;
-   184| }
+   183| interface BadSub extends ReqOver {
+   184|   m?(x: string): number; // ERROR: widening required to optional
+   185|   m?(x: number): string;
+   186| }
         ^ [2]
    defs.d.ts:87:3
     87|   m(x: string): number;
           ^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:182:3
+Error ---------------------------------------------------------------------------------------------------- test.ts:184:3
 
 Cannot extend `ReqOver` [1] with `BadSub` [2] because in property `m`: `undefined` [3] is incompatible with
 `(this: this, x: number) => string` [4]. [incompatible-type]
 
-   test.ts:182:3
-   182|   m?(x: string): number; // ERROR: widening required to optional
+   test.ts:184:3
+   184|   m?(x: string): number; // ERROR: widening required to optional
           ^^^^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   test.ts:181:26
-   181| interface BadSub extends ReqOver {
+   test.ts:183:26
+   183| interface BadSub extends ReqOver {
                                  ^^^^^^^ [1]
-   test.ts:181:1
+   test.ts:183:1
         v---------------------------------
-   181| interface BadSub extends ReqOver {
-   182|   m?(x: string): number; // ERROR: widening required to optional
-   183|   m?(x: number): string;
-   184| }
+   183| interface BadSub extends ReqOver {
+   184|   m?(x: string): number; // ERROR: widening required to optional
+   185|   m?(x: number): string;
+   186| }
         ^ [2]
    defs.d.ts:88:3
     88|   m(x: number): string;
           ^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:204:11
+Error --------------------------------------------------------------------------------------------------- test.ts:206:11
 
 Cannot call `crossCtor.constructor` because `undefined` [1] is not a function. [not-a-function]
 
-   test.ts:204:11
-   204| crossCtor.constructor(); // ERROR: unnarrowed
+   test.ts:206:11
+   206| crossCtor.constructor(); // ERROR: unnarrowed
                   ^^^^^^^^^^^
 
 References:
@@ -483,44 +497,44 @@ References:
           ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:205:11
+Error --------------------------------------------------------------------------------------------------- test.ts:207:11
 
 Cannot call `localCtor.constructor` because `undefined` [1] is not a function. [not-a-function]
 
-   test.ts:205:11
-   205| localCtor.constructor(); // ERROR: unnarrowed
+   test.ts:207:11
+   207| localCtor.constructor(); // ERROR: unnarrowed
                   ^^^^^^^^^^^
 
 References:
-   test.ts:195:3
-   195|   constructor?(): number;
+   test.ts:197:3
+   197|   constructor?(): number;
           ^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:208:48
+Error --------------------------------------------------------------------------------------------------- test.ts:210:48
 
 Cannot assign `DeclOptCtor` to `badStaticCtor` because in property `constructor`: `undefined` [1] is incompatible with
 `() => number` [2]. [incompatible-type]
 
-   test.ts:208:48
-   208| const badStaticCtor: {constructor(): number} = DeclOptCtor; // ERROR: static constructor? stays optional cross-file
+   test.ts:210:48
+   210| const badStaticCtor: {constructor(): number} = DeclOptCtor; // ERROR: static constructor? stays optional cross-file
                                                        ^^^^^^^^^^^
 
 References:
    defs.d.ts:97:3
     97|   static constructor?(): number;
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   test.ts:208:23
-   208| const badStaticCtor: {constructor(): number} = DeclOptCtor; // ERROR: static constructor? stays optional cross-file
+   test.ts:210:23
+   210| const badStaticCtor: {constructor(): number} = DeclOptCtor; // ERROR: static constructor? stays optional cross-file
                               ^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:210:17
+Error --------------------------------------------------------------------------------------------------- test.ts:212:17
 
 Cannot call `SubCompCtor` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.ts:210:17
-   210| new SubCompCtor(1); // ERROR: computed [KEY_CTOR] does not clobber BaseCtor constructor
+   test.ts:212:17
+   212| new SubCompCtor(1); // ERROR: computed [KEY_CTOR] does not clobber BaseCtor constructor
                         ^ [1]
 
 References:
@@ -529,12 +543,12 @@ References:
                          ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:212:21
+Error --------------------------------------------------------------------------------------------------- test.ts:214:21
 
 Cannot call `LitComputedCtor` because no arguments are expected by default constructor [1]. [extra-arg]
 
-   test.ts:212:21
-   212| new LitComputedCtor(1); // ERROR: computed ['constructor']? is not a constructor
+   test.ts:214:21
+   214| new LitComputedCtor(1); // ERROR: computed ['constructor']? is not a constructor
                             ^
 
 References:
@@ -543,12 +557,12 @@ References:
                              ^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:214:15
+Error --------------------------------------------------------------------------------------------------- test.ts:216:15
 
 Cannot call `BothCtors` with `1` bound to `x` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
 
-   test.ts:214:15
-   214| new BothCtors(1); // ERROR: computed ['constructor'] does not overload explicit constructor
+   test.ts:216:15
+   216| new BothCtors(1); // ERROR: computed ['constructor'] does not overload explicit constructor
                       ^ [1]
 
 References:
@@ -557,13 +571,13 @@ References:
                          ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:227:18
+Error --------------------------------------------------------------------------------------------------- test.ts:229:18
 
 Cannot call `compSandwich.m` with `'a'` bound to `x` because `"a"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.ts:227:18
-   227| compSandwich.m?.('a'); // ERROR: earlier overload shadowed by `m: boolean`
+   test.ts:229:18
+   229| compSandwich.m?.('a'); // ERROR: earlier overload shadowed by `m: boolean`
                          ^^^ [1]
 
 References:
@@ -572,40 +586,40 @@ References:
                       ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:248:5
+Error ---------------------------------------------------------------------------------------------------- test.ts:250:5
 
 Cannot call `lom.m` because `undefined` [1] is not a function. [not-a-function]
 
-   test.ts:248:5
-   248| lom.m('a'); // ERROR: unnarrowed
+   test.ts:250:5
+   250| lom.m('a'); // ERROR: unnarrowed
             ^
 
 References:
-   test.ts:231:3
-   231|   m(x: string): number;
+   test.ts:233:3
+   233|   m(x: string): number;
           ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:249:8
+Error ---------------------------------------------------------------------------------------------------- test.ts:251:8
 
 Cannot call `lomRev.m` because `undefined` [1] is not a function. [not-a-function]
 
-   test.ts:249:8
-   249| lomRev.m('a'); // ERROR: unnarrowed
+   test.ts:251:8
+   251| lomRev.m('a'); // ERROR: unnarrowed
                ^
 
 References:
-   test.ts:235:3
-   235|   m?(x: string): number;
+   test.ts:237:3
+   237|   m?(x: string): number;
           ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:250:5
+Error ---------------------------------------------------------------------------------------------------- test.ts:252:5
 
 Cannot call `xom.m` because `undefined` [1] is not a function. [not-a-function]
 
-   test.ts:250:5
-   250| xom.m('a'); // ERROR: unnarrowed
+   test.ts:252:5
+   252| xom.m('a'); // ERROR: unnarrowed
             ^
 
 References:
@@ -614,61 +628,61 @@ References:
           ^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:257:32
+Error --------------------------------------------------------------------------------------------------- test.ts:259:32
 
 Cannot assign `spreadMethods` to `badSpreadPrint` because
 `{a: number, b: string, m?: ((x: string) => number) | ((x: number) => string)}` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.ts:257:32
-   257| const badSpreadPrint: number = spreadMethods; // ERROR: prints exact object type, not `?`
+   test.ts:259:32
+   259| const badSpreadPrint: number = spreadMethods; // ERROR: prints exact object type, not `?`
                                        ^^^^^^^^^^^^^
 
 References:
-   test.ts:256:30
-   256| declare const spreadMethods: SpreadAB;
+   test.ts:258:30
+   258| declare const spreadMethods: SpreadAB;
                                      ^^^^^^^^ [1]
-   test.ts:257:23
-   257| const badSpreadPrint: number = spreadMethods; // ERROR: prints exact object type, not `?`
+   test.ts:259:23
+   259| const badSpreadPrint: number = spreadMethods; // ERROR: prints exact object type, not `?`
                               ^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.ts:260:31
+Error --------------------------------------------------------------------------------------------------- test.ts:262:31
 
 Cannot assign `spreadInter` to `badInterPrint` because `{b: string, m?: number & ((x: number) => string)}` [1] is
 incompatible with `number` [2]. [incompatible-type]
 
-   test.ts:260:31
-   260| const badInterPrint: number = spreadInter; // ERROR: prints exact object type, not `?`
+   test.ts:262:31
+   262| const badInterPrint: number = spreadInter; // ERROR: prints exact object type, not `?`
                                       ^^^^^^^^^^^
 
 References:
-   test.ts:259:28
-   259| declare const spreadInter: {...InterSpreadB};
+   test.ts:261:28
+   261| declare const spreadInter: {...InterSpreadB};
                                    ^^^^^^^^^^^^^^^^^ [1]
-   test.ts:260:22
-   260| const badInterPrint: number = spreadInter; // ERROR: prints exact object type, not `?`
+   test.ts:262:22
+   262| const badInterPrint: number = spreadInter; // ERROR: prints exact object type, not `?`
                              ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.ts:287:1
+Error ---------------------------------------------------------------------------------------------------- test.ts:289:1
 
 Cannot call `restTefb.baseMethod` because `{baseMethod(this: TsExtendsFlowBase): number}` [1] is incompatible with
 `TsExtendsFlowBase` [2]. For example, property `tag` is missing in `{baseMethod(this: TsExtendsFlowBase): number}` [1]
 but exists in `{tag: string, ...}` [2]. [incompatible-type]
 
-   test.ts:287:1
-   287| restTefb.baseMethod(); // ERROR: receiver missing `tag` (original `this` type preserved)
+   test.ts:289:1
+   289| restTefb.baseMethod(); // ERROR: receiver missing `tag` (original `this` type preserved)
         ^^^^^^^^
 
 References:
-   test.ts:285:26
-   285| const {tag: _tefbTag, ...restTefb} = tefb;
+   test.ts:287:26
+   287| const {tag: _tefbTag, ...restTefb} = tefb;
                                  ^^^^^^^^ [1]
-   test.ts:281:11
-   281| interface TsExtendsFlowBase extends FlowBase {
+   test.ts:283:11
+   283| interface TsExtendsFlowBase extends FlowBase {
                   ^^^^^^^^^^^^^^^^^ [2]
 
 
 
-Found 41 errors
+Found 42 errors

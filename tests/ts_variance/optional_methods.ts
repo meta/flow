@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
 export interface OptionalReturn<T> {
   return?(value?: T): T;
 }
@@ -66,3 +73,23 @@ const missingMethod: {cb(value: Animal): void} = optionalNarrow; // ERROR
 
 declare const optionalGenericNarrow: {cb?<T>(value: T, animal: Dog): T};
 const optionalGenericMethod: OptionalGenericMethod = optionalGenericNarrow;
+
+// Optional method property vs index signature, implicit instantiation, Required, Readonly, `in` narrowing
+declare const optMethodObj: {m?(): number};
+const dictFnOk: {[k: string]: () => number} = optMethodObj;
+declare function inferDict<T>(x: {[k: string]: T}): T;
+const inferredDictFn: () => number = inferDict(optMethodObj);
+declare const reqOptObj: Required<{m?(): number}>;
+const reqOptRes: number = reqOptObj.m();
+const roOptObj: Readonly<{m?(): number}> = {};
+declare const inexactObj: {x: number};
+const roOptFromInexact: Readonly<{x: number; m?(): number}> = inexactObj;
+if ('m' in optMethodObj) {
+  const narrowedRes: number | undefined = optMethodObj.m?.();
+}
+declare const unionOptM: {tag: 'a'; m?(): number} | {tag: 'b'};
+if (!('m' in unionOptM)) {
+  const stillUnion: 'a' | 'b' = unionOptM.tag;
+  const notJustB: 'b' = unionOptM.tag; // ERROR
+}
+const missingFromOptMethod: {m(): number} = optMethodObj; // ERROR

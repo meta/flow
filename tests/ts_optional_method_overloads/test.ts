@@ -137,6 +137,7 @@ const ac1: number | undefined = ac.m?.('a');
 const ac2: string | undefined = ac.m?.(1);
 const acs1: number | undefined = AmbientCls.s?.('a');
 const acs2: string | undefined = AmbientCls.s?.(1);
+ac.m('a'); // ERROR: unnarrowed
 
 // 7. Computed unique symbol keys
 declare const si: SymIface;
@@ -155,6 +156,7 @@ oo.m = (x: string): number => 1; // ERROR: missing number overload
 
 declare const roo: Readonly<OptOver>;
 roo.m = undefined; // ERROR: cannot-write
+const rooAsOo: OptOver = roo;
 
 declare const reqoo: Required<OptOver>;
 const reqoo1: number = reqoo.m('a');

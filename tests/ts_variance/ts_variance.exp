@@ -304,115 +304,151 @@ References:
                                                        ^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------- optional_methods.ts:48:46
+Error ---------------------------------------------------------------------------------------- optional_methods.ts:55:46
 
 Cannot assign `narrow` to `functionField` because `{cb(value: Dog): void}` [1] is incompatible with
 `OptionalFunctionField` [2]. For example, property `bark` is missing in `Animal` [3] but exists in `Dog` [4].
 [incompatible-type]
 
-   optional_methods.ts:48:46
-   48| const functionField: OptionalFunctionField = narrow; // ERROR
+   optional_methods.ts:55:46
+   55| const functionField: OptionalFunctionField = narrow; // ERROR
                                                     ^^^^^^
 
 References:
-   optional_methods.ts:39:30
-   39| export declare const narrow: {cb(value: Dog): void};
+   optional_methods.ts:46:30
+   46| export declare const narrow: {cb(value: Dog): void};
                                     ^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods.ts:48:22
-   48| const functionField: OptionalFunctionField = narrow; // ERROR
+   optional_methods.ts:55:22
+   55| const functionField: OptionalFunctionField = narrow; // ERROR
                             ^^^^^^^^^^^^^^^^^^^^^ [2]
-   optional_methods.ts:26:16
-   26|   cb?: (value: Animal) => void;
+   optional_methods.ts:33:16
+   33|   cb?: (value: Animal) => void;
                       ^^^^^^ [3]
-   optional_methods.ts:39:41
-   39| export declare const narrow: {cb(value: Dog): void};
+   optional_methods.ts:46:41
+   46| export declare const narrow: {cb(value: Dog): void};
                                                ^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------- optional_methods.ts:57:41
+Error ---------------------------------------------------------------------------------------- optional_methods.ts:64:41
 
 Cannot assign `unrelated` to `unrelatedMethod` because `{cb(value: number): void}` [1] is incompatible with
 `OptionalMethod` [2]. For example, property `name` is missing in `Number` [3] but exists in `Animal` [4].
 [incompatible-type]
 
-   optional_methods.ts:57:41
-   57| const unrelatedMethod: OptionalMethod = unrelated; // ERROR
+   optional_methods.ts:64:41
+   64| const unrelatedMethod: OptionalMethod = unrelated; // ERROR
                                                ^^^^^^^^^
 
 References:
-   optional_methods.ts:56:26
-   56| declare const unrelated: {cb(value: number): void};
+   optional_methods.ts:63:26
+   63| declare const unrelated: {cb(value: number): void};
                                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods.ts:57:24
-   57| const unrelatedMethod: OptionalMethod = unrelated; // ERROR
+   optional_methods.ts:64:24
+   64| const unrelatedMethod: OptionalMethod = unrelated; // ERROR
                               ^^^^^^^^^^^^^^ [2]
-   optional_methods.ts:56:37
-   56| declare const unrelated: {cb(value: number): void};
+   optional_methods.ts:63:37
+   63| declare const unrelated: {cb(value: number): void};
                                            ^^^^^^ [3]
-   optional_methods.ts:18:14
-   18|   cb?(value: Animal): void;
+   optional_methods.ts:25:14
+   25|   cb?(value: Animal): void;
                     ^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------- optional_methods.ts:60:54
+Error ---------------------------------------------------------------------------------------- optional_methods.ts:67:54
 
 Cannot assign `wrongReturn` to `returnMismatch` because in property `cb` > the return value: `number` [1] is
 incompatible with `string` [2]. [incompatible-type]
 
-   optional_methods.ts:60:54
-   60| const returnMismatch: {cb?(value: Animal): string} = wrongReturn; // ERROR
+   optional_methods.ts:67:54
+   67| const returnMismatch: {cb?(value: Animal): string} = wrongReturn; // ERROR
                                                             ^^^^^^^^^^^
 
 References:
-   optional_methods.ts:59:45
-   59| declare const wrongReturn: {cb(value: Dog): number};
+   optional_methods.ts:66:45
+   66| declare const wrongReturn: {cb(value: Dog): number};
                                                    ^^^^^^ [1]
-   optional_methods.ts:60:44
-   60| const returnMismatch: {cb?(value: Animal): string} = wrongReturn; // ERROR
+   optional_methods.ts:67:44
+   67| const returnMismatch: {cb?(value: Animal): string} = wrongReturn; // ERROR
                                                   ^^^^^^ [2]
 
 
-Error ---------------------------------------------------------------------------------------- optional_methods.ts:63:39
+Error ---------------------------------------------------------------------------------------- optional_methods.ts:70:39
 
 Cannot assign `extraArgument` to `arityMismatch` because `{cb(value: Dog, extra: number): void}` [1] is incompatible
 with `OptionalMethod` [2]. For example, `(value: Dog, extra: number) => void` [3] requires another argument from
 function type [4]. [incompatible-type]
 
-   optional_methods.ts:63:39
-   63| const arityMismatch: OptionalMethod = extraArgument; // ERROR
+   optional_methods.ts:70:39
+   70| const arityMismatch: OptionalMethod = extraArgument; // ERROR
                                              ^^^^^^^^^^^^^
 
 References:
-   optional_methods.ts:62:30
-   62| declare const extraArgument: {cb(value: Dog, extra: number): void};
+   optional_methods.ts:69:30
+   69| declare const extraArgument: {cb(value: Dog, extra: number): void};
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods.ts:63:22
-   63| const arityMismatch: OptionalMethod = extraArgument; // ERROR
+   optional_methods.ts:70:22
+   70| const arityMismatch: OptionalMethod = extraArgument; // ERROR
                             ^^^^^^^^^^^^^^ [2]
-   optional_methods.ts:62:31
-   62| declare const extraArgument: {cb(value: Dog, extra: number): void};
+   optional_methods.ts:69:31
+   69| declare const extraArgument: {cb(value: Dog, extra: number): void};
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
-   optional_methods.ts:18:3
-   18|   cb?(value: Animal): void;
+   optional_methods.ts:25:3
+   25|   cb?(value: Animal): void;
          ^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ---------------------------------------------------------------------------------------- optional_methods.ts:65:50
+Error ---------------------------------------------------------------------------------------- optional_methods.ts:72:50
 
 Cannot assign `optionalNarrow` to `missingMethod` because in property `cb`: `undefined` [1] is incompatible with
 `(value: Animal) => void` [2]. [incompatible-type]
 
-   optional_methods.ts:65:50
-   65| const missingMethod: {cb(value: Animal): void} = optionalNarrow; // ERROR
+   optional_methods.ts:72:50
+   72| const missingMethod: {cb(value: Animal): void} = optionalNarrow; // ERROR
                                                         ^^^^^^^^^^^^^^
 
 References:
-   optional_methods.ts:40:39
-   40| export declare const optionalNarrow: {cb?(value: Dog): void};
+   optional_methods.ts:47:39
+   47| export declare const optionalNarrow: {cb?(value: Dog): void};
                                              ^^^^^^^^^^^^^^^^^^^^^ [1]
-   optional_methods.ts:65:23
-   65| const missingMethod: {cb(value: Animal): void} = optionalNarrow; // ERROR
+   optional_methods.ts:72:23
+   72| const missingMethod: {cb(value: Animal): void} = optionalNarrow; // ERROR
                              ^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------- optional_methods.ts:93:25
+
+Cannot assign `unionOptM.tag` to `notJustB` because in at least one member of `"a" | "b"` [1]: `"a"` [2] is incompatible
+with `"b"` [3]. [incompatible-type]
+
+   optional_methods.ts:93:25
+   93|   const notJustB: 'b' = unionOptM.tag; // ERROR
+                               ^^^^^^^^^^^^^ [1]
+
+References:
+   optional_methods.ts:90:32
+   90| declare const unionOptM: {tag: 'a'; m?(): number} | {tag: 'b'};
+                                      ^^^ [2]
+   optional_methods.ts:93:19
+   93|   const notJustB: 'b' = unionOptM.tag; // ERROR
+                         ^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------- optional_methods.ts:95:45
+
+Cannot assign `optMethodObj` to `missingFromOptMethod` because in property `m`: `undefined` [1] is incompatible with
+`() => number` [2]. [incompatible-type]
+
+   optional_methods.ts:95:45
+   95| const missingFromOptMethod: {m(): number} = optMethodObj; // ERROR
+                                                   ^^^^^^^^^^^^
+
+References:
+   optional_methods.ts:78:30
+   78| declare const optMethodObj: {m?(): number};
+                                    ^^^^^^^^^^^^ [1]
+   optional_methods.ts:95:30
+   95| const missingFromOptMethod: {m(): number} = optMethodObj; // ERROR
+                                    ^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------- optional_methods_consumer.js:24:46
@@ -426,17 +462,17 @@ Cannot assign `narrow` to `functionField` because `{cb(value: Dog): void}` [1] i
                                                     ^^^^^^
 
 References:
-   optional_methods.ts:39:30
-   39| export declare const narrow: {cb(value: Dog): void};
+   optional_methods.ts:46:30
+   46| export declare const narrow: {cb(value: Dog): void};
                                     ^^^^^^^^^^^^^^^^^^^^^^ [1]
    optional_methods_consumer.js:24:22
    24| const functionField: OptionalFunctionField = narrow; // ERROR
                             ^^^^^^^^^^^^^^^^^^^^^ [2]
-   optional_methods.ts:26:16
-   26|   cb?: (value: Animal) => void;
+   optional_methods.ts:33:16
+   33|   cb?: (value: Animal) => void;
                       ^^^^^^ [3]
-   optional_methods.ts:39:41
-   39| export declare const narrow: {cb(value: Dog): void};
+   optional_methods.ts:46:41
+   46| export declare const narrow: {cb(value: Dog): void};
                                                ^^^ [4]
 
 
@@ -642,4 +678,4 @@ References:
 
 
 
-Found 31 errors
+Found 33 errors

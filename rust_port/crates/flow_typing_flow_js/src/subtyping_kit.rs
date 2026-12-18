@@ -3349,7 +3349,8 @@ fn flow_obj_to_obj<'cx>(
                     if property::is_optional(up) && lit {
                     } else if property::is_optional(up)
                         && property::polarity(up) == Polarity::Positive
-                        && obj_type::is_exact(&lflags.obj_kind)
+                        && (obj_type::is_exact(&lflags.obj_kind)
+                            || strictness_kind.is_typescript_loose())
                     {
                         let propref = mk_propref();
                         FlowJs::lookup_with_env(
@@ -3627,14 +3628,6 @@ fn flow_obj_to_obj<'cx>(
              (name, up)| {
                 match up.deref() {
                     PropertyInner::Field(fd) if fd.polarity == Polarity::Neutral && fd.optional => {
-                        rhs_neutral_optional.push(name);
-                        ups_to_flow_any.push(up);
-                    }
-                    PropertyInner::Method {
-                        optional: true,
-                        writable: true,
-                        ..
-                    } => {
                         rhs_neutral_optional.push(name);
                         ups_to_flow_any.push(up);
                     }
