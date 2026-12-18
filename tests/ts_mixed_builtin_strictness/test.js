@@ -11,6 +11,10 @@ tsDogFlowBox as FlowBuiltinBox<TsAnimal>; // ERROR: Flow generic with TypeScript
 'inherited' as typeof tsMethodKeys; // OK
 'other' as typeof tsMethodKeys; // ERROR
 
+// An inherited TypeScript method has no `this` type, like an own one.
+declare var tsMethods: TsMethods;
+tsMethods as {own: () => void, inherited: () => void}; // OK
+
 // An inherited key still selects the keyed overload rather than the `string` fallback.
 tsListener.on('mousedown', 1); // OK
 tsListener.on('custom', 1); // ERROR: the keyed overload types `custom` as `string`.

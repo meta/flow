@@ -49,19 +49,19 @@ References:
                   ^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:16:12
+Error ---------------------------------------------------------------------------------------------------- test.js:20:12
 
 Cannot call `tsListener.on` because: [incompatible-type]
  - Either `1` [1] is incompatible with `string` [2].
  - Or `1` [1] is incompatible with `string` [3].
 
-   test.js:16:12
-   16| tsListener.on('custom', 1); // ERROR: the keyed overload types `custom` as `string`.
+   test.js:20:12
+   20| tsListener.on('custom', 1); // ERROR: the keyed overload types `custom` as `string`.
                   ^^
 
 References:
-   test.js:16:25
-   16| tsListener.on('custom', 1); // ERROR: the keyed overload types `custom` as `string`.
+   test.js:20:25
+   20| tsListener.on('custom', 1); // ERROR: the keyed overload types `custom` as `string`.
                                ^ [1]
    b_ts.d.ts:24:11
    24|   custom: string;
@@ -71,25 +71,25 @@ References:
                                  ^^^^^^ [3]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:23:1
+Error ----------------------------------------------------------------------------------------------------- test.js:27:1
 
 Cannot cast `tsIfaceClass` to `{name: string | number, ...}` because `{name: string, ...}` [1] is incompatible with
 `Object` [2]. [incompatible-type]
 
-   test.js:23:1
-   23| tsIfaceClass as {name: string | number, ...}; // ERROR: a null prototype, but `name` is OK.
+   test.js:27:1
+   27| tsIfaceClass as {name: string | number, ...}; // ERROR: a null prototype, but `name` is OK.
        ^^^^^^^^^^^^
 
 References:
    b_ts.d.ts:52:11
    52| interface TsIface {
                  ^^^^^^^ [1]
-   test.js:23:17
-   23| tsIfaceClass as {name: string | number, ...}; // ERROR: a null prototype, but `name` is OK.
+   test.js:27:17
+   27| tsIfaceClass as {name: string | number, ...}; // ERROR: a null prototype, but `name` is OK.
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:24:1
+Error ----------------------------------------------------------------------------------------------------- test.js:28:1
 
 Cannot cast `FlowStatics` to `{s: number | string, ...}` because in property `s`: `number` [1] is not exactly the same
 as `number | string` [2]. [incompatible-type]
@@ -99,44 +99,44 @@ The above-mentioned two types must be the same because property `s` is invariant
 - Or make property `s` in `{s: number | string, ...}` [4] readonly. See
 https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   test.js:24:1
-   24| FlowStatics as {s: number | string, ...}; // ERROR: Flow fields are invariant.
+   test.js:28:1
+   28| FlowStatics as {s: number | string, ...}; // ERROR: Flow fields are invariant.
        ^^^^^^^^^^^
 
 References:
    a_flow.js:20:13
    20|   static s: number;
                    ^^^^^^ [1]
-   test.js:24:20
-   24| FlowStatics as {s: number | string, ...}; // ERROR: Flow fields are invariant.
+   test.js:28:20
+   28| FlowStatics as {s: number | string, ...}; // ERROR: Flow fields are invariant.
                           ^^^^^^^^^^^^^^^ [2]
    a_flow.js:19:15
    19| declare class FlowStatics {
                      ^^^^^^^^^^^ [3]
-   test.js:24:16
-   24| FlowStatics as {s: number | string, ...}; // ERROR: Flow fields are invariant.
+   test.js:28:16
+   28| FlowStatics as {s: number | string, ...}; // ERROR: Flow fields are invariant.
                       ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:25:1
+Error ----------------------------------------------------------------------------------------------------- test.js:29:1
 
 Cannot cast `FlowNs` to `{v: number | string, ...}` because property `v` is read-only in `{readonly v: number}` [1] but
 writable in `{v: number | string, ...}` [2]. [incompatible-variance]
 
-   test.js:25:1
-   25| FlowNs as {v: number | string, ...}; // ERROR: read-only in Flow.
+   test.js:29:1
+   29| FlowNs as {v: number | string, ...}; // ERROR: read-only in Flow.
        ^^^^^^
 
 References:
    a_flow.js:22:19
    22| declare namespace FlowNs {
                          ^^^^^^ [1]
-   test.js:25:11
-   25| FlowNs as {v: number | string, ...}; // ERROR: read-only in Flow.
+   test.js:29:11
+   29| FlowNs as {v: number | string, ...}; // ERROR: read-only in Flow.
                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:31:1
+Error ----------------------------------------------------------------------------------------------------- test.js:35:1
 
 Cannot cast `mergedIface.arr` to `Array<number | string>` because in array element: `number` [1] is not exactly the same
 as `number | string` [2]. [incompatible-type]
@@ -146,66 +146,66 @@ The above-mentioned two types must be the same because arrays are invariantly ty
 - Or make `Array<number | string>` [4] a `ReadonlyArray`.
 See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
 
-   test.js:31:1
-   31| mergedIface.arr as Array<number | string>; // ERROR: a Flow array is invariant.
+   test.js:35:1
+   35| mergedIface.arr as Array<number | string>; // ERROR: a Flow array is invariant.
        ^^^^^^^^^^^^^^^
 
 References:
    a_flow.js:26:14
    26|   arr: Array<number>;
                     ^^^^^^ [1]
-   test.js:31:26
-   31| mergedIface.arr as Array<number | string>; // ERROR: a Flow array is invariant.
+   test.js:35:26
+   35| mergedIface.arr as Array<number | string>; // ERROR: a Flow array is invariant.
                                 ^^^^^^^^^^^^^^^ [2]
    a_flow.js:26:8
    26|   arr: Array<number>;
               ^^^^^^^^^^^^^ [3]
-   test.js:31:20
-   31| mergedIface.arr as Array<number | string>; // ERROR: a Flow array is invariant.
+   test.js:35:20
+   35| mergedIface.arr as Array<number | string>; // ERROR: a Flow array is invariant.
                           ^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
-Error ----------------------------------------------------------------------------------------------------- test.js:33:1
+Error ----------------------------------------------------------------------------------------------------- test.js:37:1
 
 Cannot cast `mergedBox` to `MergedBox<number | string>` because in type argument `T` [1]: `string` [2] is incompatible
 with `number` [3]. [incompatible-type]
 
-   test.js:33:1
-   33| mergedBox as MergedBox<number | string>; // ERROR: primary declaration in a_flow.js is Flow (invariant).
+   test.js:37:1
+   37| mergedBox as MergedBox<number | string>; // ERROR: primary declaration in a_flow.js is Flow (invariant).
        ^^^^^^^^^
 
 References:
    b_ts.d.ts:59:21
    59| interface MergedBox<T> {
                            ^ [1]
-   test.js:33:33
-   33| mergedBox as MergedBox<number | string>; // ERROR: primary declaration in a_flow.js is Flow (invariant).
+   test.js:37:33
+   37| mergedBox as MergedBox<number | string>; // ERROR: primary declaration in a_flow.js is Flow (invariant).
                                        ^^^^^^ [2]
-   test.js:32:34
-   32| declare var mergedBox: MergedBox<number>;
+   test.js:36:34
+   36| declare var mergedBox: MergedBox<number>;
                                         ^^^^^^ [3]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:43:22
+Error ---------------------------------------------------------------------------------------------------- test.js:47:22
 
 Cannot extend `FlowBuiltinNode` [1] with `FlowBuiltinSubNode` [2] because in property `clone` > the first parameter:
 `FlowBuiltinSubNode` [3] is incompatible with `unknown` [4]. [incompatible-type]
 
-   test.js:43:22
-   43|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
+   test.js:47:22
+   47|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
                             ^^^^^^^^^^^^^^^^^^ [3]
 
 References:
-   test.js:42:34
-   42| class FlowBuiltinSubNode extends FlowBuiltinNode {
+   test.js:46:34
+   46| class FlowBuiltinSubNode extends FlowBuiltinNode {
                                         ^^^^^^^^^^^^^^^ [1]
-   test.js:42:1
+   test.js:46:1
        v-------------------------------------------------
-   42| class FlowBuiltinSubNode extends FlowBuiltinNode {
-   43|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
-   44|     return new FlowBuiltinSubNode();
-   45|   }
-   46| }
+   46| class FlowBuiltinSubNode extends FlowBuiltinNode {
+   47|   static clone(node: FlowBuiltinSubNode): FlowBuiltinSubNode { // ERROR: overrides a Flow method.
+   48|     return new FlowBuiltinSubNode();
+   49|   }
+   50| }
        ^ [2]
    a_flow.js:34:22
    34|   static clone(data: unknown): FlowBuiltinNode;
