@@ -12,4 +12,6 @@ type HasModel<TModel extends Lines> = Readonly<{model: () => ?TModel, ...}>;
 declare function check<TModel extends Lines>(ref: Readonly<{current: ?HasModel<TModel>}>): void;
 declare const ref: {current: ?Full};
 
-check(ref);
+// The last `model` method gives `TModel = Model | PairModel`, outside `Lines`. tsc accepts this
+// call only because it replaces an inferred type outside its constraint by the constraint.
+check(ref); // error

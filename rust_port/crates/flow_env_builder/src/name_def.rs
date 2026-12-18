@@ -2885,6 +2885,25 @@ impl<'a> DefFinder<'a> {
         params.iter().map(Self::name_of_param).collect()
     }
 
+    /// The leading parameters without a default or `?`, which a call must pass.
+    fn required_params(params: &[ast::function::Param<ALoc, ALoc>]) -> i32 {
+        params
+            .iter()
+            .take_while(|param| match param {
+                ast::function::Param::RegularParam {
+                    argument, default, ..
+                } => {
+                    default.is_none()
+                        && !matches!(
+                            argument,
+                            ast::pattern::Pattern::Identifier { inner, .. } if inner.optional
+                        )
+                }
+                ast::function::Param::ParamProperty { .. } => true,
+            })
+            .count() as i32
+    }
+
     fn visit_function(
         &mut self,
         scope_kind: &ScopeKind,
@@ -3014,7 +3033,9 @@ impl<'a> DefFinder<'a> {
                         )]
                     } else {
                         let decomp =
-                            HintDecomposition::new(HintDecompositionInner::DecompFuncReturn);
+                            HintDecomposition::new(HintDecompositionInner::DecompFuncReturn(
+                                Self::required_params(params_list),
+                            ));
                         Hint::decompose(decomp, func_return_hints.clone())
                     }
                 }

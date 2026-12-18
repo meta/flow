@@ -709,13 +709,14 @@ struct Walker<'e> {
     /// The type applications expanded above, by the address of their expansion.
     expanded_from: std::cell::RefCell<BTreeMap<usize, Type>>,
     /// Pairs whose evidence depends on the solution of other markers (a conditional type whose
-    /// check type mentions an unsolved marker), walked again after the other arguments.
-    deferred: Vec<(Type, Type)>,
+    /// check type mentions an unsolved marker), walked again after the other arguments, each with
+    /// `contravariant` as it was.
+    deferred: Vec<(Type, Type, bool)>,
     second_pass: bool,
     /// Spreads of a marker against an object whose other operands have markers inside, walked
     /// again at the end of the walk: if the marker has evidence by then, the spread is evaluated
     /// with it and walked against the object.
-    pending_spreads: Vec<(Type, Type)>,
+    pending_spreads: Vec<(Type, Type, bool)>,
     spreads_pass: bool,
     /// The pairs that the walk is comparing structurally, with how deeply their type arguments
     /// nest on each side.
@@ -738,6 +739,11 @@ struct Walker<'e> {
     in_bound: bool,
     /// Set while the arguments other than generic values are walked.
     in_args: bool,
+    /// Set where tsc infers from the upper bound of a pair rather than the lower one: where the walk
+    /// swaps the sides of a pair, as a parameter type, as `inferFromContravariantTypes` flips
+    /// `contravariant` (tsgo `internal/checker/inference.go`), and in the result against the
+    /// hint, which tsc infers from to the return type.
+    contravariant: bool,
     /// AST location of the currently walked direct call argument.
     current_loc: Option<ALoc>,
     /// The props of object literal arguments that are generic values, with the props they flow
@@ -870,8 +876,8 @@ enum SeenChange {
 struct Snapshot {
     vars: BTreeMap<SubstName, Bounds>,
     seen_len: usize,
-    deferred: Vec<(Type, Type)>,
-    pending_spreads: Vec<(Type, Type)>,
+    deferred: Vec<(Type, Type, bool)>,
+    pending_spreads: Vec<(Type, Type, bool)>,
     spread_tuple_pairs: Vec<(Type, Type)>,
     generic_props_len: usize,
 }
@@ -1046,6 +1052,7 @@ impl<'e> Walker<'e> {
             in_hint: false,
             in_bound: false,
             in_args: false,
+            contravariant: false,
             current_loc: None,
             generic_props: Vec::new(),
             collect_all_bounds: false,
@@ -1148,14 +1155,17 @@ impl<'e> Walker<'e> {
     fn walk_again<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
-        pairs: Vec<(Type, Type)>,
+        pairs: Vec<(Type, Type, bool)>,
     ) -> Result<(), FlowJsException> {
-        for (l, u) in pairs {
+        for (l, u, contravariant) in pairs {
             let key = (addr(&l), addr(&u));
             if let Some(pair) = self.seen.remove(&key) {
                 self.seen_log.push(SeenChange::Removed(key, pair));
             }
-            self.walk(cx, &l, &u)?;
+            let prev = std::mem::replace(&mut self.contravariant, contravariant);
+            let walked = self.walk(cx, &l, &u);
+            self.contravariant = prev;
+            walked?;
         }
         Ok(())
     }
@@ -1208,6 +1218,14 @@ impl<'e> Walker<'e> {
         let prev = std::mem::replace(&mut self.current_loc, loc);
         let result = f(self);
         self.current_loc = prev;
+        result
+    }
+
+    /// Runs `f`, which walks a pair with its sides swapped.
+    fn flipped<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        self.contravariant = !self.contravariant;
+        let result = f(self);
+        self.contravariant = !self.contravariant;
         result
     }
 
@@ -1384,7 +1402,7 @@ impl<'e> Walker<'e> {
             });
         }
         self.walk(cx, l, u)?;
-        self.walk(cx, u, l)
+        self.flipped(|this| this.walk(cx, u, l))
     }
 
     /// Two slots, as unification compares them (`unify_slots`): two required slots are invariant,
@@ -1402,7 +1420,7 @@ impl<'e> Walker<'e> {
             return Ok(());
         }
         self.walk_slot(cx, (l, lopt), (u, uopt))?;
-        self.walk_slot(cx, (u, uopt), (l, lopt))
+        self.flipped(|this| this.walk_slot(cx, (u, uopt), (l, lopt)))
     }
 
     /// The values of one slot flowing into another, as `flow_slot` does: only the declared type
@@ -1506,7 +1524,7 @@ impl<'e> Walker<'e> {
     ) -> Result<(), FlowJsException> {
         match polarity {
             Polarity::Positive => self.walk(cx, l, u),
-            Polarity::Negative => self.walk(cx, u, l),
+            Polarity::Negative => self.flipped(|this| this.walk(cx, u, l)),
             Polarity::Neutral => self.walk_invariant(cx, l, u),
         }
     }
@@ -2110,17 +2128,33 @@ impl<'e> Walker<'e> {
                 let members: Vec<Type> = rep.members_iter().duped().collect();
                 self.walk_to_union(cx, &l, members)
             }
-            // Overloads against overloads: each overload of the upper bound against the one of the
-            // lower bound as far from the last, or the first.
-            (TypeInner::IntersectionT(_, lrep), TypeInner::IntersectionT(_, urep))
-                if self.all_funs(cx, lrep) && self.all_funs(cx, urep) =>
+            // Overloads, as tsc infers from them (`inferFromSignatures`): each signature of the
+            // target meets the signature of the source as far from the last, or the first, a
+            // generic one as its base signature. The source is the lower bound, or the upper bound
+            // where the walk swaps sides.
+            (TypeInner::IntersectionT(..), _) | (_, TypeInner::IntersectionT(..))
+                if let Some(ls) = self.signatures(cx, &l)
+                    && let Some(us) = self.signatures(cx, &u) =>
             {
-                let lmembers: Vec<Type> = lrep.members_iter().duped().collect();
-                let umembers: Vec<Type> = urep.members_iter().duped().collect();
-                let (ln, un) = (lmembers.len(), umembers.len());
-                for (i, m) in umembers.iter().enumerate() {
-                    let l = &lmembers[(ln + i).saturating_sub(un)];
-                    self.walk(cx, l, m)?;
+                let (sources, targets) = if self.contravariant {
+                    (&us, &ls)
+                } else {
+                    (&ls, &us)
+                };
+                for (i, target) in targets.iter().enumerate() {
+                    let source = &sources[(sources.len() + i).saturating_sub(targets.len())];
+                    // Two generic signatures are compared with their type parameters in common.
+                    let source = if self.is_generic_fun(cx, target) {
+                        source.dupe()
+                    } else {
+                        self.base_signature(cx, source)
+                    };
+                    let (l, u) = if self.contravariant {
+                        (target, &source)
+                    } else {
+                        (&source, target)
+                    };
+                    self.walk(cx, l, u)?;
                 }
                 Ok(())
             }
@@ -2687,7 +2721,7 @@ impl<'e> Walker<'e> {
                 for (ltp, utp) in lp.tparams.iter().zip(up.tparams.iter()) {
                     let lbound = subst(cx, &lmap, &ltp.bound);
                     let ubound = subst(cx, &umap, &utp.bound);
-                    self.walk(cx, &ubound, &lbound)?;
+                    self.flipped(|this| this.walk(cx, &ubound, &lbound))?;
                 }
                 let lbody = subst(cx, &lmap, &lp.t_out);
                 let ubody = subst(cx, &umap, &up.t_out);
@@ -2908,7 +2942,7 @@ impl<'e> Walker<'e> {
                     }
                     _ => lc.renders.dupe(),
                 };
-                self.walk(cx, &uconfig, &lconfig)?;
+                self.flipped(|this| this.walk(cx, &uconfig, &lconfig))?;
                 self.walk(cx, &lrenders, &urenders)
             }
             // An array flows to an object type through its builtin class.
@@ -2990,7 +3024,7 @@ impl<'e> Walker<'e> {
                     self.evaluate(cx, l, &d)?
                 };
                 match config {
-                    Some(config) => self.walk(cx, &uc.config, &config)?,
+                    Some(config) => self.flipped(|this| this.walk(cx, &uc.config, &config))?,
                     // With markers in the class, its config is stuck on them: the props it
                     // declares, through the `React.Component` it extends.
                     None => {
@@ -3001,7 +3035,7 @@ impl<'e> Walker<'e> {
                         if let Some(props) = self.class_component_props(cx, &instance)? {
                             let config = self.evaluated(cx, &uc.config)?;
                             let snapshot = self.snapshot();
-                            self.walk(cx, &config, &props)?;
+                            self.flipped(|this| this.walk(cx, &config, &props))?;
                             if !self.agrees_with(cx, &snapshot.vars)? {
                                 self.restore(snapshot);
                             }
@@ -3306,7 +3340,7 @@ impl<'e> Walker<'e> {
         let snapshot =
             (*kind == flow_common::hint::HintKind::BestEffortHint).then(|| self.snapshot());
         self.in_hint = true;
-        self.walk(cx, result, hint)?;
+        self.flipped(|this| this.walk(cx, result, hint))?;
         self.in_hint = false;
         if let Some(snapshot) = snapshot {
             let partial = flow_js_utils::tvar_visitors::has_placeholders(cx, hint);
@@ -4189,10 +4223,12 @@ impl<'e> Walker<'e> {
         for (i, up) in uf.params.iter().enumerate() {
             let ut = type_util::slot_value_t(&up.t, up.optional);
             if let Some(lp) = lparams.get(i) {
-                self.walk_to_slot(cx, &ut, &lp.t, lp.optional)?;
+                self.flipped(|this| this.walk_to_slot(cx, &ut, &lp.t, lp.optional))?;
             } else if let Some(lrest) = &lrest {
                 match self.rest_elem(cx, lrest, i - ln) {
-                    Some((elem, optional)) => self.walk_to_slot(cx, &ut, &elem, optional)?,
+                    Some((elem, optional)) => {
+                        self.flipped(|this| this.walk_to_slot(cx, &ut, &elem, optional))?
+                    }
                     None => into_lrest.push(ut.dupe()),
                 }
             } else {
@@ -4207,12 +4243,13 @@ impl<'e> Walker<'e> {
                 match self.rest_elem(cx, urest, i - un) {
                     Some((elem, optional)) => {
                         let elem = type_util::slot_value_t(&elem, optional);
-                        self.walk_to_slot(cx, &elem, &lp.t, lp.optional)?
+                        self.flipped(|this| this.walk_to_slot(cx, &elem, &lp.t, lp.optional))?
                     }
                     // Past the end of a tuple, the caller passes nothing.
                     None if finite => {
                         let reason = type_util::reason_of_t(urest).dupe();
-                        self.walk_to_slot(cx, &void::why(reason), &lp.t, lp.optional)?;
+                        let void = void::why(reason);
+                        self.flipped(|this| this.walk_to_slot(cx, &void, &lp.t, lp.optional))?;
                     }
                     // When it is not an array, the reversal below covers them.
                     None => {}
@@ -4223,7 +4260,8 @@ impl<'e> Walker<'e> {
         // A caller of `u` passes nothing for `l`'s extra parameters.
         if urest.is_none() {
             for lp in lparams.iter().skip(un) {
-                self.walk_to_slot(cx, &void::why(reason.dupe()), &lp.t, lp.optional)?;
+                let void = void::why(reason.dupe());
+                self.flipped(|this| this.walk_to_slot(cx, &void, &lp.t, lp.optional))?;
             }
         }
         match (&urest, &lrest) {
@@ -4236,7 +4274,7 @@ impl<'e> Walker<'e> {
                     &uf.rest_param,
                     uf.strictness_kind,
                 )?;
-                self.walk(cx, &tuple, lrest)?;
+                self.flipped(|this| this.walk(cx, &tuple, lrest))?;
             }
             // `u`'s rest parameter feeds `l`'s remaining parameters: it is a subtype of their tuple,
             // as the flow-based solve's reversal builds it.
@@ -4248,13 +4286,13 @@ impl<'e> Walker<'e> {
                     &lrest_param,
                     lf.strictness_kind,
                 )?;
-                self.walk(cx, urest, &tuple)?;
+                self.flipped(|this| this.walk(cx, urest, &tuple))?;
             }
             // `u`'s remaining parameters are the arguments `l`'s rest parameter receives.
             (_, Some(lrest)) if !self.rest_is_array(cx, lrest) && uf.rest_param.is_none() => {
                 let args = std::mem::take(&mut into_lrest);
                 let args = self.rest_args(cx, ureason, args, None);
-                self.walk(cx, &args, lrest)?;
+                self.flipped(|this| this.walk(cx, &args, lrest))?;
             }
             // When `l`'s parameters also took elements of an array `u`'s rest parameter spreads,
             // `l`'s rest parameter receives a new array of the remaining elements. So does a marker
@@ -4270,7 +4308,7 @@ impl<'e> Walker<'e> {
                     .map(|param| type_util::slot_value_t(&param.t, param.optional))
                     .collect();
                 let args = self.rest_args(cx, ureason, args, Some(elem));
-                self.walk(cx, &args, lrest)?;
+                self.flipped(|this| this.walk(cx, &args, lrest))?;
             }
             // `u`'s rest parameter is a tuple: `l`'s rest parameter receives `u`'s parameters past
             // `l`'s and the elements of that tuple, as the call builds them (`multiflow_args`): an
@@ -4290,7 +4328,7 @@ impl<'e> Walker<'e> {
                 // tuple makes it.
                 let rest = tuple_rest(&self.resolve(cx, urest));
                 let args = self.rest_args(cx, ureason, args, rest);
-                self.walk(cx, &args, lrest)?;
+                self.flipped(|this| this.walk(cx, &args, lrest))?;
             }
             (_, Some(lrest)) if !self.rest_is_array(cx, lrest) => {
                 let tuple = reverse_resolve_spread_multiflow_subtype_full_no_resolution(
@@ -4300,9 +4338,9 @@ impl<'e> Walker<'e> {
                     &uf.rest_param,
                     uf.strictness_kind,
                 )?;
-                self.walk(cx, &tuple, lrest)?;
+                self.flipped(|this| this.walk(cx, &tuple, lrest))?;
             }
-            (Some(urest), Some(lrest)) => self.walk(cx, urest, lrest)?,
+            (Some(urest), Some(lrest)) => self.flipped(|this| this.walk(cx, urest, lrest))?,
             _ => {}
         }
         // As in subtyping, the types of two type guards are unified unless the upper one is
@@ -4318,7 +4356,7 @@ impl<'e> Walker<'e> {
         }
         // As in subtyping, receivers are compared unless both are methods.
         if !(lf.this_t.1.is_method() && uf.this_t.1.is_method()) {
-            self.walk(cx, &uf.this_t.0, &lf.this_t.0)?;
+            self.flipped(|this| this.walk(cx, &uf.this_t.0, &lf.this_t.0))?;
         }
         if crate::subtyping_kit::ignores_return(cx, uf, |cx, t| self.concretize(cx, t))? {
             return Ok(());
@@ -4381,7 +4419,7 @@ impl<'e> Walker<'e> {
                 property::write_slot_of_property_type(up, None),
             )
         {
-            self.walk_slot(cx, (&uw.0, uw.1), (&lw.0, lw.1))?;
+            self.flipped(|this| this.walk_slot(cx, (&uw.0, uw.1), (&lw.0, lw.1)))?;
         }
         Ok(())
     }
@@ -4403,10 +4441,10 @@ impl<'e> Walker<'e> {
         match (lpole, upole) {
             (Polarity::Neutral, Polarity::Neutral) => self.walk_invariant(cx, lt, ut),
             (_, Polarity::Positive) => self.walk(cx, lt, ut),
-            (_, Polarity::Negative) => self.walk(cx, ut, lt),
+            (_, Polarity::Negative) => self.flipped(|this| this.walk(cx, ut, lt)),
             (_, Polarity::Neutral) => {
                 self.walk(cx, lt, ut)?;
-                self.walk(cx, ut, lt)
+                self.flipped(|this| this.walk(cx, ut, lt))
             }
         }
     }
@@ -5397,7 +5435,7 @@ impl<'e> Walker<'e> {
             }
             (ArrType::TupleAT(l), ArrType::ArrayAT(u)) => {
                 self.walk(cx, &l.elem_t, &u.elem_t)?;
-                self.walk(cx, &u.elem_t, &l.elem_t)
+                self.flipped(|this| this.walk(cx, &u.elem_t, &l.elem_t))
             }
             (ArrType::ArrayAT(l), ArrType::TupleAT(u)) => match &l.tuple_view {
                 Some(view) => {
@@ -5549,7 +5587,7 @@ impl<'e> Walker<'e> {
                             self.walk_slot(cx, (t1, opt1), (t2, uopt))?;
                         }
                         (_, Polarity::Negative) => {
-                            self.walk_slot(cx, (t2, uopt), (t1, opt1))?;
+                            self.flipped(|this| this.walk_slot(cx, (t2, uopt), (t1, opt1)))?;
                         }
                         (_, Polarity::Neutral) => {
                             self.walk_invariant_slots(cx, (t1, opt1), (t2, uopt))?;
@@ -5873,7 +5911,9 @@ impl<'e> Walker<'e> {
             (_, Polarity::Neutral) if strictness.is_typescript_loose() => {
                 self.walk_slot(cx, (&l.t, l.optional), (&u.t, uopt))
             }
-            (_, Polarity::Negative) => self.walk_slot(cx, (&u.t, uopt), (&l.t, l.optional)),
+            (_, Polarity::Negative) => {
+                self.flipped(|this| this.walk_slot(cx, (&u.t, uopt), (&l.t, l.optional)))
+            }
             (_, Polarity::Neutral) => {
                 self.walk_invariant_slots(cx, (&l.t, l.optional), (&u.t, uopt))
             }
@@ -6905,6 +6945,53 @@ impl<'e> Walker<'e> {
     fn all_funs<'cx>(&self, cx: &mut Context<'cx>, rep: &inter_rep::InterRep) -> bool {
         rep.members_iter()
             .all(|m| matches!(self.head(cx, m), Head::Fun))
+    }
+
+    /// The signatures of `t`: the overloads of an intersection of functions, or a function alone.
+    fn signatures<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Option<Vec<Type>> {
+        match t.deref() {
+            TypeInner::IntersectionT(_, rep) => self
+                .all_funs(cx, rep)
+                .then(|| rep.members_iter().duped().collect()),
+            _ => matches!(self.head(cx, t), Head::Fun).then(|| vec![t.dupe()]),
+        }
+    }
+
+    /// A generic signature with its type parameters replaced by their bounds, as tsc's
+    /// `getBaseSignature` gives an overload it infers from: the bounds are substituted into each
+    /// other once per type parameter but one, and what still mentions a type parameter, a circular
+    /// bound, takes `any` in its place.
+    fn base_signature<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> Type {
+        let resolved = self.resolve(cx, t);
+        let TypeInner::DefT(_, d) = resolved.deref() else {
+            return t.dupe();
+        };
+        let DefTInner::PolyT(p) = d.deref() else {
+            return t.dupe();
+        };
+        let mapper: FlowOrdMap<SubstName, Type> = (p.tparams.iter())
+            .map(|tparam| (tparam.name.dupe(), tparam.bound.dupe()))
+            .collect();
+        let mut bounds = mapper.dupe();
+        for _ in 1..p.tparams.len() {
+            bounds = (bounds.iter())
+                .map(|(name, bound)| (name.dupe(), subst(cx, &mapper, bound)))
+                .collect();
+        }
+        let eraser: FlowOrdMap<SubstName, Type> = (p.tparams.iter())
+            .map(|tparam| (tparam.name.dupe(), any_t::untyped(tparam.reason.dupe())))
+            .collect();
+        let bounds: FlowOrdMap<SubstName, Type> = (bounds.iter())
+            .map(|(name, bound)| (name.dupe(), subst(cx, &eraser, bound)))
+            .collect();
+        subst(cx, &bounds, &p.t_out)
+    }
+
+    fn is_generic_fun<'cx>(&self, cx: &mut Context<'cx>, t: &Type) -> bool {
+        matches!(
+            self.resolve(cx, t).deref(),
+            TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::PolyT(_))
+        )
     }
 
     fn evidence_count(&self) -> usize {
@@ -7940,7 +8027,7 @@ impl<'e> Walker<'e> {
             Destructor::ConditionalType(c) => match self.eval_conditional(cx, u, true)? {
                 Some(branch) => self.walk(cx, l, &branch),
                 None if !self.second_pass => {
-                    self.deferred.push((l.dupe(), u.dupe()));
+                    self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     Ok(())
                 }
                 // An undecided conditional type is bounded by the union of its branches, as one
@@ -7983,7 +8070,7 @@ impl<'e> Walker<'e> {
                     && !self.mentions(cx, l) =>
             {
                 if self.rest_waits(cx, d) {
-                    self.deferred.push((l.dupe(), u.dupe()));
+                    self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     return Ok(());
                 }
                 // The props to remove may depend on other markers (`Omit<T, keyof U>`): those
@@ -8016,7 +8103,7 @@ impl<'e> Walker<'e> {
                 // pair waits for the second pass.
                 let slice_pairs = self.spread_slice_pairs(cx, l, head_slice.as_ref(), todo_rev);
                 if !slice_pairs.is_empty() && !self.second_pass {
-                    self.deferred.push((l.dupe(), u.dupe()));
+                    self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     return Ok(());
                 }
                 let acc = match head_slice {
@@ -8077,7 +8164,7 @@ impl<'e> Walker<'e> {
                 if !self.mentions(cx, l) =>
             {
                 if self.spread_waits(cx, type_, d) {
-                    self.deferred.push((l.dupe(), u.dupe()));
+                    self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     return Ok(());
                 }
                 if let Destructor::ReactCheckComponentConfig { props } = d.deref()
@@ -8110,7 +8197,7 @@ impl<'e> Walker<'e> {
                         Some(solution) if !is_placeholder(&solution) => solution,
                         Some(_) => return self.give_up(cx, "destructor", l, u),
                         None if !self.second_pass => {
-                            self.deferred.push((l.dupe(), u.dupe()));
+                            self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                             return Ok(());
                         }
                         None => return self.give_up(cx, "destructor", l, u),
@@ -8315,7 +8402,7 @@ impl<'e> Walker<'e> {
             // The config check flows the config to the props as the `ReactConfig` tool makes it.
             let config =
                 (self.react_config(cx, &uc.config, None)?).unwrap_or_else(|| uc.config.dupe());
-            self.walk_to_slot(cx, &config, &props, optional)?;
+            self.flipped(|this| this.walk_to_slot(cx, &config, &props, optional))?;
         }
         self.walk(cx, &lf.return_t, &uc.renders)
     }
@@ -8446,7 +8533,7 @@ impl<'e> Walker<'e> {
                             return Ok(());
                         }
                         if !self.second_pass {
-                            self.deferred.push((l.dupe(), u.dupe()));
+                            self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                             return Ok(());
                         }
                         return self.give_up(cx, "spread of unknown length", l, u);
@@ -8882,7 +8969,7 @@ impl<'e> Walker<'e> {
             Destructor::ConditionalType(_) => match self.eval_conditional(cx, l, false)? {
                 Some(branch) => self.walk(cx, &branch, u),
                 None if !self.second_pass => {
-                    self.deferred.push((l.dupe(), u.dupe()));
+                    self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     Ok(())
                 }
                 None => Ok(()),
@@ -8906,7 +8993,7 @@ impl<'e> Walker<'e> {
                 if !self.mentions(cx, u) =>
             {
                 if self.rest_waits(cx, d) {
-                    self.deferred.push((l.dupe(), u.dupe()));
+                    self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     return Ok(());
                 }
                 if let Some((target, d)) = self.reversal_target(cx, type_, d)? {
@@ -8942,12 +9029,13 @@ impl<'e> Walker<'e> {
                                 object::spread::Operand::Slice(s) => self.slice_mentions(cx, s),
                             }))
                     {
-                        self.pending_spreads.push((l.dupe(), u.dupe()));
+                        self.pending_spreads
+                            .push((l.dupe(), u.dupe(), self.contravariant));
                     }
                     return Ok(());
                 }
                 if self.spread_waits(cx, type_, d) {
-                    self.deferred.push((l.dupe(), u.dupe()));
+                    self.deferred.push((l.dupe(), u.dupe(), self.contravariant));
                     return Ok(());
                 }
                 // The config of a component with only a rest parameter is that parameter's type.
@@ -10985,7 +11073,7 @@ fn solve_targs_in_snapshot<'cx>(
                                 }
                                 if let Some((hint, _)) = return_hint {
                                     walker.in_hint = true;
-                                    walker.walk(cx, &f.return_t, hint)?;
+                                    walker.flipped(|w| w.walk(cx, &f.return_t, hint))?;
                                     walker.in_hint = false;
                                 }
                                 walker.walk_deferred(cx)?;

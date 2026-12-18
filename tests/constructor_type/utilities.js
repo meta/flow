@@ -32,12 +32,8 @@ type Bad2 = InstanceType<() => void>; // ERROR: function is not a constructor
 // (a) direct `new` dispatches both overloads (regression check for
 //     receiver typing: the `this` binding is normalized on every leaf
 //     of the intersection so neither overload is rejected at call time);
-// (b) `ConstructorParameters` reaches an overloaded construct sig.
-// NOTE: TS-style inference picks the LAST overload for `infer Args`, so
-// in TS [1] errors and ["s"] is OK. Flow currently picks the first
-// overload — a divergence to be addressed alongside Flow's broader
-// overload-handling story (call dispatch, structural subtype, infer)
-// rather than as a one-off here.
+// (b) `ConstructorParameters` reaches an overloaded construct sig: as in
+//     TS, `infer Args` is inferred from the LAST overload.
 declare class Overloaded {
     x: number;
     constructor(x: number): void;
@@ -47,8 +43,8 @@ new Overloaded(1); // OK — number overload, no receiver error
 new Overloaded("s"); // OK — string overload, no receiver error
 new Overloaded(true); // ERROR: neither overload accepts boolean
 type OverloadedParams = ConstructorParameters<typeof Overloaded>;
-const op1: OverloadedParams = [1]; // OK in Flow (first overload); TS would error
-const op2: OverloadedParams = ["s"]; // ERROR in Flow (first overload); TS would accept
+const op1: OverloadedParams = [1]; // ERROR: the last overload takes a string
+const op2: OverloadedParams = ["s"]; // OK
 type OverloadedInstance = InstanceType<typeof Overloaded>;
 declare const oi: OverloadedInstance;
 oi.x as number; // OK — InstanceType<typeof Overloaded> is Overloaded

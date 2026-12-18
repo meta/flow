@@ -721,7 +721,7 @@ mod tests {
         mk_eval_hint_test(
             "number",
             "(string, number) => number",
-            vec![DecompFuncReturn],
+            vec![DecompFuncReturn(0)],
         );
     }
 
@@ -730,7 +730,7 @@ mod tests {
         mk_eval_hint_test(
             "number",
             "?(string, number) => number",
-            vec![DecompFuncReturn],
+            vec![DecompFuncReturn(0)],
         );
     }
 

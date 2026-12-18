@@ -1077,12 +1077,81 @@ Cannot cast `box` to `string` because `Box` [1] is incompatible with `string` [2
        ^^^
 
 References:
-   interface_construct_signature.js:8:25
-    8|   new (length: number): Box;
-                               ^^^ [1]
+   interface_construct_signature.js:9:39
+    9|   new (items: ReadonlyArray<number>): Box;
+                                             ^^^ [1]
    interface_construct_signature.js:18:8
    18| box as string; // error
               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------ intersection_contextual_signature.js:9:18
+
+Cannot assign function to `two` because `(x: string, y: string) => number` [1] requires another argument from function
+type [2]. [incompatible-type]
+
+   intersection_contextual_signature.js:9:18
+   9| const two: Two = (x: string, y: string) => pick(); // error: not a `(x: string) => string`
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   intersection_contextual_signature.js:8:13
+   8| type Two = ((x: string) => string) & ((x: string, y: string) => number);
+                  ^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------ intersection_contextual_signature.js:9:44
+
+Cannot assign function to `two` because in the return value: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   intersection_contextual_signature.js:9:44
+   9| const two: Two = (x: string, y: string) => pick(); // error: not a `(x: string) => string`
+                                                 ^^^^^^
+
+References:
+   intersection_contextual_signature.js:8:65
+   8| type Two = ((x: string) => string) & ((x: string, y: string) => number);
+                                                                      ^^^^^^ [1]
+   intersection_contextual_signature.js:8:28
+   8| type Two = ((x: string) => string) & ((x: string, y: string) => number);
+                                 ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- intersection_contextual_signature.js:30:39
+
+Cannot assign function to `sameGeneric` because in the return value: `unknown` [1] is incompatible with `Array<T>` [2].
+[incompatible-type]
+
+   intersection_contextual_signature.js:30:39
+   30| const sameGeneric: SameGeneric = x => pick(); // error (tsc: ok)
+                                             ^^^^^^
+
+References:
+   intersection_contextual_signature.js:5:23
+    5| declare function pick<T>(): T;
+                             ^ [1]
+   intersection_contextual_signature.js:29:34
+   29| type SameGeneric = (<T>(x: T) => Array<T>) & (<T>(x: T) => Set<T>);
+                                        ^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------- intersection_contextual_signature.js:30:39
+
+Cannot assign function to `sameGeneric` because in the return value: `unknown` [1] is incompatible with `Set<T>` [2].
+[incompatible-type]
+
+   intersection_contextual_signature.js:30:39
+   30| const sameGeneric: SameGeneric = x => pick(); // error (tsc: ok)
+                                             ^^^^^^
+
+References:
+   intersection_contextual_signature.js:5:23
+    5| declare function pick<T>(): T;
+                             ^ [1]
+   intersection_contextual_signature.js:29:60
+   29| type SameGeneric = (<T>(x: T) => Array<T>) & (<T>(x: T) => Set<T>);
+                                                                  ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------- intersection_inexact_object.js:21:29
@@ -1118,6 +1187,25 @@ References:
    intersection_lower.js:6:9
    6| i(a) as empty; // error: `string`
               ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------- intersection_props.js:17:1
+
+Cannot call `check` because in type argument `TModel`: properties `lineCount` and `lineLength` are missing in
+`PairModel` [1] but exist in `{lineCount(this: Lines): number, lineLength(this: Lines, n: number): number, ...}` [2].
+[incompatible-type]
+
+   intersection_props.js:17:1
+   17| check(ref); // error
+       ^^^^^
+
+References:
+   intersection_props.js:3:31
+    3| type Base = {model(): Model | PairModel | null, focus(): void, ...};
+                                     ^^^^^^^^^ [1]
+   intersection_props.js:12:39
+   12| declare function check<TModel extends Lines>(ref: Readonly<{current: ?HasModel<TModel>}>): void;
+                                             ^^^^^ [2]
 
 
 Error -------------------------------------------------------------------------------- intersection_union_member.js:11:1
@@ -1756,50 +1844,118 @@ References:
                     ^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------ overloads_against_signature.js:8:17
+Error ------------------------------------------------------------------------------- overloads_against_signature.js:8:1
 
-Cannot call `apply` with `parse` bound to `f` because: [incompatible-type]
- - Either in the first parameter: `string` [1] is incompatible with array literal [2].
- - Or in the return value: `ReadonlyArray<number>` [3] is incompatible with `number` [4].
+Cannot cast `n` to `number` because `ReadonlyArray<number>` [1] is incompatible with `number` [2]. [incompatible-type]
 
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
-
-   overloads_against_signature.js:8:17
-   8| const n = apply(parse, ['1']); // error: the first overload takes a string
-                      ^^^^^
+   overloads_against_signature.js:8:1
+   8| n as number; // error
+      ^
 
 References:
-   overloads_against_signature.js:1:31
-   1| declare function parse(input: string): number;
-                                    ^^^^^^ [1]
-   overloads_against_signature.js:8:24
-   8| const n = apply(parse, ['1']); // error: the first overload takes a string
-                             ^^^^^ [2]
    overloads_against_signature.js:2:55
    2| declare function parse(input: ReadonlyArray<string>): ReadonlyArray<number>;
-                                                            ^^^^^^^^^^^^^^^^^^^^^ [3]
-   overloads_against_signature.js:1:40
-   1| declare function parse(input: string): number;
-                                             ^^^^^^ [4]
+                                                            ^^^^^^^^^^^^^^^^^^^^^ [1]
+   overloads_against_signature.js:8:6
+   8| n as number; // error
+           ^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------ overloads_against_signature.js:10:1
+Error ------------------------------------------------------------------------------ overloads_against_signature.js:30:1
 
-Cannot cast `n` to `ReadonlyArray<number>` because `number` [1] is incompatible with `ReadonlyArray<number>` [2].
-[incompatible-type]
+Cannot cast `listen(...)` to `number` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
 
-   overloads_against_signature.js:10:1
-   10| n as ReadonlyArray<number>; // error
-       ^
+   overloads_against_signature.js:30:1
+   30| listen((em: StrEmitter) => {}) as number; // error
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   overloads_against_signature.js:1:40
-    1| declare function parse(input: string): number;
-                                              ^^^^^^ [1]
-   overloads_against_signature.js:10:6
-   10| n as ReadonlyArray<number>; // error
-            ^^^^^^^^^^^^^^^^^^^^^ [2]
+   overloads_against_signature.js:25:11
+   25|   emit(e: string): void;
+                 ^^^^^^ [1]
+   overloads_against_signature.js:30:35
+   30| listen((em: StrEmitter) => {}) as number; // error
+                                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ overloads_against_signature.js:32:1
+
+Cannot cast `listenEmptyFirst(...)` to `number` because `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   overloads_against_signature.js:32:1
+   32| listenEmptyFirst((em: StrEmitter) => {}) as number; // error
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+References:
+   overloads_against_signature.js:25:11
+   25|   emit(e: string): void;
+                 ^^^^^^ [1]
+   overloads_against_signature.js:32:45
+   32| listenEmptyFirst((em: StrEmitter) => {}) as number; // error
+                                                   ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ overloads_against_signature.js:38:1
+
+Cannot cast `1` to `InferUnderParam<(f: (x: string) => void) => void>` because `1` [1] is incompatible with
+`string` [2]. [incompatible-type]
+
+   overloads_against_signature.js:38:1
+   38| 1 as InferUnderParam<(f: (x: string) => void) => void>; // error
+       ^ [1]
+
+References:
+   overloads_against_signature.js:38:6
+   38| 1 as InferUnderParam<(f: (x: string) => void) => void>; // error
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ overloads_against_signature.js:46:1
+
+Cannot call `callOrNull` because `R` [1] is underconstrained by call of `callOrNull` [2]. Either add explicit type
+arguments or cast the expression to your expected type. [underconstrained-implicit-instantiation]
+
+   overloads_against_signature.js:46:1
+   46| callOrNull(conv);
+       ^^^^^^^^^^
+
+References:
+   overloads_against_signature.js:45:29
+   45| declare function callOrNull<R>(f: ((x: string) => R) | null): R;
+                                   ^ [1]
+   overloads_against_signature.js:46:1
+   46| callOrNull(conv);
+       ^^^^^^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ overloads_against_signature.js:53:1
+
+Cannot cast `fromCtor` to `Array<number>` because in array element: `unknown` [1] is not exactly the same as
+`number` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because arrays are invariantly typed. To fix the error,
+- Either make `Array<unknown>` [3] and `Array<number>` [4] exactly the same
+- Or make `Array<number>` [4] a `ReadonlyArray`.
+See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-that-takes-an-arraystring-number.
+
+   overloads_against_signature.js:53:1
+   53| fromCtor as Array<number>; // error
+       ^^^^^^^^
+
+References:
+   overloads_against_signature.js:50:23
+   50| declare function ctor<T>(...items: Array<T>): Array<T>;
+                             ^ [1]
+   overloads_against_signature.js:53:19
+   53| fromCtor as Array<number>; // error
+                         ^^^^^^ [2]
+   overloads_against_signature.js:50:47
+   50| declare function ctor<T>(...items: Array<T>): Array<T>;
+                                                     ^^^^^^^^ [3]
+   overloads_against_signature.js:53:13
+   53| fromCtor as Array<number>; // error
+                   ^^^^^^^^^^^^^ [4]
 
 
 Error ------------------------------------------------------------------------------------ overloads_result_hint.js:24:9
@@ -2279,4 +2435,4 @@ References:
 
 
 
-Found 124 errors
+Found 133 errors

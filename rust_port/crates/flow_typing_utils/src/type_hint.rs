@@ -1221,6 +1221,80 @@ fn functions_taking_param<'cx>(
     ))
 }
 
+/// The contextual signature of a function, or, for several signatures combined, the return type
+/// of their combination.
+enum ContextualSignature {
+    Signature(Type),
+    Return(Type),
+}
+
+/// The contextual signature that a function requiring `required` leading parameters takes from
+/// its hint, as tsc's `getContextualCallSignature` finds it (tsgo
+/// `internal/checker/checker.go:10281`): of an intersection of functions, the signatures that take
+/// that many parameters; one of them if one is left, else their combination, which
+/// `getIntersectedSignatures` (`checker.go:10290`) makes only of signatures whose type
+/// parameters agree, here of signatures without any, returning the intersection of their return
+/// types. Several generic signatures, or none, give no contextual signature. Another hint is its
+/// own contextual signature.
+fn contextual_call_signature<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    t: &Type,
+    required: usize,
+) -> Result<Option<ContextualSignature>, FlowJsException> {
+    let itself = Ok(Some(ContextualSignature::Signature(t.dupe())));
+    let concrete =
+        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, t)?;
+    let [inter] = concrete.as_slice() else {
+        return itself;
+    };
+    let TypeInner::IntersectionT(_, rep) = inter.deref() else {
+        return itself;
+    };
+    let mut signatures = Vec::new();
+    for member in rep.members_iter() {
+        let member =
+            FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, reason, member)?;
+        let [member] = member.as_slice() else {
+            return itself;
+        };
+        let TypeInner::DefT(_, def) = member.deref() else {
+            return itself;
+        };
+        let (func, generic) = match def.deref() {
+            DefTInner::FunT(_, func) => (func, false),
+            DefTInner::PolyT(poly)
+                if let TypeInner::DefT(_, def) = poly.t_out.deref()
+                    && let DefTInner::FunT(_, func) = def.deref() =>
+            {
+                (func, true)
+            }
+            _ => return itself,
+        };
+        // `isAritySmaller`
+        if func.rest_param.is_some() || func.params.len() >= required {
+            signatures.push((member.dupe(), func.return_t.dupe(), generic));
+        }
+    }
+    match signatures.as_slice() {
+        [] => Ok(None),
+        [(signature, _, _)] => Ok(Some(ContextualSignature::Signature(signature.dupe()))),
+        [(_, r0, false), (_, r1, false), rest @ ..]
+            if rest.iter().all(|(_, _, generic)| !generic) =>
+        {
+            let rest = rest.iter().map(|(_, r, _)| r.dupe()).collect();
+            Ok(Some(ContextualSignature::Return(Type::new(
+                TypeInner::IntersectionT(
+                    reason.dupe(),
+                    inter_rep::make(r0.dupe(), r1.dupe(), rest),
+                ),
+            ))))
+        }
+        _ => Ok(None),
+    }
+}
+
 fn is_empty_tuple(t: &Type) -> bool {
     if let TypeInner::DefT(_, def) = t.deref()
         && let DefTInner::ArrT(arr) = def.deref()
@@ -1731,7 +1805,12 @@ fn type_of_hint_decomposition<'cx>(
                     },
                 )?)
             }
-            ConcrHintDecompositionInner::DecompFuncReturn => {
+            ConcrHintDecompositionInner::DecompFuncReturn(required) => {
+                let t = match contextual_call_signature(cx, env, reason, &t, *required as usize)? {
+                    None => return Err(UnconstrainedTvarException.into()),
+                    Some(ContextualSignature::Return(return_t)) => return Ok(return_t),
+                    Some(ContextualSignature::Signature(t)) => t,
+                };
                 let concrete_types = FlowJs::possible_concrete_types_for_inspection_with_env(
                     cx, env, None, reason, &t,
                 )?;
@@ -2478,7 +2557,7 @@ fn evaluate_hint_ops<'cx>(
         // TypeScript's `unwrapReturnType`: neither result is instantiated.
         HintInstantiation::Contextual
             if let Some(i) = ops.iter().rposition(|(_, op)| {
-                matches!(op.inner(), ConcrHintDecompositionInner::DecompFuncReturn)
+                matches!(op.inner(), ConcrHintDecompositionInner::DecompFuncReturn(_))
             }) =>
         {
             let (contextual, unwrap) = ops.split_at(i + 1);

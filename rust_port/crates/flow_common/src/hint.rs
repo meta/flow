@@ -139,7 +139,7 @@ impl<CX: ContextFamily, T, TArgs, Args, PropsAndChildren>
                 )
             }
             DecompCallSpread(i) => format!("Decomp_CallSpread ({})", i),
-            DecompFuncReturn => "Decomp_FuncReturn".to_string(),
+            DecompFuncReturn(required) => format!("Decomp_FuncReturn ({})", required),
             CompImmediateFuncCall => "Comp_ImmediateFuncCall".to_string(),
             CompMaybeT => "Comp_MaybeT".to_string(),
             DecompJsxProps => "Decomp_JsxProps".to_string(),
@@ -206,7 +206,7 @@ impl<T, TArgs, Args, PropsAndChildren> HintDecomposition<(), T, TArgs, Args, Pro
             DecompFuncParam(i, s, p) => DecompFuncParam(i.clone(), *s, p.dupe()),
             DecompFuncRest(i, p) => DecompFuncRest(i.clone(), p.dupe()),
             DecompCallSpread(i) => DecompCallSpread(*i),
-            DecompFuncReturn => DecompFuncReturn,
+            DecompFuncReturn(required) => DecompFuncReturn(*required),
             CompImmediateFuncCall => CompImmediateFuncCall,
             CompMaybeT => CompMaybeT,
             DecompJsxProps => DecompJsxProps,
@@ -367,8 +367,9 @@ pub enum HintDecompositionInner<CX: ContextFamily, T, TArgs, Args, PropsAndChild
     DecompFuncRest(Vec<Option<FlowSmolStr>>, Option<PredicateKind>),
     /// Type of function becomes hint on a spread argument that follows i arguments
     DecompCallSpread(i32),
-    /// Type of function becomes hint on return
-    DecompFuncReturn,
+    /// Type of function becomes hint on return, for a function that requires that many leading
+    /// parameters
+    DecompFuncReturn(i32),
     /// Hint on call `f()` becomes hint on `f`. This is only meant to be used for the
     /// case of immediate function call `(function() {})()`.
     CompImmediateFuncCall,
