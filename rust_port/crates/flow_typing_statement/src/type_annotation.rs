@@ -4846,62 +4846,18 @@ fn convert_object<'a>(
         optional: bool,
         ts_method: bool,
     ) {
-        if ts_method
-            && let Some(existing) = pmap.get(&prop_name).map(|p| p.dupe())
-            && let type_::PropertyInner::Method {
-                key_loc: existing_loc,
-                type_: existing_t,
-                optional: existing_opt,
-                writable: existing_writable,
-            } = existing.deref()
-        {
-            let merged_optional = *existing_opt || optional;
-            let existing_t = if merged_optional && !*existing_opt {
-                type_::properties::relax_implicit_method_this(existing_t)
-            } else {
-                existing_t.dupe()
-            };
-            let t = if merged_optional && !optional {
-                type_::properties::relax_implicit_method_this(&t)
-            } else {
-                t
-            };
-            let mut members: Vec<Type> = Vec::new();
-            match existing_t.deref() {
-                type_::TypeInner::IntersectionT(_, rep) => {
-                    members.extend(rep.members_iter().map(|m| m.dupe()));
-                }
-                _ => members.push(existing_t),
-            }
-            members.push(t);
-            let mut iter = members.into_iter();
-            let t0 = iter.next().expect("at least two members");
-            let t1 = iter.next().expect("at least two members");
-            let rest: Vec<Type> = iter.collect();
-            let reason = type_util::reason_of_t(&t0).dupe();
-            pmap.insert(
-                prop_name,
-                type_::Property::new(type_::PropertyInner::Method {
-                    key_loc: existing_loc.dupe(),
-                    type_: Type::new(type_::TypeInner::IntersectionT(
-                        reason,
-                        type_::inter_rep::make(t0, t1, rest.into()),
-                    )),
-                    optional: merged_optional,
-                    writable: *existing_writable || ts_method,
-                }),
-            );
+        let prop = type_::Property::new(type_::PropertyInner::Method {
+            key_loc: Some(key_loc),
+            type_: t,
+            optional,
+            writable: ts_method,
+        });
+        let merged = if ts_method && let Some(existing) = pmap.get(&prop_name) {
+            type_::property::merge_methods(existing, &prop).unwrap_or(prop)
         } else {
-            pmap.insert(
-                prop_name,
-                type_::Property::new(type_::PropertyInner::Method {
-                    key_loc: Some(key_loc),
-                    type_: t,
-                    optional,
-                    writable: ts_method,
-                }),
-            );
-        }
+            prop
+        };
+        pmap.insert(prop_name, merged);
     }
 
     fn named_property<'a>(

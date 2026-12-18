@@ -605,25 +605,9 @@ fn local_underlying(cx: &Context<'_>, t: &Type) -> Option<Type> {
     }
 }
 
-/// A property as subtyping compares it with an indexer: an optional field with its declared type.
+/// A property as subtyping compares it with an indexer: an optional property with its declared type.
 fn field_for_indexer(p: &Property) -> PropertyType {
-    match p.deref() {
-        PropertyInner::Field(f) => PropertyType::OrdinaryField {
-            type_: f.type_.dupe(),
-            polarity: f.polarity,
-            optional: false,
-        },
-        PropertyInner::Method {
-            type_,
-            optional: true,
-            ..
-        } => PropertyType::OrdinaryField {
-            type_: type_.dupe(),
-            polarity: Polarity::Positive,
-            optional: false,
-        },
-        _ => property::property_type(p),
-    }
+    property::strip_optional(property::property_type(p))
 }
 
 /// The variance subtyping compares a type argument at: an unannotated type parameter is invariant,

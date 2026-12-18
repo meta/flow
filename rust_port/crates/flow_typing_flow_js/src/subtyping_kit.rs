@@ -81,7 +81,6 @@ use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::DictType;
 use flow_typing_type::type_::EnumInfoInner;
-use flow_typing_type::type_::FieldData;
 use flow_typing_type::type_::FromCallProp;
 use flow_typing_type::type_::FunParam;
 use flow_typing_type::type_::FunParamData;
@@ -416,22 +415,22 @@ fn property_type_for_subtyping(
 ) -> PropertyType {
     match prop.deref() {
         PropertyInner::Method {
-            type_,
-            optional: false,
-            ..
-        } if strictness_kind.is_typescript_loose() => PropertyType::SyntheticField {
-            get_type: Some(properties::method_to_function_for_subtyping(type_)),
-            set_type: None,
-        },
-        PropertyInner::Method {
-            type_,
-            optional: true,
-            ..
-        } if strictness_kind.is_typescript_loose() => PropertyType::OrdinaryField {
-            type_: properties::method_to_function_for_subtyping(type_),
-            polarity: Polarity::Positive,
-            optional: true,
-        },
+            type_, optional, ..
+        } if strictness_kind.is_typescript_loose() => {
+            let type_ = properties::method_to_function_for_subtyping(type_);
+            if *optional {
+                PropertyType::OrdinaryField {
+                    type_,
+                    polarity: Polarity::Positive,
+                    optional: true,
+                }
+            } else {
+                PropertyType::SyntheticField {
+                    get_type: Some(type_),
+                    set_type: None,
+                }
+            }
+        }
         _ => property::property_type(prop),
     }
 }
@@ -1980,31 +1979,8 @@ impl PropsToIndexerContext<'_> {
                 dict_polarity,
                 ..
             } = upper_dict;
-            let lp_type = match lp.deref() {
-                PropertyInner::Field(FieldData {
-                    type_: lt,
-                    polarity,
-                    ..
-                }) => PropertyType::OrdinaryField {
-                    type_: lt.dupe(),
-                    polarity: *polarity,
-                    optional: false,
-                },
-                PropertyInner::Method {
-                    type_: lt,
-                    optional: true,
-                    ..
-                } => PropertyType::OrdinaryField {
-                    type_: if strictness_kind.is_typescript_loose() {
-                        properties::method_to_function_for_subtyping(lt)
-                    } else {
-                        lt.dupe()
-                    },
-                    polarity: Polarity::Positive,
-                    optional: false,
-                },
-                _ => property_type_for_subtyping(lp, strictness_kind),
-            };
+            let lp_type =
+                property::strip_optional(property_type_for_subtyping(lp, strictness_kind));
             let up_type = PropertyType::OrdinaryField {
                 type_: value.dupe(),
                 polarity: *dict_polarity,
@@ -3149,27 +3125,7 @@ fn flow_obj_to_obj<'cx>(
                         && ustrictness_kind.is_typescript_loose()
                         && property::is_optional(up) => {}
                 (None, _) if !ldicts.is_empty() && !flow_js_utils::is_dictionary_exempt(name) => {
-                    let up_for_idx = match up.deref() {
-                        PropertyInner::Field(FieldData {
-                            type_: ut,
-                            polarity,
-                            ..
-                        }) => PropertyType::OrdinaryField {
-                            type_: ut.dupe(),
-                            polarity: *polarity,
-                            optional: false,
-                        },
-                        PropertyInner::Method {
-                            type_: ut,
-                            optional: true,
-                            ..
-                        } => PropertyType::OrdinaryField {
-                            type_: ut.dupe(),
-                            polarity: Polarity::Positive,
-                            optional: false,
-                        },
-                        _ => property::property_type(up),
-                    };
+                    let up_for_idx = property::strip_optional(property::property_type(up));
                     let subtype_prop_against_upper =
                         |cx: &mut Context<'cx>,
                          lp_for_idx: &PropertyType,

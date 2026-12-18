@@ -494,10 +494,10 @@ pub(super) fn inst_structural_subtype<'cx>(
         }
     }
     for (name, p) in own_props.iter().chain(proto_props.iter()) {
-        if property::is_optional(p) {
+        let reason = reason_struct.dupe().replace_desc(None);
+        let propref = mk_named_prop(reason.dupe(), false, name.dupe());
+        let lookup_kind = if property::is_optional(p) {
             let t = type_util::slot_value_t(property::type_(p), true);
-            let reason = reason_struct.dupe().replace_desc(None);
-            let propref = mk_named_prop(reason.dupe(), false, name.dupe());
             let nonstrict_returning = match inst_dicts {
                 [] => None,
                 [d] => Some((d.value.dupe(), LookupDefaultResult::Unify(t.dupe()))),
@@ -526,66 +526,40 @@ pub(super) fn inst_structural_subtype<'cx>(
                     }
                 }
             };
-            dispatch::lookup(
-                cx,
-                env,
-                trace,
-                lower,
-                &LookupData {
-                    reason: reason_struct.dupe(),
-                    lookup_kind: Box::new(LookupKind::NonstrictReturning(Box::new(
-                        NonstrictReturningData(nonstrict_returning, None),
-                    ))),
-                    indexer_fallback: None,
-                    try_ts_on_failure: vec![].into(),
-                    propref: Box::new(propref.clone()),
-                    lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
-                        LookupPropsForSubtypingData {
-                            use_op: use_op.dupe(),
-                            props: Rc::from([(propref, read_only_if_lit(p))]),
-                            strictness_kind,
-                            lower: lower.dupe(),
-                            upper: upper.dupe(),
-                        },
-                    ))),
-                    method_accessible: true,
-                    ids: Some(properties::Set::new()),
-                    chain: Chain::new(),
-                    ignore_dicts: false,
-                    strictness_kind,
-                },
-            )?;
+            LookupKind::NonstrictReturning(Box::new(NonstrictReturningData(
+                nonstrict_returning,
+                None,
+            )))
         } else {
-            let reason = reason_struct.dupe().replace_desc(None);
-            let propref = mk_named_prop(reason.dupe(), false, name.dupe());
-            dispatch::lookup(
-                cx,
-                env,
-                trace,
-                lower,
-                &LookupData {
-                    reason: reason_struct.dupe(),
-                    lookup_kind: Box::new(LookupKind::Strict(lower.dupe())),
-                    indexer_fallback: None,
-                    try_ts_on_failure: vec![].into(),
-                    propref: Box::new(propref.clone()),
-                    lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
-                        LookupPropsForSubtypingData {
-                            use_op: use_op.dupe(),
-                            props: Rc::from([(propref, read_only_if_lit(p))]),
-                            strictness_kind,
-                            lower: lower.dupe(),
-                            upper: upper.dupe(),
-                        },
-                    ))),
-                    method_accessible: true,
-                    ids: Some(properties::Set::new()),
-                    chain: Chain::new(),
-                    ignore_dicts: false,
-                    strictness_kind,
-                },
-            )?;
-        }
+            LookupKind::Strict(lower.dupe())
+        };
+        dispatch::lookup(
+            cx,
+            env,
+            trace,
+            lower,
+            &LookupData {
+                reason: reason_struct.dupe(),
+                lookup_kind: Box::new(lookup_kind),
+                indexer_fallback: None,
+                try_ts_on_failure: vec![].into(),
+                propref: Box::new(propref.clone()),
+                lookup_action: Box::new(LookupAction::LookupPropsForSubtyping(Box::new(
+                    LookupPropsForSubtypingData {
+                        use_op: use_op.dupe(),
+                        props: Rc::from([(propref, read_only_if_lit(p))]),
+                        strictness_kind,
+                        lower: lower.dupe(),
+                        upper: upper.dupe(),
+                    },
+                ))),
+                method_accessible: true,
+                ids: Some(properties::Set::new()),
+                chain: Chain::new(),
+                ignore_dicts: false,
+                strictness_kind,
+            },
+        )?;
     }
     if let Some(ut) = call_t {
         let prop_name = Some(Name::new("$call"));

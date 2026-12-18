@@ -18714,14 +18714,17 @@ pub fn mk_class_sig<'a>(
                                     let typed_func_c = typed_func.clone();
                                     let ts_accessibility_c = ts_accessibility.clone();
                                     let comments_c = comments.clone();
-                                    #[allow(clippy::arc_with_non_send_sync)]
+                                    #[expect(
+                                        clippy::arc_with_non_send_sync,
+                                        reason = "AST TypeInner::Function stores its payload in Arc"
+                                    )]
                                     let get_element = Box::new(
                                         move |_cx: &mut Context<'_>| -> Result<
                                             ast::class::BodyElement<ALoc, (ALoc, Type)>,
                                             JobError,
                                         > {
                                             let func_t =
-                                                func_t_ref.borrow().clone().unwrap_or_else(|| {
+                                                func_t_ref.borrow().dupe().unwrap_or_else(|| {
                                                     type_::empty_t::at(id_loc_for_get.dupe())
                                                 });
                                             let member_t =

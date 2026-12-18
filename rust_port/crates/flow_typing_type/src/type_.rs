@@ -7582,6 +7582,74 @@ pub mod property {
             }
         }
     }
+
+    pub fn strip_optional(pt: PropertyType) -> PropertyType {
+        match pt {
+            PropertyType::OrdinaryField {
+                type_,
+                polarity,
+                optional: true,
+            } => PropertyType::OrdinaryField {
+                type_,
+                polarity,
+                optional: false,
+            },
+            pt => pt,
+        }
+    }
+
+    /// Merge two method properties into a single overloaded method whose type is a
+    /// flat `IntersectionT`, ORing their `optional` and `writable` flags.
+    pub fn merge_methods(first: &Property, second: &Property) -> Option<Property> {
+        use dupe::IterDupedExt;
+
+        let (
+            PropertyInner::Method {
+                key_loc,
+                type_: t1,
+                optional: opt1,
+                writable: w1,
+            },
+            PropertyInner::Method {
+                type_: t2,
+                optional: opt2,
+                writable: w2,
+                ..
+            },
+        ) = (first.deref(), second.deref())
+        else {
+            return None;
+        };
+        let optional = *opt1 || *opt2;
+        let mut members: Vec<Type> = Vec::new();
+        for t in [t1, t2] {
+            match t.deref() {
+                TypeInner::IntersectionT(_, rep) => {
+                    members.extend(rep.members_iter().duped());
+                }
+                _ => members.push(t.dupe()),
+            }
+        }
+        if optional {
+            for m in &mut members {
+                *m = properties::relax_implicit_method_this(m);
+            }
+        }
+        let mut iter = members.into_iter();
+        let m0 = iter.next().expect("at least two method overloads");
+        let m1 = iter.next().expect("at least two method overloads");
+        let rest: Vec<Type> = iter.collect();
+        let reason = crate::type_util::reason_of_t(&m0).dupe();
+        Some(Property::new(PropertyInner::Method {
+            key_loc: key_loc.dupe(),
+            type_: Type::new(TypeInner::IntersectionT(
+                reason,
+                inter_rep::make(m0, m1, rest.into()),
+            )),
+            optional,
+            writable: *w1 || *w2,
+        }))
+    }
 }
 
 pub mod properties {
@@ -7866,68 +7934,36 @@ pub mod properties {
     pub type Map = FlowOrdMap<Id, PropertiesMap>;
 
     pub fn method_to_function(t: &Type, use_mixed_this: bool) -> Type {
-        method_to_function_inner(t, use_mixed_this, false)
+        method_to_function_inner(t, use_mixed_this, false, true)
     }
 
     pub fn method_to_function_for_subtyping(t: &Type) -> Type {
-        method_to_function_inner(t, true, true)
+        method_to_function_inner(t, true, true, true)
     }
 
-    /// Relaxes implicit `ThisMethod` receivers to `mixed` while keeping `ThisMethod`
-    /// status (and leaving explicit `this` parameters untouched), matching optional
-    /// methods merged together in a single declaration.
     pub fn relax_implicit_method_this(t: &Type) -> Type {
-        match t.deref() {
-            TypeInner::DefT(r, deref!(DefTInner::FunT(static_, ft)))
-                if ft.this_t.1 == ThisStatus::ThisMethod =>
-            {
-                let mut new_ft = (**ft).clone();
-                new_ft.this_t = (mixed_t::make(r.dupe()), ThisStatus::ThisMethod);
-                Type::new(TypeInner::DefT(
-                    r.dupe(),
-                    DefT::new(DefTInner::FunT(static_.dupe(), Rc::new(new_ft))),
-                ))
-            }
-            TypeInner::DefT(r, deref!(DefTInner::PolyT(poly))) => {
-                let new_t_out = relax_implicit_method_this(&poly.t_out);
-                if Rc::ptr_eq(&new_t_out.0, &poly.t_out.0) {
-                    t.dupe()
-                } else {
-                    Type::new(TypeInner::DefT(
-                        r.dupe(),
-                        DefT::new(DefTInner::PolyT(Box::new(PolyTData {
-                            t_out: new_t_out,
-                            ..(**poly).clone()
-                        }))),
-                    ))
-                }
-            }
-            TypeInner::IntersectionT(r, rep) => {
-                let new_rep = rep.map(relax_implicit_method_this);
-                if new_rep
-                    .members_iter()
-                    .zip(rep.members_iter())
-                    .all(|(t1, t2)| Rc::ptr_eq(&t1.0, &t2.0))
-                {
-                    t.dupe()
-                } else {
-                    Type::new(TypeInner::IntersectionT(r.dupe(), new_rep))
-                }
-            }
-            _ => t.dupe(),
-        }
+        method_to_function_inner(t, true, true, false)
     }
 
     fn method_to_function_inner(
         t: &Type,
         use_mixed_this: bool,
         preserve_explicit_method: bool,
+        unbind: bool,
     ) -> Type {
         match t.deref() {
             TypeInner::DefT(r, deref!(DefTInner::FunT(static_, ft)))
                 if ft.this_t.1.is_method()
                     && !(preserve_explicit_method
-                        && ft.this_t.1 == ThisStatus::ThisMethodWithExplicitThis) =>
+                        && ft.this_t.1 == ThisStatus::ThisMethodWithExplicitThis)
+                    && (unbind
+                        || !matches!(
+                            ft.this_t.0.deref(),
+                            TypeInner::DefT(
+                                _,
+                                deref!(DefTInner::MixedT(MixedFlavor::MixedEverything, _))
+                            )
+                        )) =>
             {
                 let mut new_ft = (**ft).clone();
                 new_ft.this_t = (
@@ -7936,7 +7972,11 @@ pub mod properties {
                     } else {
                         new_ft.this_t.0.dupe()
                     },
-                    ThisStatus::ThisUnboundMethod,
+                    if unbind {
+                        ThisStatus::ThisUnboundMethod
+                    } else {
+                        ThisStatus::ThisMethod
+                    },
                 );
                 Type::new(TypeInner::DefT(
                     r.dupe(),
@@ -7952,8 +7992,12 @@ pub mod properties {
                 id,
                 strictness_kind,
             })))) => {
-                let new_t_out =
-                    method_to_function_inner(t_out, use_mixed_this, preserve_explicit_method);
+                let new_t_out = method_to_function_inner(
+                    t_out,
+                    use_mixed_this,
+                    preserve_explicit_method,
+                    unbind,
+                );
                 if Rc::ptr_eq(&new_t_out.0, &t_out.0) {
                     t.dupe()
                 } else {
@@ -7971,8 +8015,9 @@ pub mod properties {
                 }
             }
             TypeInner::IntersectionT(r, rep) => {
-                let new_rep = rep
-                    .map(|t| method_to_function_inner(t, use_mixed_this, preserve_explicit_method));
+                let new_rep = rep.map(|t| {
+                    method_to_function_inner(t, use_mixed_this, preserve_explicit_method, unbind)
+                });
                 if new_rep
                     .members_iter()
                     .zip(rep.members_iter())
