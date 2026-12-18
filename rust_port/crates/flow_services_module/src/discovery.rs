@@ -6,6 +6,7 @@
  */
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -34,6 +35,7 @@ use flow_heap::parsing_heaps::Transaction;
 use flow_heap::resolved_requires::Dependency;
 use flow_heap::resolved_requires::ResolvedModule;
 use flow_heap::transaction::HeapAccess;
+use flow_parser::dts_file_kind::TsReferenceDirective;
 use flow_parser::file_key;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::FileKeyInner;
@@ -42,6 +44,7 @@ use flow_parser_utils::package_json::PackageJson;
 use crate::ModuleLookup;
 use crate::PhantomAcc;
 use crate::imported_module_with_resolver;
+use crate::is_relative_or_absolute;
 use crate::node;
 use crate::record_phantom_dependency;
 use crate::resolve_require;
@@ -148,6 +151,7 @@ struct PackageResolveKey {
     package_name: FlowSmolStr,
     subpath: FlowSmolStr,
     platforms: Option<Vec<FlowSmolStr>>,
+    ts_only: bool,
 }
 
 struct CachedPackageResolve {
@@ -397,6 +401,8 @@ pub(super) struct Discovery<'a> {
     pending: RefCell<Option<FileKey>>,
     // Unparsed package.json files read ahead to discover their entrypoint in the same wave.
     pending_packages: RefCell<Vec<FileKey>>,
+    // Restricts file probes to TypeScript extensions during `/// <reference types="..." />`.
+    ts_only: Cell<bool>,
 }
 
 impl ModuleLookup for Discovery<'_> {
@@ -477,7 +483,15 @@ impl<'a> Discovery<'a> {
             linked_parent,
             pending: RefCell::new(None),
             pending_packages: RefCell::new(Vec::new()),
+            ts_only: Cell::new(false),
         }
+    }
+
+    fn with_ts_only<T>(&self, f: impl FnOnce() -> T) -> T {
+        let prev = self.ts_only.replace(true);
+        let result = f();
+        self.ts_only.set(prev);
+        result
     }
 
     pub(super) fn importing_file_dir(&self) -> Option<&str> {
@@ -741,6 +755,9 @@ impl<'a> Discovery<'a> {
     ) -> Option<FileKey> {
         let options = self.options;
         let normalized_path = files::lexically_normalize_path(path);
+        if self.ts_only.get() && !file_key::has_ts_ext(normalized_path.as_ref()) {
+            return None;
+        }
         let logical = Path::new(normalized_path.as_ref());
         let linked = self
             .linked_parent
@@ -937,6 +954,7 @@ impl<'a> Discovery<'a> {
             package_name: FlowSmolStr::new(package_name),
             subpath: FlowSmolStr::new(package_subpath),
             platforms,
+            ts_only: self.ts_only.get(),
         };
         let cached = if let Some(local) = self.local_cache {
             local.borrow().package_resolves.get(&key).map(Dupe::dupe)
@@ -1102,11 +1120,166 @@ pub fn discover_import(
     (resolved, lookup.pending.take())
 }
 
+fn resolve_ts_reference_directive(
+    lookup: &Discovery<'_>,
+    options: &Options,
+    node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
+    file: &FileKey,
+    phantom_acc: &mut PhantomAcc,
+    directive: &TsReferenceDirective,
+) -> Option<Dependency> {
+    if !(options.typescript_library_definition_support || options.tsrs_checker) {
+        return None;
+    }
+    let file_buf;
+    let importing_file_dir = if let Some(dir) = lookup.importing_file_dir() {
+        dir
+    } else {
+        file_buf = file.to_absolute();
+        Path::new(&file_buf).parent().and_then(|p| p.to_str())?
+    };
+    let resolved = match directive {
+        TsReferenceDirective::Path(path) => {
+            if path.is_empty() {
+                None
+            } else {
+                node::resolve_reference_path(
+                    options,
+                    lookup,
+                    Some(phantom_acc),
+                    importing_file_dir,
+                    path.as_str(),
+                )
+            }
+        }
+        TsReferenceDirective::Types(name) => {
+            let name = name.as_str();
+            if name.is_empty() || name == "@types" || name == "@types/" {
+                None
+            } else {
+                lookup.with_ts_only(|| {
+                    if is_relative_or_absolute(name) {
+                        node::resolve_reference_path(
+                            options,
+                            lookup,
+                            Some(phantom_acc),
+                            importing_file_dir,
+                            name,
+                        )
+                    } else {
+                        let primary = if let Some(at_types_spec) =
+                            node::at_types_reference_specifier(file, name)
+                        {
+                            let found = node::node_module(
+                                options,
+                                lookup,
+                                node_modules_containers,
+                                Some(phantom_acc),
+                                file,
+                                importing_file_dir,
+                                &at_types_spec,
+                            );
+                            if found.is_none()
+                                && !lookup.has_pending()
+                                && !Path::new(importing_file_dir)
+                                    .starts_with(options.root.as_path())
+                            {
+                                let root = options.root.to_string_lossy();
+                                node::node_module(
+                                    options,
+                                    lookup,
+                                    node_modules_containers,
+                                    Some(phantom_acc),
+                                    file,
+                                    &root,
+                                    &at_types_spec,
+                                )
+                            } else {
+                                found
+                            }
+                        } else {
+                            None
+                        };
+                        if primary.is_some()
+                            || lookup.has_pending()
+                            || node::is_excluded_at_types_reference(file, name)
+                        {
+                            primary
+                        } else {
+                            let secondary = node::node_module(
+                                options,
+                                lookup,
+                                node_modules_containers,
+                                Some(phantom_acc),
+                                file,
+                                importing_file_dir,
+                                name,
+                            );
+                            if secondary.is_none()
+                                && !lookup.has_pending()
+                                && !Path::new(importing_file_dir)
+                                    .starts_with(options.root.as_path())
+                            {
+                                let root = options.root.to_string_lossy();
+                                node::node_module(
+                                    options,
+                                    lookup,
+                                    node_modules_containers,
+                                    Some(phantom_acc),
+                                    file,
+                                    &root,
+                                    name,
+                                )
+                            } else {
+                                secondary
+                            }
+                        }
+                    }
+                })
+            }
+        }
+    };
+    if let Some(dep) = &resolved {
+        record_phantom_dependency(dep.to_modulename(), Some(dep.dupe()), Some(phantom_acc));
+    }
+    resolved
+}
+
+pub fn discover_ts_reference(
+    options: &Options,
+    transaction: &Transaction,
+    node_modules_containers: &BTreeMap<FlowSmolStr, BTreeSet<FlowSmolStr>>,
+    file: &FileKey,
+    directive: &TsReferenceDirective,
+) -> (Option<Dependency>, Option<FileKey>) {
+    let lookup = Discovery::new(
+        options,
+        transaction,
+        ResolverAccess::Owned(transaction.latest_heap_reader()),
+        file,
+        None,
+        None,
+        None,
+    );
+    let mut phantom_acc = PhantomAcc::default();
+    let resolved = resolve_ts_reference_directive(
+        &lookup,
+        options,
+        node_modules_containers,
+        file,
+        &mut phantom_acc,
+        directive,
+    );
+    (resolved, lookup.pending.take())
+}
+
 /// Partially resolved requires retained across waves so already-finalized specifiers are not
 /// re-resolved while waiting on unrelated pending candidates.
 pub struct PartialRequires {
     resolved_modules: Vec<ResolvedModule>,
     pending_indices: Vec<usize>,
+    ts_refs_len: usize,
+    pending_ts_refs: Vec<usize>,
     phantom_acc: PhantomAcc,
     linked_parent: Option<PathBuf>,
 }
@@ -1134,13 +1307,26 @@ pub struct DiscoveryWave<'a> {
     pub prev_changed_modules: &'a HashSet<Modulename>,
 }
 
+fn collect_pending(lookup: &Discovery<'_>, candidates: &mut BTreeSet<FileKey>) -> bool {
+    let mut spec_pending = false;
+    if let Some(candidate) = lookup.pending.take() {
+        candidates.insert(candidate);
+        spec_pending = true;
+    }
+    for pkg in lookup.pending_packages.borrow_mut().drain(..) {
+        candidates.insert(pkg);
+        spec_pending = true;
+    }
+    spec_pending
+}
+
 fn discover_requires_with_access(
     wave: &DiscoveryWave<'_>,
     access: &HeapAccess<'_>,
     file: &FileKey,
     local_cache: &RefCell<LocalDiscoveryCache>,
     partial: Option<PartialRequires>,
-) -> Result<(), (BTreeSet<FileKey>, PartialRequires)> {
+) -> Option<(BTreeSet<FileKey>, PartialRequires)> {
     let lookup = Discovery::new(
         wave.options,
         wave.transaction,
@@ -1150,94 +1336,127 @@ fn discover_requires_with_access(
         Some(wave.shared_cache),
         Some(local_cache),
     );
-    let requires = lookup.reader().get_requires_unsafe(file);
+    let reader = lookup.reader();
+    let requires = reader.get_requires_unsafe(file);
+    let ts_refs = reader.get_ts_reference_directives(file);
+    let ts_refs_slice = ts_refs.as_deref().unwrap_or(&[]);
     let reusable = partial.filter(|state| {
         state.resolved_modules.len() == requires.len()
+            && state.ts_refs_len == ts_refs_slice.len()
             && state.linked_parent == lookup.linked_parent
             && !state.is_affected_by(wave.prev_changed_modules)
     });
     let mut candidates = BTreeSet::new();
     let mut spec_phantoms = PhantomAcc::default();
 
-    let (resolved_modules, phantom_acc, pending_indices) = if let Some(mut state) = reusable {
-        let mut next_pending = Vec::new();
-        for idx in state.pending_indices {
-            let spec = &requires[idx];
-            let resolved = resolve_require(
-                &lookup,
-                wave.options,
-                wave.transaction,
-                wave.node_modules_containers,
-                file,
-                &mut spec_phantoms,
-                spec,
-            );
-            let mut spec_pending = false;
-            if let Some(candidate) = lookup.pending.take() {
-                candidates.insert(candidate);
-                spec_pending = true;
+    let (resolved_modules, phantom_acc, pending_indices, pending_ts_refs) =
+        if let Some(mut state) = reusable {
+            let mut next_pending = Vec::new();
+            for idx in state.pending_indices {
+                let spec = &requires[idx];
+                let resolved = resolve_require(
+                    &lookup,
+                    wave.options,
+                    wave.transaction,
+                    wave.node_modules_containers,
+                    file,
+                    &mut spec_phantoms,
+                    spec,
+                );
+                if collect_pending(&lookup, &mut candidates) {
+                    next_pending.push(idx);
+                    spec_phantoms.0.clear();
+                } else {
+                    state.resolved_modules[idx] = resolved;
+                    state.phantom_acc.0.append(&mut spec_phantoms.0);
+                }
             }
-            for pkg in lookup.pending_packages.borrow_mut().drain(..) {
-                candidates.insert(pkg);
-                spec_pending = true;
+            let mut next_pending_ts_refs = Vec::new();
+            for idx in state.pending_ts_refs {
+                resolve_ts_reference_directive(
+                    &lookup,
+                    wave.options,
+                    wave.node_modules_containers,
+                    file,
+                    &mut spec_phantoms,
+                    &ts_refs_slice[idx],
+                );
+                if collect_pending(&lookup, &mut candidates) {
+                    next_pending_ts_refs.push(idx);
+                    spec_phantoms.0.clear();
+                } else {
+                    state.phantom_acc.0.append(&mut spec_phantoms.0);
+                }
             }
-            if spec_pending {
-                next_pending.push(idx);
-                spec_phantoms.0.clear();
-            } else {
-                state.resolved_modules[idx] = resolved;
-                state.phantom_acc.0.append(&mut spec_phantoms.0);
+            (
+                state.resolved_modules,
+                state.phantom_acc,
+                next_pending,
+                next_pending_ts_refs,
+            )
+        } else {
+            let mut resolved_modules = Vec::with_capacity(requires.len());
+            let mut pending_indices = Vec::new();
+            let mut pending_ts_refs = Vec::new();
+            let mut phantom_acc = PhantomAcc::default();
+            for (idx, spec) in requires.iter().enumerate() {
+                let resolved = resolve_require(
+                    &lookup,
+                    wave.options,
+                    wave.transaction,
+                    wave.node_modules_containers,
+                    file,
+                    &mut spec_phantoms,
+                    spec,
+                );
+                if collect_pending(&lookup, &mut candidates) {
+                    pending_indices.push(idx);
+                    resolved_modules.push(ResolvedModule::null());
+                    spec_phantoms.0.clear();
+                } else {
+                    resolved_modules.push(resolved);
+                    phantom_acc.0.append(&mut spec_phantoms.0);
+                }
             }
-        }
-        (state.resolved_modules, state.phantom_acc, next_pending)
-    } else {
-        let mut resolved_modules = Vec::with_capacity(requires.len());
-        let mut pending_indices = Vec::new();
-        let mut phantom_acc = PhantomAcc::default();
-        for (idx, spec) in requires.iter().enumerate() {
-            let resolved = resolve_require(
-                &lookup,
-                wave.options,
-                wave.transaction,
-                wave.node_modules_containers,
-                file,
-                &mut spec_phantoms,
-                spec,
-            );
-            let mut spec_pending = false;
-            if let Some(candidate) = lookup.pending.take() {
-                candidates.insert(candidate);
-                spec_pending = true;
+            for (idx, directive) in ts_refs_slice.iter().enumerate() {
+                resolve_ts_reference_directive(
+                    &lookup,
+                    wave.options,
+                    wave.node_modules_containers,
+                    file,
+                    &mut spec_phantoms,
+                    directive,
+                );
+                if collect_pending(&lookup, &mut candidates) {
+                    pending_ts_refs.push(idx);
+                    spec_phantoms.0.clear();
+                } else {
+                    phantom_acc.0.append(&mut spec_phantoms.0);
+                }
             }
-            for pkg in lookup.pending_packages.borrow_mut().drain(..) {
-                candidates.insert(pkg);
-                spec_pending = true;
-            }
-            if spec_pending {
-                pending_indices.push(idx);
-                resolved_modules.push(ResolvedModule::null());
-                spec_phantoms.0.clear();
-            } else {
-                resolved_modules.push(resolved);
-                phantom_acc.0.append(&mut spec_phantoms.0);
-            }
-        }
-        (resolved_modules, phantom_acc, pending_indices)
-    };
+            (
+                resolved_modules,
+                phantom_acc,
+                pending_indices,
+                pending_ts_refs,
+            )
+        };
 
-    if !pending_indices.is_empty() {
-        return Err((
+    if !pending_indices.is_empty() || !pending_ts_refs.is_empty() {
+        return Some((
             candidates,
             PartialRequires {
                 resolved_modules,
                 pending_indices,
+                ts_refs_len: ts_refs_slice.len(),
+                pending_ts_refs,
                 phantom_acc,
                 linked_parent: lookup.linked_parent,
             },
         ));
     }
     store_resolved_requires_in_transaction(lookup.transaction, file, resolved_modules, phantom_acc);
-    Ok(())
+    None
 }
 
 /// Resolves a worker batch under a single heap read guard, calling `on_pending` for each importer
@@ -1254,7 +1473,7 @@ pub fn discover_requires_batch(
         if should_cancel() {
             break;
         }
-        if let Err((candidates, partial)) =
+        if let Some((candidates, partial)) =
             discover_requires_with_access(wave, &access, &file, local_cache, partial)
         {
             on_pending(file, candidates, partial);

@@ -1631,6 +1631,7 @@ impl Transaction {
                         .map(|bytes| Arc::from(bytes.into_boxed_slice())),
                     exports: Arc::from(typed.exports.into_boxed_slice()),
                     requires: Arc::from(typed.requires.into_boxed_slice()),
+                    ts_reference_directives: None,
                     resolved_requires: Some(Self::resolved_requires_from_serialized(
                         typed.resolved_requires,
                         files,

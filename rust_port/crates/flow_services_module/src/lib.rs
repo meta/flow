@@ -175,6 +175,7 @@ pub use discovery::LocalDiscoveryCache;
 pub use discovery::PartialRequires;
 pub use discovery::discover_import;
 pub use discovery::discover_requires_batch;
+pub use discovery::discover_ts_reference;
 
 trait ModuleLookup {
     fn discovery(&self) -> Option<&discovery::Discovery<'_>> {
@@ -709,6 +710,53 @@ mod node {
         Some(result)
     }
 
+    /// Resolves a TypeScript `/// <reference path="..." />` target as a file (never as a package).
+    pub(super) fn resolve_reference_path(
+        options: &Options,
+        transaction: &impl ModuleLookup,
+        mut phantom_acc: Option<&mut PhantomAcc>,
+        relative_to_directory: &str,
+        rel_path: &str,
+    ) -> Option<Dependency> {
+        let file_options = &options.file_options;
+        let full_path = files::normalize_path(relative_to_directory, rel_path);
+        let file_exts = &file_options.module_file_exts;
+        let ts_lib_support = options.typescript_library_definition_support;
+        try_dts_counterpart(
+            transaction,
+            file_options,
+            phantom_acc.as_deref_mut(),
+            ts_lib_support,
+            &full_path,
+        )
+        .or_else(|| {
+            path_if_exists(
+                transaction,
+                file_options,
+                phantom_acc.as_deref_mut(),
+                &full_path,
+            )
+        })
+        .or_else(|| {
+            try_ts_dts_counterpart(
+                transaction,
+                file_options,
+                phantom_acc.as_deref_mut(),
+                ts_lib_support,
+                &full_path,
+            )
+        })
+        .or_else(|| {
+            path_if_exists_with_file_exts(
+                transaction,
+                file_options,
+                phantom_acc,
+                &full_path,
+                file_exts,
+            )
+        })
+    }
+
     pub(super) fn resolve_relative(
         options: &Options,
         transaction: &impl ModuleLookup,
@@ -990,6 +1038,43 @@ mod node {
             }
             _ => format!("@types/{}", package_name),
         }
+    }
+
+    pub(super) fn at_types_reference_specifier(
+        importing_file: &FileKey,
+        name: &str,
+    ) -> Option<String> {
+        if let Some(rest) = name.strip_prefix("@types/") {
+            if rest.is_empty()
+                || (!files::has_ts_ext(importing_file)
+                    && AT_TYPES_EXCLUDED_PACKAGES.contains(&rest))
+            {
+                return None;
+            }
+            return Some(name.to_string());
+        }
+        let (package_name, package_subpath) = parse_package_name(name);
+        if package_name.is_empty()
+            || (!files::has_ts_ext(importing_file)
+                && AT_TYPES_EXCLUDED_PACKAGES.contains(&package_name.as_str()))
+        {
+            return None;
+        }
+        Some(format!(
+            "{}{}",
+            at_types_package_name(&package_name),
+            package_subpath
+                .strip_prefix('.')
+                .unwrap_or(&package_subpath)
+        ))
+    }
+
+    pub(super) fn is_excluded_at_types_reference(importing_file: &FileKey, name: &str) -> bool {
+        if files::has_ts_ext(importing_file) {
+            return false;
+        }
+        let (package_name, _) = parse_package_name(name);
+        AT_TYPES_EXCLUDED_PACKAGES.contains(&package_name.as_str())
     }
 
     // Packages whose types must come from Flow's own lib definitions (e.g.

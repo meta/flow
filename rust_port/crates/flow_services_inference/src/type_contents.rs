@@ -322,6 +322,7 @@ fn unchecked_dependencies(
     transaction: &Transaction,
     file: &FileKey,
     requires: &[flow_common::flow_import_specifier::FlowImportSpecifier],
+    ts_references: &[flow_parser::dts_file_kind::TsReferenceDirective],
 ) -> FlowOrdSet<FileKey> {
     fn unchecked_dependency(
         transaction: &Transaction,
@@ -367,6 +368,30 @@ fn unchecked_dependencies(
             && let Some(dep) = unchecked_dependency(transaction, &m)
         {
             unchecked.insert(dep);
+        }
+    }
+    if options.lazy_node_modules
+        && (options.typescript_library_definition_support || options.tsrs_checker)
+    {
+        for directive in ts_references {
+            let (resolved, pending) = flow_services_module::discover_ts_reference(
+                options,
+                transaction,
+                &node_modules_containers,
+                file,
+                directive,
+            );
+            if let Some(candidate) = pending {
+                unchecked.insert(candidate);
+                continue;
+            }
+            if let Some(m) = resolved
+                && let Some(dep) = unchecked_dependency(transaction, &m)
+                && transaction.get_dts_file_kind(&dep)
+                    != Some(flow_parser::dts_file_kind::DtsFileKind::GlobalLibdef)
+            {
+                unchecked.insert(dep);
+            }
         }
     }
     unchecked
@@ -418,7 +443,18 @@ fn extend_unchecked_augmentation_dependencies(
         {
             unchecked.insert(aug_file.dupe());
         } else if let Some(aug_reqs) = transaction.get_requires(aug_file) {
-            for dep in unchecked_dependencies(options, transaction, aug_file, &aug_reqs) {
+            let ts_refs = if options.lazy_node_modules {
+                transaction.get_ts_reference_directives(aug_file)
+            } else {
+                None
+            };
+            for dep in unchecked_dependencies(
+                options,
+                transaction,
+                aug_file,
+                &aug_reqs,
+                ts_refs.as_deref().unwrap_or(&[]),
+            ) {
                 unchecked.insert(dep);
             }
         }
@@ -439,11 +475,17 @@ pub fn ensure_checked_dependencies_of_set<'a>(
         .into_iter()
         .filter_map(|file| {
             let requires = transaction.get_requires(file)?;
+            let ts_refs = if options.lazy_node_modules {
+                transaction.get_ts_reference_directives(file)
+            } else {
+                None
+            };
             Some(unchecked_dependencies(
                 options,
                 transaction,
                 file,
                 &requires,
+                ts_refs.as_deref().unwrap_or(&[]),
             ))
         })
         .flatten()
@@ -464,9 +506,17 @@ fn ensure_checked_dependencies(
     transaction: &Transaction,
     master_cx: &MasterContext,
     file: &FileKey,
+    ast: &ast::Program<Loc, Loc>,
     requires: &[flow_common::flow_import_specifier::FlowImportSpecifier],
 ) -> Result<(), CheckedDependenciesCanceled> {
-    let mut unchecked = unchecked_dependencies(options, transaction, file, requires);
+    let ts_refs = if options.lazy_node_modules
+        && (options.typescript_library_definition_support || options.tsrs_checker)
+    {
+        flow_parser::dts_file_kind::extract_ts_reference_directives(ast)
+    } else {
+        Vec::new()
+    };
+    let mut unchecked = unchecked_dependencies(options, transaction, file, requires, &ts_refs);
     extend_unchecked_augmentation_dependencies(options, transaction, master_cx, &mut unchecked);
     prioritize_unchecked(orchestrator, unchecked)
 }
@@ -496,6 +546,7 @@ pub fn check_contents(
             &transaction,
             &master_cx,
             &filename,
+            &ast,
             requires,
         ) {
             return Ok(Err(e));
@@ -541,6 +592,7 @@ pub fn compute_env_of_contents(
                 &transaction,
                 &master_cx,
                 &filename,
+                &ast,
                 requires,
             ) {
                 return Ok(Err(e));

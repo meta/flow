@@ -20,6 +20,7 @@ use flow_imports_exports::exports::Exports;
 use flow_imports_exports::imports::Imports;
 use flow_parser::ast::Program;
 use flow_parser::dts_file_kind::DtsFileKind;
+use flow_parser::dts_file_kind::TsReferenceDirective;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
 use flow_parser_utils::file_sig::FileSig;
@@ -220,6 +221,7 @@ pub struct TypedParse {
     pub(crate) file_sig: Option<CompressedBytes>,
     pub(crate) exports: CompressedBytes,
     pub(crate) requires: Arc<[FlowImportSpecifier]>,
+    pub(crate) ts_reference_directives: Option<Arc<[TsReferenceDirective]>>,
     pub(crate) resolved_requires: Option<ResolvedRequires>,
     pub(crate) imports: CompressedBytes,
     pub(crate) leader: Option<FileKey>,
@@ -241,6 +243,7 @@ impl TypedParse {
         file_sig: Option<(Arc<FileSig>, Arc<[TolerableError<Loc>]>)>,
         exports: Arc<Exports>,
         requires: Arc<[FlowImportSpecifier]>,
+        ts_reference_directives: Option<Arc<[TsReferenceDirective]>>,
         resolved_requires: Option<ResolvedRequires>,
         imports: Arc<Imports>,
         leader: Option<FileKey>,
@@ -266,6 +269,7 @@ impl TypedParse {
             }),
             exports: Arc::from(flow_heap_serialization::serialize_exports(&exports)),
             requires,
+            ts_reference_directives,
             resolved_requires,
             imports: Arc::from(flow_heap_serialization::serialize_imports(&imports)),
             leader,
@@ -348,6 +352,10 @@ impl TypedParse {
 
     pub fn requires(&self) -> Arc<[FlowImportSpecifier]> {
         self.requires.dupe()
+    }
+
+    pub fn ts_reference_directives(&self) -> Option<Arc<[TsReferenceDirective]>> {
+        self.ts_reference_directives.dupe()
     }
 
     pub fn resolved_requires_unsafe(&self) -> ResolvedRequires {

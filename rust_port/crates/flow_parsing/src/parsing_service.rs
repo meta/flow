@@ -35,6 +35,7 @@ use flow_parser::ast::Program;
 use flow_parser::dts_file_kind::DtsFileKind;
 use flow_parser::dts_file_kind::FileSemanticRole;
 use flow_parser::dts_file_kind::dts_file_kind;
+use flow_parser::dts_file_kind::extract_ts_reference_directives;
 use flow_parser::dts_file_kind::has_top_level_declare_global;
 use flow_parser::dts_file_kind::has_top_level_namespace_export;
 use flow_parser::dts_file_kind::is_external_module;
@@ -713,6 +714,15 @@ fn reducer(
             let packed_aloc_table = aloc_table.pack();
 
             let requires_vec: Vec<_> = file_sig.require_loc_map().into_keys().collect();
+            let ts_reference_directives = if options.lazy_node_modules
+                && (options.typescript_library_definition_support || options.tsrs_checker)
+                && !files::is_in_flowlib(&options.file_options, &filename_string)
+            {
+                let directives = extract_ts_reference_directives(&ast);
+                (!directives.is_empty()).then(|| Arc::from(directives))
+            } else {
+                None
+            };
 
             let haste_module_info =
                 flow_services_module::exported_module(options, &file_key, &PackageInfo::none());
@@ -731,6 +741,7 @@ fn reducer(
                 Some((file_sig, Arc::from(tolerable_errors))),
                 Arc::new(exports),
                 Arc::from(requires_vec),
+                ts_reference_directives,
                 Arc::new(imports),
             );
             acc.parsed.insert(file_key);

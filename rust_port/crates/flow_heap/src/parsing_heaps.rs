@@ -22,6 +22,7 @@ use flow_imports_exports::exports::Exports;
 use flow_imports_exports::imports::Imports;
 use flow_parser::ast::Program;
 use flow_parser::dts_file_kind::DtsFileKind;
+use flow_parser::dts_file_kind::TsReferenceDirective;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
 use flow_parser_utils::file_sig::FileSig;
@@ -387,6 +388,14 @@ impl Transaction {
             .map(|typed| typed.requires.dupe())
     }
 
+    pub fn get_ts_reference_directives(
+        &self,
+        file: &FileKey,
+    ) -> Option<Arc<[TsReferenceDirective]>> {
+        self.get_typed_parse(file)
+            .and_then(|typed| typed.ts_reference_directives.dupe())
+    }
+
     pub fn get_resolved_requires_unsafe(&self, file: &FileKey) -> ResolvedRequires {
         let typed = self.get_typed_parse_unsafe(file);
         typed.resolved_requires_unsafe()
@@ -627,6 +636,7 @@ impl Transaction {
         file_sig: Option<(Arc<FileSig>, Arc<[TolerableError<Loc>]>)>,
         exports: Arc<Exports>,
         requires: Arc<[FlowImportSpecifier]>,
+        ts_reference_directives: Option<Arc<[TsReferenceDirective]>>,
         imports: Arc<Imports>,
     ) -> BTreeSet<Modulename> {
         let writer_guard = self.heap_writer();
@@ -672,6 +682,7 @@ impl Transaction {
                 file_sig,
                 exports,
                 requires,
+                ts_reference_directives,
                 resolved_requires,
                 imports,
                 leader,
@@ -1055,6 +1066,7 @@ mod tests {
                     None,
                     Arc::new(Exports::empty()),
                     Arc::from(Vec::new()),
+                    None,
                     Arc::new(Imports::empty()),
                 );
             };
@@ -1114,6 +1126,7 @@ mod tests {
                     None,
                     Arc::new(Exports::empty()),
                     Arc::from(Vec::new()),
+                    None,
                     Arc::new(Imports::empty()),
                 );
             };

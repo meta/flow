@@ -19,6 +19,7 @@ use flow_common::flow_import_specifier::FlowImportSpecifier;
 use flow_common_modulename::HasteModuleInfo;
 use flow_common_modulename::Modulename;
 use flow_heap_serialization::ReaderCache;
+use flow_parser::dts_file_kind::TsReferenceDirective;
 use flow_parser::file_key::FileKey;
 use flow_parser::loc::Loc;
 use flow_parser_utils::package_json::PackageJson;
@@ -851,6 +852,16 @@ impl<'a> HeapReader<'a> {
         match self.get_parse(file) {
             Some(Parse::Typed(typed)) => typed.requires.dupe(),
             _ => panic!("Typed parse not found for file: {}", file.as_str()),
+        }
+    }
+
+    pub fn get_ts_reference_directives(
+        &self,
+        file: &FileKey,
+    ) -> Option<Arc<[TsReferenceDirective]>> {
+        match self.get_parse(file) {
+            Some(Parse::Typed(typed)) => typed.ts_reference_directives.dupe(),
+            _ => None,
         }
     }
 
