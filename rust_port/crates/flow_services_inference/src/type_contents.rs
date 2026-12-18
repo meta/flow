@@ -239,6 +239,7 @@ fn errors_of_typecheck_artifacts(
         root,
         file_options,
         node_modules_errors,
+        options.no_reposition,
         &unsuppressable_error_codes,
         &loc_of_aloc,
         &get_ast,
@@ -252,6 +253,7 @@ fn errors_of_typecheck_artifacts(
         root,
         file_options,
         node_modules_errors,
+        options.no_reposition,
         &unsuppressable_error_codes,
         &loc_of_aloc,
         &get_ast,
@@ -298,6 +300,7 @@ pub fn printable_errors_of_file_artifacts_result(
                 loc_of_aloc,
                 get_ast,
                 Some(root.as_path()),
+                options.no_reposition,
                 errors.clone(),
                 |file| env.is_lib_file(file),
             );

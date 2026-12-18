@@ -226,6 +226,7 @@ pub mod opts {
         pub munge_underscores: bool,
         pub builtin_lib: BuiltinLib,
         pub no_implicit_override: bool,
+        pub no_reposition: bool,
         pub no_unchecked_indexed_access: bool,
         pub node_modules_errors: bool,
         pub node_main_fields: Vec<String>,
@@ -374,6 +375,7 @@ pub mod opts {
             munge_underscores: false,
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
             no_implicit_override: false,
+            no_reposition: false,
             no_unchecked_indexed_access: false,
             node_modules_errors: false,
             node_main_fields: vec!["main".to_owned()],
@@ -2198,6 +2200,16 @@ pub mod opts {
                 "experimental.multi_platform.extension_group_mapping",
                 |values, config| multi_platform_extension_group_mapping_parser(values, config),
             ),
+            ("experimental.no_reposition", |values, config| {
+                parse_boolean(
+                    |opts, v| {
+                        opts.no_reposition = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
             (
                 "experimental.oxc_type_feature_parser_rules",
                 |values, config| {

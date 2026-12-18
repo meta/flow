@@ -3080,6 +3080,9 @@ fn reposition_inner<'cx>(
     unwrap_open: bool,
     t: Type,
 ) -> Result<Type, FlowJsException> {
+    if cx.no_reposition() {
+        return Ok(t);
+    }
     use std::ops::Deref;
     use std::rc::Rc;
 

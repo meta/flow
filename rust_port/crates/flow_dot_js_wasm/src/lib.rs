@@ -193,6 +193,7 @@ fn config_options(config: Option<&Value>) -> Result<Options, String> {
         hook_compatibility: true,
         lint_severities,
         max_header_tokens: 10,
+        no_reposition: bool_config(config, "experimental.no_reposition", false),
         oxc_type_feature_parser_rules: bool_config(
             config,
             "experimental.oxc_type_feature_parser_rules",
@@ -452,6 +453,7 @@ fn printable_errors(parsed: &ParsedFile, errors: ErrorSet) -> ConcreteLocPrintab
             }
         },
         Some(Path::new("")),
+        false,
         errors,
         FileKey::is_lib_file,
     )
@@ -507,6 +509,7 @@ fn filtered_errors(
         root,
         None,
         false,
+        cx.no_reposition(),
         &unsuppressable_error_codes,
         loc_of_aloc,
         &get_ast,
@@ -520,6 +523,7 @@ fn filtered_errors(
         root,
         None,
         false,
+        cx.no_reposition(),
         &unsuppressable_error_codes,
         loc_of_aloc,
         &get_ast,

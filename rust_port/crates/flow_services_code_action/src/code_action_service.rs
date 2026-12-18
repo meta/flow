@@ -787,9 +787,10 @@ fn refactor_match_coded_like_switch(
     if cx.enable_pattern_matching()
         && (include_quick_fixes(only) || include_rewrite_refactors(only))
         && cx.errors().exists(|error| {
-            let intermediate = make_intermediate_error(loc_of_aloc, false, error, |file| {
-                cx.is_global_libdef(file)
-            });
+            let intermediate =
+                make_intermediate_error(loc_of_aloc, false, cx.no_reposition(), error, |file| {
+                    cx.is_global_libdef(file)
+                });
             Loc::contains(&intermediate.loc, &loc)
         })
     {
@@ -2542,6 +2543,7 @@ fn code_actions_of_errors(
                     let intermediate = make_intermediate_error(
                         |aloc: &ALoc| loc_of_aloc_ref(aloc),
                         false,
+                        cx.no_reposition(),
                         &error,
                         |file| cx.is_global_libdef(file),
                     );
@@ -3202,6 +3204,7 @@ pub fn autofix_errors_cli(
                         make_intermediate_error(
                             |aloc: &ALoc| loc_of_aloc_ref(aloc),
                             false,
+                            cx.no_reposition(),
                             &error,
                             |file| cx.is_global_libdef(file),
                         )

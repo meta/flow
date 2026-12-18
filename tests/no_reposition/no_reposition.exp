@@ -1,0 +1,60 @@
+Error ----------------------------------------------------------------------------------------------------- test.js:7:15
+
+Cannot call `expectsString` with `x` bound to `s` because `Foo` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   test.js:7:15
+   7| expectsString(x); // error: anchored at `x` in call, References at `type Foo` RHS
+                    ^
+
+References:
+   test.js:4:12
+   4| type Foo = {a: number};
+                 ^^^^^^^^^^^ [1]
+   test.js:6:35
+   6| declare function expectsString(s: string): void;
+                                        ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:30:11
+
+Cannot create `Outer` element because in property `footer`: `Bad` element [1] does not render `Good` [2].
+[incompatible-type]
+
+   test.js:30:11
+   30|   footer={badEl} // error: anchored on `footer={badEl}`, not `<Outer`
+                 ^^^^^
+
+References:
+   test.js:17:1
+   17| component Bad() {
+       ^^^^^^^^^^^^^^^ [1]
+   test.js:20:37
+   20| component Outer(ok: number, footer: renders Good) {
+                                           ^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:34:11
+
+Cannot create `OuterUnion` element because in property `footer`: [incompatible-type]
+ - Either `Bad` element [1] does not render `Good` [2].
+ - Or `Bad` element [1] does not render `Other` [3].
+
+   test.js:34:11
+   34|   footer={badEl} // error: anchored on `footer={badEl}`, not `<OuterUnion`
+                 ^^^^^
+
+References:
+   test.js:17:1
+   17| component Bad() {
+       ^^^^^^^^^^^^^^^ [1]
+   test.js:23:42
+   23| component OuterUnion(ok: number, footer: renders Good | renders Other) {
+                                                ^^^^^^^^^^^^ [2]
+   test.js:23:57
+   23| component OuterUnion(ok: number, footer: renders Good | renders Other) {
+                                                               ^^^^^^^^^^^^^ [3]
+
+
+
+Found 3 errors

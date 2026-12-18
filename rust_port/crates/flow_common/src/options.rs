@@ -201,6 +201,7 @@ pub struct Options {
     pub modules_are_use_strict: bool,
     pub munge_underscores: bool,
     pub no_implicit_override: bool,
+    pub no_reposition: bool,
     pub no_unchecked_indexed_access: bool,
     pub package_boundary: bool,
     pub node_modules_errors: bool,
