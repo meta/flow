@@ -298,7 +298,7 @@ Flags: --pretty
     },
     {
       "name":"ComponentRef",
-      "type":"type ComponentRef<T extends React$ElementType> = React.ElementRef<T>"
+      "type":"type ComponentRef<T extends keyof React$JSXIntrinsicElements | component(...empty)> = React.ElementRef<T>"
     },
     {"name":"ComponentState","type":"type ComponentState = any"},
     {
@@ -389,7 +389,7 @@ Flags: --pretty
     },
     {
       "name":"ElementRef",
-      "type":"type ElementRef<C extends string | component(...empty)> = C extends empty ? any : C extends infer S extends string ? \"ref\" extends keyof React$JSXIntrinsicElements[S] ? React$JSXIntrinsicElements[S] extends {readonly ref?: React.RefSetter<infer I>, ...} ? NonNullable<I> : unknown : undefined : C extends component(...infer Props extends interface {}) ? \"ref\" extends keyof Props ? Props extends interface {readonly ref?: React.RefSetter<infer I>} ? I : unknown : undefined : empty"
+      "type":"type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = C extends empty ? any : C extends component(...infer Props extends interface {}) ? \"ref\" extends keyof Props ? Props extends interface {readonly ref?: React.RefSetter<infer I>} ? I : unknown : undefined : C extends keyof React$JSXIntrinsicElements ? \"ref\" extends keyof React$JSXIntrinsicElements[C] ? React$JSXIntrinsicElements[C] extends {readonly ref?: React.RefSetter<infer I>, ...} ? NonNullable<I> : unknown : undefined : empty"
     },
     {"name":"ElementType","type":"type ElementType = string | component(...empty)"},
     {
@@ -736,7 +736,7 @@ Flags: --pretty
     {"name":"RefObject","type":"type RefObject<T> = React$RefObject<T>"},
     {
       "name":"RefOf",
-      "type":"type RefOf<E extends string | React.MixedElement | React$RendersExactly<React$ElementType>> = E extends ExactReactElement_DEPRECATED<infer C extends React$ElementType> ? React.ElementRef<C> : E extends React$RendersExactly<infer C extends React$ElementType> ? React.ElementRef<C> : E extends string ? React.ElementRef<E> : empty"
+      "type":"type RefOf<E extends keyof React$JSXIntrinsicElements | React.MixedElement | React$RendersExactly<React$ElementType>> = E extends ExactReactElement_DEPRECATED<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? React.ElementRef<C> : E extends React$RendersExactly<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? React.ElementRef<C> : E extends keyof React$JSXIntrinsicElements ? React.ElementRef<E> : empty"
     },
     {
       "name":"RefSetter",

@@ -68,6 +68,28 @@ References:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------- generic.js:26:63
+
+Cannot instantiate `React.ElementRef` because in type argument `C`: [incompatible-type]
+ - Either an index signature declaring the expected key / value type is missing in `React.JSXIntrinsicElements` [1].
+ - Or `string` [2] is incompatible with `component(...empty)` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   generic.js:26:63
+    26| function stringBound<T extends string>(inst: React.ElementRef<T>): void { // Error: `T` may not be an intrinsic element
+                                                                      ^ [2]
+
+References:
+   <BUILTINS>/react.js:770:50
+   770|   declare export type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = React.ElementRef<C>;
+                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:770:79
+   770|   declare export type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = React.ElementRef<C>;
+                                                                                      ^^^^^^^^^^^^^^^^^^^ [3]
+
+
 Error ------------------------------------------------------------------------------------------------ intrinsic.js:4:34
 
 Cannot get `any.yep2` because property `yep2` (did you mean `yep1`?) is missing in `{yep1: true, ...}` [1].
@@ -126,5 +148,49 @@ References:
               ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------------ intrinsic.js:9:26
 
-Found 9 errors
+Cannot instantiate `React.ElementRef` because in type argument `C`: [incompatible-type]
+ - Either property `baz` (did you mean `bar`?) is missing in `React.JSXIntrinsicElements` [1].
+ - Or `"baz"` [2] is incompatible with `component(...empty)` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intrinsic.js:9:26
+     9| (any as React.ElementRef<'baz'>).nope; // Error: 'baz' is not an intrinsic element
+                                 ^^^^^ [2]
+
+References:
+   <BUILTINS>/react.js:132:35
+   132|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:132:64
+   132|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
+                                                                       ^^^^^^^^^^^^^^^^^^^ [3]
+
+
+Error ----------------------------------------------------------------------------------------------- intrinsic.js:11:21
+
+Cannot instantiate `React.RefOf` because in type argument `E`: [incompatible-type]
+ - Either property `baz` (did you mean `bar`?) is missing in `React.JSXIntrinsicElements` [1].
+ - Or `"baz"` [2] is incompatible with React element [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   intrinsic.js:11:21
+   11| (any as React.RefOf<'baz'>).nope; // Error: 'baz' is not an intrinsic element
+                           ^^^^^ [2]
+
+References:
+   <BUILTINS>/react.js:93:30
+   93|   type RefOf<E extends keyof React$JSXIntrinsicElements | MixedElement | React$RendersExactly<React$ElementType>> = E extends ExactReactElement_DEPRECATED<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : E extends React$RendersExactly<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : (E extends keyof React$JSXIntrinsicElements ? ElementRef<E> : empty);
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   <BUILTINS>/react.js:93:59
+   93|   type RefOf<E extends keyof React$JSXIntrinsicElements | MixedElement | React$RendersExactly<React$ElementType>> = E extends ExactReactElement_DEPRECATED<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : E extends React$RendersExactly<infer C extends keyof React$JSXIntrinsicElements | component(...empty)> ? ElementRef<C> : (E extends keyof React$JSXIntrinsicElements ? ElementRef<E> : empty);
+                                                                 ^^^^^^^^^^^^ [3]
+
+
+
+Found 12 errors

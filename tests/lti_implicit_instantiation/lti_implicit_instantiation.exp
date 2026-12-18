@@ -998,12 +998,12 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:132:38
-   132|   type ElementRef<C extends string | component(...empty)> =
-                                             ^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:132:29
-   132|   type ElementRef<C extends string | component(...empty)> =
-                                    ^^^^^^ [3]
+   <BUILTINS>/react.js:132:64
+   132|   type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> =
+                                                                       ^^^^^^^^^^^^^^^^^^^ [2]
+   <BUILTINS>/dom_extra_to_be_removed.js:213:18
+   213|       [elemName: string]: any;
+                         ^^^^^^ [3]
 
 
 Error ---------------------------------------------------------------------------------------------- upper_non_t.js:31:1
