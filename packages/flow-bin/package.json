@@ -22,6 +22,7 @@
     "flow-linux-arm64-v*/flow",
     "flow-osx-arm64-v*/flow",
     "flow-win64-v*/flow.exe",
+    "flow-win-arm64-v*/flow.exe",
     "vendor",
     "cli.js",
     "index.js",

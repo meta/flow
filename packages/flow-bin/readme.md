@@ -2,7 +2,7 @@
 
 > Binary wrapper for [Flow](https://flow.org) - A static type checker for JavaScript
 
-macOS (arm64), Linux (x64, arm64) and Windows (x64) binaries are currently [provided](https://flow.org/en/docs/install/).
+macOS (arm64), Linux (x64, arm64) and Windows (x64, arm64) binaries are currently [provided](https://flow.org/en/docs/install/).
 
 
 ## CLI

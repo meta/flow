@@ -27,7 +27,9 @@ function getFlowBinDirPrefixForPlatform(): null | string {
         ? 'flow-linux64-v'
         : process.platform === 'win32' && process.arch === 'x64'
           ? 'flow-win64-v'
-          : null;
+          : process.platform === 'win32' && process.arch === 'arm64'
+            ? 'flow-win-arm64-v'
+            : null;
 }
 
 async function getFlowBinRelativePath(
