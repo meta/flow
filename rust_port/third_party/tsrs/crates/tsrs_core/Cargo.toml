@@ -12,7 +12,7 @@ doctest = false
 [dependencies]
 hashbrown = "0.17.2"
 icu_normalizer = { version = "2.4.0", features = ["compiled_data"] }
-indexmap = { version = "2.14.2", features = ["arbitrary", "rayon", "serde"] }
+indexmap = { version = "2.15.0", features = ["arbitrary", "rayon", "serde"] }
 libc = "0.2.191"
 memchr = "2.8.4"
 num-bigint = { version = "0.5.1", features = ["rand_0_10", "serde"] }
