@@ -287,7 +287,15 @@ fn eval_destructor_on_possible_types<'cx>(
     d: &Destructor,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let ts = possible_concrete_types_for_type_destructor(cx, env, Some(trace), reason, t)?;
+    let ts = possible_concrete_types(
+        None,
+        ConcretizationKind::Resolve,
+        cx,
+        env,
+        Some(trace),
+        reason,
+        t,
+    )?;
     eval_destructor_on_each(
         cx,
         env,

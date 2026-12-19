@@ -8048,9 +8048,8 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForValueToTypeReference
-                | ConcretizationKind::ConcretizeForTypeDestructor
+                | ConcretizationKind::Resolve
                 | ConcretizationKind::ConcretizeForConditional { .. }
-                | ConcretizationKind::ConcretizeForReposUse
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -8074,17 +8073,19 @@ fn __flow_impl<'cx>(
         ) if tvar.implicit_type_param().is_some() => {
             collector.add(l.dupe());
         }
-        // So is a use of it repositioned where it is used.
+        // A resumable resolution lets the caller install the implicit argument's frame.
         (
             OpenT(tvar),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForReposLower
-                    | ConcretizationKind::ConcretizeForReposUse,
+                    kind @ (ConcretizationKind::ConcretizeForReposLower | ConcretizationKind::Resolve),
                 collector,
                 ..
             },
-        ) if tvar.implicit_type_param().is_some() => {
+        ) if tvar.implicit_type_param().is_some()
+            && (matches!(kind, ConcretizationKind::ConcretizeForReposLower)
+                || env.is_reaching_collector(collector)) =>
+        {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (OpenT(tvar), _) => {
@@ -8150,30 +8151,19 @@ fn __flow_impl<'cx>(
                 return Ok(Some(TailCall::RecFlow(l, u, DepthTrace::rec_trace(trace))));
             }
         }
-        // ************************
-        // * Eval type destructor *
-        // ************************
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForTypeDestructor,
+                kind: ConcretizationKind::Resolve,
                 collector,
                 ..
             },
         ) => {
-            collector.add_including_empty(l.dupe());
-        }
-        // An upper bound is repositioned to where it is used once its type variables and
-        // evaluations are resolved (`flow_to_repositioned_upper`).
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReposUse,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            if env.is_reaching_collector(collector) {
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            } else {
+                collector.add_including_empty(l.dupe());
+            }
         }
 
         // A union or an annotation reached again in the same concretization, such as a shared alias

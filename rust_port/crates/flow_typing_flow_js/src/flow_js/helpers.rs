@@ -502,7 +502,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
             kind:
                 ConcretizationKind::ConcretizeForDefaultProps { .. }
                 | ConcretizationKind::ConcretizeForUnionResolution
-                | ConcretizationKind::ConcretizeForTypeDestructor
+                | ConcretizationKind::Resolve
                 | ConcretizationKind::ConcretizeForObjectKit
                 | ConcretizationKind::ConcretizeForConditional { .. },
             ..
@@ -514,7 +514,6 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
                 | ConcretizationKind::ConcretizeForValueToTypeReference
                 | ConcretizationKind::ConcretizeForSealGeneric
                 | ConcretizationKind::ConcretizeForReposLower
-                | ConcretizationKind::ConcretizeForReposUse
                 | ConcretizationKind::ConcretizeForSpecialize,
             ..
         } => false,
@@ -1480,10 +1479,15 @@ pub(super) fn handle_bounded<'cx>(
             );
             Ok(true)
         }
+        // A resumed caller takes the bounded type itself. A caller collecting the
+        // resolved operands of a destructor needs each bound concrete first.
         ConcretizeTData {
-            kind:
-                ConcretizationKind::ConcretizeForTypeDestructor
-                | ConcretizationKind::ConcretizeForSpread,
+            kind: ConcretizationKind::Resolve,
+            collector,
+            ..
+        } if env.is_reaching_collector(collector) => Ok(false),
+        ConcretizeTData {
+            kind: ConcretizationKind::Resolve | ConcretizationKind::ConcretizeForSpread,
             ..
         } if !is_concrete(bound) => {
             wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
@@ -3993,7 +3997,7 @@ pub(super) fn flow_to_repositioned_upper<'cx>(
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
         None,
-        ConcretizationKind::ConcretizeForReposUse,
+        ConcretizationKind::Resolve,
         cx,
         env,
         trace,
@@ -5145,24 +5149,6 @@ pub(super) fn possible_concrete_types_for_union_resolution<'cx>(
     possible_concrete_types(
         None,
         ConcretizationKind::ConcretizeForUnionResolution,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_type_destructor<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForTypeDestructor,
         cx,
         env,
         trace,

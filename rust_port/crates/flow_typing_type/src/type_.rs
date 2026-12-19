@@ -6480,10 +6480,11 @@ pub enum ConcretizationKind {
     /// For a member of a union that is resolved before the union flows on: keeps unions and
     /// intersections whole.
     ConcretizeForUnionResolution,
-    /// For evaluating a type destructor on a type itself: evaluations and type variables give what
-    /// they resolve to, a type known only through its bound comes back with its bound concrete, and
-    /// every other type is kept as it is, unions, intersections and `empty` included.
-    ConcretizeForTypeDestructor,
+    /// Resolve evaluations and type variables without expanding annotations, applications,
+    /// `this`, unions or intersections. A resumable traversal hands implicit arguments and
+    /// bounded types back to its caller. A collected result follows implicit arguments and
+    /// waits for a non-concrete bound, retaining `empty`.
+    Resolve,
     /// For the check type of a conditional type: a union is
     /// distributed over where `distributive`, and kept whole otherwise, as an intersection is. A
     /// this-abstracted instance and `empty` are kept as they are. The types are recorded with where
@@ -6519,11 +6520,6 @@ pub enum ConcretizationKind {
     /// polymorphic types, singletons and this-abstracted classes whole. The types are recorded with
     /// where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForReposLower,
-    /// For an upper bound repositioned to where it is used before a lower bound flows into it
-    /// (`flow_to_repositioned_upper`): resolves type variables and evaluations, and keeps every
-    /// other type whole, `empty` included. The types are recorded with where they were reached
-    /// (`FlowJsEnv::reaching_types`).
-    ConcretizeForReposUse,
     /// For the callee of a call, which the call goes on with (`call`): keeps intersections whole,
     /// with their members as they are, to be called in turn, and unions of literals, whose members
     /// would all fail alike. The types are recorded with where they
@@ -13028,9 +13024,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForUnionResolution => {
             "ConcretizeT ConcretizeForUnionResolution".to_string()
         }
-        ConcretizationKind::ConcretizeForTypeDestructor => {
-            "ConcretizeT ConcretizeForTypeDestructor".to_string()
-        }
+        ConcretizationKind::Resolve => "ConcretizeT Resolve".to_string(),
         ConcretizationKind::ConcretizeForConditional { distributive } => {
             format!(
                 "ConcretizeT ConcretizeForConditional {{distributive={}}}",
@@ -13063,9 +13057,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForReposLower => {
             "ConcretizeT ConcretizeForReposLower".to_string()
-        }
-        ConcretizationKind::ConcretizeForReposUse => {
-            "ConcretizeT ConcretizeForReposUse".to_string()
         }
         ConcretizationKind::ConcretizeForCall => "ConcretizeT ConcretizeForCall".to_string(),
         ConcretizationKind::ConcretizeForTypeApps => {
