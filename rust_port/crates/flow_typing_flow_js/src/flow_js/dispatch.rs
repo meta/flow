@@ -850,14 +850,45 @@ pub(super) fn get_keys<'cx>(
     keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
-    let ts = helpers::possible_concrete_types_for_keys(
+    let ts = concretize_with(
+        Some(use_op.dupe()),
+        ConcretizationKind::ConcretizeForKeys,
         cx,
         env,
         trace,
-        use_op.dupe(),
-        include_symbols,
         reason_op,
         t,
+        &|cx, env, trace, l, u, recur| match l.deref() {
+            // Only runtime enumeration splits an optional slot. `keyof` needs the
+            // keys shared with `undefined`, even when this slot is a union member.
+            UnionT(_, rep) => {
+                if include_symbols || rep.union_kind() != union_rep::UnionKind::OptionalKind {
+                    return Ok(false);
+                }
+                for member in rep.members_iter() {
+                    recur(cx, env, trace, member)?;
+                }
+                Ok(true)
+            }
+            _ => with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, reason, bound, id| {
+                    if include_symbols {
+                        let t = id.with_bound(reason.dupe(), bound.dupe());
+                        if keys_of_type_param(cx, env, Some(trace), &u.reason, &t)?.is_some() {
+                            u.collector.add(t);
+                            return Ok(true);
+                        }
+                    }
+                    Ok(false)
+                },
+            ),
+        },
     )?;
     for l in &ts {
         match flow_js_utils::concrete_keys_of_t(
@@ -3611,13 +3642,11 @@ fn concretize_kept_union<'cx>(
                 changed = true;
                 for t in ts {
                     match t.deref() {
+                        // Runtime key enumeration already split optional slots. Any slot
+                        // left for `keyof` contributes all its members to the outer union.
                         UnionT(_, inner)
-                            if matches!(
-                                data.kind,
-                                ConcretizationKind::ConcretizeForKeys {
-                                    include_symbols: true
-                                }
-                            ) || type_util::optional_slot_type(&t).is_none() =>
+                            if matches!(data.kind, ConcretizationKind::ConcretizeForKeys)
+                                || type_util::optional_slot_type(&t).is_none() =>
                         {
                             inner
                                 .members_iter()
@@ -8512,11 +8541,13 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // The filter can take a union whole; otherwise its members flow separately below.
+        // A maybe filter takes the union whole. Runtime key enumeration splits an optional slot.
         (
             UnionT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForNullishFilter,
+                kind:
+                    ConcretizationKind::ConcretizeForNullishFilter
+                    | ConcretizationKind::ConcretizeForKeys,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -8664,7 +8695,7 @@ fn __flow_impl<'cx>(
                 data.kind,
                 ConcretizationKind::Expose
                     | ConcretizationKind::Instantiate
-                    | ConcretizationKind::ConcretizeForKeys { .. }
+                    | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForPrivateProp
@@ -8766,7 +8797,7 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys { .. },
+                kind: ConcretizationKind::ConcretizeForKeys,
                 ..
             }
             | ConcretizeTData {
@@ -8885,7 +8916,7 @@ fn __flow_impl<'cx>(
         (
             DefT(r, deref!(InstanceT(instance))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForKeys { .. },
+                kind: ConcretizationKind::ConcretizeForKeys,
                 ..
             }
             | ConcretizeTData {
@@ -8995,17 +9026,14 @@ fn __flow_impl<'cx>(
         // except where the values are repositioned or resolved whole, meet a type-level `keyof`,
         // or meet a conditional type that does not distribute over them.
         (UnionT(_, rep), _)
-            if type_util::optional_slot_type(l).is_some()
-                && !matches!(
-                    u.kind,
-                    ConcretizationKind::Instantiate
-                        | ConcretizationKind::ConcretizeForReposLower
-                        | ConcretizationKind::ConcretizeForObjectKit
-                        | ConcretizationKind::ConcretizeForUnionResolution
-                        | ConcretizationKind::ConcretizeForKeys {
-                            include_symbols: true
-                        }
-                ) =>
+            if !matches!(
+                u.kind,
+                ConcretizationKind::Instantiate
+                    | ConcretizationKind::ConcretizeForReposLower
+                    | ConcretizationKind::ConcretizeForObjectKit
+                    | ConcretizationKind::ConcretizeForUnionResolution
+                    | ConcretizationKind::ConcretizeForKeys
+            ) && rep.union_kind() == union_rep::UnionKind::OptionalKind =>
         {
             for t in rep.members_iter() {
                 rec_flow(cx, env, trace, (t, u))?;
@@ -9469,8 +9497,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(r, rep),
             data @ ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForKeys { .. } | ConcretizationKind::ConcretizeForElem,
+                kind: ConcretizationKind::ConcretizeForKeys | ConcretizationKind::ConcretizeForElem,
                 ..
             },
         ) => {
@@ -9622,7 +9649,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSentinelPropTest
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
                     | ConcretizationKind::ConcretizeForObjectAssign
-                    | ConcretizationKind::ConcretizeForKeys { .. }
+                    | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::ConcretizeForDictKey
@@ -10777,7 +10804,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeForSuperCheck
-                    | ConcretizationKind::ConcretizeForKeys { .. }
+                    | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForExtends
                     | ConcretizationKind::ConcretizeAll,

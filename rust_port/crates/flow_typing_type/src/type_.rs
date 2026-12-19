@@ -6364,10 +6364,8 @@ pub enum ConcretizationKind {
     /// For `Object.values`.
     ConcretizeForObjectValues,
     ConcretizeForValues,
-    /// Type-level keys, which include symbols, are taken from a union as a whole.
-    ConcretizeForKeys {
-        include_symbols: bool,
-    },
+    /// The operand of `keyof` or runtime key enumeration.
+    ConcretizeForKeys,
     /// For checking that a key is a key of a type.
     ConcretizeForHasOwnProp,
     /// For the key of an element access. Unions and intersections are kept whole. A union that
@@ -13007,10 +13005,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForObjectValues".to_string()
         }
         ConcretizationKind::ConcretizeForValues => "ConcretizeT ConcretizeForValues".to_string(),
-        ConcretizationKind::ConcretizeForKeys { include_symbols } => format!(
-            "ConcretizeT ConcretizeForKeys {{include_symbols={}}}",
-            include_symbols
-        ),
+        ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
         ConcretizationKind::ConcretizeForHasOwnProp => {
             "ConcretizeT ConcretizeForHasOwnProp".to_string()
         }

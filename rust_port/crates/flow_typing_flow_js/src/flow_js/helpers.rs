@@ -1393,28 +1393,6 @@ fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
         }
-        // `get_keys` takes the keys of a generic whose keys are a generic of their own from the
-        // generic itself.
-        ConcretizeTData {
-            reason: keys_reason,
-            kind:
-                ConcretizationKind::ConcretizeForKeys {
-                    include_symbols: true,
-                },
-            collector,
-            ..
-        } if keys_of_type_param(
-            cx,
-            env,
-            Some(trace),
-            keys_reason,
-            &make_generic(bound.dupe()),
-        )?
-        .is_some() =>
-        {
-            collector.add(make_generic(bound.dupe()));
-            Ok(true)
-        }
         // A generic whose keys are a generic of their own stays itself: `has_own_prop` checks the
         // key against those keys.
         ConcretizeTData {
@@ -1501,7 +1479,7 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForGetProto
                 | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForValues
-                | ConcretizationKind::ConcretizeForKeys { .. }
+                | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ConcretizeForHasOwnProp
                 | ConcretizationKind::ConcretizeForArrRest
                 | ConcretizationKind::ConcretizeForExtends
@@ -5217,26 +5195,6 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
     possible_concrete_types(
         Some(use_op),
         ConcretizationKind::ConcretizeForObjectValues,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_keys<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    use_op: UseOp,
-    include_symbols: bool,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        Some(use_op),
-        ConcretizationKind::ConcretizeForKeys { include_symbols },
         cx,
         env,
         trace,
