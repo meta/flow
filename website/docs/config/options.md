@@ -104,6 +104,23 @@ You can override this setting for a command with `--builtin-lib`.
 
 The default value is `default`.
 
+### comment_syntax_support <SinceVersion version="0.349" /> {#toc-comment-syntax-support}
+
+Type: `recognize | ignore-file-with-format-directive | recognize-only-for-file-with-noformat | ignore-all`
+
+Controls whether Flow parses [comment syntax](../types/comments.md) (`/*: T */`,
+`/*:: ... */`, `/*flow-include ... */`) as type syntax or treats it as plain
+comments:
+
+- `recognize` parses comment syntax as Flow types in all files.
+- `ignore-file-with-format-directive` treats comment syntax as plain comments in
+  files whose docblock contains `@format`.
+- `recognize-only-for-file-with-noformat` treats comment syntax as plain
+  comments except in files whose docblock contains `@noformat`.
+- `ignore-all` treats comment syntax as plain comments in all files.
+
+The default value for `comment_syntax_support` is `recognize`.
+
 ### component_syntax {#toc-component-syntax}
 
 Type: `boolean`

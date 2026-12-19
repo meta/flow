@@ -1,4 +1,0 @@
-[options]
-all=true
-builtin_lib=core-only
-experimental.no_comment_syntax=recognize-only-for-file-with-noformat

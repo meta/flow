@@ -121,6 +121,7 @@ function method(param /*:: : string */) /*:: : number */ {
 
 ## See Also {#toc-see-also}
 
+- [`comment_syntax_support`](../config/options.md#toc-comment-syntax-support) — `.flowconfig` option to restrict or disable comment syntax parsing
 - [JSDoc Types](./jsdoc.md) — recommended way to type-check plain JavaScript files without a compilation step
 - [Type Annotations](./index.md) — the standard (non-comment) syntax for Flow type annotations
 - [Type Aliases](./aliases.md) — defining named types (usable inside `/*:: */` comment blocks)

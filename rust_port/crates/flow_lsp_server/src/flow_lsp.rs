@@ -1995,7 +1995,7 @@ fn parse_and_cache(
     let use_strict = flowconfig.options.modules_are_use_strict;
     let module_ref_prefix = flowconfig.options.haste_module_ref_prefix.clone();
     let parse_options = Some(flow_parser::ParseOptions {
-        comment_syntax: flowconfig.options.no_comment_syntax,
+        comment_syntax: flowconfig.options.comment_syntax_support,
         use_strict,
         module_ref_prefix: module_ref_prefix.map(|s| s.into()),
         oxc_type_feature_parser_rules: flowconfig.options.oxc_type_feature_parser_rules,

@@ -153,6 +153,7 @@ pub mod opts {
         pub babel_loose_array_spread: Option<bool>,
         pub ban_declare_function_with_implementation: bool,
         pub ban_spread_key_props: Option<bool>,
+        pub comment_syntax_support: CommentSyntaxMode,
         pub component_syntax: bool,
         pub async_component_syntax: bool,
         pub async_component_syntax_includes: Vec<String>,
@@ -216,7 +217,6 @@ pub mod opts {
         pub multi_platform_extension_group_mapping: Vec<(FlowSmolStr, Vec<FlowSmolStr>)>,
         pub munge_underscores: bool,
         pub builtin_lib: BuiltinLib,
-        pub no_comment_syntax: CommentSyntaxMode,
         pub no_implicit_override: bool,
         pub no_unchecked_indexed_access: bool,
         pub object_this: bool,
@@ -294,6 +294,7 @@ pub mod opts {
             babel_loose_array_spread: None,
             ban_declare_function_with_implementation: false,
             ban_spread_key_props: None,
+            comment_syntax_support: CommentSyntaxMode::Recognize,
             component_syntax: true,
             async_component_syntax: false,
             async_component_syntax_includes: Vec::new(),
@@ -361,7 +362,6 @@ pub mod opts {
             multi_platform_extension_group_mapping: Vec::new(),
             munge_underscores: false,
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
-            no_comment_syntax: CommentSyntaxMode::Recognize,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
             object_this: false,
@@ -1980,6 +1980,28 @@ pub mod opts {
             ("check_is_status", |values, config| {
                 parse_boolean(|_opts, _v| Ok(()), values, config)
             }),
+            ("comment_syntax_support", |values, config| {
+                enum_parser(
+                    &[
+                        ("recognize", CommentSyntaxMode::Recognize),
+                        (
+                            "ignore-file-with-format-directive",
+                            CommentSyntaxMode::IgnoreFileWithFormatDirective,
+                        ),
+                        ("ignore-all", CommentSyntaxMode::IgnoreAll),
+                        (
+                            "recognize-only-for-file-with-noformat",
+                            CommentSyntaxMode::RecognizeOnlyForFileWithNoformat,
+                        ),
+                    ],
+                    |opts, v| {
+                        opts.comment_syntax_support = v;
+                        Ok(())
+                    },
+                    values,
+                    config,
+                )
+            }),
             ("component_syntax", |values, config| {
                 component_syntax_parser(values, config)
             }),
@@ -2159,28 +2181,6 @@ pub mod opts {
                 "experimental.multi_platform.extension_group_mapping",
                 |values, config| multi_platform_extension_group_mapping_parser(values, config),
             ),
-            ("experimental.no_comment_syntax", |values, config| {
-                enum_parser(
-                    &[
-                        ("recognize", CommentSyntaxMode::Recognize),
-                        (
-                            "ignore-file-with-format-directive",
-                            CommentSyntaxMode::IgnoreFileWithFormatDirective,
-                        ),
-                        ("ignore-all", CommentSyntaxMode::IgnoreAll),
-                        (
-                            "recognize-only-for-file-with-noformat",
-                            CommentSyntaxMode::RecognizeOnlyForFileWithNoformat,
-                        ),
-                    ],
-                    |opts, v| {
-                        opts.no_comment_syntax = v;
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
-            }),
             ("experimental.no_reposition", |values, config| {
                 enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),

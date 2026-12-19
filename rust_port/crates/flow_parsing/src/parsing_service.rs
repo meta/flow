@@ -149,7 +149,7 @@ fn parse_source_file(
     let is_builtin_lib =
         is_lib_file || files::is_builtin_ts_module(&options.file_options, &file.to_absolute());
     let parse_options = Some(ParseOptions {
-        comment_syntax: options.no_comment_syntax,
+        comment_syntax: options.comment_syntax_support,
         use_strict,
         module_ref_prefix: options.haste_module_ref_prefix.dupe(),
         oxc_type_feature_parser_rules: options.oxc_type_feature_parser_rules && !is_builtin_lib,

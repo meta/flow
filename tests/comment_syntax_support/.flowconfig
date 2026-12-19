@@ -1,0 +1,4 @@
+[options]
+all=true
+builtin_lib=core-only
+comment_syntax_support=ignore-file-with-format-directive
