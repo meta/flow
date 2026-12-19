@@ -3307,6 +3307,7 @@ fn object_type(
     fn semicolon(
         env: &mut ParserEnv,
         exact: bool,
+        prop: Option<&mut types::object::Property<Loc, Loc>>,
     ) -> Result<Option<types::object::Separator>, Rollback> {
         match peek::token(env) {
             TokenKind::TComma => {
@@ -3322,6 +3323,10 @@ fn object_type(
             _ => {
                 if !peek::is_implicit_semicolon(env) {
                     expect::error(env, &TokenKind::TComma)?
+                } else if peek::is_line_terminator(env)
+                    && let Some(prop) = prop
+                {
+                    comment_attachment::object_type_property_remove_trailing(env, prop);
                 }
                 Ok(None)
             }
@@ -3743,7 +3748,7 @@ fn object_type(
                         | TokenKind::TSemicolon
                         | TokenKind::TRcurly
                         | TokenKind::TRcurlybar => {
-                            separator = separator.or(semicolon(env, exact)?);
+                            separator = separator.or(semicolon(env, exact, None)?);
                             match peek::token(env) {
                                 TokenKind::TRcurly if allow_inexact => {
                                     return Ok((props, true, separator, leading));
@@ -3761,8 +3766,8 @@ fn object_type(
                             }
                         }
                         _ => {
-                            let prop = spread_property(env, start_loc, leading)?;
-                            separator = separator.or(semicolon(env, exact)?);
+                            let mut prop = spread_property(env, start_loc, leading)?;
+                            separator = separator.or(semicolon(env, exact, Some(&mut prop))?);
                             props.push(prop);
                         }
                     }
@@ -3778,7 +3783,7 @@ fn object_type(
                         | TokenKind::TRcurly
                         | TokenKind::TRcurlybar => {
                             env.error_at(start_loc, ParseError::InexactInsideNonObject)?;
-                            separator = separator.or(semicolon(env, exact)?);
+                            separator = separator.or(semicolon(env, exact, None)?);
                         }
                         _ => {
                             let errors_to_add = peek::errors(env);
@@ -3788,12 +3793,12 @@ fn object_type(
                             // eat what they try to spread to try to continue parsing the remaining
                             // properties.
                             eat::token(env)?;
-                            separator = separator.or(semicolon(env, exact)?);
+                            separator = separator.or(semicolon(env, exact, None)?);
                         }
                     }
                 }
                 _ => {
-                    let prop = property(
+                    let mut prop = property(
                         env,
                         start_loc,
                         is_class,
@@ -3825,7 +3830,7 @@ fn object_type(
                             );
                         }
                     }
-                    separator = separator.or(semicolon(env, exact)?);
+                    separator = separator.or(semicolon(env, exact, Some(&mut prop))?);
                     props.push(prop);
                 }
             }

@@ -761,6 +761,41 @@ pub(super) fn type_remove_trailing(env: &mut ParserEnv, node: &mut ast::types::T
     }
 }
 
+pub(super) fn object_type_property_remove_trailing(
+    env: &mut ParserEnv,
+    node: &mut ast::types::object::Property<Loc, Loc>,
+) {
+    if let Some(mut remover) = trailing_and_remover_after_last_line(env).remover {
+        *node = match node {
+            ast::types::object::Property::NormalProperty(p) => {
+                ast::types::object::Property::NormalProperty(remover.map_object_property_type(p))
+            }
+            ast::types::object::Property::SpreadProperty(p) => {
+                ast::types::object::Property::SpreadProperty(
+                    remover.map_object_spread_property_type(p),
+                )
+            }
+            ast::types::object::Property::Indexer(p) => {
+                ast::types::object::Property::Indexer(remover.map_object_indexer_property_type(p))
+            }
+            ast::types::object::Property::InternalSlot(p) => {
+                ast::types::object::Property::InternalSlot(
+                    remover.map_object_internal_slot_property_type(p),
+                )
+            }
+            ast::types::object::Property::CallProperty(p) => {
+                ast::types::object::Property::CallProperty(remover.map_object_call_property_type(p))
+            }
+            ast::types::object::Property::MappedType(p) => {
+                ast::types::object::Property::MappedType(remover.map_object_mapped_type_property(p))
+            }
+            ast::types::object::Property::PrivateField(p) => {
+                ast::types::object::Property::PrivateField(remover.map_object_private_field_type(p))
+            }
+        };
+    }
+}
+
 pub(super) fn component_renders_annotation_remove_trailing(
     env: &mut ParserEnv,
     node: &mut ast::types::ComponentRendersAnnotation<Loc, Loc>,

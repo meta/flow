@@ -1651,4 +1651,46 @@ mod tests {
         let doc = crate::jsdoc::parse("*\n * @type {Array.\n *   <string>}\n ").unwrap();
         assert!(doc.parse_type(&crate::loc::LOC_NONE).is_some());
     }
+
+    #[test]
+    fn object_type_newline_separator_comments() {
+        let source = "type T = {\n  a: boolean // trailing a\n  // leading b\n  b: boolean\n}\n";
+        let (program, errors) = parse_program_without_file(false, None, None, Ok(source));
+        assert!(errors.is_empty(), "{errors:?}");
+        let crate::ast::statement::StatementInner::TypeAlias { inner, .. } =
+            &*program.statements[0]
+        else {
+            panic!("expected TypeAlias");
+        };
+        let crate::ast::types::TypeInner::Object { inner: obj, .. } = &*inner.right else {
+            panic!("expected Object type");
+        };
+        assert_eq!(obj.properties.len(), 2);
+        let crate::ast::types::object::Property::NormalProperty(a) = &obj.properties[0] else {
+            panic!("expected NormalProperty for a");
+        };
+        let crate::ast::types::object::PropertyValue::Init(Some(a_val)) = &a.value else {
+            panic!("expected Init value for a");
+        };
+        let crate::ast::types::TypeInner::Boolean { comments, .. } = &**a_val else {
+            panic!("expected Boolean type for a");
+        };
+        let trailing = &comments.as_ref().expect("trailing comment on a").trailing;
+        assert_eq!(trailing.len(), 1);
+        assert_eq!(trailing[0].text.trim(), "trailing a");
+
+        let crate::ast::types::object::Property::NormalProperty(b) = &obj.properties[1] else {
+            panic!("expected NormalProperty for b");
+        };
+        let crate::ast::expression::object::Key::Identifier(b_key) = &b.key else {
+            panic!("expected Identifier key for b");
+        };
+        let leading = &b_key
+            .comments
+            .as_ref()
+            .expect("leading comment on b")
+            .leading;
+        assert_eq!(leading.len(), 1);
+        assert_eq!(leading[0].text.trim(), "leading b");
+    }
 }
