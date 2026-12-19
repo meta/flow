@@ -4918,14 +4918,38 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::ConcretizeForUnusedPromiseCheck,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            match l.deref() {
+                TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => u.collector.add(l.dupe()),
+                TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst))) => {
+                    // Check the super chain for subclasses without leaving the expansion scope.
+                    u.collector.add(l.dupe());
+                    if !flow_js_utils::is_builtin_class_id("Promise", inst.inst.class_id.dupe(), cx)
+                    {
+                        recur(cx, env, trace, &inst.super_)?;
+                    }
+                }
+                TypeInner::DefT(_, deref!(DefTInner::RendersT(form, _)))
+                    if let CanonicalRendersForm::StructuralRenders {
+                        renders_variant: RendersVariant::RendersNormal,
+                        renders_structural_type,
+                    } = form.deref() =>
+                {
+                    // Widening `renders any` to `React.Node` would invent a possible promise.
+                    recur(cx, env, trace, renders_structural_type)?;
+                }
+                _ => return concretize_bound(cx, env, trace, l, u, recur),
+            }
+            Ok(true)
+        },
     )
 }
 
@@ -5007,8 +5031,11 @@ pub(super) fn possible_concrete_types_for_spread<'cx>(
         t,
         &|cx, env, trace, l, u, recur| {
             // `resolve_concrete_spread` supplies the implicit argument's frame and
-            // tries one literal on behalf of the whole union.
-            if matches!(l.deref(), TypeInner::OpenT(_) | TypeInner::UnionT(..)) {
+            // tries one literal on behalf of the union, except for optional slots.
+            if matches!(l.deref(), TypeInner::OpenT(_))
+                || (matches!(l.deref(), TypeInner::UnionT(..))
+                    && type_util::optional_slot_type(l).is_none())
+            {
                 u.collector.add(l.dupe());
                 return Ok(true);
             }
@@ -5154,14 +5181,22 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         Some(use_op),
-        ConcretizationKind::ConcretizeForObjectValues,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            // No literal is an object. Report the error once for the whole literal union.
+            if matches!(l.deref(), TypeInner::UnionT(..)) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        },
     )
 }
 

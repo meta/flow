@@ -6356,8 +6356,6 @@ pub enum ConcretizationKind {
     /// Distribute over unions and concretize intersection members in place. Stop before
     /// following generic and opaque upper bounds, keeping the bounded type's identity.
     Distribute,
-    /// For `Object.values`.
-    ConcretizeForObjectValues,
     ConcretizeForValues,
     /// The operand of `keyof` or runtime key enumeration.
     ConcretizeForKeys,
@@ -6402,7 +6400,6 @@ pub enum ConcretizationKind {
     ConcretizeForSentinelPropTest,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
-    ConcretizeForUnusedPromiseCheck,
     /// Keep unions and intersections whole. Collecting the members of a union stops at
     /// nested unions; a caller continuing from the whole union first resolves its key sets
     /// and evaluations. Both leave this-abstracted instances alone.
@@ -12884,9 +12881,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForSentinelPropTest => {
             "ConcretizeT ConcretizeForSentinelPropTest".to_string()
         }
-        ConcretizationKind::ConcretizeForUnusedPromiseCheck => {
-            "ConcretizeT ConcretizeForUnusedPromiseCheck".to_string()
-        }
         ConcretizationKind::ConcretizeForUnionResolution => {
             "ConcretizeT ConcretizeForUnionResolution".to_string()
         }
@@ -12921,9 +12915,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForOperatorsChecking".to_string()
         }
         ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
-        ConcretizationKind::ConcretizeForObjectValues => {
-            "ConcretizeT ConcretizeForObjectValues".to_string()
-        }
         ConcretizationKind::ConcretizeForValues => "ConcretizeT ConcretizeForValues".to_string(),
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
         ConcretizationKind::ConcretizeForHasOwnProp => {

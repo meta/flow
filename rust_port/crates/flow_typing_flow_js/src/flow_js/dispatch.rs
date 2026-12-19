@@ -8778,27 +8778,14 @@ fn __flow_impl<'cx>(
             };
             data.collector.add(t);
         }
-        // No member of a union of literals is an object: `Object.values` reports the union once.
+        // Some callers handle a direct union of literals before it is split.
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjectValues,
-                collector,
+                kind: ConcretizationKind::ConcretizeAll | ConcretizationKind::DistributeBeforePoly,
                 ..
             },
-        ) if rep.is_direct_enum_with_tag() => {
-            collector.add(l.dupe());
-        }
-        // A spread resolves a union of literals through one of its members first. The values of
-        // an optional slot are spread on their own.
-        (
-            UnionT(_, rep),
-            ConcretizeTData {
-                kind: ConcretizationKind::DistributeBeforePoly,
-                ..
-            },
-        ) if type_util::optional_slot_type(l).is_none()
-            && rep.is_direct_enum_with_tag()
+        ) if rep.is_direct_enum_with_tag()
             && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             DefT(reason, deref!(RendersT(form, _))),
@@ -8844,26 +8831,6 @@ fn __flow_impl<'cx>(
             if collector.add_if_new(l.dupe()) {
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
-        }
-        // Inspect the actual structural render type for a discarded promise. Exiting through
-        // `React.Node` would invent a possible promise even when the payload is just `any`.
-        (
-            DefT(
-                _,
-                deref!(RendersT(
-                    deref!(CanonicalRendersForm::StructuralRenders {
-                        renders_variant: RendersVariant::RendersNormal,
-                        renders_structural_type,
-                    }),
-                    _
-                )),
-            ),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForUnusedPromiseCheck,
-                ..
-            },
-        ) => {
-            rec_flow(cx, env, trace, (renders_structural_type, u))?;
         }
         // Concretizing for `get_keys`, the key or the object of an element access, the object of a
         // private member access, of a property read in a conditional test, of a property write, of
@@ -9680,8 +9647,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeForValues
-                    | ConcretizationKind::ConcretizeForObjectValues
-                    | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeAll
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForDeepReadOnly
@@ -9791,7 +9756,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForPredicate
-                    | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForDefaultProps
                     | ConcretizationKind::ConcretizeForReactKit,
                 collector,
@@ -10287,6 +10251,14 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
+        // Inspect the instance, prototype or render payload before following its builtin view.
+        (
+            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(InstanceT(_) | RendersT(..))),
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeAll,
+                ..
+            },
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // Render Type Misc Uses
         #[rustfmt::skip]
         (
@@ -10326,13 +10298,6 @@ fn __flow_impl<'cx>(
         // ***********************
         // * Object library call *
         // ***********************
-        (
-            ObjProtoT(_) | FunProtoT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeAll,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (ObjProtoT(reason), _) => {
             let obj_proto =
                 helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
@@ -10554,28 +10519,12 @@ fn __flow_impl<'cx>(
             let fun_proto = Type::new(FunProtoT(lreason.dupe()));
             rec_flow(cx, env, trace, (&fun_proto, u))?;
         }
-        // Super classes are collected too, so that subclasses of `Promise` are found
-        (
-            DefT(_, deref!(InstanceT(inst_t))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForUnusedPromiseCheck,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-            if !flow_js_utils::is_builtin_class_id("Promise", inst_t.inst.class_id.dupe(), cx) {
-                rec_flow(cx, env, trace, (&inst_t.super_, u))?;
-            }
-        }
         (
             _,
             ConcretizeTData {
                 reason: _,
                 kind:
-                    ConcretizationKind::ConcretizeForUnusedPromiseCheck
-                    | ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForObjectValues
+                    ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForSuperCheck
                     | ConcretizationKind::ConcretizeForKeys
