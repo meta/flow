@@ -230,6 +230,7 @@ mod get_prop_helpers;
 pub(crate) use get_prop_helpers::prop_typo_suggestion_for_name;
 mod helpers;
 pub use helpers::add_lower_bound;
+pub(crate) use helpers::leaves_bounded;
 pub(crate) use helpers::mk_react_dro;
 pub(crate) use helpers::with_intersection_this;
 mod inheritance_helpers;
@@ -420,7 +421,7 @@ impl FlowJs {
         trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
-    ) -> Result<Type, FlowJsException> {
+    ) -> Result<type_collector::TypeCollector, FlowJsException> {
         helpers::filter_optional(cx, env, trace, reason, t)
     }
 
@@ -842,15 +843,33 @@ impl FlowJs {
         helpers::possible_concrete_types_for_destructuring(cx, env, None, reason, t)
     }
 
+    /// The same boundary as sealing a generic: keep unions, intersections, opaque types and
+    /// `empty` as they are, together with the environment and trace where they were reached.
+    pub(super) fn reached_concrete_types_for_seal_generic_with_env<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        reason: &Reason,
+        t: &Type,
+    ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+        helpers::reached_concrete_types(
+            ConcretizationKind::ConcretizeForSealGeneric,
+            cx,
+            env,
+            Some(trace),
+            reason,
+            t,
+        )
+    }
+
     pub(super) fn possible_concrete_types_for_default_props_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
-        keep_opaque: bool,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_default_props(cx, env, trace, reason, t, keep_opaque)
+        helpers::possible_concrete_types_for_default_props(cx, env, trace, reason, t)
     }
 
     pub(crate) fn object_spread_with_env<'cx>(
@@ -2330,7 +2349,12 @@ pub fn filter_optional_with_env<'cx>(
     reason: &Reason,
     opt_t: &Type,
 ) -> Result<Type, FlowJsException> {
-    FlowJs::filter_optional_with_env(cx, env, None, reason, opt_t)
+    let collector = FlowJs::filter_optional_with_env(cx, env, None, reason, opt_t)?;
+    Ok(tvar_resolver::mk_fully_resolved_of_collector(
+        cx,
+        reason.dupe(),
+        &collector,
+    ))
 }
 
 pub fn unify_with_env<'cx>(

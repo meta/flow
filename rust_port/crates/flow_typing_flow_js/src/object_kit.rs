@@ -7,6 +7,7 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -21,6 +22,7 @@ use flow_common::subst_name;
 use flow_typing_context::Context;
 use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
+use flow_typing_flow_common::instantiation_utils::type_app_expansion;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::DefTInner;
@@ -780,54 +782,170 @@ pub fn run<'cx>(
     )
 }
 
-/// Collects the value of a config prop that has a default: `default` where the prop's type `t` is
-/// empty, otherwise `t`. An opaque type stands for the members of its upper bound that are not
-/// empty, and `default` for those that are.
-fn collect_or_default_if_empty<'cx>(
+#[derive(Clone, Copy, Dupe, Default)]
+struct DefaultPropOutcomes {
+    use_default: bool,
+    use_value: bool,
+}
+
+impl DefaultPropOutcomes {
+    fn include(&mut self, other: Self) {
+        self.use_default |= other.use_default;
+        self.use_value |= other.use_value;
+    }
+}
+
+/// Can a defaulted prop take the default, and can it keep its supplied value? Inspect members
+/// where they were reached, without expanding a shared union for every intersection member.
+fn default_prop_outcomes<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    reason: &Reason,
+    t: &Type,
+    memo: &mut HashMap<*const TypeInner, (Type, DefaultPropOutcomes)>,
+) -> Result<DefaultPropOutcomes, FlowJsException> {
+    // Retain the type with its identity. A recursive reference adds no alternatives.
+    let key = std::ptr::from_ref(t.deref());
+    if let Some((_, outcomes)) = memo.get(&key) {
+        return Ok(*outcomes);
+    }
+    let mut outcomes = DefaultPropOutcomes::default();
+    memo.insert(key, (t.dupe(), outcomes));
+    for r in FlowJs::reached_concrete_types_for_seal_generic_with_env(cx, env, trace, reason, t)? {
+        let mut probe = |cx: &mut Context<'cx>, member: &Type| {
+            default_prop_outcomes(cx, &r.env, r.trace, reason, member, memo)
+        };
+        match r.t.deref() {
+            TypeInner::DefT(
+                _,
+                deref!(DefTInner::EmptyT | DefTInner::VoidT(_) | DefTInner::TsVoidT),
+            ) => outcomes.use_default = true,
+            TypeInner::UnionT(_, rep) => {
+                // An ordinary union only needs one value left after filtering out `void` and `empty`.
+                let mut union = DefaultPropOutcomes::default();
+                for member in rep.members_iter() {
+                    union.include(probe(cx, member)?);
+                    if union.use_value {
+                        union.use_default = false;
+                        break;
+                    }
+                }
+                outcomes.include(union);
+            }
+            TypeInner::IntersectionT(_, rep) => {
+                let mut intersection = DefaultPropOutcomes {
+                    use_default: false,
+                    use_value: true,
+                };
+                for member in rep.members_iter() {
+                    let member = probe(cx, member)?;
+                    intersection.use_default |= member.use_default;
+                    intersection.use_value &= member.use_value;
+                    if !intersection.use_value && intersection.use_default {
+                        break;
+                    }
+                }
+                outcomes.include(intersection);
+            }
+            TypeInner::NominalT { nominal_type, .. } if nominal_type.upper_t.is_some() => {
+                // An ordinary opaque bound can itself be a union. A stuck conditional instead
+                // has separate branches, each of which can independently take the default.
+                if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, &r.t)
+                    && !crate::flow_js::leaves_bounded(&bound, &id)
+                {
+                    if let Some(bound_env) =
+                        type_app_expansion::push_bound_unless_loop(cx, &r.env, &id)
+                    {
+                        outcomes.include(default_prop_outcomes(
+                            cx, &bound_env, r.trace, reason, &bound, memo,
+                        )?);
+                    }
+                } else {
+                    for bound in FlowJs::possible_concrete_types_for_default_props_with_env(
+                        cx,
+                        &r.env,
+                        Some(r.trace),
+                        reason,
+                        &r.t,
+                    )? {
+                        outcomes.include(probe(cx, &bound)?);
+                    }
+                }
+            }
+            _ => outcomes.use_value = true,
+        }
+    }
+    memo.insert(key, (t.dupe(), outcomes));
+    Ok(outcomes)
+}
+
+/// Use the default if filtering out `void` leaves no values. Probe opaque bounds and
+/// intersections for `empty`, preserving the original type for every nonempty branch.
+fn defaulted_prop<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     reason: &Reason,
     t: &Type,
     default: &Type,
-    collector: &TypeCollector,
-) -> Result<(), FlowJsException> {
-    let is_empty = |t: &Type| match t.deref() {
-        TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::EmptyT),
-        _ => false,
+) -> Result<Type, FlowJsException> {
+    let values =
+        FlowJs::filter_optional_with_env(cx, env, Some(trace), reason, t)?.collect_to_vec();
+    let needs_probe = |t: &Type| {
+        matches!(t.deref(), TypeInner::IntersectionT(..))
+            || matches!(t.deref(), TypeInner::NominalT { nominal_type, .. } if nominal_type.upper_t.is_some())
     };
-    for t in FlowJs::possible_concrete_types_for_default_props_with_env(
-        cx,
-        env,
-        Some(trace),
-        reason,
-        t,
-        true,
-    )? {
-        if is_empty(&t) {
-            collector.add(default.dupe());
-        } else if let TypeInner::NominalT { nominal_type, .. } = t.deref()
-            && nominal_type.upper_t.is_some()
-        {
-            for bound in FlowJs::possible_concrete_types_for_default_props_with_env(
-                cx,
-                env,
-                Some(trace),
-                reason,
-                &t,
-                false,
-            )? {
-                collector.add(if is_empty(&bound) {
-                    default.dupe()
-                } else {
-                    t.dupe()
-                });
+    // Without a bound to inspect the filter already gave us the sorted, distinct values.
+    if !values.is_empty() && !values.iter().any(needs_probe) {
+        return Ok(type_util::union_of_ts(
+            reason.dupe(),
+            values,
+            Some(union_rep::UnionKind::ResolvedKind),
+        ));
+    }
+    let collector = TypeCollector::create();
+    if values.is_empty() {
+        collector.add(default.dupe());
+    }
+    for t in values {
+        let outcomes = match t.deref() {
+            TypeInner::IntersectionT(..) => {
+                default_prop_outcomes(cx, env, trace, reason, &t, &mut HashMap::new())?
             }
-        } else {
+            // A top-level opaque bound has already been filtered. Each remaining branch,
+            // including an opaque value narrowed to `empty`, contributes separately.
+            _ if needs_probe(&t) => {
+                let mut memo = HashMap::new();
+                let mut outcomes = DefaultPropOutcomes::default();
+                for bound in FlowJs::possible_concrete_types_for_default_props_with_env(
+                    cx,
+                    env,
+                    Some(trace),
+                    reason,
+                    &t,
+                )? {
+                    outcomes.include(default_prop_outcomes(
+                        cx, env, trace, reason, &bound, &mut memo,
+                    )?);
+                }
+                outcomes
+            }
+            _ => {
+                collector.add(t);
+                continue;
+            }
+        };
+        if outcomes.use_default {
+            collector.add(default.dupe());
+        }
+        if outcomes.use_value {
             collector.add(t);
         }
     }
-    Ok(())
+    Ok(collector
+        .union_opt(reason.dupe())
+        .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))
 }
 
 struct SpreadCtx<'a> {
@@ -1430,20 +1548,7 @@ pub(super) fn run_with_env<'cx>(
                                 let is_method =
                                     property::is_method(p1_prop) || property::is_method(p2_prop);
                                 let l = property::first_loc(p1_prop);
-                                let collector = TypeCollector::create();
-                                let open_t = FlowJs::filter_optional_with_env(
-                                    cx,
-                                    env,
-                                    Some(trace),
-                                    reason,
-                                    &t1,
-                                )?;
-                                collect_or_default_if_empty(
-                                    cx, env, trace, reason, &open_t, &t2, &collector,
-                                )?;
-                                let t = collector
-                                    .union_opt(reason.dupe())
-                                    .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason));
+                                let t = defaulted_prop(cx, env, trace, reason, &t1, &t2)?;
                                 let is_writable_method = |p: &Property| {
                                     matches!(
                                         p.deref(),

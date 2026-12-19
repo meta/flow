@@ -23,3 +23,15 @@ declare opaque type U: void;
 declare const u: U;
 
 (<C foo={u} />); // OK: `u` is undefined, so `foo` is the default
+
+declare opaque type Other: string;
+declare class D extends React.Component<{foo: T}> {
+  static defaultProps: {foo: Other};
+}
+declare const y: T & (T | empty);
+<D foo={y} />; // OK: `empty` adds no values to the union
+
+declare opaque type MaybeT: T | undefined;
+declare opaque type Wrapped: MaybeT;
+declare const wrapped: T & Wrapped;
+<D foo={wrapped} />; // OK: the opaque bound still has a value after filtering

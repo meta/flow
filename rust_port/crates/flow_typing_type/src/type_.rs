@@ -6493,11 +6493,8 @@ pub enum ConcretizationKind {
     ConcretizeForConditional {
         distributive: bool,
     },
-    /// For a prop that React's default props replace where it is empty: keeps `empty`. An opaque
-    /// type is kept as it is where `keep_opaque`, and gives what its upper bound gives otherwise.
-    ConcretizeForDefaultProps {
-        keep_opaque: bool,
-    },
+    /// Probes the upper bound of an opaque prop for `empty`, keeping intersections whole.
+    ConcretizeForDefaultProps,
     ConcretizeForStatics,
     ConcretizeForMixin,
     ConcretizeForGetProto,
@@ -13035,11 +13032,8 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
                 distributive
             )
         }
-        ConcretizationKind::ConcretizeForDefaultProps { keep_opaque } => {
-            format!(
-                "ConcretizeT ConcretizeForDefaultProps {{keep_opaque={}}}",
-                keep_opaque
-            )
+        ConcretizationKind::ConcretizeForDefaultProps => {
+            "ConcretizeT ConcretizeForDefaultProps".to_string()
         }
         ConcretizationKind::ConcretizeForStatics => "ConcretizeT ConcretizeForStatics".to_string(),
         ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),

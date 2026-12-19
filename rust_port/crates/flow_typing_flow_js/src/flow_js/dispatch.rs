@@ -9309,6 +9309,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForHooklike
+                    | ConcretizationKind::ConcretizeForDefaultProps
                     | ConcretizationKind::ConcretizeForPredicate(_)
                     | ConcretizationKind::ConcretizeForMatchArg {
                         intersections: MatchArgIntersections::Keep,
@@ -9645,7 +9646,7 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::ConcretizeForPredicate(_)
                     | ConcretizationKind::ConcretizeForDestructuring
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
-                    | ConcretizationKind::ConcretizeForDefaultProps { .. }
+                    | ConcretizationKind::ConcretizeForDefaultProps
                     | ConcretizationKind::ConcretizeForReactKit,
                 collector,
                 ..
@@ -9987,14 +9988,12 @@ fn __flow_impl<'cx>(
         // * opaque types part 2 *
         // ***********************
 
-        // Predicate_kit and default props should not see unwrapped opaque type
+        // Predicate_kit should not see the unwrapped opaque type.
         (
             NominalT { .. },
             ConcretizeTData {
                 reason: _,
-                kind:
-                    ConcretizationKind::ConcretizeForPredicate(_)
-                    | ConcretizationKind::ConcretizeForDefaultProps { keep_opaque: true },
+                kind: ConcretizationKind::ConcretizeForPredicate(_),
                 collector,
                 ..
             },
@@ -10120,7 +10119,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDefaultProps { .. },
+                kind: ConcretizationKind::ConcretizeForDefaultProps,
                 collector,
                 ..
             },

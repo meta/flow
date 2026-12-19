@@ -500,7 +500,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         // Work has to happen when Empty flows to these types
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForDefaultProps { .. }
+                ConcretizationKind::ConcretizeForDefaultProps
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::Resolve
                 | ConcretizationKind::ConcretizeForObjectKit
@@ -595,7 +595,7 @@ pub(super) fn keys_of_type_param<'cx>(
 /// type applied to it) is not narrowed: that would flow the operation into the type argument and
 /// constrain it by the operation instead of by the use. Nor is a reference to a running
 /// evaluation.
-fn leaves_bounded(bound: &Type, bounded_id: &BoundedId) -> bool {
+pub(crate) fn leaves_bounded(bound: &Type, bounded_id: &BoundedId) -> bool {
     matches!(bound.deref(), TypeInner::PlaceholderT(_))
         || matches!(
             bounded_id,
@@ -1628,7 +1628,7 @@ pub(super) fn filter_optional<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     opt_t: &Type,
-) -> Result<Type, FlowJsException> {
+) -> Result<type_collector::TypeCollector, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     filter_nullish(
         cx,
@@ -1642,11 +1642,7 @@ pub(super) fn filter_optional<'cx>(
         },
         &collector,
     )?;
-    Ok(tvar_resolver::mk_fully_resolved_of_collector(
-        cx,
-        reason.dupe(),
-        &collector,
-    ))
+    Ok(collector)
 }
 
 /// Adds to `tout` the possible types of `t` without the nullish values that `filter` filters out.
@@ -4083,7 +4079,7 @@ pub(super) fn reached_concrete_types_for_inspection<'cx>(
     )
 }
 
-fn reached_concrete_types<'cx>(
+pub(super) fn reached_concrete_types<'cx>(
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -5306,11 +5302,10 @@ pub(super) fn possible_concrete_types_for_default_props<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
-    keep_opaque: bool,
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         None,
-        ConcretizationKind::ConcretizeForDefaultProps { keep_opaque },
+        ConcretizationKind::ConcretizeForDefaultProps,
         cx,
         env,
         trace,
