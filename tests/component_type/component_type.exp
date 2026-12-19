@@ -438,8 +438,8 @@ Cannot cast `3` to `React.ElementRef<component(bar: number, foo?: number, ref?: 
          ^ [1]
 
 References:
-   <BUILTINS>/react.js:1911:89
-   1911|     type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = globalThis.React.ElementRef<C>;
+   <BUILTINS>/react.js:1913:89
+   1913|     type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = globalThis.React.ElementRef<C>;
                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 

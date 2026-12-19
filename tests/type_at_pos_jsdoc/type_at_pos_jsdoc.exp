@@ -705,7 +705,7 @@ Flags: --strip-root
   ...
 }
 
-'React.ChildrenArray' defined at (lib) react.js:1913:9
+'React.ChildrenArray' defined at (lib) react.js:1915:9
 
 react_api.js:3:7,3:14
 
@@ -750,7 +750,7 @@ Flags: --strip-root
 **@see**  https://react.dev/reference/react/createContext
 (property) createContext: <T>(defaultValue: T) => React.Context<T>
 
-'React.Context' defined at (lib) react.js:1909:9
+'React.Context' defined at (lib) react.js:1911:9
 
 react_api.js:11:7,11:19
 
@@ -800,7 +800,7 @@ Flags: --strip-root
 ) renders Renders
 
 'React$Node' defined at (lib) react.js:15:13
-'React.RefSetter' defined at (lib) react.js:1906:9
+'React.RefSetter' defined at (lib) react.js:1908:9
 
 react_api.js:17:7,17:16
 
@@ -817,7 +817,7 @@ Flags: --strip-root
   React.ReactSetStateFunction<S>
 ]
 
-'React.ReactSetStateFunction' defined at (lib) react.js:1914:9
+'React.ReactSetStateFunction' defined at (lib) react.js:1916:9
 
 react_api.js:19:7,19:14
 
@@ -859,9 +859,9 @@ Flags: --strip-root
       init: (initialArg: I) => S
     ) => [S, React.Dispatch<A>])
 
-'React.ActionDispatch' defined at (lib) react.js:2175:9
-'React.AnyActionArg' defined at (lib) react.js:2127:9
-'React.Dispatch' defined at (lib) react.js:2119:9
+'React.ActionDispatch' defined at (lib) react.js:2177:9
+'React.AnyActionArg' defined at (lib) react.js:2129:9
+'React.Dispatch' defined at (lib) react.js:2121:9
 
 react_api.js:21:7,21:16
 

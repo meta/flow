@@ -172,6 +172,19 @@ component DepsTest() {
 <React.Suspense fallback={null} name="s"><div /></React.Suspense>; // ok
 <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
 
+// useRef convenience overloads for null / undefined
+component UseRefOverloadsTest() {
+  const nullRef = React.useRef<HTMLDivElement>(null);
+  nullRef as React.RefObject<HTMLDivElement | null>; // ok
+  nullRef as React.RefObject<HTMLDivElement>; // error: may be null
+  const undefRef = React.useRef<number>(undefined);
+  undefRef as React.RefObject<number | undefined>; // ok
+  undefRef as React.RefObject<number>; // error: may be undefined
+  const valRef = React.useRef<number>(1);
+  valRef as React.RefObject<number>; // ok
+  return null;
+}
+
 import {Input, type InputProps} from 'lib';
 const Field: React.FC<InputProps> = Input;
 <Field value={1} onChange={() => {}} />;

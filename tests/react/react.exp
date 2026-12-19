@@ -1893,12 +1893,12 @@ another argument. [incompatible-type]
                  ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1777:29
+   <BUILTINS>/react.js:1779:29
                                      v---------------------------------------
-   1777|     declare hook useCallback<T extends (...args: empty) => unknown>(
-   1778|       callback: T,
-   1779|       deps: DependencyList,
-   1780|     ): T;
+   1779|     declare hook useCallback<T extends (...args: empty) => unknown>(
+   1780|       callback: T,
+   1781|       deps: DependencyList,
+   1782|     ): T;
              ---^ [1]
 
 
@@ -1915,8 +1915,8 @@ References:
    useCallback_hook.js:4:3
       4|   React.useCallback(); // Error: function requires another argument.
            ^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1777:40
-   1777|     declare hook useCallback<T extends (...args: empty) => unknown>(
+   <BUILTINS>/react.js:1779:40
+   1779|     declare hook useCallback<T extends (...args: empty) => unknown>(
                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -1995,12 +1995,12 @@ requires another argument. [incompatible-type]
                  ^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1777:29
+   <BUILTINS>/react.js:1779:29
                                      v---------------------------------------
-   1777|     declare hook useCallback<T extends (...args: empty) => unknown>(
-   1778|       callback: T,
-   1779|       deps: DependencyList,
-   1780|     ): T;
+   1779|     declare hook useCallback<T extends (...args: empty) => unknown>(
+   1780|       callback: T,
+   1781|       deps: DependencyList,
+   1782|     ): T;
              ---^ [1]
 
 
@@ -2014,8 +2014,8 @@ Cannot call `React.useCallback` with `null` bound to `deps` because `null` [1] i
                                         ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2146,8 +2146,8 @@ Cannot cast `voidValue` to `string` because `void` [1] is incompatible with `str
          ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1737:74
-   1737|     declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
+   <BUILTINS>/react.js:1739:74
+   1739|     declare hook useDebugValue<T>(value: T, format?: (value: T) => any): void;
                                                                                   ^^^^ [1]
    useDebugValue_hook.js:6:14
       6| voidValue as string; // Error: void is incompatible with string
@@ -2179,12 +2179,12 @@ another argument. [incompatible-type]
                  ^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1745:27
+   <BUILTINS>/react.js:1747:27
                                    v
-   1745|     declare hook useEffect(
-   1746|       create: () => MaybeCleanUpFn,
-   1747|       deps?: DependencyList,
-   1748|     ): void;
+   1747|     declare hook useEffect(
+   1748|       create: () => MaybeCleanUpFn,
+   1749|       deps?: DependencyList,
+   1750|     ): void;
              ------^ [1]
 
 
@@ -2198,8 +2198,8 @@ Cannot call `React.useEffect` with `1` bound to `create` because `1` [1] is inco
                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:1746:15
-   1746|       create: () => MaybeCleanUpFn,
+   <BUILTINS>/react.js:1748:15
+   1748|       create: () => MaybeCleanUpFn,
                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2213,8 +2213,8 @@ Cannot call `React.useEffect` with `1` bound to `deps` because `1` [1] is incomp
                                      ^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2254,13 +2254,13 @@ argument. [incompatible-type]
                  ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1799:37
+   <BUILTINS>/react.js:1801:37
                                              v--------------------
-   1799|     declare hook useImperativeHandle<T, R extends T = T>(
-   1800|       ref: React.RefSetter<T> | null | undefined,
-   1801|       create: () => R,
-   1802|       deps?: DependencyList,
-   1803|     ): void;
+   1801|     declare hook useImperativeHandle<T, R extends T = T>(
+   1802|       ref: React.RefSetter<T> | null | undefined,
+   1803|       create: () => R,
+   1804|       deps?: DependencyList,
+   1805|     ): void;
              ------^ [1]
 
 
@@ -2330,12 +2330,12 @@ requires another argument. [incompatible-type]
                  ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1766:33
+   <BUILTINS>/react.js:1768:33
                                          v
-   1766|     declare hook useLayoutEffect(
-   1767|       create: () => MaybeCleanUpFn,
-   1768|       deps?: DependencyList,
-   1769|     ): void;
+   1768|     declare hook useLayoutEffect(
+   1769|       create: () => MaybeCleanUpFn,
+   1770|       deps?: DependencyList,
+   1771|     ): void;
              ------^ [1]
 
 
@@ -2349,8 +2349,8 @@ Cannot call `React.useLayoutEffect` with `1` bound to `create` because `1` [1] i
                                  ^ [1]
 
 References:
-   <BUILTINS>/react.js:1767:15
-   1767|       create: () => MaybeCleanUpFn,
+   <BUILTINS>/react.js:1769:15
+   1769|       create: () => MaybeCleanUpFn,
                        ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2364,8 +2364,8 @@ Cannot call `React.useLayoutEffect` with `1` bound to `deps` because `1` [1] is 
                                            ^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2405,12 +2405,12 @@ argument. [incompatible-type]
                  ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1788:25
+   <BUILTINS>/react.js:1790:25
                                  v---
-   1788|     declare hook useMemo<T>(
-   1789|       create: () => T,
-   1790|       deps: DependencyList,
-   1791|     ): T;
+   1790|     declare hook useMemo<T>(
+   1791|       create: () => T,
+   1792|       deps: DependencyList,
+   1793|     ): T;
              ---^ [1]
 
 
@@ -2424,12 +2424,12 @@ Cannot call `React.useMemo` because `(create: () => 1, deps: React.DependencyLis
                            ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1788:25
+   <BUILTINS>/react.js:1790:25
                                  v---
-   1788|     declare hook useMemo<T>(
-   1789|       create: () => T,
-   1790|       deps: DependencyList,
-   1791|     ): T;
+   1790|     declare hook useMemo<T>(
+   1791|       create: () => T,
+   1792|       deps: DependencyList,
+   1793|     ): T;
              ---^ [1]
 
 
@@ -2443,8 +2443,8 @@ Cannot call `React.useMemo` with `null` bound to `deps` because `null` [1] is in
                                             ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -2751,12 +2751,13 @@ References:
 
 Error --------------------------------------------------------------------------------------------- useRef_hook.js:14:67
 
-Cannot call `React.useRef` with `123` bound to `initialValue` because: [incompatible-type]
- - Either `123` [1] is incompatible with `string` [2].
- - Or `123` [1] is incompatible with `null` [3].
+Cannot assign `React.useRef(...)` to `stringValue` because in property `current`: `123` [1] is not exactly the same as
+`string | null` [2]. [incompatible-type]
 
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
+The above-mentioned two types must be the same because property `current` is invariantly typed. To fix the error,
+- Either make `{current: 123}` [3] and `{current: string | null, ...}` [4] exactly the same
+- Or make property `current` in `{current: string | null, ...}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    useRef_hook.js:14:67
    14|   const stringValue: {current: string | null, ...} = React.useRef(123); // Error: number is incompatible with string in property current
@@ -2765,20 +2766,24 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 References:
    useRef_hook.js:14:32
    14|   const stringValue: {current: string | null, ...} = React.useRef(123); // Error: number is incompatible with string in property current
-                                      ^^^^^^ [2]
-   useRef_hook.js:14:41
+                                      ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:80:41
+   80| declare opaque type React$RefObject<T>: { current: T }
+                                               ^^^^^^^^^^^^^^ [3]
+   useRef_hook.js:14:22
    14|   const stringValue: {current: string | null, ...} = React.useRef(123); // Error: number is incompatible with string in property current
-                                               ^^^^ [3]
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------- useRef_hook.js:15:67
 
-Cannot call `React.useRef` with `"abc"` bound to `initialValue` because: [incompatible-type]
- - Either `"abc"` [1] is incompatible with `number` [2].
- - Or `"abc"` [1] is incompatible with `null` [3].
+Cannot assign `React.useRef(...)` to `numberValue` because in property `current`: `"abc"` [1] is not exactly the same as
+`number | null` [2]. [incompatible-type]
 
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
+The above-mentioned two types must be the same because property `current` is invariantly typed. To fix the error,
+- Either make `{current: "abc"}` [3] and `{current: number | null, ...}` [4] exactly the same
+- Or make property `current` in `{current: number | null, ...}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    useRef_hook.js:15:67
    15|   const numberValue: {current: number | null, ...} = React.useRef("abc"); // Error: string is incompatible with number in property current
@@ -2787,16 +2792,24 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
 References:
    useRef_hook.js:15:32
    15|   const numberValue: {current: number | null, ...} = React.useRef("abc"); // Error: string is incompatible with number in property current
-                                      ^^^^^^ [2]
-   useRef_hook.js:15:41
+                                      ^^^^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:80:41
+   80| declare opaque type React$RefObject<T>: { current: T }
+                                               ^^^^^^^^^^^^^^ [3]
+   useRef_hook.js:15:22
    15|   const numberValue: {current: number | null, ...} = React.useRef("abc"); // Error: string is incompatible with number in property current
-                                               ^^^^ [3]
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------- useRef_hook.js:16:56
 
-Cannot call `React.useRef` with `true` bound to `initialValue` because `true` [1] is incompatible with `null` [2].
-[incompatible-type]
+Cannot assign `React.useRef(...)` to `nullValue` because in property `current`: `true` [1] is not exactly the same as
+`null` [2]. [incompatible-type]
+
+The above-mentioned two types must be the same because property `current` is invariantly typed. To fix the error,
+- Either make `{current: true}` [3] and `{current: null, ...}` [4] exactly the same
+- Or make property `current` in `{current: null, ...}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
    useRef_hook.js:16:56
    16|   const nullValue: {current: null, ...} = React.useRef(true); // Error: boolean is incompatible with null in property current
@@ -2806,6 +2819,12 @@ References:
    useRef_hook.js:16:30
    16|   const nullValue: {current: null, ...} = React.useRef(true); // Error: boolean is incompatible with null in property current
                                     ^^^^ [2]
+   <BUILTINS>/react.js:80:41
+   80| declare opaque type React$RefObject<T>: { current: T }
+                                               ^^^^^^^^^^^^^^ [3]
+   useRef_hook.js:16:20
+   16|   const nullValue: {current: null, ...} = React.useRef(true); // Error: boolean is incompatible with null in property current
+                          ^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------- useRef_hook.js:22:25
@@ -2830,29 +2849,33 @@ References:
                                                ^^^^ [3]
 
 
-Error --------------------------------------------------------------------------------------------- useRef_hook.js:30:56
+Error --------------------------------------------------------------------------------------------- useRef_hook.js:30:43
 
-Cannot call `React.useRef` with `new Bar(...)` bound to `initialValue` because: [incompatible-type]
- - Either `Bar` [1] is incompatible with `Foo` [2].
- - Or `Bar` [1] is incompatible with `null` [3].
+Cannot assign `React.useRef(...)` to `foo` because in property `current`: `Bar` [1] is not exactly the same as
+`Foo | null` [2]. [incompatible-type]
 
-Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
-not shown. To see all branches, re-run Flow with --show-all-branches.
+The above-mentioned two types must be the same because property `current` is invariantly typed. To fix the error,
+- Either make `{current: Bar}` [3] and `{current: Foo | null, ...}` [4] exactly the same
+- Or make property `current` in `{current: Foo | null, ...}` [4] readonly. See
+https://flow.org/en/docs/faq/#why-cant-i-pass-a-string-to-a-function-that-takes-a-string-number.
 
-   useRef_hook.js:30:56
+   useRef_hook.js:30:43
    30|   const foo: {current: Foo | null, ...} = React.useRef(new Bar({})); // Error: Bar is incompatible with Foo in property current
-                                                              ^^^^^^^^^^^
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
    useRef_hook.js:4:7
     4| class Bar extends React.Component<{...}, void> {}
              ^^^ [1]
-   useRef_hook.js:3:7
-    3| class Foo extends React.Component<{...}, void> {}
-             ^^^ [2]
-   useRef_hook.js:30:30
+   useRef_hook.js:30:24
    30|   const foo: {current: Foo | null, ...} = React.useRef(new Bar({})); // Error: Bar is incompatible with Foo in property current
-                                    ^^^^ [3]
+                              ^^^^^^^^^^ [2]
+   <BUILTINS>/react.js:80:41
+   80| declare opaque type React$RefObject<T>: { current: T }
+                                               ^^^^^^^^^^^^^^ [3]
+   useRef_hook.js:30:14
+   30|   const foo: {current: Foo | null, ...} = React.useRef(new Bar({})); // Error: Bar is incompatible with Foo in property current
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
 Error --------------------------------------------------------------------------------------------- useState_hook.js:8:1
@@ -2889,8 +2912,8 @@ References:
    useState_hook.js:5:42
       5| const [count, setCount] = React.useState<number>(1);
                                                   ^^^^^^ [2]
-   <BUILTINS>/react.js:1914:46
-   1914|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
+   <BUILTINS>/react.js:1916:46
+   1916|     type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void;
                                                       ^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -3040,15 +3063,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                 ^^^^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2287:37
+   <BUILTINS>/react.js:2289:37
                                              v
-   2287|   type ViewTransitionClassPerType = {
-   2288|     default: string,
-   2289|     [transitionType: string]: string,
-   2290|   };
+   2289|   type ViewTransitionClassPerType = {
+   2290|     default: string,
+   2291|     [transitionType: string]: string,
+   2292|   };
            ^ [2]
-   <BUILTINS>/react.js:2289:31
-   2289|     [transitionType: string]: string,
+   <BUILTINS>/react.js:2291:31
+   2291|     [transitionType: string]: string,
                                        ^^^^^^ [3]
 
 
@@ -3066,15 +3089,15 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
                                      ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2289:31
-   2289|     [transitionType: string]: string,
+   <BUILTINS>/react.js:2291:31
+   2291|     [transitionType: string]: string,
                                        ^^^^^^ [2]
-   <BUILTINS>/react.js:2287:37
+   <BUILTINS>/react.js:2289:37
                                              v
-   2287|   type ViewTransitionClassPerType = {
-   2288|     default: string,
-   2289|     [transitionType: string]: string,
-   2290|   };
+   2289|   type ViewTransitionClassPerType = {
+   2290|     default: string,
+   2291|     [transitionType: string]: string,
+   2292|   };
            ^ [3]
 
 
@@ -3095,14 +3118,14 @@ References:
    view_transition_and_cache.js:21:40
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                                 ^^ [1]
-   <BUILTINS>/react.js:2305:69
-   2305|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:2307:69
+   2307|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                              ^^^^^^^^^ [2]
    view_transition_and_cache.js:21:34
      21| <ViewTransition ref={instance => () => 42} />; // ERROR: invalid cleanup return
                                           ^^^^^^^^ [3]
-   <BUILTINS>/react.js:2305:55
-   2305|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
+   <BUILTINS>/react.js:2307:55
+   2307|       | ((instance: ViewTransitionInstance | null) => void | (() => undefined))
                                                                ^^^^ [4]
 
 
@@ -3116,8 +3139,8 @@ Cannot call `addTransitionType` with `42` bound to `type` because `42` [1] is in
                            ^^ [1]
 
 References:
-   <BUILTINS>/react.js:2181:46
-   2181|     declare function addTransitionType(type: string): void;
+   <BUILTINS>/react.js:2183:46
+   2183|     declare function addTransitionType(type: string): void;
                                                       ^^^^^^ [2]
 
 

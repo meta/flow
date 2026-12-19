@@ -433,8 +433,8 @@ Cannot call `React.useImperativeHandle` with `null` bound to `deps` because `nul
                                                           ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -448,8 +448,8 @@ Cannot call `React.useEffect` with `null` bound to `deps` because `null` [1] is 
                                      ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -463,8 +463,8 @@ Cannot call `React.useLayoutEffect` with `null` bound to `deps` because `null` [
                                            ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -478,8 +478,8 @@ Cannot call `React.useInsertionEffect` with `null` bound to `deps` because `null
                                               ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2147:27
-   2147|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2149:27
+   2149|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -508,33 +508,75 @@ References:
              ^ [2]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:178:2
+Error ---------------------------------------------------------------------------------------------------- test.js:179:3
+
+Cannot cast `nullRef` to `React.RefObject<HTMLDivElement>` because in type argument `T` [1]: `null` [2] is incompatible
+with `HTMLDivElement` [3]. [incompatible-type]
+
+   test.js:179:3
+    179|   nullRef as React.RefObject<HTMLDivElement>; // error: may be null
+           ^^^^^^^
+
+References:
+   <BUILTINS>/react.js:80:37
+     80| declare opaque type React$RefObject<T>: { current: T }
+                                             ^ [1]
+   <BUILTINS>/react.js:1730:67
+   1730|     declare hook useRef<T>(initialValue: T | null): RefObject<T | null>;
+                                                                           ^^^^ [2]
+   <BUILTINS>/react.global.d.ts:72:11
+     72| interface HTMLDivElement extends HTMLElement {}
+                   ^^^^^^^^^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:182:3
+
+Cannot cast `undefRef` to `React.RefObject<number>` because in type argument `T` [1]: `undefined` [2] is incompatible
+with `number` [3]. [incompatible-type]
+
+   test.js:182:3
+    182|   undefRef as React.RefObject<number>; // error: may be undefined
+           ^^^^^^^^
+
+References:
+   <BUILTINS>/react.js:80:37
+     80| declare opaque type React$RefObject<T>: { current: T }
+                                             ^ [1]
+   <BUILTINS>/react.js:1731:72
+   1731|     declare hook useRef<T>(initialValue: T | undefined): RefObject<T | undefined>;
+                                                                                ^^^^^^^^^ [2]
+   test.js:182:31
+    182|   undefRef as React.RefObject<number>; // error: may be undefined
+                                       ^^^^^^ [3]
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:191:2
 
 Cannot create `Field` element because `{value: 1}` [1] is incompatible with
 `interface {onChange(this: InputProps, value: number): void; readonly value: number}` [2]. For example, property
 `onChange` is missing in `{value: 1}` [1] but exists in
 `{onChange(this: InputProps, value: number): void, readonly value: number, ...}` [2]. [incompatible-type]
 
-   test.js:178:2
-   178| <Field value={1} />; // error: missing onChange
+   test.js:191:2
+   191| <Field value={1} />; // error: missing onChange
          ^^^^^
 
 References:
-   test.js:178:1
-   178| <Field value={1} />; // error: missing onChange
+   test.js:191:1
+   191| <Field value={1} />; // error: missing onChange
         ^^^^^^^^^^^^^^^^^^^ [1]
    node_modules/lib/index.d.ts:7:18
      7| export interface InputProps {
                          ^^^^^^^^^^ [2]
 
 
-Error --------------------------------------------------------------------------------------------------- test.js:180:21
+Error --------------------------------------------------------------------------------------------------- test.js:193:21
 
 Cannot call `inputProps.onChange` with `'bad'` bound to `value` because `"bad"` [1] is incompatible with `number` [2].
 [incompatible-type]
 
-   test.js:180:21
-   180| inputProps.onChange('bad'); // error: string ~> number
+   test.js:193:21
+   193| inputProps.onChange('bad'); // error: string ~> number
                             ^^^^^ [1]
 
 References:
@@ -544,4 +586,4 @@ References:
 
 
 
-Found 28 errors
+Found 30 errors
