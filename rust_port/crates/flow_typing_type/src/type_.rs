@@ -6365,9 +6365,9 @@ pub enum ConcretizationKind {
     ConcretizeForElem,
     /// The receiver of an element access. Keep intersections and direct literal unions whole.
     ElemReceiver,
-    /// Private field reads and writes take the same receiver, keeping intersections and
-    /// unions of literals whole where they were reached.
-    ConcretizeForPrivateProp,
+    /// Private field accesses and public property writes keep intersections and optimized
+    /// literal unions whole where reached. Only public writes follow object statics.
+    FieldReceiver,
     /// For the object of a private method call. Intersections and unions of literals are kept
     /// whole, type applications are taken as method calls take them, and so is a type known only
     /// through its bound, which the call takes as `this`. The types are recorded with where they
@@ -6395,10 +6395,6 @@ pub enum ConcretizationKind {
     /// intersection whole, for the read to look the property up in its members in turn. The types
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForTestProp,
-    /// For the object of a property write: keeps an intersection
-    /// whole, for the write to go through its members, and so are unions of literals of one kind.
-    /// The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForSetProp,
     /// For the object of a lookup ([LookupData]): keeps an intersection whole, for the lookup to
     /// go through its members in turn, and so are unions of literals of one kind. The types are
     /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
@@ -12963,9 +12959,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForElem => "ConcretizeT ConcretizeForElem".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
-        ConcretizationKind::ConcretizeForPrivateProp => {
-            "ConcretizeT ConcretizeForPrivateProp".to_string()
-        }
+        ConcretizationKind::FieldReceiver => "ConcretizeT FieldReceiver".to_string(),
         ConcretizationKind::ConcretizeForPrivateMethod => {
             "ConcretizeT ConcretizeForPrivateMethod".to_string()
         }
@@ -12979,7 +12973,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForTestProp => {
             "ConcretizeT ConcretizeForTestProp".to_string()
         }
-        ConcretizationKind::ConcretizeForSetProp => "ConcretizeT ConcretizeForSetProp".to_string(),
         ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
         ConcretizationKind::ConcretizeForMethod => "ConcretizeT ConcretizeForMethod".to_string(),
         ConcretizationKind::ConcretizeForGetProp => "ConcretizeT ConcretizeForGetProp".to_string(),

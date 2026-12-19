@@ -1659,9 +1659,9 @@ pub(super) fn set_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ConcretizeForSetProp,
+        ConcretizationKind::FieldReceiver,
         cx,
         env,
         trace,
@@ -1687,6 +1687,14 @@ pub(super) fn set_prop<'cx>(
             None => set_prop_at(cx, &env, trace, &t, data),
         },
     )
+}
+
+// A public write follows statics and the function prototype. A private field needs
+// the class itself to look up the field in the declaring scope.
+impl<'cx> Concretizer<'cx> for SetPropData {
+    fn object_like_op(&self, _u: &ConcretizeTData) -> bool {
+        true
+    }
 }
 
 /// `set_prop` on `l`, a possible type of the object, under the env where it was reached.
@@ -8830,7 +8838,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::ElemReceiver
-                    | ConcretizationKind::ConcretizeForPrivateProp
+                    | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeForReactKit
@@ -8841,7 +8849,6 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForTestProp
-                    | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod
@@ -9532,10 +9539,9 @@ fn __flow_impl<'cx>(
             UnionT(_, rep),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForPrivateProp
+                    ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForConstructor
-                    | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod
@@ -9572,12 +9578,11 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ConcretizeForObjectKit
-                    | ConcretizationKind::ConcretizeForPrivateProp
+                    | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForTestProp
-                    | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForSpecialize,
@@ -9985,7 +9990,7 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForTestProp
-                    | ConcretizationKind::ConcretizeForSetProp,
+                    | ConcretizationKind::FieldReceiver,
                 ..
             },
         ) if visitor.object_like_op(u) => {
@@ -10593,12 +10598,12 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForGetProp
-                    | ConcretizationKind::ConcretizeForSetProp
+                    | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod,
                 ..
             },
-        ) => {
+        ) if visitor.object_like_op(u) => {
             let fun_proto = Type::new(FunProtoT(lreason.dupe()));
             rec_flow(cx, env, trace, (&fun_proto, u))?;
         }
@@ -10648,9 +10653,8 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ElemReceiver
-                    | ConcretizationKind::ConcretizeForPrivateProp
+                    | ConcretizationKind::FieldReceiver
                     | ConcretizationKind::ConcretizeForPrivateMethod
-                    | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForTypeApps
                     | ConcretizationKind::ConcretizeForSpecialize
                     | ConcretizationKind::ConcretizeForMethod
