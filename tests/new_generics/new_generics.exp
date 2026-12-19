@@ -620,14 +620,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   generic_error_message.js:4:8
    4|   m(p: this): void {}
-             ^^^^
-
-References:
-   generic_error_message.js:3:7
-   3| class Base {
-            ^^^^ [1]
+             ^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------ generic_error_message.js:7:12

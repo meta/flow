@@ -77,14 +77,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:4:9
    4|   next: this; // error (see below for exploit): `this` should only appear in
-              ^^^^
-
-References:
-   contra.js:3:7
-   3| class C {
-            ^ [1]
+              ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:15:17
@@ -92,14 +86,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:15:17
    15|   foo<X extends this>(that: X) { } // error: can't hide contravariance using a bound
-                       ^^^^
-
-References:
-   contra.js:14:7
-   14| class A {
-             ^ [1]
+                       ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:19:17
@@ -107,14 +95,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:19:17
    19|   foo<Y extends this>(that: Y) { } // error (see above, catches hidden override)
-                       ^^^^
-
-References:
-   contra.js:18:7
-   18| class B extends A {
-             ^ [1]
+                       ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:25:22
@@ -146,14 +128,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:29:22
    29|   out_array(): Array<this> { return [this]; }
-                            ^^^^
-
-References:
-   contra.js:24:7
-   24| class Invariant {
-             ^^^^^^^^^ [1]
+                            ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:30:21
@@ -161,14 +137,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:30:21
    30|   in_array(_: Array<this>) { }
-                           ^^^^
-
-References:
-   contra.js:24:7
-   24| class Invariant {
-             ^^^^^^^^^ [1]
+                           ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:31:22
@@ -176,14 +146,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:31:22
    31|   inout_array: Array<this>;
-                            ^^^^
-
-References:
-   contra.js:24:7
-   24| class Invariant {
-             ^^^^^^^^^ [1]
+                            ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:38:18
@@ -191,14 +155,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:38:18
    38|   out_set(): Set<this> { return new Set<this>().add(this); }
-                        ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                        ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:38:41
@@ -214,14 +172,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:39:17
    39|   in_set(_: Set<this>) { }
-                       ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                       ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:40:18
@@ -229,14 +181,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:40:18
    40|   inout_set: Set<this>;
-                        ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                        ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:44:25
@@ -244,14 +190,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:44:25
    44|   in_promise(_: Promise<this>) { }
-                               ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                               ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:45:26
@@ -259,14 +199,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:45:26
    45|   inout_promise: Promise<this>;
-                                ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                                ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:48:41
@@ -274,14 +208,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:48:41
    48|   *out_generator(): Generator<this,this,this> {
-                                               ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                                               ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:52:29
@@ -289,14 +217,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:52:29
    52|   in_generator(_: Generator<this,this,this>) { }
-                                   ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                                   ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:52:34
@@ -304,14 +226,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:52:34
    52|   in_generator(_: Generator<this,this,this>) { }
-                                        ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                                        ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:53:30
@@ -319,14 +235,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:53:30
    53|   inout_generator: Generator<this,this,this>;
-                                    ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                                    ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:53:35
@@ -334,14 +244,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:53:35
    53|   inout_generator: Generator<this,this,this>;
-                                         ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                                         ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- contra.js:53:40
@@ -349,14 +253,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   contra.js:53:40
    53|   inout_generator: Generator<this,this,this>;
-                                              ^^^^
-
-References:
-   contra.js:36:7
-   36| class Misc {
-             ^^^^ [1]
+                                              ^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- default_import.js:26:3
@@ -391,14 +289,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   export.js:26:13
    26|   xs: Array<this>; // ERROR: invariant position
-                   ^^^^
-
-References:
-   export.js:25:18
-   25| export interface IBad {
-                        ^^^^ [1]
+                   ^^^^ [1]
 
 
 Error -------------------------------------------------------------------------------------------------- export.js:55:46
@@ -770,14 +662,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   interface.js:198:27
    198|   refine<Ch extends (arg: this) => unknown>(check: Ch): void; // [incompatible-variance], not [illegal-this]
-                                  ^^^^
-
-References:
-   interface.js:197:11
-   197| interface WithMethodTparamThis {
-                  ^^^^^^^^^^^^^^^^^^^^ [1]
+                                  ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:199:15
@@ -785,14 +671,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   interface.js:199:15
    199|   factory<T = this>(): T;                                   // [incompatible-variance], not [illegal-this]
-                      ^^^^
-
-References:
-   interface.js:197:11
-   197| interface WithMethodTparamThis {
-                  ^^^^^^^^^^^^^^^^^^^^ [1]
+                      ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:203:27
@@ -800,14 +680,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   interface.js:203:27
    203|   refine<Ch extends (arg: this) => unknown>(check: Ch): void {} // same: [incompatible-variance]
-                                  ^^^^
-
-References:
-   interface.js:202:7
-   202| class WithClassMethodTparamThis {
-              ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                                  ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:204:15
@@ -815,14 +689,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   interface.js:204:15
    204|   factory<T = this>(): T { return (this: $FlowFixMe); }       // same: [incompatible-variance]
-                      ^^^^
-
-References:
-   interface.js:202:7
-   202| class WithClassMethodTparamThis {
-              ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+                      ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------- interface.js:204:35
@@ -894,14 +762,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   test.js:10:15
    10|   corge(that: this) { }
-                     ^^^^
-
-References:
-   test.js:3:7
-    3| class Base {
-             ^^^^ [1]
+                     ^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------------------- test.js:20:3
@@ -976,14 +838,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   test.js:23:15
    23|   corge(that: this) { } // error
-                     ^^^^
-
-References:
-   test.js:16:7
-   16| class Override extends Base {
-             ^^^^^^^^ [1]
+                     ^^^^ [1]
 
 
 Error ---------------------------------------------------------------------------------------------------- test.js:25:16
@@ -991,14 +847,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   test.js:25:16
    25|   grault(that: this) { } // error, too (only variance error with new-generics)
-                      ^^^^
-
-References:
-   test.js:16:7
-   16| class Override extends Base {
-             ^^^^^^^^ [1]
+                      ^^^^ [1]
 
 
 Error ----------------------------------------------------------------------------------------- typed_array_lib.js:19:20

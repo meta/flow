@@ -188,7 +188,11 @@ fn check_polarity_impl<'cx>(
                         env,
                         ErrorMessage::EPolarityMismatch(Box::new(EPolarityMismatchData {
                             loc: reason.loc().dupe(),
-                            type_param_loc: tp.reason.loc().dupe(),
+                            type_param_loc: if tp.is_this {
+                                reason.loc().dupe()
+                            } else {
+                                tp.reason.loc().dupe()
+                            },
                             name: name.string_of_subst_name().dupe(),
                             expected_polarity: tp_polarity,
                             actual_polarity: polarity,

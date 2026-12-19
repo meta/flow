@@ -2263,14 +2263,8 @@ Error --------------------------------------------------------------------------
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   structural_variance_unions.js:42:10
    42|     m(x: this): void {} // error: `this` in an input position
-                ^^^^
-
-References:
-   structural_variance_unions.js:41:9
-   41|   class C extends Base implements I {
-               ^ [1]
+                ^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------- tuple_invariant.js:5:8

@@ -502,28 +502,16 @@ Error ------------------------------------------------------------------------- 
 Cannot use `this` [1] in an input position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   -:6:20
    6|   takesSelf(other: this): void {} // ERROR: input position
-                         ^^^^
-
-References:
-   -:3:7
-   3| class Builder {
-            ^^^^^^^ [1]
+                         ^^^^ [1]
 
 Error ------------------------------------------------------------------------- -:7:11
 
 Cannot use `this` [1] in an input/output position because `this` [1] is expected to occur only in output positions.
 [incompatible-variance]
 
-   -:7:11
    7|   parent: this | null = null; // ERROR: invariant field
-                ^^^^
-
-References:
-   -:3:7
-   3| class Builder {
-            ^^^^^^^ [1]
+                ^^^^ [1]
 
 
 Found 2 errors
