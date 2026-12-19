@@ -24,4 +24,4 @@ nix = { version = "0.32.0", features = ["dir", "event", "hostname", "inotify", "
 human_bytes = "0.4.3"
 num_cpus = "1.16"
 rayon = "1.12.0"
-tracing = { version = "0.1.44", features = ["attributes", "valuable"] }
+tracing = { version = "0.1.45", features = ["attributes", "valuable"] }

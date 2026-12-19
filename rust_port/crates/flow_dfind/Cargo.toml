@@ -12,7 +12,7 @@ notify = "9.0.0"
 regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 tokio = { version = "1.54.2", features = ["full", "test-util", "tracing"] }
-tracing = { version = "0.1.44", features = ["attributes", "valuable"] }
+tracing = { version = "0.1.45", features = ["attributes", "valuable"] }
 
 [dev-dependencies]
 ctor = "1.0.14"
