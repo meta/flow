@@ -9688,28 +9688,6 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // singleton lower bounds are equivalent to the corresponding
-        // primitive with a literal constraint. These conversions are
-        // low precedence to allow equality exploits above, such as
-        // the UnionT membership check, to fire.
-        // TODO we can move to a single representation for singletons -
-        // either SingletonFooT or (FooT <literal foo>) - if we can
-        // ensure that their meaning as upper bounds is unambiguous.
-        // Currently a SingletonFooT means the constrained type,
-        // but the literal in (FooT <literal>) is a no-op.
-        // Abstractly it should be totally possible to scrub literals
-        // from the latter kind of flow, but it's unclear how difficult
-        // it would be in practice.
-        (
-            DefT(_, deref!(SingletonStrT { .. } | SingletonNumT { .. } | SingletonBoolT { .. })),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReposLower,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
         // NullProtoT is necessary as an upper bound, to distinguish between
         // ObjT ~> NullProtoT constraints and ObjT ~> NullT ones, but as a lower
         // bound, it's the same as NullT
@@ -9772,17 +9750,7 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
         (
-            DefT(_, deref!(PolyT(deref!(_)))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForReposLower,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        (
-            DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
+            DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(..))))),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForReposLower,
                 collector,
@@ -9820,20 +9788,11 @@ fn __flow_impl<'cx>(
             rec_flow(cx, env, trace, (&new_l, u))?;
         }
         (
-            DefT(_, deref!(PolyT(deref!(_)))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForPredicate(_),
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
-        (
-            DefT(_, deref!(PolyT(deref!(_)))),
+            DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForDestructuring
+                    ConcretizationKind::ConcretizeForPredicate(_)
+                    | ConcretizationKind::ConcretizeForDestructuring
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForDefaultProps { .. }
                     | ConcretizationKind::ConcretizeForReactKit,
@@ -9896,22 +9855,14 @@ fn __flow_impl<'cx>(
             )?;
             rec_flow(cx, env, trace, (&t_, u))?;
         }
-        // A polymorphic callee is instantiated by the call (`call`).
+        // Calls and constructions instantiate their own polymorphic callees.
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForCall,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // A construction instantiates a polymorphic class itself (see `construct`).
-        (
-            DefT(_, deref!(PolyT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConstructor,
+                kind:
+                    ConcretizationKind::ConcretizeForCall
+                    | ConcretizationKind::ConcretizeForConstructor
+                    | ConcretizationKind::ConcretizeForMethod { .. },
                 collector,
                 ..
             },
@@ -9945,12 +9896,8 @@ fn __flow_impl<'cx>(
         // ******************************
         // * functions statics - part A *
         // ******************************
-        #[rustfmt::skip]
         (
-            DefT(_, deref!(FunT(..)))
-            | DefT(_, deref!(PolyT(deref!(PolyTData {
-                t_out: deref!(DefT(_, deref!(FunT(..)))), ..
-            })))),
+            DefT(_, deref!(FunT(..))),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForMethod { .. },
                 collector,
@@ -9969,17 +9916,6 @@ fn __flow_impl<'cx>(
             _,
         ) if flow_js_utils::object_like_op(u) => {
             rec_flow(cx, env, trace, (t_out, u))?;
-        }
-        // A method call instantiates a polymorphic type itself (see `method`).
-        (
-            DefT(_, deref!(PolyT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         #[rustfmt::skip]
         (
@@ -10037,22 +9973,6 @@ fn __flow_impl<'cx>(
             let new_l = Type::new(DefT(class_r.dupe(), DefT::new(ClassT(fixed))));
             rec_flow(cx, env, trace, (&new_l, u))?;
         }
-        (
-            ThisInstanceT(
-                deref!(ThisInstanceTData {
-                    reason: r,
-                    instance: i,
-                    is_this: this,
-                    subst_name,
-                }),
-            ),
-            _,
-        ) => {
-            let reason = upper_operation_reason_or(u, r);
-            let fixed =
-                flow_js_utils::fix_this_instance(cx, reason, r.dupe(), i, *this, subst_name.dupe());
-            rec_flow(cx, env, trace, (&fixed, u))?;
-        }
 
         // *****************************
         // * React Abstract Components *
@@ -10107,27 +10027,9 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // Since we don't know the signature of a method on AnyT, assume every
-        // parameter is an AnyT (see `method`).
+        // Stop before expanding the two prototype objects to their builtins.
         (
-            AnyT(_, _) | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // ********************
-        // * __proto__ getter *
-        // ********************
-        (
-            DefT(_, deref!(InstanceT(_) | ObjT(_)))
-            | ObjProtoT(_)
-            | FunProtoT(_)
-            | AnyT(_, _)
-            | PlaceholderT(_),
+            ObjProtoT(_) | FunProtoT(_),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProto,
                 collector,
@@ -10137,210 +10039,31 @@ fn __flow_impl<'cx>(
             collector.add(l.dupe());
         }
 
-        // ********************************************************
-        // * instances of classes may have their fields looked up *
-        // ********************************************************
-        (
-            DefT(_, deref!(InstanceT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // ********************************
-        // * ... and their fields written *
-        // ********************************
-        // A property write (`set_prop`) takes these objects from here on. A function and a class
-        // are written through their statics above, and the prototypes of objects and functions
-        // through the instances below.
-        (
-            DefT(_, deref!(InstanceT(_) | ObjT(_) | ArrT(_) | EnumObjectT { .. }))
-            | AnyT(_, _)
-            | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSetProp,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-
-        // *****************************
-        // * ... and their fields read *
-        // *****************************
-        (
-            DefT(_, deref!(InstanceT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProp { .. },
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // ********************************
-        // * ... and their methods called *
-        // ********************************
-        (
-            DefT(_, deref!(InstanceT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-
-        // *****************************************************************
-        // * Object.assign logic has been moved to type_operation_utils.rs *
-        // *****************************************************************
+        // Keep the type itself before following an opaque upper bound or a generic bound.
         (
             _,
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForObjectAssign
-                    | ConcretizationKind::ConcretizeForDestructuring,
+                    | ConcretizationKind::ConcretizeForDestructuring
+                    | ConcretizationKind::ConcretizeForElem { .. }
+                    | ConcretizationKind::ConcretizeForComputedObjectKeys,
                 collector,
                 ..
             },
         ) => {
             collector.add(l.dupe());
         }
-        // The rest of an object is taken from these as they are.
+        // Element reads index the string itself, not its boxed object.
         (
-            DefT(_, deref!(ObjT(_) | NullT(_) | VoidT(_) | TsVoidT | InstanceT(_)))
-            | ObjProtoT(_)
-            | AnyT(_, _)
-            | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjRest,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // *******************************************
-        // * objects may have their fields looked up *
-        // *******************************************
-        (
-            DefT(_, deref!(ObjT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        (
-            AnyT(_, _) | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLookup,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-
-        // *****************************
-        // * ... and their fields read *
-        // *****************************
-        (
-            DefT(_, deref!(ObjT(_))) | AnyT(_, _) | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProp { .. },
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // ********************************
-        // * ... and their methods called *
-        // ********************************
-        (
-            DefT(_, deref!(ObjT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // Expressions may be used as keys to access objects and arrays. In
-        // general, we cannot evaluate such expressions at compile time. However,
-        // in some idiomatic special cases, we can; in such cases, we know exactly
-        // which strings/numbers the keys may be, and thus, we can use precise
-        // properties and indices to resolve the accesses.
-
-        // **********************************************************************
-        // * objects/arrays may have their properties/elements written and read *
-        // **********************************************************************
-        // `elem_access` takes the object of an element access from here on, where it was reached,
-        // and does with it what the rules for each access did: strings have their characters read,
-        // and objects, arrays, instances and `any`, and classes whose elements are called, have
-        // their elements accessed.
-        (
-            DefT(
-                _,
-                deref!(
-                    StrGeneralT(_)
-                        | SingletonStrT { .. }
-                        | ObjT(_)
-                        | ArrT(_)
-                        | InstanceT(_)
-                        | EnumObjectT { .. }
-                ),
-            )
-            | AnyT(_, _)
-            | PlaceholderT(_),
+            DefT(_, deref!(StrGeneralT(_) | SingletonStrT { .. })),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetElem,
                 collector,
                 ..
             },
-        )
-        | (
-            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_) | EnumObjectT { .. }))
-            | AnyT(_, _)
-            | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSetElem,
-                collector,
-                ..
-            },
-        )
-        | (
-            DefT(_, deref!(ObjT(_) | ArrT(_) | InstanceT(_) | ClassT(_)))
-            | AnyT(_, _)
-            | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForCallElem,
-                collector,
-                ..
-            },
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // An element access takes the concrete key from here on: the rules above are the rules
-        // that also applied to the key, and `elem` dispatches on the object.
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForElem { .. },
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         (
             DefT(_, deref!(ArrT(_))),
@@ -10407,19 +10130,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-
-        // Keep opaque types in computed object keys
-        (
-            _,
-            ConcretizeTData {
-                reason: _,
-                kind: ConcretizationKind::ConcretizeForComputedObjectKeys,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
 
         // ***********************
@@ -10545,32 +10255,6 @@ fn __flow_impl<'cx>(
                 rec_flow(cx, env, trace, (&static_, u))?;
             }
         }
-        // *********
-        // * enums *
-        // *********
-        (
-            DefT(_, deref!(EnumObjectT { enum_info, .. })),
-            ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForGetProp {
-                        propref: PropRef::Named { .. },
-                    },
-                collector,
-                ..
-            },
-        ) if let EnumInfoInner::ConcreteEnum(_) = EnumInfo::deref(enum_info) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        (
-            DefT(_, deref!(EnumObjectT { .. } | EnumValueT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
         // A property read in a conditional test (`test_prop`) takes the object from here on.
         (
             _,
@@ -10635,9 +10319,17 @@ fn __flow_impl<'cx>(
         ) => {
             collector.add(l.dupe());
         }
-        // The ends of prototype chains end lookups (see `lookup_at`).
+        // A lookup ends at either prototype; an object rest takes Object.prototype as is.
         (
-            ObjProtoT(_) | FunProtoT(_) | DefT(_, deref!(NullT(_))),
+            ObjProtoT(_),
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForObjRest,
+                collector,
+                ..
+            },
+        )
+        | (
+            ObjProtoT(_) | FunProtoT(_),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForLookup,
                 collector,
