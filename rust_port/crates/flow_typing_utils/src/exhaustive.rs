@@ -7,8 +7,10 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::ops::Deref;
+use std::rc::Rc;
 
 use dupe::Dupe;
 use dupe::IterDupedExt;
@@ -999,7 +1001,7 @@ mod value_union_builder {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         intersections: MatchArgIntersections,
-        value_union: value_union::ValueUnion<Cx>,
+        bounds: &mut FlowOrdMap<(Type, Reason), Rc<Values>>,
         t: &Type,
     ) -> Result<value_union::ValueUnion<Cx>, JobError> {
         use flow_typing_type::type_::ArrType;
@@ -1020,7 +1022,7 @@ mod value_union_builder {
                 }
             }
         }
-        let mut value_union = value_union;
+        let mut value_union = Values::empty();
         for t in ts.iter() {
             match t.deref() {
                 TypeInner::DefT(enum_reason, d) => match d.deref() {
@@ -1279,12 +1281,13 @@ mod value_union_builder {
                 },
                 TypeInner::IntersectionT(reason, _) => {
                     let other_collector = type_collector::TypeCollector::create();
-                    let values = of_type_with_intersections(
+                    let values = Rc::new(of_type_inner(
                         cx,
                         env,
                         MatchArgIntersections::RecordOtherMembers(other_collector.dupe()),
+                        bounds,
                         t,
-                    )?;
+                    )?);
                     if !values.is_empty() {
                         let other_members: FlowVector<Type> =
                             other_collector.collect_to_vec().into_iter().collect();
@@ -1308,10 +1311,23 @@ mod value_union_builder {
                         &bounded_id,
                     ) {
                         Some(bound_env) => {
-                            let bound = flow_js_utils::flow_js_result_to_job_error(
-                                FlowJs::reposition_reason(cx, env, None, reason, None, &bound),
-                            )?;
-                            let values = of_type(cx, &bound_env, &bound)?;
+                            let key = (bound.dupe(), reason.dupe());
+                            let values = if let Some(values) = bounds.get(&key) {
+                                values.dupe()
+                            } else {
+                                let bound = flow_js_utils::flow_js_result_to_job_error(
+                                    FlowJs::reposition_reason(cx, env, None, reason, None, &bound),
+                                )?;
+                                let values = Rc::new(of_type_inner(
+                                    cx,
+                                    &bound_env,
+                                    MatchArgIntersections::Keep,
+                                    bounds,
+                                    &bound,
+                                )?);
+                                bounds.insert(key, values.dupe());
+                                values
+                            };
                             if !values.is_empty() {
                                 value_union
                                     .bounded
@@ -1326,7 +1342,16 @@ mod value_union_builder {
                 }
             }
         }
-        Ok(value_union)
+        // ValueUnion lists are accumulated in reverse order.
+        let mut vu = value_union;
+        vu.tuples = vu.tuples.into_iter().rev().collect();
+        vu.arrays = vu.arrays.into_iter().rev().collect();
+        vu.objects = vu.objects.into_iter().rev().collect();
+        vu.enum_unknown_members = vu.enum_unknown_members.into_iter().rev().collect();
+        vu.inexhaustible = vu.inexhaustible.into_iter().rev().collect();
+        vu.bounded = vu.bounded.into_iter().rev().collect();
+        vu.intersections = vu.intersections.into_iter().rev().collect();
+        Ok(vu)
     }
 
     // We implement this ourselves for now because we want to know if we are getting a
@@ -1566,31 +1591,18 @@ mod value_union_builder {
         }
     }
 
-    fn of_type_with_intersections<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        intersections: MatchArgIntersections,
-        t: &Type,
-    ) -> Result<value_union::ValueUnion<Cx>, JobError> {
-        // The list members of the `ValueUnion` are accumulated in reverse order,
-        // put them back in their original order.
-        let mut vu = of_type_inner(cx, env, intersections, value_union::ValueUnion::empty(), t)?;
-        vu.tuples = vu.tuples.into_iter().rev().collect();
-        vu.arrays = vu.arrays.into_iter().rev().collect();
-        vu.objects = vu.objects.into_iter().rev().collect();
-        vu.enum_unknown_members = vu.enum_unknown_members.into_iter().rev().collect();
-        vu.inexhaustible = vu.inexhaustible.into_iter().rev().collect();
-        vu.bounded = vu.bounded.into_iter().rev().collect();
-        vu.intersections = vu.intersections.into_iter().rev().collect();
-        Ok(vu)
-    }
-
     pub(super) fn of_type<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         t: &Type,
     ) -> Result<value_union::ValueUnion<Cx>, JobError> {
-        of_type_with_intersections(cx, env, MatchArgIntersections::Keep, t)
+        of_type_inner(
+            cx,
+            env,
+            MatchArgIntersections::Keep,
+            &mut FlowOrdMap::default(),
+            t,
+        )
     }
 }
 
@@ -1652,6 +1664,26 @@ fn filter_values_by_patterns<'cx>(
     raise_errors: bool,
     value_union: &value_union::ValueUnion<Cx>,
     pattern_union: &pattern_union::PatternUnion,
+) -> Result<FilterUnionResult, JobError> {
+    filter_values(
+        cx,
+        raise_errors,
+        value_union,
+        pattern_union,
+        &mut HashMap::new(),
+    )
+}
+
+type Values = value_union::ValueUnion<Cx>;
+
+// The pattern is fixed while descending through bounds and intersections. Share both
+// halves of a split so a subsequent pattern sees the same DAG, not an expanded tree.
+fn filter_values<'cx>(
+    cx: &mut Context<'cx>,
+    raise_errors: bool,
+    value_union: &Values,
+    pattern_union: &pattern_union::PatternUnion,
+    splits: &mut HashMap<*const Values, (Rc<Values>, Rc<Values>)>,
 ) -> Result<FilterUnionResult, JobError> {
     let value_union::ValueUnion {
         leafs: value_leafs,
@@ -1799,17 +1831,29 @@ fn filter_values_by_patterns<'cx>(
     objects_left.reverse();
     objects_matched.reverse();
     used_pattern_locs.extend(obj_used_pattern_locs);
+    let mut split = |values: &Rc<Values>| -> Result<(Rc<Values>, Rc<Values>), JobError> {
+        let key = Rc::as_ptr(values);
+        if let Some(split) = splits.get(&key) {
+            return Ok(split.dupe());
+        }
+        let result = filter_values(cx, raise_errors, values, pattern_union, splits)?;
+        used_pattern_locs.extend(result.used_pattern_locs);
+        let split = if result.value_left.is_empty() {
+            (Rc::new(result.value_left), values.dupe())
+        } else if result.value_matched.is_empty() {
+            (values.dupe(), Rc::new(result.value_matched))
+        } else {
+            (Rc::new(result.value_left), Rc::new(result.value_matched))
+        };
+        splits.insert(key, split.dupe());
+        Ok(split)
+    };
     // Bounded types: filter the values of each bound, keeping the type's identity on the values
     // left and on the values matched.
     let mut bounded_left = FlowVector::default();
     let mut bounded_matched = FlowVector::default();
     for (reason, bounded_id, values) in bounded.iter() {
-        let FilterUnionResult {
-            value_left,
-            value_matched,
-            used_pattern_locs: bounded_used_pattern_locs,
-        } = filter_values_by_patterns(cx, raise_errors, values, pattern_union)?;
-        used_pattern_locs.extend(bounded_used_pattern_locs);
+        let (value_left, value_matched) = split(values)?;
         if !value_left.is_empty() {
             bounded_left.push((reason.dupe(), bounded_id.clone(), value_left));
         }
@@ -1822,12 +1866,7 @@ fn filter_values_by_patterns<'cx>(
     let mut intersections_left = FlowVector::default();
     let mut intersections_matched = FlowVector::default();
     for vi in intersections.iter() {
-        let FilterUnionResult {
-            value_left,
-            value_matched,
-            used_pattern_locs: inter_used_pattern_locs,
-        } = filter_values_by_patterns(cx, raise_errors, &vi.values, pattern_union)?;
-        used_pattern_locs.extend(inter_used_pattern_locs);
+        let (value_left, value_matched) = split(&vi.values)?;
         let has_left = !value_left.is_empty();
         let has_matched = !value_matched.is_empty();
         if has_left {

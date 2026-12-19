@@ -1052,6 +1052,9 @@ pub mod value_object {
 
 // A representation of a union of values.
 pub mod value_union {
+    use std::collections::HashMap;
+    use std::collections::HashSet;
+
     use flow_typing_type::type_::TypeInner;
     use flow_typing_type::type_::inter_rep;
     use flow_typing_type::type_util;
@@ -1068,7 +1071,8 @@ pub mod value_union {
         pub orig_t: Type,
         pub other_members: FlowVector<Type>,
         pub narrowed: bool,
-        pub values: ValueUnion<CX>,
+        /// Shared aliases can form a DAG of unions and intersections.
+        pub values: Rc<ValueUnion<CX>>,
     }
 
     #[derive(Debug, Clone, Dupe)]
@@ -1082,7 +1086,7 @@ pub mod value_union {
         pub inexhaustible: FlowVector<Type>,
         /// The values of types known only through their bound, such as type parameters: the
         /// type's reason, its identity, and the values of its bound, which are never empty.
-        pub bounded: FlowVector<(Reason, BoundedId, ValueUnion<CX>)>,
+        pub bounded: FlowVector<(Reason, BoundedId, Rc<ValueUnion<CX>>)>,
         pub intersections: FlowVector<ValueIntersection<CX>>,
     }
 
@@ -1125,28 +1129,15 @@ pub mod value_union {
         // This is useful for optimization: filtering a purely inexhaustible ValueUnion
         // by patterns won't change its effective type (the inexhaustible part is preserved).
         pub fn is_only_inexhaustible(&self) -> bool {
-            let ValueUnion {
-                leafs,
-                tuples,
-                arrays,
-                objects,
-                enum_unknown_members,
-                inexhaustible,
-                bounded,
-                intersections,
-            } = self;
-            leafs.is_empty()
-                && tuples.is_empty()
-                && arrays.is_empty()
-                && objects.is_empty()
-                && enum_unknown_members.is_empty()
-                && (!inexhaustible.is_empty() || !bounded.is_empty() || !intersections.is_empty())
-                && bounded
-                    .iter()
-                    .all(|(_, _, values)| values.is_only_inexhaustible())
-                && intersections
-                    .iter()
-                    .all(|vi| vi.values.is_only_inexhaustible())
+            if !self.bounded.is_empty() || !self.intersections.is_empty() {
+                return self.flatten_bounded().is_only_inexhaustible();
+            }
+            !self.inexhaustible.is_empty()
+                && self.leafs.is_empty()
+                && self.tuples.is_empty()
+                && self.arrays.is_empty()
+                && self.objects.is_empty()
+                && self.enum_unknown_members.is_empty()
         }
 
         fn union(vu1: Self, vu2: Self) -> Self {
@@ -1194,17 +1185,26 @@ pub mod value_union {
         /// The values, with the values of the bound of each bounded type and each intersection
         /// in place of the wrapper type.
         pub fn flatten_bounded(&self) -> Self {
+            self.flatten(&mut HashSet::new())
+        }
+
+        fn flatten(&self, seen: &mut HashSet<*const Self>) -> Self {
             let base = Self {
                 bounded: FlowVector::default(),
                 intersections: FlowVector::default(),
                 ..self.clone()
             };
-            let acc = self.bounded.iter().fold(base, |acc, (_, _, values)| {
-                Self::union(acc, values.flatten_bounded())
-            });
-            self.intersections
+            self.bounded
                 .iter()
-                .fold(acc, |acc, vi| Self::union(acc, vi.values.flatten_bounded()))
+                .map(|(_, _, values)| values)
+                .chain(self.intersections.iter().map(|vi| &vi.values))
+                .fold(base, |acc, values| {
+                    if seen.insert(Rc::as_ptr(values)) {
+                        Self::union(acc, values.flatten(seen))
+                    } else {
+                        acc
+                    }
+                })
         }
 
         pub fn to_pattern(
@@ -1291,6 +1291,18 @@ pub mod value_union {
         }
 
         pub fn to_type(&self, r: Reason) -> Type {
+            self.to_type_inner(r, &mut HashMap::new())
+        }
+
+        fn to_type_inner(
+            &self,
+            r: Reason,
+            narrowed: &mut HashMap<(*const Self, Reason), Type>,
+        ) -> Type {
+            let key = (std::ptr::from_ref(self), r.dupe());
+            if let Some(t) = narrowed.get(&key) {
+                return t.dupe();
+            }
             let Self {
                 leafs,
                 tuples,
@@ -1324,7 +1336,10 @@ pub mod value_union {
                 bounded
                     .iter()
                     .map(|(reason, bounded_id, values)| {
-                        bounded_id.with_bound(reason.dupe(), values.to_type(reason.dupe()))
+                        bounded_id.with_bound(
+                            reason.dupe(),
+                            values.to_type_inner(reason.dupe(), narrowed),
+                        )
                     })
                     .collect::<Vec<_>>(),
                 intersections
@@ -1333,7 +1348,7 @@ pub mod value_union {
                         if !vi.narrowed {
                             vi.orig_t.dupe()
                         } else {
-                            let narrowed_t = vi.values.to_type(vi.reason.dupe());
+                            let narrowed_t = vi.values.to_type_inner(vi.reason.dupe(), narrowed);
                             let mut others = vi.other_members.iter().duped();
                             match others.next() {
                                 None => narrowed_t,
@@ -1348,7 +1363,9 @@ pub mod value_union {
             ]
             .concat();
 
-            type_util::union_of_ts(r, all_possible_types, None)
+            let t = type_util::union_of_ts(r, all_possible_types, None);
+            narrowed.insert(key, t.dupe());
+            t
         }
 
         pub fn select(
