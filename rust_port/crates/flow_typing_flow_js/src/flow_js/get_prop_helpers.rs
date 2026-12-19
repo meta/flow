@@ -452,8 +452,9 @@ pub(super) fn private_member_access<'cx>(
         };
     };
     let kind = match &access.action {
-        PrivateMemberAction::Get(_) => ConcretizationKind::ConcretizeForGetPrivateProp,
-        PrivateMemberAction::Set { .. } => ConcretizationKind::ConcretizeForSetPrivateProp,
+        PrivateMemberAction::Get(_) | PrivateMemberAction::Set { .. } => {
+            ConcretizationKind::ConcretizeForPrivateProp
+        }
         PrivateMemberAction::Method { .. } => ConcretizationKind::ConcretizeForPrivateMethod,
     };
     for_each_reached_concrete_type(
@@ -597,6 +598,14 @@ fn private_member_access_of_concrete<'cx>(
                     ..access.clone()
                 },
             )
+        }
+        // Only a read looks up the field on the wrapper. A failed lookup contributes
+        // nothing to the other branches of a union, unlike an incompatible receiver.
+        (TypeInner::DefT(reason, def), PrivateMemberAction::Get(_))
+            if let Some(name) = flow_js_utils::primitive_wrapper(def) =>
+        {
+            let boxed = helpers::get_builtin_type(cx, env, Some(trace), reason, None, name)?;
+            private_member_access(cx, env, Some(trace), &boxed, access)
         }
         (TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_), PrivateMemberAction::Get(tout)) => {
             tout.add(flow_js_utils::untyped_any_result(l, access.reason.dupe()));

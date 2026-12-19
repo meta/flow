@@ -8673,40 +8673,13 @@ pub fn rec_sub_t<'cx>(
         {
             FlowJs::check_implements_with_env(cx, env, trace, &use_op, u, l)
         }
-        #[rustfmt::skip]
-        (
-            DefT(reason, deref!(
-                BoolGeneralT
-                    | SingletonBoolT { .. }
-                    | NumGeneralT(_)
-                    | SingletonNumT { .. }
-                    | StrGeneralT(_)
-                    | SingletonStrT { .. }
-                    | BigIntGeneralT(_)
-                    | SingletonBigIntT { .. }
-                    | SymbolT
-                    | UniqueSymbolT(_)
-            )),
-            DefT(_, ud @ deref!(InstanceT(_) | ObjT(_))),
-        ) if matches!(ud.deref(), InstanceT(inst)
-            if matches!(inst.inst.inst_kind, InstanceKind::InterfaceKind { reject_primitives: false, .. })
-                && inst.inst.strictness_kind.is_typescript_loose()
-        ) || matches!(ud.deref(), ObjT(obj) if obj.strictness_kind.is_typescript_loose()) => {
-            let builtin_name = match l.deref() {
-                DefT(_, deref!(BoolGeneralT | SingletonBoolT { .. })) => {
-                    "Boolean"
-                }
-                DefT(_, deref!(NumGeneralT(_) | SingletonNumT { .. })) => {
-                    "Number"
-                }
-                DefT(_, deref!(BigIntGeneralT(_) | SingletonBigIntT { .. })) => {
-                    "BigInt"
-                }
-                DefT(_, deref!(SymbolT | UniqueSymbolT(_))) => {
-                    "Symbol"
-                }
-                _ => "String",
-            };
+        (DefT(reason, def), DefT(_, ud @ deref!(InstanceT(_) | ObjT(_))))
+            if let Some(builtin_name) = flow_js_utils::primitive_wrapper(def)
+                && (matches!(ud.deref(), InstanceT(inst)
+                    if matches!(inst.inst.inst_kind, InstanceKind::InterfaceKind { reject_primitives: false, .. })
+                        && inst.inst.strictness_kind.is_typescript_loose()
+                ) || matches!(ud.deref(), ObjT(obj) if obj.strictness_kind.is_typescript_loose())) =>
+        {
             let builtin = FlowJs::get_builtin_type_with_env(cx, env, Some(trace), reason, None, builtin_name)?;
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &builtin, u)
         }

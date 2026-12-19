@@ -192,7 +192,6 @@ use flow_typing_type::type_::null;
 use flow_typing_type::type_::num_module_t;
 use flow_typing_type::type_::object;
 use flow_typing_type::type_::poly;
-use flow_typing_type::type_::primitive_promoting_use_t;
 use flow_typing_type::type_::properties;
 use flow_typing_type::type_::property;
 use flow_typing_type::type_::react;

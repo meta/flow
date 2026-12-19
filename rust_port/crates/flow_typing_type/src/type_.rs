@@ -6401,12 +6401,9 @@ pub enum ConcretizationKind {
     ConcretizeForSetElem,
     /// For the object of an element call. Intersections and unions of literals are kept whole.
     ConcretizeForCallElem,
-    /// For the object of a private member read. Intersections and unions of literals are kept
-    /// whole. The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForGetPrivateProp,
-    /// For the object of a private member write. Intersections and unions of literals are kept
-    /// whole. The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForSetPrivateProp,
+    /// Private field reads and writes take the same receiver, keeping intersections and
+    /// unions of literals whole where they were reached.
+    ConcretizeForPrivateProp,
     /// For the object of a private method call. Intersections and unions of literals are kept
     /// whole, type applications are taken as method calls take them, and so is a type known only
     /// through its bound, which the call takes as `this`. The types are recorded with where they
@@ -12714,23 +12711,6 @@ pub fn drop_generic(t: Type) -> Type {
     }
 }
 
-// Primitives, like string, will be promoted to their wrapper object types for
-// certain operations, like GetPropT, but not for others, like `UseT _`.
-pub fn primitive_promoting_use_t(use_t: &ConcretizeTData) -> bool {
-    matches!(
-        use_t.kind,
-        ConcretizationKind::ConcretizeForGetProto
-            | ConcretizationKind::ConcretizeForGetElem
-            | ConcretizationKind::ConcretizeForCallElem
-            | ConcretizationKind::ConcretizeForGetPrivateProp
-            | ConcretizationKind::ConcretizeForMethod { .. }
-            | ConcretizationKind::ConcretizeForGetProp { .. }
-            // A lookup, which should not be made directly on a primitive, but it's OK if it is in
-            // practice. TODO: consider making this an internal error
-            | ConcretizationKind::ConcretizeForLookup
-    )
-}
-
 pub fn fold_virtual_use_op<L: Dupe + PartialEq + Eq + PartialOrd + Ord, F1, F2, T>(
     op: &VirtualUseOp<L>,
     f1: F1,
@@ -13160,11 +13140,8 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForCallElem => {
             "ConcretizeT ConcretizeForCallElem".to_string()
         }
-        ConcretizationKind::ConcretizeForGetPrivateProp => {
-            "ConcretizeT ConcretizeForGetPrivateProp".to_string()
-        }
-        ConcretizationKind::ConcretizeForSetPrivateProp => {
-            "ConcretizeT ConcretizeForSetPrivateProp".to_string()
+        ConcretizationKind::ConcretizeForPrivateProp => {
+            "ConcretizeT ConcretizeForPrivateProp".to_string()
         }
         ConcretizationKind::ConcretizeForPrivateMethod => {
             "ConcretizeT ConcretizeForPrivateMethod".to_string()

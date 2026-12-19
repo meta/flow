@@ -1563,7 +1563,7 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForGetElem
                 | ConcretizationKind::ConcretizeForSetElem
                 | ConcretizationKind::ConcretizeForCallElem
-                | ConcretizationKind::ConcretizeForGetPrivateProp
+                | ConcretizationKind::ConcretizeForPrivateProp
                 | ConcretizationKind::ConcretizeForPrivateMethod
                 | ConcretizationKind::ConcretizeForObjRest
                 | ConcretizationKind::ConcretizeForTestProp

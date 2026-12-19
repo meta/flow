@@ -2197,6 +2197,18 @@ pub fn object_like(t: &Type) -> bool {
     }
 }
 
+/// The builtin instance used when an operation boxes a primitive.
+pub fn primitive_wrapper(def: &DefTInner) -> Option<&'static str> {
+    match def {
+        DefTInner::StrGeneralT(_) | DefTInner::SingletonStrT { .. } => Some("String"),
+        DefTInner::NumGeneralT(_) | DefTInner::SingletonNumT { .. } => Some("Number"),
+        DefTInner::BoolGeneralT | DefTInner::SingletonBoolT { .. } => Some("Boolean"),
+        DefTInner::BigIntGeneralT(_) | DefTInner::SingletonBigIntT { .. } => Some("BigInt"),
+        DefTInner::SymbolT | DefTInner::UniqueSymbolT(_) => Some("Symbol"),
+        _ => None,
+    }
+}
+
 pub fn object_like_op(u: &ConcretizeTData) -> bool {
     matches!(
         u.kind,

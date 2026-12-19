@@ -237,3 +237,11 @@ class IntersectionMember<T> {
     p as boolean; // ok: the first member fails and adds nothing
   }
 }
+
+class PrivateReceiver {
+  #p: string = '';
+  static read(x: PrivateReceiver | number) {
+    const p = x.#p; // Error: #p is missing in Number
+    const bad: typeof p = 42; // Error: the failed lookup doesn't add any
+  }
+}

@@ -8421,8 +8421,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForGetElem
                     | ConcretizationKind::ConcretizeForSetElem
                     | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp
-                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
@@ -9356,8 +9355,7 @@ fn __flow_impl<'cx>(
             UnionT(_, rep),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForGetPrivateProp
-                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForSetProp
@@ -9404,8 +9402,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ConcretizeForObjectKit
-                    | ConcretizationKind::ConcretizeForGetPrivateProp
-                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForConditional { .. }
                     | ConcretizationKind::ConcretizeForConstructor
@@ -10737,48 +10734,21 @@ fn __flow_impl<'cx>(
             let ro_arr = get_builtin_typeapp(cx, env, reason, None, "ReadonlyArray", vec![t]);
             rec_flow(cx, env, trace, (&ro_arr, u))?;
         }
-        // ***********************
-        // * String library call *
-        // ***********************
-        (DefT(reason, deref!(StrGeneralT(_) | SingletonStrT { .. })), _)
-            if primitive_promoting_use_t(u) =>
-        {
-            let string_t = helpers::get_builtin_type(cx, env, Some(trace), reason, None, "String")?;
-            rec_flow(cx, env, trace, (&string_t, u))?;
-        }
-        // ***********************
-        // * Number library call *
-        // ***********************
-        (DefT(reason, deref!(NumGeneralT(_) | SingletonNumT { .. })), _)
-            if primitive_promoting_use_t(u) =>
-        {
-            let number_t = helpers::get_builtin_type(cx, env, Some(trace), reason, None, "Number")?;
-            rec_flow(cx, env, trace, (&number_t, u))?;
-        }
-        // ************************
-        // * Boolean library call *
-        // ************************
-        (DefT(reason, deref!(BoolGeneralT | SingletonBoolT { .. })), _)
-            if primitive_promoting_use_t(u) =>
-        {
-            let bool_t = helpers::get_builtin_type(cx, env, Some(trace), reason, None, "Boolean")?;
-            rec_flow(cx, env, trace, (&bool_t, u))?;
-        }
-        // ***********************
-        // * BigInt library call *
-        // ***********************
-        (DefT(reason, deref!(BigIntGeneralT(_) | SingletonBigIntT { .. })), _)
-            if primitive_promoting_use_t(u) =>
-        {
-            let bigint_t = helpers::get_builtin_type(cx, env, Some(trace), reason, None, "BigInt")?;
-            rec_flow(cx, env, trace, (&bigint_t, u))?;
-        }
-        // ***********************
-        // * Symbol library call *
-        // ***********************
-        (DefT(reason, deref!(SymbolT | UniqueSymbolT(_))), _) if primitive_promoting_use_t(u) => {
-            let symbol_t = helpers::get_builtin_type(cx, env, Some(trace), reason, None, "Symbol")?;
-            rec_flow(cx, env, trace, (&symbol_t, u))?;
+        (
+            DefT(reason, def),
+            ConcretizeTData {
+                kind:
+                    ConcretizationKind::ConcretizeForGetProto
+                    | ConcretizationKind::ConcretizeForGetElem
+                    | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ConcretizeForMethod { .. }
+                    | ConcretizationKind::ConcretizeForGetProp { .. }
+                    | ConcretizationKind::ConcretizeForLookup,
+                ..
+            },
+        ) if let Some(name) = flow_js_utils::primitive_wrapper(def) => {
+            let boxed = helpers::get_builtin_type(cx, env, Some(trace), reason, None, name)?;
+            rec_flow(cx, env, trace, (&boxed, u))?;
         }
         // *****************************************************
         // * Nice error messages for mixed function refinement *
@@ -10845,8 +10815,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForGetElem
                     | ConcretizationKind::ConcretizeForSetElem
                     | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp
-                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForTypeApps
