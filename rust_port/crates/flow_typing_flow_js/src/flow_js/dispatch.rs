@@ -9410,26 +9410,16 @@ fn __flow_impl<'cx>(
         // its own.
         (
             IntersectionT(_, rep),
-            ConcretizeTData {
-                reason,
-                kind: kind @ ConcretizationKind::ConcretizeForSuperCheck(members),
-                use_op,
+            data @ ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForSuperCheck,
                 seen,
-                collector: _,
+                ..
             },
         ) => {
             if let KeptIntersection::New = seen.start_kept_intersection(rep) {
                 let walked = rep.members_iter().try_for_each(|member| {
-                    let member_collector = type_collector::TypeCollector::create();
-                    let member_u = Box::new(ConcretizeTData {
-                        reason: reason.dupe(),
-                        kind: kind.clone(),
-                        use_op: use_op.dupe(),
-                        seen: Rc::new(seen.for_members()),
-                        collector: member_collector.dupe(),
-                    });
-                    rec_flow(cx, env, trace, (member, &member_u))?;
-                    members.add(member.dupe(), member_collector);
+                    let types = concretize_where_it_stands(cx, env, trace, member, data)?;
+                    seen.record_member(member.dupe(), types);
                     Ok::<(), FlowJsException>(())
                 });
                 seen.finish_kept_intersection(rep, walked.is_ok().then(|| l.dupe()));
@@ -10331,7 +10321,7 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(NullT(_))) | ObjProtoT(_) | FunProtoT(_),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForSuperCheck(_)
+                    ConcretizationKind::ConcretizeForSuperCheck
                     | ConcretizationKind::ConcretizeForExtends,
                 collector,
                 ..
@@ -10783,7 +10773,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForArrRest
-                    | ConcretizationKind::ConcretizeForSuperCheck(_)
+                    | ConcretizationKind::ConcretizeForSuperCheck
                     | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForExtends

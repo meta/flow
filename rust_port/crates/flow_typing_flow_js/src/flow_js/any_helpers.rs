@@ -13,7 +13,7 @@ use super::*;
 pub(super) fn any_short_circuits(u: &ConcretizeTData) -> bool {
     matches!(
         u.kind,
-        ConcretizationKind::ConcretizeForSuperCheck(_) | ConcretizationKind::ConcretizeForTypeApps
+        ConcretizationKind::ConcretizeForSuperCheck | ConcretizationKind::ConcretizeForTypeApps
     )
 }
 

@@ -6505,9 +6505,8 @@ pub enum ConcretizationKind {
     /// Using a value as a type keeps unions other than optional slots, this-abstracted instances
     /// and TS enum namespaces as they are, and keeps `empty`.
     ConcretizeForValueToTypeReference,
-    /// Keeps each member of an intersection apart, with what it concretizes to, in the given
-    /// collector: the override check compares a derived class with each member on its own.
-    ConcretizeForSuperCheck(type_collector::MemberCollector),
+    /// The override check keeps the concrete types of each intersection member separate.
+    ConcretizeForSuperCheck,
     /// For the walk up a prototype chain of `check_extends`: keeps an intersection whole, and
     /// keeps the ends of a chain, `Object.prototype`, `Function.prototype` and `null`.
     ConcretizeForExtends,
@@ -10350,59 +10349,6 @@ pub mod type_collector {
             Ok(())
         }
     }
-
-    /// The members of the intersections met while concretizing a type, each with the collector
-    /// of what it concretizes to.
-    #[derive(Debug, Clone, Dupe)]
-    pub struct MemberCollector {
-        members: Rc<RefCell<Vec<(Type, TypeCollector)>>>,
-    }
-
-    impl PartialEq for MemberCollector {
-        fn eq(&self, other: &Self) -> bool {
-            std::ptr::eq(self.members.as_ptr(), other.members.as_ptr())
-        }
-    }
-
-    impl Eq for MemberCollector {}
-
-    impl PartialOrd for MemberCollector {
-        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-            Some(self.cmp(other))
-        }
-    }
-
-    impl Ord for MemberCollector {
-        fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-            (self.members.as_ptr() as usize).cmp(&(other.members.as_ptr() as usize))
-        }
-    }
-
-    impl std::hash::Hash for MemberCollector {
-        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-            std::ptr::hash(self.members.as_ptr(), state)
-        }
-    }
-
-    impl MemberCollector {
-        pub fn create() -> Self {
-            MemberCollector {
-                members: Rc::new(RefCell::new(Vec::new())),
-            }
-        }
-
-        pub fn add(&self, member: Type, collector: TypeCollector) {
-            self.members.borrow_mut().push((member, collector));
-        }
-
-        pub fn collect_to_vec(&self) -> Vec<(Type, Vec<Type>)> {
-            self.members
-                .borrow()
-                .iter()
-                .map(|(member, collector)| (member.dupe(), collector.collect_to_vec()))
-                .collect()
-        }
-    }
 }
 
 pub mod concretize_seen {
@@ -10464,7 +10410,13 @@ pub mod concretize_seen {
         }
     }
 
-    type KeptIntersections = Rc<RefCell<HashMap<usize, (InterRep, Option<Type>)>>>;
+    #[derive(Debug, Default)]
+    struct KeptIntersections {
+        by_id: HashMap<usize, (InterRep, Option<Type>)>,
+        /// For a traversal that keeps members separate: each original member with its
+        /// concrete types, in completion order (nested members before their parent).
+        members: Vec<(Type, Vec<Type>)>,
+    }
 
     #[derive(Debug)]
     pub struct ConcretizeSeen {
@@ -10480,7 +10432,7 @@ pub mod concretize_seen {
         /// or `None` while they are being concretized. Every copy made during one concretization
         /// shares them. Made when first needed: most concretizations keep no intersection and are
         /// never copied or compared.
-        kept_intersections: OnceCell<KeptIntersections>,
+        kept_intersections: OnceCell<Rc<RefCell<KeptIntersections>>>,
     }
 
     impl Clone for ConcretizeSeen {
@@ -10540,7 +10492,7 @@ pub mod concretize_seen {
             }
         }
 
-        fn kept_intersections(&self) -> &KeptIntersections {
+        fn kept_intersections(&self) -> &Rc<RefCell<KeptIntersections>> {
             self.kept_intersections.get_or_init(Default::default)
         }
 
@@ -10617,9 +10569,23 @@ pub mod concretize_seen {
             }
         }
 
+        pub fn record_member(&self, member: Type, types: Vec<Type>) {
+            self.kept_intersections()
+                .borrow_mut()
+                .members
+                .push((member, types));
+        }
+
+        pub fn take_members(&self) -> Vec<(Type, Vec<Type>)> {
+            self.kept_intersections
+                .get()
+                .map(|kept| std::mem::take(&mut kept.borrow_mut().members))
+                .unwrap_or_default()
+        }
+
         /// Marks the intersection as being concretized, unless it was reached before.
         pub fn start_kept_intersection(&self, rep: &InterRep) -> KeptIntersection {
-            let mut kept_intersections = self.kept_intersections().borrow_mut();
+            let kept_intersections = &mut self.kept_intersections().borrow_mut().by_id;
             match kept_intersections.get(&rep.ptr_id()) {
                 Some((_, Some(t))) => KeptIntersection::Done(t.dupe()),
                 Some((_, None)) => KeptIntersection::InProgress,
@@ -10632,7 +10598,7 @@ pub mod concretize_seen {
 
         /// Records the intersection concretized, or forgets it when its concretization failed.
         pub fn finish_kept_intersection(&self, rep: &InterRep, t: Option<Type>) {
-            let mut kept_intersections = self.kept_intersections().borrow_mut();
+            let kept_intersections = &mut self.kept_intersections().borrow_mut().by_id;
             match t {
                 Some(t) => {
                     kept_intersections.insert(rep.ptr_id(), (rep.dupe(), Some(t)));
@@ -13088,7 +13054,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForValueToTypeReference => {
             "ConcretizeT ConcretizeForValueToTypeReference".to_string()
         }
-        ConcretizationKind::ConcretizeForSuperCheck(_) => {
+        ConcretizationKind::ConcretizeForSuperCheck => {
             "ConcretizeT ConcretizeForSuperCheck".to_string()
         }
         ConcretizationKind::ConcretizeForExtends => "ConcretizeT ConcretizeForExtends".to_string(),

@@ -1668,18 +1668,18 @@ fn check_against_super_type<'cx>(
     super_t: &Type,
 ) -> Result<(), FlowJsException> {
     let trace = DepthTrace::unit_trace();
-    let members = type_collector::MemberCollector::create();
-    for t in possible_concrete_types_for_super_check(
-        cx,
-        env,
-        Some(trace),
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(
+        None,
+        ConcretizationKind::ConcretizeForSuperCheck,
         reason,
-        super_t,
-        members.dupe(),
-    )? {
+        &collector,
+    );
+    rec_flow(cx, env, trace, (super_t, &u))?;
+    for t in collector.collect_to_vec() {
         check_concrete_super(cx, env, trace, use_op.dupe(), reason, derived, &t)?;
     }
-    for (member, ts) in members.collect_to_vec() {
+    for (member, ts) in u.seen.take_members() {
         let use_op = match use_op.deref() {
             VirtualUseOpInner::Op(VirtualRootUseOp::ClassExtendsCheck(
                 deref!(ClassExtendsCheckData { def_loc, def, .. }),

@@ -3744,7 +3744,7 @@ pub(super) fn possible_concrete_types<'cx>(
 /// The use that concretizes what flows into it for `kind` into `collector`. Kept out of line, so
 /// that the frame of `possible_concrete_types` does not hold it while nested concretizations recurse.
 #[inline(never)]
-fn concretization_use(
+pub(super) fn concretization_use(
     use_op: Option<UseOp>,
     kind: ConcretizationKind,
     reason: &Reason,
@@ -5056,25 +5056,6 @@ pub(super) fn possible_concrete_types_for_unused_promise_check<'cx>(
     possible_concrete_types(
         None,
         ConcretizationKind::ConcretizeForUnusedPromiseCheck,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_super_check<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-    members: type_collector::MemberCollector,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForSuperCheck(members),
         cx,
         env,
         trace,
