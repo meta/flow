@@ -14,4 +14,4 @@ socket2 = { version = "0.6.7", features = ["all"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 flow_tokio_runtime = { path = "../flow_tokio_runtime" }
-tokio = { version = "1.54.1", features = ["full", "test-util", "tracing"] }
+tokio = { version = "1.54.2", features = ["full", "test-util", "tracing"] }
