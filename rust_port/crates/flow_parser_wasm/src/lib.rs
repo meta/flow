@@ -29,6 +29,7 @@ pub mod strip_flow;
 
 use std::ffi::CString;
 
+use flow_parser::CommentSyntaxMode;
 use flow_parser::ParseOptions;
 use flow_parser::TokenSinkResult;
 use flow_parser::ast;
@@ -319,7 +320,7 @@ pub extern "C" fn hermesParse(
         esproposal_decorators: enable_decorators != 0,
         types: enable_types,
         ambiguous_types: enable_types,
-        enable_types_in_comments: false,
+        comment_syntax: CommentSyntaxMode::IgnoreAll,
         use_strict: false,
         module_ref_prefix: None,
         ambient: false,
@@ -921,7 +922,7 @@ mod tests {
             esproposal_decorators: true,
             types: true,
             ambiguous_types: true,
-            enable_types_in_comments: false,
+            comment_syntax: flow_parser::CommentSyntaxMode::IgnoreAll,
             use_strict: false,
             module_ref_prefix: None,
             ambient: false,

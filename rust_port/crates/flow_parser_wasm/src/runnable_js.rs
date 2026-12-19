@@ -10,6 +10,7 @@
 use dupe::Dupe;
 use dupe::OptionDupedExt;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_parser::CommentSyntaxMode;
 use flow_parser::ParseOptions;
 use flow_parser::ast;
 use flow_parser::file_key::FileKey;
@@ -104,7 +105,7 @@ pub fn flow_to_runnable_program(
         esproposal_decorators: false,
         types: true,
         ambiguous_types: true,
-        enable_types_in_comments: false,
+        comment_syntax: CommentSyntaxMode::IgnoreAll,
         use_strict: matches!(options.source_type, SourceType::Module),
         module_ref_prefix: None,
         ambient: false,

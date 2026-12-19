@@ -1,4 +1,4 @@
 [options]
 all=true
 builtin_lib=core-only
-experimental.no_comment_syntax=true
+experimental.no_comment_syntax=ignore-file-with-format-directive

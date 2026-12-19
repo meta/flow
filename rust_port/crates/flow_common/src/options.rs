@@ -15,6 +15,7 @@ use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lint_settings::lint_settings::LintSettings;
 use flow_lint_settings::severity::Severity;
 use flow_lint_settings::strict_mode_settings::StrictModeSettings;
+pub use flow_parser::CommentSyntaxMode;
 use regex::Regex;
 
 use crate::files::FileOptions;
@@ -169,7 +170,7 @@ pub struct Options {
     pub module_name_mappers: Arc<[(Regex, String)]>,
     pub modules_are_use_strict: bool,
     pub munge_underscores: bool,
-    pub no_comment_syntax: bool,
+    pub no_comment_syntax: CommentSyntaxMode,
     pub no_implicit_override: bool,
     pub no_unchecked_indexed_access: bool,
     pub package_boundary: bool,

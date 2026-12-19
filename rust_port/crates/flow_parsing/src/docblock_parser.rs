@@ -17,6 +17,7 @@ use flow_common::docblock::JsxRuntimePragma;
 use flow_common::files::FileOptions;
 use flow_common::files::platform_specific_extensions_and_indices_opt;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
+use flow_parser::CommentSyntaxMode;
 use flow_parser::file_key::FileKey;
 use flow_parser::file_key::FileKeyInner;
 use flow_parser::flow_lexer;
@@ -341,7 +342,7 @@ fn extract_docblock(
     // more context). At some point this should change back to consuming only
     // the first token.
     let mut lexer = MainToken::lexer(content);
-    let mut env = LexEnv::new(Some(file_key.dupe()), false);
+    let mut env = LexEnv::new(Some(file_key.dupe()), CommentSyntaxMode::IgnoreAll);
 
     fn get_first_comment_contents(
         lexer: &mut logos::Lexer<MainToken>,

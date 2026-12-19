@@ -17,6 +17,7 @@ use crate::file_key::FileKey;
 use crate::file_key::has_dts_ext;
 use crate::file_key::has_ts_ext;
 use crate::flow_lexer::LexResult;
+use crate::lex_env::CommentSyntaxMode;
 use crate::loc::LOC_NONE;
 use crate::loc::Loc;
 use crate::loc::Position;
@@ -69,11 +70,11 @@ pub(crate) mod wrapped_lex_env {
         pub(crate) fn new(
             source: Option<FileKey>,
             content: &'a str,
-            enable_types_in_comments: bool,
+            comment_syntax: lex_env::CommentSyntaxMode,
         ) -> Self {
             Self {
                 source: content,
-                lex_env: lex_env::LexEnv::new(source, enable_types_in_comments),
+                lex_env: lex_env::LexEnv::new(source, comment_syntax),
                 lexer: logos::Lexer::new(content),
             }
         }
@@ -340,8 +341,8 @@ pub struct ParseOptions {
     pub types: bool,
     /// enable parsing of Flow syntax that is ambiguous with valid JavaScript
     pub ambiguous_types: bool,
-    /// enable parsing Flow comment syntax like `/*: T */` and `/*:: T */`
-    pub enable_types_in_comments: bool,
+    /// how to treat Flow comment syntax like `/*: T */` and `/*:: T */`
+    pub comment_syntax: CommentSyntaxMode,
     /// treat the file as strict, without needing a "use strict" directive
     pub use_strict: bool,
     pub module_ref_prefix: Option<FlowSmolStr>,
@@ -370,7 +371,7 @@ impl Default for ParseOptions {
             esproposal_decorators: false,
             types: true,
             ambiguous_types: true,
-            enable_types_in_comments: true,
+            comment_syntax: CommentSyntaxMode::Recognize,
             use_strict: false,
             module_ref_prefix: None,
             ambient: false,
@@ -389,7 +390,7 @@ pub const PERMISSIVE_PARSE_OPTIONS: ParseOptions = ParseOptions {
     esproposal_decorators: true,
     types: true,
     ambiguous_types: true,
-    enable_types_in_comments: true,
+    comment_syntax: CommentSyntaxMode::Recognize,
     use_strict: false,
     module_ref_prefix: None,
     ambient: false,
@@ -514,8 +515,12 @@ pub fn init_env<'a, E>(
         parse_options.types = true;
         parse_options.ambiguous_types = true;
     }
-    let enable_types_in_comments = parse_options.types && parse_options.enable_types_in_comments;
-    let lex_env = wrapped_lex_env::WrappedLexEnv::new(source, content, enable_types_in_comments);
+    let comment_syntax = if parse_options.types {
+        parse_options.comment_syntax
+    } else {
+        CommentSyntaxMode::IgnoreAll
+    };
+    let lex_env = wrapped_lex_env::WrappedLexEnv::new(source, content, comment_syntax);
     init_env_with_lex_env(token_sink, parse_options, lex_env, errors, false)
 }
 
@@ -525,7 +530,7 @@ pub(crate) fn init_jsdoc_type_env<'a>(
     start_pos: Position,
 ) -> ParserEnv<'a> {
     let parse_options = ParseOptions {
-        enable_types_in_comments: false,
+        comment_syntax: CommentSyntaxMode::IgnoreAll,
         oxc_type_feature_parser_rules: false,
         ..PERMISSIVE_PARSE_OPTIONS
     };

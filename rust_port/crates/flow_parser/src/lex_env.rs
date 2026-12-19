@@ -55,12 +55,36 @@ impl LexErrors {
     }
 }
 
+/// How the lexer treats Flow comment syntax like `/*: T */` and `/*:: T */`.
+#[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, Default)]
+pub enum CommentSyntaxMode {
+    #[default]
+    Recognize,
+    IgnoreFileWithFormatDirective,
+    IgnoreAll,
+    RecognizeOnlyForFileWithNoformat,
+}
+
+impl CommentSyntaxMode {
+    fn recognized(self, has_format: bool, has_noformat: bool) -> bool {
+        match self {
+            Self::Recognize => true,
+            Self::IgnoreFileWithFormatDirective => !has_format,
+            Self::IgnoreAll => false,
+            Self::RecognizeOnlyForFileWithNoformat => has_noformat,
+        }
+    }
+}
+
 /// Lexer environment containing all state for lexing
 #[derive(Debug, Clone, Dupe)]
 pub struct LexEnv {
     source: Option<FileKey>,
     lex_bol: Bol,
     comment_syntax_enabled: bool,
+    /// A mode that reads `@format` or `@noformat` from the docblock, until the first block comment
+    /// is lexed.
+    docblock_comment_syntax: Option<CommentSyntaxMode>,
     pub(super) in_comment_syntax: bool,
     pub(super) last_loc: Loc,
 }
@@ -83,7 +107,12 @@ const INITIAL_LAST_LOC: Loc = Loc {
 };
 
 impl LexEnv {
-    pub fn new(lex_source: Option<FileKey>, enable_types_in_comments: bool) -> Self {
+    pub fn new(lex_source: Option<FileKey>, comment_syntax: CommentSyntaxMode) -> Self {
+        let docblock_comment_syntax = match comment_syntax {
+            CommentSyntaxMode::Recognize | CommentSyntaxMode::IgnoreAll => None,
+            CommentSyntaxMode::IgnoreFileWithFormatDirective
+            | CommentSyntaxMode::RecognizeOnlyForFileWithNoformat => Some(comment_syntax),
+        };
         Self {
             source: lex_source,
             lex_bol: Bol {
@@ -91,7 +120,8 @@ impl LexEnv {
                 offset: 0,
                 col_offset: 0,
             },
-            comment_syntax_enabled: enable_types_in_comments,
+            comment_syntax_enabled: comment_syntax.recognized(false, false),
+            docblock_comment_syntax,
             in_comment_syntax: false,
             last_loc: INITIAL_LAST_LOC,
         }
@@ -115,6 +145,7 @@ impl LexEnv {
                 col_offset: start_pos.column.max(0) as u32,
             },
             comment_syntax_enabled: enable_types_in_comments,
+            docblock_comment_syntax: None,
             in_comment_syntax: false,
             last_loc: initial_last_loc,
         }
@@ -122,6 +153,31 @@ impl LexEnv {
 
     pub(super) fn comment_syntax_enabled(&self) -> bool {
         self.comment_syntax_enabled
+    }
+
+    /// Settles a mode that reads the docblock, at the first block comment. As in Prettier, that
+    /// comment is the docblock only when nothing but whitespace and a `#!` line precedes it.
+    pub(super) fn settle_docblock_comment_syntax(&mut self, source: &str, opener: Range<usize>) {
+        let Some(comment_syntax) = self.docblock_comment_syntax.take() else {
+            return;
+        };
+        let before = &source[..opener.start];
+        let before = before.strip_prefix('\u{feff}').unwrap_or(before);
+        let before = match before.strip_prefix("#!") {
+            Some(interpreter) => interpreter.split_once('\n').map_or("", |(_, rest)| rest),
+            None => before,
+        };
+        if !before.chars().all(char::is_whitespace) {
+            return;
+        }
+        let rest = &source[opener.end..];
+        let text = rest.split_once("*/").map_or(rest, |(text, _)| text);
+        let has_directive = |directive: &str| {
+            text.split([' ', '\t', '\r', '\n', '\\', '*', '/'])
+                .any(|word| word == directive)
+        };
+        self.comment_syntax_enabled =
+            comment_syntax.recognized(has_directive("@format"), has_directive("@noformat"));
     }
 
     pub(super) fn source(&self) -> Option<FileKey> {

@@ -147,7 +147,7 @@ fn parse_source_file(
         options.modules_are_use_strict
     };
     let parse_options = Some(ParseOptions {
-        enable_types_in_comments: !options.no_comment_syntax,
+        comment_syntax: options.no_comment_syntax,
         use_strict,
         module_ref_prefix: options.haste_module_ref_prefix.dupe(),
         oxc_type_feature_parser_rules: options.oxc_type_feature_parser_rules && !is_lib_file,

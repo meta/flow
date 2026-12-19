@@ -1,0 +1,16 @@
+Error ------------------------------------------------------------------------------------------------- noformat.js:5:25
+
+Cannot assign `1` to `a` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   noformat.js:5:25
+   5| const a /*: string */ = 1; // error: number is incompatible with string
+                              ^ [1]
+
+References:
+   noformat.js:5:13
+   5| const a /*: string */ = 1; // error: number is incompatible with string
+                  ^^^^^^ [2]
+
+
+
+Found 1 error

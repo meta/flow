@@ -48,6 +48,7 @@ pub mod token;
 mod type_parser;
 mod wtf8;
 
+pub use lex_env::CommentSyntaxMode;
 pub use main_parser::do_parse;
 pub use main_parser::find_ident;
 pub use main_parser::parse_annotation;

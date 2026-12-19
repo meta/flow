@@ -5223,7 +5223,7 @@ mod tests {
             esproposal_decorators: true,
             types: true,
             ambiguous_types: true,
-            enable_types_in_comments: false,
+            comment_syntax: flow_parser::CommentSyntaxMode::IgnoreAll,
             use_strict: false,
             module_ref_prefix: None,
             ambient: false,

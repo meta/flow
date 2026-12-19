@@ -1053,6 +1053,7 @@ fn token_base_inner<'a>(
         }
         MainToken::Whitespace => TokenResult::Continue,
         MainToken::BlockCommentStart => {
+            env.settle_docblock_comment_syntax(lexer.source(), lexer.span());
             if env.comment_syntax_enabled() {
                 let mut bump_counter = 0;
                 let mut remainder = lexer.remainder();
@@ -2854,6 +2855,7 @@ pub fn token<'a>(lexer: &mut logos::Lexer<'a, MainToken>, env: &mut LexEnv) -> L
 mod tests {
     use logos::Logos;
 
+    use crate::lex_env::CommentSyntaxMode;
     use crate::lex_env::LexEnv;
     use crate::lex_env::LexErrors;
     use crate::logos_tokens::MainToken;
@@ -2862,7 +2864,7 @@ mod tests {
     #[test]
     fn unicode_lexing_tests() {
         let mut lexer = MainToken::lexer("ૹ");
-        let mut lex_env = LexEnv::new(None, false);
+        let mut lex_env = LexEnv::new(None, CommentSyntaxMode::IgnoreAll);
         let mut lex_errors = LexErrors::empty();
         let token_kind =
             match super::token_base_inner(false, &mut lexer, &mut lex_env, &mut lex_errors) {
@@ -2884,7 +2886,7 @@ mod tests {
             ("0o9n", "o9n", 4i32),
         ] {
             let mut lexer = MainToken::lexer(input);
-            let mut lex_env = LexEnv::new(None, false);
+            let mut lex_env = LexEnv::new(None, CommentSyntaxMode::IgnoreAll);
             let mut lex_errors = LexErrors::empty();
             // First token: literal 0
             let r1 = super::token_base_inner(false, &mut lexer, &mut lex_env, &mut lex_errors);

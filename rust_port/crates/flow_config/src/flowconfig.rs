@@ -13,6 +13,7 @@ use std::hash::DefaultHasher;
 use std::path::Path;
 
 use flow_common::options::AssertOperator;
+use flow_common::options::CommentSyntaxMode;
 use flow_common::options::LogSaving;
 use flow_common::options::ModuleSystem;
 use flow_common::options::ReactRule;
@@ -215,7 +216,7 @@ pub mod opts {
         pub multi_platform_extension_group_mapping: Vec<(FlowSmolStr, Vec<FlowSmolStr>)>,
         pub munge_underscores: bool,
         pub builtin_lib: BuiltinLib,
-        pub no_comment_syntax: bool,
+        pub no_comment_syntax: CommentSyntaxMode,
         pub no_implicit_override: bool,
         pub no_unchecked_indexed_access: bool,
         pub node_modules_errors: bool,
@@ -360,7 +361,7 @@ pub mod opts {
             multi_platform_extension_group_mapping: Vec::new(),
             munge_underscores: false,
             builtin_lib: BuiltinLib::FlowlibWithLibDomDts,
-            no_comment_syntax: false,
+            no_comment_syntax: CommentSyntaxMode::Recognize,
             no_implicit_override: false,
             no_unchecked_indexed_access: false,
             node_modules_errors: false,
@@ -2159,7 +2160,19 @@ pub mod opts {
                 |values, config| multi_platform_extension_group_mapping_parser(values, config),
             ),
             ("experimental.no_comment_syntax", |values, config| {
-                parse_boolean(
+                enum_parser(
+                    &[
+                        ("recognize", CommentSyntaxMode::Recognize),
+                        (
+                            "ignore-file-with-format-directive",
+                            CommentSyntaxMode::IgnoreFileWithFormatDirective,
+                        ),
+                        ("ignore-all", CommentSyntaxMode::IgnoreAll),
+                        (
+                            "recognize-only-for-file-with-noformat",
+                            CommentSyntaxMode::RecognizeOnlyForFileWithNoformat,
+                        ),
+                    ],
                     |opts, v| {
                         opts.no_comment_syntax = v;
                         Ok(())
