@@ -2402,6 +2402,48 @@ Cannot expect `number` as the return type of function because `number` [1] is in
                           ^^^^^^ [1]
 
 
+Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:237:58
+
+Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
+[incompatible-type]
+
+   237| function withString(x: (E | string) & (E | F | string)): number { // Error: string can fall through
+                                                                 ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:259:57
+
+Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
+[incompatible-type]
+
+   259| function abstractValue(x: unknown & EnumValue<string>): number { // Error: can fall through
+                                                                ^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:260:11
+
+Cannot exhaustively check `x` because `EnumValue` [1] is an abstract enum value, so has no members.
+[invalid-exhaustive-check]
+
+   exhaustive-check-implicit-return.js:260:11
+   260|   switch (x) { // Error: abstract enum
+                  ^
+
+References:
+   <BUILTINS>/misc.js:115:5
+   115| > = $EnumValue<TRepresentationType>;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------- exhaustive-check-implicit-return.js:268:39
+
+Cannot expect `number` as the return type of function because `number` [1] is incompatible with `undefined` [1].
+[incompatible-type]
+
+   268| function growing(x: Growing<number>): number { // Error: 1 can fall through
+                                              ^^^^^^ [1]
+
+
 Error ----------------------------------------------------------------------------------------- exhaustive-check.js:39:9
 
 Incomplete exhaustive check: the member `B` of enum `E` [1] has not been considered in check of `x`.
@@ -3081,6 +3123,36 @@ Invalid enum member check at case. The format must be dot-access of a member of 
 
    exhaustive-check.js:224:10
    224|     case x: break;
+                 ^
+
+References:
+   exhaustive-check.js:3:6
+     3| enum E {
+             ^ [1]
+
+
+Error --------------------------------------------------------------------------------------- exhaustive-check.js:230:11
+
+Incomplete exhaustive check: the member `B` of enum `E` [1] has not been considered in check of `x`.
+[invalid-exhaustive-check]
+
+   exhaustive-check.js:230:11
+   230|   switch (x) { // Error: B not checked
+                  ^
+
+References:
+   exhaustive-check.js:3:6
+     3| enum E {
+             ^ [1]
+
+
+Error --------------------------------------------------------------------------------------- exhaustive-check.js:237:10
+
+Invalid enum member check at case. The format must be dot-access of a member of `E` [1]. For example `case E.A:`.
+[invalid-exhaustive-check]
+
+   exhaustive-check.js:237:10
+   237|     case x: break; // Error: not an enum member
                  ^
 
 References:
@@ -5233,4 +5305,4 @@ References:
 
 
 
-Found 306 errors
+Found 312 errors

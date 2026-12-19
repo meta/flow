@@ -7987,6 +7987,18 @@ fn sub_t_prelude<'cx>(
     Ok(SubStep::Done)
 }
 
+/// Dropping a stopped expansion would make `E | R<T>` look exhaustively covered by E.
+/// Keep that alternative as unknown: `Enum<T>` and switch case objects concretize members
+/// again, so handing back the application itself would restart the same expansion.
+fn record_enum_cutoff(data: &ConcretizeTData, reason: &Reason) {
+    if matches!(
+        data.kind,
+        ConcretizationKind::ConcretizeForEnumExhaustiveCheck
+    ) {
+        data.collector.add(mixed_t::make(reason.dupe()));
+    }
+}
+
 fn __flow_impl<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -8901,6 +8913,8 @@ fn __flow_impl<'cx>(
                 );
                 seen.pop_expanding_type_app();
                 result?;
+            } else {
+                record_enum_cutoff(u, reason_tapp);
             }
         }
         (
@@ -9025,6 +9039,8 @@ fn __flow_impl<'cx>(
                 && collector.add_if_new(l.dupe())
             {
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
+            } else {
+                record_enum_cutoff(u, reason_tapp);
             }
         }
         // Concretize types for type inspection purpose up to this point. The rest are
@@ -9516,6 +9532,8 @@ fn __flow_impl<'cx>(
         ) => {
             if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
                 data.collector.add(t);
+            } else {
+                record_enum_cutoff(data, r);
             }
         }
         // An element access keeps an intersection whole too, and goes on from it where it was

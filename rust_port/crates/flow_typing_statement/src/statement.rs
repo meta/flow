@@ -21,6 +21,7 @@ use dupe::Dupe;
 use dupe::IterDupedExt;
 use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
+use flow_aloc::ALocId;
 use flow_common::enclosing_context::EnclosingContext;
 use flow_common::flow_import_specifier;
 use flow_common::js_number::numeric_property_name;
@@ -116,6 +117,7 @@ use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::implicit_instantiation;
 use flow_typing_flow_js::implicit_instantiation::MarkerBounds;
+use flow_typing_flow_js::intersection_kit::disjoint;
 use flow_typing_flow_js::natural_inference;
 use flow_typing_flow_js::natural_inference::SyntacticFlags;
 use flow_typing_flow_js::slice_utils;
@@ -3187,35 +3189,15 @@ fn statement_<'a>(
             };
             let description_name =
                 flow_js_utils::description_name_for_error(reason_of_t(discriminant_t));
-            match enum_exhaustive_check {
-                EnumPossibleExhaustiveCheckT::EnumExhaustiveCheckPossiblyValid(deref!(EnumExhaustiveCheckPossiblyValidData {
-                    possible_checks,
-                    checks,
-                    default_case_loc,
-                })) => {
-                    flow_js_utils::flow_js_result_to_job_error(check_possible_enum_exhaustive_check(
-                        cx,
-                        discriminant_loc,
-                        description_name.as_ref(),
-                        &possible_checks,
-                        &checks,
-                        default_case_loc,
-                        &exhaustive_check_incomplete_out,
-                        discriminant_after_check.as_ref(),
-                        discriminant_t,
-                    ))?;
-                }
-                EnumPossibleExhaustiveCheckT::EnumExhaustiveCheckInvalid(reasons) => {
-                    flow_js_utils::flow_js_result_to_job_error(check_invalid_enum_exhaustive_check(
-                        cx,
-                        discriminant_loc,
-                        &reasons,
-                        &exhaustive_check_incomplete_out,
-                        discriminant_after_check.as_ref(),
-                        discriminant_t,
-                    ))?;
-                }
-            };
+            flow_js_utils::flow_js_result_to_job_error(check_enum_exhaustiveness(
+                cx,
+                discriminant_loc,
+                description_name.as_ref(),
+                &enum_exhaustive_check,
+                &exhaustive_check_incomplete_out,
+                discriminant_after_check.as_ref(),
+                discriminant_t,
+            ))?;
             let exhaustive_check_incomplete_out = exhaustive_check_incomplete_out
                 .union_opt(exhaustive_check_incomplete_out_reason.dupe())
                 .unwrap_or_else(|| {
@@ -22136,96 +22118,184 @@ fn flow_enum_exhaustive_check_incomplete(
     exhaustive_check_incomplete_out.add(trigger.dupe());
 }
 
-fn check_possible_enum_exhaustive_check<'cx>(
-    cx: &mut Context<'cx>,
-    check_loc: &ALoc,
-    description_name: Option<&FlowSmolStr>,
-    possible_checks: &std::collections::VecDeque<(Type, EnumCheck)>,
-    checks: &Rc<[EnumCheck]>,
-    default_case_loc: Option<ALoc>,
-    incomplete_out: &TypeCollector,
-    discriminant_after_check: Option<&Type>,
-    discriminant_t: &Type,
-) -> Result<(), FlowJsException> {
-    check_possible_enum_exhaustive_check_with_env(
-        cx,
-        &FlowJsEnv::entry(),
-        check_loc,
-        description_name,
-        possible_checks,
-        checks,
-        default_case_loc,
-        incomplete_out,
-        discriminant_after_check,
-        discriminant_t,
-    )
+/// A switch checks each possible enum once. Keep the tags of the other alternatives
+/// separately: `(E | F) & (E | string)` leaves just E, whereas `(E | string) &
+/// (E | string)` can still fall through after checking every member of E.
+#[derive(Clone, Default)]
+struct SwitchDiscriminants {
+    enums: BTreeMap<ALocId, (Type, disjoint::TypeTagSet)>,
+    // `EnumValue<R>` admits enums with representation R, not every enum.
+    abstract_enums: BTreeMap<disjoint::type_tag::TypeTag, Type>,
+    other: disjoint::TypeTagSet,
 }
 
-fn check_possible_enum_exhaustive_check_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
+impl SwitchDiscriminants {
+    fn admits_representation(&self, tags: &disjoint::TypeTagSet) -> bool {
+        self.other.contains(&disjoint::type_tag::ENUM)
+            || tags.iter().any(|tag| self.abstract_enums.contains_key(tag))
+    }
+
+    fn intersect(&mut self, rhs: Self) {
+        self.enums
+            .retain(|id, (_, tags)| rhs.enums.contains_key(id) || rhs.admits_representation(tags));
+        for (id, (t, tags)) in rhs.enums {
+            if self.admits_representation(&tags) {
+                self.enums.insert(id, (t, tags));
+            }
+        }
+        if !rhs.other.contains(&disjoint::type_tag::ENUM) {
+            self.abstract_enums
+                .retain(|tag, _| rhs.abstract_enums.contains_key(tag));
+        }
+        if self.other.contains(&disjoint::type_tag::ENUM) {
+            self.abstract_enums.extend(rhs.abstract_enums);
+        }
+        self.other.retain(|tag| rhs.other.contains(tag));
+    }
+
+    // The concretizer has already followed bounds, cut cycles and resolved every member.
+    // Shared intersections under unions form a DAG; never distribute their cross product.
+    fn of_concrete(
+        cx: &mut Context<'_>,
+        env: &FlowJsEnv,
+        t: &Type,
+        memo: &mut BTreeMap<usize, Self>,
+    ) -> Result<Self, JobError> {
+        let mut result = Self::default();
+        match t.deref() {
+            TypeInner::DefT(_, deref!(DefTInner::EnumValueT(info))) => {
+                match EnumInfo::deref(info) {
+                    EnumInfoInner::ConcreteEnum(info) => {
+                        let tags =
+                            disjoint::possible_intersection_tags(cx, env, &info.representation_t)?;
+                        result.enums.insert(info.enum_id.dupe(), (t.dupe(), tags));
+                    }
+                    EnumInfoInner::AbstractEnum { representation_t } => {
+                        for tag in disjoint::possible_intersection_tags(cx, env, representation_t)?
+                        {
+                            result.abstract_enums.insert(tag, t.dupe());
+                        }
+                    }
+                }
+            }
+            TypeInner::UnionT(_, rep) => {
+                for member in rep.members_iter() {
+                    let part = Self::of_concrete(cx, env, member, memo)?;
+                    result.enums.extend(part.enums);
+                    result.abstract_enums.extend(part.abstract_enums);
+                    result.other.extend(part.other);
+                }
+            }
+            TypeInner::IntersectionT(_, rep) => {
+                if let Some(cached) = memo.get(&rep.ptr_id()) {
+                    return Ok(cached.clone());
+                }
+                let mut members = rep.members_iter();
+                if let Some(first) = members.next() {
+                    result = Self::of_concrete(cx, env, first, memo)?;
+                    for member in members {
+                        result.intersect(Self::of_concrete(cx, env, member, memo)?);
+                    }
+                }
+                memo.insert(rep.ptr_id(), result.clone());
+            }
+            _ => result.other = disjoint::possible_intersection_tags(cx, env, t)?,
+        }
+        Ok(result)
+    }
+}
+
+fn check_enum_exhaustiveness(
+    cx: &mut Context<'_>,
     check_loc: &ALoc,
     description_name: Option<&FlowSmolStr>,
-    possible_checks: &std::collections::VecDeque<(Type, EnumCheck)>,
-    checks: &Rc<[EnumCheck]>,
-    default_case_loc: Option<ALoc>,
+    check: &EnumPossibleExhaustiveCheckT,
     incomplete_out: &TypeCollector,
     discriminant_after_check: Option<&Type>,
     discriminant_t: &Type,
 ) -> Result<(), FlowJsException> {
+    let env = &FlowJsEnv::entry();
     let check_reason = mk_reason(None, check_loc.dupe());
-    let concrete_discriminants =
-        FlowJs::possible_concrete_types_for_enum_exhaustive_check_with_env(
-            cx,
-            env,
-            &check_reason,
-            discriminant_t,
-        )?;
-    for concrete in &concrete_discriminants {
+    let mut discriminants = FlowJs::possible_concrete_types_for_enum_exhaustive_check(
+        cx,
+        &check_reason,
+        discriminant_t,
+    )?;
+    let mut residual = false;
+    if discriminants
+        .iter()
+        .any(|t| matches!(t.deref(), TypeInner::IntersectionT(..)))
+    {
+        let mut memo = BTreeMap::new();
+        let mut enums = BTreeMap::new();
+        let mut abstract_enums = BTreeSet::new();
+        let mut other = false;
+        for t in &discriminants {
+            let possible = SwitchDiscriminants::of_concrete(cx, env, t, &mut memo)?;
+            enums.extend(possible.enums);
+            abstract_enums.extend(possible.abstract_enums.into_values());
+            other |= !possible.other.is_empty();
+        }
+        // Reporting an abstract enum is not proof of coverage, even if the error is suppressed.
+        if !abstract_enums.is_empty() {
+            flow_enum_exhaustive_check_incomplete(check_loc, None, incomplete_out);
+        } else if other {
+            flow_enum_exhaustive_check_incomplete(
+                check_loc,
+                discriminant_after_check,
+                incomplete_out,
+            );
+        }
+        residual = other || !abstract_enums.is_empty();
+        discriminants = enums
+            .into_values()
+            .map(|(t, _)| t)
+            .chain(abstract_enums)
+            .collect();
+    }
+    let mut redundant_defaults = Vec::new();
+    for concrete in &discriminants {
         match concrete.deref() {
-            TypeInner::IntersectionT(_, rep) => {
-                let cases: Vec<_> = rep
-                    .members_iter()
-                    .map(|member| {
-                        let member = member.dupe();
-                        let check_loc = check_loc.dupe();
-                        let description_name = description_name.duped();
-                        let possible_checks = possible_checks.clone();
-                        let checks = checks.clone();
-                        let default_case_loc = default_case_loc.dupe();
-                        let incomplete_out = incomplete_out.dupe();
-                        let discriminant_after_check = discriminant_after_check.map(|t| t.dupe());
-                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            check_possible_enum_exhaustive_check_with_env(
-                                cx,
-                                env,
-                                &check_loc,
-                                description_name.as_ref(),
-                                &possible_checks,
-                                &checks,
-                                default_case_loc,
-                                &incomplete_out,
-                                discriminant_after_check.as_ref(),
-                                &member,
-                            )
-                        })
-                            as Box<
-                                dyn FnOnce(
-                                        &mut Context<'cx>,
-                                        &FlowJsEnv,
-                                    )
-                                        -> Result<(), FlowJsException>
-                                    + '_,
-                            >
-                    })
-                    .collect();
-                speculation_flow::try_custom(cx, env, None, None, None, check_loc.dupe(), cases)?;
+            TypeInner::DefT(_, def_t)
+                if let DefTInner::EnumValueT(enum_info) = def_t.deref()
+                    && let EnumPossibleExhaustiveCheckT::EnumExhaustiveCheckInvalid(reasons) =
+                        check =>
+            {
+                let example_member = match EnumInfo::deref(enum_info) {
+                    EnumInfoInner::ConcreteEnum(concrete) => concrete.members.keys().next().duped(),
+                    EnumInfoInner::AbstractEnum { .. } => None,
+                };
+                for loc in reasons.iter() {
+                    flow_js_utils::add_output_with_env(
+                        cx,
+                        env,
+                        ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidCheck(Box::new(
+                            flow_typing_errors::error_message::EnumInvalidCheckData {
+                                loc: loc.dupe(),
+                                enum_: EnumReferenceData {
+                                    loc: ref_loc_of_t(concrete).dupe(),
+                                    name: enum_info.enum_name().duped(),
+                                },
+                                example_member: example_member.dupe(),
+                                from_match: false,
+                            },
+                        ))),
+                    )?;
+                }
+                flow_enum_exhaustive_check_incomplete(check_loc, None, incomplete_out);
             }
             TypeInner::DefT(_, def_t)
                 if let DefTInner::EnumValueT(info) = def_t.deref()
-                    && let EnumInfoInner::ConcreteEnum(enum_info) = EnumInfo::deref(info) =>
+                    && let EnumInfoInner::ConcreteEnum(enum_info) = EnumInfo::deref(info)
+                    && let EnumPossibleExhaustiveCheckT::EnumExhaustiveCheckPossiblyValid(
+                        deref!(EnumExhaustiveCheckPossiblyValidData {
+                            possible_checks,
+                            checks,
+                            default_case_loc
+                        }),
+                    ) = check =>
             {
-                perform_enum_exhaustive_check(
+                redundant_defaults.extend(perform_enum_exhaustive_check(
                     cx,
                     env,
                     check_loc,
@@ -22236,7 +22306,7 @@ fn check_possible_enum_exhaustive_check_with_env<'cx>(
                     checks,
                     default_case_loc.dupe(),
                     incomplete_out,
-                )?;
+                )?);
             }
             TypeInner::DefT(enum_reason, def_t) if matches!(def_t.deref(), DefTInner::EnumValueT(info) if matches!(EnumInfo::deref(info), EnumInfoInner::AbstractEnum { .. })) =>
             {
@@ -22263,113 +22333,10 @@ fn check_possible_enum_exhaustive_check_with_env<'cx>(
             }
         }
     }
-    Ok(())
-}
-
-fn check_invalid_enum_exhaustive_check<'cx>(
-    cx: &mut Context<'cx>,
-    check_loc: &ALoc,
-    reasons: &Rc<[ALoc]>,
-    incomplete_out: &TypeCollector,
-    discriminant_after_check: Option<&Type>,
-    discriminant_t: &Type,
-) -> Result<(), FlowJsException> {
-    check_invalid_enum_exhaustive_check_with_env(
-        cx,
-        &FlowJsEnv::entry(),
-        check_loc,
-        reasons,
-        incomplete_out,
-        discriminant_after_check,
-        discriminant_t,
-    )
-}
-
-fn check_invalid_enum_exhaustive_check_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    check_loc: &ALoc,
-    reasons: &Rc<[ALoc]>,
-    incomplete_out: &TypeCollector,
-    discriminant_after_check: Option<&Type>,
-    discriminant_t: &Type,
-) -> Result<(), FlowJsException> {
-    let check_reason = mk_reason(None, check_loc.dupe());
-    let concrete_discriminants =
-        FlowJs::possible_concrete_types_for_enum_exhaustive_check_with_env(
-            cx,
-            env,
-            &check_reason,
-            discriminant_t,
-        )?;
-    for concrete in &concrete_discriminants {
-        match concrete.deref() {
-            TypeInner::IntersectionT(_, rep) => {
-                let cases: Vec<_> = rep
-                    .members_iter()
-                    .map(|member| {
-                        let member = member.dupe();
-                        let check_loc = check_loc.dupe();
-                        let reasons = reasons.clone();
-                        let incomplete_out = incomplete_out.dupe();
-                        let discriminant_after_check = discriminant_after_check.map(|t| t.dupe());
-                        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            check_invalid_enum_exhaustive_check_with_env(
-                                cx,
-                                env,
-                                &check_loc,
-                                &reasons,
-                                &incomplete_out,
-                                discriminant_after_check.as_ref(),
-                                &member,
-                            )
-                        })
-                            as Box<
-                                dyn FnOnce(
-                                        &mut Context<'cx>,
-                                        &FlowJsEnv,
-                                    )
-                                        -> Result<(), FlowJsException>
-                                    + '_,
-                            >
-                    })
-                    .collect();
-                speculation_flow::try_custom(cx, env, None, None, None, check_loc.dupe(), cases)?;
-            }
-            TypeInner::DefT(_, def_t) if let DefTInner::EnumValueT(enum_info) = def_t.deref() => {
-                let example_member = match EnumInfo::deref(enum_info) {
-                    EnumInfoInner::ConcreteEnum(concrete) => {
-                        concrete.members.keys().next().map(|k| k.dupe())
-                    }
-                    EnumInfoInner::AbstractEnum { .. } => None,
-                };
-                for loc in reasons.iter() {
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EEnumError(EnumErrorKind::EnumInvalidCheck(Box::new(
-                            flow_typing_errors::error_message::EnumInvalidCheckData {
-                                loc: loc.dupe(),
-                                enum_: EnumReferenceData {
-                                    loc: ref_loc_of_t(concrete).dupe(),
-                                    name: enum_info.enum_name().map(Dupe::dupe),
-                                },
-                                example_member: example_member.dupe(),
-                                from_match: false,
-                            },
-                        ))),
-                    )?;
-                }
-                flow_enum_exhaustive_check_incomplete(check_loc, None, incomplete_out);
-            }
-            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::EmptyT) => {}
-            _ => {
-                flow_enum_exhaustive_check_incomplete(
-                    check_loc,
-                    discriminant_after_check,
-                    incomplete_out,
-                );
-            }
+    // The default is redundant only if every alternative is a covered enum.
+    if !residual && redundant_defaults.len() == discriminants.len() {
+        for error in redundant_defaults {
+            flow_js_utils::add_output_with_env(cx, env, ErrorMessage::EEnumError(error))?;
         }
     }
     Ok(())
@@ -22436,7 +22403,7 @@ fn perform_enum_exhaustive_check<'cx>(
     checks: &[EnumCheck],
     default_case_loc: Option<ALoc>,
     incomplete_out: &TypeCollector,
-) -> Result<(), FlowJsException> {
+) -> Result<Option<EnumErrorKind<ALoc>>, FlowJsException> {
     let mut resolved_checks: Vec<EnumCheck> = possible_checks
         .iter()
         .filter_map(|(obj_t, check)| {
@@ -22526,23 +22493,19 @@ fn perform_enum_exhaustive_check<'cx>(
         }
         (true, Some(_), true) => {}
         (true, Some(default_case_loc), false) => {
-            flow_js_utils::add_output_with_env(
-                cx,
-                env,
-                ErrorMessage::EEnumError(EnumErrorKind::EnumAllMembersAlreadyChecked(Box::new(
-                    flow_typing_errors::error_message::EnumAllMembersAlreadyCheckedData {
-                        loc: default_case_loc,
-                        enum_: NamedReferenceData {
-                            loc: ref_loc_of_t(enum_t).dupe(),
-                            name: enum_info.enum_name.dupe(),
-                        },
+            return Ok(Some(EnumErrorKind::EnumAllMembersAlreadyChecked(Box::new(
+                flow_typing_errors::error_message::EnumAllMembersAlreadyCheckedData {
+                    loc: default_case_loc,
+                    enum_: NamedReferenceData {
+                        loc: ref_loc_of_t(enum_t).dupe(),
+                        name: enum_info.enum_name.dupe(),
                     },
-                ))),
-            )?;
+                },
+            ))));
         }
         _ => {}
     }
-    Ok(())
+    Ok(None)
 }
 
 fn enum_exhaustive_check_of_switch_cases(

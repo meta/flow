@@ -63,6 +63,8 @@ pub mod type_tag {
 
     #[derive(Debug, Clone, Copy, Dupe, PartialEq, Eq, PartialOrd, Ord)]
     pub struct TypeTag(pub(super) TypeTagInner);
+
+    pub const ENUM: TypeTag = TypeTag(TypeTagInner::EnumTag);
 }
 
 pub type TypeTagSet = BTreeSet<type_tag::TypeTag>;
@@ -1041,6 +1043,54 @@ fn ground_leaves<'cx>(cx: &Context<'cx>, trace: DepthTrace, t: &Type) -> Option<
     }
 }
 
+fn expand_intersection_tags(tags: &mut TypeTagSet) {
+    use type_tag::TypeTag;
+    use type_tag::TypeTagInner;
+    // `renders?` / `renders*` inhabit nullish, boolean, and iterable/array values.
+    // Run before `ObjTag` expansion adds `RendersTag` via `non_nullish_tags()`.
+    if tags.contains(&TypeTag(TypeTagInner::RendersTag)) {
+        tags.insert(TypeTag(TypeTagInner::NullTag));
+        tags.insert(TypeTag(TypeTagInner::VoidTag));
+        tags.insert(TypeTag(TypeTagInner::BoolTag));
+        tags.insert(TypeTag(TypeTagInner::ArrTag));
+    }
+    // A class can extend `Array` (e.g. `class MyArr extends Array<number>`).
+    if tags.contains(&TypeTag(TypeTagInner::ClassInstanceTag)) {
+        tags.insert(TypeTag(TypeTagInner::ArrTag));
+    }
+    if tags.contains(&TypeTag(TypeTagInner::ObjTag)) {
+        tags.extend(non_nullish_tags());
+    }
+}
+
+/// The tags a value in this conjunct can have. An inconclusive inspection doesn't
+/// rule out any tag. A callable subclass can satisfy a function conjunct, too.
+pub fn possible_intersection_tags(
+    cx: &mut Context<'_>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Result<TypeTagSet, JobError> {
+    use type_tag::TypeTag;
+    use type_tag::TypeTagInner;
+    let mut memo = TagMemo {
+        expand_renders: true,
+        ..TagMemo::default()
+    };
+    let Some(mut tags) =
+        tag_of_t_rec(cx, env, DepthTrace::dummy_trace(), t, &mut memo)?.into_option()
+    else {
+        let mut all = non_nullish_tags();
+        all.insert(TypeTag(TypeTagInner::NullTag));
+        all.insert(TypeTag(TypeTagInner::VoidTag));
+        return Ok(all);
+    };
+    if tags.contains(&TypeTag(TypeTagInner::ClassInstanceTag)) {
+        tags.insert(TypeTag(TypeTagInner::FunTag));
+    }
+    expand_intersection_tags(&mut tags);
+    Ok(tags)
+}
+
 /// Whether `t1 & t2` is uninhabited (`empty`), accounting for nested intersections,
 /// generic bounds, structural object branding on non-nullish types (`string & {__brand: 'Id'}`),
 /// `Array` subclasses, and `renders` types.
@@ -1051,9 +1101,6 @@ pub fn intersection_types_disjoint<'cx>(
     t1: &Type,
     t2: &Type,
 ) -> Result<bool, JobError> {
-    use type_tag::TypeTag;
-    use type_tag::TypeTagInner;
-
     let mut s1 = FlattenState::new(true);
     let mut s2 = FlattenState::new(true);
     if !flatten_intersection_members(cx, env, env, trace, t1, &mut s1)?
@@ -1093,21 +1140,7 @@ pub fn intersection_types_disjoint<'cx>(
             let Some(mut tags) = tag_of_t_rec(cx, env, trace, m, &mut memo)?.into_option() else {
                 continue;
             };
-            // `renders?` / `renders*` inhabit nullish, boolean, and iterable/array values.
-            // Run before `ObjTag` expansion adds `RendersTag` via `non_nullish_tags()`.
-            if tags.contains(&TypeTag(TypeTagInner::RendersTag)) {
-                tags.insert(TypeTag(TypeTagInner::NullTag));
-                tags.insert(TypeTag(TypeTagInner::VoidTag));
-                tags.insert(TypeTag(TypeTagInner::BoolTag));
-                tags.insert(TypeTag(TypeTagInner::ArrTag));
-            }
-            // A class can extend `Array` (e.g. `class MyArr extends Array<number>`).
-            if tags.contains(&TypeTag(TypeTagInner::ClassInstanceTag)) {
-                tags.insert(TypeTag(TypeTagInner::ArrTag));
-            }
-            if tags.contains(&TypeTag(TypeTagInner::ObjTag)) {
-                tags.extend(non_nullish_tags());
-            }
+            expand_intersection_tags(&mut tags);
             out.push(tags);
         }
         Ok(out)

@@ -225,3 +225,15 @@ function f12<T extends E>(x: T) {
   }
 }
 f12(E.A);
+
+function missing(x: E & unknown) {
+  switch (x) { // Error: B not checked
+    case E.A: break;
+  }
+}
+
+function invalid(x: unknown & E) {
+  switch (x) {
+    case x: break; // Error: not an enum member
+  }
+}

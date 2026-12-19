@@ -219,3 +219,66 @@ function w(x: E): number { // Error: number not compatible with implicitly retur
     case E.B:
   }
 }
+
+function intersected(x: unknown & E): number {
+  switch (x) {
+    case E.A: return 1;
+    case E.B: return 2;
+  }
+}
+
+function shared(x: (E | F) & (E | string)): number {
+  switch (x) {
+    case E.A: return 1;
+    case E.B: return 2;
+  }
+}
+
+function withString(x: (E | string) & (E | F | string)): number { // Error: string can fall through
+  switch (x) {
+    case E.A: return 1;
+    case E.B: return 2;
+  }
+}
+
+enum Num { One = 1 }
+function represented(x: (E | Num) & EnumValue<number>): number {
+  switch (x) {
+    case Num.One: return 1;
+  }
+}
+
+function withDefault(x: unknown & (E | string)): number {
+  switch (x) {
+    case E.A: return 1;
+    case E.B: return 2;
+    default: return 3; // OK: covers string
+  }
+}
+
+function abstractValue(x: unknown & EnumValue<string>): number { // Error: can fall through
+  switch (x) { // Error: abstract enum
+    case E.A: return 1;
+    case E.B: return 2;
+  }
+}
+
+// Stopping the recursive expansion must not drop the alternative that admits 1.
+type Growing<T> = T extends [[[[number]]]] ? 1 : (E | 1) & (E | Growing<[T]>);
+function growing(x: Growing<number>): number { // Error: 1 can fall through
+  switch (x) {
+    case E.A: return 1;
+    case E.B: return 2;
+  }
+}
+growing(1);
+
+type GrowingUnion<T> = T extends [[[[number]]]] ? 1 : E | GrowingUnion<[T]>;
+function growingUnion(x: GrowingUnion<number>): number {
+  switch (x) {
+    case E.A: return 1;
+    case E.B: return 2;
+    default: return 3; // OK: covering E doesn't cover a stopped expansion
+  }
+}
+growingUnion(1);
