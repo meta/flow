@@ -6417,15 +6417,9 @@ pub enum ConcretizationKind {
     /// go through its members in turn, and so are unions of literals of one kind. The types are
     /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForLookup,
-    /// For the object of a method call ([MethodTData]), with the reason and
-    /// name of the method, by which the read-only views of deep read-only arrays, maps and sets
-    /// reject a call to a method that mutates them: keeps an intersection whole, for the call to go
-    /// through its members, and so are unions of literals of one kind. The types are recorded with
-    /// where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForMethod {
-        prop_reason: Reason,
-        prop_name: Option<Name>,
-    },
+    /// For the receiver of a method call ([MethodTData]). Keep intersections and unions of
+    /// literals of one kind whole where they were reached, and bounded receivers as `this`.
+    ConcretizeForMethod,
     /// For the receiver of a property read ([GetPropTData]). Intersections and unions of
     /// literals of one kind are kept whole where they were reached.
     ConcretizeForGetProp,
@@ -13026,9 +13020,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForSetProp => "ConcretizeT ConcretizeForSetProp".to_string(),
         ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
-        ConcretizationKind::ConcretizeForMethod { .. } => {
-            "ConcretizeT ConcretizeForMethod".to_string()
-        }
+        ConcretizationKind::ConcretizeForMethod => "ConcretizeT ConcretizeForMethod".to_string(),
         ConcretizationKind::ConcretizeForGetProp => "ConcretizeT ConcretizeForGetProp".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
             "ConcretizeT ConcretizeForMatchArg".to_string()

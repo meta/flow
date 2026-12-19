@@ -1349,7 +1349,7 @@ fn handle_bounded<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::ConcretizeForObjRest
-                | ConcretizationKind::ConcretizeForMethod { .. }
+                | ConcretizationKind::ConcretizeForMethod
                 | ConcretizationKind::ConcretizeForPrivateMethod,
             collector,
             ..
@@ -1473,7 +1473,7 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForSetProp
                 | ConcretizationKind::ConcretizeForCall
                 | ConcretizationKind::ConcretizeForLookup
-                | ConcretizationKind::ConcretizeForMethod { .. },
+                | ConcretizationKind::ConcretizeForMethod,
             ..
         } => {
             let bound = env.placeholder_bound(tvar);

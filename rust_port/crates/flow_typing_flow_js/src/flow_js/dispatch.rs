@@ -5128,12 +5128,9 @@ pub(super) fn method<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        &FlowJs,
+        data,
         Some(data.use_op.dupe()),
-        ConcretizationKind::ConcretizeForMethod {
-            prop_reason: data.prop_reason.dupe(),
-            prop_name: name_of_propref(&data.propref),
-        },
+        ConcretizationKind::ConcretizeForMethod,
         cx,
         env,
         trace,
@@ -5161,6 +5158,33 @@ pub(super) fn method<'cx>(
             _ => method_at(cx, &env, trace, &t, data),
         },
     )
+}
+
+impl<'cx> Concretizer<'cx> for MethodTData<Cx> {
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        match l.deref() {
+            GenericT(_) | NominalT { .. } => concretize_bound(cx, env, trace, l, u, recur),
+            // A forbidden method is blamed on the property, not the whole call.
+            _ => collection_property(
+                cx,
+                env,
+                trace,
+                l,
+                u,
+                recur,
+                &self.propref,
+                &self.prop_reason,
+            ),
+        }
+    }
 }
 
 /// `method` on `l`, a possible type of the object, under the env where it was reached.
@@ -8825,7 +8849,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. }
+                    | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForGetProp
             ) =>
         {
@@ -8919,8 +8943,7 @@ fn __flow_impl<'cx>(
             }
             | ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForMethod { .. }
-                    | ConcretizationKind::ConcretizeForGetProp,
+                    ConcretizationKind::ConcretizeForMethod | ConcretizationKind::ConcretizeForGetProp,
                 ..
             }
             | ConcretizeTData {
@@ -8935,74 +8958,42 @@ fn __flow_impl<'cx>(
             let (_, _, key_t, _) = &inst.type_args[0];
             let (_, _, val_t, _) = &inst.type_args[1];
 
-            match u {
-                ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForGetProp,
-                    ..
-                } if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-                ConcretizeTData {
-                    use_op: Some(use_op),
-                    kind:
-                        ConcretizationKind::ConcretizeForMethod {
-                            prop_reason: reason,
-                            prop_name: Some(name),
-                        },
-                    ..
-                } if matches!(name.as_str_opt(), Some("clear" | "delete" | "set")) => {
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
-                            prop_loc: reason.loc().dupe(),
-                            prop_name: Some(name.dupe()),
-                            use_op: UseOp::frame(
-                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                                    dro_loc.dupe(),
-                                    dro_type.clone(),
-                                ))),
-                                use_op.dupe(),
-                            ),
-                        })),
-                    )?;
-                }
-                _ => {
-                    let key_t = mk_react_dro(
-                        cx,
-                        unknown_use(),
-                        ReactDro(dro_loc.dupe(), dro_type.clone()),
-                        key_t.dupe(),
-                    );
-                    let val_t = mk_react_dro(
-                        cx,
-                        unknown_use(),
-                        ReactDro(dro_loc.dupe(), dro_type.clone()),
-                        val_t.dupe(),
-                    );
-                    let ro_map = get_builtin_typeapp(
-                        cx,
-                        env,
-                        r,
-                        Some(true),
-                        "$ReadOnlyMap",
-                        vec![key_t, val_t],
-                    );
-                    let dro_loc = dro_loc.dupe();
-                    let dro_type = dro_type.clone();
-                    let new_u = type_util::mod_use_op_of_use_t(
-                        |use_op: &UseOp| {
-                            UseOp::frame(
-                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                                    dro_loc.dupe(),
-                                    dro_type.clone(),
-                                ))),
-                                use_op.dupe(),
-                            )
-                        },
-                        u,
-                    );
-                    rec_flow(cx, env, trace, (&ro_map, &new_u))?;
-                }
+            if matches!(
+                u.kind,
+                ConcretizationKind::ConcretizeForGetProp | ConcretizationKind::ConcretizeForMethod
+            ) && visitor.intercept(cx, env, trace, l, u, &recur)?
+            {
+                return Ok(None);
             }
+            let key_t = mk_react_dro(
+                cx,
+                unknown_use(),
+                ReactDro(dro_loc.dupe(), dro_type.clone()),
+                key_t.dupe(),
+            );
+            let val_t = mk_react_dro(
+                cx,
+                unknown_use(),
+                ReactDro(dro_loc.dupe(), dro_type.clone()),
+                val_t.dupe(),
+            );
+            let ro_map =
+                get_builtin_typeapp(cx, env, r, Some(true), "$ReadOnlyMap", vec![key_t, val_t]);
+            let dro_loc = dro_loc.dupe();
+            let dro_type = dro_type.clone();
+            let new_u = type_util::mod_use_op_of_use_t(
+                |use_op: &UseOp| {
+                    UseOp::frame(
+                        VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            dro_loc.dupe(),
+                            dro_type.clone(),
+                        ))),
+                        use_op.dupe(),
+                    )
+                },
+                u,
+            );
+            rec_flow(cx, env, trace, (&ro_map, &new_u))?;
         }
         (
             DefT(r, deref!(InstanceT(instance))),
@@ -9017,8 +9008,7 @@ fn __flow_impl<'cx>(
             }
             | ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForMethod { .. }
-                    | ConcretizationKind::ConcretizeForGetProp,
+                    ConcretizationKind::ConcretizeForMethod | ConcretizationKind::ConcretizeForGetProp,
                 ..
             }
             | ConcretizeTData {
@@ -9031,62 +9021,35 @@ fn __flow_impl<'cx>(
             && flow_js_utils::is_builtin_class_id("Set", inst.class_id.dupe(), cx) =>
         {
             let (_, _, elem_t, _) = &inst.type_args[0];
-            match u {
-                ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForGetProp,
-                    ..
-                } if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-                ConcretizeTData {
-                    use_op: Some(use_op),
-                    kind:
-                        ConcretizationKind::ConcretizeForMethod {
-                            prop_reason: reason,
-                            prop_name: Some(name),
-                        },
-                    ..
-                } if matches!(name.as_str_opt(), Some("add" | "clear" | "delete")) => {
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
-                            prop_loc: reason.loc().dupe(),
-                            prop_name: Some(name.dupe()),
-                            use_op: UseOp::frame(
-                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                                    dro_loc.dupe(),
-                                    dro_type.clone(),
-                                ))),
-                                use_op.dupe(),
-                            ),
-                        })),
-                    )?;
-                }
-                _ => {
-                    let elem_t = mk_react_dro(
-                        cx,
-                        unknown_use(),
-                        ReactDro(dro_loc.dupe(), dro_type.clone()),
-                        elem_t.dupe(),
-                    );
-                    let ro_set =
-                        get_builtin_typeapp(cx, env, r, Some(true), "$ReadOnlySet", vec![elem_t]);
-                    let dro_loc = dro_loc.dupe();
-                    let dro_type = dro_type.clone();
-                    let new_u = type_util::mod_use_op_of_use_t(
-                        |use_op: &UseOp| {
-                            UseOp::frame(
-                                VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
-                                    dro_loc.dupe(),
-                                    dro_type.clone(),
-                                ))),
-                                use_op.dupe(),
-                            )
-                        },
-                        u,
-                    );
-                    rec_flow(cx, env, trace, (&ro_set, &new_u))?;
-                }
+            if matches!(
+                u.kind,
+                ConcretizationKind::ConcretizeForGetProp | ConcretizationKind::ConcretizeForMethod
+            ) && visitor.intercept(cx, env, trace, l, u, &recur)?
+            {
+                return Ok(None);
             }
+            let elem_t = mk_react_dro(
+                cx,
+                unknown_use(),
+                ReactDro(dro_loc.dupe(), dro_type.clone()),
+                elem_t.dupe(),
+            );
+            let ro_set = get_builtin_typeapp(cx, env, r, Some(true), "$ReadOnlySet", vec![elem_t]);
+            let dro_loc = dro_loc.dupe();
+            let dro_type = dro_type.clone();
+            let new_u = type_util::mod_use_op_of_use_t(
+                |use_op: &UseOp| {
+                    UseOp::frame(
+                        VirtualFrameUseOp::ReactDeepReadOnly(Box::new((
+                            dro_loc.dupe(),
+                            dro_type.clone(),
+                        ))),
+                        use_op.dupe(),
+                    )
+                },
+                u,
+            );
+            rec_flow(cx, env, trace, (&ro_set, &new_u))?;
         }
         // ******************
         // * optional types *
@@ -9175,7 +9138,7 @@ fn __flow_impl<'cx>(
                 reason: reason_op,
                 kind:
                     ConcretizationKind::ConcretizeForPrivateMethod
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod,
                 ..
             },
         ) => {
@@ -9610,7 +9573,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. }
+                    | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForConditional,
                 collector,
@@ -9650,7 +9613,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForTestProp
                     | ConcretizationKind::ConcretizeForSetProp
-                    | ConcretizationKind::ConcretizeForMethod { .. }
+                    | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForSpecialize,
                 collector,
@@ -9956,7 +9919,7 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForConstructor
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod,
                 collector,
                 ..
             },
@@ -9993,7 +9956,7 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(FunT(..))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
+                kind: ConcretizationKind::ConcretizeForMethod,
                 collector,
                 ..
             },
@@ -10150,20 +10113,14 @@ fn __flow_impl<'cx>(
                 kind: ConcretizationKind::ConcretizeForGetProp,
                 ..
             },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        (
+        )
+        | (
             DefT(_, deref!(ArrT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { prop_name, .. },
-                collector,
+                kind: ConcretizationKind::ConcretizeForMethod,
                 ..
             },
-        ) if prop_name
-            .as_ref()
-            .is_some_and(|name| name.matches_str("constructor")) =>
-        {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // The rest of a generalized tuple type is taken from its elements, not from its upper bound.
         (
             NominalT { nominal_type, .. },
@@ -10299,7 +10256,7 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(ClassT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMethod { .. },
+                kind: ConcretizationKind::ConcretizeForMethod,
                 collector,
                 ..
             },
@@ -10560,93 +10517,33 @@ fn __flow_impl<'cx>(
             DefT(reason, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
                 elem_t,
                 react_dro: Some(ReactDro(dro_loc, dro_type)),
-                tuple_view,
-                strictness_kind,
-                literal,
-                fresh,
+                ..
             })))))),
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod,
                 ..
             },
         ) => {
-            match u {
-                ConcretizeTData {
-                    use_op: Some(use_op),
-                    kind: ConcretizationKind::ConcretizeForMethod {
-                        prop_reason: method_reason,
-                        prop_name: Some(name),
-                    },
-                    ..
-                } if matches!(
-                    name.as_str_opt(),
-                    Some(
-                        "fill"
-                            | "pop"
-                            | "push"
-                            | "reverse"
-                            | "shift"
-                            | "sort"
-                            | "splice"
-                            | "unshift"
-                    )
-                ) =>
-                {
-                    flow_js_utils::add_output_with_env(
-                        cx,
-                        env,
-                        ErrorMessage::EPropNotReadable(Box::new(EPropNotReadableData {
-                            prop_loc: method_reason.loc().dupe(),
-                            prop_name: Some(name.dupe()),
-                            use_op: VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
-                                    dro_loc.dupe(),
-                                    dro_type.clone(),
-                                ))), use_op.dupe()),
-                        })),
-                    )?;
-                    let arr_no_dro = Type::new(DefT(
-                        reason.dupe(),
-                        DefT::new(ArrT(Rc::new(ArrayAT(Box::new(ArrayATData {
-                            elem_t: elem_t.dupe(),
-                            react_dro: None,
-                            tuple_view: tuple_view.clone(),
-                            strictness_kind: *strictness_kind,
-                            literal: *literal,
-                            fresh: *fresh,
-                        }))))),
-                    ));
-                    rec_flow(cx, env, trace, (&arr_no_dro, u))?;
-                }
-                _ => {
-                    let dro_elem = mk_react_dro(
-                        cx,
-                        unknown_use(),
-                        ReactDro(dro_loc.dupe(), dro_type.clone()),
-                        elem_t.dupe(),
-                    );
-                    let ro_arr = get_builtin_typeapp(
-                        cx,
-                        env,
-                        reason,
-                        Some(true),
-                        "ReadonlyArray",
-                        vec![dro_elem],
-                    );
-                    let u_mod = type_util::mod_use_op_of_use_t(
-                        |use_op: &UseOp| {
-                            VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
-                                    dro_loc.dupe(),
-                                    dro_type.clone(),
-                                ))), use_op.dupe())
-                        },
-                        u,
-                    );
-                    rec_flow(cx, env, trace, (&ro_arr, &u_mod))?;
-                }
-            }
-        },
+            let dro_elem = mk_react_dro(
+                cx,
+                unknown_use(),
+                ReactDro(dro_loc.dupe(), dro_type.clone()),
+                elem_t.dupe(),
+            );
+            let ro_arr = get_builtin_typeapp(cx, env, reason, Some(true), "ReadonlyArray", vec![dro_elem]);
+            let u_mod = type_util::mod_use_op_of_use_t(
+                |use_op: &UseOp| {
+                    VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
+                        dro_loc.dupe(),
+                        dro_type.clone(),
+                    ))), use_op.dupe())
+                },
+                u,
+            );
+            rec_flow(cx, env, trace, (&ro_arr, &u_mod))?;
+        }
         #[rustfmt::skip]
         (
             DefT(reason, deref!(ArrT(deref!(ArrayAT(deref!(ArrayATData {
@@ -10655,7 +10552,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod,
                 ..
             },
         ) => {
@@ -10696,7 +10593,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind: ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod,
                 ..
             },
         ) => {
@@ -10725,7 +10622,7 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod,
                 ..
             },
         ) => {
@@ -10739,7 +10636,7 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ElemReceiver
-                    | ConcretizationKind::ConcretizeForMethod { .. }
+                    | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForLookup,
                 ..
@@ -10758,7 +10655,7 @@ fn __flow_impl<'cx>(
                     ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForLookup
-                    | ConcretizationKind::ConcretizeForMethod { .. },
+                    | ConcretizationKind::ConcretizeForMethod,
                 ..
             },
         ) => {
@@ -10816,7 +10713,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForTypeApps
                     | ConcretizationKind::ConcretizeForSpecialize
-                    | ConcretizationKind::ConcretizeForMethod { .. }
+                    | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForGetProp
                     | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup,
