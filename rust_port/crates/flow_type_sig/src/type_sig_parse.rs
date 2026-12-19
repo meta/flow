@@ -16285,14 +16285,20 @@ fn type_alias_decl<'arena: 'ast, 'ast>(
         None
     };
 
+    // A JSDoc `@typedef {Type} Name` names the alias after its type. The type's locations are
+    // spliced in at a node pushed before the name's, which is never marked, to keep source order.
+    let first_child_loc = t.loc();
+    let anchor_node =
+        loc_lt(first_child_loc, &id.loc).then(|| tbls.push_loc(first_child_loc.dupe()));
     let id_loc_node = tbls.push_loc(id.loc.dupe());
+    let splice_node = anchor_node.unwrap_or_else(|| id_loc_node.dupe());
     let id_loc_node_for_def = id_loc_node.dupe();
     let tps_clone = tps.clone();
     let t_clone = t.clone();
     let name_string = name.to_string();
 
     let def = tbls.lazy(Box::new(move |opts, scopes, tbls| {
-        tbls.splice(id_loc_node_for_def.dupe(), |tbls| {
+        tbls.splice(splice_node.dupe(), |tbls| {
             let mut xs = tparam_stack::TParamStack::new();
             let tparams = tparams(opts, scope, scopes, tbls, &mut xs, tps_clone.as_ref());
             let body = annot(opts, scope, scopes, tbls, &mut xs, &t_clone);

@@ -46,6 +46,7 @@ use flow_parser::loc::Loc;
 use flow_parser::parse_error::ParseError;
 use flow_parser_utils::file_sig::FileSig;
 use flow_parser_utils::file_sig::FileSigOptions;
+use flow_parser_utils::jsdoc_type;
 use flow_parser_utils::package_json::PackageJson;
 use flow_services_module::PackageInfo;
 use flow_type_sig::signature_error::TolerableError;
@@ -330,6 +331,11 @@ pub fn do_parse(
                 ParseResult::ParseSkip(ParseSkipReason::SkipNonFlowFile)
             } else {
                 let (ast, parse_errors) = parse_source_file(options, content, file, is_lib_file);
+                let ast = jsdoc_type::declare_typedefs(
+                    file,
+                    options.check_jsdoc && docblock.check_jsdoc(),
+                    ast,
+                );
                 let semantic_role = if is_lib_file {
                     FileSemanticRole::GlobalLibdef
                 } else {

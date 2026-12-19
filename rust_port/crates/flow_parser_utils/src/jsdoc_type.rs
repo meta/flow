@@ -83,6 +83,13 @@ pub(crate) fn enabled_for_file(file: &FileKey) -> bool {
     !file.is_lib_file() && !file_key::has_ts_ext(file.as_str())
 }
 
+fn loc_contains<M: JsdocLoc>(outer: &M, inner: &M) -> bool {
+    match (outer.as_concrete_loc(), inner.as_concrete_loc()) {
+        (Some(outer), Some(inner)) => outer.contains(inner),
+        _ => false,
+    }
+}
+
 fn has_type_tag<M: Dupe, T: Dupe>(comments: Option<&Syntax<M, T>>) -> bool {
     comments.is_some_and(|s| jsdoc::find_last_type_tag(&s.leading).is_some())
 }
@@ -991,8 +998,17 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
     }
 
     fn program(&mut self, program: &'ast Program<M, M>) -> Result<(), !> {
+        // The docblock types the first statement after it, not the aliases of its `@typedef` tags.
+        let first = program.statements.iter().position(|stmt| {
+            !program.comments.as_ref().is_some_and(|comments| {
+                comments
+                    .leading
+                    .iter()
+                    .any(|c| loc_contains(&c.loc, stmt.loc()))
+            })
+        });
         for (i, stmt) in program.statements.iter().enumerate() {
-            if i == 0 {
+            if Some(i) == first {
                 self.export_comments = program.comments.as_ref();
             }
             let Ok(()) = self.statement(stmt);
@@ -1218,5 +1234,154 @@ impl<'ast, M: JsdocLoc + Ord> AstVisitor<'ast, M> for ActiveJsdocTypeCollector<'
         }
         let Ok(()) = ast_visitor::assignment_default(self, loc, expr);
         Ok(())
+    }
+}
+
+/// Declares the type alias of each JSDoc `@typedef` comment that sits between two statements of
+/// the program or of a block, as TypeScript binds them: exported at the top level, local in a
+/// block. An export spans its whole comment, so that code inserted before it lands outside the
+/// comment.
+pub fn declare_typedefs(
+    file: &FileKey,
+    check_jsdoc: bool,
+    program: Program<Loc, Loc>,
+) -> Program<Loc, Loc> {
+    if !check_jsdoc || !enabled_for_file(file) {
+        return program;
+    }
+    let typedefs: Vec<(Loc, jsdoc::Typedef)> = program
+        .all_comments
+        .iter()
+        .filter(|c| c.kind == CommentKind::Block && c.text.contains("@typedef"))
+        .filter_map(|c| Some((c, jsdoc::parse(&c.text)?)))
+        .flat_map(|(c, doc)| {
+            doc.parse_typedefs(&c.loc)
+                .into_iter()
+                .map(|typedef| (c.loc.dupe(), typedef))
+        })
+        .collect();
+    if typedefs.is_empty() {
+        return program;
+    }
+    TypedefDeclarer { typedefs }.map_program(&program)
+}
+
+struct TypedefDeclarer {
+    typedefs: Vec<(Loc, jsdoc::Typedef)>,
+}
+
+impl TypedefDeclarer {
+    /// Adds to `mapped`, the mapped `stmts`, the aliases of the typedef comments within `range`
+    /// that no statement contains, each before the first statement after its comment.
+    fn declare(
+        &self,
+        range: Option<&Loc>,
+        stmts: &[statement::Statement<Loc, Loc>],
+        mapped: Arc<[statement::Statement<Loc, Loc>]>,
+        export: bool,
+    ) -> Arc<[statement::Statement<Loc, Loc>]> {
+        let (start, end) = match range {
+            None => (0, self.typedefs.len()),
+            Some(range) => (
+                self.typedefs
+                    .partition_point(|(comment_loc, _)| comment_loc.start < range.start),
+                self.typedefs
+                    .partition_point(|(comment_loc, _)| comment_loc.start < range.end),
+            ),
+        };
+        let mut aliases = self.typedefs[start..end]
+            .iter()
+            .filter_map(|(comment_loc, typedef)| {
+                let index = stmts.partition_point(|stmt| stmt.loc().end <= comment_loc.start);
+                let in_gap = stmts
+                    .get(index)
+                    .is_none_or(|stmt| stmt.loc().start >= comment_loc.end);
+                in_gap.then(|| (index, typedef_statement(comment_loc, typedef, export)))
+            })
+            .peekable();
+        if aliases.peek().is_none() {
+            return mapped;
+        }
+        let mut body = Vec::with_capacity(mapped.len() + end - start);
+        for (i, stmt) in mapped.iter().enumerate() {
+            while let Some((_, alias)) = aliases.next_if(|(index, _)| *index == i) {
+                body.push(alias);
+            }
+            body.push(stmt.dupe());
+        }
+        body.extend(aliases.map(|(_, alias)| alias));
+        body.into()
+    }
+}
+
+fn typedef_statement(
+    comment_loc: &Loc,
+    typedef: &jsdoc::Typedef,
+    export: bool,
+) -> statement::Statement<Loc, Loc> {
+    let alias = statement::Statement::new(statement::StatementInner::TypeAlias {
+        loc: typedef.loc.dupe(),
+        inner: Arc::new(statement::TypeAlias {
+            id: typedef.id.dupe(),
+            tparams: None,
+            right: typedef.right.dupe(),
+            comments: None,
+        }),
+    });
+    if !export {
+        return alias;
+    }
+    statement::Statement::new(statement::StatementInner::ExportNamedDeclaration {
+        loc: comment_loc.dupe(),
+        inner: Arc::new(statement::ExportNamedDeclaration {
+            declaration: Some(alias),
+            specifiers: None,
+            source: None,
+            attributes: None,
+            export_kind: statement::ExportKind::ExportType,
+            phase: None,
+            comments: None,
+        }),
+    })
+}
+
+impl<'ast> AstVisitor<'ast, Loc, Loc, &'ast Loc, !> for TypedefDeclarer {
+    fn normalize_loc(loc: &'ast Loc) -> &'ast Loc {
+        loc
+    }
+
+    fn normalize_type(type_: &'ast Loc) -> &'ast Loc {
+        type_
+    }
+
+    fn map_program(&mut self, program: &'ast Program<Loc, Loc>) -> Program<Loc, Loc> {
+        let mapped = ast_visitor::map_program_default(self, program);
+        Program {
+            statements: self.declare(None, &program.statements, mapped.statements, true),
+            ..mapped
+        }
+    }
+
+    fn map_block(
+        &mut self,
+        loc: &'ast Loc,
+        block: &'ast statement::Block<Loc, Loc>,
+    ) -> statement::Block<Loc, Loc> {
+        let mapped = ast_visitor::map_block_default(self, loc, block);
+        statement::Block {
+            body: self.declare(Some(loc), &block.body, mapped.body, false),
+            ..mapped
+        }
+    }
+
+    fn map_class_static_block(
+        &mut self,
+        block: &'ast class::StaticBlock<Loc, Loc>,
+    ) -> class::StaticBlock<Loc, Loc> {
+        let mapped = ast_visitor::map_class_static_block_default(self, block);
+        class::StaticBlock {
+            body: self.declare(Some(&block.loc), &block.body, mapped.body, false),
+            ..mapped
+        }
     }
 }

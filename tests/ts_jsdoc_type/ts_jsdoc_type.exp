@@ -2356,6 +2356,14 @@ annotation names. [unsupported-syntax]
                      ^^^^^^^^^^^^^
 
 
+Error ---------------------------------------------------------------------------------- no_check_jsdoc_ignored.js:17:18
+
+Cannot resolve name `IgnoredTypedef`. [cannot-resolve-name]
+
+   17| declare const t: IgnoredTypedef; // ERROR
+                        ^^^^^^^^^^^^^^
+
+
 Error ------------------------------------------------------------------------------------- no_pragma_first_line.js:7:13
 
 Cannot assign `false` to `firstLine` because: [incompatible-type]
@@ -2390,6 +2398,164 @@ References:
    ts_ignored.ts:16:12
    16| const bad: string = x; // ERROR
                   ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- typedef_consumer.js:3:26
+
+Cannot import `Local` because there is no `Local` export in `./typedefs`. [missing-export]
+
+   3| import type {User, Item, Local} from './typedefs'; // ERROR: Local is not exported
+                               ^^^^^
+
+
+Error ------------------------------------------------------------------------------------------ typedef_consumer.js:7:1
+
+Cannot cast `user.age` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   typedef_consumer.js:7:1
+   7| user.age as string; // ERROR
+      ^^^^^^^^
+
+References:
+   typedefs.js:4:35
+   4| /** @typedef {{name: string, age: number}} User */
+                                        ^^^^^^ [1]
+   typedef_consumer.js:7:13
+   7| user.age as string; // ERROR
+                  ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- typedef_consumer.js:13:1
+
+Cannot cast empty string to `CjsNum` because `""` [1] is incompatible with `CjsNum` [2]. [incompatible-type]
+
+   typedef_consumer.js:13:1
+   13| '' as CjsNum; // ERROR
+       ^^ [1]
+
+References:
+   typedef_consumer.js:13:7
+   13| '' as CjsNum; // ERROR
+             ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- typedef_docblock.js:7:30
+
+Cannot assign `'a'` to `docblockTyped` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   typedef_docblock.js:7:30
+   7| export const docblockTyped = 'a'; // ERROR
+                                   ^^^ [1]
+
+References:
+   typedef_docblock.js:5:11
+   5|  * @type {number}
+                ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- typedefs.js:9:34
+
+Cannot assign object literal to `badUser` because in property `age`: `"1"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   typedefs.js:9:34
+   9| const badUser = {name: 'a', age: '1'}; // ERROR
+                                       ^^^ [1]
+
+References:
+   typedefs.js:4:35
+   4| /** @typedef {{name: string, age: number}} User */
+                                        ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ typedefs.js:23:12
+
+Cannot call `label` with object literal bound to `item` because in property `id`: `1` [1] is incompatible with
+`string` [2]. [incompatible-type]
+
+   typedefs.js:23:12
+   23| label({id: 1, label: null}); // ERROR
+                  ^ [1]
+
+References:
+   typedefs.js:15:19
+   15|  *   readonly id: string, // line comment inside the type
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------- typedefs.js:30:2
+
+Cannot cast array literal to `Second` because in array element: `1` [1] is incompatible with `First` [2].
+[incompatible-type]
+
+   typedefs.js:30:2
+   30| [1] as Second; // ERROR
+        ^ [1]
+
+References:
+   typedefs.js:27:20
+   27|  * @typedef {Array<First>} Second
+                          ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ typedefs.js:43:12
+
+Cannot resolve name `Local`. [cannot-resolve-name]
+
+   43| /** @type {Local} */
+                  ^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ typedefs.js:46:15
+
+Cannot resolve name `Missing`. [cannot-resolve-name]
+
+   46| /** @typedef {Missing} Broken */ // ERROR
+                     ^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------ typedefs.js:56:12
+
+Cannot resolve name `WithProperties`. [cannot-resolve-name]
+
+   56| /** @type {WithProperties} */
+                  ^^^^^^^^^^^^^^
+
+
+Error ------------------------------------------------------------------------------------------------- typedefs.js:60:6
+
+Cannot declare `Dup` [1] because the name is already bound. [name-already-bound]
+
+   typedefs.js:60:6
+   60| type Dup = string; // ERROR
+            ^^^
+
+References:
+   typedefs.js:59:23
+   59| /** @typedef {number} Dup */
+                             ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ typedefs.js:78:22
+
+Cannot assign empty string to `shown` because `""` [1] is incompatible with `Shown` [2]. [incompatible-type]
+
+   typedefs.js:78:22
+   78| export const shown = ''; // ERROR
+                            ^^ [1]
+
+References:
+   typedefs.js:76:11
+   76|  * @type {Shown}
+                 ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------------ typedefs.js:86:29
+
+Cannot resolve name `Inner`. [cannot-resolve-name]
+
+   86| declare export const inner: Inner; // ERROR
+                                   ^^^^^
 
 
 Error ------------------------------------------------------------------------------------------------ variables.js:8:11
@@ -2706,4 +2872,4 @@ References:
 
 
 
-Found 183 errors
+Found 197 errors

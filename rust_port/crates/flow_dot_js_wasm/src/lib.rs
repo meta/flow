@@ -48,6 +48,7 @@ use flow_parser::offset_utils::OffsetTable;
 use flow_parser::token::TokenKind;
 use flow_parser_utils::file_sig::FileSig;
 use flow_parser_utils::file_sig::FileSigOptions;
+use flow_parser_utils::jsdoc_type;
 use flow_parsing::docblock_parser;
 use flow_type_sig::type_sig_options::TypeSigOptions;
 use flow_type_sig::type_sig_utils::BuiltinSourceModule;
@@ -284,6 +285,11 @@ fn parse_file(file_key: FileKey, content: &str, options: &Options) -> ParsedFile
         }),
         file_key.dupe(),
         Ok(content),
+    );
+    let ast = jsdoc_type::declare_typedefs(
+        &file_key,
+        options.check_jsdoc && docblock.check_jsdoc(),
+        ast,
     );
     let file_sig = Arc::new(FileSig::from_program(
         &file_key,

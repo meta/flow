@@ -8,3 +8,5 @@ exports.foo = 1;
 
 /** @type {(x: number) => string} */
 exports.bar = (x) => numToStr(x);
+
+/** @typedef {number} CjsNum */

@@ -12,3 +12,6 @@ function ignoredFn(x: string): string {
   return x;
 }
 ignoredFn('ok'); // OK
+
+/** @typedef {number} IgnoredTypedef */
+declare const t: IgnoredTypedef; // ERROR

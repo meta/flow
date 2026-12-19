@@ -22,7 +22,9 @@ use crate::ast_visitor;
 use crate::ast_visitor::AstVisitor;
 use crate::loc::Loc;
 use crate::loc::Position;
+use crate::parser_env::ParserEnv;
 use crate::parser_env::init_jsdoc_type_env;
+use crate::parser_env::try_parse::Rollback;
 use crate::type_parser;
 
 pub mod param {
@@ -60,9 +62,23 @@ pub struct TypeTag {
     pub column: i32,
 }
 
+/// `@typedef {Type} Name`, with the raw name and its position kept like the type's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedefTag {
+    pub type_: TypeTag,
+    pub name: TypeTag,
+}
+
 pub enum ParsedType {
     Type(Annotation<Loc, Loc>),
     Const,
+}
+
+/// The type alias declared by a `@typedef` tag. `loc` spans the type and the name.
+pub struct Typedef {
+    pub loc: Loc,
+    pub id: Identifier<Loc, Loc>,
+    pub right: types::Type<Loc, Loc>,
 }
 
 pub struct Jsdoc {
@@ -70,6 +86,10 @@ pub struct Jsdoc {
     params: Params,
     deprecated: Option<String>,
     type_tag: Option<TypeTag>,
+    typedef_tags: Vec<TypedefTag>,
+    /// The line offset and column where the text read by the last `@typedef` tag ends. An `@`
+    /// before it is part of that text, not a tag.
+    tag_text_end: (i32, i32),
     unrecognized_tags: UnrecognizedTags,
 }
 
@@ -94,6 +114,10 @@ impl Jsdoc {
         self.type_tag.as_ref()
     }
 
+    pub fn typedef_tags(&self) -> &[TypedefTag] {
+        &self.typedef_tags
+    }
+
     pub fn unrecognized_tags(&self) -> &UnrecognizedTags {
         &self.unrecognized_tags
     }
@@ -107,30 +131,86 @@ impl Jsdoc {
         if trimmed == "const" {
             return Some(ParsedType::Const);
         }
-        // `comment_loc.start` points to `/*`; `comment.text` starts immediately after `/*`.
-        let start_pos = if tag.line_offset == 0 {
-            Position {
-                line: comment_loc.start.line,
-                column: comment_loc.start.column + 2 + tag.column,
-            }
-        } else {
-            Position {
-                line: comment_loc.start.line + tag.line_offset,
-                column: tag.column,
-            }
-        };
-        let mut env = init_jsdoc_type_env(comment_loc.source.dupe(), &tag.raw, start_pos);
-        let ty = type_parser::parse_jsdoc_type(&mut env).ok()?;
-        if !env.errors().is_empty() {
-            return None;
-        }
-        let mut normalizer = JsdocTypeNormalizer;
-        let ty = normalizer.map_type_(&ty);
+        let ty = tag.parse_jsdoc_type(comment_loc)?;
         let loc = ty.loc().dupe();
         Some(ParsedType::Type(Annotation {
             loc,
             annotation: ty,
         }))
+    }
+
+    /// The type aliases declared by the `@typedef` tags of this comment. An object typedef that
+    /// lists its properties with `@property` tags is not supported, and declares nothing.
+    pub fn parse_typedefs(&self, comment_loc: &Loc) -> Vec<Typedef> {
+        let has_property_tags = self
+            .unrecognized_tags
+            .0
+            .iter()
+            .any(|(name, _)| matches!(name.as_str(), "property" | "prop"));
+        self.typedef_tags
+            .iter()
+            .filter(|tag| !(has_property_tags && is_object_type_reference(&tag.type_.raw)))
+            .filter_map(|tag| {
+                let id = tag
+                    .name
+                    .parse(comment_loc, type_parser::parse_jsdoc_type_identifier)?;
+                let right = tag.type_.parse_jsdoc_type(comment_loc)?;
+                Some(Typedef {
+                    loc: Loc::between(right.loc(), &id.loc),
+                    id,
+                    right,
+                })
+            })
+            .collect()
+    }
+}
+
+/// `Object`, `object`, or an array of them: the types TypeScript completes from `@property` tags.
+fn is_object_type_reference(raw: &str) -> bool {
+    let mut element = raw.trim();
+    while let Some(stripped) = element.strip_suffix("[]") {
+        element = stripped.trim_end();
+    }
+    matches!(element, "Object" | "object")
+}
+
+impl TypeTag {
+    /// `comment_loc.start` points to `/*`; `comment.text` starts immediately after `/*`.
+    fn start(&self, comment_loc: &Loc) -> Position {
+        if self.line_offset == 0 {
+            Position {
+                line: comment_loc.start.line,
+                column: comment_loc.start.column + 2 + self.column,
+            }
+        } else {
+            Position {
+                line: comment_loc.start.line + self.line_offset,
+                column: self.column,
+            }
+        }
+    }
+
+    fn parse<T>(
+        &self,
+        comment_loc: &Loc,
+        parse: impl FnOnce(&mut ParserEnv) -> Result<T, Rollback>,
+    ) -> Option<T> {
+        let mut env = init_jsdoc_type_env(
+            comment_loc.source.dupe(),
+            &self.raw,
+            self.start(comment_loc),
+        );
+        let result = parse(&mut env).ok()?;
+        if !env.errors().is_empty() {
+            return None;
+        }
+        Some(result)
+    }
+
+    fn parse_jsdoc_type(&self, comment_loc: &Loc) -> Option<types::Type<Loc, Loc>> {
+        let ty = self.parse(comment_loc, type_parser::parse_jsdoc_type)?;
+        let mut normalizer = JsdocTypeNormalizer;
+        Some(normalizer.map_type_(&ty))
     }
 }
 
@@ -347,6 +427,8 @@ mod parser {
             params: Params(vec![]),
             deprecated: None,
             type_tag: None,
+            typedef_tags: vec![],
+            tag_text_end: (0, 0),
             unrecognized_tags: UnrecognizedTags(vec![]),
         }
     }
@@ -431,6 +513,7 @@ mod parser {
     }
 
     // A char-by-char lexer state to mimic sedlex
+    #[derive(Clone)]
     struct Lexer<'a> {
         chars: std::str::Chars<'a>,
         peeked: Option<Option<char>>,
@@ -971,6 +1054,65 @@ mod parser {
         }
     }
 
+    /// Skips whitespace and line breaks, along with the `*` margin of each new line.
+    fn skip_whitespace_and_margins(lexer: &mut Lexer) {
+        loop {
+            match lexer.peek() {
+                Some(c) if is_whitespace(c) => {
+                    lexer.next();
+                }
+                Some(c) if is_line_terminator(c) => {
+                    skip_crlf_or_eol(lexer, c, None);
+                    skip_line_margin(lexer, None, |_| true);
+                }
+                _ => return,
+            }
+        }
+    }
+
+    /// Records `@typedef {Type} Name`, read by a lexer positioned right after the tag name. The
+    /// typedef hides the `@type` tags before it.
+    fn typedef_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
+        skip_whitespace_and_margins(lexer);
+        if lexer.next() != Some('{') {
+            return;
+        }
+        let (line_offset, column) = (lexer.line, lexer.column);
+        let Some(raw) = read_braced_type(lexer) else {
+            return;
+        };
+        let type_ = TypeTag {
+            raw,
+            line_offset,
+            column,
+        };
+        skip_whitespace_and_margins(lexer);
+        let name = read_name(lexer);
+        // A dotted name declares a namespace member, which is not supported.
+        if name.raw.is_empty() || lexer.peek() == Some('.') {
+            return;
+        }
+        jsdoc.type_tag = None;
+        jsdoc.typedef_tags.push(TypedefTag { type_, name });
+    }
+
+    fn read_name(lexer: &mut Lexer) -> TypeTag {
+        let (line_offset, column) = (lexer.line, lexer.column);
+        let mut raw = String::new();
+        while let Some(c) = lexer
+            .peek()
+            .filter(|c| c.is_alphanumeric() || matches!(c, '_' | '$'))
+        {
+            raw.push(c);
+            lexer.next();
+        }
+        TypeTag {
+            raw,
+            line_offset,
+            column,
+        }
+    }
+
     fn description_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
         let mut desc_buf = String::new();
         let desc = description(&mut desc_buf, lexer);
@@ -1011,6 +1153,15 @@ mod parser {
             }
             "type" => {
                 type_tag(jsdoc, lexer);
+            }
+            // The tag stays among the unrecognized ones, which documentation displays.
+            "typedef" => {
+                if (lexer.line, lexer.column) >= jsdoc.tag_text_end {
+                    let mut tag_lexer = lexer.clone();
+                    typedef_tag(jsdoc, &mut tag_lexer);
+                    jsdoc.tag_text_end = (tag_lexer.line, tag_lexer.column);
+                }
+                unrecognized_tag(jsdoc, name, lexer);
             }
             "description" | "desc" => {
                 description_tag(jsdoc, lexer);
@@ -1073,14 +1224,17 @@ pub fn of_comments<M: Dupe, T: Dupe>(comments: Option<&ast::Syntax<M, T>>) -> Op
     of_comment_list(&syntax.leading)
 }
 
-/// Find and parse the last JSDoc block comment carrying a `@type` tag.
+/// Find and parse the last JSDoc block comment carrying a `@type` tag, or a `@typedef` tag, which
+/// hides the `@type` tags before it.
 pub fn find_last_type_tag<M: Dupe>(comments: &[ast::Comment<M>]) -> Option<(&M, Jsdoc)> {
     comments.iter().rev().find_map(|c| {
         if c.kind != ast::CommentKind::Block {
             return None;
         }
         let doc = parse(&c.text)?;
-        doc.type_tag()?;
+        if doc.type_tag().is_none() && doc.typedef_tags().is_empty() {
+            return None;
+        }
         Some((&c.loc, doc))
     })
 }

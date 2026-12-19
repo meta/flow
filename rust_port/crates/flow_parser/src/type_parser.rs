@@ -5540,6 +5540,16 @@ pub(super) fn parse_jsdoc_type(env: &mut ParserEnv) -> Result<types::Type<Loc, L
     })
 }
 
+pub(super) fn parse_jsdoc_type_identifier(
+    env: &mut ParserEnv,
+) -> Result<Identifier<Loc, Loc>, Rollback> {
+    wrap(env, |env| {
+        let id = type_identifier(env)?;
+        expect::token(env, TokenKind::TEof)?;
+        Ok(id)
+    })
+}
+
 pub(super) fn parse_type_params(
     env: &mut ParserEnv,
 ) -> Result<Option<types::TypeParams<Loc, Loc>>, Rollback> {
