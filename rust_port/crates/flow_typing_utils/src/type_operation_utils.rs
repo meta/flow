@@ -128,7 +128,7 @@ pub mod operators {
                 None,
                 &|cx, reason, t| {
                     FlowJs::possible_concrete_types_for_operators_checking_with_env(
-                        cx, env, reason, t,
+                        cx, env, None, reason, t,
                     )
                 },
                 &|_, _, _| reason.loc().dupe(),
@@ -215,7 +215,9 @@ pub mod operators {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _, _| lhs_loc.dupe(),
             &check_base,
@@ -338,7 +340,9 @@ pub mod operators {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _, _| lhs_loc.dupe(),
             &check_base,
@@ -508,7 +512,9 @@ pub mod operators {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _, _| case_test_loc.dupe(),
             &check_base,
@@ -531,7 +537,7 @@ pub mod operators {
                 None,
                 &|cx, reason, t| {
                     FlowJs::possible_concrete_types_for_operators_checking_with_env(
-                        cx, env, reason, t,
+                        cx, env, None, reason, t,
                     )
                 },
                 &|_, _| operand_loc.dupe(),
@@ -620,11 +626,14 @@ pub mod operators {
             for (left, item_loc) in &ts {
                 let (want_left, want_right) = classify(cx, env, left)?;
                 if want_left {
-                    let filtered = predicate_kit::collect_predicate_for_filtering_with_env(
-                        cx, env, left, &left_pred,
-                    )?;
-                    for t in filtered.collect_to_vec() {
-                        collect(cx, item_loc, &t)?;
+                    if let Some((filtered, _)) = predicate_kit::run_predicate_non_speculating(
+                        cx, left, &left_pred, left_loc,
+                    )? {
+                        for t in filtered.collect_to_vec() {
+                            collect(cx, item_loc, &t)?;
+                        }
+                    } else {
+                        collect(cx, item_loc, left)?;
                     }
                 }
                 include_right |= want_right;
@@ -898,7 +907,7 @@ pub mod operators {
                     None,
                     &|cx, r, t| {
                         FlowJs::possible_concrete_types_for_operators_checking_with_env(
-                            cx, env, r, t,
+                            cx, env, None, r, t,
                         )
                     },
                     &|_, r| r.loc().dupe(),
@@ -2048,7 +2057,9 @@ pub mod type_assertions {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _| lhs_loc.dupe(),
             &|cx, env, t| {
@@ -2095,7 +2106,9 @@ pub mod type_assertions {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _| rhs_loc.dupe(),
             &|cx, env, t| {
@@ -2152,7 +2165,9 @@ pub mod type_assertions {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _| rhs_loc.dupe(),
             &|cx, env, t| {
@@ -2266,7 +2281,9 @@ pub mod type_assertions {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _| use_.loc.dupe(),
             &|cx, env, t| check_base(&def_loc, &use_, cx, env, t),
@@ -2285,7 +2302,9 @@ pub mod type_assertions {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _| rhs_loc.dupe(),
             &|cx, env, t| {
@@ -2345,6 +2364,7 @@ pub mod type_assertions {
             FlowJs::possible_concrete_types_for_operators_checking_with_env(
                 cx,
                 env,
+                None,
                 reason_of_t(t),
                 t,
             ),
@@ -2608,7 +2628,9 @@ pub mod type_assertions {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _| op_reason.loc().dupe(),
             &|cx, env, t| {
@@ -2664,7 +2686,9 @@ pub mod type_assertions {
             env,
             None,
             &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
+                FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                    cx, env, None, reason, t,
+                )
             },
             &|_, _, _| op_reason.loc().dupe(),
             &|cx, env, (obj, prop)| check_base(cx, env, op_reason, obj_expression, (obj, prop)),
@@ -2700,6 +2724,7 @@ pub mod type_assertions {
             FlowJs::possible_concrete_types_for_operators_checking_with_env(
                 cx,
                 env,
+                None,
                 reason_of_t(t),
                 t,
             ),
@@ -2735,6 +2760,7 @@ pub mod type_assertions {
             FlowJs::possible_concrete_types_for_operators_checking_with_env(
                 cx,
                 env,
+                None,
                 reason_of_t(t),
                 t,
             ),

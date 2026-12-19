@@ -68,17 +68,26 @@ fn negative_excludes_type_guard<'cx>(
     tg_reason: &Reason,
     type_guard: &Type,
     neg_pred: Option<Predicate>,
-) -> Result<bool, JobError> {
+) -> Result<Option<bool>, JobError> {
     let type_guard_with_neg_pred = match neg_pred {
         None => type_guard.dupe(),
         Some(neg_pred) => {
-            predicate_kit::collect_predicate_for_filtering(cx, type_guard, &neg_pred)?
+            let Some((filtered, _)) = predicate_kit::run_predicate_non_speculating(
+                cx,
+                type_guard,
+                &neg_pred,
+                tg_reason.loc(),
+            )?
+            else {
+                return Ok(None);
+            };
+            filtered
                 .union_opt(tg_reason.dupe())
                 .unwrap_or_else(|| default_no_lowers(tg_reason))
         }
     };
     let empty_t = flow_typing_type::type_::empty_t::at(ALoc::default());
-    FlowJs::speculative_subtyping_succeeds(cx, &type_guard_with_neg_pred, &empty_t)
+    FlowJs::speculative_subtyping_succeeds(cx, &type_guard_with_neg_pred, &empty_t).map(Some)
 }
 
 // This check to be performed after the function has been checked to ensure all
@@ -165,7 +174,8 @@ fn check_type_guard_consistency<'cx>(
                         // Negative
                         if !one_sided
                             && !is_return_true_statement
-                            && !negative_excludes_type_guard(cx, tg_reason, type_guard, neg_pred)?
+                            && let Some(false) =
+                                negative_excludes_type_guard(cx, tg_reason, type_guard, neg_pred)?
                         {
                             flow_js::add_output_non_speculating(
                                 cx,
@@ -296,15 +306,20 @@ fn check_assertion_consistency<'cx>(
                 // A bare `asserts x` promises that `x` is truthy, but there is no
                 // type for the truthy part of `t` to check against. Check the
                 // complement instead: what `t` can still be when falsy must be empty.
-                let falsy = predicate_kit::collect_predicate_for_filtering(
+                let Some((filtered, _)) = predicate_kit::run_predicate_non_speculating(
                     cx,
                     &t,
                     &Predicate::new(PredicateInner::NotP(Predicate::new(
                         PredicateInner::TruthyP,
                     ))),
+                    &exit_loc,
                 )?
-                .union_opt(param_reason.dupe())
-                .unwrap_or_else(|| default_no_lowers(&param_reason));
+                else {
+                    continue;
+                };
+                let falsy = filtered
+                    .union_opt(param_reason.dupe())
+                    .unwrap_or_else(|| default_no_lowers(&param_reason));
                 let empty_t = flow_typing_type::type_::empty_t::at(ALoc::default());
                 if !FlowJs::speculative_subtyping_succeeds(cx, &falsy, &empty_t)? {
                     flow_js::add_output_non_speculating(
@@ -563,7 +578,9 @@ where
             None
         } else {
             let neg_pred = type_env::read_to_predicate(cx, neg_refi)?;
-            let kind = if negative_excludes_type_guard(cx, &param_reason, &guard_t, neg_pred)? {
+            let kind = if let Some(true) =
+                negative_excludes_type_guard(cx, &param_reason, &guard_t, neg_pred)?
+            {
                 TypeGuardKind::Default
             } else {
                 TypeGuardKind::Implies

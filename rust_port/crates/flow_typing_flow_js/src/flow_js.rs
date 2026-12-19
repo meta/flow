@@ -799,10 +799,11 @@ impl FlowJs {
     pub fn possible_concrete_types_for_operators_checking_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
+        trace: Option<DepthTrace>,
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_operators_checking(cx, env, None, reason, t)
+        helpers::possible_concrete_types_for_operators_checking(cx, env, trace, reason, t)
     }
 
     pub fn possible_concrete_types_for_object_assign<'cx>(
@@ -1496,11 +1497,13 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
+        // Start at unit depth, but leave a limit to the predicate. Trapping it here
+        // would let a prefix of the union stand for the entire input.
         helpers::possible_concrete_types_for_predicate(
             predicate_concretizer_variant,
             cx,
             env,
-            None,
+            Some(DepthTrace::dummy_trace()),
             reason,
             t,
         )
@@ -1520,7 +1523,7 @@ impl FlowJs {
             seen,
             collector: type_collector::TypeCollector::create(),
         };
-        Self::flow_with_env(cx, env, t, &u)?;
+        helpers::rec_flow(cx, env, DepthTrace::dummy_trace(), (t, &u))?;
         Ok(u.collector.collect_to_vec())
     }
 
@@ -2010,6 +2013,7 @@ impl FlowJs {
         Self::possible_concrete_types_for_operators_checking_with_env(
             cx,
             &FlowJsEnv::entry(),
+            None,
             reason,
             t,
         )

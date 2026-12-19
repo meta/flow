@@ -207,21 +207,9 @@ impl ConcretizedType {
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         t: &Type,
-        f: &dyn Fn(&mut Context<'cx>, &ConcretizedType) -> Result<bool, JobError>,
-    ) -> Result<bool, JobError> {
-        let ts = match FlowJs::possible_concrete_types_for_inspection_with_env(
-            cx,
-            env,
-            None,
-            reason_of_t(t),
-            t,
-        ) {
-            Ok(ts) => ts,
-            Err(FlowJsException::WorkerCanceled(c)) => return Err(JobError::Canceled(c)),
-            Err(FlowJsException::TimedOut(t)) => return Err(JobError::TimedOut(t)),
-            Err(FlowJsException::DebugThrow { loc }) => return Err(JobError::DebugThrow { loc }),
-            Err(_) => return Ok(false),
-        };
+        f: &dyn Fn(&mut Context<'cx>, &ConcretizedType) -> Result<bool, FlowJsException>,
+    ) -> Result<bool, FlowJsException> {
+        let ts = concrete_types_for_inspection(cx, env, reason_of_t(t), t)?;
         for t in &ts {
             if !f(cx, &ConcretizedType(t.dupe()))? {
                 return Ok(false);
@@ -1147,13 +1135,7 @@ fn call_latent_pred<'cx>(
     tin: &Type,
     result_collector: &PredicateResultCollector,
 ) -> Result<(), FlowJsException> {
-    let mut ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-        cx,
-        env,
-        None,
-        reason_of_t(fun_t),
-        fun_t,
-    )?;
+    let mut ts = concrete_types_for_inspection(cx, env, reason_of_t(fun_t), fun_t)?;
     // A nullish callee never yields a truthy result: calling it throws, and an
     // optional chain skips the call and evaluates to `undefined`. So it does not
     // dilute the positive refinement, but it keeps the negative one unrefined.
@@ -1504,29 +1486,20 @@ fn call_latent_this_pred<'cx>(
     )
 }
 
-/// The concrete types of `t`, or none when concretizing it fails for a reason other than
-/// cancellation, a timeout or a debug throw.
+/// Start inspection at unit depth, leaving a limit to the enclosing predicate.
 fn concrete_types_for_inspection<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     reason: &Reason,
     t: &Type,
-) -> Result<Vec<Type>, JobError> {
-    concrete_types(FlowJs::possible_concrete_types_for_inspection_with_env(
-        cx, env, None, reason, t,
-    ))
-}
-
-/// The types a concretization gives, or none when it fails for a reason other than cancellation,
-/// a timeout or a debug throw.
-fn concrete_types(result: Result<Vec<Type>, FlowJsException>) -> Result<Vec<Type>, JobError> {
-    match result {
-        Ok(ts) => Ok(ts),
-        Err(FlowJsException::WorkerCanceled(c)) => Err(JobError::Canceled(c)),
-        Err(FlowJsException::TimedOut(t)) => Err(JobError::TimedOut(t)),
-        Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
-        Err(_) => Ok(Vec::new()),
-    }
+) -> Result<Vec<Type>, FlowJsException> {
+    FlowJs::possible_concrete_types_for_inspection_with_env(
+        cx,
+        env,
+        Some(DepthTrace::dummy_trace()),
+        reason,
+        t,
+    )
 }
 
 /// Whether `t` has `any` as an element type, a type argument or the type of a property.
@@ -1669,19 +1642,19 @@ fn class_extends<'cx>(
     env: &FlowJsEnv,
     instance: &InstanceT,
     target: &InstanceT,
-) -> Result<Option<bool>, JobError> {
+) -> Result<Option<bool>, FlowJsException> {
     let Some(mut seen) = visit_class(&SeenClasses::new(), instance) else {
         return Ok(None);
     };
     let mut super_ = instance.super_.dupe();
     loop {
-        let supers = concrete_types(FlowJs::possible_concrete_types_for_extends_with_env(
+        let supers = FlowJs::possible_concrete_types_for_extends_with_env(
             cx,
             env,
-            None,
+            Some(DepthTrace::dummy_trace()),
             reason_of_t(&super_),
             &super_,
-        ))?;
+        )?;
         let [t] = supers.as_slice() else {
             return Ok(None);
         };
@@ -1712,7 +1685,7 @@ fn unrelated_classes<'cx>(
     env: &FlowJsEnv,
     t1: &Type,
     t2: &Type,
-) -> Result<bool, JobError> {
+) -> Result<bool, FlowJsException> {
     let (Some(i1), Some(i2)) = (class_instance(t1), class_instance(t2)) else {
         return Ok(false);
     };
@@ -1723,7 +1696,7 @@ fn unrelated_classes<'cx>(
         && class_extends(cx, env, i2, i1)? == Some(false))
 }
 
-fn is_any<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t: &Type) -> Result<bool, JobError> {
+fn is_any<'cx>(cx: &mut Context<'cx>, env: &FlowJsEnv, t: &Type) -> Result<bool, FlowJsException> {
     let ts = concrete_types_for_inspection(cx, env, reason_of_t(t), t)?;
     Ok(ts
         .iter()
@@ -1738,7 +1711,7 @@ fn intersect_type_guard<'cx>(
     env: &FlowJsEnv,
     t1: Type,
     t2: Type,
-) -> Result<GuardIntersection, JobError> {
+) -> Result<GuardIntersection, FlowJsException> {
     fn is_null(t: &ConcretizedType) -> bool {
         match t.unwrap().deref() {
             TypeInner::DefT(_, def_t) => matches!(def_t.deref(), DefTInner::NullT(_)),
@@ -1761,7 +1734,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         ts1: &[Type],
         ts2: &[Type],
-    ) -> Result<bool, JobError> {
+    ) -> Result<bool, FlowJsException> {
         match (ts1, ts2) {
             ([t1, rest1 @ ..], [t2, rest2 @ ..]) => {
                 let t2_c = t2.dupe();
@@ -1781,7 +1754,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> Result<bool, JobError> {
+    ) -> Result<bool, FlowJsException> {
         match (t1.unwrap().deref(), t2.unwrap().deref()) {
             (TypeInner::DefT(_, d1), TypeInner::DefT(_, d2)) => match (d1.deref(), d2.deref()) {
                 (DefTInner::InstanceT(inst_t1), DefTInner::InstanceT(inst_t2)) => {
@@ -1829,12 +1802,12 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t: &Type,
         u: &Type,
-    ) -> Result<bool, JobError> {
+    ) -> Result<bool, FlowJsException> {
         // To prevent infinite recursion, we use a simple depth mechanism.
         if depth > 2 || Type::ptr_eq(t, u) {
             return Ok(false);
         }
-        let uninhabited = |cx: &mut Context<'cx>, ts: &[Type]| -> Result<bool, JobError> {
+        let uninhabited = |cx: &mut Context<'cx>, ts: &[Type]| -> Result<bool, FlowJsException> {
             if ts.is_empty() {
                 return Ok(true);
             }
@@ -1875,7 +1848,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> Result<bool, JobError> {
+    ) -> Result<bool, FlowJsException> {
         fn arr_of(t: &Type) -> Option<&ArrType> {
             match t.deref() {
                 TypeInner::DefT(_, d) => match d.deref() {
@@ -1941,7 +1914,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> Result<bool, JobError> {
+    ) -> Result<bool, FlowJsException> {
         fn props_of(t: &Type) -> Option<Vec<properties::Id>> {
             match t.deref() {
                 TypeInner::DefT(_, d) => match d.deref() {
@@ -1988,7 +1961,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &Type,
-    ) -> Result<bool, JobError> {
+    ) -> Result<bool, FlowJsException> {
         // To prevent infinite recursion, we use a simple depth mechanism.
         if depth > 2 {
             return Ok(false);
@@ -2004,7 +1977,7 @@ fn intersect_type_guard<'cx>(
         depth: i32,
         t1: &ConcretizedType,
         t2: &ConcretizedType,
-    ) -> Result<bool, JobError> {
+    ) -> Result<bool, FlowJsException> {
         Ok(disjoint::tags_differ(cx, env, t1.unwrap(), t2.unwrap())?
             || disjoint::ground_types_differ(t1.unwrap(), t2.unwrap())
             || instance_tags_differ(cx, env, depth, t1, t2)?
@@ -2018,7 +1991,7 @@ fn intersect_type_guard<'cx>(
         reason1: &Reason,
         t1_conc: &ConcretizedType,
         t2: &Type,
-    ) -> Result<Option<Type>, JobError> {
+    ) -> Result<Option<Type>, FlowJsException> {
         let t1 = t1_conc.unwrap();
         // A predicate over a union runs once per member, so avoid concretizing the
         // entire guard union below when its enum index can prove membership.
@@ -2071,7 +2044,7 @@ fn intersect_type_guard<'cx>(
         env: &FlowJsEnv,
         t1: &Type,
         t2: &Type,
-    ) -> Result<Option<Type>, JobError> {
+    ) -> Result<Option<Type>, FlowJsException> {
         // Only `t2` itself, `empty` and `any` are below a literal, `null` or `void`, so if `t2`
         // is below `t1` but not equal to it, the speculative check of `t1 <: t2` would fail.
         if is_literal_value(t2)
@@ -2158,7 +2131,7 @@ fn intersect_type_guard<'cx>(
         t1: &Type,
         t2: &Type,
         t2s: &[Type],
-    ) -> Result<GuardIntersection, JobError> {
+    ) -> Result<GuardIntersection, FlowJsException> {
         let r = reason1
             .dupe()
             .update_desc(|d| d.map(VirtualReasonDesc::invalidate_rtype_alias));
@@ -2303,7 +2276,7 @@ fn type_guard_diff<'cx>(
     env: &FlowJsEnv,
     t1: &Type,
     t2: &Type,
-) -> Result<FilterResult, JobError> {
+) -> Result<FilterResult, FlowJsException> {
     let reason1 = reason_of_t(t1);
     let satisfies_guard = |cx: &mut Context<'cx>, t: &Type| -> Result<bool, JobError> {
         Ok(type_util::quick_subtype(None::<&mut fn(&Type)>, t, t2)
@@ -2458,13 +2431,8 @@ fn has_prop<'cx>(
         match current_has_prop {
             Some(true) => Ok(Some(true)),
             _ => {
-                let super_ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                    cx,
-                    env,
-                    None,
-                    reason_of_t(super_t),
-                    super_t,
-                )?;
+                let super_ts =
+                    concrete_types_for_inspection(cx, env, reason_of_t(super_t), super_t)?;
                 let super_has_prop =
                     try_all_have_prop(super_ts.iter(), |t| has_prop(cx, env, key, t))?;
                 match super_has_prop {
@@ -2502,9 +2470,7 @@ fn has_prop<'cx>(
         TypeInner::FunProtoT(_) => Ok(Some(flow_js_utils::is_function_prototype(key))),
         TypeInner::IntersectionT(reason, rep) => {
             let member_has_prop = try_some_has_prop(rep.members_iter(), |t| {
-                let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                    cx, env, None, reason, t,
-                )?;
+                let ts = concrete_types_for_inspection(cx, env, reason, t)?;
                 try_all_have_prop(ts.iter(), |t| has_prop(cx, env, key, t))
             })?;
             Ok(member_has_prop)
@@ -2694,6 +2660,7 @@ fn prop_exists_test_generic<'cx>(
                                 FlowJs::possible_concrete_types_for_operators_checking_with_env(
                                     cx,
                                     env,
+                                    Some(DepthTrace::dummy_trace()),
                                     reason_of_t(&t),
                                     &t,
                                 )?;
@@ -2822,13 +2789,7 @@ fn prop_exists_test_generic<'cx>(
             // the right refinement. See the comment on the implementation of
             // IntersectionPreprocessKit for more details.
             for member_obj in rep.members_iter() {
-                let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                    cx,
-                    env,
-                    None,
-                    inter_reason,
-                    member_obj,
-                )?;
+                let ts = concrete_types_for_inspection(cx, env, inter_reason, member_obj)?;
                 for t in ts.iter() {
                     prop_exists_test_generic(
                         key,
@@ -2940,7 +2901,7 @@ fn instanceof_test<'cx>(
         )
     {
         let concretize = |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-            FlowJs::possible_concrete_types_for_inspection(cx, reason_of_t(t), t)
+            concrete_types_for_inspection(cx, env, reason_of_t(t), t)
         };
         let concretize_sig =
             |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
@@ -3619,13 +3580,7 @@ fn sentinel_prop_test_generic<'cx>(
                 }
                 TypeInner::IntersectionT(inter_reason, rep) => {
                     for member_obj in rep.members_iter() {
-                        let ts = FlowJs::possible_concrete_types_for_inspection_with_env(
-                            cx,
-                            env,
-                            None,
-                            inter_reason,
-                            member_obj,
-                        )?;
+                        let ts = concrete_types_for_inspection(cx, env, inter_reason, member_obj)?;
                         for l in ts.iter() {
                             sentinel_prop_test_generic(
                                 key,
@@ -3993,6 +3948,7 @@ fn concretize_and_guard_prop<'cx>(
     let ts = FlowJs::possible_concrete_types_for_operators_checking_with_env(
         cx,
         env,
+        Some(DepthTrace::dummy_trace()),
         reason_of_t(source),
         source,
     )?;
@@ -4081,75 +4037,55 @@ pub(crate) fn run_predicate_track_changes<'cx>(
     p: &Predicate,
     result_reason: Reason,
 ) -> Result<PredicateResult, JobError> {
-    run_predicate_track_changes_with_env(cx, &FlowJsEnv::entry(), t, p, result_reason)
-}
-
-fn run_predicate_track_changes_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    t: &Type,
-    p: &Predicate,
-    result_reason: Reason,
-) -> Result<PredicateResult, JobError> {
-    let collector = TypeCollector::create();
-    let changed = Rc::new(RefCell::new(false));
-    let result_collector = PredicateResultCollector {
-        collector,
-        changed: changed.dupe(),
-        from_union: Cell::new(false),
-        disjoint_fallback: TypeCollector::create(),
-        refined_generic: None,
+    let Some((collector, changed)) = run_predicate_non_speculating(cx, t, p, result_reason.loc())?
+    else {
+        return Ok(PredicateResult::TypeUnchanged(t.dupe()));
     };
-    let p_clone = p.dupe();
-    let rhs_concretizations = RhsConcretizations::default();
-    flow_js_utils::flow_js_result_to_job_error(concretize_and_run_predicate(
-        cx,
-        env,
-        DepthTrace::unit_trace(),
-        t,
-        concretization_variant_of_predicate(p),
-        &result_collector,
-        &|cx, trace, rc, l| {
-            predicate_no_concretization(cx, env, trace, rc, l, &p_clone, &rhs_concretizations)
-        },
-    ))?;
-    let collected: Vec<Type> = result_collector.collector.collect().into_iter().collect();
-    let result_t = type_util::union_of_ts(result_reason, collected, None);
-    if *changed.borrow() {
+    let result_t = type_util::union_of_ts(result_reason, collector.collect_to_vec(), None);
+    if changed {
         Ok(PredicateResult::TypeChanged(result_t))
     } else {
         Ok(PredicateResult::TypeUnchanged(result_t))
     }
 }
 
-/// Collects the types that survive predicate filtering.
-pub(crate) fn collect_predicate_for_filtering<'cx>(
+/// A prefix of a union's surviving members isn't a refinement of the whole input.
+/// `None` means the check ran out of depth, not that no members survived.
+pub(super) fn run_predicate_non_speculating<'cx>(
     cx: &mut Context<'cx>,
     t: &Type,
     p: &Predicate,
-) -> Result<TypeCollector, JobError> {
-    collect_predicate_for_filtering_with_env(cx, &FlowJsEnv::entry(), t, p)
+    loc: &ALoc,
+) -> Result<Option<(TypeCollector, bool)>, JobError> {
+    match run_predicate(cx, &FlowJsEnv::entry(), t, p) {
+        Err(FlowJsException::LimitExceeded) => {
+            flow_js_utils::add_output_non_speculating(
+                cx,
+                ErrorMessage::ERecursionLimit(loc.dupe()),
+            );
+            Ok(None)
+        }
+        result => flow_js_utils::flow_js_result_to_job_error(result).map(Some),
+    }
 }
 
-/// Collects the types that survive predicate filtering in the given environment.
-pub(super) fn collect_predicate_for_filtering_with_env<'cx>(
+/// The surviving members and whether the predicate refined its input. A hint sandbox
+/// handles a failed refinement as a failed decomposition.
+pub(super) fn run_predicate<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     t: &Type,
     p: &Predicate,
-) -> Result<TypeCollector, JobError> {
-    let collector = TypeCollector::create();
-    let changed = Rc::new(RefCell::new(false));
+) -> Result<(TypeCollector, bool), FlowJsException> {
     let result_collector = PredicateResultCollector {
-        collector,
-        changed: changed.dupe(),
+        collector: TypeCollector::create(),
+        changed: Rc::new(RefCell::new(false)),
         from_union: Cell::new(false),
         disjoint_fallback: TypeCollector::create(),
         refined_generic: None,
     };
-    let p_clone = p.dupe();
     let rhs_concretizations = RhsConcretizations::default();
-    flow_js_utils::flow_js_result_to_job_error(concretize_and_run_predicate(
+    concretize_and_run_predicate(
         cx,
         env,
         DepthTrace::unit_trace(),
@@ -4157,8 +4093,9 @@ pub(super) fn collect_predicate_for_filtering_with_env<'cx>(
         concretization_variant_of_predicate(p),
         &result_collector,
         &|cx, trace, rc, l| {
-            predicate_no_concretization(cx, env, trace, rc, l, &p_clone, &rhs_concretizations)
+            predicate_no_concretization(cx, env, trace, rc, l, p, &rhs_concretizations)
         },
-    ))?;
-    Ok(result_collector.collector)
+    )?;
+    let changed = *result_collector.changed.borrow();
+    Ok((result_collector.collector, changed))
 }

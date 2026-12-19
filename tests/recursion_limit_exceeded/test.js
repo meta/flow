@@ -112,3 +112,46 @@ type M5 = (M4 & number) | 6;
 function limitedMatch(x: M5) {
   match (x) { _ => {} }
 }
+
+// 14. A recursion limit during an instanceof refinement is a diagnostic, not a crash.
+class P {}
+function limitedRefinement(x: P | M5) {
+  if (x instanceof P) {
+    x;
+  }
+}
+
+// 15. Concretization can't refine just the prefix of a union it managed to visit.
+function partialRefinement(x: null | 'shallow' | L17) {
+  if (x != null) {
+    x as 'shallow' | null;
+  }
+}
+
+declare const limitedCtor: new () => (P | L17);
+function partialConstructor(x: P | [number]) {
+  if (x instanceof limitedCtor) {
+    x as P; // error: [number] is still possible
+  }
+}
+
+// A failed predicate is not a counterexample to the assertion.
+function limitedAssert(x: null | 'shallow' | L17): asserts x {
+  if (!x) throw null;
+}
+
+function partialGuard(x: number | [number], guard: (a: unknown) => a is number | L17) {
+  if (guard(x)) {
+    x as number; // error: [number] is still possible
+  }
+}
+
+// A failed speculative subtype shortcut doesn't abort a complete refinement.
+declare const overloadedGuard:
+  & ((x: unknown, tag: 'a') => x is DeepB)
+  & ((x: unknown, tag: 'b') => x is DeepA);
+function limitedOverload(x: DeepA | number) {
+  if (overloadedGuard(x, 'b')) {
+    x.a; // ok
+  }
+}

@@ -203,6 +203,123 @@ with `as any as TargetType` to bypass the check. [RecursionLimitError]
           ^^^^^
 
 
+Error --------------------------------------------------------------------------------------------------- test.js:118:28
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   118| function limitedRefinement(x: P | M5) {
+                                   ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:120:5
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   120|     x;
+            ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:125:28
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   125| function partialRefinement(x: null | 'shallow' | L17) {
+                                   ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:127:5
+
+Cannot cast `x` to `"shallow" | null` because the recursion limit was exceeded. [RecursionLimitError]
+
+Consider simplifying the types involved, adding explicit type annotations, or casting with `as any as TargetType` to
+bypass the check.
+
+   127|     x as 'shallow' | null;
+            ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:127:5
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   127|     x as 'shallow' | null;
+            ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:134:5
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   134|     x as P; // error: [number] is still possible
+            ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:134:5
+
+Cannot cast `x` to `P` because `[number]` [1] is incompatible with `P` [2]. [incompatible-type]
+
+   test.js:134:5
+   134|     x as P; // error: [number] is still possible
+            ^
+
+References:
+   test.js:132:36
+   132| function partialConstructor(x: P | [number]) {
+                                           ^^^^^^^^ [1]
+   test.js:117:7
+   117| class P {}
+              ^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:139:24
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   139| function limitedAssert(x: null | 'shallow' | L17): asserts x {
+                               ^
+
+
+Error --------------------------------------------------------------------------------------------------- test.js:139:52
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   139| function limitedAssert(x: null | 'shallow' | L17): asserts x {
+                                                           ^^^^^^^^^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:145:5
+
+The recursion limit was exceeded. Consider simplifying the types involved, adding explicit type annotations, or casting
+with `as any as TargetType` to bypass the check. [RecursionLimitError]
+
+   145|     x as number; // error: [number] is still possible
+            ^
+
+
+Error ---------------------------------------------------------------------------------------------------- test.js:145:5
+
+Cannot cast `x` to `number` because `[number]` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   test.js:145:5
+   145|     x as number; // error: [number] is still possible
+            ^
+
+References:
+   test.js:143:35
+   143| function partialGuard(x: number | [number], guard: (a: unknown) => a is number | L17) {
+                                          ^^^^^^^^ [1]
+   test.js:145:10
+   145|     x as number; // error: [number] is still possible
+                 ^^^^^^ [2]
+
+
 Warning --------------------------------------------------------------------------------------------------- test.js:14:1
 
 Unused suppression comment. [InferError]
@@ -212,4 +329,4 @@ Unused suppression comment. [InferError]
 
 
 
-Found 18 errors and 1 warning
+Found 29 errors and 1 warning

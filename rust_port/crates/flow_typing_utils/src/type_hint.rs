@@ -2256,13 +2256,11 @@ fn type_of_hint_decomposition<'cx>(
                                     );
                                 }
                                 let predicate = Predicate::new(pred);
-                                Ok(
-                                    crate::predicate_kit::collect_predicate_for_filtering_with_env(
-                                        cx, env, &t, &predicate,
-                                    )?
+                                let (filtered, _) =
+                                    crate::predicate_kit::run_predicate(cx, env, &t, &predicate)?;
+                                Ok(filtered
                                     .union_opt(reason.dupe())
-                                    .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)),
-                                )
+                                    .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))
                             }
                         }
                     }
