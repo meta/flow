@@ -504,7 +504,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::Resolve
                 | ConcretizationKind::ConcretizeForObjectKit
-                | ConcretizationKind::ConcretizeForConditional { .. },
+                | ConcretizationKind::ConcretizeForConditional,
             ..
         } => false,
         ConcretizeTData {

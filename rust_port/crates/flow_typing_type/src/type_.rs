@@ -6479,21 +6479,19 @@ pub enum ConcretizationKind {
     ConcretizeForUnusedPromiseCheck,
     /// For an element spread in an array literal, an argument list or a tuple type.
     ConcretizeForSpread,
-    /// For a member of a union that is resolved before the union flows on: keeps unions and
-    /// intersections whole.
+    /// Keep unions and intersections whole. Collecting the members of a union stops at
+    /// nested unions; a caller continuing from the whole union first resolves its key sets
+    /// and evaluations. Both leave this-abstracted instances alone.
     ConcretizeForUnionResolution,
     /// Resolve evaluations and type variables without expanding annotations, applications,
     /// `this`, unions or intersections. A resumable traversal hands implicit arguments and
     /// bounded types back to its caller. A collected result follows implicit arguments and
     /// waits for a non-concrete bound, retaining `empty`.
     Resolve,
-    /// For the check type of a conditional type: a union is
-    /// distributed over where `distributive`, and kept whole otherwise, as an intersection is. A
-    /// this-abstracted instance and `empty` are kept as they are. The types are recorded with where
-    /// they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForConditional {
-        distributive: bool,
-    },
+    /// For a distributive conditional type. Like `ConcretizeForUnionResolution`, but visits
+    /// union members separately except for unions of literals of one kind, whose first
+    /// member the caller tries on behalf of the whole union.
+    ConcretizeForConditional,
     /// Probes the upper bound of an opaque prop for `empty`, keeping intersections whole.
     ConcretizeForDefaultProps,
     ConcretizeForStatics,
@@ -13024,11 +13022,8 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForUnionResolution".to_string()
         }
         ConcretizationKind::Resolve => "ConcretizeT Resolve".to_string(),
-        ConcretizationKind::ConcretizeForConditional { distributive } => {
-            format!(
-                "ConcretizeT ConcretizeForConditional {{distributive={}}}",
-                distributive
-            )
+        ConcretizationKind::ConcretizeForConditional => {
+            "ConcretizeT ConcretizeForConditional".to_string()
         }
         ConcretizationKind::ConcretizeForDefaultProps => {
             "ConcretizeT ConcretizeForDefaultProps".to_string()

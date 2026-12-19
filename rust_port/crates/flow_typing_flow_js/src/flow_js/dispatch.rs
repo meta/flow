@@ -2957,8 +2957,10 @@ fn conditional_type_impl<'cx>(
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
         Some(use_op.dupe()),
-        ConcretizationKind::ConcretizeForConditional {
-            distributive: conditional.distributive_tparam_name.is_some(),
+        if conditional.distributive_tparam_name.is_some() {
+            ConcretizationKind::ConcretizeForConditional
+        } else {
+            ConcretizationKind::ConcretizeForUnionResolution
         },
         cx,
         env,
@@ -8125,7 +8127,7 @@ fn __flow_impl<'cx>(
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForValueToTypeReference
                 | ConcretizationKind::Resolve
-                | ConcretizationKind::ConcretizeForConditional { .. }
+                | ConcretizationKind::ConcretizeForConditional
         ) =>
         {
             let reason = upper_operation_reason_or(u, r);
@@ -8252,7 +8254,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForSentinelPropTest
-                    | ConcretizationKind::ConcretizeForUnionResolution
                     | ConcretizationKind::ConcretizeForPredicate(
                         PredicateConcretetizerVariant::ConcretizeRHSForLiteralPredicateTest,
                     ),
@@ -8484,7 +8485,8 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForReposLower
-                    | ConcretizationKind::ConcretizeForConditional { .. }
+                    | ConcretizationKind::ConcretizeForUnionResolution
+                    | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForTestProp
                     | ConcretizationKind::ConcretizeForSetProp
@@ -8805,23 +8807,14 @@ fn __flow_impl<'cx>(
         (UnionT(_, rep), _)
             if type_util::optional_slot_type(l).is_some()
                 && !matches!(
-                    u,
-                    ConcretizeTData {
-                        kind: ConcretizationKind::ConcretizeForReposLower
-                            | ConcretizationKind::ConcretizeForObjectKit
-                            | ConcretizationKind::ConcretizeForKeys {
-                                include_symbols: true
-                            },
-                        ..
-                    }
-                )
-                && match u {
-                    ConcretizeTData {
-                        kind: ConcretizationKind::ConcretizeForConditional { distributive },
-                        ..
-                    } => *distributive,
-                    _ => true,
-                } =>
+                    u.kind,
+                    ConcretizationKind::ConcretizeForReposLower
+                        | ConcretizationKind::ConcretizeForObjectKit
+                        | ConcretizationKind::ConcretizeForUnionResolution
+                        | ConcretizationKind::ConcretizeForKeys {
+                            include_symbols: true
+                        }
+                ) =>
         {
             for t in rep.members_iter() {
                 rec_flow(cx, env, trace, (t, u))?;
@@ -9270,15 +9263,22 @@ fn __flow_impl<'cx>(
         // ********************************
         // * union and intersection types *
         // ********************************
-        // We don't want to miss any union optimizations because of unevaluated type destructors, so
-        // if our union contains any of these problematic types, we force it to resolve its elements before
-        // considering its upper bound
+        // Collect a resolved member as it stands, even if it is itself a union. A caller
+        // continuing with the whole union needs its key sets and evaluations resolved first.
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForUnionResolution
-                    | ConcretizationKind::ConcretizeForNullishFilter(_),
+                kind: ConcretizationKind::ConcretizeForUnionResolution,
+                collector,
+                ..
+            },
+        ) if !env.is_reaching_collector(collector) => {
+            collector.add(l.dupe());
+        }
+        (
+            _,
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForNullishFilter(_),
                 collector,
                 ..
             },
@@ -9301,6 +9301,14 @@ fn __flow_impl<'cx>(
             }
         }
         (
+            _,
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForUnionResolution,
+                collector,
+                ..
+            },
+        )
+        | (
             UnionT(..),
             ConcretizeTData {
                 kind:
@@ -9385,21 +9393,14 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod { .. }
                     | ConcretizationKind::ConcretizeForGetProp { .. }
-                    | ConcretizationKind::ConcretizeForConditional { distributive: true },
+                    | ConcretizationKind::ConcretizeForConditional,
                 collector,
                 ..
             },
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        (UnionT(_, rep), _)
-            if !matches!(
-                u.kind,
-                ConcretizationKind::ConcretizeForConditional {
-                    distributive: false
-                }
-            ) =>
-        {
+        (UnionT(_, rep), _) => {
             flow_all_in_union(cx, env, trace, rep, u)?;
         }
         // special treatment for some operations on intersections: these
@@ -9426,7 +9427,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
-                    | ConcretizationKind::ConcretizeForConditional { .. }
+                    | ConcretizationKind::ConcretizeForConditional
                     | ConcretizationKind::ConcretizeForConstructor
                     | ConcretizationKind::ConcretizeForTestProp
                     | ConcretizationKind::ConcretizeForSetProp
@@ -9692,7 +9693,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConditional { .. },
+                kind: ConcretizationKind::ConcretizeForConditional,
                 collector,
                 ..
             },
