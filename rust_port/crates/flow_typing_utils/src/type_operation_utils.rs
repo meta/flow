@@ -814,109 +814,39 @@ pub mod operators {
         t: &Type,
     ) -> Result<Type, JobError> {
         let env = &FlowJsEnv::entry();
-        fn f(reason: &Reason, t: &Type) -> Type {
-            match t.deref() {
-                TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
-                    flow_js_utils::any_result(t, reason.dupe())
-                }
-                TypeInner::DefT(_, def_t)
-                    if matches!(
-                        def_t.deref(),
-                        DefTInner::BoolGeneralT
-                            | DefTInner::StrGeneralT(type_::Literal::AnyLiteral)
-                            | DefTInner::NumGeneralT(type_::Literal::AnyLiteral)
-                    ) =>
-                {
-                    type_::bool_module_t::at(reason.loc().dupe())
-                }
-                // !x when x is falsy
-                TypeInner::DefT(_, def_t)
-                    if matches!(
-                        def_t.deref(),
-                        DefTInner::SingletonBoolT { value: false, .. }
-                    ) =>
-                {
-                    let reason = reason.dupe().replace_desc(None);
-                    Type::new(TypeInner::DefT(
-                        reason,
-                        DefT::new(DefTInner::SingletonBoolT {
-                            value: true,
-                            from_annot: false,
-                        }),
-                    ))
-                }
-                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::SingletonStrT { value, .. } if value.is_empty()) =>
-                {
-                    let reason = reason.dupe().replace_desc(None);
-                    Type::new(TypeInner::DefT(
-                        reason,
-                        DefT::new(DefTInner::SingletonBoolT {
-                            value: true,
-                            from_annot: false,
-                        }),
-                    ))
-                }
-                TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::SingletonNumT { value: type_::NumberLiteral(v, _), .. } if *v == 0.0) =>
-                {
-                    let reason = reason.dupe().replace_desc(None);
-                    Type::new(TypeInner::DefT(
-                        reason,
-                        DefT::new(DefTInner::SingletonBoolT {
-                            value: true,
-                            from_annot: false,
-                        }),
-                    ))
-                }
-                TypeInner::DefT(_, def_t)
-                    if matches!(
-                        def_t.deref(),
-                        DefTInner::NullT(_) | DefTInner::VoidT(_) | DefTInner::TsVoidT
-                    ) =>
-                {
-                    let reason = reason.dupe().replace_desc(None);
-                    Type::new(TypeInner::DefT(
-                        reason,
-                        DefT::new(DefTInner::SingletonBoolT {
-                            value: true,
-                            from_annot: false,
-                        }),
-                    ))
-                }
-                // !x when x is truthy
-                _ => {
-                    let reason = reason.dupe().replace_desc(None);
-                    Type::new(TypeInner::DefT(
-                        reason,
-                        DefT::new(DefTInner::SingletonBoolT {
-                            value: false,
-                            from_annot: false,
-                        }),
-                    ))
-                }
-            }
-        }
-
-        let reason = reason.dupe();
         flow_js_utils::flow_js_result_to_job_error(tvar_resolver::collect_and_fully_resolve_where(
             cx,
             reason.dupe(),
             |cx, tout| {
-                distribute_union_intersection::distribute(
+                let ts = FlowJs::possible_concrete_types_for_operators_checking_with_env(
                     cx,
                     env,
                     None,
-                    &|cx, r, t| {
-                        FlowJs::possible_concrete_types_for_operators_checking_with_env(
-                            cx, env, None, r, t,
-                        )
-                    },
-                    &|_, r| r.loc().dupe(),
-                    &|_, _, t| {
-                        tout.add(f(&reason, t));
-                        Ok(())
-                    },
+                    reason_of_t(t),
                     t,
-                )
+                )?;
+                for operand in &ts {
+                    if matches!(
+                        operand.deref(),
+                        TypeInner::AnyT(..) | TypeInner::PlaceholderT(_)
+                    ) {
+                        tout.add(flow_js_utils::any_result(operand, reason.dupe()));
+                        continue;
+                    }
+                    let (truthy, falsy) = type_filter::concrete_truthiness(cx, env, operand)?;
+                    tout.add(match (truthy, falsy) {
+                        (false, false) => continue,
+                        (true, true) => type_::bool_module_t::at(reason.loc().dupe()),
+                        _ => Type::new(TypeInner::DefT(
+                            reason.dupe().replace_desc(None),
+                            DefT::new(DefTInner::SingletonBoolT {
+                                value: falsy,
+                                from_annot: false,
+                            }),
+                        )),
+                    });
+                }
+                Ok(())
             },
         ))
     }

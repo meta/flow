@@ -124,6 +124,76 @@ References:
                                               ^^^^^ [2]
 
 
+Error --------------------------------------------------------------------------------------------------- unary.js:96:10
+
+Cannot return `!x` because `boolean` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   unary.js:96:10
+   96|   return !x; // error: x may be 0
+                ^^ [1]
+
+References:
+   unary.js:95:34
+   95| function notUnknown(x: unknown): false {
+                                        ^^^^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- unary.js:100:10
+
+Cannot return `!x` because `boolean` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   unary.js:100:10
+   100|   return !x; // error: T may be falsy
+                 ^^ [1]
+
+References:
+   unary.js:99:31
+    99| function notGeneric<T>(x: T): false {
+                                      ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- unary.js:112:3
+
+Cannot cast `!left` to `false` because `true` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   unary.js:112:3
+   112|   !left as false; // error: the intersection is inhabited
+          ^^^^^ [1]
+
+References:
+   unary.js:112:12
+   112|   !left as false; // error: the intersection is inhabited
+                   ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- unary.js:124:5
+
+Cannot cast `!x` to `false` because `boolean` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   unary.js:124:5
+   124|     !x as false; // error: non-nullish does not imply truthy
+            ^^ [1]
+
+References:
+   unary.js:124:11
+   124|     !x as false; // error: non-nullish does not imply truthy
+                  ^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- unary.js:129:3
+
+Cannot cast `!x` to `false` because `boolean` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   unary.js:129:3
+   129|   !x as false; // error: x may be 0n
+          ^^ [1]
+
+References:
+   unary.js:129:9
+   129|   !x as false; // error: x may be 0n
+                ^^^^^ [2]
+
+
 Error --------------------------------------------------------------------------------------------------- update.js:10:5
 
 Cannot perform arithmetic operation because `string` [1] is not a number or bigint. [unsafe-arithmetic]
@@ -283,4 +353,4 @@ References:
 
 
 
-Found 22 errors
+Found 27 errors

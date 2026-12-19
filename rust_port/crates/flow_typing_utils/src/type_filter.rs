@@ -15,12 +15,14 @@ use dupe::Dupe;
 use dupe::IterDupedExt;
 use dupe::OptionDupedExt;
 use flow_aloc::ALoc;
+use flow_common::js_number::canonical_numeric_property_value;
 use flow_common::polarity::Polarity;
 use flow_common::reason::Reason;
 use flow_common::reason::mk_reason;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_typing_context::Context;
 use flow_typing_flow_common::flow_js_utils;
+use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_common::obj_type;
 use flow_typing_flow_js::flow_js::FlowJs;
@@ -37,6 +39,7 @@ use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::DictType;
+use flow_typing_type::type_::EnumInfoInner;
 use flow_typing_type::type_::Literal;
 use flow_typing_type::type_::MixedFlavor;
 use flow_typing_type::type_::NominalType;
@@ -59,6 +62,7 @@ use flow_typing_type::type_::inter_rep;
 use flow_typing_type::type_::mixed_t;
 use flow_typing_type::type_::nominal;
 use flow_typing_type::type_::null;
+use flow_typing_type::type_::property;
 use flow_typing_type::type_::str_module_t;
 use flow_typing_type::type_::symbol_t;
 use flow_typing_type::type_::union_rep;
@@ -629,6 +633,190 @@ fn truthy_rec<'cx>(
     }
 }
 
+// A TypeScript `{length: number}` can include `''`, but a `Node` requires
+// properties none of the primitive wrappers provide. Check names, not the
+// assignability of property types that may still contain type parameters.
+fn excludes_falsy_wrappers<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    d: &DefTInner,
+) -> Result<bool, FlowJsException> {
+    let trace = Some(DepthTrace::dummy_trace());
+    let inspect = |cx: &mut Context<'cx>, r: &Reason, t: &Type| {
+        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, trace, r, t)
+    };
+    let (props, callable, constructible) = match d {
+        DefTInner::ObjT(obj) => (vec![obj.props_tmap.dupe()], obj.call_t.is_some(), false),
+        DefTInner::InstanceT(inst) => (
+            flow_js_utils::key_sources_of_instance_t(cx, inspect, inst)?.0,
+            inst.inst.inst_call_t.is_some(),
+            inst.inst.inst_construct_t.is_some(),
+        ),
+        _ => return Ok(false),
+    };
+    for name in ["String", "Number", "Boolean", "BigInt"] {
+        if cx.builtin_type_opt(name).is_none() {
+            return Ok(false);
+        }
+        let wrapper = FlowJs::get_builtin_type_with_env(cx, env, trace, reason, None, name)?;
+        let types = inspect(cx, reason, &wrapper)?;
+        let [t] = types.as_slice() else {
+            return Ok(false);
+        };
+        let TypeInner::DefT(_, deref!(DefTInner::InstanceT(inst))) = t.deref() else {
+            return Ok(false);
+        };
+        if !matches!(
+            inst.super_.deref(),
+            TypeInner::ObjProtoT(_) | TypeInner::NullProtoT(_)
+        ) || inst.inst.inst_dicts.iter().any(|dict| {
+            !matches!(
+                dict.key.deref(),
+                TypeInner::DefT(_, deref!(DefTInner::NumGeneralT(_)))
+            )
+        }) {
+            return Ok(false);
+        }
+        if (callable && inst.inst.inst_call_t.is_none())
+            || (constructible && inst.inst.inst_construct_t.is_none())
+        {
+            continue;
+        }
+        let missing = props.iter().any(|id| {
+            cx.find_props(id.dupe()).iter().any(|(key, p)| {
+                !property::is_optional(p)
+                    && key.as_str_opt().is_some_and(|s| {
+                        s != "constructor" && canonical_numeric_property_value(s).is_none()
+                    })
+                    && !flow_js_utils::is_object_prototype_method(key)
+                    && cx.get_prop(inst.inst.own_props.dupe(), key).is_none()
+                    && cx.get_prop(inst.inst.proto_props.dupe(), key).is_none()
+            })
+        });
+        if !missing {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+// Both callers have already ruled out the falsy singletons with `is_falsy`.
+fn truthy_after_falsy_check<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    reason: &Reason,
+    d: &DefTInner,
+) -> Result<bool, JobError> {
+    Ok(match d {
+        DefTInner::ObjT(_) | DefTInner::InstanceT(_) => {
+            if !flow_js_utils::accepts_primitive_wrapper(d) {
+                return Ok(true);
+            }
+            // This is an optional proof, not a constraint on the surrounding branch.
+            // A failed or incomplete inspection cannot establish truthiness.
+            let probe = cx.with_suppressed_errors(|cx| {
+                let errors = cx.error_version();
+                let excluded = excludes_falsy_wrappers(cx, &env.without_speculation(), reason, d)?;
+                Ok(excluded && cx.error_version() == errors)
+            });
+            match probe {
+                Err(FlowJsException::LimitExceeded) => false,
+                result => flow_js_utils::flow_js_result_to_job_error(result)?,
+            }
+        }
+        DefTInner::SingletonBoolT { .. }
+        | DefTInner::SingletonStrT { .. }
+        | DefTInner::NumericStrKeyT(_)
+        | DefTInner::StrGeneralT(Literal::Truthy)
+        | DefTInner::ArrT(_)
+        | DefTInner::ClassT(_)
+        | DefTInner::EnumObjectT { .. }
+        | DefTInner::FunT(_, _)
+        | DefTInner::ReactAbstractComponentT(_)
+        | DefTInner::SingletonNumT { .. }
+        | DefTInner::NumGeneralT(Literal::Truthy)
+        | DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => true,
+        DefTInner::EnumValueT(ev) => {
+            let repr = match &***ev {
+                EnumInfoInner::ConcreteEnum(info) => &info.representation_t,
+                EnumInfoInner::AbstractEnum { representation_t } => representation_t,
+            };
+            matches!(repr.deref(), TypeInner::DefT(_, d) if matches!(d.deref(),
+                DefTInner::SingletonBoolT { .. }
+                | DefTInner::StrGeneralT(Literal::Truthy)
+                | DefTInner::NumGeneralT(Literal::Truthy)
+                | DefTInner::BigIntGeneralT(Literal::Truthy)
+            ))
+        }
+        _ => false,
+    })
+}
+
+/// Whether an operator's concrete operand can be truthy and whether it can be falsy.
+/// A union permits either member's outcomes; an intersection requires all members to
+/// permit an outcome. Its members have already been concretized together.
+pub(super) fn concrete_truthiness<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    t: &Type,
+) -> Result<(bool, bool), JobError> {
+    fn visit<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        t: &Type,
+        memo: &mut HashMap<TypeByPtr, (bool, bool)>,
+    ) -> Result<(bool, bool), JobError> {
+        let key = TypeByPtr(t.dupe());
+        if let Some(result) = memo.get(&key) {
+            return Ok(*result);
+        }
+        let result = match t.deref() {
+            TypeInner::UnionT(_, rep) => {
+                rep.members_iter()
+                    .try_fold((false, false), |(a, b), member| {
+                        let (truthy, falsy) = visit(cx, env, member, memo)?;
+                        Ok::<_, JobError>((a || truthy, b || falsy))
+                    })?
+            }
+            TypeInner::IntersectionT(_, rep) => {
+                rep.members_iter()
+                    .try_fold((true, true), |(a, b), member| {
+                        let (truthy, falsy) = visit(cx, env, member, memo)?;
+                        Ok::<_, JobError>((a && truthy, b && falsy))
+                    })?
+            }
+            // TypeScript's void can stand for an arbitrary ignored return value.
+            TypeInner::DefT(_, d) if matches!(d.deref(), DefTInner::TsVoidT) => (true, true),
+            _ if is_falsy(t) => (false, true),
+            TypeInner::DefT(_, d) => match d.deref() {
+                DefTInner::EmptyT => (false, false),
+                DefTInner::SingletonBigIntT {
+                    value: BigIntLiteral(Some(n), _),
+                    ..
+                } => (*n != 0, *n == 0),
+                DefTInner::BigIntGeneralT(Literal::Truthy)
+                | DefTInner::MixedT(MixedFlavor::MixedFunction, _)
+                | DefTInner::SymbolT
+                | DefTInner::UniqueSymbolT(_) => (true, false),
+                d => (true, !truthy_after_falsy_check(cx, env, reason_of_t(t), d)?),
+            },
+            TypeInner::ThisInstanceT(_) | TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => {
+                (true, false)
+            }
+            _ => (true, true),
+        };
+        if matches!(
+            t.deref(),
+            TypeInner::UnionT(..) | TypeInner::IntersectionT(..)
+        ) {
+            memo.insert(key, result);
+        }
+        Ok(result)
+    }
+    visit(cx, env, t, &mut HashMap::new())
+}
+
 pub fn not_truthy<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -687,55 +875,7 @@ fn not_truthy_rec<'cx>(
         ),
         // truthy things get removed
         TypeInner::DefT(r, d) => Ok(match d.deref() {
-            DefTInner::SingletonBoolT { .. }
-            | DefTInner::SingletonStrT { .. }
-            | DefTInner::NumericStrKeyT(_)
-            | DefTInner::StrGeneralT(Literal::Truthy)
-            | DefTInner::ArrT(_)
-            | DefTInner::ObjT(_)
-            | DefTInner::InstanceT(_)
-            | DefTInner::EnumObjectT { .. }
-            | DefTInner::FunT(_, _)
-            | DefTInner::ReactAbstractComponentT(_)
-            | DefTInner::SingletonNumT { .. }
-            | DefTInner::NumGeneralT(Literal::Truthy)
-            | DefTInner::MixedT(MixedFlavor::MixedTruthy, _) => {
-                changed_result(empty_t::why(r.dupe()))
-            }
-            DefTInner::EnumValueT(ev) => {
-                let is_truthy_enum = match &***ev {
-                    flow_typing_type::type_::EnumInfoInner::ConcreteEnum(info) => {
-                        match info.representation_t.deref() {
-                            TypeInner::DefT(_, rd) => matches!(
-                                rd.deref(),
-                                DefTInner::SingletonBoolT { .. }
-                                    | DefTInner::StrGeneralT(Literal::Truthy)
-                                    | DefTInner::NumGeneralT(Literal::Truthy)
-                                    | DefTInner::BigIntGeneralT(Literal::Truthy)
-                            ),
-                            _ => false,
-                        }
-                    }
-                    flow_typing_type::type_::EnumInfoInner::AbstractEnum { representation_t } => {
-                        match representation_t.deref() {
-                            TypeInner::DefT(_, rd) => matches!(
-                                rd.deref(),
-                                DefTInner::SingletonBoolT { .. }
-                                    | DefTInner::StrGeneralT(Literal::Truthy)
-                                    | DefTInner::NumGeneralT(Literal::Truthy)
-                                    | DefTInner::BigIntGeneralT(Literal::Truthy)
-                            ),
-                            _ => false,
-                        }
-                    }
-                };
-                if is_truthy_enum {
-                    changed_result(empty_t::why(r.dupe()))
-                } else {
-                    unchanged_result(t)
-                }
-            }
-            DefTInner::ClassT(_) => changed_result(empty_t::why(r.dupe())),
+            d if truthy_after_falsy_check(cx, env, r, d)? => changed_result(empty_t::why(r.dupe())),
             // unknown boolies become falsy
             DefTInner::BoolGeneralT => changed_result(Type::new(TypeInner::DefT(
                 r.dupe(),

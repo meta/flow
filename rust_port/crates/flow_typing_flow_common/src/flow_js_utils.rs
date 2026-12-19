@@ -2196,6 +2196,23 @@ pub fn object_like(t: &Type) -> bool {
     }
 }
 
+/// Whether subtyping checks a primitive against this type through its boxed wrapper.
+pub fn accepts_primitive_wrapper(def: &DefTInner) -> bool {
+    match def {
+        DefTInner::InstanceT(inst) => {
+            matches!(
+                inst.inst.inst_kind,
+                InstanceKind::InterfaceKind {
+                    reject_primitives: false,
+                    ..
+                }
+            ) && inst.inst.strictness_kind.is_typescript_loose()
+        }
+        DefTInner::ObjT(obj) => obj.strictness_kind.is_typescript_loose(),
+        _ => false,
+    }
+}
+
 /// The builtin instance used when an operation boxes a primitive.
 pub fn primitive_wrapper(def: &DefTInner) -> Option<&'static str> {
     match def {

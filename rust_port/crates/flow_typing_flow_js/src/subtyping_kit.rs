@@ -8564,10 +8564,7 @@ pub fn rec_sub_t<'cx>(
         }
         (DefT(reason, def), DefT(_, ud @ deref!(InstanceT(_) | ObjT(_))))
             if let Some(builtin_name) = flow_js_utils::primitive_wrapper(def)
-                && (matches!(ud.deref(), InstanceT(inst)
-                    if matches!(inst.inst.inst_kind, InstanceKind::InterfaceKind { reject_primitives: false, .. })
-                        && inst.inst.strictness_kind.is_typescript_loose()
-                ) || matches!(ud.deref(), ObjT(obj) if obj.strictness_kind.is_typescript_loose())) =>
+                && flow_js_utils::accepts_primitive_wrapper(ud) =>
         {
             let builtin = FlowJs::get_builtin_type_with_env(cx, env, Some(trace), reason, None, builtin_name)?;
             FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &builtin, u)

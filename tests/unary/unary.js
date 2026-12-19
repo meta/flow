@@ -91,3 +91,41 @@ function x19(y: empty) {
 function x20<T extends ?string>(y: T): false {
   return !y; // error, boolean ~> false
 }
+
+function notUnknown(x: unknown): false {
+  return !x; // error: x may be 0
+}
+
+function notGeneric<T>(x: T): false {
+  return !x; // error: T may be falsy
+}
+
+declare opaque type Falsy: 0 | false;
+function notIntersection<T extends Falsy>(
+  left: unknown & false,
+  right: false & unknown,
+  nested: (0 | false) & unknown,
+  bounded: T,
+  impossible: true & false,
+) {
+  !left as true;
+  !left as false; // error: the intersection is inhabited
+  !right as true;
+  !nested as true;
+  !bounded as true;
+  !impossible as empty;
+}
+
+function notRefined(x: unknown) {
+  if (x) {
+    !x as false;
+  }
+  if (x != null) {
+    !x as false; // error: non-nullish does not imply truthy
+  }
+}
+
+function notBigint(x: bigint, zero: 0n) {
+  !x as false; // error: x may be 0n
+  !zero as true;
+}

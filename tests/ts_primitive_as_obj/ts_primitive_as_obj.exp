@@ -1,3 +1,34 @@
+Error ---------------------------------------------------------------------------------------------- boxing_lib.ts:13:10
+
+Cannot return `!x` because `boolean` [1] is incompatible with `false` [2]. [incompatible-type]
+
+   boxing_lib.ts:13:10
+   13|   return !x; // ERROR: the empty string also satisfies HasLength
+                ^^ [1]
+
+References:
+   boxing_lib.ts:12:44
+   12| function notString(x: string & HasLength): false {
+                                                  ^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- boxing_lib.ts:18:18
+
+Cannot return `x` because `HasLength` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   boxing_lib.ts:18:18
+   18|   if (!x) return x; // ERROR: this branch is reachable for the empty string
+                        ^
+
+References:
+   boxing_lib.ts:8:18
+    8| export interface HasLength {
+                        ^^^^^^^^^ [1]
+   boxing_lib.ts:17:38
+   17| function lengthOrSelf(x: HasLength): number {
+                                            ^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------- flow_consumer.ts:17:1
 
 Cannot cast `tsString` to `FlowHasLength` because `string` [1], a primitive, cannot be used as a subtype of
@@ -126,4 +157,4 @@ References:
 
 
 
-Found 7 errors
+Found 9 errors
