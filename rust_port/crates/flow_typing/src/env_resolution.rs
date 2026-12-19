@@ -3179,22 +3179,196 @@ fn resolve_generator_next<'cx>(
     }
 }
 
+fn extract_explicit_contextual_this<'cx>(
+    cx: &mut Context<'cx>,
+    reason: &Reason,
+    t: &Type,
+) -> Result<Option<Type>, JobError> {
+    let concrete = match flow_js::FlowJs::possible_concrete_types_for_inspection(cx, reason, t) {
+        Ok(ts) => ts,
+        Err(FlowJsException::WorkerCanceled(c)) => return Err(JobError::Canceled(c)),
+        Err(FlowJsException::TimedOut(t)) => return Err(JobError::TimedOut(t)),
+        Err(FlowJsException::DebugThrow { loc }) => return Err(JobError::DebugThrow { loc }),
+        Err(
+            FlowJsException::Speculative(_)
+            | FlowJsException::SpeculationSingletonError
+            | FlowJsException::LimitExceeded,
+        ) => return Ok(None),
+    };
+    fn collect_explicit_this<'cx>(
+        cx: &mut Context<'cx>,
+        t: &Type,
+        forbidden_tparams: &[SubstName],
+        out: &mut Vec<Type>,
+        found_any_fun: &mut bool,
+    ) {
+        match t.deref() {
+            TypeInner::DefT(_, def) => match def.deref() {
+                DefTInner::FunT(_, ft) => {
+                    *found_any_fun = true;
+                    let (this_t, status) = &ft.this_t;
+                    let explicit_this = match status {
+                        type_::ThisStatus::ThisMethodWithExplicitThis => Some(this_t),
+                        type_::ThisStatus::ThisFunction | type_::ThisStatus::ThisUnboundMethod => {
+                            let is_implicit_dummy = matches!(
+                                this_t.deref(),
+                                TypeInner::DefT(
+                                    r,
+                                    deref!(DefTInner::MixedT(
+                                        type_::MixedFlavor::MixedEverything,
+                                        _
+                                    ))
+                                ) if r.annot_loc().is_none() || r.loc() == ft.def_reason.loc()
+                            );
+                            (!is_implicit_dummy).then_some(this_t)
+                        }
+                        type_::ThisStatus::ThisMethod => None,
+                    };
+                    if let Some(this_t) = explicit_this
+                        && (forbidden_tparams.is_empty() || {
+                            let free_vars = flow_typing_flow_common::type_subst::free_var_finder(
+                                cx, None, this_t,
+                            );
+                            !forbidden_tparams.iter().any(|n| free_vars.contains(n))
+                        })
+                    {
+                        out.push(this_t.dupe());
+                    }
+                }
+                DefTInner::PolyT(deref!(type_::PolyTData { tparams, t_out, .. })) => {
+                    let mut next_forbidden: Vec<SubstName> = forbidden_tparams.to_vec();
+                    next_forbidden.extend(tparams.iter().map(|tp| tp.name.dupe()));
+                    collect_explicit_this(cx, t_out, &next_forbidden, out, found_any_fun);
+                }
+                _ => {}
+            },
+            TypeInner::IntersectionT(_, rep) => {
+                for member in rep.members_iter() {
+                    collect_explicit_this(cx, member, forbidden_tparams, out, found_any_fun);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut this_types = Vec::new();
+    let mut found_any_fun = false;
+    for ct in &concrete {
+        collect_explicit_this(cx, ct, &[], &mut this_types, &mut found_any_fun);
+    }
+    if !found_any_fun || this_types.is_empty() {
+        return Ok(None);
+    }
+    Ok(type_util::union_of_ts_opt(
+        reason.dupe(),
+        this_types,
+        Some(type_::union_rep::UnionKind::ResolvedKind),
+    ))
+}
+
+fn is_self_synthesized_hint<'cx>(cx: &mut Context<'cx>, t: &Type, obj_loc: &ALoc) -> bool {
+    fn check<'cx>(
+        cx: &mut Context<'cx>,
+        t: &Type,
+        obj_loc: &ALoc,
+        visited: &mut std::collections::BTreeSet<i32>,
+    ) -> bool {
+        match t.deref() {
+            TypeInner::OpenT(tvar) => {
+                let id = tvar.id() as i32;
+                if !visited.insert(id) {
+                    return false;
+                }
+                match cx.find_constraints(id) {
+                    type_::constraint::Constraints::Resolved(inner) => {
+                        let inner = inner.dupe();
+                        check(cx, &inner, obj_loc, visited)
+                    }
+                    type_::constraint::Constraints::FullyResolved(state) => {
+                        let state = state.clone();
+                        let inner = cx.force_fully_resolved_tvar(&state);
+                        check(cx, &inner, obj_loc, visited)
+                    }
+                }
+            }
+            TypeInner::DefT(reason, def) if matches!(def.deref(), DefTInner::ObjT(_)) => {
+                reason.def_loc() == obj_loc
+            }
+            TypeInner::UnionT(_, rep) => rep.members_iter().any(|m| check(cx, m, obj_loc, visited)),
+            TypeInner::IntersectionT(_, rep) => {
+                rep.members_iter().any(|m| check(cx, m, obj_loc, visited))
+            }
+            TypeInner::AnnotT(_, inner, _) | TypeInner::EvalT { type_: inner, .. } => {
+                check(cx, inner, obj_loc, visited)
+            }
+            TypeInner::TypeAppT(box_data) => box_data
+                .targs
+                .iter()
+                .any(|targ| check(cx, targ, obj_loc, visited)),
+            _ => false,
+        }
+    }
+    let mut visited = std::collections::BTreeSet::new();
+    check(cx, t, obj_loc, &mut visited)
+}
+
 fn resolve_object_this<'cx>(
     cx: &mut Context<'cx>,
+    def_reason: Reason,
     data: &name_def_types::ObjectThisDefData,
 ) -> Result<Type, CheckExprError> {
-    let tparams_map = mk_tparams_map(cx, &data.tparams_map);
-    let obj_this_t = statement::mk_object_this_type(
-        cx,
-        data.frozen,
-        data.as_const,
-        false,
-        &tparams_map,
-        data.obj_loc.dupe(),
-        &data.obj.properties,
-    )?;
-    for fn_loc in &data.member_this_locs {
-        type_env::bind_function_this(cx, obj_this_t.dupe(), fn_loc.dupe());
+    let mut remaining_members = Vec::new();
+    for (fn_loc, func_hints) in &data.member_this_locs {
+        if !func_hints.is_empty() {
+            let fn_reason = reason::mk_reason(None, fn_loc.dupe());
+            let resolved = resolve_hints(cx, fn_loc.dupe(), func_hints);
+            if let type_::HintEvalResult::HintAvailable(fn_hint_t, _) =
+                type_hint::evaluate_hints(cx, true, true, None, &fn_reason, resolved)?
+                && let Some(explicit_this) =
+                    extract_explicit_contextual_this(cx, &fn_reason, &fn_hint_t)?
+            {
+                type_env::bind_function_this(cx, explicit_this, fn_loc.dupe());
+                continue;
+            }
+        }
+        remaining_members.push(fn_loc.dupe());
+    }
+
+    let obj_this_t = if !data.object_hints.is_empty() {
+        let resolved = resolve_hints(cx, data.obj_loc.dupe(), &data.object_hints);
+        match type_hint::evaluate_hints(cx, true, true, None, &def_reason, resolved)? {
+            type_::HintEvalResult::HintAvailable(ctx_t, _)
+                if !is_self_synthesized_hint(cx, &ctx_t, &data.obj_loc) =>
+            {
+                Some(type_operation_utils::operators::non_maybe(
+                    cx,
+                    &def_reason,
+                    &ctx_t,
+                )?)
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
+
+    let obj_this_t = match obj_this_t {
+        Some(t) => t,
+        None => {
+            let tparams_map = mk_tparams_map(cx, &data.tparams_map);
+            statement::mk_object_this_type(
+                cx,
+                data.frozen,
+                data.as_const,
+                !data.object_hints.is_empty(),
+                &tparams_map,
+                data.obj_loc.dupe(),
+                &data.obj.properties,
+            )?
+        }
+    };
+
+    for fn_loc in remaining_members {
+        type_env::bind_function_this(cx, obj_this_t.dupe(), fn_loc);
     }
     Ok(obj_this_t)
 }
@@ -3464,7 +3638,7 @@ fn resolve<'cx>(
         Def::GeneratorNext(gen_info) => resolve_generator_next(cx, def_reason, gen_info)?,
         Def::DeclaredNamespace(loc, ns, _) => resolve_declare_namespace(cx, loc.dupe(), ns)?,
         Def::MissingThisAnnot => any_t::at(AnySource::AnyError(None), id_loc.dupe()),
-        Def::ObjectThis(data) => resolve_object_this(cx, data)?,
+        Def::ObjectThis(data) => resolve_object_this(cx, def_reason, data)?,
     };
 
     flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {

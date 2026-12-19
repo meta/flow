@@ -4950,7 +4950,7 @@ impl<'a> DefFinder<'a> {
             }
         };
 
-        let mut member_this_locs: Vec<ALoc> = Vec::new();
+        let mut member_this_locs: Vec<(ALoc, AstHints)> = Vec::new();
         for prop in properties.iter() {
             match prop {
                 Property::NormalProperty(normal_prop) => {
@@ -5017,7 +5017,7 @@ impl<'a> DefFinder<'a> {
                                 )
                                 && crate::object_this::uses_this(fn_expr)
                             {
-                                member_this_locs.push(fn_loc.dupe());
+                                member_this_locs.push((fn_loc.dupe(), func_hints.clone()));
                             }
                             self.visit_function_expr(
                                 &func_hints,
@@ -5047,7 +5047,7 @@ impl<'a> DefFinder<'a> {
                                 )
                                 && crate::object_this::uses_this(fn_expr)
                             {
-                                member_this_locs.push(fn_loc.dupe());
+                                member_this_locs.push((fn_loc.dupe(), Vec::new()));
                             }
                             self.visit_function_expr(
                                 &func_hints,
@@ -5077,7 +5077,7 @@ impl<'a> DefFinder<'a> {
                                 )
                                 && crate::object_this::uses_this(fn_expr)
                             {
-                                member_this_locs.push(fn_loc.dupe());
+                                member_this_locs.push((fn_loc.dupe(), Vec::new()));
                             }
                             self.visit_function_expr(
                                 &func_hints,
@@ -5106,13 +5106,14 @@ impl<'a> DefFinder<'a> {
         }
         if self.object_this && !member_this_locs.is_empty() {
             let mut this_write_locs = EnvSet::empty();
-            for fn_loc in &member_this_locs {
+            for (fn_loc, _) in &member_this_locs {
                 this_write_locs.insert(EnvKey::new(DefLocType::FunctionThisLoc, fn_loc.dupe()));
             }
             let frozen = self.frozen_object_loc.as_ref() == Some(&obj_loc);
             let def = Def::ObjectThis(Box::new(ObjectThisDefData {
                 obj_loc: obj_loc.dupe(),
                 obj: expr.clone(),
+                object_hints: object_hints.clone(),
                 member_this_locs,
                 this_write_locs,
                 as_const: self.in_as_const,

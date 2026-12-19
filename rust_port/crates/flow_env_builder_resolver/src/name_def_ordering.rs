@@ -3953,6 +3953,32 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 &data.tparams_map,
                 EnvMap::empty(),
             );
+            state = depends_of_hints::<Cx, Fl>(
+                cx,
+                autocomplete_hooks,
+                this_super_dep_loc_map,
+                env_values,
+                env_entries,
+                providers,
+                declare_namespace_read_paths,
+                refinement_of_id,
+                &data.object_hints,
+                state,
+            );
+            for (_, func_hints) in &data.member_this_locs {
+                state = depends_of_hints::<Cx, Fl>(
+                    cx,
+                    autocomplete_hooks,
+                    this_super_dep_loc_map,
+                    env_values,
+                    env_entries,
+                    providers,
+                    declare_namespace_read_paths,
+                    refinement_of_id,
+                    func_hints,
+                    state,
+                );
+            }
             let jsdoc_types = cx.jsdoc_types();
             for prop in data.obj.properties.iter() {
                 match prop {
@@ -4235,7 +4261,13 @@ fn recursively_resolvable(def: &Def) -> bool {
             ..
         }))
         | Def::Component(_) => true,
-        Def::ObjectThis(data) => data.obj.properties.iter().all(|prop| {
+        Def::ObjectThis(data) => {
+            data.object_hints.is_empty()
+                && data
+                    .member_this_locs
+                    .iter()
+                    .all(|(_, hints)| hints.is_empty())
+                && data.obj.properties.iter().all(|prop| {
             use ast::expression::ExpressionInner;
             use ast::expression::object::Key;
             use ast::expression::object::NormalProperty;
@@ -4303,7 +4335,8 @@ fn recursively_resolvable(def: &Def) -> bool {
                     }
                 },
             }
-        }),
+        })
+        }
         Def::MatchCasePattern(_) | Def::ExpressionDef(_)
         | Def::Update { .. }
         | Def::MemberAssign(_)

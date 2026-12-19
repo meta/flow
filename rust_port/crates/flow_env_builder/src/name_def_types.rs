@@ -412,9 +412,10 @@ pub struct ImportData {
 pub struct ObjectThisDefData {
     pub obj_loc: ALoc,
     pub obj: ast::expression::Object<ALoc, ALoc>,
-    /// `fn_loc` for each direct object-`this` member without an explicit `this` param
+    pub object_hints: AstHints,
+    /// `(fn_loc, func_hints)` for each direct object-`this` member without an explicit `this` param
     /// that references `this`.
-    pub member_this_locs: Vec<ALoc>,
+    pub member_this_locs: Vec<(ALoc, AstHints)>,
     pub this_write_locs: EnvSet<ALoc>,
     pub as_const: bool,
     pub frozen: bool,

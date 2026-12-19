@@ -347,6 +347,232 @@ Unexpected use of `this` type. [illegal-this]
                    ^^^^
 
 
+Error ---------------------------------------------------------------------------------------------- contextual.js:11:18
+
+Cannot call `withExplicitThis.m` because property `f`, property `m`, and property `x` are extra in object literal [1]
+but missing in `{y: string}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   contextual.js:11:18
+   11| withExplicitThis.m(); // error: receiver incompatible with {y: string}
+                        ^
+
+References:
+   contextual.js:2:26
+                                v
+    2| const withExplicitThis = {
+    3|   x: 1,
+    4|   m(this: {y: string}) {
+    5|     return this.y;
+    6|   },
+    7|   f: function (this: {z: boolean}) {
+    8|     return this.z;
+    9|   },
+   10| };
+       ^ [1]
+   contextual.js:4:11
+    4|   m(this: {y: string}) {
+                 ^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:11:18
+
+Cannot call `withExplicitThis.m` because property `y` is missing in object literal [1] but exists in `{y: string}` [2].
+[incompatible-type]
+
+   contextual.js:11:18
+   11| withExplicitThis.m(); // error: receiver incompatible with {y: string}
+                        ^
+
+References:
+   contextual.js:2:26
+                                v
+    2| const withExplicitThis = {
+    3|   x: 1,
+    4|   m(this: {y: string}) {
+    5|     return this.y;
+    6|   },
+    7|   f: function (this: {z: boolean}) {
+    8|     return this.z;
+    9|   },
+   10| };
+       ^ [1]
+   contextual.js:4:11
+    4|   m(this: {y: string}) {
+                 ^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:12:18
+
+Cannot call `withExplicitThis.f` because property `f`, property `m`, and property `x` are extra in object literal [1]
+but missing in `{z: boolean}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   contextual.js:12:18
+   12| withExplicitThis.f(); // error: receiver incompatible with {z: boolean}
+                        ^
+
+References:
+   contextual.js:2:26
+                                v
+    2| const withExplicitThis = {
+    3|   x: 1,
+    4|   m(this: {y: string}) {
+    5|     return this.y;
+    6|   },
+    7|   f: function (this: {z: boolean}) {
+    8|     return this.z;
+    9|   },
+   10| };
+       ^ [1]
+   contextual.js:7:22
+    7|   f: function (this: {z: boolean}) {
+                            ^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:12:18
+
+Cannot call `withExplicitThis.f` because property `z` is missing in object literal [1] but exists in `{z: boolean}` [2].
+[incompatible-type]
+
+   contextual.js:12:18
+   12| withExplicitThis.f(); // error: receiver incompatible with {z: boolean}
+                        ^
+
+References:
+   contextual.js:2:26
+                                v
+    2| const withExplicitThis = {
+    3|   x: 1,
+    4|   m(this: {y: string}) {
+    5|     return this.y;
+    6|   },
+    7|   f: function (this: {z: boolean}) {
+    8|     return this.z;
+    9|   },
+   10| };
+       ^ [1]
+   contextual.js:7:22
+    7|   f: function (this: {z: boolean}) {
+                            ^^^^^^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:48:17
+
+Cannot get `this.x` because property `x` is missing in `unknown` [1]. [incompatible-use]
+
+   contextual.js:48:17
+   48|     return this.x; // error: x missing in unknown
+                       ^
+
+References:
+   contextual.js:45:19
+   45| const ctxUnknown: unknown = {
+                         ^^^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:56:17
+
+Cannot get `this.x` because property `x` is missing in `{...}` [1]. [prop-missing]
+
+   contextual.js:56:17
+   56|     return this.x; // error: x missing in {...}
+                       ^
+
+References:
+   contextual.js:53:20
+   53| const ctxEmptyObj: {...} = {
+                          ^^^^^ [1]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:79:10
+
+Cannot get `this.x` because property `x` is missing in `unknown` [1]. [incompatible-use]
+
+   contextual.js:79:10
+   79|     this.x; // error: x missing in unknown
+                ^
+
+References:
+   contextual.js:74:11
+   74|   m(this: unknown): void,
+                 ^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- contextual.js:91:5
+
+Cannot call `u` as a standalone function because its `this` parameter requires `{m(): number, x: number}` [1] as the
+receiver. Call it as a method, or bind it to its receiver before calling it. [incompatible-exact]
+
+   contextual.js:91:5
+   91|     u(); // error: standalone call missing receiver
+           ^
+
+References:
+   contextual.js:89:4
+          v-----------
+   89|   m(): number {
+   90|     const u = this.m;
+   91|     u(); // error: standalone call missing receiver
+   92|     this.x = 2; // ok: x is widened to number
+   93|     return this.x;
+   94|   },
+         ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- contextual.js:97:1
+
+Cannot cast `idObj.m()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   contextual.js:97:1
+   97| idObj.m() as string; // error: number ~> string
+       ^^^^^^^^^
+
+References:
+   contextual.js:89:8
+   89|   m(): number {
+              ^^^^^^ [1]
+   contextual.js:97:14
+   97| idObj.m() as string; // error: number ~> string
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:108:3
+
+Cannot assign `id(...)` to `idWithObjHintErr` because in property `m` > the `this` parameter:
+`{m(): number, x: number}` [1] is incompatible with `unknown` [2]. [incompatible-type]
+
+   contextual.js:108:3
+          v----
+   108|   m() {
+   109|     return this.x;
+   110|   },
+          ^
+
+References:
+   contextual.js:106:25
+   106| const idWithObjHintErr: {x: number, m(): number} = id({
+                                ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   contextual.js:106:38
+   106| const idWithObjHintErr: {x: number, m(): number} = id({
+                                             ^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------- contextual.js:124:1
+
+Cannot cast `constrainedObj.m()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   contextual.js:124:1
+   124| constrainedObj.m() as string; // error: number ~> string
+        ^^^^^^^^^^^^^^^^^^
+
+References:
+   contextual.js:119:8
+   119|   m(): number {
+               ^^^^^^ [1]
+   contextual.js:124:23
+   124| constrainedObj.m() as string; // error: number ~> string
+                              ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------------- import_exported.js:4:1
 
 Cannot cast `exportedObj.m()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -548,4 +774,4 @@ References:
 
 
 
-Found 27 errors
+Found 38 errors
