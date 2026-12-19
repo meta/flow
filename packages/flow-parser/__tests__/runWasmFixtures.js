@@ -98,20 +98,6 @@ const EXPECTED_PACKAGE_ERRORS = new Map([
     'type_param_colon_bounds',
     'typescript_file',
   ].map(name => [`oxc_type_feature_parser_rules/${name}`, []]),
-  [
-    'oxc_type_feature_parser_rules/newlines',
-    [
-      {
-        loc: {
-          start: {line: 3, column: 5},
-          end: {line: 3, column: 6},
-          source: null,
-        },
-        message: 'Unexpected token `(`, expected the token `,`',
-        range: [26, 27],
-      },
-    ],
-  ],
 ]);
 
 // Walk directory tree returning sorted list of files relative to root.

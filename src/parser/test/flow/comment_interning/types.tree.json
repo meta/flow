@@ -1,7 +1,7 @@
 {
   "type":"Program",
   "loc":{"source":null,"start":{"line":1,"column":0},"end":{"line":54,"column":0}},
-  "range":[0,2011],
+  "range":[0,2024],
   "body":[
     {
       "type":"TypeAlias",
@@ -1145,77 +1145,89 @@
       }
     },
     {
-      "type":"TypeAlias",
-      "loc":{"source":null,"start":{"line":48,"column":0},"end":{"line":49,"column":25}},
-      "range":[1868,1927],
+      "type":"InterfaceDeclaration",
+      "loc":{"source":null,"start":{"line":48,"column":0},"end":{"line":49,"column":27}},
+      "range":[1868,1940],
       "id":{
         "type":"Identifier",
-        "loc":{"source":null,"start":{"line":48,"column":5},"end":{"line":48,"column":11}},
-        "range":[1873,1879],
+        "loc":{"source":null,"start":{"line":48,"column":10},"end":{"line":48,"column":16}},
+        "range":[1878,1884],
         "name":"Test16",
         "typeAnnotation":null,
         "optional":false
       },
       "typeParameters":null,
-      "right":{
-        "type":"GenericTypeAnnotation",
-        "loc":{"source":null,"start":{"line":48,"column":14},"end":{"line":49,"column":24}},
-        "range":[1882,1926],
-        "id":{
-          "type":"Identifier",
-          "trailingComments":[
-            {
-              "type":"Block",
-              "loc":{"source":null,"start":{"line":48,"column":18},"end":{"line":48,"column":33}},
-              "range":[1886,1901],
-              "value":" 16.1 T id "
-            }
-          ],
-          "loc":{"source":null,"start":{"line":48,"column":14},"end":{"line":48,"column":17}},
-          "range":[1882,1885],
-          "name":"Foo",
-          "typeAnnotation":null,
-          "optional":false
-        },
-        "typeArguments":{
-          "type":"TypeParameterInstantiation",
-          "leadingComments":[
-            {
-              "type":"Block",
-              "loc":{"source":null,"start":{"line":49,"column":2},"end":{"line":49,"column":20}},
-              "range":[1904,1922],
-              "value":" 16.2 L targs "
-            }
-          ],
-          "loc":{"source":null,"start":{"line":49,"column":21},"end":{"line":49,"column":24}},
-          "range":[1923,1926],
-          "params":[
-            {
-              "type":"GenericTypeAnnotation",
-              "loc":{"source":null,"start":{"line":49,"column":22},"end":{"line":49,"column":23}},
-              "range":[1924,1925],
-              "id":{
-                "type":"Identifier",
+      "body":{
+        "type":"ObjectTypeAnnotation",
+        "loc":{"source":null,"start":{"line":49,"column":25},"end":{"line":49,"column":27}},
+        "range":[1938,1940],
+        "exact":false,
+        "properties":[],
+        "indexers":[],
+        "callProperties":[],
+        "internalSlots":[]
+      },
+      "extends":[
+        {
+          "type":"InterfaceExtends",
+          "loc":{"source":null,"start":{"line":48,"column":25},"end":{"line":49,"column":24}},
+          "range":[1893,1937],
+          "id":{
+            "type":"Identifier",
+            "trailingComments":[
+              {
+                "type":"Block",
+                "loc":{"source":null,"start":{"line":48,"column":29},"end":{"line":48,"column":44}},
+                "range":[1897,1912],
+                "value":" 16.1 T id "
+              }
+            ],
+            "loc":{"source":null,"start":{"line":48,"column":25},"end":{"line":48,"column":28}},
+            "range":[1893,1896],
+            "name":"Foo",
+            "typeAnnotation":null,
+            "optional":false
+          },
+          "typeArguments":{
+            "type":"TypeParameterInstantiation",
+            "leadingComments":[
+              {
+                "type":"Block",
+                "loc":{"source":null,"start":{"line":49,"column":2},"end":{"line":49,"column":20}},
+                "range":[1915,1933],
+                "value":" 16.2 L targs "
+              }
+            ],
+            "loc":{"source":null,"start":{"line":49,"column":21},"end":{"line":49,"column":24}},
+            "range":[1934,1937],
+            "params":[
+              {
+                "type":"GenericTypeAnnotation",
                 "loc":{"source":null,"start":{"line":49,"column":22},"end":{"line":49,"column":23}},
-                "range":[1924,1925],
-                "name":"T",
-                "typeAnnotation":null,
-                "optional":false
-              },
-              "typeArguments":null
-            }
-          ]
+                "range":[1935,1936],
+                "id":{
+                  "type":"Identifier",
+                  "loc":{"source":null,"start":{"line":49,"column":22},"end":{"line":49,"column":23}},
+                  "range":[1935,1936],
+                  "name":"T",
+                  "typeAnnotation":null,
+                  "optional":false
+                },
+                "typeArguments":null
+              }
+            ]
+          }
         }
-      }
+      ]
     },
     {
       "type":"TypeAlias",
       "loc":{"source":null,"start":{"line":51,"column":0},"end":{"line":51,"column":38}},
-      "range":[1929,1967],
+      "range":[1942,1980],
       "id":{
         "type":"Identifier",
         "loc":{"source":null,"start":{"line":51,"column":5},"end":{"line":51,"column":11}},
-        "range":[1934,1940],
+        "range":[1947,1953],
         "name":"Test17",
         "typeAnnotation":null,
         "optional":false
@@ -1224,11 +1236,11 @@
       "right":{
         "type":"GenericTypeAnnotation",
         "loc":{"source":null,"start":{"line":51,"column":14},"end":{"line":51,"column":37}},
-        "range":[1943,1966],
+        "range":[1956,1979],
         "id":{
           "type":"Identifier",
           "loc":{"source":null,"start":{"line":51,"column":14},"end":{"line":51,"column":17}},
-          "range":[1943,1946],
+          "range":[1956,1959],
           "name":"Foo",
           "typeAnnotation":null,
           "optional":false
@@ -1239,12 +1251,12 @@
             {
               "type":"Block",
               "loc":{"source":null,"start":{"line":51,"column":18},"end":{"line":51,"column":36}},
-              "range":[1947,1965],
+              "range":[1960,1978],
               "value":" 17.1 I targs "
             }
           ],
           "loc":{"source":null,"start":{"line":51,"column":17},"end":{"line":51,"column":37}},
-          "range":[1946,1966],
+          "range":[1959,1979],
           "params":[]
         }
       }
@@ -1252,11 +1264,11 @@
     {
       "type":"TypeAlias",
       "loc":{"source":null,"start":{"line":53,"column":0},"end":{"line":53,"column":41}},
-      "range":[1969,2010],
+      "range":[1982,2023],
       "id":{
         "type":"Identifier",
         "loc":{"source":null,"start":{"line":53,"column":5},"end":{"line":53,"column":11}},
-        "range":[1974,1980],
+        "range":[1987,1993],
         "name":"Test18",
         "typeAnnotation":null,
         "optional":false
@@ -1265,11 +1277,11 @@
       "right":{
         "type":"GenericTypeAnnotation",
         "loc":{"source":null,"start":{"line":53,"column":14},"end":{"line":53,"column":40}},
-        "range":[1983,2009],
+        "range":[1996,2022],
         "id":{
           "type":"Identifier",
           "loc":{"source":null,"start":{"line":53,"column":14},"end":{"line":53,"column":17}},
-          "range":[1983,1986],
+          "range":[1996,1999],
           "name":"Foo",
           "typeAnnotation":null,
           "optional":false
@@ -1280,21 +1292,21 @@
             {
               "type":"Block",
               "loc":{"source":null,"start":{"line":53,"column":21},"end":{"line":53,"column":39}},
-              "range":[1990,2008],
+              "range":[2003,2021],
               "value":" 18.1 I targs "
             }
           ],
           "loc":{"source":null,"start":{"line":53,"column":17},"end":{"line":53,"column":40}},
-          "range":[1986,2009],
+          "range":[1999,2022],
           "params":[
             {
               "type":"GenericTypeAnnotation",
               "loc":{"source":null,"start":{"line":53,"column":18},"end":{"line":53,"column":19}},
-              "range":[1987,1988],
+              "range":[2000,2001],
               "id":{
                 "type":"Identifier",
                 "loc":{"source":null,"start":{"line":53,"column":18},"end":{"line":53,"column":19}},
-                "range":[1987,1988],
+                "range":[2000,2001],
                 "name":"a",
                 "typeAnnotation":null,
                 "optional":false
@@ -1729,26 +1741,26 @@
     },
     {
       "type":"Block",
-      "loc":{"source":null,"start":{"line":48,"column":18},"end":{"line":48,"column":33}},
-      "range":[1886,1901],
+      "loc":{"source":null,"start":{"line":48,"column":29},"end":{"line":48,"column":44}},
+      "range":[1897,1912],
       "value":" 16.1 T id "
     },
     {
       "type":"Block",
       "loc":{"source":null,"start":{"line":49,"column":2},"end":{"line":49,"column":20}},
-      "range":[1904,1922],
+      "range":[1915,1933],
       "value":" 16.2 L targs "
     },
     {
       "type":"Block",
       "loc":{"source":null,"start":{"line":51,"column":18},"end":{"line":51,"column":36}},
-      "range":[1947,1965],
+      "range":[1960,1978],
       "value":" 17.1 I targs "
     },
     {
       "type":"Block",
       "loc":{"source":null,"start":{"line":53,"column":21},"end":{"line":53,"column":39}},
-      "range":[1990,2008],
+      "range":[2003,2021],
       "value":" 18.1 I targs "
     }
   ]

@@ -247,7 +247,7 @@ fn conditional_with(
     start_loc: Loc,
     check_type: types::Type<Loc, Loc>,
 ) -> Result<types::Type<Loc, Loc>, Rollback> {
-    if env.oxc_type_feature_parser_rules() && peek::is_line_terminator(env) {
+    if peek::is_line_terminator(env) {
         return Ok(check_type);
     }
     match peek::token(env) {
@@ -820,7 +820,10 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                 let mut tparams = type_params(env)?;
                 comment_attachment::type_params_remove_trailing(env, tparams.as_mut());
                 let mut params = component_param_list(env)?;
-                let renders = if peek::is_renders_ident(env) {
+                let renders = if peek::is_line_terminator(env) {
+                    comment_attachment::component_type_params_remove_trailing(env, &mut params);
+                    types::ComponentRendersAnnotation::MissingRenders(peek::loc_skip_lookahead(env))
+                } else if peek::is_renders_ident(env) {
                     let mut renders = renders_annotation_opt(env)?;
                     comment_attachment::component_renders_annotation_remove_trailing(
                         env,
@@ -1031,7 +1034,9 @@ fn primary(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
                     let bound = try_parse::or_else(
                         env,
                         |env| {
-                            if !eat::maybe(env, TokenKind::TExtends)? {
+                            if peek::is_line_terminator(env)
+                                || !eat::maybe(env, TokenKind::TExtends)?
+                            {
                                 return Err(Rollback);
                             }
                             let bound = parse_union_no_wrap(env)?;
@@ -4323,7 +4328,7 @@ fn interface_helper(
     fn supers(env: &mut ParserEnv) -> Result<Vec<(Loc, types::Generic<Loc, Loc>)>, Rollback> {
         let mut supers = Vec::new();
         loop {
-            supers.push(generic(env)?);
+            supers.push(generic_heritage(env)?);
             if eat::maybe(env, TokenKind::TComma)? {
                 continue;
             } else {
@@ -4604,6 +4609,17 @@ fn type_args(env: &mut ParserEnv) -> Result<Option<types::TypeArgs<Loc, Loc>>, R
 }
 
 pub fn generic(env: &mut ParserEnv) -> Result<(Loc, types::Generic<Loc, Loc>), Rollback> {
+    generic_inner(env, false)
+}
+
+fn generic_heritage(env: &mut ParserEnv) -> Result<(Loc, types::Generic<Loc, Loc>), Rollback> {
+    generic_inner(env, true)
+}
+
+fn generic_inner(
+    env: &mut ParserEnv,
+    allow_newline_before_targs: bool,
+) -> Result<(Loc, types::Generic<Loc, Loc>), Rollback> {
     if let TokenKind::TIdentifier { value, raw, .. } = peek::token(env)
         && value != raw
         && matches!(value.as_str(), "infer" | "unique")
@@ -4611,12 +4627,13 @@ pub fn generic(env: &mut ParserEnv) -> Result<(Loc, types::Generic<Loc, Loc>), R
         env.error(ParseError::UnexpectedReservedType)?;
     }
     let id = type_identifier(env)?;
-    raw_generic_with_identifier(env, id)
+    raw_generic_with_identifier(env, id, allow_newline_before_targs)
 }
 
 fn raw_generic_with_identifier(
     env: &mut ParserEnv,
     id: Identifier<Loc, Loc>,
+    allow_newline_before_targs: bool,
 ) -> Result<(Loc, types::Generic<Loc, Loc>), Rollback> {
     fn identifier_helper(
         env: &mut ParserEnv,
@@ -4647,14 +4664,18 @@ fn raw_generic_with_identifier(
         let id = (id.loc.dupe(), types::generic::Identifier::Unqualified(id));
         let (_, id) = identifier_helper(env, id)?;
 
-        if env.in_jsdoc_type()
+        let ate_jsdoc_dot = env.in_jsdoc_type()
             && peek::token(env) == &TokenKind::TPeriod
-            && peek::token_after_current_is_less_than(env)
-        {
+            && peek::token_after_current_is_less_than(env);
+        if ate_jsdoc_dot {
             eat::token(env)?;
         }
 
-        let has_targs = type_reference_args_follow(env);
+        let has_targs = if allow_newline_before_targs || ate_jsdoc_dot {
+            peek::token(env) == &TokenKind::TLessThan
+        } else {
+            type_reference_args_follow(env)
+        };
         let id = if !has_targs {
             id
         } else if let Some(mut remover) = comment_attachment::trailing_and_remover(env).remover {
@@ -4672,11 +4693,10 @@ fn raw_generic_with_identifier(
     })
 }
 
-/// Whether type arguments of a type reference follow. TypeScript only reads
-/// them from the same line as the reference.
+/// Whether type arguments of a type reference follow. Type arguments must be
+/// on the same line as the reference.
 fn type_reference_args_follow(env: &mut ParserEnv) -> bool {
-    peek::token(env) == &TokenKind::TLessThan
-        && !(env.oxc_type_feature_parser_rules() && peek::is_line_terminator(env))
+    peek::token(env) == &TokenKind::TLessThan && !peek::is_line_terminator(env)
 }
 
 fn import_type_generic(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rollback> {
@@ -4748,13 +4768,17 @@ fn import_type_generic(env: &mut ParserEnv) -> Result<types::Type<Loc, Loc>, Rol
         }
 
         let (_, id) = qualification;
-        if env.in_jsdoc_type()
+        let ate_jsdoc_dot = env.in_jsdoc_type()
             && peek::token(env) == &TokenKind::TPeriod
-            && peek::token_after_current_is_less_than(env)
-        {
+            && peek::token_after_current_is_less_than(env);
+        if ate_jsdoc_dot {
             eat::token(env)?;
         }
-        let has_targs = type_reference_args_follow(env);
+        let has_targs = if ate_jsdoc_dot {
+            peek::token(env) == &TokenKind::TLessThan
+        } else {
+            type_reference_args_follow(env)
+        };
         let id = if !has_targs {
             id
         } else if let Some(mut remover) = comment_attachment::trailing_and_remover(env).remover {
@@ -5624,7 +5648,7 @@ pub(super) fn parse_function_return_annotation_and_predicate_opt(
 pub(super) fn parse_generic(
     env: &mut ParserEnv,
 ) -> Result<(Loc, types::Generic<Loc, Loc>), Rollback> {
-    wrap(env, generic)
+    wrap(env, generic_heritage)
 }
 
 pub(super) fn parse_renders_annotation_opt(

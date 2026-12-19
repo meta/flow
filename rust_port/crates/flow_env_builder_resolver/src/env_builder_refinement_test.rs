@@ -6698,8 +6698,7 @@ fn test_conditional_type_with_infer() {
         None,
         r#"
 // TS behavior: https://www.typescriptlang.org/play?#code/C4TwDgpgBAYg9nKBeKBLAdgMwgJygQSggA9gJ0ATAZygAoNs8AhI086tLXKAYSgH5OjKABEoALiHcAogEoBUANr4ANExU8VIldIC6EpavWbtegNxA
-type Foo = infer A
-    extends (infer B extends infer C ? infer D : infer E)
+type Foo = infer A extends (infer B extends infer C ? infer D : infer E)
     ? [A,B,C,D,E]
     : [A,B,C,D,E];
 "#,
@@ -6707,34 +6706,34 @@ type Foo = infer A
     assert_eq!(
         result,
         r#"[
+  (4, 7) to (4, 8) => {
+    Global A
+  };
+  (4, 9) to (4, 10) => {
+    (3, 34) to (3, 35): (`B`)
+  };
+  (4, 11) to (4, 12) => {
+    Global C
+  };
+  (4, 13) to (4, 14) => {
+    (3, 60) to (3, 61): (`D`)
+  };
+  (4, 15) to (4, 16) => {
+    (3, 70) to (3, 71): (`E`)
+  };
   (5, 7) to (5, 8) => {
     Global A
   };
   (5, 9) to (5, 10) => {
-    (4, 19) to (4, 20): (`B`)
+    Global B
   };
   (5, 11) to (5, 12) => {
     Global C
   };
   (5, 13) to (5, 14) => {
-    (4, 45) to (4, 46): (`D`)
-  };
-  (5, 15) to (5, 16) => {
-    (4, 55) to (4, 56): (`E`)
-  };
-  (6, 7) to (6, 8) => {
-    Global A
-  };
-  (6, 9) to (6, 10) => {
-    Global B
-  };
-  (6, 11) to (6, 12) => {
-    Global C
-  };
-  (6, 13) to (6, 14) => {
     Global D
   };
-  (6, 15) to (6, 16) => {
+  (5, 15) to (5, 16) => {
     Global E
   }]"#
     );

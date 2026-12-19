@@ -37,6 +37,7 @@ test.each([
   'type T = {\n  foo: boolean\n  bar: boolean\n}',
   'type T = {|\n  foo: boolean\n  bar: boolean\n|}',
   'type T = {\n  foo: boolean\n  ...\n}',
+  'type T = {\n  a: B\n  <T>(x: T): void\n  extends: boolean\n  [key: string]: number\n}',
 ])('%s', code => {
   const ast = parse(code);
   expect(ast.body).toMatchObject([{right: {type: 'ObjectTypeAnnotation'}}]);

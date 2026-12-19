@@ -1627,4 +1627,28 @@ mod tests {
             assert!(!errors.is_empty(), "expected error for {file:?}: {source}");
         }
     }
+
+    #[test]
+    fn object_type_newline_disambiguation() {
+        let opts = ParseOptions {
+            components: true,
+            ..crate::PERMISSIVE_PARSE_OPTIONS
+        };
+        for source in [
+            "type T = {\n  a: B\n  <T>(x: T): void\n}",
+            "type T = {\n  a: import('m').B\n  <T>(x: T): void\n}",
+            "type T = {\n  a: B\n  extends: boolean\n}",
+            "type Extract<X> = X extends {\n  a: infer U\n  extends: boolean\n} ? U : empty;",
+            "type T = {\n  a: component()\n  renders: boolean\n  b: component()\n  renders?: boolean\n  c: component()\n  renders(): void\n}",
+            "interface I extends Foo\n  <T> {}",
+        ] {
+            let (_, errors) =
+                parse_program_without_file(false, None, Some(opts.clone()), Ok(source));
+            assert!(errors.is_empty(), "{source}: {errors:?}");
+        }
+
+        // JSDoc `Array.\n<string>` keeps its type arguments after the consumed dot.
+        let doc = crate::jsdoc::parse("*\n * @type {Array.\n *   <string>}\n ").unwrap();
+        assert!(doc.parse_type(&crate::loc::LOC_NONE).is_some());
+    }
 }
