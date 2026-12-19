@@ -27,6 +27,17 @@ pub trait Context {
     fn augments_module(&mut self, _name: &str) -> bool {
         false
     }
+    /// Whether the augmentation target (`None` = global scope, `Some(spec)` = augmented module)
+    /// declares `name` in the type namespace (including classes, enums, namespaces, and
+    /// namespace-merged functions/variables).
+    fn has_augmentation_target_type(&mut self, _module: Option<&str>, _name: &str) -> bool {
+        false
+    }
+    /// Whether the augmentation target (`None` = global scope, `Some(spec)` = augmented module)
+    /// declares `name` in the value namespace.
+    fn has_augmentation_target_value(&mut self, _module: Option<&str>, _name: &str) -> bool {
+        false
+    }
     fn jsdoc_types(&self) -> flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc> {
         flow_parser_utils::jsdoc_type::JsdocTypeMap::empty()
     }

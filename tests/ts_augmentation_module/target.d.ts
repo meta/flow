@@ -49,3 +49,7 @@ export declare namespace Ns {
     base: number;
   }
 }
+export interface TargetTypeOnly {
+  fromTarget: number;
+}
+export declare const targetValOnly: number;

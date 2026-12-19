@@ -35,6 +35,7 @@ use flow_common::reason::Name;
 use flow_common::reason::Reason;
 use flow_common::subst_name::SubstName;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
+use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::file_key::DCTS_EXT;
 use flow_parser::file_key::DTS_EXT;
@@ -7696,6 +7697,102 @@ pub fn merge_cjs_export_t<'cx>(
         ),
         _ => (None, merge(FlowOrdMap::new(), cx, file, packed)),
     }
+}
+
+fn packed_def_binds_type_in_ts(def: &Pack::PackedDef<Index<Loc>>) -> bool {
+    match def {
+        Def::TypeAlias(_)
+        | Def::OpaqueType(_)
+        | Def::Interface(_)
+        | Def::ClassBinding(_)
+        | Def::DeclareClassBinding(_)
+        | Def::RecordBinding(_)
+        | Def::EnumBinding(_)
+        | Def::NamespaceBinding(_) => true,
+        Def::FunBinding(inner) => !inner.namespace_types.is_empty(),
+        Def::DeclareFun(inner) => !inner.namespace_types.is_empty(),
+        Def::Variable(inner) => !inner.namespace_types.is_empty(),
+        Def::Parameter(_)
+        | Def::ComponentBinding(_)
+        | Def::DisabledComponentBinding(_)
+        | Def::DisabledEnumBinding(_)
+        | Def::DisabledRecordBinding(_) => false,
+    }
+}
+
+/// Every global name that binds a type in TypeScript: `global_types` plus any `global_values`
+/// entry whose declaration also introduces a type or namespace (classes, enums, records,
+/// namespaces, and namespace-merged functions/variables).
+pub fn builtin_type_names(builtins: &packed_type_sig::Builtins<Loc>) -> FlowOrdSet<FlowSmolStr> {
+    let mut result: FlowOrdSet<FlowSmolStr> = builtins.global_types.keys().duped().collect();
+    for (name, idx) in &builtins.global_values {
+        if packed_def_binds_type_in_ts(builtins.local_defs.get(*idx)) {
+            result.insert(name.dupe());
+        }
+    }
+    result
+}
+
+fn packed_module_type_names(
+    local_defs: &Table<Pack::PackedDef<Index<Loc>>>,
+    module_kind: &Pack::ModuleKind<Index<Loc>>,
+) -> FlowOrdSet<FlowSmolStr> {
+    let mut result = FlowOrdSet::new();
+    match module_kind {
+        Pack::ModuleKind::CJSModule { info, .. } => {
+            for name in &info.type_export_keys {
+                result.insert(name.dupe());
+            }
+        }
+        Pack::ModuleKind::ESModule { exports, info, .. } => {
+            for name in &info.type_export_keys {
+                result.insert(name.dupe());
+            }
+            for (name, export) in info.export_keys.iter().zip(exports.iter()) {
+                let def_idx = match export {
+                    Pack::Export::ExportBinding(idx) => Some(*idx),
+                    Pack::Export::ExportDefaultBinding(data) => Some(data.index),
+                    Pack::Export::ExportRef(Pack::PackedRef::LocalRef(local)) => Some(local.index),
+                    _ => None,
+                };
+                if let Some(idx) = def_idx
+                    && packed_def_binds_type_in_ts(local_defs.get(idx))
+                {
+                    result.insert(name.dupe());
+                }
+            }
+        }
+    }
+    result
+}
+
+pub fn builtin_module_type_names(
+    builtins: &packed_type_sig::Builtins<Loc>,
+) -> (
+    FlowOrdMap<FileKey, FlowOrdSet<FlowSmolStr>>,
+    FlowOrdMap<FlowSmolStr, FlowOrdSet<FlowSmolStr>>,
+) {
+    let augmented = builtins
+        .augmented_modules
+        .iter()
+        .map(|(file, module_def)| {
+            (
+                file.dupe(),
+                packed_module_type_names(&builtins.local_defs, &module_def.module_kind),
+            )
+        })
+        .collect();
+    let global = builtins
+        .global_modules
+        .iter()
+        .map(|(name, module_def)| {
+            (
+                name.dupe(),
+                packed_module_type_names(&builtins.local_defs, &module_def.module_kind),
+            )
+        })
+        .collect();
+    (augmented, global)
 }
 
 /// The qualified names (`React.MixedElement`) of the members of library namespaces, keyed by

@@ -484,6 +484,14 @@ mod full_env {
         Value,
     }
 
+    fn value_names_type_in_ts(v: &EnvVal) -> bool {
+        v.kind == BindingsKind::TsImport
+            || v.kind_at_loc
+                .values()
+                .any(|kind| *kind == BindingsKind::DeclaredNamespace)
+            || (v.def_loc.is_none() && v.kind == BindingsKind::Var)
+    }
+
     fn function_scope_read_type_or_value(
         x: &VarKey,
         scope: &FunctionScope,
@@ -494,17 +502,24 @@ mod full_env {
             // A function type's label is only a value. TypeScript keeps the two namespaces apart:
             // a value binding names a type there only if it is an import, which binds both, a
             // namespace, whose types are reached through it (alone or merged with a function), or
-            // a global, which the checker looks up as a builtin of either.
+            // a global, which the checker looks up as a builtin of either. Walk the value stack
+            // in TS so a nearer value-only binding does not hide an outer `TsImport`, namespace,
+            // or top-level global.
+            None if is_ts => {
+                if let Some(stack) = scope.value_local_stacked_env.get(x)
+                    && let Some(v) = stack.iter().rev().find(|v| value_names_type_in_ts(v))
+                {
+                    return Some((v.dupe(), TypeLookupNamespace::Value));
+                }
+                scope
+                    .value_captured
+                    .borrow()
+                    .get(x)
+                    .filter(|v| value_names_type_in_ts(v))
+                    .map(|v| (v.dupe(), TypeLookupNamespace::Value))
+            }
             None => function_scope_read_value(x, scope)
-                .filter(|v| {
-                    v.kind != BindingsKind::FunctionTypeParameter
-                        && (!is_ts
-                            || v.kind == BindingsKind::TsImport
-                            || v.kind_at_loc
-                                .values()
-                                .any(|kind| *kind == BindingsKind::DeclaredNamespace)
-                            || v.def_loc.is_none())
-                })
+                .filter(|v| v.kind != BindingsKind::FunctionTypeParameter)
                 .map(|v| (v, TypeLookupNamespace::Value)),
         }
     }
@@ -1337,12 +1352,12 @@ struct NameResolverState {
     refinement_heap: RefCell<FlowOrdMap<RefinementId, RefinementChain>>,
     latest_refinements: Vec<RefinementMaps>,
     env: FullEnv,
-    /// A set of names that have to be excluded from binding.
-    /// This set is always empty when we are checking normal code. It will only be possibly non-empty
-    /// when we are checking libdef code. In libdefs, this set represents a list of names that we
-    /// have already added to the globals. When we read a name in this set, we will ignore the local
-    /// binding and treat it as a read of global.
-    exclude_syms: FlowOrdSet<FlowSmolStr>,
+    /// Names excluded from binding in the value/type namespaces (libdef globals and
+    /// `declare global` / module-augmentation blocks). Split by namespace so a value-only
+    /// declaration inside `declare global` does not hide an outer type/namespace binding,
+    /// and a type-only declaration does not hide an outer value binding.
+    exclude_value_syms: FlowOrdSet<FlowSmolStr>,
+    exclude_type_syms: FlowOrdSet<FlowSmolStr>,
     /// When an abrupt completion is raised, it falls through any subsequent
     /// straight-line code, until it reaches a merge point in the control-flow
     /// graph. At that point, it can be re-raised if and only if all other reaching
@@ -1448,7 +1463,8 @@ impl NameResolverState {
             refinement_heap: RefCell::new(CACHED_REFI_HEAP.with(|c| c.clone())),
             latest_refinements: Vec::new(),
             env,
-            exclude_syms,
+            exclude_value_syms: exclude_syms.dupe(),
+            exclude_type_syms: exclude_syms,
             abrupt_completion_envs: FlowVector::new(),
             possible_labeled_continues: FlowVector::new(),
             type_guard_name: None,
@@ -2555,7 +2571,11 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
     }
 
     fn is_excluded_ordinary_name(&self, name: &FlowSmolStr) -> bool {
-        self.env_state.exclude_syms.contains(name)
+        self.env_state.exclude_value_syms.contains(name)
+    }
+
+    fn is_excluded_type_name(&self, name: &FlowSmolStr) -> bool {
+        self.env_state.exclude_type_syms.contains(name)
     }
 
     fn new_id(&mut self) -> usize {
@@ -3785,7 +3805,7 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         }
         result.retain(|key, env_val| {
             env_val.kind == BindingsKind::TypeParam
-                || !matches!(key, VarKey::Name(name) if self.is_excluded_ordinary_name(name))
+                || !matches!(key, VarKey::Name(name) if self.is_excluded_type_name(name))
         });
         result
     }
@@ -9817,37 +9837,88 @@ impl<'a, Cx: Context, Fl: Flow<Cx = Cx>> NameResolver<'a, Cx, Fl> {
         loc: ALoc,
         bindings: Bindings<ALoc>,
         statements: &[flow_parser::ast::statement::Statement<ALoc, ALoc>],
+        augmentation_module: Option<&str>,
     ) -> Option<AbruptCompletion> {
-        let names: FlowOrdSet<_> = bindings
-            .to_map()
-            .into_keys()
-            .filter_map(VarKey::into_name)
-            .collect();
-        let global_bindings: BTreeMap<_, _> = names
+        use flow_analysis::bindings::Namespace;
+
+        let mut value_names = FlowOrdSet::new();
+        let mut type_names = FlowOrdSet::new();
+        for (key, (_, entries)) in bindings.to_map() {
+            let VarKey::Name(name) = key else {
+                continue;
+            };
+            let mut has_value = false;
+            let mut has_type = false;
+            for (_, kind) in entries.iter() {
+                let namespaces = kind.namespaces();
+                if namespaces.contains(&Namespace::Value) {
+                    has_value = true;
+                }
+                if namespaces.contains(&Namespace::Type)
+                    || *kind == BindingsKind::DeclaredNamespace
+                    || (!self.is_ts && namespaces.contains(&Namespace::Value))
+                {
+                    has_type = true;
+                }
+            }
+            if has_value
+                || self
+                    .cx
+                    .has_augmentation_target_value(augmentation_module, &name)
+            {
+                value_names.insert(name.dupe());
+            }
+            if has_type
+                || self
+                    .cx
+                    .has_augmentation_target_type(augmentation_module, &name)
+            {
+                type_names.insert(name.dupe());
+            }
+        }
+        let mk_global = |this: &mut Self, name: &FlowSmolStr, kind: BindingsKind| {
+            let key = VarKey::Name(name.dupe());
+            let val = ssa_val::global(&mut this.cache.borrow_mut(), name.dupe());
+            let entry = EnvVal::new(EnvValInner {
+                id: this.env_state.env.add_binding(&key, val.dupe()),
+                havoc: val,
+                writes_by_closure_provider_val: None,
+                def_loc: None,
+                invalidated_by_call: true,
+                invalidated_by_all: true,
+                kind,
+                kind_at_loc: BTreeMap::new(),
+            });
+            (key, entry)
+        };
+        let value_globals: BTreeMap<_, _> = value_names
             .iter()
             .map(|name| {
-                let key = VarKey::Name(name.dupe());
-                let val = ssa_val::global(&mut self.cache.borrow_mut(), name.dupe());
-                let entry = EnvVal::new(EnvValInner {
-                    id: self.env_state.env.add_binding(&key, val.dupe()),
-                    havoc: val,
-                    writes_by_closure_provider_val: None,
-                    def_loc: None,
-                    invalidated_by_call: true,
-                    invalidated_by_all: true,
-                    kind: BindingsKind::Var,
-                    kind_at_loc: BTreeMap::new(),
-                });
-                (key, entry)
+                // Value-only globals carry `DeclaredVar` so TS type lookups skip them and keep
+                // seeing outer `TsImport` / namespace / top-level global type bindings.
+                let kind = if type_names.contains(name) {
+                    BindingsKind::Var
+                } else {
+                    BindingsKind::DeclaredVar
+                };
+                mk_global(self, name, kind)
             })
+            .collect();
+        let type_globals: BTreeMap<_, _> = type_names
+            .iter()
+            .map(|name| mk_global(self, name, BindingsKind::Var))
             .collect();
         let snapshot = self
             .env_state
             .env
-            .push_new_bindings(global_bindings.clone(), global_bindings);
-        let saved_exclude_syms = std::mem::replace(&mut self.env_state.exclude_syms, names);
+            .push_new_bindings(value_globals, type_globals);
+        let saved_exclude_value_syms =
+            std::mem::replace(&mut self.env_state.exclude_value_syms, value_names);
+        let saved_exclude_type_syms =
+            std::mem::replace(&mut self.env_state.exclude_type_syms, type_names);
         let result = self.statements_with_bindings(loc, bindings, statements);
-        self.env_state.exclude_syms = saved_exclude_syms;
+        self.env_state.exclude_value_syms = saved_exclude_value_syms;
+        self.env_state.exclude_type_syms = saved_exclude_type_syms;
         self.pop_env(snapshot);
         result
     }
@@ -13519,17 +13590,24 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
             flow_parser::ast::statement::declare_module::Id::Identifier(id) => id.name.dupe(),
             flow_parser::ast::statement::declare_module::Id::Literal((_, lit)) => lit.value.dupe(),
         };
-        let saved_exclude_syms = std::mem::take(&mut self.env_state.exclude_syms);
+        let saved_exclude_value_syms = std::mem::take(&mut self.env_state.exclude_value_syms);
+        let saved_exclude_type_syms = std::mem::take(&mut self.env_state.exclude_type_syms);
         let saved_declare_module = self.env_state.current_declare_module.replace(module.dupe());
         // Like TypeScript, a name that a module augmentation declares refers to the declaration
         // merged into the module, like a name that a `declare global` block declares.
         if self.cx.augments_module(&module) {
-            self.statements_with_global_bindings(block_loc.dupe(), bindings, statements);
+            self.statements_with_global_bindings(
+                block_loc.dupe(),
+                bindings,
+                statements,
+                Some(module.as_str()),
+            );
         } else {
             self.statements_with_bindings(block_loc.dupe(), bindings, statements);
         }
         self.env_state.current_declare_module = saved_declare_module;
-        self.env_state.exclude_syms = saved_exclude_syms;
+        self.env_state.exclude_value_syms = saved_exclude_value_syms;
+        self.env_state.exclude_type_syms = saved_exclude_type_syms;
         Ok(())
     }
 
@@ -13646,13 +13724,15 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         } else {
             None
         };
-        let saved_exclude_syms = std::mem::take(&mut self.env_state.exclude_syms);
+        let saved_exclude_value_syms = std::mem::take(&mut self.env_state.exclude_value_syms);
+        let saved_exclude_type_syms = std::mem::take(&mut self.env_state.exclude_type_syms);
         let _completion = if matches!(id, Id::Global(_)) {
-            self.statements_with_global_bindings(block_loc.dupe(), bindings, statements)
+            self.statements_with_global_bindings(block_loc.dupe(), bindings, statements, None)
         } else {
             self.statements_with_bindings(block_loc.dupe(), bindings, statements)
         };
-        self.env_state.exclude_syms = saved_exclude_syms;
+        self.env_state.exclude_value_syms = saved_exclude_value_syms;
+        self.env_state.exclude_type_syms = saved_exclude_type_syms;
         if let Some(saved_path) = saved_declare_namespace_path {
             self.env_state
                 .declare_namespace_read_recorder

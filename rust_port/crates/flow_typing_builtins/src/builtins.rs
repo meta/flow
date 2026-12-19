@@ -21,6 +21,7 @@ use flow_common::flow_import_specifier::collect_wildcard_patterns;
 use flow_common::flow_import_specifier::find_wildcard_match;
 use flow_common::reason::Reason;
 use flow_data_structure_wrapper::ord_map::FlowOrdMap;
+use flow_data_structure_wrapper::ord_set::FlowOrdSet;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_lazy::ContextFamily;
 use flow_parser::file_key::FileKey;
@@ -42,12 +43,17 @@ pub type ReadBuiltin<CX, B, T> =
 pub struct Builtins<CX: ContextFamily> {
     original_global_values: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
     original_global_types: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
+    /// Global names that bind a type in TypeScript (both `original_global_types` and
+    /// type-binding entries in `original_global_values`, such as classes/enums/namespaces).
+    global_type_names: FlowOrdSet<FlowSmolStr>,
     original_global_modules: FlowOrdMap<FlowSmolStr, LazyModule<CX>>,
     wildcard_global_modules: WildcardModules<CX>,
     /// UMD globals declared with `export as namespace`. They never shadow the globals above.
     original_global_umd_values: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
     /// Source modules that TypeScript `declare module` blocks augment, with the blocks merged in.
     augmented_modules: FlowOrdMap<FileKey, LazyModule<CX>>,
+    augmented_module_type_names: FlowOrdMap<FileKey, FlowOrdSet<FlowSmolStr>>,
+    global_module_type_names: FlowOrdMap<FlowSmolStr, FlowOrdSet<FlowSmolStr>>,
     /// What the names of the `declare module` blocks of each source file resolve to.
     augmentation_index: Arc<AugmentationIndex>,
     read_value: ReadBuiltin<CX, LazyVal<CX>, (ALoc, Type)>,
@@ -108,6 +114,38 @@ impl<CX: ContextFamily> Builtins<CX> {
     pub fn read_value_opt(&self, cx: &mut CX::Context<'_>, name: &str) -> Option<(ALoc, Type)> {
         let lazy_val = self.original_global_values.get(name)?;
         Some((self.read_value)(cx, lazy_val))
+    }
+
+    pub fn has_value(&self, name: &str) -> bool {
+        self.original_global_values.contains_key(name)
+    }
+
+    pub fn has_type(&self, name: &str) -> bool {
+        self.global_type_names.contains(name)
+    }
+
+    pub fn has_module_augmentation_packed_type(
+        &self,
+        file: &FileKey,
+        module: &str,
+        name: &str,
+    ) -> bool {
+        match self
+            .augmentation_index
+            .module_augmentations
+            .get(file)
+            .and_then(|targets| targets.get(module))
+        {
+            Some(ModuleAugmentationTarget::File(target)) => self
+                .augmented_module_type_names
+                .get(target)
+                .is_some_and(|names| names.contains(name)),
+            Some(ModuleAugmentationTarget::Library(lib_module)) => self
+                .global_module_type_names
+                .get(lib_module.as_str())
+                .is_some_and(|names| names.contains(name)),
+            None => false,
+        }
     }
 
     /// Reads the global type `name` into `cx`, like [Builtins::read_value_opt].
@@ -199,6 +237,7 @@ impl<CX: ContextFamily> Builtins<CX> {
         let wildcard_modules = Rc::new(collect_wildcard_patterns(
             modules.iter().map(|(k, v)| (k.dupe(), v.clone())),
         ));
+        let global_type_names: FlowOrdSet<FlowSmolStr> = types.keys().duped().collect();
         Self::of_name_map_with_readers(
             Rc::new(|cx: &mut CX::Context<'_>, lazy_val: &LazyVal<CX>| {
                 lazy_val.get_forced(cx).clone()
@@ -215,10 +254,13 @@ impl<CX: ContextFamily> Builtins<CX> {
             ),
             values,
             types,
+            global_type_names,
             modules,
             wildcard_modules,
             FlowOrdMap::new(),
             Rc::default(),
+            FlowOrdMap::new(),
+            FlowOrdMap::new(),
             FlowOrdMap::new(),
             Arc::default(),
         )
@@ -226,25 +268,32 @@ impl<CX: ContextFamily> Builtins<CX> {
 
     /// Builtins whose lazy values belong to another context, which `read_value` and
     /// `read_module` force and copy into the context asking for them.
+    #[allow(clippy::too_many_arguments)]
     pub fn of_name_map_with_readers(
         read_value: ReadBuiltin<CX, LazyVal<CX>, (ALoc, Type)>,
         read_module: ReadBuiltin<CX, LazyModule<CX>, (Reason, Result<ModuleType, Type>)>,
         values: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
         types: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
+        global_type_names: FlowOrdSet<FlowSmolStr>,
         modules: FlowOrdMap<FlowSmolStr, LazyModule<CX>>,
         wildcard_modules: WildcardModules<CX>,
         umd_values: FlowOrdMap<FlowSmolStr, LazyVal<CX>>,
         namespace_members: Rc<ALocFuzzyMap<FlowSmolStr>>,
         augmented_modules: FlowOrdMap<FileKey, LazyModule<CX>>,
+        augmented_module_type_names: FlowOrdMap<FileKey, FlowOrdSet<FlowSmolStr>>,
+        global_module_type_names: FlowOrdMap<FlowSmolStr, FlowOrdSet<FlowSmolStr>>,
         augmentation_index: Arc<AugmentationIndex>,
     ) -> Self {
         Builtins {
             original_global_values: values,
             original_global_types: types,
+            global_type_names,
             original_global_modules: modules,
             wildcard_global_modules: wildcard_modules,
             original_global_umd_values: umd_values,
             augmented_modules,
+            augmented_module_type_names,
+            global_module_type_names,
             augmentation_index,
             read_value,
             read_module,

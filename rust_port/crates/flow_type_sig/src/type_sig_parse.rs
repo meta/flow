@@ -3442,9 +3442,9 @@ pub(crate) mod scope {
                     parent,
                     global_target,
                     local_values,
-                    ..
+                    local_types,
                 } => {
-                    if local_values.contains(name)
+                    if (local_values.contains(name) || local_types.contains(name))
                         && let Some(binding) = lookup_value(scopes, *global_target, name)
                     {
                         return Some(binding);
@@ -3814,19 +3814,12 @@ pub(crate) mod scope {
                         id = *parent;
                     }
                 },
-                Scope::GlobalAugmentation {
+                Scope::Lexical {
                     parent,
                     values,
                     types,
-                } => match lookup_scope(name, values, types, is_ts)
-                    .or_else(|| values.get(name).map(|b| b.dupe()))
-                {
-                    Some(binding) => return Some((binding, id)),
-                    None => {
-                        id = *parent;
-                    }
-                },
-                Scope::Lexical {
+                }
+                | Scope::GlobalAugmentation {
                     parent,
                     values,
                     types,

@@ -45,3 +45,22 @@ declare namespace GlobalNs {
     base: number;
   }
 }
+
+declare interface Console {
+  domLog(): number;
+}
+declare var console: Console;
+
+declare module 'node:console' {
+  namespace console {
+    interface Console {
+      readonly Console: {
+        prototype: Console;
+        new (): Console;
+      };
+      customLog(msg: string): boolean;
+    }
+  }
+  var console: console.Console;
+  export = console;
+}

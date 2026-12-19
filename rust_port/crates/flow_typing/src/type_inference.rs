@@ -703,6 +703,51 @@ impl<'a, 'cx> dependency_sigs::Context for DepSigsContext<'a, 'cx> {
         self.0.builtins().augments_module(&file, name)
     }
 
+    fn has_augmentation_target_type(&mut self, module: Option<&str>, name: &str) -> bool {
+        match module {
+            None => self.0.builtins().has_type(name),
+            Some(module_name) => {
+                let file = self.0.file().dupe();
+                let builtins = self.0.builtins();
+                if builtins.has_module_augmentation_packed_type(&file, module_name, name) {
+                    return true;
+                }
+                let Some((_, Ok(module_t))) =
+                    builtins.read_module_augmentation_opt(self.0, &file, module_name)
+                else {
+                    return false;
+                };
+                let key = flow_common::reason::Name::new(FlowSmolStr::new(name));
+                self.0
+                    .find_exports(module_t.module_export_types.type_exports_tmap)
+                    .contains_key(&key)
+            }
+        }
+    }
+
+    fn has_augmentation_target_value(&mut self, module: Option<&str>, name: &str) -> bool {
+        match module {
+            None => self.0.builtins().has_value(name),
+            Some(module_name) => {
+                let file = self.0.file().dupe();
+                let builtins = self.0.builtins();
+                let Some((_, Ok(module_t))) =
+                    builtins.read_module_augmentation_opt(self.0, &file, module_name)
+                else {
+                    return false;
+                };
+                let key = flow_common::reason::Name::new(FlowSmolStr::new(name));
+                self.0
+                    .find_exports(module_t.module_export_types.value_exports_tmap)
+                    .contains_key(&key)
+                    || self
+                        .0
+                        .find_exports(module_t.module_export_types.type_only_value_exports_tmap)
+                        .contains_key(&key)
+            }
+        }
+    }
+
     fn jsdoc_types(&self) -> flow_parser_utils::jsdoc_type::JsdocTypeMap<ALoc> {
         self.0.jsdoc_types()
     }

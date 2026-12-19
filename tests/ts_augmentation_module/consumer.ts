@@ -122,6 +122,18 @@ declare const mungedThing: MungedThing;
 const mungedName: string = mungedThing.widget.name;
 const libCtorId: number = new LibNs.Ctor().libId;
 
+import type {
+  AugTargetValOnlyTypeof,
+  AugUsesImportedDep,
+  AugUsesTargetTypeOnly,
+} from './target';
+declare const augUsesDep: AugUsesImportedDep;
+const augDepId: number = augUsesDep.p.id;
+declare const augUsesTarget: AugUsesTargetTypeOnly;
+const augTargetNum: number = augUsesTarget.x.fromTarget;
+declare const augTargetValTypeof: AugTargetValOnlyTypeof;
+const augTargetValNum: number = augTargetValTypeof;
+
 // Negative checks — these MUST error:
 const bad1: string = widget.payload.id; // error: number ~> string
 const bad2: number = widget.token; // error: 'tok' ~> number
@@ -141,3 +153,6 @@ const bad15: number = getLibThing().widget.name; // error: string ~> number
 const bad16: number = new Munged()._private; // error: munged
 const bad17: string = widget.viaBarrel; // error: number ~> string
 const bad18: number = widget.viaAlias; // error: boolean ~> number
+const bad19: string = augUsesDep.p.id; // error: number ~> string
+const bad20: string = augUsesTarget.x.fromTarget; // error: number ~> string
+const bad21: string = augTargetValTypeof; // error: number ~> string

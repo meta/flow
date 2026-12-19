@@ -2459,6 +2459,9 @@ pub fn mk_builtins(
             let umd_values: FlowOrdMap<_, _> = umd_values.into_iter().collect();
             let augmented_modules: FlowOrdMap<_, _> = augmented_modules.into_iter().collect();
             let augmentation_index = augmentation_index.dupe();
+            let global_type_names = type_sig_merge::builtin_type_names(&builtins.builtins);
+            let (augmented_module_type_names, global_module_type_names) =
+                type_sig_merge::builtin_module_type_names(&builtins.builtins);
             let namespace_members = Rc::new(type_sig_merge::builtin_namespace_members(
                 &builtins.builtin_locs,
                 &builtins.builtins,
@@ -2466,9 +2469,12 @@ pub fn mk_builtins(
             let source_cx = {
                 let values = values.dupe();
                 let types = types.dupe();
+                let global_type_names = global_type_names.dupe();
                 let modules = modules.dupe();
                 let wildcard_modules = wildcard_modules.dupe();
                 let augmented_modules = augmented_modules.dupe();
+                let augmented_module_type_names = augmented_module_type_names.dupe();
+                let global_module_type_names = global_module_type_names.dupe();
                 let augmentation_index = augmentation_index.dupe();
                 let ccx = if has_source_resolver {
                     arena.dependency_component()
@@ -2504,11 +2510,14 @@ pub fn mk_builtins(
                             }),
                             values.dupe(),
                             types.dupe(),
+                            global_type_names.dupe(),
                             modules.dupe(),
                             wildcard_modules.dupe(),
                             FlowOrdMap::new(),
                             Rc::default(),
                             augmented_modules.dupe(),
+                            augmented_module_type_names.dupe(),
+                            global_module_type_names.dupe(),
                             augmentation_index.dupe(),
                         )
                     }),
@@ -2530,11 +2539,14 @@ pub fn mk_builtins(
                     ),
                     values.dupe(),
                     types.dupe(),
+                    global_type_names.dupe(),
                     modules.dupe(),
                     wildcard_modules.dupe(),
                     umd_values.dupe(),
                     namespace_members.dupe(),
                     augmented_modules.dupe(),
+                    augmented_module_type_names.dupe(),
+                    global_module_type_names.dupe(),
                     augmentation_index.dupe(),
                 )
             });

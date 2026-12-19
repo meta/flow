@@ -84,6 +84,19 @@ const umdObjAsObj: Object = umdObj;
 declare const umdExtra: UmdWithImports.ExtraConfig;
 const umdEnabled: boolean = umdExtra.enabled;
 
+const logOk: boolean = console.customLog('hi');
+const domLogOk: number = console.domLog();
+const consoleInstOk: boolean = new console.Console().customLog('hi');
+const usesDep: UsesImportedTypeWithSameNameVar = {payload: {id: 1, tag: 'ok'}};
+const depVarNum: number = DepPayload;
+const localValTok: 'val-tok' = localValOnlyCopy;
+const localValIface: localValOnly = {tag: 'hi'};
+const selfMergedOk: boolean = SelfMergedVarNs.ok;
+declare const usesGlobalFnNs: UsesGlobalFnNs;
+const globalFnNsOld: string = usesGlobalFnNs.r;
+declare const globalFnTypeof: GlobalFnWithIfaceTypeof;
+globalFnTypeof();
+
 // Negative checks — these MUST error:
 const bad1: string = myWindow.payload.id; // error: number ~> string
 const bad2: number = myWindow.token; // error: 'tok' ~> number
@@ -103,3 +116,10 @@ const bad15: number = newFnNsRes; // error: string ~> number
 const bad16: string = umdImported.payload.id; // error: number ~> string
 const bad17: number = umdExtra.enabled; // error: boolean ~> number
 const bad18: number = umdImported.shadowed.tag; // error: 'shadowed-array' ~> number
+const bad19: number = console.customLog('hi'); // error: boolean ~> number
+const bad20: string = console.domLog(); // error: number ~> string
+const bad21: string = DepPayload; // error: number ~> string
+const bad22: number = localValOnlyCopy; // error: 'val-tok' ~> number
+const bad23: string = SelfMergedVarNs.ok; // error: boolean ~> string
+const bad24: number = usesGlobalFnNs.r; // error: string ~> number
+const bad25: string = globalFnTypeof; // error: () => void ~> string
