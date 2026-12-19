@@ -6333,7 +6333,6 @@ pub enum ConcretizationKind {
     Instantiate,
     ConcretizeForOptionalChain,
     ConcretizeForInspection,
-    ConcretizeForClassExtends(Type),
     /// A nullish filter narrows bounds in place and takes a union whole only for a maybe type.
     ConcretizeForNullishFilter,
     /// For making a type deep read-only, which takes unions apart itself and keeps intersections
@@ -12935,9 +12934,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForInspection => {
             "ConcretizeT ConcretizeForInspection".to_string()
-        }
-        ConcretizationKind::ConcretizeForClassExtends(_) => {
-            "ConcretizeT ConcretizeForClassExtends".to_string()
         }
         ConcretizationKind::ConcretizeForNullishFilter => {
             "ConcretizeT ConcretizeForNullishFilter".to_string()

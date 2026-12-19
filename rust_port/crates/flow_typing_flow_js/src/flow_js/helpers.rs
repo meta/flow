@@ -1110,7 +1110,7 @@ pub(super) fn handle_bounded_sub_t<'cx>(
     }
 }
 
-/// The action borrowed by one traversal. Bounds may resume it synchronously;
+/// The action borrowed by one traversal. An intercepted head may resume it synchronously;
 /// an instantiated head returns its next step to the trampoline instead.
 pub(crate) trait Concretizer<'cx> {
     /// Whether to force an evaluation at this head, including looking through an annotation.
@@ -1118,7 +1118,8 @@ pub(crate) trait Concretizer<'cx> {
         true
     }
 
-    fn bound(
+    /// Return `true` if this head has been handled, or `false` to let dispatch proceed.
+    fn intercept(
         &self,
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -1153,7 +1154,7 @@ where
         &TypeCont<'cx, '_>,
     ) -> Result<bool, FlowJsException>,
 {
-    fn bound(
+    fn intercept(
         &self,
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -1658,7 +1659,7 @@ pub(super) fn filter_nullish<'cx>(
     if let Some(trace) = trace {
         recursion_check::check(cx, trace)?;
     }
-    let ts = possible_concrete_types_with_bound(
+    let ts = concretize_with(
         None,
         ConcretizationKind::ConcretizeForNullishFilter,
         cx,
@@ -1796,7 +1797,7 @@ pub(super) fn deep_read_only<'cx>(
     dro: &ReactDro,
     tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let ts = possible_concrete_types_with_bound(
+    let ts = concretize_with(
         None,
         ConcretizationKind::ConcretizeForDeepReadOnly,
         cx,
@@ -3699,12 +3700,12 @@ pub(super) fn possible_concrete_types<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types_with_bound(use_op, kind, cx, env, trace, reason, t, &concretize_bound)
+    concretize_with(use_op, kind, cx, env, trace, reason, t, &concretize_bound)
 }
 
-/// Collect in type order, running `on_bound` where each bound is reached, including
-/// inside a kept union or intersection, before its member collector is read.
-pub(super) fn possible_concrete_types_with_bound<'cx>(
+/// Collect in type order, letting `intercept` handle heads that must be transformed
+/// before leaving their expansion and speculation scopes, including in kept members.
+pub(super) fn concretize_with<'cx>(
     use_op: Option<UseOp>,
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,
@@ -3712,7 +3713,7 @@ pub(super) fn possible_concrete_types_with_bound<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
-    on_bound: &impl Fn(
+    intercept: &impl Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
         DepthTrace,
@@ -3723,7 +3724,7 @@ pub(super) fn possible_concrete_types_with_bound<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(use_op, kind, reason, &collector);
-    dispatch::flow_in_trace(cx, env, trace, (t, &u), on_bound)?;
+    dispatch::flow_in_trace(cx, env, trace, (t, &u), intercept)?;
     Ok(collector.collect_to_vec())
 }
 
@@ -4197,25 +4198,6 @@ pub(super) fn reached_concrete_types<'cx>(
             ReachedItem::Union(_) => None,
         })
         .collect())
-}
-
-pub(super) fn possible_concrete_types_for_class_extends<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-    this_t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForClassExtends(this_t.dupe()),
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
 }
 
 pub(super) fn possible_concrete_types_for_react_kit<'cx>(

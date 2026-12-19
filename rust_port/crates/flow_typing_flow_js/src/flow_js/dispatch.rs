@@ -529,7 +529,7 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
     keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
-    let ts = possible_concrete_types_with_bound(
+    let ts = concretize_with(
         None,
         ConcretizationKind::ConcretizeForDictKey,
         cx,
@@ -648,7 +648,7 @@ pub(super) fn to_string<'cx>(
     use_op: Option<&UseOp>,
     out: &FlowOut<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
-    let ts = possible_concrete_types_with_bound(
+    let ts = concretize_with(
         None,
         ConcretizationKind::ConcretizeForToString,
         cx,
@@ -5977,13 +5977,49 @@ fn this_specialize_constructor<'cx>(
     resume: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
     let concretize = |cx: &mut Context<'_>, t: &Type, this_t: Option<&Type>| match this_t {
-        Some(this_t) => helpers::possible_concrete_types_for_class_extends(
+        // Only the returned instance inherits the derived `this`. Specialize it before
+        // inspection fixes `this` or expands an application with its own receiver.
+        Some(this_t) => concretize_with(
+            None,
+            ConcretizationKind::ConcretizeForInspection,
             cx,
             env,
             Some(trace),
             reason_of_t(t),
             t,
-            this_t,
+            &|cx, env, trace, l, u, recur| {
+                match l.deref() {
+                    ThisInstanceT(data) => {
+                        let instance = flow_js_utils::this_specialize_instance(
+                            cx,
+                            l,
+                            &data.reason,
+                            &data.instance,
+                            &data.subst_name,
+                            this_t,
+                        );
+                        recur(cx, env, trace, &instance)?;
+                    }
+                    TypeAppT(app) => {
+                        let reason_op = upper_operation_reason_or(u, &app.reason);
+                        instantiate_this_class(
+                            cx,
+                            env,
+                            trace,
+                            &reason_op,
+                            &app.reason,
+                            &app.type_,
+                            Some(app.targs.dupe()),
+                            this_t,
+                            ThisTypeAppKind::Value,
+                            &Cont::Concretize(Rc::new(u.clone())),
+                            recur,
+                        )?;
+                    }
+                    _ => return concretize_bound(cx, env, trace, l, u, recur),
+                }
+                Ok(true)
+            },
         ),
         None => {
             helpers::possible_concrete_types_for_inspection(cx, env, Some(trace), reason_of_t(t), t)
@@ -8151,15 +8187,15 @@ fn __flow_impl<'cx>(
 
     // Expect that l is a def type. On the other hand, u may be a use type or a
     // def type: the latter typically when we have annotations.
-    if match l.deref() {
-        AnyT(_, _) => any_short_circuits(u),
-        GenericT(_) | NominalT { .. } => {
-            visitor.bound(cx, env, trace, l, u, &|cx, env, trace, t| {
+    if match (l.deref(), &u.kind) {
+        (AnyT(_, _), _) => any_short_circuits(u),
+        (GenericT(_) | NominalT { .. }, _)
+        | (ThisInstanceT(_) | TypeAppT(_), ConcretizationKind::ConcretizeForInspection) => visitor
+            .intercept(cx, env, trace, l, u, &|cx, env, trace, t| {
                 rec_flow(cx, env, trace, (t, u))
-            })?
-        }
+            })?,
         // No solve infers a placeholder.
-        PlaceholderT(data @ deref!(PlaceholderTData { .. })) => {
+        (PlaceholderT(data @ deref!(PlaceholderTData { .. })), _) => {
             handle_placeholder(cx, env, trace, data, u)?
         }
         _ => false,
@@ -8265,8 +8301,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData { kind, .. },
         ) if !matches!(
             kind,
-            ConcretizationKind::ConcretizeForClassExtends(_)
-                | ConcretizationKind::Expose
+            ConcretizationKind::Expose
                 | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::Instantiate
@@ -8414,7 +8449,7 @@ fn __flow_impl<'cx>(
                 kind: ConcretizationKind::ConcretizeForNullishFilter,
                 ..
             },
-        ) if visitor.bound(cx, env, trace, l, u, &|cx, env, trace, t| {
+        ) if visitor.intercept(cx, env, trace, l, u, &|cx, env, trace, t| {
             rec_flow(cx, env, trace, (t, u))
         })? => {}
         // Deep read-only and making a type hook-like take a union apart themselves: an optional
@@ -8914,54 +8949,6 @@ fn __flow_impl<'cx>(
         // * type applications *
         // *********************
         (
-            TypeAppT(
-                deref!(TypeAppTData {
-                    reason: reason_tapp,
-                    type_: c,
-                    targs: ts,
-                    ..
-                }),
-            ),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForClassExtends(this_t),
-                ..
-            },
-        ) => {
-            let reason_op = upper_operation_reason_or(u, reason_tapp);
-            FlowJs::instantiate_this_class_with_env(
-                cx,
-                env,
-                trace,
-                &reason_op,
-                reason_tapp,
-                c,
-                Some(ts.dupe()),
-                this_t,
-                ThisTypeAppKind::Value,
-                &Cont::Concretize(Rc::new(u.clone())),
-            )?;
-        }
-        // A class's construct signature returns its this-abstracted instance, which the
-        // derived class's `this` specializes as when the class is extended directly.
-        (
-            ThisInstanceT(
-                deref!(ThisInstanceTData {
-                    reason: inst_r,
-                    instance: i,
-                    subst_name,
-                    ..
-                }),
-            ),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForClassExtends(this_t),
-                ..
-            },
-        ) => {
-            let def_t =
-                flow_js_utils::this_specialize_instance(cx, l, inst_r, i, subst_name, this_t);
-            rec_flow(cx, env, trace, (&def_t, u))?;
-        }
-        (
             ThisTypeAppT(
                 deref!(ThisTypeAppTData {
                     reason: reason_tapp,
@@ -9161,9 +9148,7 @@ fn __flow_impl<'cx>(
         (
             NamespaceT(ns),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForClassExtends(_),
+                kind: ConcretizationKind::ConcretizeForInspection,
                 collector,
                 ..
             },
@@ -9317,7 +9302,7 @@ fn __flow_impl<'cx>(
                 kind: ConcretizationKind::ConcretizeForDictKey,
                 ..
             },
-        ) if visitor.bound(cx, env, trace, l, u, &|cx, env, trace, t| {
+        ) if visitor.intercept(cx, env, trace, l, u, &|cx, env, trace, t| {
             rec_flow(cx, env, trace, (t, u))
         })? => {}
         (KeysT(reason1, o1), _) => {
@@ -9326,9 +9311,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForClassExtends(_),
+                kind: ConcretizationKind::ConcretizeForInspection,
                 collector,
                 ..
             },
