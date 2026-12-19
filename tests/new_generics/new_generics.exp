@@ -789,8 +789,8 @@ References:
    generic_error_message.js:46:9
     46|     el: <Comp a={1} />, // error: incompatible with B
                 ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:728:79
-   728|   declare export type ComponentType<in P extends interface {}> = component(...P);
+   <BUILTINS>/react.js:727:79
+   727|   declare export type ComponentType<in P extends interface {}> = component(...P);
                                                                                       ^ [2]
 
 
@@ -1488,8 +1488,8 @@ with `{a: number, ...}` [3]. [incompatible-type]
           ^
 
 References:
-   <BUILTINS>/react.js:728:40
-   728|   declare export type ComponentType<in P extends interface {}> = component(...P);
+   <BUILTINS>/react.js:727:40
+   727|   declare export type ComponentType<in P extends interface {}> = component(...P);
                                                ^ [1]
    react.js:10:12
     10| function a<P extends Props>() {
@@ -1509,8 +1509,8 @@ incompatible with `P` [3]. [incompatible-type]
            ^
 
 References:
-   <BUILTINS>/react.js:1471:29
-   1471|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1470:29
+   1470|     declare class Component<Props, State = void, Snapshot = any> {
                                      ^^^^^ [1]
    react.js:12:36
      12|   declare const b: React.Component<{readonly a: number, ...}>;

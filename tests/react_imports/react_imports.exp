@@ -8,8 +8,8 @@ Cannot cast `React.Component` to `number` because class `Component` [1] is incom
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1471:19
-   1471|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1470:19
+   1470|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [1]
    commonjs.js:4:20
       4| React.Component as number; // Error
@@ -32,11 +32,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
          ^^ [1]
 
 References:
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-    87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+    86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
    238| interface Iterable<out T, out TReturn, in TNext> {}
@@ -67,8 +67,8 @@ Cannot cast `React.Component` to `number` because class `Component` [1] is incom
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1471:19
-   1471|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1470:19
+   1470|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [1]
    es-default.js:4:20
       4| React.Component as number; // Error
@@ -91,11 +91,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
          ^^ [1]
 
 References:
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-    87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+    86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
    238| interface Iterable<out T, out TReturn, in TNext> {}
@@ -111,8 +111,8 @@ Cannot get `React.Missing` because property `Missing` is missing in `...` [1]. [
                        ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1241:21
-   1241|   declare namespace React {
+   <BUILTINS>/react.js:1240:21
+   1240|   declare namespace React {
                              ^^^^^ [1]
 
 
@@ -126,8 +126,8 @@ Cannot cast `React.Component` to `number` because class `Component` [1] is incom
          ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1471:19
-   1471|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1470:19
+   1470|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [1]
    es-namespace.js:4:20
       4| React.Component as number; // Error
@@ -150,11 +150,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
          ^^ [1]
 
 References:
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-    87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+    86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
    238| interface Iterable<out T, out TReturn, in TNext> {}
@@ -170,8 +170,8 @@ Cannot get `React.Missing` because property `Missing` is missing in `...` [1]. [
                       ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:520:16
-   520| declare module "react" {
+   <BUILTINS>/react.js:519:16
+   519| declare module "react" {
                        ^^^^^^^ [1]
 
 
@@ -191,11 +191,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
          ^^ [1]
 
 References:
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-    87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+    86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
    238| interface Iterable<out T, out TReturn, in TNext> {}

@@ -815,8 +815,8 @@ Cannot create `Layout` element because in property `header`: React element [1] d
                                    ^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    -:22:11
    22|   header: renders Header,

@@ -737,11 +737,11 @@ References:
    <BUILTINS>/lib.es5.js:1298:15
    1298| declare class Array<T> extends ReadonlyArray<T> {
                        ^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-     58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+     57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-     87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+     86| declare opaque type React$Portal;
                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
     238| interface Iterable<out T, out TReturn, in TNext> {}
@@ -766,11 +766,11 @@ References:
    <BUILTINS>/lib.es5.js:1298:15
    1298| declare class Array<T> extends ReadonlyArray<T> {
                        ^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-     58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+     57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-     87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+     86| declare opaque type React$Portal;
                              ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
     238| interface Iterable<out T, out TReturn, in TNext> {}

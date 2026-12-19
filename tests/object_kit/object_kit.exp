@@ -249,14 +249,14 @@ References:
    dict_polarity.js:5:22
      5| type WriteonlyDict = {writeonly [key: string]: number};
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:79:26
-    79| declare type React$Key = string | number | bigint;
+   <BUILTINS>/react.js:78:26
+    78| declare type React$Key = string | number | bigint;
                                  ^^^^^^ [2]
-   <BUILTINS>/react.js:79:35
-    79| declare type React$Key = string | number | bigint;
+   <BUILTINS>/react.js:78:35
+    78| declare type React$Key = string | number | bigint;
                                           ^^^^^^ [3]
-   <BUILTINS>/react.js:79:44
-    79| declare type React$Key = string | number | bigint;
+   <BUILTINS>/react.js:78:44
+    78| declare type React$Key = string | number | bigint;
                                                    ^^^^^^ [4]
 
 

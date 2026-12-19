@@ -12,13 +12,13 @@ References:
    es6class-types-callsite.js:18:9
     18|         <Hello />
                 ^^^^^^^^^ [1]
-   <BUILTINS>/react.js:159:11
+   <BUILTINS>/react.js:158:11
                   v
-   159|         ? {
-   160|             ...Pick<P, Exclude<keyof P, keyof D>>,
-   161|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
-   162|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
-   163|           }
+   158|         ? {
+   159|             ...Pick<P, Exclude<keyof P, keyof D>>,
+   160|             ...InexactPartial<Pick<P, Extract<keyof P, keyof D>>>,
+   161|             ...InexactPartial<Pick<D, Exclude<keyof D, keyof P>>>,
+   162|           }
                   ^ [2]
 
 

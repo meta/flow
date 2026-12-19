@@ -14,8 +14,8 @@ References:
    test.js:19:1
    19| React.cloneElement(); // Error: Needs a minimum of two arguments.
        ^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -35,8 +35,8 @@ References:
    test.js:20:20
    20| React.cloneElement('nope'); // Error: Not a valid element type.
                           ^^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -56,8 +56,8 @@ References:
    test.js:21:20
    21| React.cloneElement({ type: any }); // Error: Not a valid element type.
                           ^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -71,8 +71,8 @@ Cannot cast `React.cloneElement(...)` to `ExactReactElement_DEPRECATED<Class<B>>
        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:54
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:54
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                             ^^^^^^^^^^^ [1]
    test.js:5:7
     5| class A extends React.Component<{foo: number, ...}, void> {}
@@ -93,8 +93,8 @@ property `bar` is missing in `{readonly foo: number, readonly ref?: React.RefSet
        ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:97
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:97
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                                                                        ^ [1]
    test.js:13:47
    13| declare const a: ExactReactElement_DEPRECATED<Class<A>>;
@@ -119,8 +119,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:97
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:97
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                                                                         ^ [1]
    test.js:6:7
      6| class B extends React.Component<{foo: number, bar: number, ...}, void> {}
@@ -128,8 +128,8 @@ References:
    test.js:5:7
      5| class A extends React.Component<{foo: number, ...}, void> {}
               ^ [3]
-   <BUILTINS>/react.js:107:32
-   107|     | { writeonly current: T | null, ... }
+   <BUILTINS>/react.js:106:32
+   106|     | { writeonly current: T | null, ... }
                                        ^^^^ [4]
 
 
@@ -148,8 +148,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
         ^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:97
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:97
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                                                                                                         ^ [1]
    test.js:6:7
      6| class B extends React.Component<{foo: number, bar: number, ...}, void> {}
@@ -157,8 +157,8 @@ References:
    test.js:5:7
      5| class A extends React.Component<{foo: number, ...}, void> {}
               ^ [3]
-   <BUILTINS>/react.js:108:23
-   108|     | ((instance: T | null) => void | (() => void))
+   <BUILTINS>/react.js:107:23
+   107|     | ((instance: T | null) => void | (() => void))
                               ^^^^ [4]
 
 
@@ -183,11 +183,11 @@ References:
    test.js:31:23
     31| React.cloneElement(a, {foo: 1, bar: 2}); // Error: `bar` is extra
                               ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:505:31
-   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:504:31
+   504|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:509:30
-   509|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:508:30
+   508|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -295,12 +295,12 @@ References:
    <BUILTINS>/dom_extra_to_be_removed.js:213:18
    213|       [elemName: string]: any;
                          ^^^^^^ [2]
-   <BUILTINS>/react.js:503:6
+   <BUILTINS>/react.js:502:6
              v------------------------------------------------------------------------------------
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-   504|     element: E,
-   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
-   506|   ) => E)
+   502|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   503|     element: E,
+   504|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   505|   ) => E)
           -----^ [3]
 
 
@@ -324,12 +324,12 @@ References:
    <BUILTINS>/dom_extra_to_be_removed.js:213:18
    213|       [elemName: string]: any;
                          ^^^^^^ [2]
-   <BUILTINS>/react.js:503:6
+   <BUILTINS>/react.js:502:6
              v------------------------------------------------------------------------------------
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-   504|     element: E,
-   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
-   506|   ) => E)
+   502|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   503|     element: E,
+   504|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   505|   ) => E)
           -----^ [3]
 
 
@@ -353,12 +353,12 @@ References:
    <BUILTINS>/dom_extra_to_be_removed.js:213:18
    213|       [elemName: string]: any;
                          ^^^^^^ [2]
-   <BUILTINS>/react.js:503:6
+   <BUILTINS>/react.js:502:6
              v------------------------------------------------------------------------------------
-   503|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
-   504|     element: E,
-   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
-   506|   ) => E)
+   502|   & (<Props, E extends ExactReactElement_DEPRECATED<component(...empty) | string, Props>>(
+   503|     element: E,
+   504|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   505|   ) => E)
           -----^ [3]
 
 
@@ -493,11 +493,11 @@ References:
    test.js:76:27
     76| React.cloneElement(exact, {foo: 1, bar: 2}); // ERROR
                                   ^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:505:31
-   505|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:504:31
+   504|     props?: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:509:30
-   509|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
+   <BUILTINS>/react.js:508:30
+   508|     props: ?Partial<Readonly<{...$Exact<NoInfer<Props>>, key: React$Key}>>,
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -517,8 +517,8 @@ References:
    <BUILTINS>/react.js:16:5
    16|   | undefined
            ^^^^^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -538,8 +538,8 @@ References:
    <BUILTINS>/react.js:16:5
     16|   | undefined
             ^^^^^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 

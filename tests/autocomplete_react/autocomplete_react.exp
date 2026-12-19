@@ -102,8 +102,7 @@ Flags: --pretty
 {
   "result":[
     {"name":"displayName","type":"(?string) | undefined"},
-    {"name":"name","type":"(?string) | undefined"},
-    {"name":"propTypes","type":"{[key: string]: any} | undefined"}
+    {"name":"name","type":"(?string) | undefined"}
   ]
 }
 
@@ -112,8 +111,7 @@ Flags: --pretty
 {
   "result":[
     {"name":"displayName","type":"(?string) | undefined"},
-    {"name":"name","type":"(?string) | undefined"},
-    {"name":"propTypes","type":"{[key: string]: any} | undefined"}
+    {"name":"name","type":"(?string) | undefined"}
   ]
 }
 

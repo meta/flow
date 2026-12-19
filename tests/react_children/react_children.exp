@@ -13,14 +13,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1600:16
-   1600|       ): Array<NonNullable<U>>,
+   <BUILTINS>/react.js:1599:16
+   1599|       ): Array<NonNullable<U>>,
                         ^^^^^^^^^^^^^^ [1]
    api.js:34:22
      34| function na(x: Array<number>) {}
                               ^^^^^^ [2]
-   <BUILTINS>/react.js:1600:10
-   1600|       ): Array<NonNullable<U>>,
+   <BUILTINS>/react.js:1599:10
+   1599|       ): Array<NonNullable<U>>,
                   ^^^^^^^^^^^^^^^^^^^^^ [3]
    api.js:34:16
      34| function na(x: Array<number>) {}
@@ -57,14 +57,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1600:16
-   1600|       ): Array<NonNullable<U>>,
+   <BUILTINS>/react.js:1599:16
+   1599|       ): Array<NonNullable<U>>,
                         ^^^^^^^^^^^^^^ [1]
    api.js:35:22
      35| function sa(x: Array<string>) {}
                               ^^^^^^ [2]
-   <BUILTINS>/react.js:1600:10
-   1600|       ): Array<NonNullable<U>>,
+   <BUILTINS>/react.js:1599:10
+   1599|       ): Array<NonNullable<U>>,
                   ^^^^^^^^^^^^^^^^^^^^^ [3]
    api.js:35:16
      35| function sa(x: Array<string>) {}
@@ -156,8 +156,8 @@ Cannot call `s` with `Children.count(...)` bound to `x` because `number` [1] is 
            ^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1606:44
-   1606|       count(children: ChildrenArray<any>): number,
+   <BUILTINS>/react.js:1605:44
+   1605|       count(children: ChildrenArray<any>): number,
                                                     ^^^^^^ [1]
    api.js:33:15
      33| function s(x: string) {}
@@ -197,14 +197,14 @@ See https://flow.org/en/docs/faq/#why-cant-i-pass-an-arraystring-to-a-function-t
             ^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1608:53
-   1608|       toArray<T>(children: ChildrenArray<T>): Array<NonNullable<T>>,
+   <BUILTINS>/react.js:1607:53
+   1607|       toArray<T>(children: ChildrenArray<T>): Array<NonNullable<T>>,
                                                              ^^^^^^^^^^^^^^ [1]
    api.js:35:22
      35| function sa(x: Array<string>) {}
                               ^^^^^^ [2]
-   <BUILTINS>/react.js:1608:47
-   1608|       toArray<T>(children: ChildrenArray<T>): Array<NonNullable<T>>,
+   <BUILTINS>/react.js:1607:47
+   1607|       toArray<T>(children: ChildrenArray<T>): Array<NonNullable<T>>,
                                                        ^^^^^^^^^^^^^^^^^^^^^ [3]
    api.js:35:16
      35| function sa(x: Array<string>) {}
@@ -227,11 +227,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
            ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-    87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+    86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
    238| interface Iterable<out T, out TReturn, in TNext> {}
@@ -299,11 +299,11 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
            ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-    87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+    86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
    238| interface Iterable<out T, out TReturn, in TNext> {}
@@ -552,8 +552,8 @@ Cannot create `Fun` element because in property `children`: React element [1] is
          ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    fun.js:14:11
    14| type Fn = (data: Data) => number;
@@ -951,8 +951,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
           ^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    fun.js:14:11
     14| type Fn = (data: Data) => number;
@@ -1145,8 +1145,8 @@ Cannot create `Text` element because in property `children`: React element [1] i
              ^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    text.js:5:47
     5| class Text extends React.Component<{children: string, ...}, void> {}
@@ -1422,8 +1422,8 @@ not shown. To see all branches, re-run Flow with --show-all-branches.
           ^^^^^^^^^^^^^^^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
    view.js:8:5
     8|   | boolean
@@ -1447,8 +1447,8 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1469,8 +1469,8 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1491,8 +1491,8 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1516,8 +1516,8 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1541,8 +1541,8 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 
@@ -1566,8 +1566,8 @@ References:
    view.js:8:5
     8|   | boolean
            ^^^^^^^ [2]
-   <BUILTINS>/react.js:58:21
-   58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+   57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
 
 

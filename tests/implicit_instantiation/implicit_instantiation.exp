@@ -657,8 +657,8 @@ Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [
                                     ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:520:16
-   520| declare module "react" {
+   <BUILTINS>/react.js:519:16
+   519| declare module "react" {
                        ^^^^^^^ [1]
 
 
@@ -671,8 +671,8 @@ Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [
                                     ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:520:16
-   520| declare module "react" {
+   <BUILTINS>/react.js:519:16
+   519| declare module "react" {
                        ^^^^^^^ [1]
 
 
@@ -685,8 +685,8 @@ Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [
                   ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:520:16
-   520| declare module "react" {
+   <BUILTINS>/react.js:519:16
+   519| declare module "react" {
                        ^^^^^^^ [1]
 
 
@@ -699,8 +699,8 @@ Cannot get `React.MISSING` because property `MISSING` is missing in `...` [1]. [
                      ^^^^^^^
 
 References:
-   <BUILTINS>/react.js:520:16
-   520| declare module "react" {
+   <BUILTINS>/react.js:519:16
+   519| declare module "react" {
                        ^^^^^^^ [1]
 
 

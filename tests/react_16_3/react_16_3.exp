@@ -55,8 +55,8 @@ References:
    flow-typed/jsx.js:2:21
       2| declare opaque type DivInstance: CommonInstance;
                              ^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:1445:28
-   1445|     ): React$RefObject<T | null>;
+   <BUILTINS>/react.js:1444:28
+   1444|     ): React$RefObject<T | null>;
                                     ^^^^ [3]
 
 

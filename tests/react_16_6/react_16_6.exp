@@ -18,11 +18,11 @@ References:
    Suspense.js:5:1
      5| function Loading() {
         ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:58:21
-    58| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
+   <BUILTINS>/react.js:57:21
+    57| declare opaque type ExactReactElement_DEPRECATED<out ElementType extends React$ElementType, out P = React.ComponentProps<ElementType>>: {...};
                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-   <BUILTINS>/react.js:87:21
-    87| declare opaque type React$Portal;
+   <BUILTINS>/react.js:86:21
+    86| declare opaque type React$Portal;
                             ^^^^^^^^^^^^ [3]
    <BUILTINS>/misc.js:238:11
    238| interface Iterable<out T, out TReturn, in TNext> {}
@@ -163,14 +163,14 @@ References:
    lazy.js:11:18
      11| React.lazy(() => Promise.resolve(FunctionComponent)); // Error property default is missing
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
+   <BUILTINS>/react.js:1403:24
                                 v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
+   1403|       component: () => Promise<
+   1404|         Readonly<{
+   1405|           default: component(...Config) renders Renders,
+   1406|           ...
+   1407|         }>,
+   1408|       >,
                ^ [2]
    <BUILTINS>/misc.js:169:23
     169| interface Promise<out T = unknown> {}
@@ -178,12 +178,12 @@ References:
    lazy.js:6:1
       6| function FunctionComponent(x: Props): React.Node { return null }
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:1405:18
+   <BUILTINS>/react.js:1404:18
                           v
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
+   1404|         Readonly<{
+   1405|           default: component(...Config) renders Renders,
+   1406|           ...
+   1407|         }>,
                  ^ [5]
 
 
@@ -203,14 +203,14 @@ References:
    lazy.js:12:18
      12| React.lazy(() => Promise.resolve(ClassComponent)); // Error property default is missing
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1404:24
+   <BUILTINS>/react.js:1403:24
                                 v-------
-   1404|       component: () => Promise<
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
-   1409|       >,
+   1403|       component: () => Promise<
+   1404|         Readonly<{
+   1405|           default: component(...Config) renders Renders,
+   1406|           ...
+   1407|         }>,
+   1408|       >,
                ^ [2]
    <BUILTINS>/misc.js:169:23
     169| interface Promise<out T = unknown> {}
@@ -218,12 +218,12 @@ References:
    lazy.js:7:7
       7| class ClassComponent extends React.Component<Props> {}
                ^^^^^^^^^^^^^^ [4]
-   <BUILTINS>/react.js:1405:18
+   <BUILTINS>/react.js:1404:18
                           v
-   1405|         Readonly<{
-   1406|           default: component(...Config) renders Renders,
-   1407|           ...
-   1408|         }>,
+   1404|         Readonly<{
+   1405|           default: component(...Config) renders Renders,
+   1406|           ...
+   1407|         }>,
                  ^ [5]
 
 
