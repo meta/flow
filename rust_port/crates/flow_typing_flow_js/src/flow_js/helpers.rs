@@ -1441,13 +1441,10 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
                 | ConcretizationKind::DistributeBeforePoly
-                | ConcretizationKind::ConcretizeAll
                 | ConcretizationKind::ConcretizeForGetProto
-                | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForValues
                 | ConcretizationKind::ConcretizeForKeys
                 | ConcretizationKind::ConcretizeForHasOwnProp
-                | ConcretizationKind::ConcretizeForArrRest
                 | ConcretizationKind::ConcretizeForElem
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::ConcretizeForPrivateMethod
@@ -4421,14 +4418,33 @@ pub(super) fn possible_concrete_types_for_mixin<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::ConcretizeForMixin,
+        ConcretizationKind::ConcretizeAll,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            // `mixin` erases the class's statics and super under its own type parameters.
+            let class = match l.deref() {
+                TypeInner::DefT(_, deref!(DefTInner::PolyT(poly))) => &poly.t_out,
+                _ => l,
+            };
+            if matches!(
+                class.deref(),
+                TypeInner::DefT(
+                    _,
+                    deref!(DefTInner::ClassT(deref!(TypeInner::ThisInstanceT(_))))
+                )
+            ) || matches!(l.deref(), TypeInner::PlaceholderT(_))
+            {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        },
     )
 }
 
@@ -4442,42 +4458,6 @@ pub(super) fn possible_concrete_types_for_get_proto<'cx>(
     possible_concrete_types(
         None,
         ConcretizationKind::ConcretizeForGetProto,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_arr_rest<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForArrRest,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_this_specialize<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForThisSpecialize,
         cx,
         env,
         trace,

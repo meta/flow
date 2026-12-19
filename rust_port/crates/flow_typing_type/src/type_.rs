@@ -6385,8 +6385,6 @@ pub enum ConcretizationKind {
     /// concretized in place. The conversion narrows bounds and decides whether to
     /// expand key sets and template literals.
     PropertyKey,
-    /// For the rest of an array from an element on, in an array pattern or a rest parameter.
-    ConcretizeForArrRest,
     /// For the rest of an object: keeps an intersection whole, and a type known only through its
     /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
@@ -6424,11 +6422,7 @@ pub enum ConcretizationKind {
     ConcretizeForConditional,
     /// Probes the upper bound of an opaque prop for `empty`, keeping intersections whole.
     ConcretizeForDefaultProps,
-    ConcretizeForMixin,
     ConcretizeForGetProto,
-    /// Specializing `this` in a class keeps an intersection whole, with its members concretized
-    /// where it stands, and a this-abstracted instance as it is.
-    ConcretizeForThisSpecialize,
     /// The override check keeps the concrete types of each intersection member separate.
     ConcretizeForSuperCheck,
     /// For the type that `seal_generic` gives the identity of a generic or an opaque type: keeps
@@ -6454,7 +6448,7 @@ pub enum ConcretizationKind {
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForSpecialize,
     /// Follow bounds and split unions, keeping intersections with their members
-    /// concretized in place. A caller may take a prototype before it expands.
+    /// concretized in place. A caller may keep a type before it expands or is fixed.
     ConcretizeAll,
 }
 
@@ -12907,12 +12901,8 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForDefaultProps => {
             "ConcretizeT ConcretizeForDefaultProps".to_string()
         }
-        ConcretizationKind::ConcretizeForMixin => "ConcretizeT ConcretizeForMixin".to_string(),
         ConcretizationKind::ConcretizeForGetProto => {
             "ConcretizeT ConcretizeForGetProto".to_string()
-        }
-        ConcretizationKind::ConcretizeForThisSpecialize => {
-            "ConcretizeT ConcretizeForThisSpecialize".to_string()
         }
         ConcretizationKind::ConcretizeForSuperCheck => {
             "ConcretizeT ConcretizeForSuperCheck".to_string()
@@ -12953,7 +12943,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForConstructor".to_string()
         }
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
-        ConcretizationKind::ConcretizeForArrRest => "ConcretizeT ConcretizeForArrRest".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForTestProp => {
             "ConcretizeT ConcretizeForTestProp".to_string()

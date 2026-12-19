@@ -2000,7 +2000,27 @@ pub(super) fn arr_rest<'cx>(
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let i = index as usize;
-    for l in possible_concrete_types_for_arr_rest(cx, env, trace, reason, t)? {
+    let arrays = concretize_with(
+        None,
+        ConcretizationKind::ConcretizeAll,
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        &|cx, env, trace, l, u, recur| {
+            if concretize_bound(cx, env, trace, l, u, recur)? {
+                return Ok(true);
+            }
+            // Slice a generalized tuple's own elements, not its upper bound.
+            if is_generic_tuple_type(l) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            Ok(false)
+        },
+    )?;
+    for l in arrays {
         match l.deref() {
             TypeInner::NominalT { nominal_type, .. }
                 if let nominal::Id::StuckEval(

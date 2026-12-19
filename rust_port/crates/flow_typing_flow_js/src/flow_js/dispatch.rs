@@ -6321,7 +6321,27 @@ fn this_specialize_concrete<'cx>(
     k: &Cont,
     resume: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
-    for l in helpers::possible_concrete_types_for_this_specialize(cx, env, Some(trace), r, c)? {
+    let classes = concretize_with(
+        None,
+        ConcretizationKind::ConcretizeAll,
+        cx,
+        env,
+        Some(trace),
+        r,
+        c,
+        &|cx, env, trace, l, u, recur| {
+            // Substitute the derived `this` below, before the base class fixes its own.
+            if matches!(
+                l.deref(),
+                ThisInstanceT(_) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(_)))))
+            ) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        },
+    )?;
+    for l in classes {
         match l.deref() {
             // this-specialize a this-abstracted class, or a this-abstracted interface, by
             // substituting This
@@ -8542,8 +8562,14 @@ fn __flow_impl<'cx>(
             )));
         }
 
-        // A this-abstracted instance is concrete once fixed, but it stays abstract where a class
-        // extends it, as `this` is the derived class there.
+        // A caller that specializes the class itself needs `this` before it is fixed.
+        (
+            ThisInstanceT(_) | DefT(_, deref!(ClassT(deref!(ThisInstanceT(_))))),
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeAll,
+                ..
+            },
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             ThisInstanceT(
                 deref!(ThisInstanceTData {
@@ -8557,7 +8583,6 @@ fn __flow_impl<'cx>(
         ) if !matches!(
             kind,
             ConcretizationKind::Expose
-                | ConcretizationKind::ConcretizeForThisSpecialize
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::Instantiate
                 | ConcretizationKind::Resolve
@@ -9655,12 +9680,9 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
-                    | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeAll
-                    | ConcretizationKind::ConcretizeForMixin
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForDeepReadOnly
-                    | ConcretizationKind::ConcretizeForThisSpecialize
                     | ConcretizationKind::ConcretizeForReactKit,
                 ..
             },
@@ -9718,26 +9740,6 @@ fn __flow_impl<'cx>(
             let null_t = Type::new(DefT(reason.dupe(), DefT::new(NullT(NullSource::Normal))));
             rec_flow(cx, env, trace, (&null_t, u))?;
         }
-        // ********************
-        // * mixin conversion *
-        // ********************
-        #[rustfmt::skip]
-        (
-            DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))
-            | DefT(_, deref!(PolyT(deref!(PolyTData {
-                t_out: deref!(DefT(_, deref!(ClassT(deref!(ThisInstanceT(..)))))),
-                ..
-            }))))
-            | AnyT(_, _)
-            | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForMixin,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
 
         // ***************************************
         // * generic function may be specialized *
@@ -9754,23 +9756,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-        }
-        // A class, a this-abstracted interface, or a value with a construct signature, which
-        // `this_specialize` specializes.
-        #[rustfmt::skip]
-        (
-            DefT(_, deref!(ClassT(_)))
-            | DefT(_, deref!(InstanceT(_)))
-            | ThisInstanceT(..)
-            | AnyT(_, _)
-            | PlaceholderT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForThisSpecialize,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
         }
         (
             DefT(_, deref!(PolyT(_) | ClassT(deref!(ThisInstanceT(..))))),
@@ -9790,12 +9775,12 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // A caller can keep a polymorphic definition before instantiation or inspect
-        // a placeholder's bound before collecting it.
+        // A caller can keep a polymorphic definition before instantiation or a
+        // placeholder before a restrictive check takes its bound.
         (
             DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::Distribute,
+                kind: ConcretizationKind::Distribute | ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -10064,21 +10049,6 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // The rest of a generalized tuple type is taken from its elements, not from its upper bound.
-        (
-            NominalT { nominal_type, .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForArrRest,
-                collector,
-                ..
-            },
-        ) if matches!(
-            nominal_type.nominal_id,
-            nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
-        ) =>
-        {
-            collector.add(l.dupe());
-        }
 
         // **************
         // * object kit *
@@ -10614,12 +10584,9 @@ fn __flow_impl<'cx>(
                 reason: _,
                 kind:
                     ConcretizationKind::ConcretizeForUnusedPromiseCheck
-                    | ConcretizationKind::ConcretizeForMixin
                     | ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForThisSpecialize
                     | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeForValues
-                    | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeForSuperCheck
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForHasOwnProp
