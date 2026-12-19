@@ -3111,9 +3111,6 @@ fn resolve_generator_next<'cx>(
                 gen_name,
                 vec![yield_t, return_targ, next.dupe()],
             );
-            let return_t_reason = type_util::reason_of_t(&return_t);
-            let return_t_loc = return_t_reason.loc().dupe();
-            let t = flow_js::reposition_non_speculating(cx, return_t_loc, t)?;
             let return_use_op = type_::UseOp::op(type_::RootUseOp::GeneratorReturn(Box::new(
                 gen_info.return_annot.1.loc().dupe(),
             )));

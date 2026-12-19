@@ -5835,7 +5835,6 @@ fn get_prop_at<'cx>(
                 reason.dupe(),
                 *inexact || rest.is_some(),
                 *arity,
-                data.reason.loc().dupe(),
             )?(cx, data.tout.dupe())?;
         }
         // *****************************************

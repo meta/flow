@@ -1438,19 +1438,8 @@ pub mod special_cased_functions {
                     }
                 }
                 (TypeInner::GenericT(deref!(GenericTData { reason, bound, .. })), _) => {
-                    let repositioned =
-                        flow_js::reposition_with_env(cx, env, reason.loc().dupe(), bound.dupe())?;
                     assign_from(
-                        cx,
-                        env,
-                        reason,
-                        fix_cache,
-                        &repositioned,
-                        use_op,
-                        reason_op,
-                        to_obj,
-                        t,
-                        kind,
+                        cx, env, reason, fix_cache, bound, use_op, reason_op, to_obj, t, kind,
                     )
                 }
                 _ => {
@@ -1575,7 +1564,7 @@ pub mod special_cased_functions {
                 },
             )?;
         }
-        flow_js::reposition_with_env(cx, env, reason.loc().dupe(), result)
+        Ok(result)
     }
 }
 
@@ -1650,12 +1639,7 @@ fn obj_test_proto_with_env<'cx>(
                 collector.add(type_::null_proto::why(reason_op.dupe()));
             }
             _ if flow_js_utils::object_like(&l) => {
-                collector.add(flow_js::reposition_with_env(
-                    cx,
-                    env,
-                    reason_op.loc().dupe(),
-                    l.dupe(),
-                )?);
+                collector.add(l.dupe());
             }
             _ => {
                 flow_js_utils::add_output_with_env(

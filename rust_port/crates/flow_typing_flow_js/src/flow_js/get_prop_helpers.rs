@@ -67,16 +67,6 @@ impl flow_js_utils::GetPropHelper for FlowJs {
         rec_flow_t(cx, env, trace, use_op.dupe(), pair)
     }
 
-    fn reposition<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        loc: ALoc,
-        t: Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::reposition_for_flow(cx, env, trace, loc, None, None, t)
-    }
-
     fn cg_lookup<'cx>(
         _cx: &mut Context<'cx>,
         env: &FlowJsEnv,

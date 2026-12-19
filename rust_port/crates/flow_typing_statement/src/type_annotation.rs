@@ -2887,9 +2887,6 @@ fn convert_inner<'a>(
                                         match flow_js_utils::import_export_utils::cjs_require_type(
                                             cx,
                                             module_reason,
-                                            |cx, loc, t| {
-                                                flow_js::reposition_non_speculating(cx, loc, t)
-                                            },
                                             namespace_symbol,
                                             false,
                                             &remote_module,

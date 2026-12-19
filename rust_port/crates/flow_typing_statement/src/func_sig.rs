@@ -255,37 +255,32 @@ impl FuncScopeVisitor<'_, '_, '_> {
                 let async_return_reason = reason::mk_reason(None, loc.dupe());
                 let awaited =
                     type_operation_utils::promise::await_(self.cx, &async_return_reason, t)?;
-                let t_prime = flow_js::FlowJs::get_builtin_typeapp(
+                flow_js::FlowJs::get_builtin_typeapp(
                     self.cx,
                     &reason::mk_reason(type_util::desc_of_t(t).cloned(), loc.dupe()),
                     None,
                     "Promise",
                     vec![awaited],
-                );
-                flow_js::reposition_non_speculating(self.cx, loc.dupe(), t_prime)?
+                )
             }
             Kind::Generator { .. } => {
                 // Convert the return expression's type R to Generator<Y,R,N>, where
                 // Y and R are internals, installed earlier.
-                let t_prime = flow_js::FlowJs::get_builtin_typeapp(
+                flow_js::FlowJs::get_builtin_typeapp(
                     self.cx,
                     &reason::mk_reason(type_util::desc_of_t(t).cloned(), loc.dupe()),
                     None,
                     "Generator",
                     vec![self.yield_t.dupe(), t.dupe(), self.next_t.dupe()],
-                );
-                flow_js::reposition_non_speculating(self.cx, loc.dupe(), t_prime)?
+                )
             }
-            Kind::AsyncGenerator { .. } => {
-                let t_prime = flow_js::FlowJs::get_builtin_typeapp(
-                    self.cx,
-                    &reason::mk_reason(type_util::desc_of_t(t).cloned(), loc.dupe()),
-                    None,
-                    "AsyncGenerator",
-                    vec![self.yield_t.dupe(), t.dupe(), self.next_t.dupe()],
-                );
-                flow_js::reposition_non_speculating(self.cx, loc.dupe(), t_prime)?
-            }
+            Kind::AsyncGenerator { .. } => flow_js::FlowJs::get_builtin_typeapp(
+                self.cx,
+                &reason::mk_reason(type_util::desc_of_t(t).cloned(), loc.dupe()),
+                None,
+                "AsyncGenerator",
+                vec![self.yield_t.dupe(), t.dupe(), self.next_t.dupe()],
+            ),
             _ => t.dupe(),
         };
         let arg_loc = return_stmt
@@ -669,13 +664,6 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     iterable,
                     vec![yield_t.dupe(), return_targ.dupe(), next_t.dupe()],
                 );
-                let t = flow_js::reposition_non_speculating(
-                    cx,
-                    type_util::reason_of_t(type_util::type_t_of_annotated_or_inferred(return_t))
-                        .loc()
-                        .dupe(),
-                    t,
-                )?;
                 let return_t = type_util::type_t_of_annotated_or_inferred(return_t);
                 flow_js::flow_t_non_speculating(cx, return_use_op.dupe(), (return_t, &t))?;
             }
@@ -687,13 +675,6 @@ pub fn toplevels<'a, C: crate::func_params_intf::Config>(
                     generator,
                     vec![yield_t.dupe(), return_targ.dupe(), next_t.dupe()],
                 );
-                let t = flow_js::reposition_non_speculating(
-                    cx,
-                    type_util::reason_of_t(type_util::type_t_of_annotated_or_inferred(return_t))
-                        .loc()
-                        .dupe(),
-                    t,
-                )?;
                 let return_t = type_util::type_t_of_annotated_or_inferred(return_t);
                 add_or_flow(cx, returns.as_ref(), t, return_use_op, return_t)?;
             }

@@ -2130,8 +2130,7 @@ pub fn ref_entry_exn<'cx>(
     loc: ALoc,
     reason: Reason,
 ) -> Result<Type, JobError> {
-    let t = read_entry_exn(lookup_mode, cx, loc.dupe(), reason)?;
-    flow_js::reposition_non_speculating(cx, loc, t)
+    read_entry_exn(lookup_mode, cx, loc, reason)
 }
 
 pub fn find_write<'cx>(cx: &mut Context<'cx>, kind: DefLocType, reason: Reason) -> Type {
@@ -2163,11 +2162,7 @@ pub fn get_refinement<'cx>(
     }
     let reason = flow_common::reason::mk_reason(desc, loc.dupe());
     match read_entry(LookupMode::ForValue, cx, loc.dupe(), reason)? {
-        Ok(x) => Ok(Some(flow_js::reposition_non_speculating(
-            cx,
-            loc.dupe(),
-            x,
-        )?)),
+        Ok(x) => Ok(Some(x)),
         Err(_) => {
             let env = cx.environment();
             match env.var_info.env_refinement_invalidation_info.get(&loc) {
@@ -2364,16 +2359,13 @@ pub fn intrinsic_ref<'cx>(
                     LookupMode::ForValue,
                     val_kind,
                     cx,
-                    loc.dupe(),
+                    loc,
                     reason,
                     &write_locs,
                     id,
                     None,
                 )?;
-                Ok(Some((
-                    flow_js::reposition_non_speculating(cx, loc, t)?,
-                    def_loc,
-                )))
+                Ok(Some((t, def_loc)))
             }
         },
     }
@@ -2387,8 +2379,7 @@ pub fn var_ref<'cx>(
     loc: ALoc,
 ) -> Result<Type, JobError> {
     let lookup_mode = lookup_mode.unwrap_or(LookupMode::ForValue);
-    let t = query_var(Some(lookup_mode), cx, name, desc, loc.dupe())?;
-    flow_js::reposition_non_speculating(cx, loc, t)
+    query_var(Some(lookup_mode), cx, name, desc, loc)
 }
 
 pub fn sig_var_ref<'cx>(
@@ -2405,22 +2396,12 @@ pub fn sig_var_ref<'cx>(
     };
     let reason = flow_common::reason::mk_reason(desc, loc.dupe());
     let t = query_var(Some(lookup_mode), cx, name, None, loc)?;
-    let repos_reason = reason.dupe();
     Ok(flow_js_utils::map_on_resolved_type(
         cx,
         reason,
         true,
         t,
-        move |cx, t| {
-            flow_js_utils::flow_js_result_to_job_error(FlowJs::reposition_reason(
-                cx,
-                &FlowJsEnv::entry(),
-                None,
-                &repos_reason,
-                Some(true),
-                &t,
-            ))
-        },
+        move |_cx, t| Ok(t),
     ))
 }
 

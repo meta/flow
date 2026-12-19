@@ -1891,7 +1891,6 @@ pub fn module_ref_literal<'a>(
     let (def_loc_opt, require_t) = match flow_js_utils::import_export_utils::cjs_require_type(
         cx,
         reason,
-        flow_js::reposition_non_speculating,
         namespace_symbol,
         true,
         &module_type_or_any,
@@ -3520,11 +3519,9 @@ fn statement_<'a>(
             let eval_right = |cx: &mut Context<'a>| -> Result<_, CheckExprError> {
                 let right_ast = expression(None, None, None, cx, &inner.right)?;
                 let (right_loc, t) = right_ast.loc();
-                let elem_t =
-                    for_of_elemt(cx, right_loc.dupe(), t.dupe(), reason.dupe(), inner.await_)?;
                 // null/undefined are NOT allowed
                 let elem_t =
-                    flow_js::reposition_non_speculating(cx, right_loc.dupe(), elem_t)?;
+                    for_of_elemt(cx, right_loc.dupe(), t.dupe(), reason.dupe(), inner.await_)?;
                 Ok((elem_t, right_ast))
             };
             let (left_ast, right_ast) = match &inner.left {
@@ -8551,7 +8548,6 @@ fn expression_<'a>(
                             match flow_js_utils::import_export_utils::cjs_require_type(
                                 cx,
                                 reason,
-                                flow_js::reposition_non_speculating,
                                 namespace_symbol,
                                 false,
                                 &source_module,
@@ -9562,7 +9558,6 @@ pub fn optional_chain<'a>(
                             match flow_js_utils::import_export_utils::cjs_require_type(
                                 cx,
                                 mk_reason(None, loc.dupe()),
-                                flow_js::reposition_non_speculating,
                                 flow_common::flow_symbol::Symbol::mk_module_symbol(
                                     module_name.dupe().into_inner(),
                                     loc.dupe(),
@@ -15400,11 +15395,8 @@ fn get_dict_values<'cx>(
             {
                 flow_js::add_lower_bound(cx, env, None, &mixed_t::why(reason.dupe()), result)?;
             }
-            TypeInner::DefT(fun_reason, def_t)
-                if let DefTInner::FunT(statics, _) = def_t.deref() =>
-            {
-                let statics = FlowJs::reposition_reason(cx, env, None, fun_reason, None, statics)?;
-                get_dict_values(cx, env, reason, use_op, &statics, result)?;
+            TypeInner::DefT(_, def_t) if let DefTInner::FunT(statics, _) = def_t.deref() => {
+                get_dict_values(cx, env, reason, use_op, statics, result)?;
             }
             TypeInner::DefT(class_reason, def_t)
                 if let DefTInner::ClassT(instance) = def_t.deref() =>

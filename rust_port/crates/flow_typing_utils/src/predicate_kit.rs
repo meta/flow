@@ -29,7 +29,6 @@ use flow_typing_flow_common::flow_js_utils;
 use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_common::instantiation_utils;
 use flow_typing_flow_common::obj_type;
-use flow_typing_flow_js::flow_js;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::intersection_kit::disjoint;
 use flow_typing_flow_js::speculation_kit;
@@ -383,7 +382,7 @@ fn concretize_and_run_predicate_memo<'cx>(
     let mut process_one = |t: &Type,
                            rc: &PredicateResultCollector|
      -> Result<(), FlowJsException> {
-        let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, t) else {
+        let Some((_, bound, bounded_id)) = flow_js_utils::as_bounded(cx, t) else {
             return predicate_no_concretization(cx, trace, rc, t);
         };
         let key = (t.dupe(), rc.from_union.get());
@@ -415,13 +414,11 @@ fn concretize_and_run_predicate_memo<'cx>(
                         subsumed_by_guard: Rc::new(RefCell::new(Vec::new())),
                     }),
                 };
-                let repositioned_bound =
-                    FlowJs::reposition_reason(cx, env, Some(trace), reason, None, &bound)?;
                 concretize_and_run_predicate_memo(
                     cx,
                     &bound_env,
                     trace,
-                    &repositioned_bound,
+                    &bound,
                     variant.clone(),
                     &bound_result_collector,
                     predicate_no_concretization,
@@ -435,7 +432,7 @@ fn concretize_and_run_predicate_memo<'cx>(
                         true => vec![],
                         false => {
                             let bound = type_util::union_of_ts(
-                                reason_of_t(&repositioned_bound).dupe(),
+                                reason_of_t(&bound).dupe(),
                                 refined_bounds,
                                 None,
                             );
@@ -1252,14 +1249,6 @@ fn call_latent_pred<'cx>(
                                 match type_guard {
                                     None => type_filter::truthy(cx, env, tin.dupe())?,
                                     Some(type_guard) => {
-                                        let repositioned = FlowJs::reposition_reason(
-                                            cx,
-                                            env,
-                                            Some(trace),
-                                            reason,
-                                            None,
-                                            type_guard,
-                                        )?;
                                         // An `any` in the bound trivially satisfies the guard, but
                                         // `intersect_type_guard` narrows it to the guard.
                                         if refined_generic_subsumed(
@@ -1267,7 +1256,6 @@ fn call_latent_pred<'cx>(
                                             env,
                                             result_collector,
                                             type_guard,
-                                            &repositioned,
                                         )? && !is_any(cx, env, tin)?
                                         {
                                             // The generic already satisfies the guard.
@@ -1280,7 +1268,7 @@ fn call_latent_pred<'cx>(
                                                 cx,
                                                 env,
                                                 tin.dupe(),
-                                                repositioned,
+                                                type_guard.dupe(),
                                             )? {
                                                 GuardIntersection::Refined(type_) => {
                                                     let changed = !Type::ptr_eq(&type_, tin);
@@ -1308,27 +1296,14 @@ fn call_latent_pred<'cx>(
                             } else if let Some(type_guard) = type_guard
                                 && !one_sided
                             {
-                                let repositioned = FlowJs::reposition_reason(
-                                    cx,
-                                    env,
-                                    Some(trace),
-                                    reason,
-                                    None,
-                                    type_guard,
-                                )?;
                                 // As above, leave an `any` in the bound to `type_guard_diff`.
-                                if refined_generic_subsumed(
-                                    cx,
-                                    env,
-                                    result_collector,
-                                    type_guard,
-                                    &repositioned,
-                                )? && !is_any(cx, env, tin)?
+                                if refined_generic_subsumed(cx, env, result_collector, type_guard)?
+                                    && !is_any(cx, env, tin)?
                                 {
                                     // The generic always satisfies the guard.
                                     type_filter::empty(tin.dupe())
                                 } else {
-                                    type_guard_diff(cx, env, tin, &repositioned)?
+                                    type_guard_diff(cx, env, tin, type_guard)?
                                 }
                             } else {
                                 // Do not refine else branch on one-sided type-guard
@@ -1432,15 +1407,13 @@ fn call_latent_pred<'cx>(
     Ok(())
 }
 
-/// Whether the generic whose bound is being refined is a subtype of the type guard `type_guard`
-/// (`repositioned` is the same guard with the reason of the call). The bound alone can miss this,
-/// e.g. when the guard mentions the generic itself.
+/// Whether the generic whose bound is being refined is a subtype of the type guard `type_guard`.
+/// The bound alone can miss this, e.g. when the guard mentions the generic itself.
 fn refined_generic_subsumed<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     result_collector: &PredicateResultCollector,
     type_guard: &Type,
-    repositioned: &Type,
 ) -> Result<bool, JobError> {
     let Some(RefinedGeneric {
         generic,
@@ -1456,8 +1429,8 @@ fn refined_generic_subsumed<'cx>(
     {
         return Ok(*subsumed);
     }
-    let subsumed = type_util::quick_subtype(None::<&mut fn(&Type)>, generic, repositioned)
-        || FlowJs::speculative_subtyping_succeeds_with_env(cx, env, generic, repositioned)?;
+    let subsumed = type_util::quick_subtype(None::<&mut fn(&Type)>, generic, type_guard)
+        || FlowJs::speculative_subtyping_succeeds_with_env(cx, env, generic, type_guard)?;
     subsumed_by_guard
         .borrow_mut()
         .push((type_guard.dupe(), subsumed));
@@ -3114,8 +3087,6 @@ fn instanceof_test<'cx>(
                 report_unchanged_filtering_result_to_predicate_result(c.dupe(), result_collector);
             } else if let Some(seen) = visit_class(seen, instance_t) {
                 // Recursively check whether super(C) extends A, with enough context.
-                let repositioned =
-                    FlowJs::reposition_reason(cx, env, Some(trace), reason, None, super_c)?;
                 let right_clone = InstanceofRhs::InternalExtendsOperand {
                     reason: extends_reason.dupe(),
                     c: c.dupe(),
@@ -3126,7 +3097,7 @@ fn instanceof_test<'cx>(
                     cx,
                     env,
                     trace,
-                    &repositioned,
+                    super_c,
                     PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
                     result_collector,
                     &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right_clone),
@@ -3282,51 +3253,38 @@ fn instanceof_test<'cx>(
             )?;
         }
         // We hit the root class, so C is not a subclass of A
-        (
-            true,
-            TypeInner::DefT(_, def_t),
-            InstanceofRhs::InternalExtendsOperand {
-                reason: r, c, a, ..
-            },
-        ) if let DefTInner::NullT(_) = def_t.deref() => {
+        (true, TypeInner::DefT(_, def_t), InstanceofRhs::InternalExtendsOperand { c, a, .. })
+            if let DefTInner::NullT(_) = def_t.deref() =>
+        {
             // C is not a subclass of A. If A is a subclass of C it is a legitimate
             // downcast (keep A); otherwise A and C are unrelated, so from a union we
             // prune the member (else keep the guard to avoid a bare `empty`).
             let a_subclass_of_c =
                 FlowJs::speculative_subtyping_succeeds_with_flow_errors(cx, env, a, c)?;
-            let repositioned = flow_js::reposition_with_env(cx, env, r.loc().dupe(), a.dupe())?;
             if result_collector.from_union.get() && !a_subclass_of_c {
                 // Prune this member, but stash the guard in case every member prunes.
-                result_collector.disjoint_fallback.add(repositioned);
+                result_collector.disjoint_fallback.add(a.dupe());
                 report_changes_to_input(result_collector);
             } else {
-                report_changed_filtering_result_to_predicate_result(repositioned, result_collector);
+                report_changed_filtering_result_to_predicate_result(a.dupe(), result_collector);
             }
         }
         // If we're refining `mixed` or `any` with instanceof A, then flow A to the result
         (true, TypeInner::DefT(_, def_t), InstanceofRhs::TypeOperand(right_t))
             if let DefTInner::MixedT(..) = def_t.deref()
-                && let TypeInner::DefT(class_reason, right_def) = right_t.deref()
+                && let TypeInner::DefT(_, right_def) = right_t.deref()
                 && let DefTInner::ClassT(a) = right_def.deref() =>
         {
-            let desc = reason_of_t(a).desc(true);
-            let loc = class_reason.loc().dupe();
-            let repositioned =
-                FlowJs::reposition_with_env(cx, env, Some(trace), loc, Some(desc), None, a.dupe())?;
-            report_changed_filtering_result_to_predicate_result(repositioned, result_collector);
+            report_changed_filtering_result_to_predicate_result(a.dupe(), result_collector);
         }
         (
             true,
             TypeInner::AnyT(..) | TypeInner::PlaceholderT(_),
             InstanceofRhs::TypeOperand(right_t),
-        ) if let TypeInner::DefT(class_reason, right_def) = right_t.deref()
+        ) if let TypeInner::DefT(_, right_def) = right_t.deref()
             && let DefTInner::ClassT(a) = right_def.deref() =>
         {
-            let desc = reason_of_t(a).desc(true);
-            let loc = class_reason.loc().dupe();
-            let repositioned =
-                FlowJs::reposition_with_env(cx, env, Some(trace), loc, Some(desc), None, a.dupe())?;
-            report_changed_filtering_result_to_predicate_result(repositioned, result_collector);
+            report_changed_filtering_result_to_predicate_result(a.dupe(), result_collector);
         }
         // Prune the type when any other `instanceof` check succeeds (since this is
         // impossible).
@@ -3374,8 +3332,6 @@ fn instanceof_test<'cx>(
             if flow_js_utils::is_same_instance_type(a_instance_t, instance_t) {
                 report_changes_to_input(result_collector);
             } else if let Some(seen) = visit_class(seen, instance_t) {
-                let repositioned =
-                    FlowJs::reposition_reason(cx, env, Some(trace), reason, None, super_c)?;
                 let right_clone = InstanceofRhs::InternalExtendsOperand {
                     reason: extends_reason.dupe(),
                     c: c.dupe(),
@@ -3386,7 +3342,7 @@ fn instanceof_test<'cx>(
                     cx,
                     env,
                     trace,
-                    &repositioned,
+                    super_c,
                     PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
                     result_collector,
                     &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, false, l, &right_clone),
@@ -3398,15 +3354,10 @@ fn instanceof_test<'cx>(
                 instanceof_test(cx, env, trace, result_collector, false, &obj_proto, right)?;
             }
         }
-        (
-            false,
-            TypeInner::ObjProtoT(_),
-            InstanceofRhs::InternalExtendsOperand { reason: r, c, .. },
-        ) => {
+        (false, TypeInner::ObjProtoT(_), InstanceofRhs::InternalExtendsOperand { c, .. }) => {
             // We hit the root class, so C is not a subclass of A.
             // In this case, we will refine the input to C
-            let repositioned = flow_js::reposition_with_env(cx, env, r.loc().dupe(), c.dupe())?;
-            report_changed_filtering_result_to_predicate_result(repositioned, result_collector);
+            report_changed_filtering_result_to_predicate_result(c.dupe(), result_collector);
         }
         (false, _, _) => {
             report_unchanged_filtering_result_to_predicate_result(left.dupe(), result_collector);

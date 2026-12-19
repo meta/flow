@@ -406,12 +406,7 @@ pub fn qualify_type<'a>(
                             (flow_js_utils::NamespaceMember::ValueExport, _) => None,
                         };
                         if let Some(prop) = type_export {
-                            let prop_t = flow_js::reposition_non_speculating(
-                                cx,
-                                op_reason_inner.loc().dupe(),
-                                prop,
-                            )?;
-                            collector.add(prop_t);
+                            collector.add(prop);
                             continue;
                         }
                         match meaning {

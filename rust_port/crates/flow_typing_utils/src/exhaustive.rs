@@ -1315,9 +1315,6 @@ mod value_union_builder {
                             let values = if let Some(values) = bounds.get(&key) {
                                 values.dupe()
                             } else {
-                                let bound = flow_js_utils::flow_js_result_to_job_error(
-                                    FlowJs::reposition_reason(cx, env, None, reason, None, &bound),
-                                )?;
                                 let values = Rc::new(of_type_inner(
                                     cx,
                                     &bound_env,

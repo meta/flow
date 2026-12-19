@@ -19,16 +19,6 @@ use super::helpers::*;
 use super::*;
 
 impl flow_js_utils::InstantiationHelper for FlowJs {
-    fn reposition<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        loc: ALoc,
-        t: Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::reposition(cx, env, trace, loc, None, None, t)
-    }
-
     fn is_subtype<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,

@@ -167,7 +167,6 @@ fn add_require_bindings_from_exports_map<'a>(
     let (_loc, t) = flow_js_utils::import_export_utils::cjs_require_type(
         cx,
         reason.dupe(),
-        flow_js::reposition_non_speculating,
         FlowSymbol::mk_module_symbol(source_name.into_inner(), loc.dupe()),
         false,
         &source_module,

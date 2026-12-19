@@ -534,7 +534,6 @@ fn sig_cjs_require<'cx>(
                 let (t, _) = flow_js_utils::flow_js_result_to_job_error(
                     flow_js_utils::cjs_require_t_kit::on_module_t(
                         cx,
-                        |_cx, _loc, t| Ok(t),
                         reason2.dupe(),
                         namespace_symbol,
                         is_strict,

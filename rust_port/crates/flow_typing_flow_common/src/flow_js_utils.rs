@@ -70,7 +70,6 @@ use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::EvalMappedTypeData;
-use flow_typing_type::type_::ExportKind;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::GetPropTData;
 use flow_typing_type::type_::InstType;
@@ -4749,14 +4748,6 @@ pub fn fix_this_instance<'cx>(
 }
 
 pub trait InstantiationHelper {
-    fn reposition<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        loc: ALoc,
-        t: Type,
-    ) -> Result<Type, FlowJsException>;
-
     fn is_subtype<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -4880,14 +4871,7 @@ pub mod instantiation_kit {
                 t,
             ),
         };
-        let repositioned = H::reposition(
-            cx,
-            env,
-            Some(trace),
-            reason_tapp.loc().dupe(),
-            substituted_t,
-        )?;
-        Ok((repositioned, all_ts))
+        Ok((substituted_t, all_ts))
     }
 
     pub fn type_arg_arity_target(
@@ -5756,26 +5740,6 @@ pub fn check_nonstrict_import<'cx>(
 // * exports from the foreign module (via `import {}` and `import X from`). *
 // **************************************************************************
 
-pub trait ImportExportHelperSig {
-    type R;
-
-    fn reposition<'cx>(cx: &mut Context<'cx>, loc: ALoc, t: Type) -> Type;
-
-    fn export_named<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        info: (
-            Reason,
-            FlowOrdMap<Name, NamedSymbol>,
-            FlowOrdMap<Name, NamedSymbol>,
-            ExportKind,
-        ),
-        module_: Type,
-    ) -> Self::R;
-
-    fn return_<'cx>(cx: &mut Context<'cx>, t: Type) -> Self::R;
-}
-
 // *********************************************************************
 // * `import type` creates a properly-parameterized type alias for the *
 // * remote type -- but only for particular, valid remote types.       *
@@ -6152,26 +6116,21 @@ pub mod cjs_require_t_kit {
     use flow_typing_type::type_::TypeStrictnessKind;
     use flow_typing_type::type_::properties::PropertiesMap;
     use flow_typing_type::type_util;
-    use flow_utils_concurrency::job_error::JobError;
 
     use super::FlowJsException;
     use super::check_nonstrict_import;
     use super::lookup_builtin_typeapp_with_env;
 
     // require('SomeModule')
-    pub fn on_module_t<'cx, R>(
+    pub fn on_module_t<'cx>(
         cx: &mut Context<'cx>,
-        reposition: R,
         reason: Reason,
         module_symbol: Symbol,
         is_strict: bool,
         strictness_kind: TypeStrictnessKind,
         standard_cjs_esm_interop: bool,
         module_: &ModuleType,
-    ) -> Result<(Type, ALoc), FlowJsException>
-    where
-        R: Fn(&mut Context<'cx>, ALoc, Type) -> Result<Type, JobError>,
-    {
+    ) -> Result<(Type, ALoc), FlowJsException> {
         let env = &FlowJsEnv::entry();
         let ModuleTypeInner {
             module_reason,
@@ -6182,16 +6141,11 @@ pub mod cjs_require_t_kit {
         check_nonstrict_import(cx, env, is_strict, *imported_is_strict, &reason)?;
         Ok(match &exports.cjs_export {
             Some(cjs) if !cjs.synthetic => {
-                // reposition the export to point at the require(), like the object
-                // we create below for non-CommonJS exports
                 let def_loc = match &cjs.def_loc {
                     None => type_util::def_loc_of_t(&cjs.type_).dupe(),
                     Some(l) => l.dupe(),
                 };
-                (
-                    reposition(cx, reason.loc().dupe(), cjs.type_.dupe())?,
-                    def_loc,
-                )
+                (cjs.type_.dupe(), def_loc)
             }
             Some(_) | None => {
                 let value_exports_tmap = cx.find_exports(exports.value_exports_tmap);
@@ -8166,24 +8120,19 @@ pub mod import_export_utils {
         }
     }
 
-    pub fn cjs_require_type<'cx, R>(
+    pub fn cjs_require_type<'cx>(
         cx: &mut Context<'cx>,
         reason: Reason,
-        reposition: R,
         namespace_symbol: Symbol,
         standard_cjs_esm_interop: bool,
         source_module: &Result<ModuleType, Type>,
-    ) -> Result<(Option<ALoc>, Type), FlowJsException>
-    where
-        R: Fn(&mut Context<'cx>, ALoc, Type) -> Result<Type, JobError>,
-    {
+    ) -> Result<(Option<ALoc>, Type), FlowJsException> {
         let is_strict = cx.is_strict();
         Ok(match source_module {
             Ok(m) => {
                 let strictness_kind = cx.type_strictness_kind();
                 let (t, def_loc) = super::cjs_require_t_kit::on_module_t(
                     cx,
-                    reposition,
                     reason,
                     namespace_symbol,
                     is_strict,
@@ -8605,14 +8554,6 @@ pub trait GetPropHelper {
         super_t: Type,
         args: CgLookupArgs,
     ) -> Result<Self::R, FlowJsException>;
-
-    fn reposition<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        loc: ALoc,
-        t: Type,
-    ) -> Result<Type, FlowJsException>;
 
     fn mk_react_dro<'cx>(
         cx: &mut Context<'cx>,
@@ -9121,7 +9062,6 @@ pub mod get_prop_t_kit {
 
     use dupe::Dupe;
     use dupe::IterDupedExt;
-    use flow_aloc::ALoc;
     use flow_common::polarity::Polarity;
     use flow_common::reason::Name;
     use flow_common::reason::Reason;
@@ -9200,14 +9140,12 @@ pub mod get_prop_t_kit {
     ) -> Result<F::R, FlowJsException> {
         match property::read_t_of_property_type(&p) {
             Some(t) => {
-                let loc = ureason.loc().dupe();
                 let t = match react_dro {
                     Some(dro) if !is_exception_to_react_dro(propref) => {
                         F::mk_react_dro(cx, env, use_op.dupe(), dro, t)
                     }
                     _ => t,
                 };
-                let t = F::reposition(cx, env, Some(*trace), loc, t)?;
                 F::return_(cx, env, unknown_use(), *trace, t)
             }
             None => {
@@ -10384,14 +10322,7 @@ pub mod get_prop_t_kit {
         match member_name.as_str_opt() {
             Some(name) if is_valid_member_name(name) => {
                 if members.contains_key(name) {
-                    let enum_value_t = F::reposition(
-                        cx,
-                        env,
-                        Some(*trace),
-                        access_reason.loc().dupe(),
-                        enum_value_t.dupe(),
-                    )?;
-                    F::return_(cx, env, unknown_use(), *trace, enum_value_t)
+                    F::return_(cx, env, unknown_use(), *trace, enum_value_t.dupe())
                 } else {
                     let keys_owned: Vec<_> = members.keys().map(|k| k.dupe()).collect();
                     let keys: Vec<&flow_data_structure_wrapper::smol_str::FlowSmolStr> =
@@ -10421,12 +10352,10 @@ pub mod get_prop_t_kit {
         reason: Reason,
         inexact: bool,
         arity: (i32, i32),
-        loc: ALoc,
     ) -> Result<F::R, FlowJsException> {
         // Use definition as the reason for the length, as this is
         // the actual location where the length is in fact set.
         let t = type_util::tuple_length(reason, inexact, arity.0, arity.1);
-        let t = F::reposition(cx, env, Some(*trace), loc, t)?;
         F::return_(cx, env, unknown_use(), *trace, t)
     }
 
