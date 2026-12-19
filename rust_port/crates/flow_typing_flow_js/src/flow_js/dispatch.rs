@@ -531,18 +531,20 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
 ) -> Result<(), FlowJsException> {
     let ts = concretize_with(
         None,
-        ConcretizationKind::ConcretizeForDictKey,
+        ConcretizationKind::PropertyKey,
         cx,
         env,
         trace,
         reason_op,
         dict_key,
         &|cx, env, trace, l, u, recur| {
-            if matches!(l.deref(), KeysT(..)) {
-                if include_symbols {
+            match l.deref() {
+                KeysT(..) if !include_symbols => return Ok(false),
+                KeysT(..) | TemplateLiteralT { .. } => {
                     u.collector.add(l.dupe());
+                    return Ok(true);
                 }
-                return Ok(include_symbols);
+                _ => {}
             }
             narrow_key(
                 cx,
@@ -650,13 +652,23 @@ pub(super) fn to_string<'cx>(
 ) -> Result<(), FlowJsException> {
     let ts = concretize_with(
         None,
-        ConcretizationKind::ConcretizeForToString,
+        ConcretizationKind::PropertyKey,
         cx,
         env,
         trace,
         reason,
         t,
         &|cx, env, trace, l, u, recur| {
+            match l.deref() {
+                // A key set already classifies its members. Expanding it here can
+                // repeatedly flatten large dictionary key sets.
+                KeysT(..) => {
+                    u.collector.add(l.dupe());
+                    return Ok(true);
+                }
+                TemplateLiteralT { .. } => return Ok(false),
+                _ => {}
+            }
             narrow_key(
                 cx,
                 env,
@@ -8820,8 +8832,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
-                    | ConcretizationKind::ConcretizeForDictKey
-                    | ConcretizationKind::ConcretizeForToString
+                    | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForObjectKit
@@ -9290,30 +9301,15 @@ fn __flow_impl<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
-        // An opaque indexer key is converted to a string, like every key that is not a
-        // `unique symbol`, and an opaque type whose underlying type or supertype is known is
-        // converted through it. They are kept whole before the rules below unwrap them, so the
-        // opaque type itself can stay in the key set.
+        // Keep the opaque identity while the caller converts its representation.
         (
             NominalT { .. },
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDictKey,
+                kind: ConcretizationKind::PropertyKey,
                 collector,
                 ..
             },
         ) => {
-            collector.add(l.dupe());
-        }
-        (
-            NominalT { nominal_type, .. },
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForToString,
-                collector,
-                ..
-            },
-        ) if flow_js_utils::visible_underlying_t(cx, nominal_type).is_some()
-            || nominal_type.upper_t.is_some() =>
-        {
             collector.add(l.dupe());
         }
 
@@ -9394,23 +9390,11 @@ fn __flow_impl<'cx>(
         // *****************************************************
         // * keys (NOTE: currently we only support string keys *
         // *****************************************************
-        // A key set already classifies each member as a property key. Expanding
-        // it again repeatedly flattens potentially huge dictionary key sets.
-        (
-            KeysT(_, _),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForToString,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
-        // The dictionary key operation decides whether a key set needs expanding.
+        // The conversion decides whether the key set needs expanding.
         (
             KeysT(..),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDictKey,
+                kind: ConcretizationKind::PropertyKey,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9527,10 +9511,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForDictKey
-                    | ConcretizationKind::ConcretizeForToString
-                    | ConcretizationKind::ConcretizeForReactKit,
+                kind: ConcretizationKind::PropertyKey | ConcretizationKind::ConcretizeForReactKit,
                 collector,
                 ..
             },
@@ -9669,8 +9650,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForElem
-                    | ConcretizationKind::ConcretizeForDictKey
-                    | ConcretizationKind::ConcretizeForToString
+                    | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeKeepPoly
@@ -10438,17 +10418,14 @@ fn __flow_impl<'cx>(
             }
         }
 
-        // A template literal indexer key is already a string, so it joins the key set unstringified.
+        // An indexer keeps the template; string conversion flows its string type below.
         (
             TemplateLiteralT { .. },
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDictKey,
-                collector,
+                kind: ConcretizationKind::PropertyKey,
                 ..
             },
-        ) => {
-            collector.add(l.dupe());
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (TemplateLiteralT { reason, quasis, .. }, _) => {
             let reason = reason.dupe().replace_desc(None);
             let literal_kind = if quasis.iter().any(|q| !q.is_empty()) {
@@ -10465,8 +10442,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForToString | ConcretizationKind::ConcretizeForDictKey,
+                kind: ConcretizationKind::PropertyKey,
                 collector,
                 ..
             },

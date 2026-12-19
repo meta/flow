@@ -6378,16 +6378,10 @@ pub enum ConcretizationKind {
     /// for the construction to narrow its bound. The types are recorded with where they were
     /// reached (`FlowJsEnv::reaching_types`).
     ConcretizeForConstructor,
-    /// For the key an index signature adds to a key set. Intersections are kept whole, with
-    /// their members concretized where they stand, and so are unions of literals of one kind,
-    /// opaque types and template literals. The caller narrows bounds and decides whether to
-    /// keep a key set or expand it to filter out symbols.
-    ConcretizeForDictKey,
-    /// For converting a type to a string. Intersections are kept whole, with their members
-    /// concretized where they stand, and so are unions of literals of one kind, key sets and
-    /// opaque types whose underlying type or supertype is known. The conversion narrows a
-    /// bounded type where it is reached.
-    ConcretizeForToString,
+    /// Keep opaque keys, direct literal unions and intersections with their members
+    /// concretized in place. The conversion narrows bounds and decides whether to
+    /// expand key sets and template literals.
+    PropertyKey,
     /// Distribute over unions, keeping polymorphic types and whole intersections with their
     /// members concretized in place, for destructuring and constructor returns.
     ConcretizeKeepPoly,
@@ -12978,10 +12972,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForConstructor => {
             "ConcretizeT ConcretizeForConstructor".to_string()
         }
-        ConcretizationKind::ConcretizeForDictKey => "ConcretizeT ConcretizeForDictKey".to_string(),
-        ConcretizationKind::ConcretizeForToString => {
-            "ConcretizeT ConcretizeForToString".to_string()
-        }
+        ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
         ConcretizationKind::ConcretizeKeepPoly => "ConcretizeT ConcretizeKeepPoly".to_string(),
         ConcretizationKind::ConcretizeForArrRest => "ConcretizeT ConcretizeForArrRest".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
