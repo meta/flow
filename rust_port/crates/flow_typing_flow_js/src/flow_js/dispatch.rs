@@ -1070,13 +1070,33 @@ pub(super) fn has_own_prop<'cx>(
     t: &Type,
     key: &Type,
 ) -> Result<(), FlowJsException> {
-    let ts = helpers::possible_concrete_types_for_has_own_prop(
+    let ts = concretize_with(
+        Some(use_op.dupe()),
+        ConcretizationKind::ObjectSurface,
         cx,
         env,
         Some(trace),
-        use_op.dupe(),
         reason_op,
         t,
+        &|cx, env, trace, l, u, recur| {
+            with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, reason, bound, id| {
+                    // Check the key against `keyof T`, not the keys of T's bound.
+                    let t = id.with_bound(reason.dupe(), bound.dupe());
+                    if keys_of_type_param(cx, env, Some(trace), reason, &t)?.is_some() {
+                        u.collector.add(t);
+                        return Ok(true);
+                    }
+                    Ok(false)
+                },
+            )
+        },
     )?;
     for l in &ts {
         match l.deref() {
@@ -2467,7 +2487,7 @@ fn map_elem_object_use_op(
 
 /// The read-only map or set that the instance `inst` of a deep read-only `Map` or `Set` is used
 /// as, with its type arguments deep read-only too.
-fn read_only_collection_of_react_dro<'cx>(
+pub(super) fn read_only_collection_of_react_dro<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     r: &Reason,
@@ -8936,7 +8956,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForObjRest,
@@ -8992,7 +9011,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForObjRest,
@@ -9635,12 +9653,10 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::Operand
                     | ConcretizationKind::Distribute
                     | ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ConcretizeForHasOwnProp
+                    | ConcretizationKind::ObjectSurface
                     | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::PropertyKey
-                    | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeAll
-                    | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForDeepReadOnly
                     | ConcretizationKind::ConcretizeForReactKit,
                 ..
@@ -9981,17 +9997,6 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // Stop before expanding the two prototype objects to their builtins.
-        (
-            ObjProtoT(_) | FunProtoT(_),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProto,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
 
         // Keep the type itself before following an opaque upper bound or a generic bound.
         (
@@ -10268,6 +10273,23 @@ fn __flow_impl<'cx>(
         // ***********************
         // * Object library call *
         // ***********************
+        // Only a primitive or a deep read-only instance can need another object view.
+        (
+            DefT(_, def),
+            ConcretizeTData {
+                kind: ConcretizationKind::ObjectSurface,
+                ..
+            },
+        ) if (flow_js_utils::primitive_wrapper(def).is_some()
+            || matches!(def.deref(), InstanceT(instance) if instance.inst.inst_react_dro.is_some()))
+            && visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        (
+            ObjProtoT(_) | FunProtoT(_),
+            ConcretizeTData {
+                kind: ConcretizationKind::ObjectSurface,
+                ..
+            },
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (ObjProtoT(reason), _) => {
             let obj_proto =
                 helpers::get_builtin_type(cx, env, Some(trace), reason, Some(true), "Object")?;
@@ -10463,8 +10485,7 @@ fn __flow_impl<'cx>(
             DefT(reason, def),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ElemReceiver
+                    ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForMethod
                     | ConcretizationKind::ConcretizeForLookup,
                 ..
@@ -10494,11 +10515,9 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 reason: _,
                 kind:
-                    ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForValues
-                    | ConcretizationKind::ConcretizeForSuperCheck
+                    ConcretizationKind::ConcretizeForSuperCheck
                     | ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ConcretizeForHasOwnProp
+                    | ConcretizationKind::ObjectSurface
                     | ConcretizationKind::ConcretizeAll,
                 collector,
                 ..

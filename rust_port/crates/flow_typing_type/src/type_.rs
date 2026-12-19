@@ -6357,11 +6357,11 @@ pub enum ConcretizationKind {
     /// Distribute over unions and concretize intersection members in place. Stop before
     /// following generic and opaque upper bounds, keeping the bounded type's identity.
     Distribute,
-    ConcretizeForValues,
+    /// Follow bounds and statics, distributing unions and concretizing intersection members
+    /// in place. The caller decides which object view to take before collecting it.
+    ObjectSurface,
     /// The operand of `keyof` or runtime key enumeration.
     ConcretizeForKeys,
-    /// For checking that a key is a key of a type.
-    ConcretizeForHasOwnProp,
     /// For the key of an element access. Unions and intersections are kept whole. A union that
     /// is, as written, the indexer key a read of the access takes its value from is kept as it is.
     ConcretizeForElem,
@@ -6415,7 +6415,6 @@ pub enum ConcretizationKind {
     ConcretizeForConditional,
     /// Probes the upper bound of an opaque prop for `empty`, keeping intersections whole.
     ConcretizeForDefaultProps,
-    ConcretizeForGetProto,
     /// The override check keeps the concrete types of each intersection member separate.
     ConcretizeForSuperCheck,
     /// For the type that `seal_generic` gives the identity of a generic or an opaque type: keeps
@@ -12886,9 +12885,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForDefaultProps => {
             "ConcretizeT ConcretizeForDefaultProps".to_string()
         }
-        ConcretizationKind::ConcretizeForGetProto => {
-            "ConcretizeT ConcretizeForGetProto".to_string()
-        }
         ConcretizationKind::ConcretizeForSuperCheck => {
             "ConcretizeT ConcretizeForSuperCheck".to_string()
         }
@@ -12907,11 +12903,8 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
         ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
-        ConcretizationKind::ConcretizeForValues => "ConcretizeT ConcretizeForValues".to_string(),
+        ConcretizationKind::ObjectSurface => "ConcretizeT ObjectSurface".to_string(),
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),
-        ConcretizationKind::ConcretizeForHasOwnProp => {
-            "ConcretizeT ConcretizeForHasOwnProp".to_string()
-        }
         ConcretizationKind::ConcretizeForElem => "ConcretizeT ConcretizeForElem".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::FieldReceiver => "ConcretizeT FieldReceiver".to_string(),

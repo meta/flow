@@ -1322,7 +1322,26 @@ fn values_of_type<'cx>(
     t: &Type,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    for l in possible_concrete_types_for_values(cx, env, Some(trace), reason, t)? {
+    for l in concretize_with(
+        None,
+        ConcretizationKind::ObjectSurface,
+        cx,
+        env,
+        Some(trace),
+        reason,
+        t,
+        &|cx, env, trace, l, u, recur| {
+            if let TypeInner::DefT(r, deref!(DefTInner::InstanceT(instance))) = l.deref()
+                && let Some(dro) = &instance.inst.inst_react_dro
+                && let Some(read_only) =
+                    dispatch::read_only_collection_of_react_dro(cx, env, r, &instance.inst, dro)
+            {
+                recur(cx, env, trace, &read_only)?;
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        },
+    )? {
         match l.deref() {
             TypeInner::DefT(_, deref!(DefTInner::ObjT(o))) => {
                 tout.add(flow_js_utils::get_values_type_of_obj_t(

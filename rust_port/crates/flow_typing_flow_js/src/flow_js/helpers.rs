@@ -1359,18 +1359,6 @@ fn handle_bounded<'cx>(
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
         }
-        // A generic whose keys are a generic of their own stays itself: `has_own_prop` checks the
-        // key against those keys.
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForHasOwnProp,
-            collector,
-            ..
-        } if keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
-            .is_some() =>
-        {
-            collector.add(make_generic(bound.dupe()));
-            Ok(true)
-        }
         // A resumed caller takes the bounded type itself. A caller collecting the
         // resolved operands of a destructor needs each bound concrete first.
         ConcretizeTData {
@@ -1437,10 +1425,8 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
                 | ConcretizationKind::DistributeBeforePoly
-                | ConcretizationKind::ConcretizeForGetProto
-                | ConcretizationKind::ConcretizeForValues
+                | ConcretizationKind::ObjectSurface
                 | ConcretizationKind::ConcretizeForKeys
-                | ConcretizationKind::ConcretizeForHasOwnProp
                 | ConcretizationKind::ConcretizeForElem
                 | ConcretizationKind::FieldReceiver
                 | ConcretizationKind::ConcretizeForPrivateMethod
@@ -4389,24 +4375,6 @@ pub(super) fn all_possible_concrete_types<'cx>(
     )
 }
 
-pub(super) fn possible_concrete_types_for_values<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForValues,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
 pub(super) fn possible_concrete_types_for_mixin<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -4441,24 +4409,6 @@ pub(super) fn possible_concrete_types_for_mixin<'cx>(
             }
             concretize_bound(cx, env, trace, l, u, recur)
         },
-    )
-}
-
-pub(super) fn possible_concrete_types_for_get_proto<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForGetProto,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
     )
 }
 
@@ -4838,7 +4788,30 @@ pub(super) fn get_proto<'cx>(
     t: &Type,
     protos: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    for l in possible_concrete_types_for_get_proto(cx, env, trace, reason_op, t)? {
+    for l in concretize_with(
+        None,
+        ConcretizationKind::ObjectSurface,
+        cx,
+        env,
+        trace,
+        reason_op,
+        t,
+        &|cx, env, trace, l, u, recur| match l.deref() {
+            // The prototype objects themselves have distinct prototypes below.
+            TypeInner::ObjProtoT(_) | TypeInner::FunProtoT(_) => {
+                u.collector.add(l.dupe());
+                Ok(true)
+            }
+            TypeInner::DefT(reason, def)
+                if let Some(name) = flow_js_utils::primitive_wrapper(def) =>
+            {
+                let boxed = get_builtin_type(cx, env, Some(trace), reason, None, name)?;
+                recur(cx, env, trace, &boxed)?;
+                Ok(true)
+            }
+            _ => concretize_bound(cx, env, trace, l, u, recur),
+        },
+    )? {
         match l.deref() {
             // TODO: Fix for InstanceT (and ClassT).
             // The __proto__ object of an instance is an ObjT having the properties in
@@ -5208,25 +5181,6 @@ pub(super) fn possible_concrete_types_for_object_values<'cx>(
             }
             concretize_bound(cx, env, trace, l, u, recur)
         },
-    )
-}
-
-pub(super) fn possible_concrete_types_for_has_own_prop<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    use_op: UseOp,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        Some(use_op),
-        ConcretizationKind::ConcretizeForHasOwnProp,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
     )
 }
 
