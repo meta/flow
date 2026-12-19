@@ -6426,15 +6426,9 @@ pub enum ConcretizationKind {
         prop_reason: Reason,
         prop_name: Option<Name>,
     },
-    /// For the object of a property read ([GetPropTData]), with the property of the
-    /// read, by which the read-only views of deep read-only arrays, maps and sets reject a read of
-    /// a method that mutates them, and the reads that have rules for a property of their own
-    /// (`constructor`, `prototype`) are told apart: keeps an intersection whole, for the read to go
-    /// through its members, and so are unions of literals of one kind. The types are recorded with
-    /// where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForGetProp {
-        propref: PropRef,
-    },
+    /// For the receiver of a property read ([GetPropTData]). Intersections and unions of
+    /// literals of one kind are kept whole where they were reached.
+    ConcretizeForGetProp,
     ConcretizeForSentinelPropTest,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
@@ -13035,9 +13029,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForMethod { .. } => {
             "ConcretizeT ConcretizeForMethod".to_string()
         }
-        ConcretizationKind::ConcretizeForGetProp { .. } => {
-            "ConcretizeT ConcretizeForGetProp".to_string()
-        }
+        ConcretizationKind::ConcretizeForGetProp => "ConcretizeT ConcretizeForGetProp".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
             "ConcretizeT ConcretizeForMatchArg".to_string()
         }

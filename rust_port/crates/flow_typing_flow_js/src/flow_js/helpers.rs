@@ -1357,25 +1357,6 @@ fn handle_bounded<'cx>(
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             Ok(true)
         }
-        // Support `new this.constructor ()`: the read goes on with the bounded type itself where
-        // it runs (see `get_prop`).
-        ConcretizeTData {
-            kind:
-                ConcretizationKind::ConcretizeForGetProp {
-                    propref:
-                        PropRef::Named {
-                            name: prop_name, ..
-                        },
-                },
-            collector,
-            ..
-        } if prop_name.matches_str("constructor")
-            && (!is_concrete(bound)
-                || matches!(bound.deref(), TypeInner::DefT(_, def_t) if matches!(&**def_t, DefTInner::InstanceT(_)))) =>
-        {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
-            Ok(true)
-        }
         ConcretizeTData {
             kind: ConcretizationKind::ConcretizeForConstructor,
             collector,
@@ -1467,7 +1448,7 @@ pub(super) fn handle_placeholder<'cx>(
         // the react kit itself.
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForGetProp { .. }
+                ConcretizationKind::ConcretizeForGetProp
                 | ConcretizationKind::ConcretizeForSpecialize
                 | ConcretizationKind::ConcretizeForOperatorsChecking
                 | ConcretizationKind::ConcretizeForReactKit
