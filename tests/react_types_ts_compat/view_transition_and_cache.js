@@ -17,3 +17,14 @@ if (signal != null) {
   signal as AbortSignal;
   signal.aborted as boolean;
 }
+
+<React.Fragment ref={(instance) => {
+  if (instance != null) {
+    instance.blur();
+    instance.focus({preventScroll: true});
+    instance.focusLast();
+    instance.getClientRects() as Array<DOMRect>;
+    instance.getRootNode() as Document | ShadowRoot | React.FragmentInstance;
+    instance.scrollIntoView(true);
+  }
+}} />;
