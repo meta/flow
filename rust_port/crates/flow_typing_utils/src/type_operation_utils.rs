@@ -121,31 +121,32 @@ pub mod operators {
         t2: &Type,
     ) -> Result<Type, JobError> {
         let env = &FlowJsEnv::entry();
-        let collector = TypeCollector::create();
-        flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute_2(
-            cx,
-            env,
-            None,
-            &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
-            },
-            &|_, _, _| reason.loc().dupe(),
-            &|cx, env, (t1, t2)| {
-                let result = flow_js_utils::flow_arith(
-                    cx,
-                    env,
-                    reason.dupe(),
-                    lhs_loc.dupe(),
-                    rhs_loc.dupe(),
-                    t1,
-                    t2,
-                    kind.clone(),
-                )?;
-                collector.add(result);
-                Ok(())
-            },
-            (t1, t2),
-        ))?;
+        let collector = flow_js_utils::flow_js_result_to_job_error(
+            distribute_union_intersection::distribute_2(
+                cx,
+                env,
+                None,
+                &|cx, reason, t| {
+                    FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                        cx, env, reason, t,
+                    )
+                },
+                &|_, _, _| reason.loc().dupe(),
+                &|cx, env, (t1, t2)| {
+                    flow_js_utils::flow_arith(
+                        cx,
+                        env,
+                        reason.dupe(),
+                        lhs_loc.dupe(),
+                        rhs_loc.dupe(),
+                        t1,
+                        t2,
+                        kind.clone(),
+                    )
+                },
+                (t1, t2),
+            ),
+        )?;
         Ok(collector
             .union_opt(reason.dupe())
             .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))
@@ -523,29 +524,29 @@ pub mod operators {
         t: &Type,
     ) -> Result<Type, JobError> {
         let env = &FlowJsEnv::entry();
-        let collector = TypeCollector::create();
-        flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute(
-            cx,
-            env,
-            None,
-            &|cx, reason, t| {
-                FlowJs::possible_concrete_types_for_operators_checking_with_env(cx, env, reason, t)
-            },
-            &|_, _| operand_loc.dupe(),
-            &|cx, env, t| {
-                let result = flow_js_utils::flow_unary_arith(
-                    cx,
-                    env,
-                    operand_loc.dupe(),
-                    t,
-                    reason.dupe(),
-                    *kind,
-                )?;
-                collector.add(result);
-                Ok(())
-            },
-            t,
-        ))?;
+        let collector =
+            flow_js_utils::flow_js_result_to_job_error(distribute_union_intersection::distribute(
+                cx,
+                env,
+                None,
+                &|cx, reason, t| {
+                    FlowJs::possible_concrete_types_for_operators_checking_with_env(
+                        cx, env, reason, t,
+                    )
+                },
+                &|_, _| operand_loc.dupe(),
+                &|cx, env, t| {
+                    flow_js_utils::flow_unary_arith(
+                        cx,
+                        env,
+                        operand_loc.dupe(),
+                        t,
+                        reason.dupe(),
+                        *kind,
+                    )
+                },
+                t,
+            ))?;
         Ok(collector
             .union_opt(reason.dupe())
             .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason)))

@@ -95,3 +95,18 @@ aWeirdStringWithIntersection < 1; // error
 aWeirdNumberWithIntersection < 1; // ok
 aWeirdStringWithIntersection < '1'; // ok
 aWeirdNumberWithIntersection < '1'; // error
+
+// The first member produces results before failing on boolean.
+function speculativeArithmetic(
+  x: (bigint | boolean | number) & number,
+  y: number & (bigint | boolean | number),
+  z: (string | boolean | number) & number,
+) {
+  -x as number;
+  -y as number;
+  -x as bigint; // error: the successful branch gives number
+  ~x as number;
+  (z + 1) as number;
+  (1 + z) as number;
+  (z + z) as number;
+}

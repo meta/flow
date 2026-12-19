@@ -17,14 +17,47 @@ use flow_typing_flow_js_env::FlowJsEnv;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeInner;
 use flow_typing_type::type_::UseOp;
+use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_util::reason_of_t;
 
 use crate::speculation_kit;
 
+/// A check returns `()`. An operation such as arithmetic also produces a type for
+/// each alternative of a union. An intersection trial collects its own results and
+/// only contributes them if the entire trial succeeds.
+pub trait Distributed {
+    type Results;
+    fn start() -> Self::Results;
+    fn add(self, results: &Self::Results);
+    fn commit(results: &Self::Results, branch: Self::Results);
+}
+
+impl Distributed for () {
+    type Results = ();
+    fn start() {}
+    fn add(self, _: &()) {}
+    fn commit(_: &(), _: ()) {}
+}
+
+impl Distributed for Type {
+    type Results = TypeCollector;
+    fn start() -> TypeCollector {
+        TypeCollector::create()
+    }
+    fn add(self, results: &TypeCollector) {
+        results.add(self);
+    }
+    fn commit(results: &TypeCollector, branch: TypeCollector) {
+        for t in branch.collect_to_vec() {
+            results.add(t);
+        }
+    }
+}
+
 /// For a type t, run the check defined by check_base.
 /// This function will break down the unions in t. When it encounters an intersection,
 /// the check can pass as long as the check can pass on one member of intersection
-pub fn distribute<'cx>(
+pub fn distribute<'cx, R: Distributed>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     use_op: Option<UseOp>,
@@ -34,9 +67,11 @@ pub fn distribute<'cx>(
         &Type,
     ) -> Result<Vec<Type>, FlowJsException>,
     get_no_match_error_loc: &dyn Fn(&Context<'cx>, &Reason) -> ALoc,
-    check_base: &dyn Fn(&mut Context<'cx>, &FlowJsEnv, &Type) -> Result<(), FlowJsException>,
+    check_base: &dyn Fn(&mut Context<'cx>, &FlowJsEnv, &Type) -> Result<R, FlowJsException>,
     t: &Type,
-) -> Result<(), FlowJsException> {
+) -> Result<R::Results, FlowJsException> {
+    let results = R::start();
+    let out = &results;
     let ts = break_up_union(cx, reason_of_t(t), t)?;
     for ti in &ts {
         match ti.deref() {
@@ -56,6 +91,7 @@ pub fn distribute<'cx>(
                                 check_base,
                                 &t,
                             )
+                            .map(|branch| R::commit(out, branch))
                         })
                             as Box<
                                 dyn FnOnce(
@@ -79,17 +115,17 @@ pub fn distribute<'cx>(
                 )?;
             }
             _ => {
-                check_base(cx, env, ti)?;
+                check_base(cx, env, ti)?.add(out);
             }
         }
     }
-    Ok(())
+    Ok(results)
 }
 
 /// For a pair of type (t1, t2), run the check defined by check_base.
 /// This function will break down the unions in t1 and t2. When it encounters an intersection,
 /// the check can pass as long as the check can pass on one member of intersection
-pub fn distribute_2<'cx>(
+pub fn distribute_2<'cx, R: Distributed>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     use_op: Option<UseOp>,
@@ -103,9 +139,11 @@ pub fn distribute_2<'cx>(
         &mut Context<'cx>,
         &FlowJsEnv,
         (&Type, &Type),
-    ) -> Result<(), FlowJsException>,
+    ) -> Result<R, FlowJsException>,
     (t1, t2): (&Type, &Type),
-) -> Result<(), FlowJsException> {
+) -> Result<R::Results, FlowJsException> {
+    let results = R::start();
+    let out = &results;
     let t1s = break_up_union(cx, reason_of_t(t1), t1)?;
     let t2s = break_up_union(cx, reason_of_t(t2), t2)?;
 
@@ -133,6 +171,7 @@ pub fn distribute_2<'cx>(
                                         check_base,
                                         (&m1, &m2),
                                     )
+                                    .map(|branch| R::commit(out, branch))
                                 })
                                     as Box<
                                         dyn FnOnce(
@@ -179,6 +218,7 @@ pub fn distribute_2<'cx>(
                                     check_base,
                                     (&t1, &t2),
                                 )
+                                .map(|branch| R::commit(out, branch))
                             })
                                 as Box<
                                     dyn FnOnce(
@@ -219,6 +259,7 @@ pub fn distribute_2<'cx>(
                                     check_base,
                                     (&t1, &t2),
                                 )
+                                .map(|branch| R::commit(out, branch))
                             })
                                 as Box<
                                     dyn FnOnce(
@@ -242,10 +283,10 @@ pub fn distribute_2<'cx>(
                     )?;
                 }
                 _ => {
-                    check_base(cx, env, (t1i, t2i))?;
+                    check_base(cx, env, (t1i, t2i))?.add(out);
                 }
             }
         }
     }
-    Ok(())
+    Ok(results)
 }

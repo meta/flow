@@ -710,6 +710,23 @@ References:
                                                                 ^^^^^^ [3]
 
 
+Error --------------------------------------------------------------------------------------------------- Arith.js:107:3
+
+Cannot cast `-x` to `bigint` because `number` [1] is incompatible with `bigint` [2]. [incompatible-type]
+
+   Arith.js:107:3
+   107|   -x as bigint; // error: the successful branch gives number
+          ^^
+
+References:
+   Arith.js:101:36
+   101|   x: (bigint | boolean | number) & number,
+                                           ^^^^^^ [1]
+   Arith.js:107:9
+   107|   -x as bigint; // error: the successful branch gives number
+                ^^^^^^ [2]
+
+
 Error -------------------------------------------------------------------------------------------------- exponent.js:7:1
 
 Cannot use operator `**=` with operands `string` [1] and `2` [2] [unsafe-arithmetic]
@@ -1074,4 +1091,4 @@ References:
 
 
 
-Found 66 errors
+Found 67 errors
