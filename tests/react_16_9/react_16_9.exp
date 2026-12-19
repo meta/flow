@@ -27,13 +27,13 @@ References:
    profiler.js:17:12
      17| const _b = <React.Profiler />; // Error, id and onRender are required
                     ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1649:38
+   <BUILTINS>/react.js:1647:38
                                               v
-   1649|     declare const Profiler: component(
-   1650|       children?: React$Node,
-   1651|       id: string,
-   1652|       onRender: ProfilerOnRenderCallback,
-   1653|     );
+   1647|     declare const Profiler: component(
+   1648|       children?: React$Node,
+   1649|       id: string,
+   1650|       onRender: ProfilerOnRenderCallback,
+   1651|     );
              ^ [2]
 
 

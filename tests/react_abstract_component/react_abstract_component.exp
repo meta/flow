@@ -46,8 +46,8 @@ References:
    flow-typed/jsx.js:1:21
       1| declare opaque type CommonInstance;
                              ^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1470:19
-   1470|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1468:19
+   1468|     declare class Component<Props, State = void, Snapshot = any> {
                            ^^^^^^^^^ [2]
 
 

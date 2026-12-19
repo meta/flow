@@ -257,6 +257,7 @@ const SPLIT_FLOWLIB_FILES_348: ReadonlyArray<string> = [
   'lib.decorators.js',
   'lib.decorators.legacy.js',
   'react.js',
+  'react.d.ts',
   'misc.js',
   'dom_extra_to_be_removed.js',
 ];
@@ -354,6 +355,7 @@ const TSLIB_SOURCED_FLOWLIB_FILES_348: ReadonlyArray<string> = [
   'lib.esnext.date.js',
   'lib.esnext.temporal.js',
   'lib.esnext.typedarrays.js',
+  'react.d.ts',
 ];
 
 // Flowlib files taken from `tslib/` with Flow-specific changes. Their contents are fetched from the

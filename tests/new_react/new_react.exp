@@ -46,8 +46,8 @@ Cannot use `React.Component` [1] with fewer than 1 type argument. [missing-type-
                           ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1470:28
-   1470|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1468:28
+   1468|     declare class Component<Props, State = void, Snapshot = any> {
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -60,8 +60,8 @@ Cannot use `React.Component` [1] with fewer than 1 type argument. [missing-type-
                           ^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1470:28
-   1470|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1468:28
+   1468|     declare class Component<Props, State = void, Snapshot = any> {
                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -165,8 +165,8 @@ References:
      35|
      36| }
          ^ [2]
-   <BUILTINS>/react.js:1479:23
-   1479|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
+   <BUILTINS>/react.js:1477:23
+   1477|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
                                ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -216,8 +216,8 @@ References:
      35|
      36| }
          ^ [2]
-   <BUILTINS>/react.js:1479:23
-   1479|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
+   <BUILTINS>/react.js:1477:23
+   1477|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
                                ^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -270,8 +270,8 @@ References:
      35|
      36| }
          ^ [2]
-   <BUILTINS>/react.js:1479:52
-   1479|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
+   <BUILTINS>/react.js:1477:52
+   1477|         partialState: ?Readonly<Partial<State>> | ((prevState: State, props: Props) => ?Readonly<Partial<State>>),
                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [4]
 
 
@@ -464,8 +464,8 @@ Cannot get `this.state.x` because property `x` is missing in `void` [1]. [incomp
                                ^
 
 References:
-   <BUILTINS>/react.js:1470:44
-   1470|     declare class Component<Props, State = void, Snapshot = any> {
+   <BUILTINS>/react.js:1468:44
+   1468|     declare class Component<Props, State = void, Snapshot = any> {
                                                     ^^^^ [1]
 
 

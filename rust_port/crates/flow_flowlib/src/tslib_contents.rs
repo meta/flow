@@ -24,6 +24,7 @@ macro_rules! include_tslib {
 }
 
 pub(super) const CSSTYPE_D_TS: &str = include_tslib!("csstype.d.ts");
+pub(super) const REACT_D_TS: &str = include_tslib!("react.d.ts");
 pub(super) const REACT_DOM_D_TS: &str = include_tslib!("react-dom.d.ts");
 pub(super) const REACT_GLOBAL_D_TS: &str = include_tslib!("react.global.d.ts");
 pub(super) const LIB_DECORATORS_D_TS: &str = include_tslib!("lib.decorators.d.ts");

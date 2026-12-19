@@ -5,9 +5,7 @@ declare const ThemeContext: React.Context<Theme>;
 
 declare const AnswerPromise: Promise<42>;
 
-declare const CustomThennable: {
-  then(onFulfil: (value: string) => void): void;
- ...};
+declare const CustomThennable: PromiseLike<string>;
 
 function Test() {
   // expected to not error

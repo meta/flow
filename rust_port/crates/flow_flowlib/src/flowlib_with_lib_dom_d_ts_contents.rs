@@ -16,6 +16,7 @@ pub static CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     let mut contents = flowlib_contents::COMMON_CONTENTS.to_vec();
     contents.extend([
         ("react.js", flowlib_contents::REACT_JS),
+        ("react.d.ts", tslib_contents::REACT_D_TS),
         ("misc.js", flowlib_contents::MISC_JS),
         ("csstype.d.ts", tslib_contents::CSSTYPE_D_TS),
         (

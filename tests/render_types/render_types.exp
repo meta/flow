@@ -860,8 +860,8 @@ rendering zero or more items, please use `renders*` instead. [invalid-render]
                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1915:33
-   1915|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+   <BUILTINS>/react.js:1913:33
+   1913|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -2254,8 +2254,8 @@ zero or more items, please use `renders*` instead. [invalid-render]
                                              ^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1915:33
-   1915|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+   <BUILTINS>/react.js:1913:33
+   1913|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
@@ -2270,8 +2270,8 @@ the idea of rendering zero or more items, please use `renders*` instead. [invali
                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 References:
-   <BUILTINS>/react.js:1915:33
-   1915|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
+   <BUILTINS>/react.js:1913:33
+   1913|     type ChildrenArray<out T> = ReadonlyArray<ChildrenArray<T>> | T;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
    validation/validation.js:27:63
      27| type BadSpecificRenders6 = renders (React.ChildrenArray<Foo | null>); // error

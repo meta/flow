@@ -382,8 +382,8 @@ References:
    create_element.js:21:32
      21| const refBad = React.createRef<string>();
                                         ^^^^^^ [2]
-   <BUILTINS>/react.js:1444:28
-   1444|     ): React$RefObject<T | null>;
+   <BUILTINS>/react.js:1442:28
+   1442|     ): React$RefObject<T | null>;
                                     ^^^^ [3]
 
 
@@ -438,8 +438,8 @@ Cannot cast `3` to `React.ElementRef<component(bar: number, foo?: number, ref?: 
          ^ [1]
 
 References:
-   <BUILTINS>/react.js:1913:89
-   1913|     type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = globalThis.React.ElementRef<C>;
+   <BUILTINS>/react.js:1911:89
+   1911|     type ElementRef<C extends keyof React$JSXIntrinsicElements | component(...empty)> = globalThis.React.ElementRef<C>;
                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 

@@ -293,6 +293,7 @@ pub static CONTENTS: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
     let mut contents = COMMON_CONTENTS.to_vec();
     contents.extend([
         ("react.js", REACT_JS),
+        ("react.d.ts", tslib_contents::REACT_D_TS),
         ("misc.js", MISC_JS),
         ("dom_extra_to_be_removed.js", DOM_EXTRA_TO_BE_REMOVED_JS),
     ]);
@@ -303,7 +304,7 @@ pub(super) static CONTENTS_WITHOUT_REACT: LazyLock<Vec<(&str, &str)>> = LazyLock
     CONTENTS
         .iter()
         .copied()
-        .filter(|(name, _)| *name != "react.js")
+        .filter(|(name, _)| *name != "react.js" && *name != "react.d.ts")
         .collect()
 });
 

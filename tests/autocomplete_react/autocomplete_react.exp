@@ -445,6 +445,7 @@ Flags: --pretty
       "name":"FragmentProps",
       "type":"type FragmentProps = {children?: React$Node | undefined, ref?: React.RefSetter<React.FragmentInstance> | undefined, ...}"
     },
+    {"name":"FulfilledReactPromise","type":"interface FulfilledReactPromise<T>"},
     {
       "name":"FunctionComponent",
       "type":"type FunctionComponent<in P extends interface {} = {...}> = component(...P)"
@@ -636,6 +637,7 @@ Flags: --pretty
       "name":"ParamHTMLAttributes",
       "type":"type ParamHTMLAttributes<T> = React.HTMLAttributes<T>"
     },
+    {"name":"PendingReactPromise","type":"interface PendingReactPromise<T>"},
     {
       "name":"PointerEvent",
       "type":"type PointerEvent<T = Element> = React.MouseEvent<T>"
@@ -709,6 +711,10 @@ Flags: --pretty
     },
     {"name":"ReactPortal","type":"type ReactPortal = React$Portal"},
     {
+      "name":"ReactPromise",
+      "type":"type ReactPromise<T> = UntrackedReactPromise<T> | React.PendingReactPromise<T> | React.FulfilledReactPromise<T> | React.RejectedReactPromise<T>"
+    },
+    {
       "name":"ReactSetStateFunction",
       "type":"type ReactSetStateFunction<S> = (value: ((prevState: S) => S) | S) => void"
     },
@@ -740,6 +746,8 @@ Flags: --pretty
       "name":"RefSetter",
       "type":"type RefSetter<in T> = ?{writeonly current: T | null, ...} | ((instance: T | null) => void | (() => void))"
     },
+    {"name":"RejectedReactPromise","type":"interface RejectedReactPromise<T>"},
+    {"name":"RendererUsable","type":"interface RendererUsable<T>"},
     {
       "name":"SVGAttributes",
       "type":"type SVGAttributes<T> = {readonly [property: string]: any}"
@@ -860,6 +868,10 @@ Flags: --pretty
     {
       "name":"UIEventHandler",
       "type":"type UIEventHandler<T = Element> = React.EventHandler<React.UIEvent<T>>"
+    },
+    {
+      "name":"Usable",
+      "type":"type Usable<T> = React.ReactPromise<T> | React.Context<T> | React.RendererUsable<T>[keyof React.RendererUsable<T>]"
     },
     {"name":"ValidationMap","type":"type ValidationMap<T> = {[key: string]: any}"},
     {

@@ -155,8 +155,8 @@ References:
    <BUILTINS>/react-dom.d.ts:1925:11
    1925|         | "a"
                    ^^^ [3]
-   <BUILTINS>/react.js:1028:63
-   1028|   declare export type FC<in P extends interface {} = {...}> = component(...P);
+   <BUILTINS>/react.js:1026:63
+   1026|   declare export type FC<in P extends interface {} = {...}> = component(...P);
                                                                        ^^^^^^^^^^^^^^^ [4]
 
 
@@ -209,8 +209,8 @@ Cannot create `React.Activity` element because in property `name`: `123` [1] is 
                                ^^^ [1]
 
 References:
-   <BUILTINS>/react.js:1640:14
-   1640|       name?: string,
+   <BUILTINS>/react.js:1638:14
+   1638|       name?: string,
                       ^^^^^^ [2]
 
 
@@ -227,13 +227,13 @@ References:
    test.js:42:1
      42| <React.Activity />; // error: missing children
          ^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1637:78
+   <BUILTINS>/react.js:1635:78
                                                                                       v
-   1637|     declare const Activity: component<Renders extends React.Node = undefined>(
-   1638|       children: React.Node,
-   1639|       mode?: 'visible' | 'hidden',
-   1640|       name?: string,
-   1641|     ) renders Renders;
+   1635|     declare const Activity: component<Renders extends React.Node = undefined>(
+   1636|       children: React.Node,
+   1637|       mode?: 'visible' | 'hidden',
+   1638|       name?: string,
+   1639|     ) renders Renders;
              ^ [2]
 
 
@@ -316,8 +316,8 @@ References:
    test.js:97:73
      97| class BadSnapshotComp extends React.Component<{a: number}, {b: string}, number> {
                                                                                  ^^^^^^ [4]
-   <BUILTINS>/react.js:1518:21
-   1518|       ): Snapshot | null;
+   <BUILTINS>/react.js:1516:21
+   1516|       ): Snapshot | null;
                              ^^^^ [5]
 
 
@@ -433,8 +433,8 @@ Cannot call `React.useImperativeHandle` with `null` bound to `deps` because `nul
                                                           ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2149:27
-   2149|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2147:27
+   2147|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -448,8 +448,8 @@ Cannot call `React.useEffect` with `null` bound to `deps` because `null` [1] is 
                                      ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2149:27
-   2149|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2147:27
+   2147|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -463,8 +463,8 @@ Cannot call `React.useLayoutEffect` with `null` bound to `deps` because `null` [
                                            ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2149:27
-   2149|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2147:27
+   2147|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -478,8 +478,8 @@ Cannot call `React.useInsertionEffect` with `null` bound to `deps` because `null
                                               ^^^^ [1]
 
 References:
-   <BUILTINS>/react.js:2149:27
-   2149|     type DependencyList = ReadonlyArray<unknown>;
+   <BUILTINS>/react.js:2147:27
+   2147|     type DependencyList = ReadonlyArray<unknown>;
                                    ^^^^^^^^^^^^^^^^^^^^^^ [2]
 
 
@@ -498,13 +498,13 @@ References:
    test.js:173:1
     173| <React.Suspense fallback={null} style={{}}><div /></React.Suspense>; // error: extra prop
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-   <BUILTINS>/react.js:1628:6
+   <BUILTINS>/react.js:1626:6
               v
-   1628|     >(
-   1629|       children?: TChildren,
-   1630|       fallback?: TFallback,
-   1631|       name?: string,
-   1632|     ) renders (TChildren | TFallback); // 16.6+
+   1626|     >(
+   1627|       children?: TChildren,
+   1628|       fallback?: TFallback,
+   1629|       name?: string,
+   1630|     ) renders (TChildren | TFallback); // 16.6+
              ^ [2]
 
 
@@ -521,8 +521,8 @@ References:
    <BUILTINS>/react.js:80:37
      80| declare opaque type React$RefObject<T>: { current: T }
                                              ^ [1]
-   <BUILTINS>/react.js:1730:67
-   1730|     declare hook useRef<T>(initialValue: T | null): RefObject<T | null>;
+   <BUILTINS>/react.js:1728:67
+   1728|     declare hook useRef<T>(initialValue: T | null): RefObject<T | null>;
                                                                            ^^^^ [2]
    <BUILTINS>/react.global.d.ts:72:11
      72| interface HTMLDivElement extends HTMLElement {}
@@ -542,8 +542,8 @@ References:
    <BUILTINS>/react.js:80:37
      80| declare opaque type React$RefObject<T>: { current: T }
                                              ^ [1]
-   <BUILTINS>/react.js:1731:72
-   1731|     declare hook useRef<T>(initialValue: T | undefined): RefObject<T | undefined>;
+   <BUILTINS>/react.js:1729:72
+   1729|     declare hook useRef<T>(initialValue: T | undefined): RefObject<T | undefined>;
                                                                                 ^^^^^^^^^ [2]
    test.js:182:31
     182|   undefRef as React.RefObject<number>; // error: may be undefined
