@@ -470,23 +470,6 @@ pub type FlowOut<'a, 'cx> = dyn Fn(
     ) -> Result<(), FlowJsException>
     + 'a;
 
-/// Collects the keys in type order. Only bound transformation happens in the traversal;
-/// the output flows, including those inside speculation, run on the collected types.
-fn concrete_keys<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-    kind: ConcretizationKind,
-    on_bound: &OnBound<'_, 'cx>,
-) -> Result<Vec<Type>, FlowJsException> {
-    let collector = type_collector::TypeCollector::create();
-    let u = concretization_use(None, kind, reason, &collector);
-    flow_in_trace(cx, env, trace, (t, &u), on_bound)?;
-    Ok(collector.collect_to_vec())
-}
-
 /// A bounded key keeps its identity, with the keys its bound contributes as its new bound.
 fn narrow_key<'cx>(
     cx: &mut Context<'cx>,
@@ -539,13 +522,14 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
     keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
-    let ts = concrete_keys(
+    let ts = possible_concrete_types_with_bound(
+        None,
+        ConcretizationKind::ConcretizeForDictKey,
         cx,
         env,
         trace,
         reason_op,
         dict_key,
-        ConcretizationKind::ConcretizeForDictKey,
         &|cx, env, trace, l, u, recur| {
             if matches!(l.deref(), KeysT(..)) {
                 if include_symbols {
@@ -657,13 +641,14 @@ pub(super) fn to_string<'cx>(
     use_op: Option<&UseOp>,
     out: &FlowOut<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
-    let ts = concrete_keys(
+    let ts = possible_concrete_types_with_bound(
+        None,
+        ConcretizationKind::ConcretizeForToString,
         cx,
         env,
         trace,
         reason,
         t,
-        ConcretizationKind::ConcretizeForToString,
         &|cx, env, trace, l, u, recur| {
             narrow_key(
                 cx,
@@ -3513,10 +3498,10 @@ fn concretize_super<'cx>(
 }
 
 /// The union `l` that the concretization `data` keeps whole, with its members concretized where
-/// it stands, as for a kept intersection. A member that concretizes to several types, or to a
-/// union other than an optional slot, gives them in its place, unless `nested`: then each member is replaced by what it
-/// concretizes to, a union of the types if several, so a member that is a union, or an alias of
-/// one, keeps its own members and what is known of them, such as being an enum.
+/// it stands, as for a kept intersection. Deep read-only and element access keep each member
+/// as one member, so a nested union or its alias keeps what is known of it, such as being an
+/// enum. Otherwise a member that gives several types, or a union other than an optional slot,
+/// gives them in its place.
 fn concretize_kept_union<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -3525,8 +3510,13 @@ fn concretize_kept_union<'cx>(
     reason: &Reason,
     rep: &union_rep::UnionRep,
     data: &ConcretizeTData,
-    nested: bool,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<Type, FlowJsException> {
+    let nested = matches!(
+        data.kind,
+        ConcretizationKind::ConcretizeForDeepReadOnly
+            | ConcretizationKind::ConcretizeForElem { .. }
+    );
     let mut members: Vec<Type> = vec![];
     let mut identities = HashSet::new();
     let mut add_member = |members: &mut Vec<Type>, t: Type| {
@@ -3536,7 +3526,7 @@ fn concretize_kept_union<'cx>(
     };
     let mut changed = false;
     for member in rep.members_iter() {
-        let ts = concretize_where_it_stands(cx, env, trace, member, data, &concretize_bound)?;
+        let ts = concretize_where_it_stands(cx, env, trace, member, data, on_bound)?;
         match ts.as_slice() {
             [t] if Type::ptr_eq(t, member) && (nested || !matches!(t.deref(), UnionT(..))) => {
                 add_member(&mut members, t.dupe())
@@ -8414,7 +8404,7 @@ fn __flow_impl<'cx>(
             UnionT(r, rep),
             data @ ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForDeepReadOnly(_)
+                    ConcretizationKind::ConcretizeForDeepReadOnly
                     | ConcretizationKind::ConcretizeForHooklike,
                 ..
             },
@@ -8430,9 +8420,7 @@ fn __flow_impl<'cx>(
                 if rep.check_enum().is_some() {
                     l.dupe()
                 } else {
-                    let nested =
-                        matches!(data.kind, ConcretizationKind::ConcretizeForDeepReadOnly(_));
-                    concretize_kept_union(cx, env, trace, l, r, rep, data, nested)?
+                    concretize_kept_union(cx, env, trace, l, r, rep, data, on_bound)?
                 }
             };
             data.collector.add(t);
@@ -8634,7 +8622,7 @@ fn __flow_impl<'cx>(
             NominalT { .. } | DefT(_, deref!(PolyT(deref!(_)))),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForDeepReadOnly(_)
+                    ConcretizationKind::ConcretizeForDeepReadOnly
                     | ConcretizationKind::ConcretizeForHooklike,
                 collector,
                 ..
@@ -9443,9 +9431,8 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            let nested = matches!(data.kind, ConcretizationKind::ConcretizeForElem { .. });
             data.collector.add(concretize_kept_union(
-                cx, env, trace, l, r, rep, data, nested,
+                cx, env, trace, l, r, rep, data, on_bound,
             )?);
         }
         // A union of literals of one kind can report one failure for the whole union. Operations
@@ -9609,7 +9596,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeAll
                     | ConcretizationKind::ConcretizeForMixin
                     | ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForDeepReadOnly(_)
+                    | ConcretizationKind::ConcretizeForDeepReadOnly
                     | ConcretizationKind::ConcretizeForExtends
                     | ConcretizationKind::ConcretizeForSpread
                     | ConcretizationKind::ConcretizeForThisSpecialize
@@ -10333,7 +10320,7 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForDeepReadOnly(_)
+                    ConcretizationKind::ConcretizeForDeepReadOnly
                     | ConcretizationKind::ConcretizeForHooklike,
                 collector,
                 ..

@@ -6340,7 +6340,7 @@ pub enum ConcretizationKind {
     ConcretizeForNullishFilter(NullishFilter),
     /// For making a type deep read-only, which takes unions apart itself and keeps intersections
     /// whole. A type known only through its bound comes back with its bound made deep read-only.
-    ConcretizeForDeepReadOnly(ReactDro),
+    ConcretizeForDeepReadOnly,
     /// Making a type hook-like keeps a union whole, with its members concretized where it stands
     /// unless it is an optional slot or a union of literals, and keeps intersections, opaque types
     /// and polymorphic types whole. A type known only through its bound comes back with its bound
@@ -12956,7 +12956,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
                 maybe, keep_ts_void
             )
         }
-        ConcretizationKind::ConcretizeForDeepReadOnly(_) => {
+        ConcretizationKind::ConcretizeForDeepReadOnly => {
             "ConcretizeT ConcretizeForDeepReadOnly".to_string()
         }
         ConcretizationKind::ConcretizeForHooklike => {

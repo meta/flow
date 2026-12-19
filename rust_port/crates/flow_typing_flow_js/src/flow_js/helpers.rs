@@ -1286,27 +1286,6 @@ fn handle_bounded<'cx>(
             }
         }
         ConcretizeTData {
-            reason: dro_reason,
-            kind: ConcretizationKind::ConcretizeForDeepReadOnly(dro),
-            collector,
-            ..
-        } => {
-            narrow_bound(
-                cx,
-                env,
-                trace,
-                reason,
-                bound,
-                bounded_id,
-                &|| Narrowing::DeepReadOnly(dro_reason.dupe(), dro.dupe()),
-                &|cx, bound_env, repos_bound, narrowed| {
-                    deep_read_only(cx, bound_env, trace, dro_reason, repos_bound, dro, narrowed)
-                },
-                Cont::Collect(collector.dupe()),
-            )?;
-            Ok(true)
-        }
-        ConcretizeTData {
             reason: hooklike_reason,
             kind: ConcretizationKind::ConcretizeForHooklike,
             collector,
@@ -1729,8 +1708,42 @@ pub(super) fn deep_read_only<'cx>(
     dro: &ReactDro,
     tout: &type_collector::TypeCollector,
 ) -> Result<(), FlowJsException> {
-    let kind = ConcretizationKind::ConcretizeForDeepReadOnly(dro.dupe());
-    for l in possible_concrete_types(None, kind, cx, env, Some(trace), reason, t)? {
+    let ts = possible_concrete_types_with_bound(
+        None,
+        ConcretizationKind::ConcretizeForDeepReadOnly,
+        cx,
+        env,
+        Some(trace),
+        reason,
+        t,
+        &|cx, env, trace, l, u, recur| {
+            with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                u,
+                recur,
+                |cx, bound_reason, bound, id| {
+                    narrow_bound(
+                        cx,
+                        env,
+                        trace,
+                        bound_reason,
+                        bound,
+                        id,
+                        &|| Narrowing::DeepReadOnly(reason.dupe(), dro.dupe()),
+                        &|cx, bound_env, bound, narrowed| {
+                            deep_read_only(cx, bound_env, trace, reason, bound, dro, narrowed)
+                        },
+                        Cont::Collect(u.collector.dupe()),
+                    )?;
+                    Ok(true)
+                },
+            )
+        },
+    )?;
+    for l in ts {
         let read_only = deep_read_only_of_concrete(cx, env, trace, reason, &l, dro)?;
         tout.add(read_only);
     }
@@ -3616,12 +3629,39 @@ pub(super) fn possible_concrete_types<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
+    collect_concrete_types(use_op, kind, reason, |u| {
+        dispatch::flow_in_trace(cx, env, trace, (t, u), &concretize_bound)
+    })
+}
+
+/// Collect in type order, running `on_bound` where each bound is reached, including
+/// inside a kept union or intersection, before its member collector is read.
+pub(super) fn possible_concrete_types_with_bound<'cx>(
+    use_op: Option<UseOp>,
+    kind: ConcretizationKind,
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    on_bound: &OnBound<'_, 'cx>,
+) -> Result<Vec<Type>, FlowJsException> {
+    collect_concrete_types(use_op, kind, reason, |u| {
+        dispatch::flow_in_trace(cx, env, trace, (t, u), on_bound)
+    })
+}
+
+/// Share the collector without passing a dynamic bound visitor through every caller of
+/// `possible_concrete_types`. Only the entry is specialized, not the recursive traversal.
+fn collect_concrete_types(
+    use_op: Option<UseOp>,
+    kind: ConcretizationKind,
+    reason: &Reason,
+    flow: impl FnOnce(&ConcretizeTData) -> Result<(), FlowJsException>,
+) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(use_op, kind, reason, &collector);
-    match trace {
-        Some(trace) => rec_flow(cx, env, trace, (t, &u))?,
-        None => flow(cx, env, (t, &u), &concretize_bound)?,
-    }
+    flow(&u)?;
     Ok(collector.collect_to_vec())
 }
 
