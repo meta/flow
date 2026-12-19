@@ -345,8 +345,7 @@ type ObjB = { // Error!
 const x: ObjB = {a: 1, b: 2, c: true};
 ```
 
-Unlike value spread, which only copies own properties and therefore rejects
-Flow interface values, object type spread uses the declared shape of an
+Like value spread, object type spread uses the declared shape of an
 [interface](./interfaces.md), including inherited properties:
 
 ```js flow-check

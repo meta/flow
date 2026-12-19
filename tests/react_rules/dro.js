@@ -104,3 +104,12 @@ component IntersectionAndBound<T extends {a: {b: number}}>(
   t.a.b = 1; // error
   return null;
 }
+
+interface SpreadProps {
+  items: Array<number>;
+}
+component InterfaceSpread(p: SpreadProps) {
+  const copy = {...p};
+  copy.items.push(1); // error
+  return null;
+}

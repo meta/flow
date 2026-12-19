@@ -8093,17 +8093,6 @@ where
                 ref_of_type_desc(&object2.loc, &object2.desc),
                 text(" exact"),
             ]),
-            MessageCannotSpreadInterface {
-                spread_loc,
-                interface,
-            } => friendly::Message(vec![
-                text("Flow cannot determine a type for the "),
-                hardcoded_string_desc_ref("spread", spread_loc),
-                text(". "),
-                ref_of_type_desc(&interface.loc, &interface.desc),
-                text(" cannot be spread because interfaces do not "),
-                text("track the own-ness of their properties. Try using an object type instead"),
-            ]),
             MessageCannotUseAsConstructor(value) => friendly::Message(vec![
                 text("Cannot use "),
                 code("new"),

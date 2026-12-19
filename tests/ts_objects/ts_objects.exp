@@ -849,38 +849,6 @@ References:
                                                   ^^^^^^ [4]
 
 
-Error ------------------------------------------------------------------------------- object_slice_ts_interface.js:48:33
-
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `FlowInterface` [2] cannot be
-spread because interfaces do not track the own-ness of their properties. Try using an object type instead.
-[cannot-spread-interface]
-
-   object_slice_ts_interface.js:48:33
-   48| const tsOrFlowInterfaceSpread = {...tsOrFlowInterface}; // ERROR
-                                       ^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   object_slice_ts_interface.js:43:11
-   43| interface FlowInterface {
-                 ^^^^^^^^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------- object_slice_ts_interface.js:51:36
-
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `FlowInterface` [2] cannot be
-spread because interfaces do not track the own-ness of their properties. Try using an object type instead.
-[cannot-spread-interface]
-
-   object_slice_ts_interface.js:51:36
-   51| const flowInterfaceOrExactSpread = {...flowInterfaceOrExact}; // ERROR
-                                          ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   object_slice_ts_interface.js:43:11
-   43| interface FlowInterface {
-                 ^^^^^^^^^^^^^ [2]
-
-
 Error ------------------------------------------------------------------------------- object_slice_ts_interface.js:55:31
 
 Cannot spread object literal because Flow cannot determine a type for the spread [1]. `FlowInexact` [2] is inexact, so
@@ -895,22 +863,6 @@ References:
    object_slice_ts_interface.js:53:20
    53| type FlowInexact = {kind: 'flow-inexact', flow: number, ...};
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
-
-
-Error ------------------------------------------------------------------------------- object_slice_ts_interface.js:59:32
-
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `FlowDerivedInterface` [2] cannot
-be spread because interfaces do not track the own-ness of their properties. Try using an object type instead.
-[cannot-spread-interface]
-
-   object_slice_ts_interface.js:59:32
-   59| const flowDerivedValueSpread = {...flowDerivedInterfaceValue}; // ERROR
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-
-References:
-   object_slice_ts_interface.js:57:11
-   57| interface FlowDerivedInterface extends TsNarrowInterface {}
-                 ^^^^^^^^^^^^^^^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------ object_to_class.ts:16:2
@@ -1242,4 +1194,4 @@ References:
 
 
 
-Found 63 errors
+Found 60 errors

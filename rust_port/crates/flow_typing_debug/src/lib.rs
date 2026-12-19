@@ -37,7 +37,6 @@ use flow_typing_errors::error_message::ECallTypeArityData;
 use flow_typing_errors::error_message::ECannotDeleteData;
 use flow_typing_errors::error_message::ECannotImportGlobalLibdefData;
 use flow_typing_errors::error_message::ECannotSpreadIndexerOnRightData;
-use flow_typing_errors::error_message::ECannotSpreadInterfaceData;
 use flow_typing_errors::error_message::EClassToObjectData;
 use flow_typing_errors::error_message::EComparisonData;
 use flow_typing_errors::error_message::EComponentThisReferenceData;
@@ -2967,20 +2966,6 @@ pub fn dump_error_message(cx: &Context, err: &ErrorMessage<ALoc>) -> String {
                 string_of_use_op(use_op),
                 dump_type(lower),
                 dump_type(upper)
-            )
-        }
-        ErrorMessage::ECannotSpreadInterface(
-            deref!(ECannotSpreadInterfaceData {
-                spread_loc,
-                interface,
-                use_op,
-            }),
-        ) => {
-            format!(
-                "ECannotSpreadInterface ({}) ({}) ({})",
-                string_of_aloc(None, spread_loc),
-                dump_error_type_reference(cx, interface),
-                string_of_use_op(use_op)
             )
         }
         ErrorMessage::ECannotSpreadIndexerOnRight(

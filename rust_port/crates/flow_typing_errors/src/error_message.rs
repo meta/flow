@@ -2561,23 +2561,6 @@ pub struct ENotAReactComponentData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> 
     pub use_op: VirtualUseOp<L>,
 }
 
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    serde::Serialize,
-    serde::Deserialize
-)]
-pub struct ECannotSpreadInterfaceData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
-    pub spread_loc: L,
-    pub interface: ErrorTypeReferenceWithLocData<L>,
-    pub use_op: VirtualUseOp<L>,
-}
-
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ECannotSpreadIndexerOnRightData<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     pub spread_loc: L,
@@ -3912,8 +3895,6 @@ pub enum ErrorMessage<L: Dupe + PartialOrd + Ord + PartialEq + Eq> {
     ESignatureVerification(SignatureError<L>),
 
     EPrimitiveAsInterface(Box<EPrimitiveAsInterfaceData<L>>),
-
-    ECannotSpreadInterface(Box<ECannotSpreadInterfaceData<L>>),
 
     ECannotSpreadIndexerOnRight(Box<ECannotSpreadIndexerOnRightData<L>>),
 
@@ -6406,18 +6387,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 kind,
             })),
 
-            ECannotSpreadInterface(
-                deref!(ECannotSpreadInterfaceData {
-                    spread_loc,
-                    interface,
-                    use_op,
-                }),
-            ) => ECannotSpreadInterface(Box::new(ECannotSpreadInterfaceData {
-                spread_loc: f(spread_loc),
-                interface: map_error_type_ref_with_reason(interface),
-                use_op: map_use_op(use_op),
-            })),
-
             ECannotSpreadIndexerOnRight(
                 deref!(ECannotSpreadIndexerOnRightData {
                     spread_loc,
@@ -7892,18 +7861,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
 
         match msg {
             EUnsupportedImplements(type_) => EUnsupportedImplements(map_error_type_ref(f, type_)),
-
-            ECannotSpreadInterface(
-                deref!(ECannotSpreadInterfaceData {
-                    spread_loc,
-                    interface,
-                    use_op,
-                }),
-            ) => ECannotSpreadInterface(Box::new(ECannotSpreadInterfaceData {
-                spread_loc,
-                interface: map_error_type_ref_with_reason(f, interface),
-                use_op: map_use_op(f, use_op),
-            })),
 
             ENotAReactComponent(deref!(ENotAReactComponentData { component, use_op })) => {
                 ENotAReactComponent(Box::new(ENotAReactComponentData {
@@ -9498,9 +9455,6 @@ where
         ErrorMessage::EPrimitiveAsInterface(deref!(EPrimitiveAsInterfaceData { use_op, .. })) => {
             util(use_op)
         }
-        ErrorMessage::ECannotSpreadInterface(deref!(ECannotSpreadInterfaceData { use_op, .. })) => {
-            util(use_op)
-        }
         ErrorMessage::ECannotSpreadIndexerOnRight(
             deref!(ECannotSpreadIndexerOnRightData { use_op, .. }),
         ) => util(use_op),
@@ -10002,7 +9956,6 @@ impl<L: Dupe + PartialOrd + Ord + PartialEq + Eq> ErrorMessage<L> {
             ) => Some(read_loc.dupe()),
 
             Self::EUnableToSpread(deref!(EUnableToSpreadData { .. }))
-            | Self::ECannotSpreadInterface(deref!(ECannotSpreadInterfaceData { .. }))
             | Self::ECannotSpreadIndexerOnRight(deref!(ECannotSpreadIndexerOnRightData { .. }))
             | Self::EInexactMayOverwriteIndexer(deref!(EInexactMayOverwriteIndexerData { .. }))
             | Self::EExponentialSpread(deref!(EExponentialSpreadData { .. }))
@@ -13113,29 +13066,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
                 }))
             }
 
-            ErrorMessage::ECannotSpreadInterface(
-                deref!(ECannotSpreadInterfaceData {
-                    spread_loc,
-                    interface,
-                    use_op,
-                }),
-            ) => {
-                let loc = spread_loc.dupe();
-                UseOp(Box::new(UseOpData {
-                    fallback_loc: None,
-                    loc,
-                    message: Message::MessageCannotSpreadInterface {
-                        spread_loc,
-                        interface: MessageTypeReferenceData {
-                            loc: interface.reference_loc,
-                            desc: expect_type_desc(interface.type_desc),
-                        },
-                    },
-                    explanation: None,
-                    use_op,
-                }))
-            }
-
             ErrorMessage::ECannotSpreadIndexerOnRight(
                 deref!(ECannotSpreadIndexerOnRightData {
                     spread_loc,
@@ -13919,9 +13849,6 @@ impl<L: Dupe + PartialEq + Eq + PartialOrd + Ord> ErrorMessage<L> {
             ErrorMessage::ECannotSpreadIndexerOnRight(
                 deref!(ECannotSpreadIndexerOnRightData { .. }),
             ) => Some(CannotSpreadIndexer),
-            ErrorMessage::ECannotSpreadInterface(deref!(ECannotSpreadInterfaceData { .. })) => {
-                Some(CannotSpreadInterface)
-            }
             ErrorMessage::ECodelessSuppression(_) => None,
             ErrorMessage::ENonStrictEqualityComparison { .. }
             | ErrorMessage::EComparison(deref!(EComparisonData { .. })) => Some(InvalidCompare),

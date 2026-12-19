@@ -2238,11 +2238,6 @@ pub enum Message<L: Dupe> {
         Box<MessageCannotSpreadInexactMayOverwriteIndexerData<L>>,
     ),
 
-    MessageCannotSpreadInterface {
-        spread_loc: L,
-        interface: MessageTypeReferenceData<L>,
-    },
-
     MessageCannotUseAsConstructor(Box<MessageTypeReferenceData<L>>),
     MessageCannotUseAsPrototype(Box<MessageTypeReferenceData<L>>),
     MessageCannotUseAsSuperClass(ExpressionReferenceData<L>),

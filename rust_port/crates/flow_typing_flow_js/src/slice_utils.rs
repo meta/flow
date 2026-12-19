@@ -22,7 +22,6 @@ use flow_common::reason::Reason;
 use flow_common::reason::VirtualReasonDesc;
 use flow_typing_context::Context;
 use flow_typing_errors::error_message::ECannotSpreadIndexerOnRightData;
-use flow_typing_errors::error_message::ECannotSpreadInterfaceData;
 use flow_typing_errors::error_message::EDuplicateComponentPropData;
 use flow_typing_errors::error_message::EExponentialSpreadData;
 use flow_typing_errors::error_message::EInexactMayOverwriteIndexerData;
@@ -2762,7 +2761,7 @@ pub fn interface_slice<'cx>(
     );
     let flags = Flags {
         obj_kind,
-        react_dro: None,
+        react_dro: inst.inst_react_dro.dupe(),
     };
     let id = if include_proto_props {
         let proto_props = cx.find_props(inst.proto_props.dupe());
@@ -3044,22 +3043,12 @@ fn resolve_with_env<'cx, A>(
                 let inst = &inst_t.inst;
                 let own_props = inst.own_props.dupe();
                 let inst_kind = &inst.inst_kind;
-                let is_type_spread = matches!(
-                    tool.spread_target(),
-                    Some(object::spread::Target::Annot { .. })
-                );
-                let is_typescript_interface_value_spread =
-                    matches!(
-                        tool.spread_target(),
-                        Some(object::spread::Target::Value { .. })
-                    ) && inst.strictness_kind.is_typescript_loose();
                 let is_typescript_interface_rest = matches!(tool, object::Tool::Rest(_))
                     && inst.strictness_kind.is_typescript_loose();
                 let include_proto_props = match inst_kind {
                     InstanceKind::InterfaceKind { .. } => {
                         is_type_operation(tool)
-                            || is_type_spread
-                            || is_typescript_interface_value_spread
+                            || tool.spread_target().is_some()
                             || is_typescript_interface_rest
                     }
                     // TypeScript classes are structural, and their methods are members like an
@@ -3084,26 +3073,6 @@ fn resolve_with_env<'cx, A>(
                     Rc::new(resolve_tool.clone()),
                 );
                 return match (tool, inst_kind) {
-                    (
-                        object::Tool::Spread(_) | object::Tool::SpreadOperand(_),
-                        InstanceKind::InterfaceKind { .. },
-                    ) if !(is_type_spread || is_typescript_interface_value_spread) => {
-                        add_output(
-                            cx,
-                            env,
-                            ErrorMessage::ECannotSpreadInterface(Box::new(
-                                ECannotSpreadInterfaceData {
-                                    spread_loc: reason.loc().dupe(),
-                                    interface: flow_js_utils::type_reference_with_reason_for_error(
-                                        &t,
-                                        r.dupe(),
-                                    ),
-                                    use_op: use_op.dupe(),
-                                },
-                            )),
-                        )?;
-                        return_(cx, use_op, any_t::error(reason.dupe()))
-                    }
                     (
                         object::Tool::Spread(_) | object::Tool::SpreadOperand(_),
                         InstanceKind::RecordKind { .. },

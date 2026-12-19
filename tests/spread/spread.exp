@@ -133,6 +133,72 @@ References:
                          ^^^^^^^^^^^^ [3]
 
 
+Error ----------------------------------------------------------------------------------- interface_value_spread.js:11:1
+
+Cannot cast `o` to `{count: number}` because inexact object literal [1] is incompatible with exact
+`{count: number}` [2]. [incompatible-exact]
+
+   interface_value_spread.js:11:1
+   11| o as {count: number}; // error: the spread of an interface is inexact
+       ^
+
+References:
+   interface_value_spread.js:7:11
+    7| const o = {...c}; // ok
+                 ^^^^^^ [1]
+   interface_value_spread.js:11:6
+   11| o as {count: number}; // error: the spread of an interface is inexact
+            ^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- interface_value_spread.js:11:1
+
+Cannot cast `o` to `{count: number}` because property `incr` is extra in object literal [1] but missing in
+`{count: number}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   interface_value_spread.js:11:1
+   11| o as {count: number}; // error: the spread of an interface is inexact
+       ^
+
+References:
+   interface_value_spread.js:7:11
+    7| const o = {...c}; // ok
+                 ^^^^^^ [1]
+   interface_value_spread.js:11:6
+   11| o as {count: number}; // error: the spread of an interface is inexact
+            ^^^^^^^^^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------- interface_value_spread.js:14:2
+
+Cannot spread object literal because Flow cannot determine a type for the spread [1]. `Counter` [2] is inexact, so it
+may contain `label` with a type that conflicts with `label`'s definition in object literal [1]. Try making `Counter` [2]
+exact. [cannot-spread-inexact]
+
+   interface_value_spread.js:14:2
+   14| ({label: 'a', ...c}); // error: the interface may have a `label` property that overwrites it
+        ^^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   interface_value_spread.js:1:11
+    1| interface Counter {
+                 ^^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------- interface_value_spread.js:29:10
+
+Cannot get `{...}.incr` because property `incr` is missing in object literal [1]. [prop-missing]
+
+   interface_value_spread.js:29:10
+   29| ({...i}).incr; // error: a spread of a class instance copies only its own properties
+                ^^^^
+
+References:
+   interface_value_spread.js:29:2
+   29| ({...i}).incr; // error: a spread of a class instance copies only its own properties
+        ^^^^^^ [1]
+
+
 Error --------------------------------------------------------------------------------------------- nested_unions.js:7:2
 
 Cannot spread object literal because Flow cannot determine a type for the spread [1]. `{...}` [2] is inexact, so it may
@@ -445,51 +511,18 @@ References:
 
 Error ----------------------------------------------------------------------------------------------------- test9.js:5:2
 
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `I_call` [2] cannot be spread
-because interfaces do not track the own-ness of their properties. Try using an object type instead.
-[cannot-spread-interface]
+Cannot cast object literal to `{$call: any, ...}` because property `$call` is missing in object literal [1] but exists
+in `{$call: any, ...}` [2]. [incompatible-type]
 
    test9.js:5:2
-   5| ({...o_call}) as {'$call': any, ...}; // error: interfaces cannot be spread
+   5| ({...o_call}) as {'$call': any, ...}; // error: a spread does not copy a call signature
        ^^^^^^^^^^^ [1]
 
 References:
-   test9.js:1:11
-   1| interface I_call {
-                ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test9.js:11:2
-
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `I_index` [2] cannot be spread
-because interfaces do not track the own-ness of their properties. Try using an object type instead.
-[cannot-spread-interface]
-
-   test9.js:11:2
-   11| ({...o_index}) as {'$key': any, ...}; // error: interfaces cannot be spread
-        ^^^^^^^^^^^^ [1]
-
-References:
-   test9.js:7:11
-    7| interface I_index {
-                 ^^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test9.js:12:2
-
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `I_index` [2] cannot be spread
-because interfaces do not track the own-ness of their properties. Try using an object type instead.
-[cannot-spread-interface]
-
-   test9.js:12:2
-   12| ({...o_index}) as {'$value': any, ...}; // error: interfaces cannot be spread
-        ^^^^^^^^^^^^ [1]
-
-References:
-   test9.js:7:11
-    7| interface I_index {
-                 ^^^^^^^ [2]
+   test9.js:5:18
+   5| ({...o_call}) as {'$call': any, ...}; // error: a spread does not copy a call signature
+                       ^^^^^^^^^^^^^^^^^^^ [2]
 
 
 
-Found 28 errors
+Found 30 errors

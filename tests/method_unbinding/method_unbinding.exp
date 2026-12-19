@@ -45,40 +45,6 @@ References:
                      ^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- test.js:83:10
-
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `I` [2] cannot be spread because
-interfaces do not track the own-ness of their properties. Try using an object type instead. [cannot-spread-interface]
-
-   test.js:83:10
-   83| let x3 = {...i}; // cannot spread interface
-                ^^^^^^ [1]
-
-References:
-   test.js:10:11
-   10| interface I {
-                 ^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- test.js:84:10
-
-Cannot spread object literal because Flow cannot determine a type for the spread [1]. `J` [2] cannot be spread because
-interfaces do not track the own-ness of their properties. Try using an object type instead. [cannot-spread-interface]
-
-   test.js:84:10
-   84| let x4 = {...j}; // cannot spread interface
-                ^^^^^^ [1]
-
-References:
-   test.js:15:10
-                v----------
-   15| type J = interface {
-   16|     m() : void;
-   17|     n : () => void;
-   18| }
-       ^ [2]
-
-
 Error ---------------------------------------------------------------------------------------------------- test.js:122:5
 
 Cannot assign function to `b.m` because property `m` is not writable. [cannot-write]
@@ -88,4 +54,4 @@ Cannot assign function to `b.m` because property `m` is not writable. [cannot-wr
 
 
 
-Found 6 errors
+Found 4 errors

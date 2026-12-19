@@ -312,7 +312,7 @@ The Flow rewrite is at the call site: if a one-element list was intended, wrap t
 
 Flow lifts `{...A, b: T}` to the type level: `type C = {...A, b: T}` is a real type annotation that combines `A`'s properties with `b: T`. TypeScript has no type-level spread; it uses intersection (`type C = A & {b: T}`) instead.
 
-This isn't a stylistic choice: it falls out of [exact object types](./types/objects.md#exact-and-inexact-object-types). Because Flow's exact object types forbid unlisted properties, intersecting two exact object types produces an *impossible* type: a value would have to be exactly `A` *and* exactly `B` simultaneously, which is impossible to satisfy as soon as `A` and `B` differ at all (see [impossible intersection types](./types/intersections.md#toc-impossible-intersection-types)). So Flow needs a different operation to combine exact object types. Type-level spread (`{...A, ...B}`) is that operation, and it mirrors the runtime semantics of value-level spread directly: own properties only (so [interfaces can't be spread](./types/objects.md#object-type-spread), since they don't track own-vs-prototype), later keys overwrite earlier ones, and spreading an inexact type requires the result to also be marked inexact (with the spread before any named properties); otherwise Flow rejects the spread, since unknown properties from the source can't be soundly admitted into an exact target.
+This isn't a stylistic choice: it falls out of [exact object types](./types/objects.md#exact-and-inexact-object-types). Because Flow's exact object types forbid unlisted properties, intersecting two exact object types produces an *impossible* type: a value would have to be exactly `A` *and* exactly `B` simultaneously, which is impossible to satisfy as soon as `A` and `B` differ at all (see [impossible intersection types](./types/intersections.md#toc-impossible-intersection-types)). So Flow needs a different operation to combine exact object types. Type-level spread (`{...A, ...B}`) is that operation, and it mirrors the runtime semantics of value-level spread: later keys overwrite earlier ones, and spreading an inexact type requires the result to also be marked inexact (with the spread before any named properties); otherwise Flow rejects the spread, since unknown properties from the source can't be soundly admitted into an exact target.
 
 ```js flow-check
 // Flow:
@@ -321,24 +321,7 @@ type C = {...A, z: boolean};
 const c: C = {x: 1, y: "hi", z: true};
 ```
 
-Flow's typing of value-level spread is also safer. TypeScript types `{...c}` as if it copies everything in the interface, but if the value is backed by a class, prototype methods aren't actually on the spread result at runtime, so the typing is unsound:
-
-```ts
-// TypeScript:
-interface Counter {
-  count: number;
-  incr(): number;
-}
-class Impl {
-  count = 0;
-  incr(): number { return ++this.count; }
-}
-const c: Counter = new Impl();
-const o = {...c};
-o.incr(); // Runtime crash! `incr` is on `Impl.prototype`, not on the spread result
-```
-
-Flow rejects with `[cannot-spread-interface]` because interfaces don't track own-vs-prototype, so the result type can't be sound:
+Like TypeScript, Flow types a value-level spread of an interface with all of the interface's members. The result is inexact, as for a spread of an inexact object type, so properties written before the spread can't be relied on:
 
 ```js flow-check
 // Flow:
@@ -347,7 +330,9 @@ interface Counter {
   incr(): number;
 }
 declare const c: Counter;
-const o = {...c}; // ERROR: [cannot-spread-interface]
+const o = {...c, count: 0}; // OK
+o.count as number; // OK
+const p = {label: 'a', ...c}; // ERROR: `c` may have a `label` property
 ```
 
 #### Extracted methods retain `this`; object literals ban it {#toc-method-extraction}

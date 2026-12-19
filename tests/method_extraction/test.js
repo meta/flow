@@ -80,8 +80,8 @@ o.n(); // ok
 
 let x1 = {...a}; // ok (methods not own)
 let x2 = {...b}; // ok (methods not own)
-let x3 = {...i}; // cannot spread interface
-let x4 = {...j}; // cannot spread interface
+let x3 = {...i}; // ok (interface members are spread)
+let x4 = {...j}; // ok (interface members are spread)
 let x5 = {...o}; // ok
 
 if (a.m) {} // ok

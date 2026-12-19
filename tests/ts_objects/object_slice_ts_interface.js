@@ -45,10 +45,10 @@ interface FlowInterface {
   flow: number;
 }
 declare const tsOrFlowInterface: TsNarrowInterface | FlowInterface;
-const tsOrFlowInterfaceSpread = {...tsOrFlowInterface}; // ERROR
+const tsOrFlowInterfaceSpread = {...tsOrFlowInterface}; // OK
 
 declare const flowInterfaceOrExact: FlowInterface | {kind: 'exact', exact: number};
-const flowInterfaceOrExactSpread = {...flowInterfaceOrExact}; // ERROR
+const flowInterfaceOrExactSpread = {...flowInterfaceOrExact}; // OK
 
 type FlowInexact = {kind: 'flow-inexact', flow: number, ...};
 declare const tsOrFlowInexact: TsNarrowInterface | FlowInexact;
@@ -56,4 +56,4 @@ const tsOrFlowInexactSpread = {sentinel: true, ...tsOrFlowInexact}; // ERROR
 
 interface FlowDerivedInterface extends TsNarrowInterface {}
 declare const flowDerivedInterfaceValue: FlowDerivedInterface;
-const flowDerivedValueSpread = {...flowDerivedInterfaceValue}; // ERROR
+const flowDerivedValueSpread = {...flowDerivedInterfaceValue}; // OK
