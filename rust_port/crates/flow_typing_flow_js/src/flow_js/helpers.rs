@@ -4882,9 +4882,9 @@ pub(super) fn get_proto<'cx>(
                 protos.add(obj.proto_t.dupe());
             }
             TypeInner::ObjProtoT(_) => protos.add(null::why(reason_op.dupe())),
-            TypeInner::FunProtoT(reason) => protos.add(Type::new(TypeInner::ObjProtoT(
-                reason.dupe().reposition(reason_op.loc().dupe()),
-            ))),
+            TypeInner::FunProtoT(reason) => {
+                protos.add(Type::new(TypeInner::ObjProtoT(reason.dupe())))
+            }
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                 protos.add(flow_js_utils::untyped_any_result(&l, reason_op.dupe()));
             }

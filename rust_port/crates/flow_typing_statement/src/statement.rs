@@ -9603,10 +9603,8 @@ pub fn optional_chain<'a>(
                         let lit_exp_l = lit_exp_ast.loc().0.dupe();
                         let lit_exp_t = mod_reason_of_t(
                             &|_| match &def_loc_opt {
-                                Some(def_loc) => {
-                                    mk_reason(None, def_loc.dupe()).reposition(loc.dupe())
-                                }
-                                None => reason_of_t(&require_t).dupe().reposition(loc.dupe()),
+                                Some(def_loc) => mk_reason(None, def_loc.dupe()),
+                                None => reason_of_t(&require_t).dupe(),
                             },
                             &lit_exp_ast.loc().1,
                         );

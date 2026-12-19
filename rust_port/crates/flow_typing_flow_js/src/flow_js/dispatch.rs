@@ -7401,7 +7401,7 @@ fn construct_concrete<'cx>(
             let ret = ret
                 .union_opt(reason_op.dupe())
                 .unwrap_or_else(|| tvar_resolver::default_no_lowers(reason_op));
-            let annot_r = reason_op.dupe().reposition_and_annotate(annot_loc);
+            let annot_r = reason_op.dupe().annotate(annot_loc);
             for ret_t in concretize(cx, &ret)? {
                 if let AnyT(_, _) | PlaceholderT(_) = ret_t.deref() {
                     t.add(flow_js_utils::any_result(&ret_t, annot_r.dupe()));

@@ -2392,7 +2392,7 @@ impl<'e> Walker<'e> {
             (TypeInner::TypeAppT(_) | TypeInner::ThisTypeAppT(_), _) => {
                 match self.expand_typeapp(cx, &l) {
                     Some(expanded) => {
-                        let expanded = self.instantiated_at(cx, &l, &expanded)?;
+                        let expanded = self.instantiated_at(cx, &expanded)?;
                         self.walk(cx, &expanded, &u)
                     }
                     None => self.give_up(cx, "type application", &l, &u),
@@ -2717,11 +2717,14 @@ impl<'e> Walker<'e> {
                 self.walk(cx, l, &body)
             }
             (DefTInner::PolyT(p), _) => self.walk_generic_value(cx, l, p, u),
-            // As in subtyping, the instance of an application is repositioned at it.
+            // Preserve the application's location so distinct instantiations of the same alias
+            // (e.g. `Emit<'a'> | Emit<'b'>`) keep distinct reasons for rest-arg spread guards.
             (DefTInner::FunT(_, lf), DefTInner::FunT(_, uf)) => {
                 let app = type_util::reason_of_t(&self.unexpanded(cx, u)).dupe();
-                let ureason = (type_util::reason_of_t(u).dupe())
-                    .reposition_and_opt_annotate(app.loc().dupe(), app.annot_loc().map(Dupe::dupe));
+                let ureason = Reason::new(
+                    type_util::reason_of_t(u).desc(false).cloned(),
+                    app.loc().dupe(),
+                );
                 let inline_return_loc = (self.current_loc.as_ref()
                     == Some(type_util::reason_of_t(l).def_loc()))
                 .then(|| {
@@ -7608,41 +7611,18 @@ impl<'e> Walker<'e> {
         }
     }
 
-    /// What the application `tapp` stands for, `expanded`, as instantiation makes it: once it
-    /// evaluates to a definition, repositioned at the application, as in subtyping.
+    /// What a type application stands for, `expanded`, evaluated when it reduces to a definition or
+    /// union.
     fn instantiated_at<'cx>(
         &mut self,
         cx: &mut Context<'cx>,
-        tapp: &Type,
         expanded: &Type,
     ) -> Result<Type, FlowJsException> {
         let t = self.evaluated(cx, expanded)?;
         if !matches!(t.deref(), TypeInner::DefT(..) | TypeInner::UnionT(..)) {
             return Ok(expanded.dupe());
         }
-        let loc = type_util::reason_of_t(tapp).loc().dupe();
-        Ok(self.reposition_at(cx, &t, &loc))
-    }
-
-    /// `t` repositioned at `loc`, a union with its members, as `reposition` in subtyping.
-    fn reposition_at<'cx>(&self, cx: &mut Context<'cx>, t: &Type, loc: &ALoc) -> Type {
-        match t.deref() {
-            TypeInner::DefT(..) => {
-                type_util::mod_reason_of_t(&|reason: Reason| reason.reposition(loc.dupe()), t)
-            }
-            TypeInner::UnionT(reason, rep) => {
-                let members: Vec<Type> = rep.members_iter().duped().collect();
-                let members: Vec<Type> = members
-                    .iter()
-                    .map(|m| {
-                        let m = self.resolve(cx, m);
-                        self.reposition_at(cx, &m, loc)
-                    })
-                    .collect();
-                type_util::union_of_ts(reason.dupe().reposition(loc.dupe()), members, None)
-            }
-            _ => t.dupe(),
-        }
+        Ok(t)
     }
 
     /// The instance or alias body that a type application stands for, by substitution only.

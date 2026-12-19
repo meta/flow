@@ -7980,10 +7980,9 @@ pub mod import_export_utils {
                     namespace_symbol,
                     source_module,
                 )?;
-                let bind_reason = import_reason.reposition(local_loc);
                 Ok(import_typeof_t_kit::on_concrete_type(
                     cx,
-                    bind_reason,
+                    import_reason,
                     "*",
                     &module_ns_t,
                 ))

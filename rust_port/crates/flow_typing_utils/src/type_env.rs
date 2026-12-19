@@ -146,10 +146,8 @@ fn declare_module_export_opt<'cx>(
     cx: &mut Context<'cx>,
     module: FlowSmolStr,
     name: &FlowSmolStr,
-    loc: ALoc,
 ) -> Option<Type> {
     use flow_common::reason::Name;
-    use flow_typing_type::type_util;
 
     let module = if cx.is_ts_module_augmentation() {
         let file = cx.file().dupe();
@@ -173,7 +171,7 @@ fn declare_module_export_opt<'cx>(
             .get(&key)
             .map(|symbol| symbol.type_.dupe())
     };
-    let t = match lookup_mode {
+    match lookup_mode {
         LookupMode::ForType => cx
             .find_exports(exports.type_exports_tmap)
             .get(&key)
@@ -182,11 +180,7 @@ fn declare_module_export_opt<'cx>(
             .or_else(|| type_only_value_export(cx)),
         LookupMode::ForTypeof => value_export(cx).or_else(|| type_only_value_export(cx)),
         LookupMode::ForValue => value_export(cx),
-    }?;
-    Some(type_util::mod_reason_of_t(
-        &|r: Reason| r.reposition(loc.dupe()),
-        &t,
-    ))
+    }
 }
 
 fn recorded_declare_namespace_member_opt<'cx>(
@@ -199,24 +193,18 @@ fn recorded_declare_namespace_member_opt<'cx>(
         cx: &mut Context<'cx>,
         namespace_t: &Type,
         name: &FlowSmolStr,
-        use_loc: ALoc,
     ) -> Option<Type> {
         use flow_common::reason::Name;
         use flow_typing_type::type_::TypeInner;
         use flow_typing_type::type_::property;
-        use flow_typing_type::type_util;
 
         let namespace_t = cx.find_resolved(namespace_t);
         match namespace_t.deref() {
             TypeInner::NamespaceT(ns) => {
                 let props = cx.find_props_opt(ns.types_tmap.dupe())?;
-                let prop = props
+                props
                     .get(&Name::new(name.dupe()))
-                    .and_then(property::read_t)?;
-                Some(type_util::mod_reason_of_t(
-                    &|r: Reason| r.reposition(use_loc.dupe()),
-                    &prop,
-                ))
+                    .and_then(property::read_t)
             }
             _ => None,
         }
@@ -226,32 +214,25 @@ fn recorded_declare_namespace_member_opt<'cx>(
         cx: &mut Context<'cx>,
         namespace_t: &Type,
         name: &FlowSmolStr,
-        use_loc: ALoc,
     ) -> Option<Type> {
         fn object_value_member_opt<'cx>(
             cx: &mut Context<'cx>,
             obj_t: &Type,
             name: &FlowSmolStr,
-            use_loc: ALoc,
         ) -> Option<Type> {
             use flow_common::reason::Name;
             use flow_typing_type::type_::DefTInner;
             use flow_typing_type::type_::TypeInner;
             use flow_typing_type::type_::property;
-            use flow_typing_type::type_util;
 
             let obj_t = cx.find_resolved(obj_t);
             match obj_t.deref() {
                 TypeInner::DefT(_, def_t) => match def_t.deref() {
                     DefTInner::ObjT(obj) => {
                         let props = cx.find_props_opt(obj.props_tmap.dupe())?;
-                        let prop = props
+                        props
                             .get(&Name::new(name.dupe()))
-                            .and_then(property::read_t)?;
-                        Some(type_util::mod_reason_of_t(
-                            &|r: Reason| r.reposition(use_loc.dupe()),
-                            &prop,
-                        ))
+                            .and_then(property::read_t)
                     }
                     _ => None,
                 },
@@ -263,10 +244,8 @@ fn recorded_declare_namespace_member_opt<'cx>(
 
         let namespace_t = cx.find_resolved(namespace_t);
         match namespace_t.deref() {
-            TypeInner::NamespaceT(ns) => {
-                object_value_member_opt(cx, &ns.values_type, name, use_loc)
-            }
-            TypeInner::DefT(_, _) => object_value_member_opt(cx, &namespace_t, name, use_loc),
+            TypeInner::NamespaceT(ns) => object_value_member_opt(cx, &ns.values_type, name),
+            TypeInner::DefT(_, _) => object_value_member_opt(cx, &namespace_t, name),
             _ => None,
         }
     }
@@ -276,13 +255,12 @@ fn recorded_declare_namespace_member_opt<'cx>(
         cx: &mut Context<'cx>,
         namespace_t: &Type,
         name: &FlowSmolStr,
-        use_loc: ALoc,
     ) -> Option<Type> {
         match lookup_mode {
-            LookupMode::ForType => namespace_type_member_opt(cx, namespace_t, name, use_loc.dupe())
-                .or_else(|| namespace_value_member_opt(cx, namespace_t, name, use_loc)),
+            LookupMode::ForType => namespace_type_member_opt(cx, namespace_t, name)
+                .or_else(|| namespace_value_member_opt(cx, namespace_t, name)),
             LookupMode::ForValue | LookupMode::ForTypeof => {
-                namespace_value_member_opt(cx, namespace_t, name, use_loc)
+                namespace_value_member_opt(cx, namespace_t, name)
             }
         }
     }
@@ -370,21 +348,13 @@ fn recorded_declare_namespace_member_opt<'cx>(
             cx: &mut Context<'cx>,
             namespace_types: &[Type],
             child: &DeclareNamespaceReadPathElement<ALoc>,
-            use_loc: ALoc,
         ) -> Vec<Type> {
             let member_lookup = |cx: &mut Context<'cx>| {
                 namespace_types
                     .iter()
                     .filter_map(|namespace_t| {
-                        namespace_type_member_opt(cx, namespace_t, &child.name, use_loc.dupe())
-                            .or_else(|| {
-                                namespace_value_member_opt(
-                                    cx,
-                                    namespace_t,
-                                    &child.name,
-                                    use_loc.dupe(),
-                                )
-                            })
+                        namespace_type_member_opt(cx, namespace_t, &child.name)
+                            .or_else(|| namespace_value_member_opt(cx, namespace_t, &child.name))
                     })
                     .collect()
             };
@@ -406,14 +376,14 @@ fn recorded_declare_namespace_member_opt<'cx>(
         };
         // A namespace in a library `declare module` block merges into the module's export.
         let mut namespace_types = match declare_module_of_read(cx, &loc).and_then(|module| {
-            declare_module_export_opt(LookupMode::ForType, cx, module, &root.name, loc.dupe())
+            declare_module_export_opt(LookupMode::ForType, cx, module, &root.name)
         }) {
             Some(namespace_t) => vec![namespace_t],
             None => namespace_types_for_root_path_element(cx, root),
         };
         for namespace in path {
             namespace_types =
-                namespace_types_for_child_path_element(cx, &namespace_types, namespace, loc.dupe());
+                namespace_types_for_child_path_element(cx, &namespace_types, namespace);
         }
         namespace_types
     }
@@ -423,7 +393,7 @@ fn recorded_declare_namespace_member_opt<'cx>(
         for namespace_t in
             namespace_types_at_path_prefix(cx, &namespace_path, prefix_len, loc.dupe())
         {
-            if let Some(t) = namespace_member_opt(lookup_mode, cx, &namespace_t, name, loc.dupe()) {
+            if let Some(t) = namespace_member_opt(lookup_mode, cx, &namespace_t, name) {
                 return Some(t);
             }
         }
@@ -2203,7 +2173,7 @@ pub fn query_var<'cx>(
     };
     let lookup_mode = lookup_mode.unwrap_or(LookupMode::ForValue);
     if let Some(module) = unresolved_read_declare_module(cx, &loc)
-        && let Some(t) = declare_module_export_opt(lookup_mode, cx, module, name, loc.dupe())
+        && let Some(t) = declare_module_export_opt(lookup_mode, cx, module, name)
     {
         return Ok(t);
     }
@@ -2314,7 +2284,7 @@ pub fn lookup_type_identifier<'cx>(
         return Ok(t);
     }
     if let Some(module) = unresolved_read_declare_module(cx, &loc)
-        && let Some(t) = declare_module_export_opt(lookup_mode, cx, module, name, loc.dupe())
+        && let Some(t) = declare_module_export_opt(lookup_mode, cx, module, name)
     {
         return Ok(t);
     }

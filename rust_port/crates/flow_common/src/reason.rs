@@ -409,14 +409,6 @@ impl Reason {
             .unwrap_or(false)
     }
 
-    /// Check if reason definition location is from lib file
-    pub fn is_lib_def(&self) -> bool {
-        self.def_loc()
-            .source()
-            .map(|file| file.is_lib_file())
-            .unwrap_or(false)
-    }
-
     /// Compare reasons with concretization
     pub fn concretize_equal(
         &self,
@@ -899,13 +891,6 @@ pub fn dump_reason(strip_root: Option<&str>, r: &Reason) -> String {
 
 pub fn is_lib_reason(r: &Reason) -> bool {
     r.loc
-        .source()
-        .map(|file_key| file_key.is_lib_file())
-        .unwrap_or(false)
-}
-
-pub fn is_lib_reason_def(r: &Reason) -> bool {
-    r.def_loc()
         .source()
         .map(|file_key| file_key.is_lib_file())
         .unwrap_or(false)
