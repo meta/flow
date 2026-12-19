@@ -1135,6 +1135,12 @@ pub(super) fn has_own_prop<'cx>(
                             ..
                         }),
                     ) => Some(Name::new(value.dupe())),
+                    GenericT(
+                        deref!(GenericTData {
+                            bound: deref!(DefT(_, deref!(UniqueSymbolT(data)))),
+                            ..
+                        }),
+                    ) => Some(Name::symbol(data.symbol.dupe())),
                     _ => None,
                 } =>
             {

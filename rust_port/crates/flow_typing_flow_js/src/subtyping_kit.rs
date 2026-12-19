@@ -6179,7 +6179,7 @@ pub fn rec_sub_t<'cx>(
         (
             GenericT(deref!(GenericTData {
                 reason: reason_s,
-                bound: deref!(DefT(_, deref!(StrGeneralT(_)))),
+                bound: deref!(DefT(_, deref!(StrGeneralT(_) | SymbolT | UniqueSymbolT(_)))),
                 ..
             })),
             KeysT(_, o),

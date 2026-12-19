@@ -1187,6 +1187,333 @@ References:
                               ^^^^^^^^^^^^^^^^^ [1]
 
 
+Error -------------------------------------------------------------------------------- symbol_computed_object_key.js:7:1
+
+Cannot cast `x[Symbol.for(...)]` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:7:1
+   7| x[Symbol.for('foo')] as string; // ERROR: number ~> string
+      ^^^^^^^^^^^^^^^^^^^^
+
+References:
+   symbol_computed_object_key.js:5:33
+   5| const x = {[Symbol.for('foo')]: 42};
+                                      ^^ [1]
+   symbol_computed_object_key.js:7:25
+   7| x[Symbol.for('foo')] as string; // ERROR: number ~> string
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:9:24
+
+Cannot assign `'bad'` to `x[Symbol.for(...)]` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:9:24
+   9| x[Symbol.for('bar')] = 'bad'; // ERROR: string ~> number
+                             ^^^^^ [1]
+
+References:
+   symbol_computed_object_key.js:5:33
+   5| const x = {[Symbol.for('foo')]: 42};
+                                      ^^ [2]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:10:3
+
+Cannot get `x['foo']` because property `foo` is missing in object literal [1]. [prop-missing]
+
+   symbol_computed_object_key.js:10:3
+   10| x['foo']; // ERROR: prop-missing
+         ^^^^^
+
+References:
+   symbol_computed_object_key.js:5:11
+    5| const x = {[Symbol.for('foo')]: 42};
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:11:3
+
+Cannot get `x.foo` because property `foo` is missing in object literal [1]. [prop-missing]
+
+   symbol_computed_object_key.js:11:3
+   11| x.foo; // ERROR: prop-missing
+         ^^^
+
+References:
+   symbol_computed_object_key.js:5:11
+    5| const x = {[Symbol.for('foo')]: 42};
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:16:1
+
+Cannot cast `xVar` to `{}` because indexed object literal [1] is incompatible with exact `{}` [2].
+[incompatible-indexer]
+
+   symbol_computed_object_key.js:16:1
+   16| xVar as {}; // ERROR: indexed vs exact
+       ^^^^
+
+References:
+   symbol_computed_object_key.js:14:14
+   14| const xVar = {[s]: true};
+                    ^^^^^^^^^^^ [1]
+   symbol_computed_object_key.js:16:9
+   16| xVar as {}; // ERROR: indexed vs exact
+               ^^ [2]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:22:43
+
+Cannot add computed property because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:22:43
+   22| const xMultiBad = {[Symbol.for('a')]: 1, [Symbol.for('b')]: 'bad'}; // ERROR: string ~> number
+                                                 ^^^^^^^^^^^^^^^
+
+References:
+   symbol_computed_object_key.js:22:61
+   22| const xMultiBad = {[Symbol.for('a')]: 1, [Symbol.for('b')]: 'bad'}; // ERROR: string ~> number
+                                                                   ^^^^^ [1]
+   symbol_computed_object_key.js:22:39
+   22| const xMultiBad = {[Symbol.for('a')]: 1, [Symbol.for('b')]: 'bad'}; // ERROR: string ~> number
+                                             ^ [2]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:34:4
+
+Cannot add computed property because `3` [1] is incompatible with `empty` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:34:4
+   34|   [Symbol.for('b')]: 3, // ERROR: 3 ~> 1 | 2
+          ^^^^^^^^^^^^^^^
+
+References:
+   symbol_computed_object_key.js:34:22
+   34|   [Symbol.for('b')]: 3, // ERROR: 3 ~> 1 | 2
+                            ^ [1]
+   symbol_computed_object_key.js:32:27
+   32| const h3: {[key: symbol]: 1 | 2} = {
+                                 ^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:48:42
+
+Cannot add computed property because the indexer [1] may overwrite properties with explicit keys [2] in a way that Flow
+cannot track. [invalid-computed-prop]
+
+   symbol_computed_object_key.js:48:42
+   48| const uniqueBeforeGeneral = {[u]: 'hi', [Symbol.for('foo')]: 42}; // ERROR: potential overwrite
+                                                ^^^^^^^^^^^^^^^^^ [1]
+
+References:
+   symbol_computed_object_key.js:48:31
+   48| const uniqueBeforeGeneral = {[u]: 'hi', [Symbol.for('foo')]: 42}; // ERROR: potential overwrite
+                                     ^ [2]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:58:1
+
+Cannot cast `afterSymDict[u]` to `string | void` because: [incompatible-type]
+ - Either `number` [1] is incompatible with `string` [2].
+ - Or `number` [1] is incompatible with `void` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   symbol_computed_object_key.js:58:1
+   58| afterSymDict[u] as string | void; // ERROR: number ~> string | void
+       ^^^^^^^^^^^^^^^
+
+References:
+   symbol_computed_object_key.js:56:28
+   56| const afterSymDict = {[s]: 42, [u12]: 'hi'};
+                                  ^^ [1]
+   symbol_computed_object_key.js:58:20
+   58| afterSymDict[u] as string | void; // ERROR: number ~> string | void
+                          ^^^^^^ [2]
+   symbol_computed_object_key.js:58:29
+   58| afterSymDict[u] as string | void; // ERROR: number ~> string | void
+                                   ^^^^ [3]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:67:30
+
+Cannot call `withMethod[Symbol.for(...)]` with `'bad'` bound to `n` because `"bad"` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:67:30
+   67| withMethod[Symbol.for('fn')]('bad'); // ERROR: string ~> number
+                                    ^^^^^ [1]
+
+References:
+   symbol_computed_object_key.js:62:25
+   62|   [Symbol.for('fn')](n: number): string {
+                               ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:72:1
+
+Cannot cast `destructured` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:72:1
+   72| destructured as string; // ERROR: number ~> string
+       ^^^^^^^^^^^^
+
+References:
+   symbol_computed_object_key.js:70:67
+   70| const {[Symbol.for('foo')]: destructured} = {[Symbol.for('foo')]: 42};
+                                                                         ^^ [1]
+   symbol_computed_object_key.js:72:17
+   72| destructured as string; // ERROR: number ~> string
+                       ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------- symbol_computed_object_key.js:77:6
+
+Cannot get `rest.a` because property `a` is missing in `{[symbol]: number}` [1]. [prop-missing]
+
+   symbol_computed_object_key.js:77:6
+   77| rest.a; // ERROR: prop-missing
+            ^
+
+References:
+   symbol_computed_object_key.js:74:14
+   74| const {a, ...rest} = withNamed;
+                    ^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:90:41
+
+Cannot spread object literal because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:90:41
+   90| const sp4 = {...x, [Symbol.for('bar')]: 'bad'}; // ERROR: string ~> number
+                                               ^^^^^ [1]
+
+References:
+   symbol_computed_object_key.js:5:33
+    5| const x = {[Symbol.for('foo')]: 42};
+                                       ^^ [2]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:134:9
+
+Cannot get `uLitSym['b']` because property `b` is missing in object literal [1]. [prop-missing]
+
+   symbol_computed_object_key.js:134:9
+   134| uLitSym['b']; // ERROR: prop-missing
+                ^^^
+
+References:
+   symbol_computed_object_key.js:131:17
+   131| const uLitSym = {[litOrSym]: 42};
+                        ^^^^^^^^^^^^^^^^ [1]
+
+
+Error ----------------------------------------------------------------------------- symbol_computed_object_key.js:137:23
+
+Cannot use `maybeSym` [1] to assign a computed property. Computed properties may only be numeric or string literal
+values, but this one is a null or undefined [2]. Can you add an appropriate type annotation to `maybeSym` [1]? See
+https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+
+   symbol_computed_object_key.js:137:23
+   137| const badMaybeSym = {[maybeSym]: 42}; // ERROR: null or undefined only
+                              ^^^^^^^^ [1]
+
+References:
+   symbol_computed_object_key.js:136:25
+   136| declare const maybeSym: ?symbol;
+                                ^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- symbol_computed_object_key.js:140:22
+
+Cannot use `boolOrSym` [1] to assign a computed property. Computed properties may only be numeric or string literal
+values, but this one is a `boolean` [2]. Can you add an appropriate type annotation to `boolOrSym` [1]? See
+https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+
+   symbol_computed_object_key.js:140:22
+   140| const badBoolSym = {[boolOrSym]: 42}; // ERROR: boolean only
+                             ^^^^^^^^^ [1]
+
+References:
+   symbol_computed_object_key.js:139:26
+   139| declare const boolOrSym: boolean | symbol;
+                                 ^^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------- symbol_computed_object_key.js:145:10
+
+Cannot assign `42` to `emptyObj[Symbol.for(...)]` because an index signature declaring the expected key / value type is
+missing in object literal [1]. [prop-missing]
+
+   symbol_computed_object_key.js:145:10
+   145| emptyObj[Symbol.for('foo')] = 42; // ERROR: prop-missing (missing index signature)
+                 ^^^^^^^^^^^^^^^^^
+
+References:
+   symbol_computed_object_key.js:144:18
+   144| const emptyObj = {};
+                         ^^ [1]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:153:1
+
+Cannot cast `'a'` to `XKeys` because `"a"` [1] is incompatible with `symbol` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:153:1
+   153| 'a' as XKeys; // ERROR: 'a' ~> symbol
+        ^^^ [1]
+
+References:
+   <BUILTINS>/lib.es2015.symbol.js:35:23
+    35|     for(key: string): symbol;
+                              ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:156:1
+
+Cannot cast `'a'` to `XValues` because `"a"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   symbol_computed_object_key.js:156:1
+   156| 'a' as XValues; // ERROR: 'a' ~> number
+        ^^^ [1]
+
+References:
+   symbol_computed_object_key.js:5:33
+     5| const x = {[Symbol.for('foo')]: 42};
+                                        ^^ [2]
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:160:8
+
+Cannot assign `1` to `frozen[s]` because an index signature declaring the expected key / value type is not writable.
+[cannot-write]
+
+   160| frozen[s] = 1; // ERROR: cannot-write
+               ^
+
+
+Error ------------------------------------------------------------------------------ symbol_computed_object_key.js:167:1
+
+Cannot cast `kv` to `[string, number]` because in index `0`: `symbol` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   symbol_computed_object_key.js:167:1
+   167| kv as [string, number]; // ERROR: symbol ~> string
+        ^^
+
+References:
+   <BUILTINS>/lib.es2015.symbol.js:35:23
+    35|     for(key: string): symbol;
+                              ^^^^^^ [1]
+   symbol_computed_object_key.js:167:8
+   167| kv as [string, number]; // ERROR: symbol ~> string
+               ^^^^^^ [2]
+
+
 Error ------------------------------------------------------------------------------------ symbol_index_consumer.js:7:22
 
 Cannot assign `k` to `out2` because `symbol` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -1465,4 +1792,4 @@ References:
 
 
 
-Found 101 errors
+Found 122 errors

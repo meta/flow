@@ -168,148 +168,88 @@ References:
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:37:19
+Error ---------------------------------------------------------------------------------------------------- mint.js:40:17
 
-Cannot use `rebindable` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `rebindable` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   mint.js:37:19
-   37| const fromLet = {[rebindable]: 1}; // ERROR: `symbol` is not a key
-                         ^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+   40| type BadLet = {[rebindable]: number}; // ERROR: `symbol` does not name a single property
+                       ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:40:19
+Error ---------------------------------------------------------------------------------------------------- mint.js:45:17
 
-Cannot use `alsoRebindable` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `alsoRebindable` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   mint.js:40:19
-   40| const fromVar = {[alsoRebindable]: 1}; // ERROR: `symbol` is not a key
-                         ^^^^^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+   45| type BadVar = {[alsoRebindable]: number}; // ERROR: `symbol` does not name a single property
+                       ^^^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:45:25
+Error ---------------------------------------------------------------------------------------------------- mint.js:52:23
 
-Cannot use `annotated` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `annotated` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   mint.js:45:25
-   45| const fromAnnotated = {[annotated]: 1}; // ERROR: `symbol` is not a key
-                               ^^^^^^^^^ [1]
-
-References:
-   mint.js:44:18
-   44| const annotated: symbol = Symbol();
-                        ^^^^^^ [2]
+   52| type BadAnnotated = {[annotated]: number}; // ERROR: `symbol` does not name a single property
+                             ^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:51:22
+Error ---------------------------------------------------------------------------------------------------- mint.js:60:20
 
-Cannot use `inObject.k` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `inObject.k` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   mint.js:51:22
-   51| const fromObject = {[inObject.k]: 1}; // ERROR: `symbol` is not a key
-                            ^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+   60| type BadObject = {[inObject.k]: number}; // ERROR: `symbol` does not name a single property
+                          ^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:54:21
+Error ---------------------------------------------------------------------------------------------------- mint.js:74:19
 
-Cannot use `inArray[0]` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `inArray[0]` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   mint.js:54:21
-   54| const fromArray = {[inArray[0]]: 1}; // ERROR: `symbol` is not a key
-                           ^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+   74| type BadComma = {[throughComma]: number}; // ERROR: `symbol` does not name a single property
+                         ^^^^^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:56:23
+Error ---------------------------------------------------------------------------------------------------- mint.js:84:22
 
-Cannot use `Symbol()` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `Symbol()` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   mint.js:56:23
-   56| const fromNothing = {[Symbol()]: 1}; // ERROR: `symbol` is not a key
-                             ^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+   84| type BadFunction = {[fromCall]: number}; // ERROR: `symbol` does not name a single property
+                            ^^^^^^^^
 
 
-Error ---------------------------------------------------------------------------------------------------- mint.js:61:21
-
-Cannot use `throughComma` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `throughComma` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
-
-   mint.js:61:21
-   61| const fromComma = {[throughComma]: 1}; // ERROR: `symbol` is not a key
-                           ^^^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
-
-
-Error ---------------------------------------------------------------------------------------------------- mint.js:69:24
-
-Cannot use `fromCall` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `fromCall` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
-
-   mint.js:69:24
-   69| const fromFunction = {[fromCall]: 1}; // ERROR: `symbol` is not a key
-                              ^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
-
-
-Error --------------------------------------------------------------------------------------------------- mint.js:107:19
+Error --------------------------------------------------------------------------------------------------- mint.js:123:19
 
 Cannot use `anded` [1] to assign a computed property. Computed properties may only be numeric or string literal values,
 but this one is a `false` [2]. Can you add an appropriate type annotation to `anded` [1]? See
 https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
 
-   mint.js:107:19
-   107| const fromAnd = {[anded]: 1}; // ERROR: `boolean` is not a key
+   mint.js:123:19
+   123| const fromAnd = {[anded]: 1}; // ERROR: `boolean` is not a key
                           ^^^^^ [1]
 
 References:
-   mint.js:77:21
-    77| declare const test: boolean;
+   mint.js:92:21
+    92| declare const test: boolean;
                             ^^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- mint.js:127:17
+
+Cannot get `fromAndSymbol[other]` because property `[symbol]` is missing in object literal [1]. [prop-missing]
+
+   mint.js:127:17
+   127|   fromAndSymbol[other]; // ERROR: a different symbol
+                        ^^^^^
+
+References:
+   mint.js:125:25
+   125|   const fromAndSymbol = {[anded]: 1};
+                                ^^^^^^^^^^^^ [1]
 
 
 Error ------------------------------------------------------------------------------------------------- notcalls.js:6:25
@@ -327,46 +267,32 @@ References:
                  ^^^^^^^^^^^^^^^^^ [1]
 
 
-Error ------------------------------------------------------------------------------------------------ notcalls.js:11:24
+Error ------------------------------------------------------------------------------------------------ notcalls.js:13:22
 
-Cannot use `optional` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `optional` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   notcalls.js:11:24
-   11| const fromOptional = {[optional]: 1}; // ERROR: `symbol` is not a key
-                              ^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+   13| type BadOptional = {[optional]: number}; // ERROR: `symbol` does not name a single property
+                            ^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ notcalls.js:17:25
+Error ------------------------------------------------------------------------------------------------ notcalls.js:21:23
 
-Cannot use `bracketed` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `bracketed` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   notcalls.js:17:25
-   17| const fromBracketed = {[bracketed]: 1}; // ERROR: `symbol` is not a key
-                               ^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:35:23
-   35|     for(key: string): symbol;
-                             ^^^^^^ [2]
+   21| type BadBracketed = {[bracketed]: number}; // ERROR: `symbol` does not name a single property
+                             ^^^^^^^^^
 
 
-Error ------------------------------------------------------------------------------------------------ notcalls.js:22:22
+Error ------------------------------------------------------------------------------------------------ notcalls.js:26:22
 
 Cannot use `keyOf` [1] to assign a computed property. Computed properties may only be numeric or string literal values,
 but this one is a `undefined` [2]. Can you add an appropriate type annotation to `keyOf` [1]? See
 https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
 
-   notcalls.js:22:22
-   22| const fromKeyFor = {[keyOf]: 1}; // ERROR: `string | void` is not a key
+   notcalls.js:26:22
+   26| const fromKeyFor = {[keyOf]: 1}; // ERROR: `string | void` is not a key
                             ^^^^^ [1]
 
 References:
@@ -375,20 +301,13 @@ References:
                                          ^^^^^^^^^ [2]
 
 
-Error ------------------------------------------------------------------------------------------------ notcalls.js:27:25
+Error ------------------------------------------------------------------------------------------------ notcalls.js:33:23
 
-Cannot use `elsewhere` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `elsewhere` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   notcalls.js:27:25
-   27| const fromElsewhere = {[elsewhere]: 1}; // ERROR: `symbol` is not a key
-                               ^^^^^^^^^ [1]
-
-References:
-   notcalls.js:25:48
-   25| declare const registry: {for: (key: string) => symbol};
-                                                      ^^^^^^ [2]
+   33| type BadElsewhere = {[elsewhere]: number}; // ERROR: `symbol` does not name a single property
+                             ^^^^^^^^^
 
 
 Error --------------------------------------------------------------------------------------------------- shadow.js:11:1
@@ -490,7 +409,7 @@ References:
 
 
 
-Found 34 errors
+Found 33 errors
 
 Custom global Symbol libdef:
 Error --------------------------------------------------------------------------------------------------------- a.js:9:1

@@ -338,50 +338,29 @@ References:
 Found 2 errors
 
 === block 28 ===
-Error --------------------------------------------------------------------------- -:8:13
+Error --------------------------------------------------------------------------- -:8:12
 
-Cannot use `general` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `general` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-   -:8:13
-   8| const b = {[general]: 1}; // Error!
-                  ^^^^^^^ [1]
+   8| type B = {[general]: number}; // Error!
+                 ^^^^^^^
 
-References:
-   -:3:16
-   3| const general: symbol = Symbol();
-                     ^^^^^^ [2]
+Error --------------------------------------------------------------------------- -:9:12
 
-Error --------------------------------------------------------------------------- -:9:13
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-Cannot use `rebindable` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `rebindable` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
+   9| type C = {[rebindable]: number}; // Error!
+                 ^^^^^^^^^^
 
-   -:9:13
-    9| const c = {[rebindable]: 1}; // Error!
-                   ^^^^^^^^^^ [1]
+Error -------------------------------------------------------------------------- -:10:12
 
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+Unsupported key in object type. A computed key must have a single string or number literal type. To declare an index
+signature instead, label the key, as in `[key: K]`. [illegal-key]
 
-Error -------------------------------------------------------------------------- -:10:13
-
-Cannot use `holder.key` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `holder.key` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
-
-   -:10:13
-   10| const d = {[holder.key]: 1}; // Error!
-                   ^^^^^^^^^^ [1]
-
-References:
-   <BUILTINS>/lib.es2015.symbol.js:28:38
-   28|     (description?: string | number): symbol;
-                                            ^^^^^^ [2]
+   10| type D = {[holder.key]: number}; // Error!
+                  ^^^^^^^^^^
 
 
 Found 3 errors

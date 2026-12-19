@@ -382,7 +382,7 @@ copy[id] as number; // Works: spread keeps symbol-keyed properties
 
 Each unique symbol names a different property. Its variance and type follow the same rules as any named property. Use [`typeof id`](./primitives.md#toc-unique-symbols) to refer to the key's type, as in the [indexed access](./indexed-access.md) type `Tagged[typeof id]`. You can also use [well-known symbols](./primitives.md#toc-well-known-symbols) such as `Symbol.iterator` as keys.
 
-A value of the general `symbol` type does not name a specific property. Flow rejects it as a computed key in an object literal. To read a property using such a value, the object needs a [symbol indexer](#toc-symbol-indexers):
+A value of the general `symbol` type does not name a specific property. Using it as a computed key in an object literal creates an object with a [symbol indexer](#toc-symbol-indexers), and reading through it requires a symbol indexer rather than a unique-symbol property:
 
 ```js flow-check
 const id = Symbol('id');
@@ -391,7 +391,8 @@ declare const tagged: Tagged;
 declare const someSymbol: symbol;
 
 tagged[someSymbol]; // Error!
-const fromGeneral = {[someSymbol]: 1}; // Error!
+const fromGeneral = {[someSymbol]: 1}; // Works: `{[symbol]: number}`
+fromGeneral[someSymbol] as number; // Works
 ```
 
 ## Objects as maps {#toc-objects-as-maps}

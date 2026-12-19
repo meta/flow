@@ -329,23 +329,8 @@ References:
    5| declare const someSymbol: symbol;
                                 ^^^^^^ [2]
 
-Error ------------------------------------------------------------------------------ -:8:23
 
-Cannot use `someSymbol` [1] to assign a computed property. Computed properties may only be numeric or string literal
-values, but this one is a `symbol` [2]. Can you add an appropriate type annotation to `someSymbol` [1]? See
-https://flow.org/en/docs/types/literals/ for more information on literal types. [invalid-computed-prop]
-
-   -:8:23
-   8| const fromGeneral = {[someSymbol]: 1}; // Error!
-                            ^^^^^^^^^^ [1]
-
-References:
-   -:5:27
-   5| declare const someSymbol: symbol;
-                                ^^^^^^ [2]
-
-
-Found 2 errors
+Found 1 error
 
 === block 28 ===
 No errors!

@@ -932,7 +932,12 @@ pub(super) fn write_computed_obj_prop<'cx>(
                 let any = flow_js_utils::untyped_any_result(elem_t, reason.dupe());
                 rec_flow_t(cx, env, trace, unknown_use(), (tin, &any))
             }
-            TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::StrGeneralT(_)) => {
+            TypeInner::DefT(_, def_t)
+                if matches!(
+                    def_t.deref(),
+                    DefTInner::StrGeneralT(_) | DefTInner::SymbolT
+                ) =>
+            {
                 flow_js_utils::add_output_with_env(
                     cx,
                     env,

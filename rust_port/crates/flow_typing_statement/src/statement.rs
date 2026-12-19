@@ -591,23 +591,34 @@ pub mod object_expression_acc {
                                             existing_key.dupe(),
                                         )
                                         .unwrap_or(true);
-                                    let widened_key =
-                                        type_::str_module_t::why(reason_of_t(existing_key).dupe());
-                                    let mut is_string_key = |key: &Type| {
-                                        speculation_flow::is_subtyping_successful(
-                                            cx,
-                                            key.dupe(),
-                                            widened_key.dupe(),
-                                        )
-                                        .unwrap_or(false)
+                                    let widened_key = if !keys_are_compatible {
+                                        let mut widen_to = |target: Type| {
+                                            (speculation_flow::is_subtyping_successful(
+                                                cx,
+                                                key.dupe(),
+                                                target.dupe(),
+                                            )
+                                            .unwrap_or(false)
+                                                && speculation_flow::is_subtyping_successful(
+                                                    cx,
+                                                    existing_key.dupe(),
+                                                    target.dupe(),
+                                                )
+                                                .unwrap_or(false))
+                                            .then_some(target)
+                                        };
+                                        let existing_reason = reason_of_t(existing_key).dupe();
+                                        widen_to(type_::str_module_t::why(existing_reason.dupe()))
+                                            .or_else(|| {
+                                                widen_to(type_::symbol_t::why(existing_reason))
+                                            })
+                                    } else {
+                                        None
                                     };
                                     // The accumulator stores one indexer key type, so disjoint
-                                    // string keys like `a_${number}` and `b_${number}` must widen
-                                    // to `string`.
-                                    if !keys_are_compatible
-                                        && is_string_key(&key)
-                                        && is_string_key(existing_key)
-                                    {
+                                    // string keys (like `a_${number}` and `b_${number}`) or
+                                    // disjoint symbol-bounded keys widen to `string` or `symbol`.
+                                    if let Some(widened_key) = widened_key {
                                         flow_js::flow_t_non_speculating(
                                             cx,
                                             use_op,
@@ -6318,7 +6329,10 @@ fn valid_computed_key(cx: &Context<'_>, key: &Type) -> bool {
     match key.deref() {
         TypeInner::DefT(_, def) => matches!(
             def.deref(),
-            DefTInner::StrGeneralT(_) | DefTInner::NumGeneralT(_) | DefTInner::EnumValueT(_)
+            DefTInner::StrGeneralT(_)
+                | DefTInner::NumGeneralT(_)
+                | DefTInner::SymbolT
+                | DefTInner::EnumValueT(_)
         ),
         TypeInner::TemplateLiteralT { .. } => true,
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,

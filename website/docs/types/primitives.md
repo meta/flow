@@ -408,10 +408,10 @@ const general: symbol = Symbol();
 let rebindable = Symbol();
 const holder = {key: Symbol()};
 
-const a = {[key]: 1}; // Works
-const b = {[general]: 1}; // Error!
-const c = {[rebindable]: 1}; // Error!
-const d = {[holder.key]: 1}; // Error!
+type A = {[key]: number}; // Works
+type B = {[general]: number}; // Error!
+type C = {[rebindable]: number}; // Error!
+type D = {[holder.key]: number}; // Error!
 ```
 
 Like an inferred [literal type](./literals.md), an inferred unique symbol widens back to `symbol` when it is stored in a mutable binding or property. An annotated unique symbol does not widen:
