@@ -8058,17 +8058,6 @@ fn __flow_impl<'cx>(
                 flow_js_utils::fix_this_instance(cx, reason, r.dupe(), i, *this, subst_name.dupe());
             rec_flow(cx, env, trace, (&fixed, u))?;
         }
-        (
-            _,
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForLowerBounds,
-                collector,
-                ..
-            },
-        ) => match l.deref() {
-            OpenT(tvar) => collector.add_including_empty(cx.resolve_tvar(tvar.id() as i32)),
-            _ => collector.add_including_empty(l.dupe()),
-        },
 
         // ******************
         // * process Y ~> U *

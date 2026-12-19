@@ -15377,7 +15377,7 @@ fn get_dict_values<'cx>(
     reason: &Reason,
     use_op: &UseOp,
     obj_t: &Type,
-    result: &ConcretizeTData,
+    result: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     for t in
         FlowJs::possible_concrete_types_for_object_values(cx, env, use_op.dupe(), reason, obj_t)?
@@ -15393,12 +15393,12 @@ fn get_dict_values<'cx>(
             {
                 let values = dicts.iter().map(|d| d.value.dupe()).collect();
                 let value = union_of_ts(reason.dupe(), values, None);
-                FlowJs::flow_with_env(cx, env, &value, result)?;
+                flow_js::add_lower_bound(cx, env, None, &value, result)?;
             }
             TypeInner::DefT(_, def_t)
                 if matches!(def_t.deref(), DefTInner::ObjT(_) | DefTInner::InstanceT(_)) =>
             {
-                FlowJs::flow_with_env(cx, env, &mixed_t::why(reason.dupe()), result)?;
+                flow_js::add_lower_bound(cx, env, None, &mixed_t::why(reason.dupe()), result)?;
             }
             TypeInner::DefT(fun_reason, def_t)
                 if let DefTInner::FunT(statics, _) = def_t.deref() =>
@@ -15417,7 +15417,7 @@ fn get_dict_values<'cx>(
             }
             TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => {
                 let any = flow_js_utils::any_result(&t, reason.dupe());
-                FlowJs::flow_with_env(cx, env, &any, result)?;
+                flow_js::add_lower_bound(cx, env, None, &any, result)?;
             }
             TypeInner::DefT(_, def_t)
                 if let DefTInner::EnumObjectT { enum_info, .. } = def_t.deref() =>
@@ -15436,7 +15436,7 @@ fn get_dict_values<'cx>(
                         },
                     ))),
                 )?;
-                FlowJs::flow_with_env(cx, env, &any_t::error(reason.dupe()), result)?;
+                flow_js::add_lower_bound(cx, env, None, &any_t::error(reason.dupe()), result)?;
             }
             TypeInner::IntersectionT(_, rep) => {
                 let branch_use_op = UseOp::op(RootUseOp::Speculation(Arc::new(use_op.dupe())));
@@ -15582,14 +15582,13 @@ fn static_method_call_object<'a>(
                       obj_t: &Type|
      -> Result<Type, JobError> {
         tvar_resolver::collect_and_fully_resolve_where::<JobError>(cx, arr_reason, |cx, tout| {
-            let result = collect_lower_bounds_use_t(reason.dupe(), tout.dupe());
             flow_js_utils::flow_js_result_to_job_error(get_dict_values(
                 cx,
                 &FlowJsEnv::entry(),
                 &reason,
                 &use_op,
                 obj_t,
-                &result,
+                tout,
             ))
         })
     };

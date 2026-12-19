@@ -500,8 +500,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         // Work has to happen when Empty flows to these types
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForLowerBounds
-                | ConcretizationKind::ConcretizeForDefaultProps { .. }
+                ConcretizationKind::ConcretizeForDefaultProps { .. }
                 | ConcretizationKind::ConcretizeForUnionResolution
                 | ConcretizationKind::ConcretizeForTypeDestructor
                 | ConcretizationKind::ConcretizeForObjectKit
@@ -5191,22 +5190,83 @@ pub(super) fn possible_concrete_types_for_type_destructor<'cx>(
     )
 }
 
-pub(super) fn possible_concrete_types_for_lower_bounds<'cx>(
+/// Record an immediate output, including `empty`. Run a direct evaluation or fix `this`,
+/// but take just one step through an open type: its result is the output, not a new input.
+pub fn add_lower_bound<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
-    reason: &Reason,
     t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForLowerBounds,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
+    out: &type_collector::TypeCollector,
+) -> Result<(), FlowJsException> {
+    let Some(trace) = trace else {
+        return match add_lower_bound(cx, env, Some(DepthTrace::dummy_trace()), t, out) {
+            Err(FlowJsException::LimitExceeded) => {
+                let reason = reason_of_t(t);
+                let loc = pick_recursion_limit_loc(cx, reason, reason);
+                add_recursion_limit_error(cx, env, loc, None)
+            }
+            result => result,
+        };
+    };
+    let mut trace = trace;
+    let mut t = t.dupe();
+    loop {
+        trace = DepthTrace::rec_trace(trace);
+        recursion_check::check(cx, trace)?;
+        check_canceled(cx)?;
+        if let Some((reason, bound, id)) = flow_js_utils::as_bounded(cx, &t)
+            && !leaves_bounded(&bound, &id)
+            && handle_bounded_head(
+                cx,
+                env,
+                trace,
+                reason,
+                &bound,
+                &id,
+                false,
+                &|_, _| Ok(false),
+                &|cx, env, trace, t| add_lower_bound(cx, env, Some(trace), t, out),
+            )?
+        {
+            return Ok(());
+        }
+        t = match t.deref() {
+            TypeInner::EvalT {
+                type_,
+                defer_use_t,
+                id,
+            } => {
+                let TypeDestructorTInner(op, reason, d) = defer_use_t.deref();
+                eval_helpers::mk_type_destructor(
+                    cx,
+                    env,
+                    trace,
+                    op.dupe(),
+                    reason,
+                    type_,
+                    d,
+                    id.dupe(),
+                )?
+            }
+            TypeInner::ThisInstanceT(data) => flow_js_utils::fix_this_instance(
+                cx,
+                data.reason.dupe(),
+                data.reason.dupe(),
+                &data.instance,
+                data.is_this,
+                data.subst_name.dupe(),
+            ),
+            TypeInner::OpenT(tvar) => {
+                out.add_including_empty(cx.resolve_tvar(tvar.id() as i32));
+                return Ok(());
+            }
+            _ => {
+                out.add_including_empty(t);
+                return Ok(());
+            }
+        };
+    }
 }
 
 pub(super) fn possible_concrete_types_for_object_assign<'cx>(

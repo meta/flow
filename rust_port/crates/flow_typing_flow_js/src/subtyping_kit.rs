@@ -7428,21 +7428,17 @@ pub fn rec_sub_t<'cx>(
             })))),
         ) => {
             // Contravariant config check
-            FlowJs::react_get_config(
-                cx, env,
-                trace,
-                l,
-                use_op.dupe(),
-                reasonl,
-                &Cont::Lower(
-                    VirtualUseOp::frame(
-                        VirtualFrameUseOp::ReactGetConfig {
-                            polarity: Polarity::Negative,
-                        },
-                        use_op.dupe(),
-                    ),
-                    config.dupe(),
+            let class_config = FlowJs::react_get_config(cx, env, trace, l, use_op.dupe(), reasonl)?;
+            FlowJs::rec_flow_t_with_env(
+                cx, env, trace,
+                VirtualUseOp::frame(
+                    VirtualFrameUseOp::ReactGetConfig {
+                        polarity: Polarity::Negative,
+                    },
+                    use_op.dupe(),
                 ),
+                config,
+                &class_config,
             )?;
             // check rendersl <: rendersu
             let use_op = type_util::strip_top_branch_locs(use_op);

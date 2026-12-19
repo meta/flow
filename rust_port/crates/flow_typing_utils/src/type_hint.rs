@@ -1742,8 +1742,7 @@ fn type_of_hint_decomposition<'cx>(
             }
             ConcrHintDecompositionInner::DecompAwait => {
                 let collector = TypeCollector::create();
-                let tout = type_util::collect_lower_bounds_use_t(reason.dupe(), collector.dupe());
-                flow_js::flow_with_env(cx, env, (&t, &tout))?;
+                flow_js::add_lower_bound(cx, env, None, &t, &collector)?;
                 let promise_t = FlowJs::get_builtin_typeapp_with_env(
                     cx,
                     env,
@@ -1752,7 +1751,13 @@ fn type_of_hint_decomposition<'cx>(
                     "Promise",
                     vec![t.dupe()],
                 );
-                speculation_flow::resolved_lower_flow_unsafe(cx, env, reason, (&promise_t, &tout))?;
+                speculation_flow::resolved_lower_unsafe(
+                    cx,
+                    env,
+                    reason,
+                    &promise_t,
+                    &|cx, env, trace, t| flow_js::add_lower_bound(cx, env, trace, t, &collector),
+                )?;
                 let mut lowers = Vec::new();
                 flow_js_utils::collect_lowers(
                     false,

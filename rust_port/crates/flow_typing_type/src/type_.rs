@@ -6339,8 +6339,6 @@ pub struct ObjRest {
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ConcretizationKind {
-    /// Capture results before unwrapping their constraint nodes.
-    ConcretizeForLowerBounds,
     ConcretizeForCJSExtractNamedExportsAndTypeExports,
     ConcretizeForTypeCast,
     ConcretizeForOptionalChain,
@@ -13002,9 +13000,6 @@ pub fn string_of_predicate_concretizer_variant(
 
 pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
     match kind {
-        ConcretizationKind::ConcretizeForLowerBounds => {
-            "ConcretizeT ConcretizeForLowerBounds".to_string()
-        }
         ConcretizationKind::ConcretizeForImportsExports => {
             "ConcretizeT ConcretizeForImportsExports".to_string()
         }

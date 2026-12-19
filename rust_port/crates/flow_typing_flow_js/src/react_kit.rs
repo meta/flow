@@ -34,8 +34,6 @@ use flow_typing_type::type_::CallMData;
 use flow_typing_type::type_::CanonicalRendersForm;
 use flow_typing_type::type_::Chain;
 use flow_typing_type::type_::ComponentKind;
-use flow_typing_type::type_::ConcretizeTData;
-use flow_typing_type::type_::Cont;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -97,6 +95,7 @@ use flow_typing_type::type_util;
 use flow_typing_type::type_util::mk_named_prop;
 
 use crate::flow_js::FlowJs;
+use crate::flow_js::add_lower_bound;
 use crate::implicit_instantiation::generalize_singletons;
 use crate::natural_inference::has_ast_syntactic_hint;
 use crate::renders_kit;
@@ -397,7 +396,7 @@ fn add_optional_ref_prop_to_props<'cx>(
     props: &Type,
     reason_op: &Reason,
     instance: &Type,
-    tout: &ConcretizeTData,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let ref_setter_type = FlowJs::get_builtin_react_typeapp_with_env(
         cx,
@@ -429,7 +428,7 @@ fn add_optional_ref_prop_to_props<'cx>(
     collector
         .collect_to_vec()
         .iter()
-        .try_for_each(|t| FlowJs::rec_flow_with_env(cx, env, trace, t, tout))
+        .try_for_each(|t| add_lower_bound(cx, env, Some(trace), t, tout))
 }
 
 // The props of a function component: the first argument it receives, which is
@@ -479,7 +478,7 @@ fn props_to_tout<'cx>(
     component: &Type,
     use_op: &UseOp,
     reason_op: &Reason,
-    tout: &ConcretizeTData,
+    tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
     let dropped = drop_generic(component.dupe());
     match dropped.deref() {
@@ -517,14 +516,14 @@ fn props_to_tout<'cx>(
                         // Contravariance
                         let (t, optional) = function_component_props(cx, env, trace, r, ft)?;
                         let t = type_util::slot_value_t(&t, optional);
-                        FlowJs::rec_flow_with_env(cx, env, trace, &t, tout)?;
+                        add_lower_bound(cx, env, Some(trace), &t, tout)?;
                     }
                     _ => {
                         err_incompatible(cx, env, unknown_use(), component, r)?;
-                        FlowJs::rec_flow_with_env(
+                        add_lower_bound(
                             cx,
                             env,
-                            trace,
+                            Some(trace),
                             &any_t::error(reason_op.dupe()),
                             tout,
                         )?;
@@ -547,20 +546,14 @@ fn props_to_tout<'cx>(
                     props_to_tout(cx, env, trace, &modified, use_op, reason_op, tout)?;
                 } else {
                     err_incompatible(cx, env, unknown_use(), component, r)?;
-                    FlowJs::rec_flow_with_env(
-                        cx,
-                        env,
-                        trace,
-                        &any_t::error(reason_op.dupe()),
-                        tout,
-                    )?;
+                    add_lower_bound(cx, env, Some(trace), &any_t::error(reason_op.dupe()), tout)?;
                 }
                 Ok(())
             }
             // Special case for intrinsic components.
             DefTInner::SingletonStrT { .. } | DefTInner::StrGeneralT(_) => {
                 let props = get_intrinsic_props(cx, env, trace, use_op, reason_op, component)?;
-                FlowJs::rec_flow_with_env(cx, env, trace, &props, tout)
+                add_lower_bound(cx, env, Some(trace), &props, tout)
             }
             // ...otherwise, error.
             _ => {
@@ -571,21 +564,21 @@ fn props_to_tout<'cx>(
                     component,
                     type_util::reason_of_t(component),
                 )?;
-                FlowJs::rec_flow_with_env(cx, env, trace, &any_t::error(reason_op.dupe()), tout)?;
+                add_lower_bound(cx, env, Some(trace), &any_t::error(reason_op.dupe()), tout)?;
                 Ok(())
             }
         },
         TypeInner::TemplateLiteralT { .. } => {
             let props = get_intrinsic_props(cx, env, trace, use_op, reason_op, component)?;
-            FlowJs::rec_flow_with_env(cx, env, trace, &props, tout)
+            add_lower_bound(cx, env, Some(trace), &props, tout)
         }
         // Any and any specializations
         TypeInner::AnyT(reason, _)
         | TypeInner::PlaceholderT(deref!(PlaceholderTData { reason, .. })) => {
-            FlowJs::rec_flow_with_env(
+            add_lower_bound(
                 cx,
                 env,
-                trace,
+                Some(trace),
                 &flow_js_utils::any_result(&dropped, reason.dupe()),
                 tout,
             )?;
@@ -600,7 +593,7 @@ fn props_to_tout<'cx>(
                 component,
                 type_util::reason_of_t(component),
             )?;
-            FlowJs::rec_flow_with_env(cx, env, trace, &any_t::error(reason_op.dupe()), tout)?;
+            add_lower_bound(cx, env, Some(trace), &any_t::error(reason_op.dupe()), tout)?;
             Ok(())
         }
     }
@@ -632,15 +625,14 @@ pub fn get_config<'cx>(
     component: &Type,
     use_op: UseOp,
     reason_op: &Reason,
-    cont: &Cont,
-) -> Result<(), FlowJsException> {
+) -> Result<Type, FlowJsException> {
     let dropped = drop_generic(component.dupe());
     if let TypeInner::DefT(_, def_t) = dropped.deref()
         && let DefTInner::ReactAbstractComponentT(
             deref!(ReactAbstractComponentTData { config, .. }),
         ) = def_t.deref()
     {
-        return FlowJs::continue_with_env(cx, env, trace, config, cont);
+        return Ok(config.dupe());
     }
     let reason_component = type_util::reason_of_t(component);
     if let TypeInner::DefT(reason_class, def_t) = dropped.deref()
@@ -726,23 +718,12 @@ pub fn get_config<'cx>(
             ExpectedModulePurpose::ReactModuleForReactManagedAttributesType,
             vec![component.dupe(), props],
         )?;
-        return FlowJs::continue_with_env(cx, env, trace, &config, cont);
+        return Ok(config);
     }
-    let props = {
-        let reason = reason_component.dupe().replace_desc(None);
-        tvar_resolver::collect_and_fully_resolve_where(cx, reason.dupe(), |cx, props| {
-            props_to_tout(
-                cx,
-                env,
-                trace,
-                component,
-                &use_op,
-                reason_op,
-                &type_util::collect_lower_bounds_use_t(reason.dupe(), props.dupe()),
-            )
-        })?
-    };
-    FlowJs::continue_with_env(cx, env, trace, &props, cont)
+    let reason = reason_component.dupe().replace_desc(None);
+    tvar_resolver::collect_and_fully_resolve_where(cx, reason, |cx, props| {
+        props_to_tout(cx, env, trace, component, &use_op, reason_op, props)
+    })
 }
 
 pub fn run<'cx>(
@@ -1297,17 +1278,9 @@ pub(super) fn run_with_env<'cx>(
             config_check(cx, env, trace, use_op, reason_op, l, jsx_props)?;
             Ok(())
         }
-        react::Tool::GetConfig { tout } => get_config(
-            cx,
-            env,
-            trace,
-            l,
-            use_op,
-            reason_op,
-            &Cont::Concretize(Rc::new(type_util::collect_lower_bounds_use_t(
-                reason_op.dupe(),
-                tout.dupe(),
-            ))),
-        ),
+        react::Tool::GetConfig { tout } => {
+            let config = get_config(cx, env, trace, l, use_op, reason_op)?;
+            add_lower_bound(cx, env, Some(trace), &config, tout)
+        }
     }
 }

@@ -36,7 +36,6 @@ use crate::type_::ClassImplementsCheckData;
 use crate::type_::ClassMethodDefinitionData;
 use crate::type_::ClassOwnProtoCheckData;
 use crate::type_::ComponentRestParamCompatibilityData;
-use crate::type_::ConcretizationKind;
 use crate::type_::ConcretizeTData;
 use crate::type_::ConformToCommonInterfaceData;
 use crate::type_::ConstrainedAssignmentData;
@@ -94,7 +93,6 @@ use crate::type_::VirtualRootUseOp;
 use crate::type_::VirtualUseOp;
 use crate::type_::VirtualUseOpInner;
 use crate::type_::concretize_seen::ConcretizeSeen;
-use crate::type_::type_collector::TypeCollector;
 
 pub fn reason_of_t(t: &Type) -> &Reason {
     match t.deref() {
@@ -2027,17 +2025,6 @@ pub fn class_type(t: Type, annot_loc: Option<ALoc>) -> Type {
         None => reason,
     };
     Type::new(TypeInner::DefT(reason, DefT::new(DefTInner::ClassT(t))))
-}
-
-/// The use that adds the concrete types of what flows into it to `collector`.
-pub fn collect_lower_bounds_use_t(reason: Reason, collector: TypeCollector) -> ConcretizeTData {
-    ConcretizeTData {
-        reason,
-        kind: ConcretizationKind::ConcretizeForLowerBounds,
-        use_op: None,
-        seen: Rc::new(ConcretizeSeen::new()),
-        collector,
-    }
 }
 
 pub fn poly_type(

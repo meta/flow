@@ -38,7 +38,6 @@ use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::BinaryTest;
 use flow_typing_type::type_::CallArg;
-use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
@@ -4179,20 +4178,6 @@ pub(crate) fn collect_predicate_for_filtering<'cx>(
     p: &Predicate,
 ) -> Result<TypeCollector, JobError> {
     collect_predicate_for_filtering_with_env(cx, &FlowJsEnv::entry(), t, p)
-}
-
-pub(super) fn run_predicate_for_filtering_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    t: &Type,
-    p: &Predicate,
-    tout: &ConcretizeTData,
-) -> Result<(), JobError> {
-    let collector = collect_predicate_for_filtering_with_env(cx, env, t, p)?;
-    for t in collector.collect_to_vec().iter() {
-        flow_js_utils::flow_js_result_to_job_error(FlowJs::flow_with_env(cx, env, t, tout))?;
-    }
-    Ok(())
 }
 
 /// Collects the types that survive predicate filtering in the given environment.

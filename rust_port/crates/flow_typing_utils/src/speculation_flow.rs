@@ -13,7 +13,6 @@ use flow_typing_flow_common::flow_js_utils::FlowJsException;
 use flow_typing_flow_js::flow_js::FlowJs;
 use flow_typing_flow_js::tvar_resolver;
 use flow_typing_flow_js_env::FlowJsEnv;
-use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::MethodAction;
 use flow_typing_type::type_::MethodTData;
@@ -60,25 +59,6 @@ pub fn flow_t_unsafe<'cx>(
     )
 }
 
-fn is_flow_successful_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    t: Type,
-    u: &ConcretizeTData,
-) -> Result<bool, FlowJsException> {
-    match flow_typing_flow_js::speculation_kit::try_singleton_custom_throw_on_failure(
-        cx,
-        env,
-        Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-            FlowJs::rec_flow_with_env(cx, env, DepthTrace::dummy_trace(), &t, u)
-        }),
-    ) {
-        Ok(()) => Ok(true),
-        Err(FlowJsException::SpeculationSingletonError) => Ok(false),
-        Err(other) => Err(other),
-    }
-}
-
 pub fn is_subtyping_successful<'cx>(
     cx: &mut Context<'cx>,
     l: Type,
@@ -100,39 +80,8 @@ fn is_subtyping_successful_with_env<'cx>(
     }
 }
 
-pub fn resolved_lower_flow_unsafe<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    r: &Reason,
-    (l, u): (&Type, &ConcretizeTData),
-) -> Result<(), FlowJsException> {
-    let concrete_types =
-        FlowJs::possible_concrete_types_for_inspection_with_env(cx, env, None, r, l)?;
-    match concrete_types.as_slice() {
-        [] => Ok(()),
-        [l] => Ok(flow_typing_flow_js::flow_js::flow_with_env(
-            cx,
-            env,
-            (l, u),
-        )?),
-        [l0, ls @ ..] => {
-            let mut successful = is_flow_successful_with_env(cx, env, l0.dupe(), u)?;
-            for l in ls {
-                let r = is_flow_successful_with_env(cx, env, l.dupe(), u)?;
-                successful = successful || r;
-            }
-            if !successful {
-                Err(FlowJsException::SpeculationSingletonError)
-            } else {
-                Ok(())
-            }
-        }
-    }
-}
-
-/// As `resolved_lower_flow_unsafe`, for an operation `f` on a possible concrete type of `l` that
-/// is not a flow. `f` runs as that flow would: with no trace on the only possible type, and with
-/// a fresh one in the speculation over several, so that the recursion limit aborts it.
+/// Run `f` on the possible concrete types of `l`: with no trace on the only possible type,
+/// and with a fresh one in the speculation over several, so that the recursion limit aborts it.
 pub fn resolved_lower_unsafe<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

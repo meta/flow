@@ -1455,19 +1455,19 @@ pub(super) fn eval_destructor<'cx>(
     eval_destructor_inner(cx, env, trace, use_op, reason, t, d, tout)
 }
 
-/// Adds the possible types of `t` to `tout`: evaluations evaluated, a `this` instance fixed and a
-/// resolved type variable unwrapped, `empty` included. Inlined, as nested evaluations recurse
-/// through the concretization.
+/// Stage all the outputs of this step before adding them. If evaluation fails,
+/// the destructor recovers with error `any`, not the partial results.
 #[inline(always)]
 fn add_lower_bounds<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    reason: &Reason,
     t: &Type,
     tout: &TypeCollector,
 ) -> Result<(), FlowJsException> {
-    for t in possible_concrete_types_for_lower_bounds(cx, env, Some(trace), reason, t)? {
+    let outputs = TypeCollector::create();
+    add_lower_bound(cx, env, Some(trace), t, &outputs)?;
+    for t in outputs.collect_to_vec() {
         tout.add_including_empty(t);
     }
     Ok(())
@@ -1503,7 +1503,7 @@ fn eval_destructor_inner<'cx>(
                 }
                 Normalization::Unchanged => t.dupe(),
             };
-        return add_lower_bounds(cx, env, trace, reason, &normalized, tout);
+        return add_lower_bounds(cx, env, trace, &normalized, tout);
     }
 
     if let Destructor::MappedType(
@@ -1555,7 +1555,7 @@ fn eval_destructor_inner<'cx>(
             .map(|t| flow_cache::eval::id(cx, f(t), destructor.dupe()))
             .collect();
         let union_t = resolve_union(cx, env, Some(trace), &r, &unresolved, &[])?;
-        add_lower_bounds(cx, env, trace, reason, &union_t, tout)
+        add_lower_bounds(cx, env, trace, &union_t, tout)
     };
 
     let destruct_and_preserve_nominal_t = |cx: &mut Context<'cx>,
@@ -1822,7 +1822,7 @@ fn eval_destructor_inner<'cx>(
                 no_infer: *no_infer,
             })));
             let eval_t = flow_cache::eval::id(cx, generic_t, destructor);
-            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
+            add_lower_bounds(cx, env, trace, &eval_t, tout)
         }
         (
             TypeInner::TypeAppT(
@@ -1871,7 +1871,7 @@ fn eval_destructor_inner<'cx>(
                 *strictness_kind,
             )?;
             let eval_t = flow_cache::eval::id(cx, specialized_t, destructor);
-            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
+            add_lower_bounds(cx, env, trace, &eval_t, tout)
         }
 
         // If we are destructuring a union, evaluating the destructor on the union
@@ -1925,7 +1925,7 @@ fn eval_destructor_inner<'cx>(
                 Rc::new(d.clone()),
             ));
             let eval_t = flow_cache::eval::id(cx, repos_t, destructor);
-            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
+            add_lower_bounds(cx, env, trace, &eval_t, tout)
         }
         (
             TypeInner::GenericT(
@@ -1962,20 +1962,20 @@ fn eval_destructor_inner<'cx>(
                 no_infer: *no_infer,
             })));
             let eval_t = flow_cache::eval::id(cx, generic_t, destructor);
-            add_lower_bounds(cx, env, trace, reason, &eval_t, tout)
+            add_lower_bounds(cx, env, trace, &eval_t, tout)
         }
         _ => {
             match d {
                 // Already handled at the top of this function.
                 Destructor::NormalizeIntersection { .. } => {
-                    add_lower_bounds(cx, env, trace, reason, t, tout)
+                    add_lower_bounds(cx, env, trace, t, tout)
                 }
                 Destructor::IgnoreLiteralIndexerKeys(data) => {
                     for t in
                         possible_concrete_types_for_inspection(cx, env, Some(trace), reason, t)?
                     {
                         let t = crate::indexer_key_kit::eval(cx, reason, data, t)?;
-                        add_lower_bounds(cx, env, trace, reason, &t, tout)?;
+                        add_lower_bounds(cx, env, trace, &t, tout)?;
                     }
                     Ok(())
                 }

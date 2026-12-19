@@ -230,6 +230,7 @@ mod eval_helpers;
 mod get_prop_helpers;
 pub(crate) use get_prop_helpers::prop_typo_suggestion_for_name;
 mod helpers;
+pub use helpers::add_lower_bound;
 pub(crate) use helpers::mk_react_dro;
 pub(crate) use helpers::with_intersection_this;
 mod inheritance_helpers;
@@ -313,16 +314,6 @@ impl FlowJs {
         helpers::reposition(cx, env, trace, loc, desc, annot_loc, t)
     }
 
-    pub fn rec_flow_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        t: &Type,
-        use_t: &ConcretizeTData,
-    ) -> Result<(), FlowJsException> {
-        helpers::rec_flow(cx, env, trace, (t, use_t))
-    }
-
     pub(super) fn flow_repositioned_lower_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -370,16 +361,6 @@ impl FlowJs {
         data: &LookupData,
     ) -> Result<(), FlowJsException> {
         dispatch::lookup_repositioned(cx, env, trace, reason, obj, data)
-    }
-
-    pub(super) fn continue_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: DepthTrace,
-        t: &Type,
-        cont: &Cont,
-    ) -> Result<(), FlowJsException> {
-        helpers::continue_(cx, env, trace, t, cont)
     }
 
     pub(super) fn rec_flow_t_with_env<'cx>(
@@ -1478,9 +1459,8 @@ impl FlowJs {
         t: &Type,
         use_op: VirtualUseOp<ALoc>,
         reason_op: &Reason,
-        cont: &Cont,
-    ) -> Result<(), FlowJsException> {
-        react_kit::get_config(cx, env, trace, t, use_op, reason_op, cont)
+    ) -> Result<Type, FlowJsException> {
+        react_kit::get_config(cx, env, trace, t, use_op, reason_op)
     }
 
     // ImplicitInstantiationKit methods
@@ -2256,14 +2236,6 @@ impl FlowJs {
 // Top-level re-exports
 // ======================================================================
 
-pub fn flow_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    (l, u): (&Type, &ConcretizeTData),
-) -> Result<(), FlowJsException> {
-    FlowJs::flow_with_env(cx, env, l, u)
-}
-
 /// Does the property write `data` on `obj`, as a flow of its own.
 pub fn set_prop_with_env<'cx>(
     cx: &mut Context<'cx>,
@@ -2466,13 +2438,6 @@ pub fn add_output_with_env<'cx>(
     msg: ErrorMessage<ALoc>,
 ) -> Result<(), FlowJsException> {
     flow_js_utils::add_output_with_env(cx, env, msg)
-}
-
-pub fn flow<'cx>(
-    cx: &mut Context<'cx>,
-    pair: (&Type, &ConcretizeTData),
-) -> Result<(), FlowJsException> {
-    flow_with_env(cx, &FlowJsEnv::entry(), pair)
 }
 
 pub fn get_builtin_type<'cx>(

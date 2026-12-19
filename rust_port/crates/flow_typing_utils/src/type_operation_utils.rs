@@ -57,7 +57,6 @@ use flow_typing_type::type_::ArrType;
 use flow_typing_type::type_::ArrayATData;
 use flow_typing_type::type_::CallArg;
 use flow_typing_type::type_::CallResultLoc;
-use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::EnumInfo;
@@ -611,36 +610,26 @@ pub mod operators {
             on_left(cx, env, &ts)?;
             let mut raw = BTreeSet::new();
             let mut include_right = false;
-            let mut collect =
-                |cx: &mut Context<'cx>,
-                 loc: &ALoc,
-                 f: &dyn Fn(&mut Context<'cx>, &ConcretizeTData) -> Result<(), FlowJsException>|
-                 -> Result<(), FlowJsException> {
-                    let c = TypeCollector::create();
-                    f(
-                        cx,
-                        &type_util::collect_lower_bounds_use_t(reason.dupe(), c.dupe()),
-                    )?;
-                    for t in c.collect_to_vec() {
-                        raw.insert((t, loc.dupe()));
-                    }
-                    Ok(())
-                };
+            let mut collect = |cx: &mut Context<'cx>, loc: &ALoc, t: &Type| {
+                let c = TypeCollector::create();
+                flow_js::add_lower_bound(cx, env, None, t, &c)?;
+                raw.extend(c.collect_to_vec().into_iter().map(|t| (t, loc.dupe())));
+                Ok::<_, FlowJsException>(())
+            };
             for (left, item_loc) in &ts {
                 let (want_left, want_right) = classify(cx, env, left)?;
                 if want_left {
-                    collect(cx, item_loc, &|cx, tout| {
-                        Ok(predicate_kit::run_predicate_for_filtering_with_env(
-                            cx, env, left, &left_pred, tout,
-                        )?)
-                    })?;
+                    let filtered = predicate_kit::collect_predicate_for_filtering_with_env(
+                        cx, env, left, &left_pred,
+                    )?;
+                    for t in filtered.collect_to_vec() {
+                        collect(cx, item_loc, &t)?;
+                    }
                 }
                 include_right |= want_right;
             }
             if include_right {
-                collect(cx, right_loc, &|cx, tout| {
-                    flow_js::flow_with_env(cx, env, (right, tout))
-                })?;
+                collect(cx, right_loc, right)?;
             }
             let mut items = Vec::with_capacity(raw.len());
             let mut dedup = BTreeSet::new();
