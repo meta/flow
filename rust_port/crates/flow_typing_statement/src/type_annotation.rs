@@ -2567,24 +2567,57 @@ fn convert_inner<'a>(
                             Ok(reconstruct_ast(result_t, None, targs_ast))
                         })?
                     }
-                    // TS-only: `ThisType<T>` is a marker used by TypeScript to rewire `this`
-                    // inside object literal methods. That rewiring is moot in Flow -- Flow
-                    // bans `this` references in object literals outright, and methods on
-                    // classes/interfaces cannot be unbound from their declaring type -- so
-                    // there is no value to importing the semantics. We accept the name
-                    // in TS files and global libdefs, treating
-                    // it as a structurally-empty interface (intersections like
-                    // `M & ThisType<T>` reduce to `M`).
+                    // TS-only: `ThisType<T>` is a marker interface carrying `T` for contextual
+                    // `this` typing in object literal methods while acting as a structurally-empty
+                    // interface for subtyping (`M & ThisType<T>` admits everything `M` admits).
                     "ThisType"
                         if flow_common::files::has_ts_ext(cx.file()) || cx.is_libdef(cx.file()) =>
                     {
                         check_type_arg_arity(cx, loc.dupe(), t, inner.targs.as_ref(), 1, |cx| {
-                            let (_ts, targs_ast) =
+                            let (ts, targs_ast) =
                                 convert_type_params(cx, env, inner.targs.as_ref())?;
                             let interface_ast = empty_interface_annot(loc.dupe());
                             let result = convert_inner(cx, env, &interface_ast)?;
                             let (_, result_t) = result.loc();
-                            Ok(reconstruct_ast(result_t.dupe(), None, targs_ast))
+                            let result_t = if let [t_arg] = ts.as_slice() {
+                                let inst_parts = match result_t.deref() {
+                                    type_::TypeInner::DefT(
+                                        r,
+                                        deref!(DefTInner::InstanceT(inst)),
+                                    ) => Some((r.dupe(), inst.dupe())),
+                                    type_::TypeInner::ThisInstanceT(data) => Some((
+                                        data.reason.dupe(),
+                                        std::rc::Rc::new(data.instance.dupe()),
+                                    )),
+                                    _ => None,
+                                };
+                                if let Some((r, inst)) = inst_parts {
+                                    let mut new_inst = (*inst.inst).clone();
+                                    new_inst.class_name = Some(FlowSmolStr::new_inline("ThisType"));
+                                    new_inst.type_args = std::rc::Rc::from([(
+                                        SubstName::name(FlowSmolStr::new_inline("T")),
+                                        type_util::reason_of_t(t_arg).dupe(),
+                                        t_arg.dupe(),
+                                        Some(Polarity::Positive),
+                                    )]);
+                                    Type::new(type_::TypeInner::DefT(
+                                        r,
+                                        DefT::new(DefTInner::InstanceT(std::rc::Rc::new(
+                                            type_::InstanceT::new(type_::InstanceTInner {
+                                                static_: inst.static_.dupe(),
+                                                super_: inst.super_.dupe(),
+                                                implements: inst.implements.dupe(),
+                                                inst: type_::InstType::new(new_inst),
+                                            }),
+                                        ))),
+                                    ))
+                                } else {
+                                    result_t.dupe()
+                                }
+                            } else {
+                                result_t.dupe()
+                            };
+                            Ok(reconstruct_ast(result_t, None, targs_ast))
                         })?
                     }
                     // `$Shape` is deprecated in favor of `Partial`

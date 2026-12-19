@@ -2459,6 +2459,9 @@ pub enum Annot<Loc, T> {
     // TS-only `object` builtin: a structurally-empty interface that rejects
     // primitives. See type_annotation.rs / subtyping_kit.rs.
     ObjectBuiltin(Box<(Loc, TypeStrictnessKind)>),
+    // TS-only `ThisType<T>` marker: a structurally-empty inline interface
+    // carrying `T` for contextual `this` typing in object literals.
+    ThisType(Box<(Loc, T, TypeStrictnessKind)>),
     ExactObjectType(Box<(Loc, TypeStrictnessKind)>),
     Optional(Box<T>),
     Maybe(Box<(Loc, T)>),
@@ -2527,6 +2530,7 @@ impl<Loc: std::hash::Hash, T: std::hash::Hash> std::hash::Hash for Annot<Loc, T>
             | Annot::InferTypeImpliedBound(l) => l.hash(state),
             Annot::ExactObjectType(inner) => inner.0.hash(state),
             Annot::ObjectBuiltin(inner) => inner.hash(state),
+            Annot::ThisType(inner) => inner.hash(state),
             Annot::Optional(t) => t.hash(state),
             Annot::Maybe(inner) => {
                 inner.0.hash(state);
@@ -2732,6 +2736,10 @@ impl<Loc, T> Annot<Loc, T> {
             | Annot::InferTypeImpliedBound(deref!(loc))
             | Annot::ExactObjectType(deref!((loc, _))) => f_loc(cx, loc),
             Annot::ObjectBuiltin(deref!((loc, _))) => f_loc(cx, loc),
+            Annot::ThisType(deref!((loc, t, _))) => {
+                f_loc(cx, loc);
+                f_t(cx, t);
+            }
             Annot::Optional(deref!(t)) => f_t(cx, t),
             Annot::Maybe(inner) => {
                 f_loc(cx, &inner.0);
@@ -3000,6 +3008,9 @@ impl<Loc, T> Annot<Loc, T> {
             }
             Annot::ObjectBuiltin(deref!((loc, strictness_kind))) => {
                 Annot::ObjectBuiltin(Box::new((f_loc(cx, loc), *strictness_kind)))
+            }
+            Annot::ThisType(deref!((loc, t, strictness_kind))) => {
+                Annot::ThisType(Box::new((f_loc(cx, loc), f_t(cx, t), *strictness_kind)))
             }
             Annot::ExactObjectType(deref!((loc, strictness_kind))) => {
                 Annot::ExactObjectType(Box::new((f_loc(cx, loc), *strictness_kind)))

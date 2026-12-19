@@ -4397,6 +4397,7 @@ impl<'a> SigConverter<'a> {
             Annot::String(_) => self.keyword_type(Kind::StringKeyword),
             Annot::Boolean(_) => self.keyword_type(Kind::BooleanKeyword),
             Annot::ObjectBuiltin(_) => self.keyword_type(Kind::ObjectKeyword),
+            Annot::ThisType(inner) => self.intrinsic_type_app("ThisType", &inner.1),
             Annot::ExactObjectType(_) => self.f.new_type_literal_node(self.node_list(Vec::new())),
             Annot::Optional(inner) => {
                 let t = self.convert_packed(inner);

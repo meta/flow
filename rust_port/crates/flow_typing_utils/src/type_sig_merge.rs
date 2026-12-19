@@ -4313,6 +4313,39 @@ fn merge_annot<'cx>(
             };
             merge_interface(env, cx, file, reason, None, id, &def, true, true, vec![])
         }
+        Annot::ThisType(deref!((loc, t, strictness_kind))) => {
+            let reason = reason::mk_annot_reason(None, loc.dupe());
+            let id = cx.make_aloc_id(loc);
+            let t = merge_impl(env, cx, file, t, false, false);
+            let def = InterfaceSig {
+                extends: vec![],
+                props: Default::default(),
+                computed_props: vec![],
+                calls: vec![],
+                constructs: vec![],
+                dicts: vec![],
+                abstract_: false,
+                strictness_kind: *strictness_kind,
+            };
+            let targs = vec![(
+                SubstName::name(FlowSmolStr::new_inline("T")),
+                type_util::reason_of_t(&t).dupe(),
+                t,
+                Some(Polarity::Positive),
+            )];
+            merge_interface(
+                env,
+                cx,
+                file,
+                reason,
+                Some(FlowSmolStr::new_inline("ThisType")),
+                id,
+                &def,
+                true,
+                false,
+                targs,
+            )
+        }
         Annot::MappedTypeAnnot(inner) => {
             let AnnotMappedTypeAnnot {
                 loc,

@@ -2487,6 +2487,23 @@ pub mod tvar_visitors {
         ) -> Result<Seen, TvarVisitorResult> {
             def_type_once(self, cx, pole, acc, def_t)
         }
+
+        fn instance_type<'cx>(
+            &mut self,
+            cx: &mut Context<'cx>,
+            pole: Polarity,
+            acc: Result<Seen, TvarVisitorResult>,
+            inst: &flow_typing_type::type_::InstanceT,
+        ) -> Result<Seen, TvarVisitorResult> {
+            if matches!(
+                inst.inst.inst_kind,
+                flow_typing_type::type_::InstanceKind::InterfaceKind { inline: true, .. }
+            ) && inst.inst.class_name.as_deref() == Some("ThisType")
+            {
+                return acc;
+            }
+            flow_typing_visitors::type_visitor::instance_type_default(self, cx, pole, acc, inst)
+        }
     }
 
     pub fn has_placeholders(cx: &mut Context<'_>, t: &Type) -> bool {

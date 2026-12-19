@@ -328,8 +328,25 @@ impl TypeVisitor<(Marked<SubstName>, FlowOrdSet<SubstName>)> for ImplicitInstant
                     type_visitor::type_default(self, cx, pole, (marked, tparam_names), t)
                 }
             }
+            TypeInner::ThisInstanceT(data)
+                if matches!(
+                    data.instance.inst.inst_kind,
+                    flow_typing_type::type_::InstanceKind::InterfaceKind { inline: true, .. }
+                ) && data.instance.inst.class_name.as_deref() == Some("ThisType") =>
+            {
+                (marked, tparam_names)
+            }
             // We remove any tparam names from the map when entering a PolyT to avoid naming conflicts.
             TypeInner::DefT(_, def_t) => {
+                if let DefTInner::InstanceT(inst) = def_t.deref()
+                    && matches!(
+                        inst.inst.inst_kind,
+                        flow_typing_type::type_::InstanceKind::InterfaceKind { inline: true, .. }
+                    )
+                    && inst.inst.class_name.as_deref() == Some("ThisType")
+                {
+                    return (marked, tparam_names);
+                }
                 if let DefTInner::PolyT(
                     deref!(PolyTData {
                         tparams,
