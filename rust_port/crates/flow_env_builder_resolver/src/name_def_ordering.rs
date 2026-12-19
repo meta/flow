@@ -4287,21 +4287,12 @@ fn recursively_resolvable(def: &Def) -> bool {
                                 ExpressionInner::Function {
                                     loc: fn_loc,
                                     inner: func,
-                                } => {
-                                    object_this::uses_this(func)
-                                        || object_this::has_known_return_type(
-                                            object_this::ObjectThisMemberKind::InitFunction,
-                                            fn_loc,
-                                            func,
-                                            None,
-                                            &BTreeMap::new(),
-                                        )
                                 }
-                                ExpressionInner::ArrowFunction {
+                                | ExpressionInner::ArrowFunction {
                                     loc: fn_loc,
                                     inner: func,
                                 } => object_this::has_known_return_type(
-                                    object_this::ObjectThisMemberKind::InitFunction,
+                                    object_this::ObjectThisMemberKind::Method,
                                     fn_loc,
                                     func,
                                     None,

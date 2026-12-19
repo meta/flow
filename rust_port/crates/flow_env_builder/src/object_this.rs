@@ -6,14 +6,12 @@
  */
 
 use std::collections::BTreeMap;
-use std::ops::Deref;
 
 use dupe::Dupe;
 use flow_aloc::ALoc;
 use flow_common::js_number;
 use flow_data_structure_wrapper::smol_str::FlowSmolStr;
 use flow_parser::ast;
-use flow_parser::ast::expression::ExpressionInner;
 use flow_parser::ast::expression::object::Key;
 use flow_parser::ast::expression::object::NormalProperty;
 use flow_parser::ast::expression::object::Property;
@@ -28,7 +26,6 @@ pub enum ObjectThisMemberKind {
     Method,
     Get,
     Set,
-    InitFunction,
 }
 
 pub struct ObjectThisMember<'a> {
@@ -67,7 +64,6 @@ pub fn has_explicit_this_param(
     };
     let allow_jsdoc_fn = match kind {
         ObjectThisMemberKind::Method => true,
-        ObjectThisMemberKind::InitFunction => func.id.is_none(),
         ObjectThisMemberKind::Get | ObjectThisMemberKind::Set => false,
     };
     if !allow_jsdoc_fn {
@@ -101,24 +97,22 @@ pub fn has_known_return_type(
         match kind {
             ObjectThisMemberKind::Get => return true,
             ObjectThisMemberKind::Set => return true,
-            ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction => {
-                match FuncAnnot::from_annot(annot) {
-                    Some(jf) => {
-                        if let Some(ft) = jf.as_function()
-                            && !matches!(
-                                ft.return_,
-                                ast::types::function::ReturnAnnotation::Missing(_)
-                            )
-                        {
-                            return true;
-                        }
-                    }
-                    None => {
-                        // A non-function JSDoc annotation on a method/init casts the whole value.
+            ObjectThisMemberKind::Method => match FuncAnnot::from_annot(annot) {
+                Some(jf) => {
+                    if let Some(ft) = jf.as_function()
+                        && !matches!(
+                            ft.return_,
+                            ast::types::function::ReturnAnnotation::Missing(_)
+                        )
+                    {
                         return true;
                     }
                 }
-            }
+                None => {
+                    // A non-function JSDoc annotation on a method casts the whole value.
+                    return true;
+                }
+            },
         }
     }
     !func.generator && !nonvoid_return::might_have_nonvoid_return(fn_loc, func, assertion_calls)
@@ -193,27 +187,6 @@ pub fn object_this_members<'a>(
                     func,
                     jsdoc_annot,
                 });
-            }
-            NormalProperty::Init {
-                loc,
-                key,
-                value,
-                shorthand: false,
-            } if !is_proto_key(key) => {
-                if let ExpressionInner::Function {
-                    loc: fn_loc,
-                    inner: func,
-                } = value.deref()
-                {
-                    members.push(ObjectThisMember {
-                        kind: ObjectThisMemberKind::InitFunction,
-                        prop_loc: loc.dupe(),
-                        fn_loc: fn_loc.dupe(),
-                        name: key_name(key),
-                        func,
-                        jsdoc_annot,
-                    });
-                }
             }
             NormalProperty::Init { .. } => {}
         }

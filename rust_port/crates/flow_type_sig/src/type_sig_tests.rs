@@ -611,7 +611,6 @@ Module {
                                 loc: 1,
                                 async_: false,
                                 generator: false,
-                                uses_this: false,
                                 def: FunSig {
                                     tparams: Mono,
                                     params: [
@@ -695,7 +694,6 @@ Module {
                                 loc: 1,
                                 async_: false,
                                 generator: false,
-                                uses_this: false,
                                 def: FunSig {
                                     tparams: Mono,
                                     params: [
@@ -779,7 +777,6 @@ Module {
                                 loc: 1,
                                 async_: false,
                                 generator: false,
-                                uses_this: false,
                                 def: FunSig {
                                     tparams: Mono,
                                     params: [
@@ -1625,7 +1622,6 @@ Module {
                                 loc: 1,
                                 async_: false,
                                 generator: false,
-                                uses_this: false,
                                 def: FunSig {
                                     tparams: Mono,
                                     params: [
@@ -1713,7 +1709,6 @@ Module {
                                 loc: 1,
                                 async_: false,
                                 generator: false,
-                                uses_this: false,
                                 def: FunSig {
                                     tparams: Mono,
                                     params: [
@@ -1801,7 +1796,6 @@ Module {
                                 loc: 1,
                                 async_: false,
                                 generator: false,
-                                uses_this: false,
                                 def: FunSig {
                                     tparams: Mono,
                                     params: [
@@ -1901,7 +1895,6 @@ Module {
                                 loc: 3,
                                 async_: false,
                                 generator: false,
-                                uses_this: false,
                                 def: FunSig {
                                     tparams: Mono,
                                     params: [
@@ -6608,7 +6601,6 @@ Module {
                                                 loc: 9,
                                                 async_: false,
                                                 generator: false,
-                                                uses_this: false,
                                                 def: FunSig {
                                                     tparams: Mono,
                                                     params: [
@@ -6675,7 +6667,6 @@ Module {
                                             loc: 2,
                                             async_: false,
                                             generator: false,
-                                            uses_this: false,
                                             def: FunSig {
                                                 tparams: Mono,
                                                 params: [
@@ -7096,7 +7087,6 @@ Module {
                                             loc: 2,
                                             async_: false,
                                             generator: false,
-                                            uses_this: false,
                                             def: FunSig {
                                                 tparams: Mono,
                                                 params: [],
@@ -9697,7 +9687,6 @@ Module {
                         loc: 0,
                         async_: true,
                         generator: false,
-                        uses_this: false,
                         def: FunSig {
                             tparams: Mono,
                             params: [],
@@ -13230,7 +13219,6 @@ Module {
                         loc: 0,
                         async_: false,
                         generator: false,
-                        uses_this: false,
                         def: FunSig {
                             tparams: Mono,
                             params: [],
@@ -13716,7 +13704,6 @@ Module {
                             loc: 1,
                             async_: false,
                             generator: false,
-                            uses_this: false,
                             def: FunSig {
                                 tparams: Mono,
                                 params: [],
@@ -27053,7 +27040,7 @@ export const o = {
     );
     assert_eq!(
         on.matches("uses_this: true").count(),
-        2,
-        "expected exactly m and f to set uses_this: true:\n{on}"
+        1,
+        "expected only method m (not function property f) to set uses_this: true:\n{on}"
     );
 }

@@ -1106,7 +1106,6 @@ pub(crate) fn pack_local_binding<'arena, 'ast>(
                 loc,
                 async_: *async_,
                 generator: *generator,
-                uses_this: false,
                 def,
                 statics,
             }))));

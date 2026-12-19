@@ -2523,10 +2523,7 @@ fn object_member_this_override<'a>(
             cx.typing_mode(),
             flow_typing_context::TypingMode::CheckingMode
         )
-        || !matches!(
-            kind,
-            ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction
-        )
+        || kind != ObjectThisMemberKind::Method
         || object_this::has_explicit_this_param(kind, func, jsdoc_annot)
         || !object_this::uses_this(func)
     {
@@ -2537,12 +2534,7 @@ fn object_member_this_override<'a>(
         DefLocType::FunctionThisLoc,
         mk_reason(None, fn_loc.dupe()),
     );
-    let status = match kind {
-        ObjectThisMemberKind::Method => type_::ThisStatus::ThisMethod,
-        ObjectThisMemberKind::InitFunction => type_::ThisStatus::ThisFunction,
-        ObjectThisMemberKind::Get | ObjectThisMemberKind::Set => return None,
-    };
-    Some((this_t, status))
+    Some((this_t, type_::ThisStatus::ThisMethod))
 }
 
 fn mk_jsdoc_function_expr<'a>(
@@ -6887,10 +6879,7 @@ fn object_this_member_type<'a>(
         || object_this::has_known_return_type(kind, fn_loc, func, jsdoc_annot, &BTreeMap::new());
     if use_sig_only {
         if let Some(a) = jsdoc_annot
-            && matches!(
-                kind,
-                ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction
-            )
+            && kind == ObjectThisMemberKind::Method
             && flow_parser_utils::jsdoc_type::FuncAnnot::from_annot(a).is_none()
         {
             let (t, _) = type_annotation::mk_type_available_annotation(
@@ -6908,14 +6897,13 @@ fn object_this_member_type<'a>(
             ObjectThisMemberKind::Set => {
                 jsdoc_annot.map(flow_parser_utils::jsdoc_type::FuncAnnot::Setter)
             }
-            ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction => {
+            ObjectThisMemberKind::Method => {
                 jsdoc_annot.and_then(flow_parser_utils::jsdoc_type::FuncAnnot::from_annot)
             }
         };
         let fn_reason = match kind {
             ObjectThisMemberKind::Method => mk_reason(None, prop_loc.dupe()),
             ObjectThisMemberKind::Get | ObjectThisMemberKind::Set => mk_reason(None, fn_loc.dupe()),
-            ObjectThisMemberKind::InitFunction => mk_reason(None, func.sig_loc.dupe()),
         };
         let (func_sig, reconstruct, deferred_tg_check) = mk_func_sig(
             cx,
@@ -6956,7 +6944,7 @@ fn object_this_member_type<'a>(
         return Ok(match kind {
             ObjectThisMemberKind::Get => type_::extract_getter_type(&fn_t),
             ObjectThisMemberKind::Set => type_::extract_setter_type(&fn_t),
-            ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction => fn_t,
+            ObjectThisMemberKind::Method => fn_t,
         });
     }
 
@@ -6987,14 +6975,6 @@ fn object_this_member_type<'a>(
             func,
             jsdoc_annot,
         )?,
-        ObjectThisMemberKind::InitFunction => mk_jsdoc_function_expr(
-            cx,
-            kind,
-            mk_reason(None, func.sig_loc.dupe()),
-            fn_loc.dupe(),
-            func,
-            jsdoc_annot,
-        )?,
     };
     if matches!(
         cx.typing_mode(),
@@ -7011,7 +6991,7 @@ fn object_this_member_type<'a>(
     Ok(match kind {
         ObjectThisMemberKind::Get => type_::extract_getter_type(&fn_t),
         ObjectThisMemberKind::Set => type_::extract_setter_type(&fn_t),
-        ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction => fn_t,
+        ObjectThisMemberKind::Method => fn_t,
     })
 }
 

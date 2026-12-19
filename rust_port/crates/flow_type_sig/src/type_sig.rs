@@ -1967,7 +1967,6 @@ pub struct ValueFunExpr<Loc, T> {
     pub loc: Loc,
     pub async_: bool,
     pub generator: bool,
-    pub uses_this: bool,
     pub def: FunSig<Loc, T>,
     pub statics: BTreeMap<FlowSmolStr, (Loc, T)>,
 }
@@ -2209,7 +2208,6 @@ impl<Loc, T> Value<Loc, T> {
                 loc: f_loc(cx, &inner.loc),
                 async_: inner.async_,
                 generator: inner.generator,
-                uses_this: inner.uses_this,
                 def: inner.def.map(cx, f_loc, f_t),
                 statics: inner
                     .statics

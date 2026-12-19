@@ -4510,7 +4510,6 @@ fn merge_value<'cx>(
                 loc,
                 async_: _,
                 generator: _,
-                uses_this,
                 def,
                 statics,
             } = inner.as_ref();
@@ -4535,7 +4534,7 @@ fn merge_value<'cx>(
                 def,
                 statics_t,
                 FunThisKind::Function,
-                *uses_this,
+                false,
                 false,
                 true,
             )
@@ -4836,12 +4835,7 @@ fn obj_props_use_this(
 ) -> bool {
     props.values().any(|prop| match prop {
         ObjValueProp::ObjValueMethod(deref!(ms)) => ms.iter().any(|m| m.uses_this),
-        ObjValueProp::ObjValueField(deref!((_, t, _))) => matches!(
-            t,
-            Pack::Packed::Value(deref!(flow_type_sig::type_sig::Value::FunExpr(inner)))
-                if inner.uses_this
-        ),
-        ObjValueProp::ObjValueAccess(_) => false,
+        ObjValueProp::ObjValueField(_) | ObjValueProp::ObjValueAccess(_) => false,
     })
 }
 
@@ -4868,7 +4862,7 @@ fn merge_object_lit<'cx>(
             type_util::typeof_annotation(proto_reason, proto, None)
         }
     };
-    let (result_cell, props_env) = if obj_props_use_this(props) {
+    let (result_cell, props_env) = if cx.object_this() && obj_props_use_this(props) {
         let cell: Rc<std::cell::OnceCell<Type>> = Rc::new(std::cell::OnceCell::new());
         let cell_c = cell.dupe();
         let rec_type = flow_typing_tvar::mk_fully_resolved_lazy(
@@ -4932,10 +4926,11 @@ fn merge_obj_spread_lit<'cx>(
     strictness_kind: TypeStrictnessKind,
 ) -> Type {
     let reason = reason::mk_reason(None, loc.dupe());
-    let any_uses_this = elems.iter().any(|elem| match elem {
-        ObjValueSpreadElem::ObjValueSpreadSlice(props) => obj_props_use_this(props),
-        ObjValueSpreadElem::ObjValueSpreadElem(_) => false,
-    });
+    let any_uses_this = cx.object_this()
+        && elems.iter().any(|elem| match elem {
+            ObjValueSpreadElem::ObjValueSpreadSlice(props) => obj_props_use_this(props),
+            ObjValueSpreadElem::ObjValueSpreadElem(_) => false,
+        });
     let (result_cell, slice_env) = if any_uses_this {
         let cell: Rc<std::cell::OnceCell<Type>> = Rc::new(std::cell::OnceCell::new());
         let cell_c = cell.dupe();

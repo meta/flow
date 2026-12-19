@@ -4663,7 +4663,6 @@ pub(crate) mod scope {
                     loc: inner.loc.dupe(),
                     async_: inner.async_,
                     generator: inner.generator,
-                    uses_this: inner.uses_this,
                     def: rename_tparams_in_fun_sig(rename_map, &inner.def),
                     statics: inner
                         .statics
@@ -13835,7 +13834,6 @@ fn expression<'arena: 'ast, 'ast>(
                         loc: sig_loc_node,
                         async_: *async_,
                         generator: *generator,
-                        uses_this: false,
                         def,
                         statics,
                     }))))
@@ -13861,7 +13859,6 @@ fn expression<'arena: 'ast, 'ast>(
                 loc,
                 async_: *async_,
                 generator: *generator,
-                uses_this: false,
                 def,
                 statics,
             }))))
@@ -16130,12 +16127,7 @@ fn object_literal<'arena: 'ast, 'ast>(
         };
         let jsdoc_annot = tbls.jsdoc_types.object_property(p.loc()).cloned();
         match p {
-            NormalProperty::Init {
-                key,
-                value,
-                shorthand,
-                ..
-            } => {
+            NormalProperty::Init { key, value, .. } => {
                 let (id_loc, name) = match key {
                     Key::Identifier(id) => {
                         let IdentifierInner {
@@ -16167,92 +16159,23 @@ fn object_literal<'arena: 'ast, 'ast>(
                 };
                 let (id_loc, value_loc, t) = match jsdoc_annot {
                     Some(ja) => {
-                        if opts.object_this
-                            && name.as_str() != "__proto__"
-                            && !*shorthand
-                            && let ast::expression::ExpressionInner::Function {
-                                inner: fn_expr, ..
-                            } = value.deref()
-                            && let TypeInner::Function { inner: f, .. } = ja.annotation.deref()
-                            && f.params.this.is_none()
-                            && fn_expr.params.this_.is_none()
-                            && flow_parser_utils::this_finder::function_uses_this_binding(fn_expr)
-                        {
-                            let (sig_loc_node, def) =
-                                push_loc_with_jsdoc(tbls, prop_loc.dupe(), &ja.loc, |tbls| {
-                                    function_type(
-                                        false,
-                                        opts,
-                                        scope,
-                                        scopes,
-                                        tbls,
-                                        &mut tparam_stack::TParamStack::new(),
-                                        f.as_ref(),
-                                    )
-                                });
-                            let id_loc = tbls.push_loc(id_loc);
-                            let value_loc = tbls.push_loc(value.loc().dupe());
-                            let t = Parsed::Value(Box::new(ParsedValue::FunExpr(Box::new(
-                                ValueFunExpr {
-                                    loc: sig_loc_node,
-                                    async_: fn_expr.async_,
-                                    generator: fn_expr.generator,
-                                    uses_this: true,
-                                    def,
-                                    statics: BTreeMap::new(),
-                                },
-                            ))));
-                            (id_loc, value_loc, t)
-                        } else {
-                            let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
-                                annot(
-                                    opts,
-                                    scope,
-                                    scopes,
-                                    tbls,
-                                    &mut tparam_stack::TParamStack::new(),
-                                    &ja.annotation,
-                                )
-                            });
-                            let value_loc = tbls.push_loc(value.loc().dupe());
-                            (id_loc, value_loc, t)
-                        }
-                    }
-                    None => {
-                        let id_loc = tbls.push_loc(id_loc);
-                        let value_loc = tbls.push_loc(value.loc().dupe());
-                        let t = if opts.object_this
-                            && name.as_str() != "__proto__"
-                            && !*shorthand
-                            && let ast::expression::ExpressionInner::Function {
-                                loc: fn_loc,
-                                inner: fn_expr,
-                            } = value.deref()
-                            && fn_expr.params.this_.is_none()
-                            && flow_parser_utils::this_finder::function_uses_this_binding(fn_expr)
-                        {
-                            let sig_loc_node = tbls.push_loc(fn_expr.sig_loc.dupe());
-                            let fn_loc_node = tbls.push_loc(fn_loc.dupe());
-                            let def = function_def(
+                        let (id_loc, t) = push_loc_with_jsdoc(tbls, id_loc, &ja.loc, |tbls| {
+                            annot(
                                 opts,
                                 scope,
                                 scopes,
                                 tbls,
                                 &mut tparam_stack::TParamStack::new(),
-                                fn_loc_node,
-                                fn_expr.as_ref(),
-                            );
-                            Parsed::Value(Box::new(ParsedValue::FunExpr(Box::new(ValueFunExpr {
-                                loc: sig_loc_node,
-                                async_: fn_expr.async_,
-                                generator: fn_expr.generator,
-                                uses_this: true,
-                                def,
-                                statics: BTreeMap::new(),
-                            }))))
-                        } else {
-                            expression(opts, scope, scopes, tbls, frozen_inner, value)
-                        };
+                                &ja.annotation,
+                            )
+                        });
+                        let value_loc = tbls.push_loc(value.loc().dupe());
+                        (id_loc, value_loc, t)
+                    }
+                    None => {
+                        let id_loc = tbls.push_loc(id_loc);
+                        let value_loc = tbls.push_loc(value.loc().dupe());
+                        let t = expression(opts, scope, scopes, tbls, frozen_inner, value);
                         (id_loc, value_loc, t)
                     }
                 };
@@ -18506,7 +18429,6 @@ fn export_default_decl<'arena: 'ast, 'ast>(
                                 loc: loc_node,
                                 async_: fun_decl.async_,
                                 generator: fun_decl.generator,
-                                uses_this: false,
                                 def,
                                 statics: BTreeMap::new(),
                             }))));
@@ -18608,7 +18530,6 @@ fn export_default_decl<'arena: 'ast, 'ast>(
                                 loc: loc_node,
                                 async_: fun_decl.async_,
                                 generator: fun_decl.generator,
-                                uses_this: false,
                                 def,
                                 statics,
                             }))));
