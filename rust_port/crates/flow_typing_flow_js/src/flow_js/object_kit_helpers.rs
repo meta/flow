@@ -68,6 +68,7 @@ pub(super) fn object_kit<'cx>(
         };
     };
     for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForObjectKit,
         cx,

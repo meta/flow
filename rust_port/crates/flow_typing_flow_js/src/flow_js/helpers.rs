@@ -645,6 +645,7 @@ pub(super) fn seal_generic<'cx>(
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForSealGeneric,
         cx,
@@ -685,7 +686,7 @@ pub(super) fn narrow_bound<'cx>(
         instantiation_utils::type_app_expansion::push_bound_unless_loop(cx, env, bounded_id)
     else {
         let t = bounded_id.with_bound(reason.dupe(), bound.dupe());
-        return continue_(cx, env, trace, &t, &cont);
+        return continue_(cx, env, trace, &t, &cont, &FlowJs);
     };
     // The narrowing of a type by a use is the same wherever the type is met, such as in both
     // bounds of another opaque type. A narrowing in a speculation branch may miss the flows
@@ -714,7 +715,7 @@ pub(super) fn narrow_bound<'cx>(
         reason,
         bounded_id,
         &t,
-        |cx, env, trace, sealed| continue_(cx, env, trace, sealed, &cont),
+        |cx, env, trace, sealed| continue_(cx, env, trace, sealed, &cont, &FlowJs),
     )
 }
 
@@ -1131,6 +1132,14 @@ pub(crate) trait Concretizer<'cx> {
         concretize_bound(cx, env, trace, l, u, recur)
     }
 
+    fn object_like_op(&self, u: &ConcretizeTData) -> bool {
+        flow_js_utils::object_like_op(u)
+    }
+
+    fn primitive_wrapper(&self, def: &DefTInner) -> Option<&'static str> {
+        flow_js_utils::primitive_wrapper(def)
+    }
+
     fn instantiated(
         &self,
         _cx: &mut Context<'cx>,
@@ -1143,7 +1152,9 @@ pub(crate) trait Concretizer<'cx> {
     }
 }
 
-impl<'cx, F> Concretizer<'cx> for F
+impl<'cx> Concretizer<'cx> for FlowJs {}
+
+impl<'cx, F> Concretizer<'cx> for &F
 where
     F: Fn(
         &mut Context<'cx>,
@@ -1418,25 +1429,6 @@ fn handle_bounded<'cx>(
             collector.add(make_generic(bound.dupe()));
             Ok(true)
         }
-        // Reading one of the keys of a generic bounded by `mixed` gives a value of it, which can be
-        // anything: an element read takes the generic itself, where it was reached.
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForGetElem,
-            collector,
-            ..
-        } if let TypeInner::DefT(_, def_t) = bound.deref()
-            && let DefTInner::MixedT(..) = def_t.deref()
-            && keys_of_type_param(cx, env, Some(trace), reason, &make_generic(bound.dupe()))?
-                .is_some() =>
-        {
-            env.add_reached_type(
-                collector,
-                make_generic(bound.dupe()),
-                trace,
-                u.use_op.dupe(),
-            );
-            Ok(true)
-        }
         // A resumed caller takes the bounded type itself. A caller collecting the
         // resolved operands of a destructor needs each bound concrete first.
         ConcretizeTData {
@@ -1516,9 +1508,6 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForExtends
                 | ConcretizationKind::ConcretizeForSpread
                 | ConcretizationKind::ConcretizeForElem { .. }
-                | ConcretizationKind::ConcretizeForGetElem
-                | ConcretizationKind::ConcretizeForSetElem
-                | ConcretizationKind::ConcretizeForCallElem
                 | ConcretizationKind::ConcretizeForPrivateProp
                 | ConcretizationKind::ConcretizeForPrivateMethod
                 | ConcretizationKind::ConcretizeForObjRest
@@ -3056,13 +3045,7 @@ pub(super) fn rec_flow<'cx>(
     trace: DepthTrace,
     (t1, t2): (&Type, &ConcretizeTData),
 ) -> Result<(), FlowJsException> {
-    __flow(
-        cx,
-        env,
-        (t1, t2),
-        DepthTrace::rec_trace(trace),
-        &concretize_bound,
-    )
+    __flow(cx, env, (t1, t2), DepthTrace::rec_trace(trace), &FlowJs)
 }
 
 pub(super) fn rec_flow_t<'cx>(
@@ -3569,6 +3552,7 @@ pub(super) fn continue_<'cx>(
     trace: DepthTrace,
     t: &Type,
     cont: &Cont,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Result<(), FlowJsException> {
     match cont {
         Cont::Lower(use_op, l) => rec_flow_t(cx, env, trace, use_op.dupe(), (l, t)),
@@ -3577,7 +3561,7 @@ pub(super) fn continue_<'cx>(
             collector.add(t.dupe());
             Ok(())
         }
-        Cont::Concretize(u) => rec_flow(cx, env, trace, (t, u)),
+        Cont::Concretize(u) => __flow(cx, env, (t, u), DepthTrace::rec_trace(trace), visitor),
     }
 }
 
@@ -3724,7 +3708,7 @@ pub(super) fn concretize_with<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(use_op, kind, reason, &collector);
-    dispatch::flow_in_trace(cx, env, trace, (t, &u), intercept)?;
+    dispatch::flow_in_trace(cx, env, trace, (t, &u), &intercept)?;
     Ok(collector.collect_to_vec())
 }
 
@@ -3756,6 +3740,7 @@ pub(super) fn concretization_use(
 /// for the errors they report, but not gone on with, as when every type was reached before any was
 /// gone on with.
 pub(super) fn for_each_reached_concrete_type<'cx>(
+    visitor: &dyn Concretizer<'cx>,
     use_op: Option<UseOp>,
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,
@@ -3765,7 +3750,7 @@ pub(super) fn for_each_reached_concrete_type<'cx>(
     t: &Type,
     mut f: impl FnMut(&mut Context<'cx>, Reached) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
-    let (reached, result) = reach_concrete_types(use_op, kind, cx, env, trace, reason, t);
+    let (reached, result) = reach_concrete_types(visitor, use_op, kind, cx, env, trace, reason, t);
     let mut items = reached.into_iter();
     let mut deferred = vec![];
     let mut gone_on = Ok(());
@@ -3780,7 +3765,7 @@ pub(super) fn for_each_reached_concrete_type<'cx>(
                 None => return gone_on.and(result),
             }
         } else {
-            match next_deferred(cx, &mut deferred) {
+            match next_deferred(cx, &mut deferred, visitor) {
                 Some(Ok(reached)) => reached,
                 Some(Err(e)) => return gone_on.and(Err(e)),
                 None => continue,
@@ -3820,6 +3805,7 @@ enum DeferredLevel {
 fn next_deferred<'cx>(
     cx: &mut Context<'cx>,
     deferred: &mut Vec<DeferredLevel>,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Option<Result<Reached, FlowJsException>> {
     loop {
         let next = match deferred.last_mut()? {
@@ -3828,7 +3814,7 @@ fn next_deferred<'cx>(
                 match member {
                     Some(member) => {
                         *next += 1;
-                        let (reached, result) = reach_deferred_member(cx, union, &member);
+                        let (reached, result) = reach_deferred_member(cx, union, &member, visitor);
                         DeferredLevel::Items(reached.into_iter(), result)
                     }
                     None => {
@@ -3857,6 +3843,7 @@ fn next_deferred<'cx>(
 /// is not on the stack while the caller goes on.
 #[inline(never)]
 fn reach_concrete_types<'cx>(
+    visitor: &dyn Concretizer<'cx>,
     use_op: Option<UseOp>,
     kind: ConcretizationKind,
     cx: &mut Context<'cx>,
@@ -3874,7 +3861,7 @@ fn reach_concrete_types<'cx>(
         collector: collector.dupe(),
     };
     let env = env.reaching_types(&collector, true);
-    let result = rec_flow(cx, &env, trace, (t, &u));
+    let result = __flow(cx, &env, (t, &u), DepthTrace::rec_trace(trace), visitor);
     (env.take_reached_types(), result)
 }
 
@@ -3886,6 +3873,7 @@ fn reach_deferred_member<'cx>(
     cx: &mut Context<'cx>,
     deferred: &DeferredUnion,
     member: &Type,
+    visitor: &dyn Concretizer<'cx>,
 ) -> (ReachedList, Result<(), FlowJsException>) {
     let env = &deferred.env;
     let seen = &deferred.u.seen;
@@ -3905,7 +3893,13 @@ fn reach_deferred_member<'cx>(
     for app in expanding {
         seen.push_expanding_type_app(app.dupe());
     }
-    let result = rec_flow(cx, env, deferred.trace, (member, &deferred.u));
+    let result = __flow(
+        cx,
+        env,
+        (member, &deferred.u),
+        DepthTrace::rec_trace(deferred.trace),
+        visitor,
+    );
     for _ in expanding {
         seen.pop_expanding_type_app();
     }
@@ -3923,8 +3917,10 @@ pub(super) fn flow_repositioned_lower<'cx>(
     reason: &Reason,
     t: &Type,
     cont: &Cont,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForReposLower,
         cx,
@@ -3945,9 +3941,9 @@ pub(super) fn flow_repositioned_lower<'cx>(
                     cont,
                 );
                 let t = cx.resolve_tvar(tvar.id() as i32);
-                flow_repositioned_lower(cx, &env, trace, reason, &t, &cont)
+                flow_repositioned_lower(cx, &env, trace, reason, &t, &cont, visitor)
             }
-            _ => continue_(cx, &env, trace, &t, cont),
+            _ => continue_(cx, &env, trace, &t, cont, visitor),
         },
     )
 }
@@ -3976,6 +3972,7 @@ pub(super) fn flow_to_repositioned_upper<'cx>(
     t: &Type,
 ) -> Result<(), FlowJsException> {
     for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::Resolve,
         cx,
@@ -4130,7 +4127,7 @@ pub(super) fn possible_concrete_types_for_inspection<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    inspect(cx, env, trace, reason, t, &concretize_bound)
+    inspect(cx, env, trace, reason, t, &FlowJs)
 }
 
 pub(crate) fn inspect<'cx>(
@@ -4641,6 +4638,7 @@ fn obj_rest_impl<'cx>(
         };
     };
     for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForObjRest,
         cx,
@@ -5360,7 +5358,7 @@ pub(super) fn reached_concrete_types_for_match_arg<'cx>(
     let env = env.reaching_types(&collector, true);
     // The match checker handles a recursion limit for the entire projection. A
     // prefix of the reached alternatives isn't proof of the remaining domain.
-    flow_opt(cx, &env, trace, (t, &u), &concretize_bound)?;
+    flow_opt(cx, &env, trace, (t, &u), &FlowJs)?;
     let mut reached = Vec::new();
     let mut unions = Vec::new();
     for item in env.take_reached_types() {
@@ -5369,7 +5367,7 @@ pub(super) fn reached_concrete_types_for_match_arg<'cx>(
             ReachedItem::Union(union) => {
                 unions.push(union.rep.dupe());
                 let mut deferred = vec![DeferredLevel::Members(union, 0)];
-                while let Some(member) = next_deferred(cx, &mut deferred) {
+                while let Some(member) = next_deferred(cx, &mut deferred, &FlowJs) {
                     reached.push(member?);
                 }
             }

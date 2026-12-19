@@ -448,6 +448,7 @@ pub(super) fn private_member_access<'cx>(
         PrivateMemberAction::Method { .. } => ConcretizationKind::ConcretizeForPrivateMethod,
     };
     for_each_reached_concrete_type(
+        &FlowJs,
         Some(access.use_op.dupe()),
         kind,
         cx,

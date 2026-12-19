@@ -6375,14 +6375,8 @@ pub enum ConcretizationKind {
     ConcretizeForElem {
         indexer_key: Option<Type>,
     },
-    /// For the object of an element read. Intersections and unions of literals are kept whole,
-    /// and so is a type known only through a `mixed` bound whose keys are a type parameter of
-    /// their own.
-    ConcretizeForGetElem,
-    /// For the object of an element write. Intersections and unions of literals are kept whole.
-    ConcretizeForSetElem,
-    /// For the object of an element call. Intersections and unions of literals are kept whole.
-    ConcretizeForCallElem,
+    /// The receiver of an element access. Keep intersections and direct literal unions whole.
+    ElemReceiver,
     /// Private field reads and writes take the same receiver, keeping intersections and
     /// unions of literals whole where they were reached.
     ConcretizeForPrivateProp,
@@ -13023,11 +13017,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForHasOwnProp".to_string()
         }
         ConcretizationKind::ConcretizeForElem { .. } => "ConcretizeT ConcretizeForElem".to_string(),
-        ConcretizationKind::ConcretizeForGetElem => "ConcretizeT ConcretizeForGetElem".to_string(),
-        ConcretizationKind::ConcretizeForSetElem => "ConcretizeT ConcretizeForSetElem".to_string(),
-        ConcretizationKind::ConcretizeForCallElem => {
-            "ConcretizeT ConcretizeForCallElem".to_string()
-        }
+        ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::ConcretizeForPrivateProp => {
             "ConcretizeT ConcretizeForPrivateProp".to_string()
         }

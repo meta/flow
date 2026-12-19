@@ -1445,6 +1445,7 @@ pub(super) fn test_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(data.use_op.dupe()),
         ConcretizationKind::ConcretizeForTestProp,
         cx,
@@ -1609,6 +1610,7 @@ pub(super) fn set_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(data.use_op.dupe()),
         ConcretizationKind::ConcretizeForSetProp,
         cx,
@@ -2020,24 +2022,14 @@ fn elem_access_in_trace<'cx>(
     obj: &Type,
     action: &ElemAction<Cx>,
 ) -> Result<(), FlowJsException> {
-    let (kind, op, concretization_reason) = match action {
-        ElemAction::ReadElem(..) => (
-            ConcretizationKind::ConcretizeForGetElem,
-            Some(use_op.dupe()),
-            reason,
-        ),
-        ElemAction::WriteElem(..) => (
-            ConcretizationKind::ConcretizeForSetElem,
-            Some(use_op.dupe()),
-            reason,
-        ),
-        ElemAction::CallElem(reason_call, _) => {
-            (ConcretizationKind::ConcretizeForCallElem, None, reason_call)
-        }
+    let concretization_reason = match action {
+        ElemAction::ReadElem(..) | ElemAction::WriteElem(..) => reason,
+        ElemAction::CallElem(reason_call, _) => reason_call,
     };
     helpers::for_each_reached_concrete_type(
-        op,
-        kind,
+        action,
+        elem_object_use_op(action, use_op),
+        ConcretizationKind::ElemReceiver,
         cx,
         env,
         trace,
@@ -2058,6 +2050,58 @@ fn elem_access_in_trace<'cx>(
             )
         },
     )
+}
+
+// These transformations apply to each member before a kept intersection is rebuilt.
+impl<'cx> Concretizer<'cx> for ElemAction<Cx> {
+    fn intercept(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        with_bound(
+            cx,
+            env,
+            trace,
+            l,
+            empty_success(u),
+            recur,
+            |cx, reason, bound, id| {
+                // A read through `keyof T` needs T's identity even when its bound is mixed.
+                if matches!(self, ElemAction::ReadElem(..))
+                    && matches!(bound.deref(), DefT(_, deref!(MixedT(..))))
+                {
+                    let t = id.with_bound(reason.dupe(), bound.dupe());
+                    if keys_of_type_param(cx, env, Some(trace), reason, &t)?.is_some() {
+                        env.add_reached_type(&u.collector, t, trace, u.use_op.dupe());
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            },
+        )
+    }
+
+    fn object_like_op(&self, _u: &ConcretizeTData) -> bool {
+        matches!(self, ElemAction::ReadElem(..) | ElemAction::WriteElem(..))
+    }
+
+    fn primitive_wrapper(&self, def: &DefTInner) -> Option<&'static str> {
+        match self {
+            ElemAction::WriteElem(..) => None,
+            // A string read indexes the characters of the string itself.
+            ElemAction::ReadElem(..) if matches!(def, StrGeneralT(_) | SingletonStrT { .. }) => {
+                None
+            }
+            ElemAction::ReadElem(..) | ElemAction::CallElem(..) => {
+                flow_js_utils::primitive_wrapper(def)
+            }
+        }
+    }
 }
 
 /// `elem_access` on `l`, a possible type of the object, under the env where it was reached.
@@ -3054,6 +3098,7 @@ fn conditional_type_impl<'cx>(
     for_constraint: bool,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(use_op.dupe()),
         if conditional.distributive_tparam_name.is_some() {
             ConcretizationKind::ConcretizeForConditional
@@ -3472,8 +3517,7 @@ fn concretize_super<'cx>(
     if helpers::is_concrete(&instance.super_) {
         return Ok(vec![l.dupe()]);
     }
-    let supers =
-        concretize_where_it_stands(cx, env, trace, &instance.super_, data, &concretize_bound)?;
+    let supers = concretize_where_it_stands(cx, env, trace, &instance.super_, data, &FlowJs)?;
     if let [t] = supers.as_slice()
         && Type::ptr_eq(t, &instance.super_)
     {
@@ -3685,6 +3729,7 @@ pub(super) fn specialize<'cx>(
     c: &Type,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(spec.use_op.dupe()),
         ConcretizationKind::ConcretizeForSpecialize,
         cx,
@@ -4172,6 +4217,7 @@ pub(super) fn lookup<'cx>(
     data: &LookupData,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForLookup,
         cx,
@@ -4195,6 +4241,7 @@ pub(super) fn lookup_repositioned<'cx>(
     data: &LookupData,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForReposLower,
         cx,
@@ -5036,6 +5083,7 @@ pub(super) fn method<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(data.use_op.dupe()),
         ConcretizationKind::ConcretizeForMethod {
             prop_reason: data.prop_reason.dupe(),
@@ -5584,6 +5632,7 @@ pub(super) fn get_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(data.use_op.dupe()),
         ConcretizationKind::ConcretizeForGetProp {
             propref: data.propref.as_ref().clone(),
@@ -5628,6 +5677,7 @@ pub(super) fn get_prop_repositioned<'cx>(
     data: &GetPropTData<Cx>,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForReposLower,
         cx,
@@ -6225,6 +6275,7 @@ fn for_each_applied_poly<'cx>(
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         None,
         ConcretizationKind::ConcretizeForTypeApps,
         cx,
@@ -6588,6 +6639,7 @@ pub(super) fn call<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(call.use_op.dupe()),
         ConcretizationKind::ConcretizeForCall,
         cx,
@@ -7120,6 +7172,7 @@ pub(super) fn construct<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        &FlowJs,
         Some(ctor.use_op.dupe()),
         ConcretizationKind::ConcretizeForConstructor,
         cx,
@@ -8598,9 +8651,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::Instantiate
                     | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForElem { .. }
-                    | ConcretizationKind::ConcretizeForGetElem
-                    | ConcretizationKind::ConcretizeForSetElem
-                    | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForDictKey
@@ -9440,10 +9491,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForGetElem
-                    | ConcretizationKind::ConcretizeForSetElem
-                    | ConcretizationKind::ConcretizeForCallElem,
+                kind: ConcretizationKind::ElemReceiver,
                 collector,
                 ..
             },
@@ -9603,10 +9651,7 @@ fn __flow_impl<'cx>(
         (
             IntersectionT(r, rep),
             data @ ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForGetElem
-                    | ConcretizationKind::ConcretizeForSetElem
-                    | ConcretizationKind::ConcretizeForCallElem,
+                kind: ConcretizationKind::ElemReceiver,
                 ..
             },
         ) => {
@@ -9778,14 +9823,7 @@ fn __flow_impl<'cx>(
                 ..
             })))),
             _,
-        ) if flow_js_utils::object_like_op(u)
-            || matches!(
-                u,
-                ConcretizeTData {
-                    kind: ConcretizationKind::ConcretizeForCallElem,
-                    ..
-                }
-            ) =>
+        ) if matches!(u.kind, ConcretizationKind::ElemReceiver) || visitor.object_like_op(u) =>
         {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
             let use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
@@ -9868,7 +9906,7 @@ fn __flow_impl<'cx>(
                 t_out: t_out @ deref!(DefT(_, deref!(FunT(_, _)))), ..
             })))),
             _,
-        ) if flow_js_utils::object_like_op(u) => {
+        ) if visitor.object_like_op(u) => {
             rec_flow(cx, env, trace, (t_out, u))?;
         }
         #[rustfmt::skip]
@@ -9936,13 +9974,12 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForGetProp { .. }
-                    | ConcretizationKind::ConcretizeForGetElem
-                    | ConcretizationKind::ConcretizeForSetElem
+                    | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForTestProp
                     | ConcretizationKind::ConcretizeForSetProp,
                 ..
             },
-        ) => {
+        ) if visitor.object_like_op(u) => {
             let statics = FlowJs::get_builtin_type_with_env(
                 cx,
                 env,
@@ -10004,17 +10041,6 @@ fn __flow_impl<'cx>(
             },
         ) => {
             collector.add(l.dupe());
-        }
-        // Element reads index the string itself, not its boxed object.
-        (
-            DefT(_, deref!(StrGeneralT(_) | SingletonStrT { .. })),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetElem,
-                collector,
-                ..
-            },
-        ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             DefT(_, deref!(ArrT(_))),
@@ -10156,7 +10182,7 @@ fn __flow_impl<'cx>(
         // ******************************
         // * functions statics - part B *
         // ******************************
-        (DefT(reason, deref!(FunT(static_, _))), _) if flow_js_utils::object_like_op(u) => {
+        (DefT(reason, deref!(FunT(static_, _))), _) if visitor.object_like_op(u) => {
             helpers::flow_repositioned_lower(
                 cx,
                 env,
@@ -10164,6 +10190,7 @@ fn __flow_impl<'cx>(
                 reason,
                 static_,
                 &Cont::Concretize(Rc::new(u.clone())),
+                visitor,
             )?;
         }
         // *****************************************
@@ -10196,7 +10223,7 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        (DefT(reason, deref!(ClassT(instance))), _) if flow_js_utils::object_like_op(u) => {
+        (DefT(reason, deref!(ClassT(instance))), _) if visitor.object_like_op(u) => {
             let statics_use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
             for static_ in
                 helpers::get_statics(cx, env, Some(trace), &statics_use_op, reason, instance)?
@@ -10690,14 +10717,13 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForGetProto
-                    | ConcretizationKind::ConcretizeForGetElem
-                    | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForMethod { .. }
                     | ConcretizationKind::ConcretizeForGetProp { .. }
                     | ConcretizationKind::ConcretizeForLookup,
                 ..
             },
-        ) if let Some(name) = flow_js_utils::primitive_wrapper(def) => {
+        ) if let Some(name) = visitor.primitive_wrapper(def) => {
             let boxed = helpers::get_builtin_type(cx, env, Some(trace), reason, None, name)?;
             rec_flow(cx, env, trace, (&boxed, u))?;
         }
@@ -10763,9 +10789,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForObjRest
-                    | ConcretizationKind::ConcretizeForGetElem
-                    | ConcretizationKind::ConcretizeForSetElem
-                    | ConcretizationKind::ConcretizeForCallElem
+                    | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForSetProp

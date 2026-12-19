@@ -265,7 +265,7 @@ impl FlowJs {
         t: &Type,
         use_t: &ConcretizeTData,
     ) -> Result<(), FlowJsException> {
-        helpers::flow(cx, env, (t, use_t), &helpers::concretize_bound)
+        helpers::flow(cx, env, (t, use_t), &FlowJs)
     }
 
     /// Flows the values of one slot into another. An optional slot holds `undefined` anyway, so
@@ -312,7 +312,7 @@ impl FlowJs {
         t: &Type,
         cont: &Cont,
     ) -> Result<(), FlowJsException> {
-        helpers::flow_repositioned_lower(cx, env, trace, reason, t, cont)
+        helpers::flow_repositioned_lower(cx, env, trace, reason, t, cont, &FlowJs)
     }
 
     pub(super) fn flow_to_repositioned_upper_with_env<'cx>(
@@ -745,7 +745,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
-        inspect_reached(cx, env, trace, reason, t, &helpers::concretize_bound)
+        inspect_reached(cx, env, trace, reason, t, &FlowJs)
     }
 
     pub fn possible_concrete_types_for_extends_with_env<'cx>(
@@ -840,7 +840,7 @@ impl FlowJs {
             Some(trace),
             reason,
             t,
-            &helpers::concretize_bound,
+            &FlowJs,
         )
     }
 
@@ -1220,7 +1220,7 @@ impl FlowJs {
             t,
             kind,
             cont,
-            &|cx, env, trace, t| helpers::continue_(cx, env, trace, t, cont),
+            &|cx, env, trace, t| helpers::continue_(cx, env, trace, t, cont, &FlowJs),
         )
     }
 
@@ -2015,7 +2015,7 @@ impl FlowJs {
             reason,
             &collector,
         );
-        helpers::flow(cx, &FlowJsEnv::entry(), (t, &u), &helpers::concretize_bound)?;
+        helpers::flow(cx, &FlowJsEnv::entry(), (t, &u), &FlowJs)?;
         Ok((
             type_util::union_of_ts(reason.dupe(), collector.collect_to_vec(), None),
             u.seen.mapped_intersection(),
