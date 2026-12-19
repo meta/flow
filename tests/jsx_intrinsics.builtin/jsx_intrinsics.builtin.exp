@@ -1,6 +1,6 @@
 Error -------------------------------------------------------------------------------------------------- strings.js:12:2
 
-Cannot create `bad` element because property `bad` is missing in `JSX.IntrinsicElements` [1]. [prop-missing]
+Cannot create `bad` element because property `bad` is missing in `React.JSX.IntrinsicElements` [1]. [prop-missing]
 
    strings.js:12:2
      12| <Bad />; // ERROR
@@ -29,7 +29,7 @@ References:
 Error -------------------------------------------------------------------------------------------------- strings.js:13:2
 
 Cannot create `string` element because an index signature declaring the expected key / value type is missing in
-`JSX.IntrinsicElements` [1]. [prop-missing]
+`React.JSX.IntrinsicElements` [1]. [prop-missing]
 
    strings.js:13:2
      13| <Str />; // ERROR
@@ -43,7 +43,7 @@ References:
 
 Error -------------------------------------------------------------------------------------------------- strings.js:16:2
 
-Cannot create `bad` element because property `bad` is missing in `JSX.IntrinsicElements` [1]. [prop-missing]
+Cannot create `bad` element because property `bad` is missing in `React.JSX.IntrinsicElements` [1]. [prop-missing]
 
    strings.js:16:2
      16| <bad {...empty_exact} />; // ERROR

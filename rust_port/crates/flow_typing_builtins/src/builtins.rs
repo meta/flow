@@ -98,6 +98,9 @@ impl<CX: ContextFamily> Builtins<CX> {
         for k in self.original_global_types.keys() {
             result.insert(k.dupe());
         }
+        for k in self.original_global_umd_values.keys() {
+            result.insert(k.dupe());
+        }
         result
     }
 

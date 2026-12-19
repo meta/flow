@@ -42,3 +42,26 @@ declare const b: Dup.B; // ERROR
 declare const y: UmdImports.I; // ERROR: `I` is not an export
 // No global for an invalid declaration
 declare const sc: Script; // ERROR
+
+// UMD `export = NS; export as namespace NS` merged with global type-only `declare namespace NS`
+import UmdMergedMod, {make as mergedMake} from './umd_ns_merge';
+import type {Box as MergedBox} from './umd_ns_merge';
+declare const box: UmdMerged.Box;
+box.a as number;
+box.b as string;
+box.b as number; // ERROR
+declare const gbox: globalThis.UmdMerged.Box;
+gbox.a as number;
+gbox.b as string;
+declare const extra: UmdMerged.Extra;
+extra as boolean;
+const modBox: MergedBox = mergedMake();
+modBox.a as number;
+UmdMergedMod.make() as MergedBox;
+UmdMerged.make(); // ERROR: UMD global value access
+
+// Value-only CJS UMD global does not leak into globalThis types
+declare const badValOnly: globalThis.ValOnlyUmd; // ERROR
+
+// Re-exporting a UMD global as a value reports UMD global value access
+export {UmdMerged}; // ERROR

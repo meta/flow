@@ -236,8 +236,8 @@ References:
 
 Error ------------------------------------------------------------------------------ libdef_namespace_type_reads.js:14:1
 
-Cannot cast `LibOrder.Inner.Leaf.nearest` to `"outer"` because `Inner.Shared` [1] is incompatible with `"outer"` [2].
-[incompatible-type]
+Cannot cast `LibOrder.Inner.Leaf.nearest` to `"outer"` because `LibOrder.Inner.Shared` [1] is incompatible with
+`"outer"` [2]. [incompatible-type]
 
    libdef_namespace_type_reads.js:14:1
    14| LibOrder.Inner.Leaf.nearest as "outer"; // err: "inner" ~> "outer"
@@ -272,8 +272,8 @@ References:
 
 Error ------------------------------------------------------------------------------ libdef_namespace_type_reads.js:20:1
 
-Cannot cast `LibNestedMerge.Inner.value` to `"other"` because `Inner.Shared` [1] is incompatible with `"other"` [2].
-[incompatible-type]
+Cannot cast `LibNestedMerge.Inner.value` to `"other"` because `LibNestedMerge.Inner.Shared` [1] is incompatible with
+`"other"` [2]. [incompatible-type]
 
    libdef_namespace_type_reads.js:20:1
    20| LibNestedMerge.Inner.value as "other"; // err: "nested" ~> "other"

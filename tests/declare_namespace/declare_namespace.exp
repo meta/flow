@@ -575,7 +575,8 @@ References:
 
 Error ---------------------------------------------------------------------------------------------- libdef_test.js:22:1
 
-Cannot cast `1` to `Inner.A` because `1` [1] is incompatible with `Inner.A` [2]. [incompatible-type]
+Cannot cast `1` to `ns_decl_merge_nested.Inner.A` because `1` [1] is incompatible with
+`ns_decl_merge_nested.Inner.A` [2]. [incompatible-type]
 
    libdef_test.js:22:1
    22| 1 as ns_decl_merge_nested.Inner.A; // error: number ~> string

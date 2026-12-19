@@ -2472,6 +2472,7 @@ pub fn mk_builtins(
                 let global_type_names = global_type_names.dupe();
                 let modules = modules.dupe();
                 let wildcard_modules = wildcard_modules.dupe();
+                let umd_values = umd_values.dupe();
                 let augmented_modules = augmented_modules.dupe();
                 let augmented_module_type_names = augmented_module_type_names.dupe();
                 let global_module_type_names = global_module_type_names.dupe();
@@ -2513,7 +2514,7 @@ pub fn mk_builtins(
                             global_type_names.dupe(),
                             modules.dupe(),
                             wildcard_modules.dupe(),
-                            FlowOrdMap::new(),
+                            umd_values.dupe(),
                             Rc::default(),
                             augmented_modules.dupe(),
                             augmented_module_type_names.dupe(),

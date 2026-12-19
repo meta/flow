@@ -190,17 +190,30 @@ fn parse_libs<'arena: 'ast, 'ast>(
         TypeStrictnessKind::Flow,
         flow_parser_utils::jsdoc_type::JsdocTypeMap::empty(),
     );
+    let is_builtin_source_module = |sm: &BuiltinSourceModule<'_>| {
+        sm.ast.loc.source.as_ref().is_some_and(|file| {
+            (file.is_lib_file()
+                || file
+                    .as_str()
+                    .starts_with(flow_parser::file_key::FLOWLIB_MARKER))
+                && !flow_common::files::has_ts_ext(file)
+                && flow_common::files::has_builtin_ts_module_name(file.as_str())
+        })
+    };
     // The first binding of a name wins, so the libraries come from the one merged last to the
-    // one merged first. Global augmentations are merged after them.
+    // one merged first. Builtin module files sit ahead of user libdefs in merge order so user
+    // libdef augmentations take precedence over bundled builtins.
     let mut lib_merge_order = BTreeMap::new();
-    for (position, ast) in ordered_asts
+    for (position, ast) in source_modules
         .iter()
-        .rev()
-        .map(|(ast, _)| ast)
+        .filter(|sm| is_builtin_source_module(sm))
+        .map(|sm| &sm.ast)
+        .chain(ordered_asts.iter().rev().map(|(ast, _)| ast))
         .chain(
             source_modules
                 .iter()
-                .map(|source_module| &source_module.ast),
+                .filter(|sm| !is_builtin_source_module(sm))
+                .map(|sm| &sm.ast),
         )
         .enumerate()
     {
@@ -226,65 +239,80 @@ fn parse_libs<'arena: 'ast, 'ast>(
     let mut augmentation_blocks = Vec::new();
     let mut parsed_modules = AugmentedModules::new();
     let mut active_augmented: BTreeSet<FileKey> = BTreeSet::new();
-    for BuiltinSourceModule {
-        ast,
-        strictness_kind,
-        module_augmentations,
-        own_signature,
-        augmented,
-    } in source_modules
-    {
-        tbls.set_strictness_kind(*strictness_kind);
-        let file_opts;
-        let aug_opts = if strictness_kind.is_typescript_loose() {
-            file_opts = TypeSigOptions {
-                is_ts_file: true,
-                is_dts_file: ast
-                    .loc
+    for is_builtin_pass in [true, false] {
+        for BuiltinSourceModule {
+            ast,
+            strictness_kind,
+            module_augmentations,
+            own_signature,
+            augmented,
+        } in source_modules
+            .iter()
+            .filter(|sm| is_builtin_source_module(sm) == is_builtin_pass)
+        {
+            tbls.set_strictness_kind(*strictness_kind);
+            let file_opts;
+            let aug_opts = if strictness_kind.is_typescript_loose() {
+                file_opts = TypeSigOptions {
+                    is_ts_file: true,
+                    is_dts_file: ast
+                        .loc
+                        .source
+                        .as_ref()
+                        .is_some_and(|f| flow_parser::file_key::has_dts_ext(f.as_str())),
+                    enable_enums: true,
+                    enable_ts_syntax: true,
+                    for_builtins: false,
+                    is_lib_file: false,
+                    ..opts.clone()
+                };
+                &file_opts
+            } else {
+                opts
+            };
+            let module_opts = match own_signature {
+                Some(own) => own.opts,
+                None => aug_opts,
+            };
+            let source_opts = Rc::new(module_opts.clone());
+            let augmented = *augmented;
+            let is_reexport_target = ast
+                .loc
+                .source
+                .as_ref()
+                .is_some_and(|f| reexport_target_files.contains(f));
+            let track_module_exports = augmented || is_reexport_target;
+            let builtin_module_name = if is_builtin_pass {
+                ast.loc
                     .source
                     .as_ref()
-                    .is_some_and(|f| flow_parser::file_key::has_dts_ext(f.as_str())),
-                enable_enums: true,
-                enable_ts_syntax: true,
-                for_builtins: false,
-                is_lib_file: false,
-                ..opts.clone()
+                    .and_then(|f| flow_common::files::builtin_ts_module_specifier(f.as_str()))
+            } else {
+                None
             };
-            &file_opts
-        } else {
-            opts
-        };
-        let module_opts = match own_signature {
-            Some(own) => own.opts,
-            None => aug_opts,
-        };
-        let source_opts = Rc::new(module_opts.clone());
-        let augmented = *augmented;
-        let is_reexport_target = ast
-            .loc
-            .source
-            .as_ref()
-            .is_some_and(|f| reexport_target_files.contains(f));
-        let track_module_exports = augmented || is_reexport_target;
-        let (strict, platform_availability_set) = match own_signature {
-            Some(own) if track_module_exports => {
-                (own.strict, own.platform_availability_set.clone())
-            }
-            _ => (true, None),
-        };
-        tbls.set_current_source(ast.loc.source.dupe());
-        let module_scope = parse::scope::create_augmentation_module(
-            &mut scopes,
-            global_scope,
-            strict,
-            platform_availability_set,
-            *strictness_kind,
-        );
-        let augmentation_scope =
-            parse::scope::push_declare_global(&mut scopes, module_scope, global_scope);
-        let mut has_umd_global = false;
-        for stmt in ast.statements.iter() {
-            if let flow_parser::ast::statement::StatementInner::DeclareNamespace {
+            let (strict, platform_availability_set) = match own_signature {
+                Some(own) if track_module_exports => {
+                    (own.strict, own.platform_availability_set.clone())
+                }
+                _ => (true, None),
+            };
+            tbls.set_current_source(if is_builtin_pass {
+                None
+            } else {
+                ast.loc.source.dupe()
+            });
+            let module_scope = parse::scope::create_augmentation_module(
+                &mut scopes,
+                global_scope,
+                strict,
+                platform_availability_set,
+                *strictness_kind,
+            );
+            let augmentation_scope =
+                parse::scope::push_declare_global(&mut scopes, module_scope, global_scope);
+            let mut has_umd_global = false;
+            for stmt in ast.statements.iter() {
+                if let flow_parser::ast::statement::StatementInner::DeclareNamespace {
                 inner: decl, ..
             } = &**stmt
                 && matches!(
@@ -325,22 +353,49 @@ fn parse_libs<'arena: 'ast, 'ast>(
             } else {
                 parse::statement(aug_opts, module_scope, &mut scopes, &mut tbls, stmt);
             }
-        }
-        if track_module_exports && let Some(file) = ast.loc.source.dupe() {
-            parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
-            let exports = parse::scope::exports_exn(&mut scopes, module_scope);
-            let file_loc = tbls.push_loc(Loc {
-                source: Some(file.dupe()),
-                ..LOC_NONE
-            });
-            if augmented {
-                active_augmented.insert(file.dupe());
             }
-            parsed_modules.insert(file, (file_loc, exports));
-        } else if has_umd_global {
-            parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
+            if track_module_exports && let Some(file) = ast.loc.source.dupe() {
+                parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
+                let exports = parse::scope::exports_exn(&mut scopes, module_scope);
+                let file_loc = tbls.push_loc(Loc {
+                    source: Some(file.dupe()),
+                    ..LOC_NONE
+                });
+                if augmented {
+                    active_augmented.insert(file.dupe());
+                }
+                parsed_modules.insert(file, (file_loc.dupe(), exports.dupe()));
+                if let Some(mod_name) = builtin_module_name {
+                    parse::scope::bind_builtin_module(
+                        &mut scopes,
+                        &mut tbls,
+                        global_scope,
+                        file_loc,
+                        FlowSmolStr::new_inline(mod_name),
+                        exports,
+                    );
+                }
+            } else if let Some(mod_name) = builtin_module_name {
+                parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
+                let exports = parse::scope::exports_exn(&mut scopes, module_scope);
+                let file_loc = tbls.push_loc(Loc {
+                    source: ast.loc.source.dupe(),
+                    ..LOC_NONE
+                });
+                parse::scope::bind_builtin_module(
+                    &mut scopes,
+                    &mut tbls,
+                    global_scope,
+                    file_loc,
+                    FlowSmolStr::new_inline(mod_name),
+                    exports,
+                );
+            } else if has_umd_global {
+                parse::scope::resolve_module_exports(module_opts, &mut scopes, &tbls, module_scope);
+            }
+            tbls.set_current_source(None);
         }
-        tbls.set_current_source(None);
+        parse::scope::merge_umd_namespaces(&mut scopes, &mut tbls, global_scope, is_builtin_pass);
     }
     if !reexport_edges.is_empty() {
         let reexport_targets = reexport_edges

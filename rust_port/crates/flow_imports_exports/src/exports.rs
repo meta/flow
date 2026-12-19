@@ -20,6 +20,7 @@ use flow_type_sig::packed_type_sig::Module;
 use flow_type_sig::type_sig::AnnotObjAnnot;
 use flow_type_sig::type_sig::AnnotTypeof;
 use flow_type_sig::type_sig::Def;
+use flow_type_sig::type_sig::DefNamespaceBinding;
 use flow_type_sig::type_sig::ObjValueProp;
 use flow_type_sig::type_sig::Op;
 use flow_type_sig::type_sig::ValueDeclareModuleImplicitlyExportedObject;
@@ -152,6 +153,7 @@ mod eval {
         ClassDecl(&'a FlowSmolStr),
         EnumDecl(&'a FlowSmolStr),
         ComponentDecl(&'a FlowSmolStr),
+        NamespaceDecl(&'a DefNamespaceBinding<Index<Loc>, Packed<Index<Loc>>>),
         Nothing,
     }
 
@@ -161,6 +163,7 @@ mod eval {
                 Evaled::ClassDecl(name) | Evaled::EnumDecl(name) | Evaled::ComponentDecl(name) => {
                     Some(name)
                 }
+                Evaled::NamespaceDecl(ns) => Some(&ns.name),
                 Evaled::Annot(_, name_opt) | Evaled::Value(_, name_opt) => *name_opt,
                 Evaled::Nothing => None,
             }
@@ -255,7 +258,7 @@ mod eval {
                     Evaled::ClassDecl(n) => Evaled::ClassDecl(n),
                     Evaled::EnumDecl(n) => Evaled::EnumDecl(n),
                     Evaled::ComponentDecl(n) => Evaled::ComponentDecl(n),
-                    Evaled::Nothing => Evaled::Nothing,
+                    Evaled::NamespaceDecl(_) | Evaled::Nothing => Evaled::Nothing,
                 }
             }
             (TyRef::Unqualified(r, _), _) => ref_(export_sig, seen, r),
@@ -306,13 +309,12 @@ mod eval {
             Def::DisabledComponentBinding(inner) => Evaled::ComponentDecl(&inner.name),
             Def::RecordBinding(inner) => Evaled::ClassDecl(&inner.name),
             Def::DisabledRecordBinding(inner) => Evaled::ClassDecl(&inner.name),
+            Def::NamespaceBinding(inner) => Evaled::NamespaceDecl(inner),
             // None of these contain anything that can be imported separately. For example,
             // you can't `import {someMethod} ...` from an exported class.
-            Def::Interface(_)
-            | Def::FunBinding(_)
-            | Def::DeclareFun(_)
-            | Def::NamespaceBinding(_)
-            | Def::OpaqueType(_) => Evaled::Nothing,
+            Def::Interface(_) | Def::FunBinding(_) | Def::DeclareFun(_) | Def::OpaqueType(_) => {
+                Evaled::Nothing
+            }
         }
     }
 
@@ -422,17 +424,21 @@ mod eval {
             Evaled::ClassDecl(_)
             | Evaled::EnumDecl(_)
             | Evaled::ComponentDecl(_)
+            | Evaled::NamespaceDecl(_)
             | Evaled::Nothing => Evaled::Nothing,
         }
     }
 }
 
-// [is_typeish def] determines if [def] is a class or enum, whose type is also exported because
-// classes and enums are both values and types.
+// [is_typeish def] determines if [def] is a class, enum, component, or namespace, whose type is
+// also exported because those bindings are both values and types.
 fn is_typeish<Loc>(evaled: &eval::Evaled<'_, Loc>) -> bool {
     matches!(
         evaled,
-        eval::Evaled::ClassDecl(_) | eval::Evaled::EnumDecl(_) | eval::Evaled::ComponentDecl(_)
+        eval::Evaled::ClassDecl(_)
+            | eval::Evaled::EnumDecl(_)
+            | eval::Evaled::ComponentDecl(_)
+            | eval::Evaled::NamespaceDecl(_)
     )
 }
 
@@ -633,20 +639,19 @@ mod cjs {
         }
     }
 
-    fn add_named_exports<Loc>(
+    fn exports_of_namespace<Loc>(
         acc: &mut Exports,
         export_sig: &ExportSig<Loc>,
-        packed: &Packed<Index<Loc>>,
+        ns: &DefNamespaceBinding<Index<Loc>, Packed<Index<Loc>>>,
     ) {
-        let mut seen = empty_seen();
-        let evaled = eval::packed(export_sig, &mut seen, None, packed);
-        match evaled {
-            eval::Evaled::Annot(annot, _) => exports_of_annot(acc, annot),
-            eval::Evaled::Value(value, _) => exports_of_value(acc, export_sig, value),
-            eval::Evaled::ClassDecl(_)
-            | eval::Evaled::EnumDecl(_)
-            | eval::Evaled::ComponentDecl(_)
-            | eval::Evaled::Nothing => {}
+        for (name, (_, value)) in &ns.values {
+            let mut seen = empty_seen();
+            let evaled = eval::packed(export_sig, &mut seen, None, value);
+            add_named_type(acc, name, &evaled);
+            acc.0.push(Export::Named(name.dupe()));
+        }
+        for name in ns.types.keys() {
+            acc.0.push(Export::NamedType(name.dupe()));
         }
     }
 
@@ -657,8 +662,28 @@ mod cjs {
     ) {
         match module_exports {
             Some(exports) => {
-                acc.0.push(Export::Default(None));
-                add_named_exports(acc, export_sig, exports);
+                let mut seen = empty_seen();
+                let evaled = eval::packed(export_sig, &mut seen, None, exports);
+                match evaled {
+                    eval::Evaled::NamespaceDecl(ns) => {
+                        acc.0.push(Export::Default(Some(ns.name.dupe())));
+                        exports_of_namespace(acc, export_sig, ns);
+                    }
+                    eval::Evaled::Annot(annot, _) => {
+                        acc.0.push(Export::Default(None));
+                        exports_of_annot(acc, annot);
+                    }
+                    eval::Evaled::Value(value, _) => {
+                        acc.0.push(Export::Default(None));
+                        exports_of_value(acc, export_sig, value);
+                    }
+                    eval::Evaled::ClassDecl(_)
+                    | eval::Evaled::EnumDecl(_)
+                    | eval::Evaled::ComponentDecl(_)
+                    | eval::Evaled::Nothing => {
+                        acc.0.push(Export::Default(None));
+                    }
+                }
             }
             None => {}
         }
@@ -777,6 +802,47 @@ pub fn of_builtins<Loc>(builtins: &Builtins<Loc>) -> Exports {
 
     for (name, index) in &builtins.global_types {
         add_global(&global_sig, &mut acc, name, *index);
+    }
+
+    for (name, module_def) in &builtins.global_umd_modules {
+        if name.contains('$') {
+            continue;
+        }
+        let umd_binds_type = match &module_def.module_kind {
+            ModuleKind::ESModule {
+                type_exports,
+                exports,
+                ..
+            } => {
+                !type_exports.is_empty()
+                    || exports.iter().any(|exp| match exp {
+                        TypeSigExport::ExportBinding(idx) => {
+                            let def = local_def_of_index(&global_sig, *idx);
+                            let mut seen = empty_seen();
+                            is_typeish(&eval::def(&global_sig, &mut seen, def))
+                        }
+                        TypeSigExport::ExportRef(r) => {
+                            let mut seen = empty_seen();
+                            is_typeish(&eval::ref_(&global_sig, &mut seen, r))
+                        }
+                        _ => false,
+                    })
+            }
+            ModuleKind::CJSModule {
+                type_exports,
+                exports,
+                ..
+            } => {
+                !type_exports.is_empty()
+                    || exports.as_ref().is_some_and(|exp| {
+                        let mut seen = empty_seen();
+                        is_typeish(&eval::packed(&global_sig, &mut seen, None, exp))
+                    })
+            }
+        };
+        if umd_binds_type {
+            acc.0.push(Export::NamedType(name.dupe()));
+        }
     }
 
     for (name, module_def) in &builtins.global_modules {

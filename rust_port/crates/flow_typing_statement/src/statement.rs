@@ -2268,6 +2268,7 @@ fn export_specifiers<'a>(
                     // A global that is only a type
                     None | Some(type_env::LocalExportBinding { def_loc: None, .. })
                         if cx.builtin_value_opt(local_name).is_none()
+                            && cx.builtin_umd_value_opt(local_name).is_none()
                             && cx.builtin_type_opt(local_name).is_some() =>
                     {
                         let t = type_env::var_ref(

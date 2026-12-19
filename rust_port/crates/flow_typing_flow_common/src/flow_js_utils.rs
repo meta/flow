@@ -4029,6 +4029,7 @@ pub fn lookup_builtin_value_result<'cx>(
     // Every non-library file is a module, and TypeScript does not let modules use UMD globals as
     // values.
     match cx.builtin_umd_value_opt(x) {
+        Some((_, t)) if cx.is_global_lib_context() => Ok(mod_reason_of_t(&|_| reason.dupe(), &t)),
         Some((_, t)) => Err((
             mod_reason_of_t(&|_| reason.dupe(), &t),
             vec![CacheableEnvError::UmdGlobalValueInModule(FlowSmolStr::new(

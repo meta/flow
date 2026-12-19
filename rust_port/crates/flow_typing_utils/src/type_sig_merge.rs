@@ -9,6 +9,8 @@ use std::cell::LazyCell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::collections::HashMap;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -7869,6 +7871,21 @@ pub fn builtin_type_names(builtins: &packed_type_sig::Builtins<Loc>) -> FlowOrdS
             result.insert(name.dupe());
         }
     }
+    for (name, module_def) in &builtins.global_umd_modules {
+        let binds_type = match &module_def.module_kind {
+            Pack::ModuleKind::ESModule { .. } => {
+                !packed_module_type_names(&builtins.local_defs, &module_def.module_kind).is_empty()
+            }
+            Pack::ModuleKind::CJSModule {
+                exports: Some(Pack::Packed::Ref(Pack::PackedRef::LocalRef(lr))),
+                ..
+            } => packed_def_binds_type_in_ts(builtins.local_defs.get(lr.index)),
+            Pack::ModuleKind::CJSModule { info, .. } => !info.type_export_keys.is_empty(),
+        };
+        if binds_type {
+            result.insert(name.dupe());
+        }
+    }
     result
 }
 
@@ -7878,9 +7895,23 @@ fn packed_module_type_names(
 ) -> FlowOrdSet<FlowSmolStr> {
     let mut result = FlowOrdSet::new();
     match module_kind {
-        Pack::ModuleKind::CJSModule { info, .. } => {
+        Pack::ModuleKind::CJSModule { exports, info, .. } => {
             for name in &info.type_export_keys {
                 result.insert(name.dupe());
+            }
+            if let Some(Pack::Packed::Ref(Pack::PackedRef::LocalRef(lr))) = exports
+                && let Def::NamespaceBinding(ns) = local_defs.get(lr.index)
+            {
+                for name in ns.types.keys() {
+                    result.insert(name.dupe());
+                }
+                for (name, (_, packed)) in &ns.values {
+                    if let Pack::Packed::Ref(Pack::PackedRef::LocalRef(member)) = packed
+                        && packed_def_binds_type_in_ts(local_defs.get(member.index))
+                    {
+                        result.insert(name.dupe());
+                    }
+                }
             }
         }
         Pack::ModuleKind::ESModule { exports, info, .. } => {
@@ -7934,31 +7965,82 @@ pub fn builtin_module_type_names(
     (augmented, global)
 }
 
-/// The qualified names (`React.MixedElement`) of the members of library namespaces, keyed by
-/// definition. The members of `globalThis` are the globals, which keep their own names.
+/// The qualified names (`React.MixedElement`, `React.JSX.IntrinsicElements`) of the members of
+/// library namespaces, keyed by definition. The members of `globalThis` are the globals, which
+/// keep their own names.
 pub fn builtin_namespace_members(
     locs: &Table<Loc>,
     builtins: &packed_type_sig::Builtins<Loc>,
 ) -> ALocFuzzyMap<FlowSmolStr> {
+    let mut parent_of_def: HashMap<usize, usize> = HashMap::new();
+    for (parent_idx, def) in builtins.local_defs.iter().enumerate() {
+        let (values, types) = match def {
+            Def::NamespaceBinding(ns) if ns.name != "globalThis" => (Some(&ns.values), &ns.types),
+            Def::Variable(v) if v.name != "globalThis" && !v.namespace_types.is_empty() => {
+                (None, &v.namespace_types)
+            }
+            _ => continue,
+        };
+        for (_, (_, packed)) in values.into_iter().flatten().chain(types.iter()) {
+            if let Pack::Packed::Ref(Pack::PackedRef::LocalRef(lr)) = packed {
+                let child_idx = lr.index.as_usize();
+                if child_idx != parent_idx {
+                    parent_of_def.entry(child_idx).or_insert(parent_idx);
+                }
+            }
+        }
+    }
+
+    let ns_path = |mut idx: usize| -> Option<String> {
+        let mut parts = Vec::new();
+        let mut visited = HashSet::new();
+        while visited.insert(idx) {
+            let name = match builtins
+                .local_defs
+                .get(Index::<Pack::PackedDef<Index<Loc>>>::new(idx))
+            {
+                Def::NamespaceBinding(ns) if ns.name != "globalThis" => ns.name.as_str(),
+                Def::Variable(v) if v.name != "globalThis" && !v.namespace_types.is_empty() => {
+                    v.name.as_str()
+                }
+                _ => break,
+            };
+            parts.push(name);
+            match parent_of_def.get(&idx) {
+                Some(&parent) => idx = parent,
+                None => break,
+            }
+        }
+        if parts.is_empty() {
+            return None;
+        }
+        parts.reverse();
+        Some(parts.join("."))
+    };
+
     builtins
         .local_defs
         .iter()
-        .flat_map(|def| {
-            let (ns_name, values, types) = match def {
+        .enumerate()
+        .flat_map(|(idx, def)| {
+            let (values, types) = match def {
                 Def::NamespaceBinding(ns) if ns.name != "globalThis" => {
-                    (&ns.name, Some(&ns.values), &ns.types)
+                    (Some(&ns.values), &ns.types)
                 }
                 Def::Variable(v) if v.name != "globalThis" && !v.namespace_types.is_empty() => {
-                    (&v.name, None, &v.namespace_types)
+                    (None, &v.namespace_types)
                 }
                 _ => return Vec::new(),
+            };
+            let Some(prefix) = ns_path(idx) else {
+                return Vec::new();
             };
             values
                 .into_iter()
                 .flatten()
                 .chain(types.iter())
                 .map(|(name, (loc, _))| {
-                    let name = FlowSmolStr::from(format!("{ns_name}.{name}"));
+                    let name = FlowSmolStr::from(format!("{prefix}.{name}"));
                     (ALocFuzzy(ALoc::of_loc(locs.get(*loc).dupe())), name)
                 })
                 .collect()
@@ -8315,9 +8397,18 @@ pub fn merge_builtins(
         }
     };
 
+    enum BuiltinUmdSource {
+        LocalDef(Index<Pack::PackedDef<Index<Loc>>>),
+        Module {
+            id_loc: ALoc,
+            export_assignment: bool,
+            strictness_kind: TypeStrictnessKind,
+            lazy_module: flow_typing_builtins::LazyModule<Cx>,
+        },
+    }
     let mut builtin_modules: BTreeMap<FlowSmolStr, flow_typing_builtins::LazyModule<Cx>> =
         BTreeMap::new();
-    let mut builtin_umd_modules = Vec::new();
+    let mut builtin_umd_modules: Vec<(FlowSmolStr, BuiltinUmdSource)> = Vec::new();
     let mut augmented_modules: BTreeMap<FileKey, flow_typing_builtins::LazyModule<Cx>> =
         BTreeMap::new();
     let file_id = arena.add_sig_file(|file_id| {
@@ -8360,27 +8451,35 @@ pub fn merge_builtins(
             .global_umd_modules
             .iter()
             .map(|(name, module_def)| {
-                let id_loc = (*aloc)(&module_def.loc);
-                let lazy_module =
-                    map_module(file_id, name, id_loc.dupe(), false, &module_def.module_kind);
-                let export_assignment = matches!(
-                    module_def.module_kind,
+                let source = match &module_def.module_kind {
                     Pack::ModuleKind::CJSModule {
-                        exports: Some(_),
+                        exports: Some(Pack::Packed::Ref(Pack::PackedRef::LocalRef(lr))),
                         ..
+                    } => BuiltinUmdSource::LocalDef(lr.index),
+                    module_kind => {
+                        let id_loc = (*aloc)(&module_def.loc);
+                        let lazy_module =
+                            map_module(file_id, name, id_loc.dupe(), false, module_kind);
+                        let export_assignment = matches!(
+                            module_kind,
+                            Pack::ModuleKind::CJSModule {
+                                exports: Some(_),
+                                ..
+                            }
+                        );
+                        let strictness_kind = match module_kind {
+                            Pack::ModuleKind::CJSModule { info, .. } => info.strictness_kind,
+                            Pack::ModuleKind::ESModule { info, .. } => info.strictness_kind,
+                        };
+                        BuiltinUmdSource::Module {
+                            id_loc,
+                            export_assignment,
+                            strictness_kind,
+                            lazy_module,
+                        }
                     }
-                );
-                let strictness_kind = match &module_def.module_kind {
-                    Pack::ModuleKind::CJSModule { info, .. } => info.strictness_kind,
-                    Pack::ModuleKind::ESModule { info, .. } => info.strictness_kind,
                 };
-                (
-                    name.dupe(),
-                    id_loc,
-                    export_assignment,
-                    strictness_kind,
-                    lazy_module,
-                )
+                (name.dupe(), source)
             })
             .collect();
 
@@ -8464,51 +8563,63 @@ pub fn merge_builtins(
     let builtin_umd_values: BTreeMap<FlowSmolStr, flow_typing_builtins::LazyVal<Cx>> =
         builtin_umd_modules
             .into_iter()
-            .map(
-                |(name, id_loc, export_assignment, strictness_kind, lazy_module)| {
-                    let lazy_val: flow_typing_builtins::LazyVal<Cx> =
-                        Rc::new(flow_lazy::Lazy::new({
-                            let name = name.dupe();
-                            move |cx: &mut Context<'_>| {
-                                let (_, s) = lazy_module;
-                                let resolved_require = ResolvedRequire::TypedModule(
-                                    force_module_type_thunk(cx.id(), s.clone()),
-                                    None,
-                                );
-                                let reason = reason::mk_reason(
-                                    reason::VirtualReasonDesc::RIdentifier(name.dupe()),
-                                    id_loc.dupe(),
-                                );
-                                let module_name = Userland::from_smol_str(name.dupe());
-                                let t = if export_assignment {
-                                    sig_import_default(
-                                        cx,
-                                        reason,
-                                        type_::ImportKind::ImportValue,
-                                        &name,
-                                        module_name,
-                                        false,
-                                        resolved_require,
-                                    )
-                                } else {
-                                    sig_import_ns(
-                                        cx,
-                                        reason,
-                                        Symbol::mk_module_symbol(
-                                            module_name.into_inner(),
-                                            id_loc.dupe(),
-                                        ),
-                                        false,
-                                        strictness_kind,
-                                        resolved_require,
-                                    )
-                                };
-                                (id_loc.dupe(), t)
-                            }
-                        }));
-                    (name, lazy_val)
-                },
-            )
+            .map(|(name, source)| {
+                let lazy_val: flow_typing_builtins::LazyVal<Cx> = match source {
+                    BuiltinUmdSource::LocalDef(idx) => {
+                        Rc::new(flow_lazy::Lazy::new(move |cx: &mut Context<'_>| {
+                            let file = cx.sig_file(file_id);
+                            let inner_lazy = file.local_defs.get(idx).dupe();
+                            let (loc, _, general, _) = inner_lazy.get_forced(cx);
+                            (loc.dupe(), general.get_forced(cx).dupe())
+                        }))
+                    }
+                    BuiltinUmdSource::Module {
+                        id_loc,
+                        export_assignment,
+                        strictness_kind,
+                        lazy_module,
+                    } => Rc::new(flow_lazy::Lazy::new({
+                        let name = name.dupe();
+                        move |cx: &mut Context<'_>| {
+                            let (_, s) = lazy_module;
+                            let resolved_require = ResolvedRequire::TypedModule(
+                                force_module_type_thunk(cx.id(), s.clone()),
+                                None,
+                            );
+                            let reason = reason::mk_reason(
+                                reason::VirtualReasonDesc::RIdentifier(name.dupe()),
+                                id_loc.dupe(),
+                            );
+                            let module_name = Userland::from_smol_str(name.dupe());
+                            let t = if export_assignment {
+                                sig_import_default(
+                                    cx,
+                                    reason,
+                                    type_::ImportKind::ImportValue,
+                                    &name,
+                                    module_name,
+                                    false,
+                                    resolved_require,
+                                )
+                            } else {
+                                sig_import_ns(
+                                    cx,
+                                    reason,
+                                    Symbol::mk_module_symbol(
+                                        module_name.into_inner(),
+                                        id_loc.dupe(),
+                                    ),
+                                    false,
+                                    strictness_kind,
+                                    resolved_require,
+                                )
+                            };
+                            (id_loc.dupe(), t)
+                        }
+                    })),
+                };
+                (name, lazy_val)
+            })
             .collect();
 
     (

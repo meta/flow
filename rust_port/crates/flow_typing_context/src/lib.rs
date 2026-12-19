@@ -1559,12 +1559,8 @@ impl<'a> Context<'a> {
         }
     }
 
-    /// The UMD global `name` declared with `export as namespace`. Like library signatures, which
-    /// cannot see them, library definitions don't get UMD globals.
+    /// The UMD global `name` declared with `export as namespace`.
     pub fn builtin_umd_value_opt(&mut self, name: &str) -> Option<(ALoc, Type)> {
-        if self.is_global_lib_context() {
-            return None;
-        }
         if let Some((l, t)) = self.inner().builtin_umd_values.get(name) {
             return Some((l.dupe(), t.dupe()));
         }

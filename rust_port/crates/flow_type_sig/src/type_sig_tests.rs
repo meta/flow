@@ -25904,7 +25904,19 @@ Local defs:
                 ),
             ),
         },
-        types: {},
+        types: {
+            "Umd": (
+                7,
+                Ref(
+                    LocalRef(
+                        PackedRefLocal {
+                            ref_loc: 7,
+                            index: 0,
+                        },
+                    ),
+                ),
+            ),
+        },
         strictness_kind: TypeScriptLoose,
     },
 )

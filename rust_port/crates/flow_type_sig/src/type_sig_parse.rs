@@ -1891,6 +1891,35 @@ pub(crate) mod scope {
         }
     }
 
+    fn cjs_export_local_binding<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        exports: &Exports<'arena, 'ast>,
+    ) -> Option<LocalDefNode<'arena, 'ast>> {
+        let ModuleKind::CJSModule(Parsed::ValRef { ref_, .. }) = &exports.kind else {
+            return None;
+        };
+        local_binding_of_ref(scopes, ref_, false)
+            .or_else(|| local_binding_of_ref(scopes, ref_, true))
+    }
+
+    fn cjs_export_namespace_node<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        exports: &Exports<'arena, 'ast>,
+    ) -> Option<LocalDefNode<'arena, 'ast>> {
+        let node = cjs_export_local_binding(scopes, exports)?;
+        let is_ns = matches!(node.0.data().deref(), LocalBinding::NamespaceBinding { .. });
+        is_ns.then_some(node)
+    }
+
+    fn lookup_umd_global_binding<'arena, 'ast>(
+        scopes: &Scopes<'arena, 'ast>,
+        umd_modules: &BTreeMap<FlowSmolStr, (LocNode<'arena>, Rc<RefCell<Exports<'arena, 'ast>>>)>,
+        name: &FlowSmolStr,
+    ) -> Option<BindingNode<'arena, 'ast>> {
+        let (_, exports) = umd_modules.get(name)?;
+        cjs_export_local_binding(scopes, &exports.borrow()).map(BindingNode::LocalBinding)
+    }
+
     /// The local declaration that `exports` directly exports under `name`.
     fn declared_export_direct<'arena, 'ast>(
         scopes: &Scopes<'arena, 'ast>,
@@ -3008,6 +3037,150 @@ pub(crate) mod scope {
             .or_insert_with(|| (tbls.push_loc(id.loc.dupe()), exports));
     }
 
+    /// Registers a bundled builtin module file's exports under `name` in `global`'s module map.
+    pub(crate) fn bind_builtin_module<'arena: 'ast, 'ast>(
+        scopes: &mut Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        global: ScopeId,
+        loc: LocNode<'arena>,
+        name: FlowSmolStr,
+        exports: Rc<RefCell<Exports<'arena, 'ast>>>,
+    ) {
+        let Scope::Global { modules, .. } = scopes.get_mut(global) else {
+            return;
+        };
+        if let Some((existing_loc, _)) = modules.get(&name) {
+            tbls.additional_errors
+                .push(BindingValidation::ModuleOverride {
+                    name,
+                    override_binding_loc: existing_loc.dupe(),
+                    existing_binding_loc: loc,
+                });
+        } else {
+            modules.insert(name, (loc, exports));
+        }
+    }
+
+    /// Merges type-only global `declare namespace X` declarations with a UMD global
+    /// `export as namespace X` whose `export =` target is a namespace, so global libdefs
+    /// (such as `react-dom.d.ts` and `JSX.IntrinsicElements` augmentations) merge into it.
+    pub(crate) fn merge_umd_namespaces<'arena: 'ast, 'ast>(
+        scopes: &mut Scopes<'arena, 'ast>,
+        tbls: &mut Tables<'arena, 'ast>,
+        global: ScopeId,
+        global_wins: bool,
+    ) {
+        let pairs: Vec<(
+            FlowSmolStr,
+            LocalDefNode<'arena, 'ast>,
+            LocalDefNode<'arena, 'ast>,
+        )> = {
+            let Scope::Global {
+                values,
+                types,
+                umd_modules,
+                ..
+            } = scopes.get(global)
+            else {
+                return;
+            };
+            umd_modules
+                .iter()
+                .filter_map(|(name, (_, umd_exports))| {
+                    if values.contains_key(name) {
+                        return None;
+                    }
+                    let umd_ns_node = cjs_export_namespace_node(scopes, &umd_exports.borrow())?;
+                    let Some(BindingNode::LocalBinding(global_node)) = types.get(name) else {
+                        return None;
+                    };
+                    let is_type_only_ns = matches!(
+                        global_node.0.data().deref(),
+                        LocalBinding::NamespaceBinding { values, .. } if values.is_empty()
+                    );
+                    is_type_only_ns.then(|| (name.dupe(), global_node.dupe(), umd_ns_node))
+                })
+                .collect()
+        };
+
+        let saved_strictness_kind = tbls.strictness_kind;
+        for (name, global_node, umd_ns_node) in pairs {
+            if let Scope::Global { types, .. } = scopes.get_mut(global) {
+                types.remove(&name);
+            }
+            if global_node.0.ptr_eq(&umd_ns_node.0) {
+                continue;
+            }
+            let (global_values, global_types, global_strictness) = {
+                let data = global_node.0.data();
+                match data.deref() {
+                    LocalBinding::NamespaceBinding {
+                        values,
+                        types,
+                        strictness_kind,
+                        ..
+                    } => (values.clone(), types.clone(), *strictness_kind),
+                    _ => continue,
+                }
+            };
+            let (umd_id_loc, umd_ns_name, umd_values, umd_types, umd_strictness) = {
+                let data = umd_ns_node.0.data();
+                match data.deref() {
+                    LocalBinding::NamespaceBinding {
+                        id_loc,
+                        name,
+                        values,
+                        types,
+                        strictness_kind,
+                    } => (
+                        id_loc.dupe(),
+                        name.dupe(),
+                        values.clone(),
+                        types.clone(),
+                        *strictness_kind,
+                    ),
+                    _ => continue,
+                }
+            };
+            let (mut existing_values, mut existing_types, new_values, new_types, merge_strictness) =
+                if global_wins {
+                    (
+                        global_values,
+                        global_types,
+                        umd_values,
+                        umd_types,
+                        umd_strictness,
+                    )
+                } else {
+                    (
+                        umd_values,
+                        umd_types,
+                        global_values,
+                        global_types,
+                        global_strictness,
+                    )
+                };
+            tbls.strictness_kind = merge_strictness;
+            merge_namespace_entries(
+                scopes,
+                tbls,
+                &mut existing_values,
+                &mut existing_types,
+                new_values,
+                new_types,
+            );
+            let mut data = umd_ns_node.0.data_mut();
+            *data = LocalBinding::NamespaceBinding {
+                id_loc: umd_id_loc,
+                name: umd_ns_name,
+                values: existing_values,
+                types: existing_types,
+                strictness_kind: umd_strictness,
+            };
+        }
+        tbls.strictness_kind = saved_strictness_kind;
+    }
+
     fn modify_exports<'arena, 'ast>(
         scopes: &mut Scopes<'arena, 'ast>,
         id: ScopeId,
@@ -3399,8 +3572,21 @@ pub(crate) mod scope {
     ) -> Option<(BindingNode<'arena, 'ast>, ScopeId)> {
         loop {
             match scopes.get(id) {
-                Scope::Global { values, .. } => {
-                    return values.get(name).map(|binding| (binding.dupe(), id));
+                Scope::Global {
+                    values,
+                    types,
+                    umd_modules,
+                    ..
+                } => {
+                    return values
+                        .get(name)
+                        .map(|binding| binding.dupe())
+                        .or_else(|| {
+                            (!types.contains_key(name))
+                                .then(|| lookup_umd_global_binding(scopes, umd_modules, name))
+                                .flatten()
+                        })
+                        .map(|binding| (binding, id));
                 }
                 Scope::Module { parent, values, .. } => match values.get(name) {
                     Some(binding) => return Some((binding.dupe(), id)),
@@ -3471,8 +3657,17 @@ pub(crate) mod scope {
         name: &FlowSmolStr,
     ) -> Option<BindingNode<'arena, 'ast>> {
         match scopes.get(id) {
-            Scope::Global { values, .. }
-            | Scope::GlobalAugmentation { values, .. }
+            Scope::Global {
+                values,
+                types,
+                umd_modules,
+                ..
+            } => values.get(name).map(|binding| binding.dupe()).or_else(|| {
+                (!types.contains_key(name))
+                    .then(|| lookup_umd_global_binding(scopes, umd_modules, name))
+                    .flatten()
+            }),
+            Scope::GlobalAugmentation { values, .. }
             | Scope::ModuleAugmentation { values, .. }
             | Scope::DeclareModule { values, .. }
             | Scope::DeclareNamespace { values, .. }
@@ -3673,8 +3868,18 @@ pub(crate) mod scope {
         is_ts: bool,
     ) -> Option<BindingNode<'arena, 'ast>> {
         match scopes.get(id) {
-            Scope::Global { values, types, .. }
-            | Scope::GlobalAugmentation { values, types, .. }
+            Scope::Global {
+                values,
+                types,
+                umd_modules,
+                ..
+            } => lookup_scope(name, values, types, is_ts).or_else(|| {
+                (!values.contains_key(name) && !types.contains_key(name))
+                    .then(|| lookup_umd_global_binding(scopes, umd_modules, name))
+                    .flatten()
+                    .filter(|binding| !is_ts || binds_type_in_ts(binding))
+            }),
+            Scope::GlobalAugmentation { values, types, .. }
             | Scope::ModuleAugmentation { values, types, .. }
             | Scope::DeclareModule { values, types, .. }
             | Scope::DeclareNamespace { values, types, .. }
@@ -3795,8 +4000,20 @@ pub(crate) mod scope {
     ) -> Option<(BindingNode<'arena, 'ast>, ScopeId)> {
         loop {
             match scopes.get(id) {
-                Scope::Global { values, types, .. } => {
-                    return lookup_scope(name, values, types, is_ts).map(|binding| (binding, id));
+                Scope::Global {
+                    values,
+                    types,
+                    umd_modules,
+                    ..
+                } => {
+                    return lookup_scope(name, values, types, is_ts)
+                        .or_else(|| {
+                            (!values.contains_key(name) && !types.contains_key(name))
+                                .then(|| lookup_umd_global_binding(scopes, umd_modules, name))
+                                .flatten()
+                                .filter(|binding| !is_ts || binds_type_in_ts(binding))
+                        })
+                        .map(|binding| (binding, id));
                 }
                 Scope::ConditionalTypeExtends(ConditionalTypeExtends { parent, .. }) => {
                     id = *parent;
@@ -7422,6 +7639,9 @@ pub(crate) mod scope {
         existing_entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
         entry: &(LocNode<'arena>, Parsed<'arena, 'ast>),
     ) -> bool {
+        if existing_node.0.ptr_eq(&new_node.0) {
+            return true;
+        }
         let existing_id_loc = {
             let data = existing_node.0.data();
             match &*data {
@@ -8789,11 +9009,38 @@ pub(crate) mod scope {
         global_this_loc: Loc,
         strictness_kind: TypeStrictnessKind,
     ) {
-        let Scope::Global { values, types, .. } = scopes.get_mut(id) else {
-            panic!("finalize_globalThis must be called after parsing all lib files on global scope")
+        let (mut ns_values, ns_types) = {
+            let Scope::Global {
+                values,
+                types,
+                umd_modules,
+                ..
+            } = scopes.get(id)
+            else {
+                panic!(
+                    "finalize_globalThis must be called after parsing all lib files on global scope"
+                )
+            };
+            let (ns_values, mut ns_types) =
+                namespace_binding_of_values_and_types(id, values, types);
+            for (umd_name, (umd_loc, umd_exports)) in umd_modules {
+                if !values.contains_key(umd_name)
+                    && !types.contains_key(umd_name)
+                    && cjs_export_local_binding(scopes, &umd_exports.borrow())
+                        .is_some_and(|node| binds_type_in_ts(&BindingNode::LocalBinding(node)))
+                {
+                    ns_types.insert(
+                        umd_name.dupe(),
+                        (
+                            umd_loc.dupe(),
+                            val_ref(true, id, umd_loc.dupe(), umd_name.dupe()),
+                        ),
+                    );
+                }
+            }
+            (ns_values, ns_types)
         };
         let name = FlowSmolStr::new_inline("globalThis");
-        let (mut ns_values, ns_types) = namespace_binding_of_values_and_types(id, values, types);
         let loc = tbls.push_loc(global_this_loc);
         // Patch in globalThis so that we can do globalThis.globalThis
         ns_values.insert(
