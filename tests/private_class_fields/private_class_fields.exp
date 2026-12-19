@@ -616,9 +616,9 @@ Cannot get `x.#p` because property `#p` is missing in `Number` [1]. [prop-missin
                       ^^^^
 
 References:
-   test.js:243:36
-   243|   static read(x: PrivateReceiver | number) {
-                                           ^^^^^^ [1]
+   <BUILTINS>/prelude.js:20:15
+    20| declare class Number {}
+                      ^^^^^^ [1]
 
 
 Error --------------------------------------------------------------------------------------------------- test.js:245:27
@@ -630,9 +630,9 @@ Cannot assign `42` to `bad` because `42` [1] is incompatible with `string` [2]. 
                                   ^^ [1]
 
 References:
-   test.js:245:16
-   245|     const bad: typeof p = 42; // Error: the failed lookup doesn't add any
-                       ^^^^^^^^ [2]
+   test.js:242:7
+   242|   #p: string = '';
+              ^^^^^^ [2]
 
 
 
