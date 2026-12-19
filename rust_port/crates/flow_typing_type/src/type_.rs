@@ -4242,14 +4242,6 @@ impl Predicate {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum PredicateConcretetizerVariant {
-    ConcretizeForGeneralPredicateTest,
-    ConcretizeKeepOptimizedUnions,
-    ConcretizeRHSForInstanceOfPredicateTest,
-    ConcretizeRHSForLiteralPredicateTest,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BinaryTest {
     // e1 instanceof e2
@@ -6357,7 +6349,7 @@ pub enum ConcretizationKind {
     /// kept as they are.
     ConcretizeForObjectKit,
     ConcretizeForEnumExhaustiveCheck,
-    ConcretizeForPredicate(PredicateConcretetizerVariant),
+    ConcretizeForPredicate,
     ConcretizeForOperatorsChecking,
     ConcretizeForComputedObjectKeys,
     ConcretizeForObjectAssign,
@@ -12884,25 +12876,6 @@ pub fn string_of_use_op_rec(op: &UseOp) -> String {
     )
 }
 
-pub fn string_of_predicate_concretizer_variant(
-    variant: &PredicateConcretetizerVariant,
-) -> &'static str {
-    match variant {
-        PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest => {
-            "ConcretizeForGeneralPredicateTest"
-        }
-        PredicateConcretetizerVariant::ConcretizeKeepOptimizedUnions => {
-            "ConcretizeKeepOptimizedUnions"
-        }
-        PredicateConcretetizerVariant::ConcretizeRHSForInstanceOfPredicateTest => {
-            "ConcretizeRHSForInstanceOfPredicateTest"
-        }
-        PredicateConcretetizerVariant::ConcretizeRHSForLiteralPredicateTest => {
-            "ConcretizeRHSForLiteralPredicateTest"
-        }
-    }
-}
-
 pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
     match kind {
         ConcretizationKind::Instantiate => "ConcretizeT Instantiate".to_string(),
@@ -12931,14 +12904,11 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
             "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
         }
-        ConcretizationKind::ConcretizeForPredicate(v) => {
-            format!(
-                "ConcretizeT ConcretizeForPredicate({})",
-                string_of_predicate_concretizer_variant(v)
-            )
+        ConcretizationKind::ConcretizeForPredicate => {
+            "ConcretizeT ConcretizeForPredicate".to_string()
         }
         ConcretizationKind::ConcretizeForSentinelPropTest => {
-            "ConcretizeT ConcretizeForPredicate".to_string()
+            "ConcretizeT ConcretizeForSentinelPropTest".to_string()
         }
         ConcretizationKind::ConcretizeForUnusedPromiseCheck => {
             "ConcretizeT ConcretizeForUnusedPromiseCheck".to_string()

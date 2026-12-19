@@ -123,7 +123,6 @@ use flow_typing_type::type_::ObjType;
 use flow_typing_type::type_::OptionalIndexedAccessIndex;
 use flow_typing_type::type_::PlaceholderTData;
 use flow_typing_type::type_::PolyTData;
-use flow_typing_type::type_::PredicateConcretetizerVariant;
 use flow_typing_type::type_::PrivateMemberAccess;
 use flow_typing_type::type_::PrivateMemberAction;
 use flow_typing_type::type_::PropRef;
@@ -1472,23 +1471,73 @@ impl FlowJs {
         )
     }
 
-    pub fn possible_concrete_types_for_predicate<'cx>(
-        predicate_concretizer_variant: PredicateConcretetizerVariant,
+    fn predicate_operand<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        reason: &Reason,
         t: &Type,
+        intercept: &impl Fn(
+            &mut Context<'cx>,
+            &FlowJsEnv,
+            DepthTrace,
+            &Type,
+            &ConcretizeTData,
+            &helpers::TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException>,
     ) -> Result<Vec<Type>, FlowJsException> {
         // Start at unit depth, but leave a limit to the predicate. Trapping it here
         // would let a prefix of the union stand for the entire input.
-        helpers::possible_concrete_types_for_predicate(
-            predicate_concretizer_variant,
+        helpers::concretize_with(
+            None,
+            ConcretizationKind::ConcretizeForPredicate,
             cx,
             env,
             Some(DepthTrace::dummy_trace()),
-            reason,
+            reason_of_t(t),
             t,
+            intercept,
         )
+    }
+
+    /// Split a union unless the predicate can refine it whole.
+    pub fn possible_concrete_types_for_predicate<'cx>(
+        keep_union: fn(&union_rep::UnionRep) -> bool,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        t: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        Self::predicate_operand(cx, env, t, &|cx, env, trace, l, u, recur| {
+            if let TypeInner::UnionT(_, rep) = l.deref() {
+                let keep = keep_union(rep);
+                if keep {
+                    u.collector.add(l.dupe());
+                }
+                return Ok(keep);
+            }
+            helpers::concretize_bound(cx, env, trace, l, u, recur)
+        })
+    }
+
+    /// The class or construct signature on the right of `instanceof` may be polymorphic.
+    pub fn possible_concrete_types_for_instanceof<'cx>(
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        t: &Type,
+    ) -> Result<Vec<Type>, FlowJsException> {
+        Self::predicate_operand(cx, env, t, &|cx, env, trace, l, u, recur| {
+            if let TypeInner::DefT(reason_tapp, deref!(DefTInner::PolyT(poly))) = l.deref() {
+                let instance = instantiation_helpers::instantiate_poly_default_args(
+                    cx,
+                    env,
+                    trace,
+                    &u.reason,
+                    reason_tapp,
+                    poly,
+                )?;
+                recur(cx, env, trace, &instance)?;
+                return Ok(true);
+            }
+            helpers::concretize_bound(cx, env, trace, l, u, recur)
+        })
     }
 
     pub fn possible_concrete_types_for_sentinel_prop_test<'cx>(

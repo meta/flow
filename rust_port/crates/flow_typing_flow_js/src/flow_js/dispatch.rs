@@ -8666,24 +8666,21 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, _),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForSentinelPropTest
-                    | ConcretizationKind::ConcretizeForPredicate(
-                        PredicateConcretetizerVariant::ConcretizeRHSForLiteralPredicateTest,
-                    ),
+                kind: ConcretizationKind::ConcretizeForSentinelPropTest,
                 collector,
                 ..
             },
         ) => {
             collector.add(l.dupe());
         }
-        // A maybe filter takes the union whole. Runtime key enumeration splits an optional slot.
+        // Filters and predicates can take a union whole. Runtime key enumeration splits a slot.
         (
             UnionT(..),
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForNullishFilter
-                    | ConcretizationKind::ConcretizeForKeys,
+                    | ConcretizationKind::ConcretizeForKeys
+                    | ConcretizationKind::ConcretizeForPredicate,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -8714,19 +8711,6 @@ fn __flow_impl<'cx>(
                 }
             };
             data.collector.add(t);
-        }
-        (
-            UnionT(_, rep),
-            ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForPredicate(
-                        PredicateConcretetizerVariant::ConcretizeKeepOptimizedUnions,
-                    ),
-                collector,
-                ..
-            },
-        ) if rep.can_keep_in_predicate() => {
-            collector.add(l.dupe());
         }
         // No member of a union of literals is an object: `Object.values` reports the union once.
         (
@@ -9664,7 +9648,7 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForHooklike
                     | ConcretizationKind::ConcretizeForDefaultProps
-                    | ConcretizationKind::ConcretizeForPredicate(_),
+                    | ConcretizationKind::ConcretizeForPredicate,
                 collector,
                 ..
             },
@@ -9823,39 +9807,19 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // Special case for `_ instanceof C` where C is polymorphic
-        #[rustfmt::skip]
+        // A predicate may instantiate a bare polymorphic value before collecting it.
         (
-            DefT(reason_tapp, deref!(PolyT(deref!(PolyTData {
-                tparams_loc, tparams: ids, t_out: t, ..
-            })))),
+            DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                reason: reason_op,
-                kind:
-                    ConcretizationKind::ConcretizeForPredicate(
-                        PredicateConcretetizerVariant::ConcretizeRHSForInstanceOfPredicateTest,
-                    ),
+                kind: ConcretizationKind::ConcretizeForPredicate,
                 ..
             },
-        ) => {
-            let new_l = instantiate_poly_default_args(
-                cx,
-                env,
-                trace,
-                unknown_use(),
-                reason_op,
-                reason_tapp,
-                tparams_loc.dupe(),
-                Vec1::try_from_vec(ids.to_vec()).unwrap(),
-                t.dupe(),
-            )?;
-            rec_flow(cx, env, trace, (&new_l, u))?;
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForPredicate(_)
+                    ConcretizationKind::ConcretizeForPredicate
                     | ConcretizationKind::ConcretizeKeepPoly
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForDefaultProps
@@ -10174,7 +10138,7 @@ fn __flow_impl<'cx>(
             NominalT { .. },
             ConcretizeTData {
                 reason: _,
-                kind: ConcretizationKind::ConcretizeForPredicate(_),
+                kind: ConcretizationKind::ConcretizeForPredicate,
                 collector,
                 ..
             },
@@ -10227,7 +10191,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForOperatorsChecking
-                    | ConcretizationKind::ConcretizeForPredicate(_)
+                    | ConcretizationKind::ConcretizeForPredicate
                     | ConcretizationKind::ConcretizeForSentinelPropTest,
                 collector,
                 ..

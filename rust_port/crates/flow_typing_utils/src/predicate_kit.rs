@@ -48,7 +48,6 @@ use flow_typing_type::type_::NominalTypeInner;
 use flow_typing_type::type_::ObjKind;
 use flow_typing_type::type_::PolyTData;
 use flow_typing_type::type_::Predicate;
-use flow_typing_type::type_::PredicateConcretetizerVariant;
 use flow_typing_type::type_::PredicateInner;
 use flow_typing_type::type_::PropertyInner;
 use flow_typing_type::type_::ROArrayATData;
@@ -128,18 +127,16 @@ enum PropGuard {
     PropGuardNotVoid,
 }
 
-fn concretization_variant_of_predicate(p: &Predicate) -> PredicateConcretetizerVariant {
-    match p.deref() {
+fn keep_union_for_predicate(p: &Predicate) -> fn(&union_rep::UnionRep) -> bool {
+    let test = match p.deref() {
+        PredicateInner::NotP(inner) => inner.deref(),
+        test => test,
+    };
+    match test {
         PredicateInner::MaybeP | PredicateInner::TruthyP | PredicateInner::LatentP(..) => {
-            PredicateConcretetizerVariant::ConcretizeKeepOptimizedUnions
+            union_rep::UnionRep::can_keep_in_predicate
         }
-        PredicateInner::NotP(inner) => match inner.deref() {
-            PredicateInner::MaybeP | PredicateInner::TruthyP | PredicateInner::LatentP(..) => {
-                PredicateConcretetizerVariant::ConcretizeKeepOptimizedUnions
-            }
-            _ => PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
-        },
-        _ => PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
+        _ => |_| false,
     }
 }
 
@@ -168,28 +165,40 @@ struct RefinedGeneric {
 // does not depend on the member of the refined type being tested, so it is concretized once
 // instead of once per member.
 #[derive(Default)]
-struct RhsConcretizations(RefCell<Vec<(Type, PredicateConcretetizerVariant, Rc<[Type]>)>>);
+struct RhsConcretizations(RefCell<Vec<(Type, BinaryTest, Rc<[Type]>)>>);
 
 impl RhsConcretizations {
     fn get_or_concretize<'cx>(
         &self,
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
-        variant: PredicateConcretetizerVariant,
+        test: &BinaryTest,
         r: &Type,
     ) -> Result<Rc<[Type]>, FlowJsException> {
+        // A sentinel compares its property by equality. The name and location do not
+        // affect the right operand, so it shares the result of a direct equality test.
+        let key = match test {
+            BinaryTest::SentinelProp(_) => &BinaryTest::EqTest,
+            _ => test,
+        };
         if let Some((_, _, ts)) = self
             .0
             .borrow()
             .iter()
-            .find(|(t, v, _)| t.ptr_eq(r) && *v == variant)
+            .find(|(t, b, _)| t.ptr_eq(r) && b == key)
         {
             return Ok(ts.dupe());
         }
-        let ts: Rc<[Type]> =
-            FlowJs::possible_concrete_types_for_predicate(variant, cx, env, reason_of_t(r), r)?
-                .into();
-        self.0.borrow_mut().push((r.dupe(), variant, ts.dupe()));
+        let ts: Rc<[Type]> = match test {
+            BinaryTest::InstanceofTest => {
+                FlowJs::possible_concrete_types_for_instanceof(cx, env, r)?
+            }
+            BinaryTest::EqTest | BinaryTest::SentinelProp(_) => {
+                FlowJs::possible_concrete_types_for_predicate(|_| true, cx, env, r)?
+            }
+        }
+        .into();
+        self.0.borrow_mut().push((r.dupe(), key.clone(), ts.dupe()));
         Ok(ts)
     }
 }
@@ -328,7 +337,7 @@ fn concretize_and_run_predicate<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    variant: PredicateConcretetizerVariant,
+    keep_union: fn(&union_rep::UnionRep) -> bool,
     result_collector: &PredicateResultCollector,
     predicate_no_concretization: &dyn Fn(
         &mut Context<'cx>,
@@ -342,7 +351,7 @@ fn concretize_and_run_predicate<'cx>(
         env,
         trace,
         l,
-        variant,
+        keep_union,
         result_collector,
         predicate_no_concretization,
         &RefinedBoundedTypes::default(),
@@ -354,7 +363,7 @@ fn concretize_and_run_predicate_memo<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    variant: PredicateConcretetizerVariant,
+    keep_union: fn(&union_rep::UnionRep) -> bool,
     result_collector: &PredicateResultCollector,
     predicate_no_concretization: &dyn Fn(
         &mut Context<'cx>,
@@ -364,8 +373,7 @@ fn concretize_and_run_predicate_memo<'cx>(
     ) -> Result<(), FlowJsException>,
     refined_bounded_types: &RefinedBoundedTypes,
 ) -> Result<(), FlowJsException> {
-    let reason = reason_of_t(l);
-    let ts = FlowJs::possible_concrete_types_for_predicate(variant, cx, env, reason, l)?;
+    let ts = FlowJs::possible_concrete_types_for_predicate(keep_union, cx, env, l)?;
     // Runs the predicate on a single concretized member `t`, reporting into `rc`.
     let mut process_one = |t: &Type,
                            rc: &PredicateResultCollector|
@@ -407,7 +415,7 @@ fn concretize_and_run_predicate_memo<'cx>(
                     &bound_env,
                     trace,
                     &bound,
-                    variant.clone(),
+                    keep_union,
                     &bound_result_collector,
                     predicate_no_concretization,
                     refined_bounded_types,
@@ -477,16 +485,7 @@ fn concretize_binary_rhs_and_run_binary_predicate<'cx>(
     result_collector: &PredicateResultCollector,
     rhs_concretizations: &RhsConcretizations,
 ) -> Result<(), FlowJsException> {
-    let variant = match b {
-        BinaryTest::InstanceofTest => {
-            PredicateConcretetizerVariant::ConcretizeRHSForInstanceOfPredicateTest
-        }
-        BinaryTest::SentinelProp(_) => {
-            PredicateConcretetizerVariant::ConcretizeRHSForLiteralPredicateTest
-        }
-        BinaryTest::EqTest => PredicateConcretetizerVariant::ConcretizeRHSForLiteralPredicateTest,
-    };
-    let ts = rhs_concretizations.get_or_concretize(cx, env, variant, r)?;
+    let ts = rhs_concretizations.get_or_concretize(cx, env, b, r)?;
     for r in ts.iter() {
         binary_predicate(cx, env, trace, sense, b, l, r, result_collector)?;
     }
@@ -567,7 +566,7 @@ fn predicate_no_concretization<'cx>(
                 env,
                 trace,
                 l,
-                concretization_variant_of_predicate(p1),
+                keep_union_for_predicate(p1),
                 &intermediate_result_collector,
                 &|cx, trace, rc, l| {
                     predicate_no_concretization(
@@ -592,7 +591,7 @@ fn predicate_no_concretization<'cx>(
                     env,
                     trace,
                     t,
-                    concretization_variant_of_predicate(p2),
+                    keep_union_for_predicate(p2),
                     result_collector,
                     &|cx, trace, rc, l| {
                         predicate_no_concretization(
@@ -617,7 +616,7 @@ fn predicate_no_concretization<'cx>(
                 env,
                 trace,
                 l,
-                concretization_variant_of_predicate(p1),
+                keep_union_for_predicate(p1),
                 result_collector,
                 &|cx, trace, rc, l| {
                     predicate_no_concretization(
@@ -637,7 +636,7 @@ fn predicate_no_concretization<'cx>(
                 env,
                 trace,
                 l,
-                concretization_variant_of_predicate(p2),
+                keep_union_for_predicate(p2),
                 result_collector,
                 &|cx, trace, rc, l| {
                     predicate_no_concretization(
@@ -2905,13 +2904,7 @@ fn instanceof_test<'cx>(
         };
         let concretize_sig =
             |cx: &mut Context<'_>, t: &Type| -> Result<Vec<Type>, FlowJsException> {
-                FlowJs::possible_concrete_types_for_predicate(
-                    PredicateConcretetizerVariant::ConcretizeRHSForInstanceOfPredicateTest,
-                    cx,
-                    env,
-                    reason_of_t(t),
-                    t,
-                )
+                FlowJs::possible_concrete_types_for_instanceof(cx, env, t)
             };
         let mut construct_returns =
             flow_js_utils::collect_construct_return_ts(&concretize, &concretize_sig, cx, right_t)?;
@@ -2972,7 +2965,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &arrt,
-                PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
+                |_| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right),
             )?;
@@ -2997,7 +2990,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &arrt,
-                PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
+                |_| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, false, l, &right),
             )?;
@@ -3059,7 +3052,7 @@ fn instanceof_test<'cx>(
                     env,
                     trace,
                     super_c,
-                    PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
+                    |_| false,
                     result_collector,
                     &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right_clone),
                 )?;
@@ -3184,7 +3177,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &obj_proto,
-                PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
+                |_| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right_clone),
             )?;
@@ -3208,7 +3201,7 @@ fn instanceof_test<'cx>(
                 env,
                 trace,
                 &fun_proto,
-                PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
+                |_| false,
                 result_collector,
                 &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, true, l, &right_clone),
             )?;
@@ -3304,7 +3297,7 @@ fn instanceof_test<'cx>(
                     env,
                     trace,
                     super_c,
-                    PredicateConcretetizerVariant::ConcretizeForGeneralPredicateTest,
+                    |_| false,
                     result_collector,
                     &|cx, trace, rc, l| instanceof_test(cx, env, trace, rc, false, l, &right_clone),
                 )?;
@@ -4090,7 +4083,7 @@ pub(super) fn run_predicate<'cx>(
         env,
         DepthTrace::unit_trace(),
         t,
-        concretization_variant_of_predicate(p),
+        keep_union_for_predicate(p),
         &result_collector,
         &|cx, trace, rc, l| {
             predicate_no_concretization(cx, env, trace, rc, l, p, &rhs_concretizations)

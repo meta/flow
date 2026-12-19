@@ -4388,25 +4388,6 @@ pub(super) fn add_specialized_callee_method_action(
     }
 }
 
-pub(super) fn possible_concrete_types_for_predicate<'cx>(
-    predicate_concretizer_variant: PredicateConcretetizerVariant,
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForPredicate(predicate_concretizer_variant),
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
 pub(super) fn all_possible_concrete_types<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,

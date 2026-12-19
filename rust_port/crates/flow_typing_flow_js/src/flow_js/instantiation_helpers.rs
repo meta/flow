@@ -186,20 +186,16 @@ pub(super) fn instantiate_poly_call_or_new<'cx>(
     }
 }
 
-/// Instantiate a polymorphic definition with stated bound or 'any' for args  
-/// Needed only for `instanceof` refis and React.PropTypes.instanceOf types  
+/// Instantiate a polymorphic `instanceof` operand with the default refinement arguments.
 pub(super) fn instantiate_poly_default_args<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
-    use_op: UseOp,
     reason_op: &Reason,
     reason_tapp: &Reason,
-    tparams_loc: ALoc,
-    xs: Vec1<TypeParam>,
-    t: Type,
+    poly: &PolyTData,
 ) -> Result<Type, FlowJsException> {
-    // Remember: other_bound might refer to other type params
+    let xs = Vec1::try_from_vec(poly.tparams.to_vec()).expect("PolyT has type parameters");
     let ts: Vec<(Type, Option<ALoc>)> = xs
         .iter()
         .map(|_| {
@@ -213,11 +209,11 @@ pub(super) fn instantiate_poly_default_args<'cx>(
         cx,
         env,
         trace,
-        use_op,
+        unknown_use(),
         reason_op,
         reason_tapp,
         None,
-        (tparams_loc, xs, t),
+        (poly.tparams_loc.dupe(), xs, poly.t_out.dupe()),
         ts,
     )?;
     Ok(t)
