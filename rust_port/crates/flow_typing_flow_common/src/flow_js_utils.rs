@@ -2235,8 +2235,7 @@ pub fn primitive_wrapper(def: &DefTInner) -> Option<&'static str> {
 pub fn object_like_op(u: &ConcretizeTData) -> bool {
     matches!(
         u.kind,
-        ConcretizationKind::ConcretizeForGetProp
-            | ConcretizationKind::ConcretizeForGetProto
+        ConcretizationKind::ConcretizeForGetProto
             | ConcretizationKind::ConcretizeForKeys
             | ConcretizationKind::ConcretizeForHasOwnProp
             | ConcretizationKind::ConcretizeForValues

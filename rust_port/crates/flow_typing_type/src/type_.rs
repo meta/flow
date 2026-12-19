@@ -6393,16 +6393,12 @@ pub enum ConcretizationKind {
     /// intersection whole, for the read to look the property up in its members in turn. The types
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForTestProp,
-    /// For the object of a lookup ([LookupData]): keeps an intersection whole, for the lookup to
-    /// go through its members in turn, and so are unions of literals of one kind. The types are
-    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    /// The receiver of a property read or a step up its prototype chain. Keep intersections
+    /// and optimized literal unions whole where they were reached.
     ConcretizeForLookup,
     /// For the receiver of a method call ([MethodTData]). Keep intersections and unions of
     /// literals of one kind whole where they were reached, and bounded receivers as `this`.
     ConcretizeForMethod,
-    /// For the receiver of a property read ([GetPropTData]). Intersections and unions of
-    /// literals of one kind are kept whole where they were reached.
-    ConcretizeForGetProp,
     ConcretizeForSentinelPropTest,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
@@ -12949,7 +12945,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
         ConcretizationKind::ConcretizeForMethod => "ConcretizeT ConcretizeForMethod".to_string(),
-        ConcretizationKind::ConcretizeForGetProp => "ConcretizeT ConcretizeForGetProp".to_string(),
         ConcretizationKind::ConcretizeForMatchArg => {
             "ConcretizeT ConcretizeForMatchArg".to_string()
         }

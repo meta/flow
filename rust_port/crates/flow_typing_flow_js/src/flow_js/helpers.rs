@@ -1435,8 +1435,7 @@ pub(super) fn handle_placeholder<'cx>(
         // the react kit itself.
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForGetProp
-                | ConcretizationKind::ConcretizeForSpecialize
+                ConcretizationKind::ConcretizeForSpecialize
                 | ConcretizationKind::ConcretizeForOperatorsChecking
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
