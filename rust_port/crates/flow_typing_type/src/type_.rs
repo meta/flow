@@ -6351,8 +6351,9 @@ pub enum ConcretizationKind {
     ConcretizeForEnumExhaustiveCheck,
     ConcretizeForPredicate,
     ConcretizeForOperatorsChecking,
-    ConcretizeForComputedObjectKeys,
-    ConcretizeForObjectAssign,
+    /// Distribute over unions and concretize intersection members in place. Stop before
+    /// following generic and opaque upper bounds, keeping the bounded type's identity.
+    Distribute,
     /// For `Object.values`.
     ConcretizeForObjectValues,
     ConcretizeForValues,
@@ -6382,9 +6383,6 @@ pub enum ConcretizationKind {
     /// concretized in place. The conversion narrows bounds and decides whether to
     /// expand key sets and template literals.
     PropertyKey,
-    /// Distribute over unions, keeping polymorphic types and whole intersections with their
-    /// members concretized in place, for destructuring and constructor returns.
-    ConcretizeKeepPoly,
     /// For the rest of an array from an element on, in an array pattern or a rest parameter.
     ConcretizeForArrRest,
     /// For the rest of an object: keeps an intersection whole, and a type known only through its
@@ -12943,12 +12941,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForOperatorsChecking => {
             "ConcretizeT ConcretizeForOperatorsChecking".to_string()
         }
-        ConcretizationKind::ConcretizeForComputedObjectKeys => {
-            "ConcretizeT ConcretizeForComputedObjectKeys".to_string()
-        }
-        ConcretizationKind::ConcretizeForObjectAssign => {
-            "ConcretizeT ConcretizeForObjectAssign".to_string()
-        }
+        ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
         ConcretizationKind::ConcretizeForObjectValues => {
             "ConcretizeT ConcretizeForObjectValues".to_string()
         }
@@ -12967,7 +12960,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForConstructor".to_string()
         }
         ConcretizationKind::PropertyKey => "ConcretizeT PropertyKey".to_string(),
-        ConcretizationKind::ConcretizeKeepPoly => "ConcretizeT ConcretizeKeepPoly".to_string(),
         ConcretizationKind::ConcretizeForArrRest => "ConcretizeT ConcretizeForArrRest".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
         ConcretizationKind::ConcretizeForTestProp => {

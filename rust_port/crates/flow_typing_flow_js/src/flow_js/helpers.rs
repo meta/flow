@@ -1277,19 +1277,6 @@ fn handle_bounded<'cx>(
             cont(cx, env, trace, bound)?;
             Ok(true)
         }
-        // A computed object key keeps its identity, over each member of a union bound.
-        ConcretizeTData {
-            kind: ConcretizationKind::ConcretizeForComputedObjectKeys,
-            ..
-        } => {
-            if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union(cx, env, trace, reason, bound, bounded_id, cont)
-            } else if is_concrete(bound) {
-                Ok(false)
-            } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
-            }
-        }
         // A match argument keeps its identity. The exhaustiveness check takes its bound apart and
         // puts the identity back on what the patterns leave of it.
         ConcretizeTData {
@@ -1453,7 +1440,6 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForOperatorsChecking
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
-                | ConcretizationKind::ConcretizeForComputedObjectKeys
                 | ConcretizationKind::ConcretizeForOptionalChain
                 | ConcretizationKind::ConcretizeForStatics
                 | ConcretizationKind::ConcretizeAll
@@ -5136,7 +5122,7 @@ pub(super) fn possible_concrete_types_for_object_assign<'cx>(
 ) -> Result<Vec<Type>, FlowJsException> {
     possible_concrete_types(
         None,
-        ConcretizationKind::ConcretizeForObjectAssign,
+        ConcretizationKind::Distribute,
         cx,
         env,
         trace,
@@ -5190,14 +5176,21 @@ pub(super) fn possible_concrete_types_keep_poly<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::ConcretizeKeepPoly,
+        ConcretizationKind::Distribute,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            if matches!(l.deref(), TypeInner::DefT(_, deref!(DefTInner::PolyT(_)))) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            concretize_bound(cx, env, trace, l, u, recur)
+        },
     )
 }
 
@@ -5226,14 +5219,41 @@ pub(super) fn possible_concrete_types_for_computed_object_keys<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::ConcretizeForComputedObjectKeys,
+        ConcretizationKind::Distribute,
         cx,
         env,
         trace,
         reason,
         t,
+        &|cx, env, trace, l, u, recur| {
+            if let TypeInner::PlaceholderT(data) = l.deref()
+                && env.restrictive_placeholders()
+            {
+                recur(cx, env, trace, &env.placeholder_bound(data))?;
+                return Ok(true);
+            }
+            // Keep the key's identity over each member of a union bound, but don't
+            // distribute an intersection bound.
+            with_bound(
+                cx,
+                env,
+                trace,
+                l,
+                empty_success(u),
+                recur,
+                |cx, reason, bound, id| {
+                    if matches!(bound.deref(), TypeInner::UnionT(..)) {
+                        distribute_union(cx, env, trace, reason, bound, id, recur)
+                    } else if is_concrete(bound) {
+                        Ok(false)
+                    } else {
+                        wait_for_concrete_bound(cx, env, trace, reason, bound, id, recur)
+                    }
+                },
+            )
+        },
     )
 }
 

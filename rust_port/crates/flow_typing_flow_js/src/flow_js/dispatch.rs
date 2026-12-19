@@ -9650,15 +9650,13 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForEnumExhaustiveCheck
                     | ConcretizationKind::ConcretizeForOperatorsChecking
                     | ConcretizationKind::ConcretizeForSentinelPropTest
-                    | ConcretizationKind::ConcretizeForComputedObjectKeys
-                    | ConcretizationKind::ConcretizeForObjectAssign
+                    | ConcretizationKind::Distribute
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::PropertyKey
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForObjectValues
-                    | ConcretizationKind::ConcretizeKeepPoly
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeForStatics
@@ -9800,12 +9798,20 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
+        // A caller can keep a polymorphic definition before instantiation or inspect
+        // a placeholder's bound before collecting it.
+        (
+            DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
+            ConcretizeTData {
+                kind: ConcretizationKind::Distribute,
+                ..
+            },
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForPredicate
-                    | ConcretizationKind::ConcretizeKeepPoly
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForDefaultProps
                     | ConcretizationKind::ConcretizeForReactKit,
@@ -10045,11 +10051,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForObjectAssign
-                    | ConcretizationKind::ConcretizeKeepPoly
-                    | ConcretizationKind::ConcretizeForElem
-                    | ConcretizationKind::ConcretizeForComputedObjectKeys,
+                kind: ConcretizationKind::Distribute | ConcretizationKind::ConcretizeForElem,
                 collector,
                 ..
             },
