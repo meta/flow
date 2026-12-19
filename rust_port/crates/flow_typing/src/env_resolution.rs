@@ -3389,6 +3389,7 @@ fn resolve<'cx>(
         Def::GeneratorNext(gen_info) => resolve_generator_next(cx, def_reason, gen_info)?,
         Def::DeclaredNamespace(loc, ns, _) => resolve_declare_namespace(cx, loc.dupe(), ns)?,
         Def::MissingThisAnnot => any_t::at(AnySource::AnyError(None), id_loc.dupe()),
+        Def::ObjectThis(_) => any_t::untyped(def_reason),
     };
 
     flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {
@@ -3511,6 +3512,11 @@ fn entries_of_def(
                     env_api::DefLocType::FunctionThisLoc,
                     function_loc.dupe(),
                 ));
+            }
+            Def::ObjectThis(data) => {
+                for entry in data.this_write_locs.iter() {
+                    acc.insert(entry.dupe());
+                }
             }
             _ => {}
         }

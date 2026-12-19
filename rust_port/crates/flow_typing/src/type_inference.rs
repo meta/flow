@@ -871,6 +871,7 @@ fn initialize_env_with_mode<'cx>(
             react_jsx,
             cx.is_ts_module_augmentation(),
             is_ambient_file,
+            cx.object_this(),
             &jsdoc_types,
             assertion_calls,
             &info,

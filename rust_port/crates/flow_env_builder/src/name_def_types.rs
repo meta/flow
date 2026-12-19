@@ -409,6 +409,17 @@ pub struct ImportData {
 }
 
 #[derive(Clone)]
+pub struct ObjectThisDefData {
+    pub obj_loc: ALoc,
+    pub obj: ast::expression::Object<ALoc, ALoc>,
+    /// `fn_loc` for each direct object-`this` member without an explicit `this` param
+    /// that references `this`.
+    pub member_this_locs: Vec<ALoc>,
+    pub this_write_locs: EnvSet<ALoc>,
+    pub tparams_map: TparamsMap,
+}
+
+#[derive(Clone)]
 pub enum Def {
     Binding(Box<Binding>),
     MatchCasePattern(Box<MatchCasePatternData>),
@@ -444,6 +455,7 @@ pub enum Def {
     GeneratorNext(Box<GeneratorNextDef>),
     DeclaredNamespace(ALoc, ast::statement::DeclareNamespace<ALoc, ALoc>, bool),
     MissingThisAnnot,
+    ObjectThis(Box<ObjectThisDefData>),
 }
 
 pub mod print {
@@ -679,6 +691,9 @@ pub mod print {
                 format!("import alias {}", loc.debug_to_string(false))
             }
             Def::MissingThisAnnot => "this (missing)".to_string(),
+            Def::ObjectThis(data) => {
+                format!("object this {}", data.obj_loc.debug_to_string(false))
+            }
         }
     }
 

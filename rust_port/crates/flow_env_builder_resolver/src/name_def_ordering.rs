@@ -1364,6 +1364,16 @@ where
         Ok(())
     }
 
+    fn object(&mut self, loc: &ALoc, expr: &ast::expression::Object<ALoc, ALoc>) -> Result<(), !> {
+        if !self.named_only_for_synthesis && self.cx.object_this() {
+            let obj_this_key = EnvKey::new(DefLocType::FunctionThisLoc, loc.dupe());
+            if env_api::has_assigning_write(obj_this_key.dupe(), self.env_entries) {
+                self.add(loc.dupe(), obj_this_key);
+            }
+        }
+        flow_parser::ast_visitor::object_default(self, loc, expr)
+    }
+
     fn function_(&mut self, loc: &ALoc, expr: &Function<ALoc, ALoc>) -> Result<(), !> {
         let id = &expr.id;
         let params = &expr.params;
@@ -1797,6 +1807,7 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                     exprs.into_iter().fold(acc, |acc, e| {
                         if flow_env_builder::name_def::expression_is_definitely_synthesizable(
                             autocomplete_hooks,
+                            cx.object_this(),
                             e,
                         ) {
                             depends_of_expression::<Cx, Fl>(
@@ -3899,6 +3910,184 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
         Def::Enum { .. } => EnvMap::empty(),
         Def::Import(_) => EnvMap::empty(),
         Def::MissingThisAnnot => EnvMap::empty(),
+        Def::ObjectThis(data) => {
+            use ast::expression::object::Key;
+            use ast::expression::object::NormalProperty;
+            use ast::expression::object::Property;
+            use flow_env_builder::object_this;
+
+            let mut state = depends_of_tparams_map::<Cx, Fl>(
+                cx,
+                this_super_dep_loc_map,
+                env_values,
+                env_entries,
+                providers,
+                declare_namespace_read_paths,
+                refinement_of_id,
+                &data.tparams_map,
+                EnvMap::empty(),
+            );
+            let jsdoc_types = cx.jsdoc_types();
+            for prop in data.obj.properties.iter() {
+                match prop {
+                    Property::SpreadProperty(spread) => {
+                        state = depends_of_expression::<Cx, Fl>(
+                            cx,
+                            this_super_dep_loc_map,
+                            env_values,
+                            env_entries,
+                            providers,
+                            declare_namespace_read_paths,
+                            refinement_of_id,
+                            false,
+                            false,
+                            &spread.argument,
+                            state,
+                        );
+                    }
+                    Property::NormalProperty(normal_prop) => {
+                        let prop_jsdoc = jsdoc_types.object_property(normal_prop.loc());
+                        let key = match normal_prop {
+                            NormalProperty::Init { key, .. }
+                            | NormalProperty::Method { key, .. }
+                            | NormalProperty::Get { key, .. }
+                            | NormalProperty::Set { key, .. } => key,
+                        };
+                        if let Key::Computed(ck) = key {
+                            state = depends_of_expression::<Cx, Fl>(
+                                cx,
+                                this_super_dep_loc_map,
+                                env_values,
+                                env_entries,
+                                providers,
+                                declare_namespace_read_paths,
+                                refinement_of_id,
+                                false,
+                                false,
+                                &ck.expression,
+                                state,
+                            );
+                        }
+                        if let Some(a) = prop_jsdoc {
+                            state = depends_of_annotation::<Cx, Fl>(
+                                cx,
+                                this_super_dep_loc_map,
+                                env_values,
+                                env_entries,
+                                providers,
+                                declare_namespace_read_paths,
+                                refinement_of_id,
+                                &data.tparams_map,
+                                a,
+                                state,
+                            );
+                        }
+                        let fn_member = match normal_prop {
+                            NormalProperty::Method {
+                                value: (fn_loc, func),
+                                ..
+                            } => Some((object_this::ObjectThisMemberKind::Method, fn_loc, func)),
+                            NormalProperty::Get {
+                                value: (fn_loc, func),
+                                ..
+                            } => Some((object_this::ObjectThisMemberKind::Get, fn_loc, func)),
+                            NormalProperty::Set {
+                                value: (fn_loc, func),
+                                ..
+                            } => Some((object_this::ObjectThisMemberKind::Set, fn_loc, func)),
+                            NormalProperty::Init { .. } => None,
+                        };
+                        match fn_member {
+                            Some((kind, fn_loc, func)) => {
+                                let deferred_key =
+                                    EnvKey::new(DefLocType::ExpressionLoc, fn_loc.dupe());
+                                let skip_body = kind == object_this::ObjectThisMemberKind::Set
+                                    || env_api::has_assigning_write(deferred_key, env_entries)
+                                    || (object_this::uses_this(func)
+                                        && !object_this::has_explicit_this_param(
+                                            kind, func, prop_jsdoc,
+                                        ))
+                                    || object_this::has_known_return_type(
+                                        kind,
+                                        fn_loc,
+                                        func,
+                                        prop_jsdoc,
+                                        &BTreeMap::new(),
+                                    );
+                                let synth_kind = if skip_body {
+                                    FunctionSynthKind::FunctionSynthesizable
+                                } else {
+                                    FunctionSynthKind::MissingReturn(fn_loc.dupe())
+                                };
+                                state = depends_of_fun::<Cx, Fl>(
+                                    cx,
+                                    autocomplete_hooks,
+                                    this_super_dep_loc_map,
+                                    env_values,
+                                    env_entries,
+                                    providers,
+                                    declare_namespace_read_paths,
+                                    refinement_of_id,
+                                    id_loc.dupe(),
+                                    &synth_kind,
+                                    &data.tparams_map,
+                                    &[],
+                                    &Default::default(),
+                                    &Default::default(),
+                                    func,
+                                    state,
+                                );
+                            }
+                            None => {
+                                if let NormalProperty::Init { value, .. } = normal_prop {
+                                    if let ExpressionInner::ArrowFunction { inner: func, .. } =
+                                        value.deref()
+                                        && !matches!(
+                                            func.return_,
+                                            ast::function::ReturnAnnot::Missing(_)
+                                        )
+                                    {
+                                        state = depends_of_fun::<Cx, Fl>(
+                                            cx,
+                                            autocomplete_hooks,
+                                            this_super_dep_loc_map,
+                                            env_values,
+                                            env_entries,
+                                            providers,
+                                            declare_namespace_read_paths,
+                                            refinement_of_id,
+                                            id_loc.dupe(),
+                                            &FunctionSynthKind::FunctionSynthesizable,
+                                            &data.tparams_map,
+                                            &[],
+                                            &Default::default(),
+                                            &Default::default(),
+                                            func,
+                                            state,
+                                        );
+                                    } else {
+                                        state = depends_of_expression::<Cx, Fl>(
+                                            cx,
+                                            this_super_dep_loc_map,
+                                            env_values,
+                                            env_entries,
+                                            providers,
+                                            declare_namespace_read_paths,
+                                            refinement_of_id,
+                                            false,
+                                            false,
+                                            value,
+                                            state,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            state
+        }
     }
 }
 
@@ -4026,7 +4215,8 @@ fn recursively_resolvable(def: &Def) -> bool {
         | Def::OpAssign(_)
         | Def::Function(_)
         | Def::Enum { .. }
-        | Def::Import(_) => false,
+        | Def::Import(_)
+        | Def::ObjectThis(_) => false,
     }
 }
 
@@ -4179,6 +4369,7 @@ fn annotation_locs(
         | Def::ImportAlias(..)
         | Def::MissingThisAnnot
         | Def::GeneratorNext(deref!(GeneratorNextDef::Annotated(_))) => vec![],
+        Def::ObjectThis(_) => vec![],
         // TODO
         Def::Update { .. } | Def::MemberAssign(_) | Def::OpAssign(_) => vec![],
     }
@@ -4456,6 +4647,11 @@ pub fn build_graph<A: Clone, B: Clone, Cx: Context, F: Flow<Cx = Cx>>(
                 for this_super_kind_and_loc in locs.iter() {
                     this_super_dep_loc_map
                         .insert(this_super_kind_and_loc.dupe(), kind_and_loc.dupe());
+                }
+            }
+            Def::ObjectThis(data) => {
+                for this_kind_and_loc in data.this_write_locs.iter() {
+                    this_super_dep_loc_map.insert(this_kind_and_loc.dupe(), kind_and_loc.dupe());
                 }
             }
             Def::Binding(b) => {
