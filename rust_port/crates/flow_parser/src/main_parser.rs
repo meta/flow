@@ -1457,9 +1457,6 @@ mod tests {
             "class C { constructor(public readonly\nx: number) {} }",
             "interface I { readonly\nx: number }",
             "interface I { readonly\n[k: string]: number }",
-            "declare class C { public\nx: number }",
-            "declare class C { override\nx: number }",
-            "declare class C { abstract\nx(): void }",
             "function f(x: any): x\nis string { return true; }",
             "function f(): this\nis Foo { return true; }",
             "function f(x: any): asserts\nx is string {}",
@@ -1471,6 +1468,31 @@ mod tests {
         ] {
             let (_, errors) = parse_program_without_file(false, None, None, Ok(source));
             assert!(!errors.is_empty(), "expected error for: {source}");
+        }
+
+        // In `declare class`, a modifier followed by a line terminator parses as two
+        // separate members rather than modifying the next line's member (matches Oxc).
+        for source in [
+            "declare class C { public\nx: number }",
+            "declare class C { override\nx: number }",
+            "declare class C { abstract\nx(): void }",
+        ] {
+            let (program, errors) = parse_program_without_file(false, None, None, Ok(source));
+            assert!(errors.is_empty(), "{source}: {errors:?}");
+            let crate::ast::statement::StatementInner::DeclareClass { inner, .. } =
+                &*program.statements[0]
+            else {
+                panic!("expected DeclareClass for {source}");
+            };
+            assert_eq!(inner.body.1.properties.len(), 2, "{source}");
+            let crate::ast::types::object::Property::NormalProperty(second) =
+                &inner.body.1.properties[1]
+            else {
+                panic!("expected NormalProperty for {source}");
+            };
+            assert!(second.ts_accessibility.is_none(), "{source}");
+            assert!(!second.override_, "{source}");
+            assert!(!second.abstract_, "{source}");
         }
 
         // Allowed across line terminators in Oxc (and Flow-only `declare module.exports`).

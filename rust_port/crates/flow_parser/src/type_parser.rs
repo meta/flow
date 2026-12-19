@@ -3315,9 +3315,7 @@ fn object_type(
             TokenKind::TRcurlybar if exact => Ok(None),
             TokenKind::TRcurly if !exact => Ok(None),
             _ => {
-                if !((env.is_ts() || env.oxc_type_feature_parser_rules())
-                    && peek::is_implicit_semicolon(env))
-                {
+                if !peek::is_implicit_semicolon(env) {
                     expect::error(env, &TokenKind::TComma)?
                 }
                 Ok(None)

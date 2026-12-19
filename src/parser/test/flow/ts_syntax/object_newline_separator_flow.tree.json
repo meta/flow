@@ -16,8 +16,8 @@
         "name": "T",
         "optional": false,
         "range": [
-          88,
-          89
+          59,
+          60
         ],
         "type": "Identifier",
         "typeAnnotation": null
@@ -34,8 +34,8 @@
         }
       },
       "range": [
-        83,
-        129
+        54,
+        91
       ],
       "right": {
         "callProperties": [],
@@ -73,8 +73,8 @@
               "name": "a",
               "optional": false,
               "range": [
-                96,
-                97
+                67,
+                68
               ],
               "type": "Identifier",
               "typeAnnotation": null
@@ -95,8 +95,8 @@
             "optional": false,
             "proto": false,
             "range": [
-              96,
-              105
+              67,
+              76
             ],
             "static": false,
             "type": "ObjectTypeProperty",
@@ -113,8 +113,8 @@
                 }
               },
               "range": [
-                99,
-                105
+                70,
+                76
               ],
               "type": "NumberTypeAnnotation"
             },
@@ -138,8 +138,8 @@
               "name": "b",
               "optional": false,
               "range": [
-                108,
-                109
+                79,
+                80
               ],
               "type": "Identifier",
               "typeAnnotation": null
@@ -160,8 +160,8 @@
             "optional": false,
             "proto": false,
             "range": [
-              108,
-              117
+              79,
+              88
             ],
             "static": false,
             "type": "ObjectTypeProperty",
@@ -178,8 +178,8 @@
                 }
               },
               "range": [
-                111,
-                117
+                82,
+                88
               ],
               "type": "StringTypeAnnotation"
             },
@@ -187,8 +187,8 @@
           }
         ],
         "range": [
-          92,
-          128
+          63,
+          90
         ],
         "type": "ObjectTypeAnnotation"
       },
@@ -200,7 +200,7 @@
     {
       "loc": {
         "end": {
-          "column": 82,
+          "column": 53,
           "line": 1
         },
         "source": null,
@@ -211,45 +211,10 @@
       },
       "range": [
         0,
-        82
+        53
       ],
       "type": "Line",
-      "value": " Flow object types still require an explicit comma or semicolon between members."
-    },
-    {
-      "loc": {
-        "end": {
-          "column": 20,
-          "line": 4
-        },
-        "source": null,
-        "start": {
-          "column": 12,
-          "line": 4
-        }
-      },
-      "range": [
-        118,
-        126
-      ],
-      "type": "Line",
-      "value": " ERROR"
-    }
-  ],
-  "errors": [
-    {
-      "loc": {
-        "end": {
-          "column": 3,
-          "line": 4
-        },
-        "source": null,
-        "start": {
-          "column": 2,
-          "line": 4
-        }
-      },
-      "message": "Unexpected identifier, expected the token `,`"
+      "value": " Flow object types allow newline-separated members."
     }
   ],
   "loc": {
@@ -265,7 +230,7 @@
   },
   "range": [
     0,
-    130
+    92
   ],
   "type": "Program"
 }

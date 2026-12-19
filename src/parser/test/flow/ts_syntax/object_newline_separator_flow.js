@@ -1,5 +1,5 @@
-// Flow object types still require an explicit comma or semicolon between members.
+// Flow object types allow newline-separated members.
 type T = {
   a: number
-  b: string // ERROR
+  b: string
 };

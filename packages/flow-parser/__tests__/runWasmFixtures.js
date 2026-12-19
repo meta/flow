@@ -112,29 +112,6 @@ const EXPECTED_PACKAGE_ERRORS = new Map([
       },
     ],
   ],
-  [
-    'oxc_type_feature_parser_rules/object_type_asi',
-    [
-      {
-        loc: {
-          start: {line: 3, column: 2},
-          end: {line: 3, column: 3},
-          source: null,
-        },
-        message: 'Unexpected identifier, expected the token `,`',
-        range: [25, 26],
-      },
-      {
-        loc: {
-          start: {line: 7, column: 2},
-          end: {line: 7, column: 3},
-          source: null,
-        },
-        message: 'Unexpected identifier, expected the token `,`',
-        range: [75, 76],
-      },
-    ],
-  ],
 ]);
 
 // Walk directory tree returning sorted list of files relative to root.
