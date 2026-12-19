@@ -13076,7 +13076,7 @@ impl<'ast, 'a, Cx: Context, Fl: Flow<Cx = Cx>>
         match flow_parser::ast_utils::get_call_to_object_dot_freeze_arg(callee, targs, arguments) {
             Some((obj_loc, obj)) => {
                 ast_visitor::expression_default(self, callee)?;
-                ast_visitor::object_default(self, obj_loc, obj)?;
+                self.object(obj_loc, obj)?;
                 let call_expr = flow_parser::ast::expression::Expression::new(
                     flow_parser::ast::expression::ExpressionInner::Call {
                         loc: loc.dupe(),

@@ -1865,6 +1865,8 @@ struct DefFinder<'a> {
     ts_module_augmentation: bool,
     in_ambient_context: bool,
     object_this: bool,
+    in_as_const: bool,
+    frozen_object_loc: Option<ALoc>,
     assertion_calls: BTreeMap<ALoc, AssertionInfo>,
     env_info: &'a EnvInfo<ALoc>,
 
@@ -1907,6 +1909,8 @@ impl<'a> DefFinder<'a> {
             ts_module_augmentation,
             in_ambient_context: is_ambient_file,
             object_this,
+            in_as_const: false,
+            frozen_object_loc: None,
             assertion_calls,
             env_info,
             env_map: EnvMap::empty(),
@@ -3006,7 +3010,8 @@ impl<'a> DefFinder<'a> {
         jsdoc_func: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
         expr: &ast::function::Function<ALoc, ALoc>,
     ) -> Result<(), EnvInvariant<ALoc>> {
-        self.in_scope(scope_kind.clone(), |this| {
+        let prev_in_as_const = std::mem::replace(&mut self.in_as_const, false);
+        let res = self.in_scope(scope_kind.clone(), |this| {
             let params = &expr.params;
             let params_list = &params.params;
             let rest = &params.rest;
@@ -3242,8 +3247,9 @@ impl<'a> DefFinder<'a> {
                 }
             }
             Ok(())
-        })?;
-        Ok(())
+        });
+        self.in_as_const = prev_in_as_const;
+        res
     }
 
     fn class_internal(
@@ -3915,7 +3921,16 @@ impl<'a> DefFinder<'a> {
             [ast::expression::ExpressionOrSpread::Expression(expr)]
                 if is_call_to_object_dot_freeze(callee) =>
             {
-                self.visit_expression(EnclosingContext::NoContext, hints, expr)?;
+                let prev_frozen = self.frozen_object_loc.take();
+                if matches!(
+                    expr.deref(),
+                    ast::expression::ExpressionInner::Object { .. }
+                ) {
+                    self.frozen_object_loc = Some(expr.loc().dupe());
+                }
+                let res = self.visit_expression(EnclosingContext::NoContext, hints, expr);
+                self.frozen_object_loc = prev_frozen;
+                res?;
             }
             _ if is_specially_typed_object_call(callee, targs.is_some(), arguments) => {
                 for arg in arguments.iter() {
@@ -4483,7 +4498,8 @@ impl<'a> DefFinder<'a> {
                 self.visit_logical_expression(&hints, cond, inner)?;
             }
             ast::expression::ExpressionInner::Call { inner, loc } => {
-                self.visit_call_expression(
+                let prev_in_as_const = std::mem::replace(&mut self.in_as_const, false);
+                let res = self.visit_call_expression(
                     &hints,
                     cond,
                     |this, callee_hints, callee_expr| {
@@ -4496,13 +4512,21 @@ impl<'a> DefFinder<'a> {
                     },
                     loc.dupe(),
                     inner,
-                )?;
+                );
+                self.in_as_const = prev_in_as_const;
+                res?;
             }
             ast::expression::ExpressionInner::OptionalCall { inner, loc } => {
-                self.visit_optional_call_expression(&hints, cond, loc.dupe(), inner)?;
+                let prev_in_as_const = std::mem::replace(&mut self.in_as_const, false);
+                let res = self.visit_optional_call_expression(&hints, cond, loc.dupe(), inner);
+                self.in_as_const = prev_in_as_const;
+                res?;
             }
             ast::expression::ExpressionInner::New { inner, .. } => {
-                self.visit_new_expression(&hints, loc.dupe(), inner)?;
+                let prev_in_as_const = std::mem::replace(&mut self.in_as_const, false);
+                let res = self.visit_new_expression(&hints, loc.dupe(), inner);
+                self.in_as_const = prev_in_as_const;
+                res?;
             }
             ast::expression::ExpressionInner::Unary { inner, .. } => {
                 self.visit_unary_expression(&hints, inner)?;
@@ -4518,7 +4542,11 @@ impl<'a> DefFinder<'a> {
                 self.visit_conditional(branch_hints, inner)?;
             }
             ast::expression::ExpressionInner::AsConstExpression { inner, .. } => {
-                self.visit_expression(cond, &hints, &inner.expression)?;
+                let prev_as_const = self.in_as_const;
+                self.in_as_const = true;
+                let res = self.visit_expression(cond, &hints, &inner.expression);
+                self.in_as_const = prev_as_const;
+                res?;
             }
             ast::expression::ExpressionInner::Match { inner, .. } => {
                 self.visit_match_expression(&hints, inner.as_ref())?;
@@ -5081,11 +5109,14 @@ impl<'a> DefFinder<'a> {
             for fn_loc in &member_this_locs {
                 this_write_locs.insert(EnvKey::new(DefLocType::FunctionThisLoc, fn_loc.dupe()));
             }
+            let frozen = self.frozen_object_loc.as_ref() == Some(&obj_loc);
             let def = Def::ObjectThis(Box::new(ObjectThisDefData {
                 obj_loc: obj_loc.dupe(),
                 obj: expr.clone(),
                 member_this_locs,
                 this_write_locs,
+                as_const: self.in_as_const,
+                frozen,
                 tparams_map: self.tparams.clone(),
             }));
             self.add_binding(

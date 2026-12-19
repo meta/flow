@@ -991,6 +991,10 @@ pub fn resolve_pred_func<'cx>(
     PredFuncLazy { callee, full }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "extends resolve_annotated_function with an optional receiver this override"
+)]
 fn resolve_annotated_function<'cx>(
     cx: &mut Context<'cx>,
     scope_kind: ScopeKind,
@@ -1003,6 +1007,7 @@ fn resolve_annotated_function<'cx>(
     function_loc: ALoc,
     function_: &ast::function::Function<ALoc, ALoc>,
     jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
+    this_override: Option<(Type, type_::ThisStatus)>,
 ) -> Result<Type, CheckExprError> {
     let sig_loc = function_.sig_loc.dupe();
     let effect_ = &function_.effect_;
@@ -1055,11 +1060,17 @@ fn resolve_annotated_function<'cx>(
     let jsdoc_has_this = jsdoc_override
         .and_then(|jf| jf.as_function())
         .is_some_and(|ft| ft.params.this.is_some());
-    let default_this = if jsdoc_has_this {
-        type_::dummy_this(function_loc.dupe())
-    } else {
-        flow_js_utils::default_this_type(cx, bind_this, function_)
-            .unwrap_or_else(|_| type_::mixed_t::at(function_loc.dupe()))
+    let (default_this, this_status) = match this_override {
+        Some((t, status)) => (t, status),
+        None => {
+            let default_this = if jsdoc_has_this {
+                type_::dummy_this(function_loc.dupe())
+            } else {
+                flow_js_utils::default_this_type(cx, bind_this, function_)
+                    .unwrap_or_else(|_| type_::mixed_t::at(function_loc.dupe()))
+            };
+            (default_this, type_::ThisStatus::ThisFunction)
+        }
     };
     let sig_data = statement::mk_func_sig(
         cx,
@@ -1086,6 +1097,7 @@ fn resolve_annotated_function<'cx>(
         !bind_this, // arrow
         Some(function_loc),
         default_this,
+        this_status,
         func_sig,
         None,
     );
@@ -1534,7 +1546,8 @@ fn resolve_binding<'cx>(
                                 bind_this: bool,
                                 prop_loc: ALoc,
                                 fn_loc: ALoc,
-                                fn_: &ast::function::Function<ALoc, ALoc>|
+                                fn_: &ast::function::Function<ALoc, ALoc>,
+                                this_override: Option<(Type, type_::ThisStatus)>|
              -> Result<Type, CheckExprError> {
                 let reason = reason::mk_reason(None, prop_loc);
                 resolve_annotated_function(
@@ -1549,6 +1562,7 @@ fn resolve_binding<'cx>(
                     fn_loc,
                     fn_,
                     None,
+                    this_override,
                 )
             };
 
@@ -1561,6 +1575,7 @@ fn resolve_binding<'cx>(
                     ALoc,
                     ALoc,
                     &ast::function::Function<ALoc, ALoc>,
+                    Option<(Type, type_::ThisStatus)>,
                 ) -> Result<Type, CheckExprError>,
                 reason: &Reason,
                 expr: &ast::expression::Expression<ALoc, ALoc>,
@@ -1582,11 +1597,11 @@ fn resolve_binding<'cx>(
                     }
                     ast::expression::ExpressionInner::Function { loc, inner: fn_ } => {
                         let sig_loc = fn_.sig_loc.dupe();
-                        resolve_prop(cx, true, sig_loc, loc.dupe(), fn_)?
+                        resolve_prop(cx, true, sig_loc, loc.dupe(), fn_, None)?
                     }
                     ast::expression::ExpressionInner::ArrowFunction { loc, inner: fn_ } => {
                         let sig_loc = fn_.sig_loc.dupe();
-                        resolve_prop(cx, false, sig_loc, loc.dupe(), fn_)?
+                        resolve_prop(cx, false, sig_loc, loc.dupe(), fn_, None)?
                     }
                     ast::expression::ExpressionInner::Object { loc, inner: obj } => {
                         mk_obj(cx, def_scope_kind, resolve_prop, reason, loc.dupe(), obj)?
@@ -1722,6 +1737,7 @@ fn resolve_binding<'cx>(
                     ALoc,
                     ALoc,
                     &ast::function::Function<ALoc, ALoc>,
+                    Option<(Type, type_::ThisStatus)>,
                 ) -> Result<Type, CheckExprError>,
                 reason: &Reason,
                 obj_loc: ALoc,
@@ -1749,8 +1765,31 @@ fn resolve_binding<'cx>(
                                 key,
                                 value: (fn_loc, fn_),
                             }) => {
-                                let t =
-                                    resolve_prop(cx, false, prop_loc.dupe(), fn_loc.dupe(), fn_)?;
+                                let this_override = if cx.object_this()
+                                    && !flow_env_builder::object_this::has_explicit_this_param(
+                                        flow_env_builder::object_this::ObjectThisMemberKind::Method,
+                                        fn_,
+                                        None,
+                                    )
+                                    && flow_env_builder::object_this::uses_this(fn_)
+                                {
+                                    let this_t = type_env::find_write(
+                                        cx,
+                                        env_api::DefLocType::FunctionThisLoc,
+                                        reason::mk_reason(None, fn_loc.dupe()),
+                                    );
+                                    Some((this_t, type_::ThisStatus::ThisMethod))
+                                } else {
+                                    None
+                                };
+                                let t = resolve_prop(
+                                    cx,
+                                    false,
+                                    prop_loc.dupe(),
+                                    fn_loc.dupe(),
+                                    fn_,
+                                    this_override,
+                                )?;
                                 let is_ts = cx.type_strictness_kind().is_typescript_loose();
                                 let t = if is_ts {
                                     type_util::object_type_method_signature(&t)
@@ -1934,6 +1973,7 @@ fn resolve_binding<'cx>(
                 *arrow,
                 Some(function_loc.dupe()),
                 default_this,
+                type_::ThisStatus::ThisFunction,
                 func_sig,
                 None,
             );
@@ -1978,6 +2018,7 @@ fn resolve_binding<'cx>(
                     statics,
                     reason_fun,
                     function_loc.dupe(),
+                    None,
                     None,
                     function_,
                 )?
@@ -2344,6 +2385,7 @@ fn resolve_inferred_function<'cx>(
         statics,
         reason.dupe(),
         function_loc.dupe(),
+        None,
         None,
         function_,
     )?;
@@ -3137,6 +3179,26 @@ fn resolve_generator_next<'cx>(
     }
 }
 
+fn resolve_object_this<'cx>(
+    cx: &mut Context<'cx>,
+    data: &name_def_types::ObjectThisDefData,
+) -> Result<Type, CheckExprError> {
+    let tparams_map = mk_tparams_map(cx, &data.tparams_map);
+    let obj_this_t = statement::mk_object_this_type(
+        cx,
+        data.frozen,
+        data.as_const,
+        false,
+        &tparams_map,
+        data.obj_loc.dupe(),
+        &data.obj.properties,
+    )?;
+    for fn_loc in &data.member_this_locs {
+        type_env::bind_function_this(cx, obj_this_t.dupe(), fn_loc.dupe());
+    }
+    Ok(obj_this_t)
+}
+
 fn resolve<'cx>(
     cx: &mut Context<'cx>,
     def_kind: env_api::DefLocType,
@@ -3206,7 +3268,7 @@ fn resolve<'cx>(
                 synthesizable_from_annotation:
                     name_def_types::FunctionSynthKind::FunctionSynthesizable,
                 arrow,
-                has_this_def: _,
+                has_this_def,
                 function_loc,
                 tparams_map,
                 statics,
@@ -3216,10 +3278,15 @@ fn resolve<'cx>(
             }),
         ) => {
             let hook_like = ast_utils::hook_function(function_).is_some();
+            let bind_this = if cx.object_this() {
+                *has_this_def && !*arrow
+            } else {
+                !*arrow
+            };
             resolve_annotated_function(
                 cx,
                 def_scope_kind,
-                !*arrow,
+                bind_this,
                 statics,
                 namespace_types,
                 hook_like,
@@ -3228,6 +3295,7 @@ fn resolve<'cx>(
                 function_loc.dupe(),
                 function_,
                 jsdoc_annot.as_ref(),
+                None,
             )?
         }
         Def::Function(
@@ -3235,7 +3303,7 @@ fn resolve<'cx>(
                 function_,
                 synthesizable_from_annotation: _,
                 arrow,
-                has_this_def: _,
+                has_this_def,
                 function_loc,
                 tparams_map: _,
                 statics,
@@ -3243,17 +3311,24 @@ fn resolve<'cx>(
                 hints: _,
                 jsdoc_annot: _,
             }),
-        ) => resolve_inferred_function(
-            cx,
-            def_scope_kind,
-            statics,
-            namespace_types,
-            !*arrow,
-            id_loc.dupe(),
-            def_reason,
-            function_loc.dupe(),
-            function_,
-        )?,
+        ) => {
+            let needs_this_param = if cx.object_this() {
+                *has_this_def && !*arrow
+            } else {
+                !*arrow
+            };
+            resolve_inferred_function(
+                cx,
+                def_scope_kind,
+                statics,
+                namespace_types,
+                needs_this_param,
+                id_loc.dupe(),
+                def_reason,
+                function_loc.dupe(),
+                function_,
+            )?
+        }
         Def::DeclaredFunction(
             deref!(name_def_types::DeclaredFunctionDefData {
                 declarations,
@@ -3389,7 +3464,7 @@ fn resolve<'cx>(
         Def::GeneratorNext(gen_info) => resolve_generator_next(cx, def_reason, gen_info)?,
         Def::DeclaredNamespace(loc, ns, _) => resolve_declare_namespace(cx, loc.dupe(), ns)?,
         Def::MissingThisAnnot => any_t::at(AnySource::AnyError(None), id_loc.dupe()),
-        Def::ObjectThis(_) => any_t::untyped(def_reason),
+        Def::ObjectThis(data) => resolve_object_this(cx, data)?,
     };
 
     flow_typing_debug::verbose::print_if_verbose_lazy(cx, None, None, None, || {

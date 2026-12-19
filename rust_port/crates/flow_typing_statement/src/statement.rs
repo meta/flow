@@ -1112,6 +1112,11 @@ fn error_on_this_uses_in_object_methods<'a>(
                 let mut finder = ALocThisFinder::new();
                 let Ok(()) = finder.function_(prop_loc, func);
                 for (loc, kind) in &finder.acc {
+                    if cx.object_this()
+                        && matches!(kind, flow_parser_utils::this_finder::Kind::This)
+                    {
+                        continue;
+                    }
                     let method_name = match key {
                         expression::object::Key::Identifier(id) => Some(id.name.dupe()),
                         expression::object::Key::PrivateName(pn) => Some(pn.name.dupe()),
@@ -2501,16 +2506,63 @@ pub fn cast_with_jsdoc_annot<'a>(
     Ok(annot_t)
 }
 
+fn object_member_this_override<'a>(
+    cx: &mut Context<'a>,
+    kind: flow_env_builder::object_this::ObjectThisMemberKind,
+    fn_loc: &ALoc,
+    func: &ast::function::Function<ALoc, ALoc>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
+) -> Option<(Type, type_::ThisStatus)> {
+    use flow_env_builder::env_api::DefLocType;
+    use flow_env_builder::object_this;
+    use flow_env_builder::object_this::ObjectThisMemberKind;
+
+    if !cx.object_this()
+        || !matches!(
+            cx.typing_mode(),
+            flow_typing_context::TypingMode::CheckingMode
+        )
+        || !matches!(
+            kind,
+            ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction
+        )
+        || object_this::has_explicit_this_param(kind, func, jsdoc_annot)
+        || !object_this::uses_this(func)
+    {
+        return None;
+    }
+    let this_t = type_env::find_write(
+        cx,
+        DefLocType::FunctionThisLoc,
+        mk_reason(None, fn_loc.dupe()),
+    );
+    let status = match kind {
+        ObjectThisMemberKind::Method => type_::ThisStatus::ThisMethod,
+        ObjectThisMemberKind::InitFunction => type_::ThisStatus::ThisFunction,
+        ObjectThisMemberKind::Get | ObjectThisMemberKind::Set => return None,
+    };
+    Some((this_t, status))
+}
+
 fn mk_jsdoc_function_expr<'a>(
     cx: &mut Context<'a>,
+    kind: flow_env_builder::object_this::ObjectThisMemberKind,
     reason: Reason,
     fn_loc: ALoc,
     func: &ast::function::Function<ALoc, ALoc>,
     jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
     let jsdoc_override = jsdoc_annot.and_then(flow_parser_utils::jsdoc_type::FuncAnnot::from_annot);
-    let (mut t, typed_func) =
-        mk_function_expression(cx, false, reason, fn_loc.dupe(), jsdoc_override, func)?;
+    let this_override = object_member_this_override(cx, kind, &fn_loc, func, jsdoc_annot);
+    let (mut t, typed_func) = mk_function_expression(
+        cx,
+        false,
+        reason,
+        fn_loc.dupe(),
+        jsdoc_override,
+        this_override,
+        func,
+    )?;
     if let Some(a) = jsdoc_annot
         && jsdoc_override.is_none()
     {
@@ -6083,8 +6135,14 @@ fn object_prop<'a>(
                     } else {
                         None
                     };
-                    let (t, typed_func) =
-                        mk_jsdoc_function_expr(cx, reason, fn_loc.dupe(), func, jsdoc_annot)?;
+                    let (t, typed_func) = mk_jsdoc_function_expr(
+                        cx,
+                        flow_env_builder::object_this::ObjectThisMemberKind::Method,
+                        reason,
+                        fn_loc.dupe(),
+                        func,
+                        jsdoc_annot,
+                    )?;
                     let is_ts = cx.type_strictness_kind().is_typescript_loose();
                     let t = if is_ts {
                         object_type_method_signature(&t)
@@ -6178,6 +6236,7 @@ fn object_prop<'a>(
                         reason,
                         vloc.dupe(),
                         jsdoc_override,
+                        None,
                         func,
                     )?;
                     let return_t = type_::extract_getter_type(&function_type);
@@ -6275,6 +6334,7 @@ fn object_prop<'a>(
                         reason,
                         vloc.dupe(),
                         jsdoc_override,
+                        None,
                         func,
                     )?;
                     let param_t = type_::extract_setter_type(&function_type);
@@ -6693,8 +6753,25 @@ fn object_<'a>(
                         jsdoc_types.object_property(normal_prop.loc())
                     {
                         let reason = mk_reason(None, prop_loc.dupe());
-                        let (ft, typed_func) =
-                            mk_jsdoc_function_expr(cx, reason, fn_loc.dupe(), func, Some(annot))?;
+                        let (ft, typed_func) = mk_jsdoc_function_expr(
+                            cx,
+                            flow_env_builder::object_this::ObjectThisMemberKind::Method,
+                            reason,
+                            fn_loc.dupe(),
+                            func,
+                            Some(annot),
+                        )?;
+                        ((fn_loc.dupe(), ft), typed_func)
+                    } else if cx.object_this() {
+                        let reason = mk_reason(None, prop_loc.dupe());
+                        let (ft, typed_func) = mk_jsdoc_function_expr(
+                            cx,
+                            flow_env_builder::object_this::ObjectThisMemberKind::Method,
+                            reason,
+                            fn_loc.dupe(),
+                            func,
+                            None,
+                        )?;
                         ((fn_loc.dupe(), ft), typed_func)
                     } else {
                         let tmp_expr =
@@ -6790,6 +6867,478 @@ fn object_<'a>(
         literal,
     )?;
     Ok((t, prop_asts))
+}
+
+fn object_this_member_type<'a>(
+    cx: &mut Context<'a>,
+    tparams_map: &FlowOrdMap<SubstName, Type>,
+    kind: flow_env_builder::object_this::ObjectThisMemberKind,
+    prop_loc: &ALoc,
+    fn_loc: &ALoc,
+    func: &ast::function::Function<ALoc, ALoc>,
+    jsdoc_annot: Option<&ast::types::Annotation<ALoc, ALoc>>,
+) -> Result<Type, CheckExprError> {
+    use flow_env_builder::object_this;
+    use flow_env_builder::object_this::ObjectThisMemberKind;
+
+    let use_sig_only = (object_this::uses_this(func)
+        && !object_this::has_explicit_this_param(kind, func, jsdoc_annot))
+        || object_this::has_known_return_type(kind, fn_loc, func, jsdoc_annot, &BTreeMap::new());
+    if use_sig_only {
+        if let Some(a) = jsdoc_annot
+            && matches!(
+                kind,
+                ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction
+            )
+            && flow_parser_utils::jsdoc_type::FuncAnnot::from_annot(a).is_none()
+        {
+            let (t, _) = type_annotation::mk_type_available_annotation(
+                cx,
+                tparams_map.dupe(),
+                a,
+                BindsSingleValue::No,
+            )?;
+            return Ok(t);
+        }
+        let jsdoc_override = match kind {
+            ObjectThisMemberKind::Get => {
+                jsdoc_annot.map(flow_parser_utils::jsdoc_type::FuncAnnot::Getter)
+            }
+            ObjectThisMemberKind::Set => {
+                jsdoc_annot.map(flow_parser_utils::jsdoc_type::FuncAnnot::Setter)
+            }
+            ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction => {
+                jsdoc_annot.and_then(flow_parser_utils::jsdoc_type::FuncAnnot::from_annot)
+            }
+        };
+        let fn_reason = match kind {
+            ObjectThisMemberKind::Method => mk_reason(None, prop_loc.dupe()),
+            ObjectThisMemberKind::Get | ObjectThisMemberKind::Set => mk_reason(None, fn_loc.dupe()),
+            ObjectThisMemberKind::InitFunction => mk_reason(None, func.sig_loc.dupe()),
+        };
+        let (func_sig, reconstruct, deferred_tg_check) = mk_func_sig(
+            cx,
+            true,
+            type_annotation::MethodKind::FunctionKind,
+            &BTreeMap::new(),
+            tparams_map,
+            fn_reason.dupe(),
+            true,
+            jsdoc_override,
+            func,
+        )?;
+        if matches!(
+            cx.typing_mode(),
+            flow_typing_context::TypingMode::CheckingMode
+        ) {
+            cx.node_cache_mut().set_function_sig(
+                func.sig_loc.dupe(),
+                (func_sig.clone(), reconstruct, deferred_tg_check),
+            );
+        }
+        let (default_this, this_status) =
+            object_member_this_override(cx, kind, fn_loc, func, jsdoc_annot).unwrap_or_else(|| {
+                (
+                    type_::dummy_this(fn_reason.loc().dupe()),
+                    type_::ThisStatus::ThisFunction,
+                )
+            });
+        let fn_t = crate::func_sig::functiontype(
+            cx,
+            false,
+            None,
+            default_this,
+            this_status,
+            &func_sig,
+            None,
+        );
+        return Ok(match kind {
+            ObjectThisMemberKind::Get => type_::extract_getter_type(&fn_t),
+            ObjectThisMemberKind::Set => type_::extract_setter_type(&fn_t),
+            ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction => fn_t,
+        });
+    }
+
+    let (fn_t, typed_func) = match kind {
+        ObjectThisMemberKind::Get => mk_function_expression(
+            cx,
+            false,
+            mk_reason(None, fn_loc.dupe()),
+            fn_loc.dupe(),
+            jsdoc_annot.map(flow_parser_utils::jsdoc_type::FuncAnnot::Getter),
+            None,
+            func,
+        )?,
+        ObjectThisMemberKind::Set => mk_function_expression(
+            cx,
+            false,
+            mk_reason(None, fn_loc.dupe()),
+            fn_loc.dupe(),
+            jsdoc_annot.map(flow_parser_utils::jsdoc_type::FuncAnnot::Setter),
+            None,
+            func,
+        )?,
+        ObjectThisMemberKind::Method => mk_jsdoc_function_expr(
+            cx,
+            kind,
+            mk_reason(None, prop_loc.dupe()),
+            fn_loc.dupe(),
+            func,
+            jsdoc_annot,
+        )?,
+        ObjectThisMemberKind::InitFunction => mk_jsdoc_function_expr(
+            cx,
+            kind,
+            mk_reason(None, func.sig_loc.dupe()),
+            fn_loc.dupe(),
+            func,
+            jsdoc_annot,
+        )?,
+    };
+    if matches!(
+        cx.typing_mode(),
+        flow_typing_context::TypingMode::CheckingMode
+    ) {
+        let cache_loc = func
+            .id
+            .as_ref()
+            .map(|id| id.loc.dupe())
+            .unwrap_or_else(|| fn_loc.dupe());
+        cx.node_cache_mut()
+            .set_function(cache_loc, (fn_t.dupe(), typed_func));
+    }
+    Ok(match kind {
+        ObjectThisMemberKind::Get => type_::extract_getter_type(&fn_t),
+        ObjectThisMemberKind::Set => type_::extract_setter_type(&fn_t),
+        ObjectThisMemberKind::Method | ObjectThisMemberKind::InitFunction => fn_t,
+    })
+}
+
+/// Builds the self-type of an object literal for `this` inside its methods, getters, and setters
+/// when no contextual type applies.
+pub fn mk_object_this_type<'a>(
+    cx: &mut Context<'a>,
+    frozen: bool,
+    as_const: bool,
+    has_hint: bool,
+    tparams_map: &FlowOrdMap<SubstName, Type>,
+    loc: ALoc,
+    props: &[expression::object::Property<ALoc, ALoc>],
+) -> Result<Type, CheckExprError> {
+    use expression::object::Key;
+    use expression::object::NormalProperty;
+    use expression::object::Property;
+    use expression::object::SpreadProperty;
+    use flow_env_builder::object_this::ObjectThisMemberKind;
+    use object_expression_acc::ObjectExpressionAcc;
+
+    let reason = mk_reason(None, loc.dupe());
+    let obj_proto = Type::new(TypeInner::ObjProtoT(reason.dupe()));
+    let has_hint: LazyBool = Rc::new(flow_lazy::Lazy::new_forced(has_hint));
+    let frozen_prop = if frozen {
+        FrozenKind::FrozenProp
+    } else {
+        FrozenKind::NotFrozen
+    };
+    let field_polarity = Polarity::object_literal_polarity(as_const || frozen);
+    let is_ts = cx.type_strictness_kind().is_typescript_loose();
+    let method_writable = !as_const && !frozen && is_ts;
+    let jsdoc_types = cx.jsdoc_types();
+
+    let add_computed = |cx: &mut Context<'a>,
+                        acc: ObjectExpressionAcc,
+                        ck: &ast::ComputedKey<ALoc, ALoc>,
+                        val_loc: ALoc,
+                        val_t: Type|
+     -> Result<ObjectExpressionAcc, CheckExprError> {
+        let k_typed = expression(
+            Some(EnclosingContext::IndexContext),
+            None,
+            None,
+            cx,
+            &ck.expression,
+        )?;
+        let (key_loc, key) = k_typed.loc();
+        let key_loc = key_loc.dupe();
+        let key = key.dupe();
+        let concretized_keys =
+            match FlowJs::possible_concrete_types_for_computed_object_keys(cx, &reason, &key) {
+                Ok(t) => t,
+                Err(FlowJsException::WorkerCanceled(c)) => return Err(c.into()),
+                Err(FlowJsException::TimedOut(t)) => return Err(t.into()),
+                Err(err) => panic!("Should not be under speculation: {:?}", err),
+            };
+        let key_reason = reason_of_t(&key).dupe();
+        let key_expression = ExpressionReferenceData {
+            loc: key_loc.dupe(),
+            kind: flow_js_utils::expression_reference_kind_for_error(&k_typed),
+        };
+        let computed = create_computed_prop(
+            cx,
+            key_loc,
+            key,
+            concretized_keys,
+            key_reason.dupe(),
+            key_expression,
+            key_reason,
+            as_const,
+            frozen,
+            (val_loc, val_t),
+        );
+        Ok(acc.add_computed(cx, computed)?)
+    };
+
+    let mut acc = ObjectExpressionAcc::empty();
+    for prop in props {
+        match prop {
+            Property::SpreadProperty(SpreadProperty { argument, .. }) => {
+                let spread_frozen = if frozen {
+                    FrozenKind::FrozenDirect
+                } else {
+                    FrozenKind::NotFrozen
+                };
+                let typed_arg = expression_inner(
+                    None,
+                    None,
+                    Some(as_const),
+                    spread_frozen,
+                    None,
+                    cx,
+                    argument,
+                )?;
+                let (arg_loc, spread) = typed_arg.loc();
+                acc = acc.add_spread(spread.dupe(), Some(arg_loc.dupe()));
+            }
+            Property::NormalProperty(normal_prop) => {
+                let prop_jsdoc = jsdoc_types.object_property(normal_prop.loc());
+                match normal_prop {
+                    NormalProperty::Init {
+                        key,
+                        value: v,
+                        shorthand,
+                        ..
+                    } => {
+                        let v_typed = expression_inner(
+                            None,
+                            None,
+                            Some(as_const),
+                            if matches!(key, Key::Computed(_)) {
+                                FrozenKind::NotFrozen
+                            } else {
+                                frozen_prop
+                            },
+                            Some(has_hint.dupe()),
+                            cx,
+                            v,
+                        )?;
+                        let (v_loc, raw_vt) = v_typed.loc();
+                        let v_loc = v_loc.dupe();
+                        let mut vt = if let Some(annot) = prop_jsdoc {
+                            cast_with_jsdoc_annot(
+                                cx,
+                                FlowOrdMap::default(),
+                                annot,
+                                mk_expression_reference(v),
+                                raw_vt,
+                            )?
+                        } else {
+                            raw_vt.dupe()
+                        };
+                        if !*shorthand && flow_env_builder::object_this::is_proto_key(key) {
+                            let proto_reason = mk_reason(None, v_loc);
+                            let t = type_operation_utils::obj_test_proto(cx, &proto_reason, &vt)?;
+                            acc = acc.add_proto(t);
+                            continue;
+                        }
+                        if !as_const && !frozen {
+                            vt = natural_inference::convert_literal_type(
+                                cx,
+                                |_, _| natural_inference::SingletonAction::DoNotKeep,
+                                vt,
+                            );
+                        }
+                        if let Key::Computed(ck) = key {
+                            acc = add_computed(cx, acc, ck, v_loc, vt)?;
+                        } else if let Ok(name) = name_of_identifier_or_literal_key(key) {
+                            let key_loc = match key {
+                                Key::Identifier(id) => Some(id.loc.dupe()),
+                                Key::StringLiteral((l, _))
+                                | Key::NumberLiteral((l, _))
+                                | Key::BigIntLiteral((l, _)) => Some(l.dupe()),
+                                _ => None,
+                            };
+                            let extra_locs = if *shorthand {
+                                Some(type_::FieldExtraLocs::inline_shorthand())
+                            } else {
+                                key_loc
+                                    .as_ref()
+                                    .and_then(|kl| type_::FieldExtraLocs::of_value_loc(kl, v_loc))
+                            };
+                            acc = acc.add_prop(|pmap| {
+                                pmap.insert(
+                                    Name::new(name),
+                                    type_::Property::new(type_::PropertyInner::Field(FieldData {
+                                        extra_locs,
+                                        key_loc,
+                                        type_: vt,
+                                        polarity: field_polarity,
+                                        optional: false,
+                                    })),
+                                );
+                            });
+                        }
+                    }
+                    NormalProperty::Method {
+                        loc: prop_loc,
+                        key,
+                        value: (fn_loc, func),
+                    } => {
+                        let t = object_this_member_type(
+                            cx,
+                            tparams_map,
+                            ObjectThisMemberKind::Method,
+                            prop_loc,
+                            fn_loc,
+                            func,
+                            prop_jsdoc,
+                        )?;
+                        let t = if is_ts {
+                            object_type_method_signature(&t)
+                        } else {
+                            t
+                        };
+                        if let Key::Computed(ck) = key {
+                            acc = add_computed(cx, acc, ck, fn_loc.dupe(), t)?;
+                        } else if let Ok(name) = name_of_identifier_or_literal_key(key) {
+                            let key_loc = match key {
+                                Key::Identifier(id) => Some(id.loc.dupe()),
+                                Key::StringLiteral((l, _))
+                                | Key::NumberLiteral((l, _))
+                                | Key::BigIntLiteral((l, _)) => Some(l.dupe()),
+                                _ => None,
+                            };
+                            acc = acc.add_prop(|pmap| {
+                                pmap.insert(
+                                    Name::new(name),
+                                    type_::Property::new(type_::PropertyInner::Method {
+                                        key_loc,
+                                        type_: t,
+                                        optional: false,
+                                        writable: method_writable,
+                                    }),
+                                );
+                            });
+                        }
+                    }
+                    NormalProperty::Get {
+                        loc: prop_loc,
+                        key,
+                        value: (fn_loc, func),
+                        ..
+                    } => {
+                        if let Ok(name) = name_of_identifier_or_literal_key(key) {
+                            let get_type = object_this_member_type(
+                                cx,
+                                tparams_map,
+                                ObjectThisMemberKind::Get,
+                                prop_loc,
+                                fn_loc,
+                                func,
+                                prop_jsdoc,
+                            )?;
+                            let id_loc = match key {
+                                Key::Identifier(id) => Some(id.loc.dupe()),
+                                Key::StringLiteral((l, _))
+                                | Key::NumberLiteral((l, _))
+                                | Key::BigIntLiteral((l, _)) => Some(l.dupe()),
+                                _ => None,
+                            };
+                            acc = acc.add_prop(|pmap| {
+                                let prop_name = Name::new(name);
+                                let new_prop = match pmap.get(&prop_name).map(|p| p.deref()) {
+                                    Some(type_::PropertyInner::Set {
+                                        key_loc: set_key_loc,
+                                        type_: set_type,
+                                    }) => type_::Property::new(type_::PropertyInner::GetSet(
+                                        Rc::new(GetSetData {
+                                            get_key_loc: id_loc,
+                                            get_type,
+                                            set_key_loc: set_key_loc.dupe(),
+                                            set_type: set_type.dupe(),
+                                        }),
+                                    )),
+                                    _ => type_::Property::new(type_::PropertyInner::Get {
+                                        key_loc: id_loc,
+                                        type_: get_type,
+                                    }),
+                                };
+                                pmap.insert(prop_name, new_prop);
+                            });
+                        }
+                    }
+                    NormalProperty::Set {
+                        loc: prop_loc,
+                        key,
+                        value: (fn_loc, func),
+                        ..
+                    } => {
+                        if let Ok(name) = name_of_identifier_or_literal_key(key) {
+                            let set_type = object_this_member_type(
+                                cx,
+                                tparams_map,
+                                ObjectThisMemberKind::Set,
+                                prop_loc,
+                                fn_loc,
+                                func,
+                                prop_jsdoc,
+                            )?;
+                            let id_loc = match key {
+                                Key::Identifier(id) => Some(id.loc.dupe()),
+                                Key::StringLiteral((l, _))
+                                | Key::NumberLiteral((l, _))
+                                | Key::BigIntLiteral((l, _)) => Some(l.dupe()),
+                                _ => None,
+                            };
+                            acc = acc.add_prop(|pmap| {
+                                let prop_name = Name::new(name);
+                                let new_prop = match pmap.get(&prop_name).map(|p| p.deref()) {
+                                    Some(type_::PropertyInner::Get {
+                                        key_loc: get_key_loc,
+                                        type_: get_type,
+                                    }) => type_::Property::new(type_::PropertyInner::GetSet(
+                                        Rc::new(GetSetData {
+                                            get_key_loc: get_key_loc.dupe(),
+                                            get_type: get_type.dupe(),
+                                            set_key_loc: id_loc,
+                                            set_type,
+                                        }),
+                                    )),
+                                    _ => type_::Property::new(type_::PropertyInner::Set {
+                                        key_loc: id_loc,
+                                        type_: set_type,
+                                    }),
+                                };
+                                pmap.insert(prop_name, new_prop);
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(acc.mk_object_from_spread_acc(
+        cx,
+        reason,
+        type_::ValueReference::Expression(Box::new(ExpressionReferenceData {
+            loc,
+            kind: ExpressionReferenceKind::ObjectLiteral,
+        })),
+        as_const,
+        frozen,
+        obj_proto,
+        ObjLiteral::Expression,
+    )?)
 }
 
 fn init_var(
@@ -8498,14 +9047,14 @@ fn expression_<'a>(
         ExpressionInner::Function { inner, .. } => {
             let reason = mk_reason(None, inner.sig_loc.dupe());
             let (t, func) = match &inner.id {
-                None => mk_function_expression(cx, true, reason, loc.dupe(), None, inner)?,
+                None => mk_function_expression(cx, true, reason, loc.dupe(), None, None, inner)?,
                 Some(_) => {
                     let prev_scope_kind = type_env::set_scope_kind(
                         cx,
                         flow_env_builder::name_def_types::ScopeKind::Ordinary,
                     );
                     let (t, func) =
-                        mk_function_expression(cx, true, reason, loc.dupe(), None, inner)?;
+                        mk_function_expression(cx, true, reason, loc.dupe(), None, None, inner)?;
                     type_env::set_scope_kind(cx, prev_scope_kind);
                     (t, func)
                 }
@@ -16565,6 +17114,7 @@ pub fn mk_class_sig<'a>(
                             arrow,
                             function_loc_opt,
                             this_t,
+                            type_::ThisStatus::ThisFunction,
                             &func_sig,
                             None,
                         );
@@ -21869,7 +22419,7 @@ fn function_decl<'a>(
     reason: Reason,
     jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
     func: &ast::function::Function<ALoc, ALoc>,
-    default_this: Option<Type>,
+    default_this: Option<(Type, type_::ThisStatus)>,
 ) -> Result<
     (
         Type,
@@ -21888,16 +22438,26 @@ fn function_decl<'a>(
         jsdoc_override,
         func,
     )?;
-    let default_this = match default_this {
-        Some(t) => t,
-        None => type_::dummy_this(reason.loc().dupe()),
+    let (default_this, this_status) = match default_this {
+        Some((t, status)) => (t, status),
+        None => (
+            type_::dummy_this(reason.loc().dupe()),
+            type_::ThisStatus::ThisFunction,
+        ),
     };
     if !matches!(
         cx.typing_mode(),
         flow_typing_context::TypingMode::CheckingMode
     ) {
-        let fun_type =
-            crate::func_sig::functiontype(cx, arrow, fun_loc, default_this, &func_sig, None);
+        let fun_type = crate::func_sig::functiontype(
+            cx,
+            arrow,
+            fun_loc,
+            default_this,
+            this_status,
+            &func_sig,
+            None,
+        );
         let mut mapper = typed_ast_utils::PlaceholderMapper::new(cx);
         let Ok(params_ast) = polymorphic_ast_mapper::function_params(&mut mapper, &func.params);
         let Ok(body_ast) = polymorphic_ast_mapper::function_body_any(&mut mapper, &func.body);
@@ -21920,6 +22480,7 @@ fn function_decl<'a>(
             arrow,
             None,
             default_this,
+            this_status,
             &func_sig,
             inferred_return_loc,
         );
@@ -21959,6 +22520,7 @@ fn mk_function_declaration<'a>(
         reason,
         fun_loc.dupe(),
         jsdoc_override,
+        None,
         func,
     )?;
     if let Some(a) = jsdoc_annot
@@ -21982,6 +22544,7 @@ fn mk_function_expression<'a>(
     reason: Reason,
     fun_loc: ALoc,
     jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
+    this_override: Option<(Type, type_::ThisStatus)>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
     mk_function(
@@ -21992,6 +22555,7 @@ fn mk_function_expression<'a>(
         reason,
         fun_loc,
         jsdoc_override,
+        this_override,
         func,
     )
 }
@@ -21999,7 +22563,7 @@ fn mk_function_expression<'a>(
 /// Internal helper function. Use `mk_function_declaration` and `mk_function_expression` instead.
 #[expect(
     clippy::too_many_arguments,
-    reason = "extends mk_function with an optional JSDoc fallback override"
+    reason = "extends mk_function with an optional JSDoc fallback override and receiver this override"
 )]
 pub fn mk_function<'a>(
     cx: &mut Context<'a>,
@@ -22009,6 +22573,7 @@ pub fn mk_function<'a>(
     reason: Reason,
     fun_loc: ALoc,
     jsdoc_override: Option<flow_parser_utils::jsdoc_type::FuncAnnot<'_, ALoc>>,
+    this_override: Option<(Type, type_::ThisStatus)>,
     func: &ast::function::Function<ALoc, ALoc>,
 ) -> Result<(Type, ast::function::Function<ALoc, (ALoc, Type)>), CheckExprError> {
     let node_cache = cx.node_cache();
@@ -22028,32 +22593,32 @@ pub fn mk_function<'a>(
             Ok(cached)
         }
         None => {
-            let jsdoc_has_this = jsdoc_override
-                .and_then(|jf| jf.as_function())
-                .is_some_and(|ft| ft.params.this.is_some());
-            let default_this = if jsdoc_has_this {
-                type_::dummy_this(fun_loc.dupe())
-            } else {
-                match flow_js_utils::default_this_type(cx, needs_this_param, func) {
-                    Ok(v) => v,
-                    Err(FlowJsException::WorkerCanceled(c)) => {
-                        return Err(c.into());
-                    }
-                    Err(FlowJsException::TimedOut(t)) => {
-                        return Err(t.into());
-                    }
-                    Err(err) => panic!("Should not be under speculation: {:?}", err),
+            let (fun_loc_arg, default_this_arg) = match this_override {
+                Some((this_t, status)) => (None, Some((this_t, status))),
+                None if needs_this_param => {
+                    let jsdoc_has_this = jsdoc_override
+                        .and_then(|jf| jf.as_function())
+                        .is_some_and(|ft| ft.params.this.is_some());
+                    let default_this = if jsdoc_has_this {
+                        type_::dummy_this(fun_loc.dupe())
+                    } else {
+                        match flow_js_utils::default_this_type(cx, needs_this_param, func) {
+                            Ok(v) => v,
+                            Err(FlowJsException::WorkerCanceled(c)) => {
+                                return Err(c.into());
+                            }
+                            Err(FlowJsException::TimedOut(t)) => {
+                                return Err(t.into());
+                            }
+                            Err(err) => panic!("Should not be under speculation: {:?}", err),
+                        }
+                    };
+                    (
+                        Some(fun_loc),
+                        Some((default_this, type_::ThisStatus::ThisFunction)),
+                    )
                 }
-            };
-            let fun_loc_arg = if needs_this_param {
-                Some(fun_loc)
-            } else {
-                None
-            };
-            let default_this_arg = if needs_this_param {
-                Some(default_this)
-            } else {
-                None
+                None => (None, None),
             };
             let (fun_type, reconstruct_ast) = function_decl(
                 cx,

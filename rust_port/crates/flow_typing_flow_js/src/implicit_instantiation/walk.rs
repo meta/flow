@@ -4747,6 +4747,12 @@ impl<'e> Walker<'e> {
         lo: &ObjType,
         uo: &ObjType,
     ) -> Result<(), FlowJsException> {
+        if lo.props_tmap == uo.props_tmap
+            && lo.call_t == uo.call_t
+            && lo.flags.obj_kind == uo.flags.obj_kind
+        {
+            return Ok(());
+        }
         let inline_literal =
             lo.literal.is_literal() && self.current_loc.as_ref() == Some(lreason.def_loc());
         self.with_current_loc(None, |this| {

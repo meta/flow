@@ -416,6 +416,8 @@ pub struct ObjectThisDefData {
     /// that references `this`.
     pub member_this_locs: Vec<ALoc>,
     pub this_write_locs: EnvSet<ALoc>,
+    pub as_const: bool,
+    pub frozen: bool,
     pub tparams_map: TparamsMap,
 }
 

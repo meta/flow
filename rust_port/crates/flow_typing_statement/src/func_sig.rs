@@ -400,6 +400,7 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
     arrow: bool,
     func_loc: Option<ALoc>,
     this_default: Type,
+    this_status: type_::ThisStatus,
     x: &Func<C>,
     inferred_return_loc: Option<ALoc>,
 ) -> Type {
@@ -412,7 +413,17 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
         effect_,
         ..
     } = x;
-    let this_type = func_params::this::<C>(fparams.this_.as_ref()).unwrap_or(this_default.dupe());
+    let (this_type, this_status) = match func_params::this::<C>(fparams.this_.as_ref()) {
+        Some(t) => {
+            let status = if this_status == type_::ThisStatus::ThisMethod {
+                type_::ThisStatus::ThisMethodWithExplicitThis
+            } else {
+                this_status
+            };
+            (t, status)
+        }
+        None => (this_default.dupe(), this_status),
+    };
     let return_t = match return_t {
         AnnotatedOrInferred::Inferred(t)
             if !matches!(
@@ -433,7 +444,7 @@ pub fn functiontype<'a, C: crate::func_params_intf::Config>(
         _ => None,
     };
     let funtype = type_::FunType {
-        this_t: (this_type.dupe(), type_::ThisStatus::ThisFunction),
+        this_t: (this_type.dupe(), this_status),
         params: func_params::value::<C>(&fparams.params).into(),
         rest_param: func_params::rest::<C>(fparams.rest.as_ref()),
         return_t,

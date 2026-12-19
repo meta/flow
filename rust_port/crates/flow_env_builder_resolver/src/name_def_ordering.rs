@@ -2731,10 +2731,20 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
             Root::ObjectValue(
                 deref!(ObjectValueData {
                     obj,
-                    obj_loc: _,
+                    obj_loc,
                     synthesizable: OS { .. },
                 }),
             ) => {
+                let mut state = state;
+                if cx.object_this() {
+                    let obj_this_key = EnvKey::new(DefLocType::FunctionThisLoc, obj_loc.dupe());
+                    if env_api::has_assigning_write(obj_this_key.dupe(), env_entries) {
+                        state
+                            .entry(obj_this_key)
+                            .and_modify(|existing| existing.push(obj_loc.dupe()))
+                            .or_insert_with(|| Vec1::new(obj_loc.dupe()));
+                    }
+                }
                 fn depends_of_synthesizable_expression<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                     cx: &'cx mut Cx,
                     autocomplete_hooks: &'a AutocompleteHooks<ALoc>,
@@ -2750,19 +2760,35 @@ fn depends<'a, 'cx, Cx: Context, Fl: Flow<Cx = Cx>>(
                 ) -> EnvMap<ALoc, Vec1<ALoc>> {
                     use ast::expression::ExpressionInner;
                     match expression.deref() {
-                        ExpressionInner::Object { inner: obj, .. } => loop_obj::<Cx, Fl>(
-                            cx,
-                            autocomplete_hooks,
-                            this_super_dep_loc_map,
-                            env_values,
-                            env_entries,
-                            providers,
-                            declare_namespace_read_paths,
-                            refinement_of_id,
-                            id_loc,
-                            obj,
-                            state,
-                        ),
+                        ExpressionInner::Object {
+                            loc: nested_obj_loc,
+                            inner: obj,
+                        } => {
+                            let mut state = state;
+                            if cx.object_this() {
+                                let nested_key =
+                                    EnvKey::new(DefLocType::FunctionThisLoc, nested_obj_loc.dupe());
+                                if env_api::has_assigning_write(nested_key.dupe(), env_entries) {
+                                    state
+                                        .entry(nested_key)
+                                        .and_modify(|existing| existing.push(nested_obj_loc.dupe()))
+                                        .or_insert_with(|| Vec1::new(nested_obj_loc.dupe()));
+                                }
+                            }
+                            loop_obj::<Cx, Fl>(
+                                cx,
+                                autocomplete_hooks,
+                                this_super_dep_loc_map,
+                                env_values,
+                                env_entries,
+                                providers,
+                                declare_namespace_read_paths,
+                                refinement_of_id,
+                                id_loc,
+                                obj,
+                                state,
+                            )
+                        }
                         ExpressionInner::TypeCast { inner, .. } => depends_of_annotation::<Cx, Fl>(
                             cx,
                             this_super_dep_loc_map,
@@ -4209,14 +4235,91 @@ fn recursively_resolvable(def: &Def) -> bool {
             ..
         }))
         | Def::Component(_) => true,
+        Def::ObjectThis(data) => data.obj.properties.iter().all(|prop| {
+            use ast::expression::ExpressionInner;
+            use ast::expression::object::Key;
+            use ast::expression::object::NormalProperty;
+            use ast::expression::object::Property;
+            use flow_env_builder::object_this;
+            match prop {
+                Property::SpreadProperty(_) => false,
+                Property::NormalProperty(np) => match np {
+                    NormalProperty::Method {
+                        key,
+                        value: (fn_loc, func),
+                        ..
+                    } => {
+                        !matches!(key, Key::Computed(_))
+                            && (object_this::uses_this(func)
+                                || object_this::has_known_return_type(
+                                    object_this::ObjectThisMemberKind::Method,
+                                    fn_loc,
+                                    func,
+                                    None,
+                                    &BTreeMap::new(),
+                                ))
+                    }
+                    NormalProperty::Get {
+                        key,
+                        value: (fn_loc, func),
+                        ..
+                    } => {
+                        !matches!(key, Key::Computed(_))
+                            && (object_this::uses_this(func)
+                                || object_this::has_known_return_type(
+                                    object_this::ObjectThisMemberKind::Get,
+                                    fn_loc,
+                                    func,
+                                    None,
+                                    &BTreeMap::new(),
+                                ))
+                    }
+                    NormalProperty::Set { key, .. } => !matches!(key, Key::Computed(_)),
+                    NormalProperty::Init { key, value, .. } => {
+                        !matches!(key, Key::Computed(_))
+                            && match value.deref() {
+                                ExpressionInner::StringLiteral { .. }
+                                | ExpressionInner::NumberLiteral { .. }
+                                | ExpressionInner::BooleanLiteral { .. }
+                                | ExpressionInner::NullLiteral { .. }
+                                | ExpressionInner::BigIntLiteral { .. }
+                                | ExpressionInner::ModuleRefLiteral { .. } => true,
+                                ExpressionInner::Function {
+                                    loc: fn_loc,
+                                    inner: func,
+                                } => {
+                                    object_this::uses_this(func)
+                                        || object_this::has_known_return_type(
+                                            object_this::ObjectThisMemberKind::InitFunction,
+                                            fn_loc,
+                                            func,
+                                            None,
+                                            &BTreeMap::new(),
+                                        )
+                                }
+                                ExpressionInner::ArrowFunction {
+                                    loc: fn_loc,
+                                    inner: func,
+                                } => object_this::has_known_return_type(
+                                    object_this::ObjectThisMemberKind::InitFunction,
+                                    fn_loc,
+                                    func,
+                                    None,
+                                    &BTreeMap::new(),
+                                ),
+                                _ => false,
+                            }
+                    }
+                },
+            }
+        }),
         Def::MatchCasePattern(_) | Def::ExpressionDef(_)
         | Def::Update { .. }
         | Def::MemberAssign(_)
         | Def::OpAssign(_)
         | Def::Function(_)
         | Def::Enum { .. }
-        | Def::Import(_)
-        | Def::ObjectThis(_) => false,
+        | Def::Import(_) => false,
     }
 }
 

@@ -1,0 +1,551 @@
+Error --------------------------------------------------------------------------------------------------- basic.js:10:12
+
+Missing an annotation on return. [missing-local-annot]
+
+   10|   unannot() {
+                  
+
+
+Error ---------------------------------------------------------------------------------------------------- basic.js:15:1
+
+Cannot cast `basic.m()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   basic.js:15:1
+   15| basic.m() as string; // error: number ~> string
+       ^^^^^^^^^
+
+References:
+   basic.js:4:8
+    4|   m(): number {
+              ^^^^^^ [1]
+   basic.js:15:14
+   15| basic.m() as string; // error: number ~> string
+                    ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- basic.js:28:1
+
+Cannot cast `mutual.a()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   basic.js:28:1
+   28| mutual.a() as string; // error: number ~> string
+       ^^^^^^^^^^
+
+References:
+   basic.js:20:8
+   20|   a(): number {
+              ^^^^^^ [1]
+   basic.js:28:15
+   28| mutual.a() as string; // error: number ~> string
+                     ^^^^^^ [2]
+
+
+Error ---------------------------------------------------------------------------------------------------- basic.js:55:1
+
+Cannot cast `withAccessors.x` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   basic.js:55:1
+   55| withAccessors.x as string; // error: number ~> string
+       ^^^^^^^^^^^^^^^
+
+References:
+   basic.js:47:12
+   47|   get x(): number {
+                  ^^^^^^ [1]
+   basic.js:55:20
+   55| withAccessors.x as string; // error: number ~> string
+                          ^^^^^^ [2]
+
+
+Error --------------------------------------------------------------------------------------------------- basic.js:71:21
+
+Cannot get `this.outerProp` because property `outerProp` (did you mean `innerProp`?) is missing in object literal [1].
+[prop-missing]
+
+   basic.js:71:21
+   71|         return this.outerProp; // error: prop-missing
+                           ^^^^^^^^^
+
+References:
+   basic.js:61:19
+                         v
+   61|     const inner = {
+   62|       innerProp: 42,
+   63|       m(): number {
+   64|         return this.innerProp;
+   65|       },
+   66|       a: () => this.outerProp,
+   67|       nestedArrow(): () => number {
+   68|         return () => this.innerProp;
+   69|       },
+   70|       badM(): unknown {
+   71|         return this.outerProp; // error: prop-missing
+   72|       },
+   73|     };
+           ^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- basic.js:90:19
+
+Cannot get `this.a` because property `a` is missing in object literal [1]. [prop-missing]
+
+   basic.js:90:19
+   90|       return this.a; // error: prop-missing
+                         ^
+
+References:
+   basic.js:86:11
+                 v
+   86|   nested: {
+   87|     innerVal: 'x',
+   88|     m(): unknown {
+   89|       this.innerVal as string; // ok
+   90|       return this.a; // error: prop-missing
+   91|     },
+   92|   },
+         ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:125:10
+
+Cannot assign `2` to `this.x` because property `x` is not writable. [cannot-write]
+
+   125|     this.x = 2; // error: cannot-write
+                 ^
+
+
+Error --------------------------------------------------------------------------------------------------- basic.js:131:1
+
+Cannot call `frozenUnbound` as a standalone function because its `this` parameter requires
+`{m(): number, readonly x: 1}` [1] as the receiver. Call it as a method, or bind it to its receiver before calling it.
+[incompatible-exact]
+
+   basic.js:131:1
+   131| frozenUnbound(); // error: standalone call missing receiver
+        ^^^^^^^^^^^^^
+
+References:
+   basic.js:124:4
+           v-----------
+   124|   m(): number {
+   125|     this.x = 2; // error: cannot-write
+   126|     return this.x;
+   127|   },
+          ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:136:10
+
+Cannot assign `2` to `this.x` because property `x` is not writable. [cannot-write]
+
+   136|     this.x = 2; // error: cannot-write
+                 ^
+
+
+Error --------------------------------------------------------------------------------------------------- basic.js:142:1
+
+Cannot call `asConstUnbound` as a standalone function because its `this` parameter requires
+`{m(): number, readonly x: 1}` [1] as the receiver. Call it as a method, or bind it to its receiver before calling it.
+[incompatible-exact]
+
+   basic.js:142:1
+   142| asConstUnbound(); // error: standalone call missing receiver
+        ^^^^^^^^^^^^^^
+
+References:
+   basic.js:135:4
+           v-----------
+   135|   m(): number {
+   136|     this.x = 2; // error: cannot-write
+   137|     return this.x;
+   138|   },
+          ^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- basic.js:147:5
+
+Cannot reference `super` from within method `m` [1]. For safety, Flow restricts access to `super` inside object methods
+since these methods may be unbound and rebound. Consider rewriting the object as a class. [object-this-reference]
+
+   basic.js:147:5
+   147|     super.toString(); // error: object-this-reference
+            ^^^^^
+
+References:
+   basic.js:146:3
+          v----
+   146|   m() {
+   147|     super.toString(); // error: object-this-reference
+   148|   },
+          ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:163:16
+
+Cannot call `soundMethods.m.call` because in the `this` parameter: properties `m`, `noThis`, and `x` are missing in
+object literal [1] but exist in object literal [2]. [incompatible-type]
+
+   basic.js:163:16
+   163| soundMethods.m.call({}); // error: missing `x` and invalid-this-arg
+                       ^^^^
+
+References:
+   basic.js:163:21
+   163| soundMethods.m.call({}); // error: missing `x` and invalid-this-arg
+                            ^^ [1]
+   basic.js:152:22
+                             v
+   152| const soundMethods = {
+   153|   x: 1,
+   154|   m(): number {
+   155|     return this.x;
+   156|   },
+   157|   noThis() {
+   158|     return 42;
+   159|   },
+   160| };
+        ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:163:16
+
+Cannot use `call` because its first argument must be the exact same value as the receiver `soundMethods` [1] the method
+was read from. `Function.prototype.call` may not rebind a method to a different receiver. See
+https://flow.org/en/docs/types/classes/#toc-this-rebinding [invalid-this-arg]
+
+   basic.js:163:16
+   163| soundMethods.m.call({}); // error: missing `x` and invalid-this-arg
+                       ^^^^
+
+References:
+   basic.js:163:1
+   163| soundMethods.m.call({}); // error: missing `x` and invalid-this-arg
+        ^^^^^^^^^^^^ [1]
+
+
+Error --------------------------------------------------------------------------------------------------- basic.js:165:1
+
+Cannot call `unboundMethod` as a standalone function because its `this` parameter requires
+`{m(): number, noThis(): number, x: number}` [1] as the receiver. Call it as a method, or bind it to its receiver before
+calling it. [incompatible-exact]
+
+   basic.js:165:1
+   165| unboundMethod(); // error: standalone call missing receiver
+        ^^^^^^^^^^^^^
+
+References:
+   basic.js:154:4
+           v-----------
+   154|   m(): number {
+   155|     return this.x;
+   156|   },
+          ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:166:37
+
+Cannot assign `soundMethods.m` to `fnTypedMethod` because in the `this` parameter: object literal [1] is incompatible
+with `unknown`. [incompatible-type]
+
+   basic.js:166:37
+   166| const fnTypedMethod: () => number = soundMethods.m; // error: receiver incompatible with unknown
+                                            ^^^^^^^^^^^^^^
+
+References:
+   basic.js:152:22
+                             v
+   152| const soundMethods = {
+   153|   x: 1,
+   154|   m(): number {
+   155|     return this.x;
+   156|   },
+   157|   noThis() {
+   158|     return 42;
+   159|   },
+   160| };
+        ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:167:44
+
+Cannot assign `soundMethods` to `objTypedMethod` because in property `m` > the `this` parameter: object literal [1] is
+incompatible with `unknown` [2]. [incompatible-type]
+
+   basic.js:167:44
+   167| const objTypedMethod: {m(): number, ...} = soundMethods; // error: object type method allows unbinding
+                                                   ^^^^^^^^^^^^
+
+References:
+   basic.js:152:22
+                             v
+   152| const soundMethods = {
+   153|   x: 1,
+   154|   m(): number {
+   155|     return this.x;
+   156|   },
+   157|   noThis() {
+   158|     return 42;
+   159|   },
+   160| };
+        ^ [1]
+   basic.js:167:25
+   167| const objTypedMethod: {m(): number, ...} = soundMethods; // error: object type method allows unbinding
+                                ^^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:170:15
+
+Cannot call `reboundMethod.m` because properties `noThis` and `x` are missing in object literal [1] but exist in object
+literal [2]. [incompatible-type]
+
+   basic.js:170:15
+   170| reboundMethod.m(); // error: missing `x`
+                      ^
+
+References:
+   basic.js:169:23
+   169| const reboundMethod = {m: soundMethods.m};
+                              ^^^^^^^^^^^^^^^^^^^ [1]
+   basic.js:152:22
+                             v
+   152| const soundMethods = {
+   153|   x: 1,
+   154|   m(): number {
+   155|     return this.x;
+   156|   },
+   157|   noThis() {
+   158|     return 42;
+   159|   },
+   160| };
+        ^ [2]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:183:12
+
+Cannot call `getX` as a standalone function because its `this` parameter requires
+`{badDestructure(this: {badDestructure(): number, getX(): number, goodCall(this: {badDestructure(): n...` [1] as the
+receiver. Call it as a method, or bind it to its receiver before calling it. [incompatible-exact]
+
+   basic.js:183:12
+   183|     return getX(); // error: standalone call missing receiver
+                   ^^^^
+
+References:
+   basic.js:178:7
+              v-----------
+   178|   getX(): number {
+   179|     return this.x;
+   180|   },
+          ^ [1]
+
+
+Error -------------------------------------------------------------------------------------------------- basic.js:204:12
+
+Unexpected use of `this` type. [illegal-this]
+
+   204|   takeC(c: this): number {
+                   ^^^^
+
+
+Error ------------------------------------------------------------------------------------------- import_exported.js:4:1
+
+Cannot cast `exportedObj.m()` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   import_exported.js:4:1
+   4| exportedObj.m() as string; // error: number ~> string
+      ^^^^^^^^^^^^^^^
+
+References:
+   exported.js:5:8
+   5|   m(): number {
+             ^^^^^^ [1]
+   import_exported.js:4:20
+   4| exportedObj.m() as string; // error: number ~> string
+                         ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ import_exported.js:5:13
+
+Cannot call `exportedObj.n` because property `m`, property `n`, property `noThis`, and property `x` are extra in object
+literal [1] but missing in `{y: string}` [2]. Exact objects do not accept extra props. [incompatible-type]
+
+   import_exported.js:5:13
+    5| exportedObj.n(); // error: receiver incompatible with {y: string}
+                   ^
+
+References:
+   exported.js:3:28
+                                  v
+    3| export const exportedObj = {
+    4|   x: 1,
+    5|   m(): number {
+    6|     return this.x;
+    7|   },
+    8|   noThis(): number {
+    9|     return 42;
+   10|   },
+   11|   n(this: {y: string}): string {
+   12|     return this.y;
+   13|   },
+   14| };
+       ^ [1]
+   exported.js:11:11
+   11|   n(this: {y: string}): string {
+                 ^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ import_exported.js:5:13
+
+Cannot call `exportedObj.n` because property `y` is missing in object literal [1] but exists in `{y: string}` [2].
+[incompatible-type]
+
+   import_exported.js:5:13
+    5| exportedObj.n(); // error: receiver incompatible with {y: string}
+                   ^
+
+References:
+   exported.js:3:28
+                                  v
+    3| export const exportedObj = {
+    4|   x: 1,
+    5|   m(): number {
+    6|     return this.x;
+    7|   },
+    8|   noThis(): number {
+    9|     return 42;
+   10|   },
+   11|   n(this: {y: string}): string {
+   12|     return this.y;
+   13|   },
+   14| };
+       ^ [1]
+   exported.js:11:11
+   11|   n(this: {y: string}): string {
+                 ^^^^^^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------ import_exported.js:10:1
+
+Cannot call `unboundM` as a standalone function because its `this` parameter requires
+`{m(): number, n(this: {y: string}): string, noThis(): number, x: number}` [1] as the receiver. Call it as a method, or
+bind it to its receiver before calling it. [incompatible-exact]
+
+   import_exported.js:10:1
+   10| unboundM(); // error: standalone call missing receiver
+       ^^^^^^^^
+
+References:
+   exported.js:3:28
+                                  v
+    3| export const exportedObj = {
+    4|   x: 1,
+    5|   m(): number {
+    6|     return this.x;
+    7|   },
+    8|   noThis(): number {
+    9|     return 42;
+   10|   },
+   11|   n(this: {y: string}): string {
+   12|     return this.y;
+   13|   },
+   14| };
+       ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- import_exported.js:11:27
+
+Cannot assign `exportedObj.m` to `fnM` because in the `this` parameter: object literal [1] is incompatible with
+`unknown`. [incompatible-type]
+
+   import_exported.js:11:27
+   11| const fnM: () => number = exportedObj.m; // error: receiver incompatible with unknown
+                                 ^^^^^^^^^^^^^
+
+References:
+   exported.js:3:28
+                                  v
+    3| export const exportedObj = {
+    4|   x: 1,
+    5|   m(): number {
+    6|     return this.x;
+    7|   },
+    8|   noThis(): number {
+    9|     return 42;
+   10|   },
+   11|   n(this: {y: string}): string {
+   12|     return this.y;
+   13|   },
+   14| };
+       ^ [1]
+
+
+Error ------------------------------------------------------------------------------------------ import_exported.js:13:1
+
+Cannot call `unboundSpreadM` as a standalone function because its `this` parameter requires
+`{m(): number, x: number}` [1] as the receiver. Call it as a method, or bind it to its receiver before calling it.
+[incompatible-exact]
+
+   import_exported.js:13:1
+   13| unboundSpreadM(); // error: standalone call missing receiver
+       ^^^^^^^^^^^^^^
+
+References:
+   exported.js:16:31
+                                     v
+   16| export const exportedSpread = {
+   17|   ...exportedBase,
+   18|   m(): number {
+   19|     return this.x;
+   20|   },
+   21| };
+       ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------- import_exported.js:15:15
+
+Cannot call `exportedObj.m.call` because in the `this` parameter: properties `m`, `n`, `noThis`, and `x` are missing in
+object literal [1] but exist in object literal [2]. [incompatible-type]
+
+   import_exported.js:15:15
+   15| exportedObj.m.call({}); // error: missing `x` and invalid-this-arg
+                     ^^^^
+
+References:
+   import_exported.js:15:20
+   15| exportedObj.m.call({}); // error: missing `x` and invalid-this-arg
+                          ^^ [1]
+   exported.js:3:28
+                                  v
+    3| export const exportedObj = {
+    4|   x: 1,
+    5|   m(): number {
+    6|     return this.x;
+    7|   },
+    8|   noThis(): number {
+    9|     return 42;
+   10|   },
+   11|   n(this: {y: string}): string {
+   12|     return this.y;
+   13|   },
+   14| };
+       ^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- import_exported.js:15:15
+
+Cannot use `call` because its first argument must be the exact same value as the receiver `exportedObj` [1] the method
+was read from. `Function.prototype.call` may not rebind a method to a different receiver. See
+https://flow.org/en/docs/types/classes/#toc-this-rebinding [invalid-this-arg]
+
+   import_exported.js:15:15
+   15| exportedObj.m.call({}); // error: missing `x` and invalid-this-arg
+                     ^^^^
+
+References:
+   import_exported.js:15:1
+   15| exportedObj.m.call({}); // error: missing `x` and invalid-this-arg
+       ^^^^^^^^^^^ [1]
+
+
+
+Found 27 errors
