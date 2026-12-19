@@ -11,3 +11,9 @@ item.label as string | null; // OK
 
 1 as CjsNum; // OK
 '' as CjsNum; // ERROR
+
+import type {Box, Entry} from './templates';
+
+({value: ''}) as Box<string>; // OK
+declare const entry: Entry<'k'>;
+entry.value as string; // ERROR

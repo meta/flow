@@ -12578,9 +12578,18 @@ fn tparam<'arena, 'ast>(
         d.as_ref().map(|t| annot(opts, scope, scopes, tbls, xs, t))
     }
 
+    // A JSDoc `@template {Bound} T` writes the bound before the name.
+    let bound_first = matches!(
+        &param.bound,
+        ast::types::AnnotationOrHint::Available(annotation) if loc_lt(&annotation.loc, &param.name.loc)
+    );
+    let early_bound = bound_first.then(|| bound(opts, scope, scopes, tbls, xs, &param.bound));
     let name_loc = tbls.push_loc(param.name.loc.dupe());
     let name = param.name.name.dupe();
-    let bound_val = bound(opts, scope, scopes, tbls, xs, &param.bound);
+    let bound_val = match early_bound {
+        Some(bound_val) => bound_val,
+        None => bound(opts, scope, scopes, tbls, xs, &param.bound),
+    };
     let default_val = include_default
         .then(|| default(opts, scope, scopes, tbls, xs, &param.default))
         .flatten();
@@ -16285,9 +16294,10 @@ fn type_alias_decl<'arena: 'ast, 'ast>(
         None
     };
 
-    // A JSDoc `@typedef {Type} Name` names the alias after its type. The type's locations are
-    // spliced in at a node pushed before the name's, which is never marked, to keep source order.
-    let first_child_loc = t.loc();
+    // A JSDoc `@typedef {Type} Name` names the alias after its type parameters and type. Their
+    // locations are spliced in at a node pushed before the name's, which is never marked, to
+    // keep source order.
+    let first_child_loc = tps.as_ref().map_or_else(|| t.loc(), |tps| &tps.loc);
     let anchor_node =
         loc_lt(first_child_loc, &id.loc).then(|| tbls.push_loc(first_child_loc.dupe()));
     let id_loc_node = tbls.push_loc(id.loc.dupe());

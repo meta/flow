@@ -1323,7 +1323,7 @@ fn typedef_statement(
         loc: typedef.loc.dupe(),
         inner: Arc::new(statement::TypeAlias {
             id: typedef.id.dupe(),
-            tparams: None,
+            tparams: typedef.tparams.clone(),
             right: typedef.right.dupe(),
             comments: None,
         }),

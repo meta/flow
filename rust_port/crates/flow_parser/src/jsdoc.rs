@@ -62,11 +62,29 @@ pub struct TypeTag {
     pub column: i32,
 }
 
-/// `@typedef {Type} Name`, with the raw name and its position kept like the type's.
+/// `@typedef {Type} Name`, with the raw name and its position kept like the type's, and the
+/// `@template` tags written before it, after any earlier typedef.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypedefTag {
     pub type_: TypeTag,
     pub name: TypeTag,
+    pub templates: Vec<TemplateTag>,
+}
+
+/// `@template {Constraint} T, U`. As in TypeScript, the constraint bounds the first parameter
+/// only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplateTag {
+    pub constraint: Option<TypeTag>,
+    pub params: Vec<TemplateParam>,
+}
+
+/// `const T`, `in T`, `out T`, or bracketed with a default: `[T=Default]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplateParam {
+    pub modifiers: Vec<TypeTag>,
+    pub name: TypeTag,
+    pub default: Option<TypeTag>,
 }
 
 pub enum ParsedType {
@@ -74,10 +92,11 @@ pub enum ParsedType {
     Const,
 }
 
-/// The type alias declared by a `@typedef` tag. `loc` spans the type and the name.
+/// The type alias declared by a `@typedef` tag. `loc` spans its type parameters, type and name.
 pub struct Typedef {
     pub loc: Loc,
     pub id: Identifier<Loc, Loc>,
+    pub tparams: Option<types::TypeParams<Loc, Loc>>,
     pub right: types::Type<Loc, Loc>,
 }
 
@@ -87,8 +106,10 @@ pub struct Jsdoc {
     deprecated: Option<String>,
     type_tag: Option<TypeTag>,
     typedef_tags: Vec<TypedefTag>,
-    /// The line offset and column where the text read by the last `@typedef` tag ends. An `@`
-    /// before it is part of that text, not a tag.
+    /// `@template` tags not yet followed by a `@typedef`.
+    template_tags: Vec<TemplateTag>,
+    /// The line offset and column where the text read by the last `@typedef` or `@template` tag
+    /// ends. An `@` before it is part of that text, not a tag.
     tag_text_end: (i32, i32),
     unrecognized_tags: UnrecognizedTags,
 }
@@ -151,17 +172,108 @@ impl Jsdoc {
             .iter()
             .filter(|tag| !(has_property_tags && is_object_type_reference(&tag.type_.raw)))
             .filter_map(|tag| {
+                let tparams = type_params(comment_loc, &tag.templates)?;
                 let id = tag
                     .name
                     .parse(comment_loc, type_parser::parse_jsdoc_type_identifier)?;
                 let right = tag.type_.parse_jsdoc_type(comment_loc)?;
+                let first_loc = tparams.as_ref().map_or_else(|| right.loc(), |tps| &tps.loc);
                 Some(Typedef {
-                    loc: Loc::between(right.loc(), &id.loc),
+                    loc: Loc::between(first_loc, &id.loc),
                     id,
+                    tparams,
                     right,
                 })
             })
             .collect()
+    }
+}
+
+/// The type parameters declared by `@template` tags, or `None` if one does not parse.
+fn type_params(
+    comment_loc: &Loc,
+    templates: &[TemplateTag],
+) -> Option<Option<types::TypeParams<Loc, Loc>>> {
+    let params = templates
+        .iter()
+        .flat_map(|template| {
+            template.params.iter().enumerate().map(|(i, param)| {
+                let constraint = template.constraint.as_ref().filter(|_| i == 0);
+                param.parse(comment_loc, constraint)
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let (Some(first), Some(last)) = (params.first(), params.last()) else {
+        return Some(None);
+    };
+    Some(Some(types::TypeParams {
+        loc: Loc::between(&first.loc, &last.loc),
+        params: params.into(),
+        comments: None,
+    }))
+}
+
+impl TemplateParam {
+    fn parse(
+        &self,
+        comment_loc: &Loc,
+        constraint: Option<&TypeTag>,
+    ) -> Option<types::TypeParam<Loc, Loc>> {
+        let name = self
+            .name
+            .parse(comment_loc, type_parser::parse_jsdoc_type_identifier)?;
+        let bound = match constraint {
+            Some(constraint) => Some(constraint.parse_jsdoc_type(comment_loc)?),
+            None => None,
+        };
+        let default = match &self.default {
+            Some(default) => Some(default.parse_jsdoc_type(comment_loc)?),
+            None => None,
+        };
+        let modifier_loc = |keyword: &str| {
+            self.modifiers
+                .iter()
+                .find(|modifier| modifier.raw == keyword)
+                .map(|modifier| modifier.keyword_loc(comment_loc))
+        };
+        let variance = match (modifier_loc("in"), modifier_loc("out")) {
+            (None, None) => None,
+            (Some(loc), None) => Some((loc, ast::VarianceKind::In)),
+            (None, Some(loc)) => Some((loc, ast::VarianceKind::Out)),
+            (Some(in_loc), Some(out_loc)) => {
+                Some((Loc::between(&in_loc, &out_loc), ast::VarianceKind::InOut))
+            }
+        }
+        .map(|(loc, kind)| ast::Variance {
+            loc,
+            kind,
+            comments: None,
+        });
+        let const_ = modifier_loc("const").map(|loc| types::type_param::ConstModifier {
+            loc,
+            comments: None,
+        });
+        let start = match (&bound, self.modifiers.first()) {
+            (Some(bound), _) => bound.loc().dupe(),
+            (None, Some(modifier)) => modifier.keyword_loc(comment_loc),
+            (None, None) => name.loc.dupe(),
+        };
+        let end = default.as_ref().map_or(&name.loc, |d| d.loc()).dupe();
+        Some(types::TypeParam {
+            loc: Loc::between(&start, &end),
+            bound: match bound {
+                Some(bound) => types::AnnotationOrHint::Available(Annotation {
+                    loc: bound.loc().dupe(),
+                    annotation: bound,
+                }),
+                None => types::AnnotationOrHint::Missing(name.loc.dupe()),
+            },
+            bound_kind: types::type_param::BoundKind::Extends,
+            name,
+            variance,
+            default,
+            const_,
+        })
     }
 }
 
@@ -211,6 +323,19 @@ impl TypeTag {
         let ty = self.parse(comment_loc, type_parser::parse_jsdoc_type)?;
         let mut normalizer = JsdocTypeNormalizer;
         Some(normalizer.map_type_(&ty))
+    }
+
+    /// The location of a keyword written on a single line.
+    fn keyword_loc(&self, comment_loc: &Loc) -> Loc {
+        let start = self.start(comment_loc);
+        Loc {
+            source: comment_loc.source.dupe(),
+            start,
+            end: Position {
+                line: start.line,
+                column: start.column + self.raw.len() as i32,
+            },
+        }
     }
 }
 
@@ -428,6 +553,7 @@ mod parser {
             deprecated: None,
             type_tag: None,
             typedef_tags: vec![],
+            template_tags: vec![],
             tag_text_end: (0, 0),
             unrecognized_tags: UnrecognizedTags(vec![]),
         }
@@ -1073,6 +1199,7 @@ mod parser {
     /// Records `@typedef {Type} Name`, read by a lexer positioned right after the tag name. The
     /// typedef hides the `@type` tags before it.
     fn typedef_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
+        let templates = std::mem::take(&mut jsdoc.template_tags);
         skip_whitespace_and_margins(lexer);
         if lexer.next() != Some('{') {
             return;
@@ -1093,7 +1220,11 @@ mod parser {
             return;
         }
         jsdoc.type_tag = None;
-        jsdoc.typedef_tags.push(TypedefTag { type_, name });
+        jsdoc.typedef_tags.push(TypedefTag {
+            type_,
+            name,
+            templates,
+        });
     }
 
     fn read_name(lexer: &mut Lexer) -> TypeTag {
@@ -1111,6 +1242,142 @@ mod parser {
             line_offset,
             column,
         }
+    }
+
+    fn skip_whitespace(lexer: &mut Lexer) {
+        while lexer.peek().is_some_and(is_whitespace) {
+            lexer.next();
+        }
+    }
+
+    /// Records `@template {Constraint} T, U`, read by a lexer positioned right after the tag
+    /// name, for the next `@typedef`.
+    fn template_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
+        skip_whitespace_and_margins(lexer);
+        let constraint = if lexer.peek() == Some('{') {
+            lexer.next();
+            let (line_offset, column) = (lexer.line, lexer.column);
+            let Some(raw) = read_braced_type(lexer) else {
+                return;
+            };
+            Some(TypeTag {
+                raw,
+                line_offset,
+                column,
+            })
+        } else {
+            None
+        };
+        let mut params = vec![];
+        loop {
+            skip_whitespace_and_margins(lexer);
+            let Some(param) = template_param(lexer) else {
+                break;
+            };
+            params.push(param);
+            skip_whitespace_and_margins(lexer);
+            if lexer.peek() != Some(',') {
+                break;
+            }
+            lexer.next();
+        }
+        if !params.is_empty() {
+            jsdoc.template_tags.push(TemplateTag { constraint, params });
+        }
+    }
+
+    fn template_param(lexer: &mut Lexer) -> Option<TemplateParam> {
+        let bracketed = lexer.peek() == Some('[');
+        if bracketed {
+            lexer.next();
+            skip_whitespace(lexer);
+        }
+        let modifier_rank = |name: &TypeTag| {
+            ["const", "in", "out"]
+                .iter()
+                .position(|modifier| *modifier == name.raw)
+        };
+        let mut modifiers: Vec<TypeTag> = vec![];
+        let name = loop {
+            let name = read_name(lexer);
+            if name.raw.is_empty() {
+                return None;
+            }
+            let mut after = lexer.clone();
+            skip_whitespace(&mut after);
+            let Some(rank) = modifier_rank(&name) else {
+                break name;
+            };
+            if read_name(&mut after.clone()).raw.is_empty() {
+                break name;
+            }
+            // Modifiers are written once each, in TypeScript's order.
+            if modifiers.last().and_then(modifier_rank) >= Some(rank) {
+                return None;
+            }
+            *lexer = after;
+            modifiers.push(name);
+        };
+        let default = if bracketed {
+            skip_whitespace(lexer);
+            match lexer.next()? {
+                ']' => None,
+                '=' => {
+                    let (line_offset, column) = (lexer.line, lexer.column);
+                    Some(TypeTag {
+                        raw: read_template_default(lexer)?,
+                        line_offset,
+                        column,
+                    })
+                }
+                _ => return None,
+            }
+        } else {
+            None
+        };
+        Some(TemplateParam {
+            modifiers,
+            name,
+            default,
+        })
+    }
+
+    /// Reads the default of `[T=Default]` up to its closing `]`, with the lexer right after `=`.
+    fn read_template_default(lexer: &mut Lexer) -> Option<String> {
+        let mut out = String::new();
+        let mut depth = 0usize;
+        let mut quote = None;
+        while let Some(c) = lexer.peek() {
+            if is_line_terminator(c) {
+                skip_crlf_or_eol(lexer, c, Some(&mut out));
+                if quote != Some('`') {
+                    skip_line_margin(lexer, Some(&mut out), |lexer| {
+                        lexer.has_star_margin || !star_looks_like_wildcard(lexer.rest_after_peek())
+                    });
+                }
+                continue;
+            }
+            lexer.next();
+            out.push(c);
+            match (quote, c) {
+                (Some(_), '\\') => {
+                    if let Some(escaped) = lexer.next() {
+                        out.push(escaped);
+                    }
+                }
+                (Some(q), _) if c == q => quote = None,
+                (Some(_), _) => {}
+                (None, '\'' | '"' | '`') => quote = Some(c),
+                (None, ']') if depth == 0 => {
+                    out.pop();
+                    return Some(out);
+                }
+                (None, '[' | '{' | '(') => depth += 1,
+                (None, ']' | '}' | ')') => depth = depth.saturating_sub(1),
+                (None, _) => {}
+            }
+        }
+        None
     }
 
     fn description_tag(jsdoc: &mut Jsdoc, lexer: &mut Lexer) {
@@ -1154,11 +1421,15 @@ mod parser {
             "type" => {
                 type_tag(jsdoc, lexer);
             }
-            // The tag stays among the unrecognized ones, which documentation displays.
-            "typedef" => {
+            // The tags stay among the unrecognized ones, which documentation displays.
+            "typedef" | "template" => {
                 if (lexer.line, lexer.column) >= jsdoc.tag_text_end {
                     let mut tag_lexer = lexer.clone();
-                    typedef_tag(jsdoc, &mut tag_lexer);
+                    if name == "typedef" {
+                        typedef_tag(jsdoc, &mut tag_lexer);
+                    } else {
+                        template_tag(jsdoc, &mut tag_lexer);
+                    }
                     jsdoc.tag_text_end = (tag_lexer.line, tag_lexer.column);
                 }
                 unrecognized_tag(jsdoc, name, lexer);

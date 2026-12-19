@@ -2383,6 +2383,105 @@ References:
                          ^^^^^^ [3]
 
 
+Error ------------------------------------------------------------------------------------------------ templates.js:9:10
+
+Cannot cast object literal to `Box<string>` because in property `value`: `1` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   templates.js:9:10
+   9| ({value: 1}) as Box<string>; // ERROR
+               ^ [1]
+
+References:
+   templates.js:9:21
+   9| ({value: 1}) as Box<string>; // ERROR
+                          ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- templates.js:17:20
+
+Cannot cast object literal to `Entry<"a", string>` because in property `value`: `1` [1] is incompatible with
+`string` [2]. [incompatible-type]
+
+   templates.js:17:20
+   17| ({key: 'a', value: 1}) as Entry<'a', string>; // ERROR
+                          ^ [1]
+
+References:
+   templates.js:17:38
+   17| ({key: 'a', value: 1}) as Entry<'a', string>; // ERROR
+                                            ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- templates.js:18:31
+
+Cannot instantiate `Entry` because in type argument `K`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   templates.js:18:31
+   18| declare const badEntry: Entry<number>; // ERROR
+                                     ^^^^^^ [1]
+
+References:
+   templates.js:12:15
+   12|  * @template {string} K - the key
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- templates.js:33:22
+
+Cannot resolve name `U`. [cannot-resolve-name]
+
+   33|  * @typedef {{value: U}} After
+                            ^
+
+
+Error ----------------------------------------------------------------------------------------------- templates.js:38:27
+
+Cannot instantiate `Num` because in type argument `N`: `string` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   templates.js:38:27
+   38| declare const badNum: Num<string>; // ERROR
+                                 ^^^^^^ [1]
+
+References:
+   templates.js:29:15
+   29|  * @template {number} N
+                     ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- templates.js:49:22
+
+Cannot use `T` [1] in an input position because `T` [1] is expected to occur only in output positions.
+[incompatible-variance]
+
+   templates.js:49:22
+   49|  * @typedef {(value: T) => void} BadSink
+                            ^
+
+References:
+   templates.js:48:18
+   48|  * @template out T
+                        ^ [1]
+
+
+Error ----------------------------------------------------------------------------------------------- templates.js:72:22
+
+Cannot resolve name `T`. [cannot-resolve-name]
+
+   72|  * @typedef {{value: T}} BadModifiers
+                            ^
+
+
+Error ----------------------------------------------------------------------------------------------- templates.js:80:18
+
+Cannot resolve name `U`. [cannot-resolve-name]
+
+   80|  * @typedef {[T, U]} InConstraint
+                        ^
+
+
 Error ---------------------------------------------------------------------------------------------- ts_ignored.ts:16:21
 
 Cannot assign `x` to `bad` because `1` [1] is incompatible with `string` [2]. [incompatible-type]
@@ -2437,6 +2536,23 @@ References:
    typedef_consumer.js:13:7
    13| '' as CjsNum; // ERROR
              ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------- typedef_consumer.js:19:1
+
+Cannot cast `entry.value` to `string` because `number` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   typedef_consumer.js:19:1
+   19| entry.value as string; // ERROR
+       ^^^^^^^^^^^
+
+References:
+   templates.js:13:17
+   13|  * @template [V=number]
+                       ^^^^^^ [1]
+   typedef_consumer.js:19:16
+   19| entry.value as string; // ERROR
+                      ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- typedef_docblock.js:7:30
@@ -2872,4 +2988,4 @@ References:
 
 
 
-Found 197 errors
+Found 206 errors
