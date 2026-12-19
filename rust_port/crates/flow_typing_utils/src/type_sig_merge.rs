@@ -7557,6 +7557,13 @@ pub fn merge_export<'cx>(
                     Some(t_for_extends.get_forced(cx).dupe()),
                 )
             }
+            Pack::PackedRef::LocalRef(deref!(Pack::PackedRefLocal { index, .. })) => {
+                let __rc = file.local_defs.get(*index).dupe();
+                let entry = __rc.get_forced(cx);
+                let (def_loc, _name, t_general, _t_const) = entry;
+                let type_ = t_general.get_forced(cx).dupe();
+                NamedSymbol::new(Some(def_loc.dupe()), None, type_, None)
+            }
             _ => merge_ref(
                 cx,
                 file,
@@ -7583,6 +7590,13 @@ pub fn merge_export<'cx>(
                             type_,
                             Some(t_for_extends.get_forced(cx).dupe()),
                         )
+                    }
+                    Pack::PackedRef::LocalRef(deref!(Pack::PackedRefLocal { index, .. })) => {
+                        let __rc = file.local_defs.get(*index).dupe();
+                        let entry = __rc.get_forced(cx);
+                        let (def_loc, _name, t_general, _t_const) = entry;
+                        let type_ = t_general.get_forced(cx).dupe();
+                        NamedSymbol::new(Some(def_loc.dupe()), None, type_, None)
                     }
                     _ => merge_ref(
                         cx,
