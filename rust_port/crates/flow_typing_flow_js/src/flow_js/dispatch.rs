@@ -2485,19 +2485,30 @@ fn elem<'cx>(
                 DictType {
                     key, dict_polarity, ..
                 },
-            ] if Polarity::compat(*dict_polarity, Polarity::Positive) => Some(key.dupe()),
+            ] if Polarity::compat(*dict_polarity, Polarity::Positive) => Some(key),
             _ => None,
         },
         _ => None,
     };
-    for l in helpers::possible_concrete_types_for_elem(
+    for l in concretize_with(
+        Some(use_op.dupe()),
+        ConcretizationKind::ConcretizeForElem,
         cx,
         env,
         Some(trace),
-        use_op.dupe(),
-        indexer_key,
         reason,
         key,
+        &|cx, env, trace, l, u, recur| match l.deref() {
+            UnionT(..) => {
+                let keep =
+                    indexer_key.is_some_and(|key| concrete_type_eq::eq_with_env(cx, env, l, key));
+                if keep {
+                    u.collector.add(l.dupe());
+                }
+                Ok(keep)
+            }
+            _ => concretize_bound(cx, env, trace, l, u, recur),
+        },
     )? {
         elem_at_key(cx, env, trace, use_op, reason, key_loc, &l, obj, action)?;
     }
@@ -3565,8 +3576,7 @@ fn concretize_kept_union<'cx>(
 ) -> Result<Type, FlowJsException> {
     let nested = matches!(
         data.kind,
-        ConcretizationKind::ConcretizeForDeepReadOnly
-            | ConcretizationKind::ConcretizeForElem { .. }
+        ConcretizationKind::ConcretizeForDeepReadOnly | ConcretizationKind::ConcretizeForElem
     );
     let mut members: Vec<Type> = vec![];
     let mut identities = HashSet::new();
@@ -8223,6 +8233,8 @@ fn __flow_impl<'cx>(
         |cx: &mut Context<'cx>, env: &FlowJsEnv, trace, pair: (&Type, &ConcretizeTData)| {
             __flow(cx, env, pair, DepthTrace::rec_trace(trace), visitor)
         };
+    let recur =
+        |cx: &mut Context<'cx>, env: &FlowJsEnv, trace, t: &Type| rec_flow(cx, env, trace, (t, u));
     let flow_all_in_union = |cx: &mut Context<'cx>,
                              env: &FlowJsEnv,
                              trace,
@@ -8243,13 +8255,12 @@ fn __flow_impl<'cx>(
     if match (l.deref(), &u.kind) {
         (AnyT(_, _), _) => any_short_circuits(u),
         (GenericT(_) | NominalT { .. }, _)
-        | (ThisInstanceT(_) | TypeAppT(_), ConcretizationKind::ConcretizeForInspection) => visitor
-            .intercept(cx, env, trace, l, u, &|cx, env, trace, t| {
-                rec_flow(cx, env, trace, (t, u))
-            })?,
+        | (ThisInstanceT(_) | TypeAppT(_), ConcretizationKind::ConcretizeForInspection) => {
+            visitor.intercept(cx, env, trace, l, u, &recur)?
+        }
         // No solve infers a placeholder.
         (PlaceholderT(data @ deref!(PlaceholderTData { .. })), _) => {
-            handle_placeholder(cx, env, trace, data, u)?
+            handle_placeholder(cx, env, trace, data, u, &recur)?
         }
         _ => false,
     } {
@@ -8502,9 +8513,7 @@ fn __flow_impl<'cx>(
                 kind: ConcretizationKind::ConcretizeForNullishFilter,
                 ..
             },
-        ) if visitor.intercept(cx, env, trace, l, u, &|cx, env, trace, t| {
-            rec_flow(cx, env, trace, (t, u))
-        })? => {}
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // Deep read-only and making a type hook-like take a union apart themselves: an optional
         // slot and a union of literals as they are, and any other union with its members
         // concretized where it stands. Deep read-only keeps each member as one member.
@@ -8650,7 +8659,7 @@ fn __flow_impl<'cx>(
                 ConcretizationKind::Expose
                     | ConcretizationKind::Instantiate
                     | ConcretizationKind::ConcretizeForKeys { .. }
-                    | ConcretizationKind::ConcretizeForElem { .. }
+                    | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::ElemReceiver
                     | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
@@ -9353,9 +9362,7 @@ fn __flow_impl<'cx>(
                 kind: ConcretizationKind::ConcretizeForDictKey,
                 ..
             },
-        ) if visitor.intercept(cx, env, trace, l, u, &|cx, env, trace, t| {
-            rec_flow(cx, env, trace, (t, u))
-        })? => {}
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (KeysT(reason1, o1), _) => {
             flow_keys_to_use(cx, env, trace, l, reason1, o1, u, visitor)?;
         }
@@ -9442,21 +9449,14 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // A union key that is, as written, the key of the indexer an element access reads from
-        // is kept as written: the access reads the value of the indexer for it.
+        // An element read may keep the resolved key before rebuilding it loses its identity.
         (
-            UnionT(_, _),
+            UnionT(..),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForElem {
-                        indexer_key: Some(key),
-                    },
-                collector,
+                kind: ConcretizationKind::ConcretizeForElem,
                 ..
             },
-        ) if concrete_type_eq::eq_with_env(cx, env, l, key) => {
-            collector.add(l.dupe());
-        }
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         // `get_keys` takes the keys of a union, and an element access accesses a union of keys,
         // from the union as a whole, with its members concretized where it stands. An element
         // access goes through each member union on its own, as each member flowed into it before.
@@ -9464,8 +9464,7 @@ fn __flow_impl<'cx>(
             UnionT(r, rep),
             data @ ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForKeys { .. }
-                    | ConcretizationKind::ConcretizeForElem { .. },
+                    ConcretizationKind::ConcretizeForKeys { .. } | ConcretizationKind::ConcretizeForElem,
                 ..
             },
         ) => {
@@ -9619,7 +9618,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForObjectAssign
                     | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForHasOwnProp
-                    | ConcretizationKind::ConcretizeForElem { .. }
+                    | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::ConcretizeForDictKey
                     | ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForValues
@@ -10034,7 +10033,7 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForObjectAssign
                     | ConcretizationKind::ConcretizeKeepPoly
-                    | ConcretizationKind::ConcretizeForElem { .. }
+                    | ConcretizationKind::ConcretizeForElem
                     | ConcretizationKind::ConcretizeForComputedObjectKeys,
                 collector,
                 ..

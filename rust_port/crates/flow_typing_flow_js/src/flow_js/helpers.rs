@@ -1241,7 +1241,7 @@ pub(super) fn concretize_bound<'cx>(
         l,
         empty_success(u),
         cont,
-        |cx, reason, bound, id| handle_bounded(cx, env, trace, l, reason, bound, id, u),
+        |cx, reason, bound, id| handle_bounded(cx, env, trace, l, reason, bound, id, u, cont),
     )
 }
 
@@ -1261,11 +1261,9 @@ fn handle_bounded<'cx>(
     bound: &Type,
     bounded_id: &BoundedId,
     u: &ConcretizeTData,
+    cont: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
-    let cont = |cx: &mut Context<'cx>, env: &FlowJsEnv, trace: DepthTrace, t: &Type| {
-        rec_flow(cx, env, trace, (t, u))
-    };
 
     match u {
         // Take the bound before a catch-all can capture the bounded type itself.
@@ -1276,7 +1274,7 @@ fn handle_bounded<'cx>(
                 | ConcretizationKind::ConcretizeForTestProp,
             ..
         } => {
-            rec_flow(cx, env, trace, (bound, u))?;
+            cont(cx, env, trace, bound)?;
             Ok(true)
         }
         // A computed object key keeps its identity, over each member of a union bound.
@@ -1285,11 +1283,11 @@ fn handle_bounded<'cx>(
             ..
         } => {
             if matches!(bound.deref(), TypeInner::UnionT(..)) {
-                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
+                distribute_union(cx, env, trace, reason, bound, bounded_id, cont)
             } else if is_concrete(bound) {
                 Ok(false)
             } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
         }
         // A match argument keeps its identity. The exhaustiveness check takes its bound apart and
@@ -1309,13 +1307,13 @@ fn handle_bounded<'cx>(
             kind:
                 ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForObjectKit
-                | ConcretizationKind::ConcretizeForElem { .. },
+                | ConcretizationKind::ConcretizeForElem,
             ..
         } => {
             if is_concrete(bound) {
-                distribute_union(cx, env, trace, reason, bound, bounded_id, &cont)
+                distribute_union(cx, env, trace, reason, bound, bounded_id, cont)
             } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
         }
         ConcretizeTData {
@@ -1392,7 +1390,7 @@ fn handle_bounded<'cx>(
                     Ok(false)
                 }
             } else {
-                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+                wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
             }
         }
         // `get_keys` takes the keys of a generic whose keys are a generic of their own from the
@@ -1440,7 +1438,7 @@ fn handle_bounded<'cx>(
             kind: ConcretizationKind::Resolve | ConcretizationKind::ConcretizeForSpread,
             ..
         } if !is_concrete(bound) => {
-            wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
+            wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, cont)
         }
         _ => Ok(false),
     }
@@ -1480,6 +1478,7 @@ pub(super) fn handle_placeholder<'cx>(
     trace: DepthTrace,
     tvar: &PlaceholderTData,
     u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     match u {
         _ if !env.restrictive_placeholders() => Ok(any_short_circuits(u)),
@@ -1507,7 +1506,7 @@ pub(super) fn handle_placeholder<'cx>(
                 | ConcretizationKind::ConcretizeForArrRest
                 | ConcretizationKind::ConcretizeForExtends
                 | ConcretizationKind::ConcretizeForSpread
-                | ConcretizationKind::ConcretizeForElem { .. }
+                | ConcretizationKind::ConcretizeForElem
                 | ConcretizationKind::ConcretizeForPrivateProp
                 | ConcretizationKind::ConcretizeForPrivateMethod
                 | ConcretizationKind::ConcretizeForObjRest
@@ -1519,7 +1518,7 @@ pub(super) fn handle_placeholder<'cx>(
             ..
         } => {
             let bound = env.placeholder_bound(tvar);
-            rec_flow(cx, env, trace, (&bound, u))?;
+            recur(cx, env, trace, &bound)?;
             Ok(true)
         }
         _ => Ok(false),
@@ -5257,26 +5256,6 @@ pub(super) fn possible_concrete_types_for_has_own_prop<'cx>(
     possible_concrete_types(
         Some(use_op),
         ConcretizationKind::ConcretizeForHasOwnProp,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_elem<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    use_op: UseOp,
-    indexer_key: Option<Type>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        Some(use_op),
-        ConcretizationKind::ConcretizeForElem { indexer_key },
         cx,
         env,
         trace,

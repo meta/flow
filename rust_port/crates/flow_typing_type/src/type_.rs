@@ -6372,9 +6372,7 @@ pub enum ConcretizationKind {
     ConcretizeForHasOwnProp,
     /// For the key of an element access. Unions and intersections are kept whole. A union that
     /// is, as written, the indexer key a read of the access takes its value from is kept as it is.
-    ConcretizeForElem {
-        indexer_key: Option<Type>,
-    },
+    ConcretizeForElem,
     /// The receiver of an element access. Keep intersections and direct literal unions whole.
     ElemReceiver,
     /// Private field reads and writes take the same receiver, keeping intersections and
@@ -13016,7 +13014,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForHasOwnProp => {
             "ConcretizeT ConcretizeForHasOwnProp".to_string()
         }
-        ConcretizationKind::ConcretizeForElem { .. } => "ConcretizeT ConcretizeForElem".to_string(),
+        ConcretizationKind::ConcretizeForElem => "ConcretizeT ConcretizeForElem".to_string(),
         ConcretizationKind::ElemReceiver => "ConcretizeT ElemReceiver".to_string(),
         ConcretizationKind::ConcretizeForPrivateProp => {
             "ConcretizeT ConcretizeForPrivateProp".to_string()
