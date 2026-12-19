@@ -1124,6 +1124,83 @@ References:
                          ^^^^^^^^^^^^^^^^^^^ [1]
 
 
+Error ------------------------------------------------------------------------------------------- function_calls.js:19:1
+
+This use of optional chaining (`?.`) is unnecessary because `one` [1] cannot be nullish or because an earlier `?.` will
+short-circuit the nullish case. [unnecessary-optional-chain]
+
+   function_calls.js:19:1
+   19| one?.(1) as number; // lint only
+       ^^^^^^^^
+
+References:
+   function_calls.js:19:1
+   19| one?.(1) as number; // lint only
+       ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- function_calls.js:20:1
+
+This use of optional chaining (`?.`) is unnecessary because `one` [1] cannot be nullish or because an earlier `?.` will
+short-circuit the nullish case. [unnecessary-optional-chain]
+
+   function_calls.js:20:1
+   20| one?.('s') as string; // lint only, even though the first overload failed
+       ^^^^^^^^^^
+
+References:
+   function_calls.js:20:1
+   20| one?.('s') as string; // lint only, even though the first overload failed
+       ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- function_calls.js:21:1
+
+Cannot cast `both?.(...)` to `string` because `undefined` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   function_calls.js:21:1
+   21| both?.('s') as string; // error: possibly undefined
+       ^^^^^^^^^^^
+
+References:
+   function_calls.js:18:29
+   18| declare const both: (?F) & (?G);
+                                   ^^ [1]
+   function_calls.js:21:16
+   21| both?.('s') as string; // error: possibly undefined
+                      ^^^^^^ [2]
+
+
+Error ------------------------------------------------------------------------------------------- function_calls.js:24:1
+
+This use of optional chaining (`?.`) is unnecessary because `obj` [1] cannot be nullish or because an earlier `?.` will
+short-circuit the nullish case. [unnecessary-optional-chain]
+
+   function_calls.js:24:1
+   24| obj?.m('s') as string; // lint only
+       ^^^^^^
+
+References:
+   function_calls.js:24:1
+   24| obj?.m('s') as string; // lint only
+       ^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------- function_calls.js:27:1
+
+This use of optional chaining (`?.`) is unnecessary because `optional.m` [1] cannot be nullish or because an earlier
+`?.` will short-circuit the nullish case. [unnecessary-optional-chain]
+
+   function_calls.js:27:1
+   27| optional.m?.('s') as string; // lint only: the optional method failed
+       ^^^^^^^^^^^^^^^^^
+
+References:
+   function_calls.js:27:1
+   27| optional.m?.('s') as string; // lint only: the optional method failed
+       ^^^^^^^^^^ [1]
+
+
 Error -------------------------------------------------------------------------------------- in_line_refinements.js:16:6
 
 This use of optional chaining (`?.`) is unnecessary because `x` [1] cannot be nullish or because an earlier `?.` will
@@ -1214,6 +1291,100 @@ References:
    lhs_types.js:6:22
     6| declare const mixed: unknown;
                             ^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ lhs_types.js:25:1
+
+This use of optional chaining (`?.`) is unnecessary because `left` [1] cannot be nullish or because an earlier `?.` will
+short-circuit the nullish case. [unnecessary-optional-chain]
+
+   lhs_types.js:25:1
+   25| left?.foo as number; // lint only
+       ^^^^^^^^^
+
+References:
+   lhs_types.js:25:1
+   25| left?.foo as number; // lint only
+       ^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ lhs_types.js:26:1
+
+This use of optional chaining (`?.`) is unnecessary because `right` [1] cannot be nullish or because an earlier `?.`
+will short-circuit the nullish case. [unnecessary-optional-chain]
+
+   lhs_types.js:26:1
+   26| right?.foo as number; // lint only
+       ^^^^^^^^^^
+
+References:
+   lhs_types.js:26:1
+   26| right?.foo as number; // lint only
+       ^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ lhs_types.js:27:1
+
+This use of optional chaining (`?.`) is unnecessary because `disjoint` [1] cannot be nullish or because an earlier `?.`
+will short-circuit the nullish case. [unnecessary-optional-chain]
+
+   lhs_types.js:27:1
+   27| disjoint?.foo as number; // lint only
+       ^^^^^^^^^^^^^
+
+References:
+   lhs_types.js:27:1
+   27| disjoint?.foo as number; // lint only
+       ^^^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ lhs_types.js:28:1
+
+This use of optional chaining (`?.`) is unnecessary because `second` [1] cannot be nullish or because an earlier `?.`
+will short-circuit the nullish case. [unnecessary-optional-chain]
+
+   lhs_types.js:28:1
+   28| second?.foo as number; // lint only
+       ^^^^^^^^^^^
+
+References:
+   lhs_types.js:28:1
+   28| second?.foo as number; // lint only
+       ^^^^^^ [1]
+
+
+Error ------------------------------------------------------------------------------------------------ lhs_types.js:31:1
+
+Cannot cast `overlap?.foo` to `number` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lhs_types.js:31:1
+   31| overlap?.foo as number; // error: possibly undefined
+       ^^^^^^^^^^^^
+
+References:
+   lhs_types.js:30:25
+   30| declare const overlap: (void | Foo) & (undefined | Foo);
+                               ^^^^ [1]
+   lhs_types.js:31:17
+   31| overlap?.foo as number; // error: possibly undefined
+                       ^^^^^^ [2]
+
+
+Error ----------------------------------------------------------------------------------------------- lhs_types.js:36:10
+
+Cannot return `x?.foo` because `undefined` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   lhs_types.js:36:10
+   36|   return x?.foo; // error: possibly undefined
+                ^^^^^^
+
+References:
+   lhs_types.js:35:22
+   35| function read<T>(x: (?Foo) & Conditional<T>): number {
+                            ^^^^ [1]
+   lhs_types.js:35:47
+   35| function read<T>(x: (?Foo) & Conditional<T>): number {
+                                                     ^^^^^^ [2]
 
 
 Error ---------------------------------------------------------------------------------------------- method_calls.js:9:1
@@ -4726,4 +4897,4 @@ References:
 
 
 
-Found 294 errors
+Found 305 errors

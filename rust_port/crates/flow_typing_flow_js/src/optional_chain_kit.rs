@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+use std::cell::Cell;
 use std::ops::Deref;
 use std::rc::Rc;
 
@@ -22,81 +23,101 @@ use flow_typing_type::type_::DefTInner;
 use flow_typing_type::type_::DepthTrace;
 use flow_typing_type::type_::Destructor;
 use flow_typing_type::type_::GetPropTData;
+use flow_typing_type::type_::NullSource;
 use flow_typing_type::type_::Type;
 use flow_typing_type::type_::TypeDestructorT;
 use flow_typing_type::type_::TypeDestructorTInner;
 use flow_typing_type::type_::TypeInner;
+use flow_typing_type::type_::VoidSource;
+use flow_typing_type::type_::null;
 use flow_typing_type::type_::type_collector::TypeCollector;
 use flow_typing_type::type_::unknown_use;
+use flow_typing_type::type_::void;
 use flow_typing_type::type_util;
 
 use crate::default_resolve;
 use crate::flow_js;
 use crate::flow_js::FlowJs;
+use crate::intersection_kit::disjoint;
 use crate::speculation_kit;
+
+/// Effects of a single optional chain site. A later alternative can still fail a trial, so
+/// neither its contribution to the result nor its usefulness is published during speculation.
+#[derive(Default)]
+struct ShortCircuit {
+    useful: Option<bool>,
+    voided: Vec<Type>,
+}
+
+impl ShortCircuit {
+    fn mark(&mut self, useful: bool) {
+        self.useful = Some(self.useful.unwrap_or(false) || useful);
+    }
+}
 
 fn run_on_concretized<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     l: &Type,
+    intersection: Option<&Type>,
     reason: &flow_common::reason::Reason,
     lhs_reason: &flow_common::reason::Reason,
-    lhs_expression: &ExpressionReferenceData<flow_aloc::ALoc>,
     upper: &ChainUpper<Cx>,
-    voided_out_collector: &Option<TypeCollector>,
+    out: &mut ShortCircuit,
 ) -> Result<(), FlowJsException> {
-    let add_call_callee = |kind, l: &Type| {
-        if let ChainUpper::Call(call) = upper {
-            callee_recorder::add_call_callee(env, kind, l.dupe(), call);
-        }
+    // A member can witness a lookup or call, but only the whole receiver can rule out
+    // a short-circuit. A deferred conditional can overlap null without accepting it.
+    let possible = |cx: &mut Context<'cx>, value: &Type| match intersection {
+        Some(receiver) => disjoint::intersection_types_disjoint(
+            cx,
+            env,
+            trace.unwrap_or_else(DepthTrace::dummy_trace),
+            value,
+            receiver,
+        )
+        .map(|disjoint| !disjoint),
+        None => Ok(true),
     };
+    if let TypeInner::DefT(r, def_t) = l.deref() {
+        let short_circuit = match def_t.deref() {
+            DefTInner::VoidT(_) => Some(l.dupe()),
+            DefTInner::TsVoidT => Some(void::why(r.dupe())),
+            DefTInner::NullT(source) => Some(void::make_with_source(
+                r.dupe(),
+                match source {
+                    NullSource::Maybe => VoidSource::Maybe,
+                    NullSource::Normal => VoidSource::VoidedNull,
+                },
+            )),
+            _ => None,
+        };
+        if let Some(voided) = short_circuit {
+            if possible(cx, l)? {
+                if let ChainUpper::Call(call) = upper {
+                    callee_recorder::add_call_callee(
+                        env,
+                        callee_recorder::Kind::Tast,
+                        l.dupe(),
+                        call,
+                    );
+                }
+                out.mark(true);
+                out.voided.push(voided);
+            }
+            return Ok(());
+        }
+    }
     match l.deref() {
-        TypeInner::DefT(_, def_t) if matches!(def_t.deref(), DefTInner::VoidT(_)) => {
-            add_call_callee(callee_recorder::Kind::Tast, l);
-            cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
-            if let Some(c) = voided_out_collector {
-                c.add(l.dupe());
-            }
-            return Ok(());
-        }
-        TypeInner::DefT(r, def_t) if matches!(def_t.deref(), DefTInner::TsVoidT) => {
-            add_call_callee(callee_recorder::Kind::Tast, l);
-            cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
-            if let Some(c) = voided_out_collector {
-                c.add(flow_typing_type::type_::void::why(r.dupe()));
-            }
-            return Ok(());
-        }
-        TypeInner::DefT(r, def_t) if let DefTInner::NullT(source) = def_t.deref() => {
-            add_call_callee(callee_recorder::Kind::Tast, l);
-            let void = match source {
-                flow_typing_type::type_::NullSource::Maybe => {
-                    flow_typing_type::type_::void::make_with_source(
-                        r.dupe(),
-                        flow_typing_type::type_::VoidSource::Maybe,
-                    )
-                }
-                flow_typing_type::type_::NullSource::Normal => {
-                    flow_typing_type::type_::void::make_with_source(
-                        r.dupe(),
-                        flow_typing_type::type_::VoidSource::VoidedNull,
-                    )
-                }
-            };
-            cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), true);
-            if let Some(c) = voided_out_collector {
-                c.add(void);
-            }
-            return Ok(());
-        }
         TypeInner::IntersectionT(_, rep) if !matches!(upper, ChainUpper::TestProp(_)) => {
+            let adjusted;
             let upper = match upper {
                 ChainUpper::GetProp(data) if data.id.is_some() => {
-                    ChainUpper::GetProp(Box::new(GetPropTData {
+                    adjusted = ChainUpper::GetProp(Box::new(GetPropTData {
                         id: None,
                         ..data.as_ref().clone()
-                    }))
+                    }));
+                    &adjusted
                 }
                 ChainUpper::Method(data) => {
                     // An optional call takes the receiver without null and void as `this`, as
@@ -117,14 +138,12 @@ fn run_on_concretized<'cx>(
                         type_util::reason_of_t(l).dupe(),
                         rep,
                     ));
-                    ChainUpper::Method(Box::new(flow_js::with_intersection_this(&receiver, data)))
+                    adjusted = ChainUpper::Method(Box::new(flow_js::with_intersection_this(
+                        &receiver, data,
+                    )));
+                    &adjusted
                 }
-                ChainUpper::GetProp(_)
-                | ChainUpper::Call(_)
-                | ChainUpper::Elem { .. }
-                | ChainUpper::PrivateMember(_)
-                | ChainUpper::TestProp(_)
-                | ChainUpper::SetProp(_) => upper.clone(),
+                _ => upper,
             };
             // We only call CalleeRecorder here for sig-help information. As far as
             // the typed AST is concerned when dealing with intersections we record
@@ -134,7 +153,7 @@ fn run_on_concretized<'cx>(
             // speculation job (this is a Flow error) and fall back to the
             // intersection as the type for the callee node. (This happens in
             // Default_resolver.)
-            if let ChainUpper::Call(call) = &upper {
+            if let ChainUpper::Call(call) = upper {
                 callee_recorder::add_call_callee(
                     env,
                     callee_recorder::Kind::SigHelp,
@@ -142,47 +161,40 @@ fn run_on_concretized<'cx>(
                     call,
                 );
             }
-            let lhs_loc = lhs_reason.loc().dupe();
-            let upper_for_default = upper.clone();
-            let default_resolve_fn: Box<
-                dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>,
-            > = {
-                let lhs_loc_clone = lhs_loc.dupe();
-                let upper_clone = upper_for_default.clone();
-                Box::new(move |_, env: &FlowJsEnv| {
-                    default_resolve::default_resolve_chain_upper(env, lhs_loc_clone, &upper_clone)
-                })
-            };
-            let cases: Vec<
-                Box<dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>>,
-            > = rep
+            let winner = Cell::new(None);
+            let cases = rep
                 .members_iter()
                 .map(|t| {
-                    let t = t.dupe();
-                    let reason = reason.dupe();
-                    let lhs_reason = lhs_reason.dupe();
-                    let lhs_expression = lhs_expression.dupe();
-                    let upper = upper.clone();
-                    let voided_out_collector_clone = voided_out_collector.clone();
-                    let f: Box<
-                        dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>,
-                    > = Box::new(move |cx, env: &FlowJsEnv| {
-                        run_with_env(
-                            cx,
-                            env,
-                            trace,
-                            &t,
-                            &reason,
-                            &lhs_reason,
-                            &lhs_expression,
-                            &upper,
-                            &voided_out_collector_clone,
-                        )
-                    });
-                    f
+                    let winner = &winner;
+                    let receiver = intersection.unwrap_or(l);
+                    Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
+                        let mut branch = ShortCircuit::default();
+                        let ts = FlowJs::possible_concrete_types_for_optional_chain_with_env(
+                            cx, env, trace, lhs_reason, t,
+                        )?;
+                        for t in &ts {
+                            run_on_concretized(
+                                cx,
+                                env,
+                                trace,
+                                t,
+                                Some(receiver),
+                                reason,
+                                lhs_reason,
+                                upper,
+                                &mut branch,
+                            )?;
+                        }
+                        winner.set(Some(branch));
+                        Ok(())
+                    })
+                        as Box<
+                            dyn FnOnce(&mut Context<'cx>, &FlowJsEnv) -> Result<(), FlowJsException>
+                                + '_,
+                        >
                 })
                 .collect();
-            let specialized_callee = match &upper {
+            let specialized_callee = match upper {
                 ChainUpper::Call(call) => speculation_kit::specialized_callee_of_call(call),
                 ChainUpper::Method(data) => speculation_kit::specialized_callee_of_method(data),
                 ChainUpper::GetProp(_)
@@ -196,10 +208,22 @@ fn run_on_concretized<'cx>(
                 env,
                 None,
                 specialized_callee.map(std::slice::from_ref),
-                Some(default_resolve_fn),
-                lhs_loc,
+                Some(Box::new(|_, env| {
+                    default_resolve::default_resolve_chain_upper(
+                        env,
+                        lhs_reason.loc().dupe(),
+                        upper,
+                    )
+                })),
+                lhs_reason.loc().dupe(),
                 cases,
             )?;
+            if let Some(branch) = winner.take() {
+                if let Some(useful) = branch.useful {
+                    out.mark(useful);
+                }
+                out.voided.extend(branch.voided);
+            }
             return Ok(());
         }
         _ => {}
@@ -210,9 +234,13 @@ fn run_on_concretized<'cx>(
         TypeInner::AnyT(_, _) | TypeInner::PlaceholderT(_) => true,
         _ => false,
     };
-    cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), useful);
-    FlowJs::flow_chain_upper_with_env(cx, env, l, upper)?;
-    Ok(())
+    out.mark(
+        useful
+            && (intersection.is_none()
+                || possible(cx, &null::why(reason.dupe()))?
+                || possible(cx, &void::why(reason.dupe()))?),
+    );
+    FlowJs::flow_chain_upper_with_env(cx, env, l, upper)
 }
 
 pub fn run<'cx>(
@@ -252,18 +280,17 @@ pub(super) fn run_with_env<'cx>(
     let concrete_types = FlowJs::possible_concrete_types_for_optional_chain_with_env(
         cx, env, trace, lhs_reason, lhs,
     )?;
+    let mut out = ShortCircuit::default();
     for t in &concrete_types {
-        run_on_concretized(
-            cx,
-            env,
-            trace,
-            t,
-            reason,
-            lhs_reason,
-            lhs_expression,
-            upper,
-            voided_out_collector,
-        )?;
+        run_on_concretized(cx, env, trace, t, None, reason, lhs_reason, upper, &mut out)?;
+    }
+    if let Some(useful) = out.useful {
+        cx.mark_optional_chain(reason.loc().dupe(), lhs_expression.dupe(), useful);
+    }
+    if let Some(collector) = voided_out_collector {
+        for t in out.voided {
+            collector.add(t);
+        }
     }
     Ok(())
 }
