@@ -10,7 +10,7 @@ flow_common = { path = "../flow_common" }
 flow_common_exit_status = { path = "../flow_common_exit_status" }
 hex = { version = "0.4.3", features = ["alloc"] }
 md-5 = "0.11.0"
-socket2 = { version = "0.6.5", features = ["all"] }
+socket2 = { version = "0.6.7", features = ["all"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 flow_tokio_runtime = { path = "../flow_tokio_runtime" }
