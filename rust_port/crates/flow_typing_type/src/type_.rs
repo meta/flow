@@ -6407,12 +6407,11 @@ pub enum ConcretizationKind {
     ConcretizeForDictKey {
         include_symbols: bool,
     },
-    /// For converting a type to a string, with the opaque type whose underlying type or supertype
-    /// it is. Intersections are kept whole, with their members concretized where they stand, and
-    /// so are unions of literals of one kind, key sets and opaque types whose underlying type or
-    /// supertype is known. A type known only through its bound comes back with its bound
-    /// converted.
-    ConcretizeForToString(Option<Type>),
+    /// For converting a type to a string. Intersections are kept whole, with their members
+    /// concretized where they stand, and so are unions of literals of one kind, key sets and
+    /// opaque types whose underlying type or supertype is known. The conversion narrows a
+    /// bounded type where it is reached.
+    ConcretizeForToString,
     /// Distribute over unions, keeping polymorphic types and whole intersections with their
     /// members concretized in place, for destructuring and constructor returns.
     ConcretizeKeepPoly,
@@ -13066,7 +13065,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
             include_symbols
         ),
-        ConcretizationKind::ConcretizeForToString(_) => {
+        ConcretizationKind::ConcretizeForToString => {
             "ConcretizeT ConcretizeForToString".to_string()
         }
         ConcretizationKind::ConcretizeKeepPoly => "ConcretizeT ConcretizeKeepPoly".to_string(),

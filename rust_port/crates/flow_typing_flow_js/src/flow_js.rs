@@ -262,7 +262,7 @@ impl FlowJs {
         t: &Type,
         use_t: &ConcretizeTData,
     ) -> Result<(), FlowJsException> {
-        helpers::flow(cx, env, (t, use_t))
+        helpers::flow(cx, env, (t, use_t), &helpers::concretize_bound)
     }
 
     /// Flows the values of one slot into another. An optional slot holds `undefined` anyway, so
@@ -1237,6 +1237,7 @@ impl FlowJs {
             t,
             kind,
             cont,
+            &|cx, env, trace, t| helpers::continue_(cx, env, trace, t, cont),
         )
     }
 
@@ -2028,7 +2029,7 @@ impl FlowJs {
             reason,
             &collector,
         );
-        helpers::flow(cx, &FlowJsEnv::entry(), (t, &u))?;
+        helpers::flow(cx, &FlowJsEnv::entry(), (t, &u), &helpers::concretize_bound)?;
         Ok((
             type_util::union_of_ts(reason.dupe(), collector.collect_to_vec(), None),
             u.seen.mapped_intersection(),

@@ -450,10 +450,11 @@ pub(super) fn flow_in_trace<'cx>(
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     (l, u): (&Type, &ConcretizeTData),
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
     match trace {
-        Some(trace) => rec_flow(cx, env, trace, (l, u)),
-        None => helpers::flow(cx, env, (l, u)),
+        Some(trace) => __flow(cx, env, (l, u), DepthTrace::rec_trace(trace), on_bound),
+        None => helpers::flow(cx, env, (l, u), on_bound),
     }
 }
 
@@ -468,6 +469,23 @@ pub type FlowOut<'a, 'cx> = dyn Fn(
         &Type,
     ) -> Result<(), FlowJsException>
     + 'a;
+
+/// Collects the keys in type order. Only bound transformation happens in the traversal;
+/// the output flows, including those inside speculation, run on the collected types.
+fn concrete_keys<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    kind: ConcretizationKind,
+    on_bound: &OnBound<'_, 'cx>,
+) -> Result<Vec<Type>, FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(None, kind, reason, &collector);
+    flow_in_trace(cx, env, trace, (t, &u), on_bound)?;
+    Ok(collector.collect_to_vec())
+}
 
 /// Sends to `keys`, as into a use with the use op `use_op`, what the index signature key
 /// `dict_key` adds to the key set of `get_keys`. A string key or a template literal joins it as it
@@ -573,7 +591,44 @@ pub(super) fn to_string<'cx>(
     use_op: Option<&UseOp>,
     out: &FlowOut<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
-    let ts = helpers::possible_concrete_types_for_to_string(cx, env, trace, orig_t, reason, t)?;
+    let ts = concrete_keys(
+        cx,
+        env,
+        trace,
+        reason,
+        t,
+        ConcretizationKind::ConcretizeForToString,
+        &|cx, env, trace, l, u, recur| {
+            with_bound(cx, env, trace, l, u, recur, |cx, r, bound, id| {
+                narrow_bound(
+                    cx,
+                    env,
+                    trace,
+                    r,
+                    bound,
+                    id,
+                    &|| Narrowing::ToString(reason.dupe(), orig_t.duped()),
+                    &|cx, bound_env, bound, narrowed| {
+                        to_string(
+                            cx,
+                            bound_env,
+                            Some(trace),
+                            reason,
+                            orig_t,
+                            bound,
+                            None,
+                            &|_, _, _, _, t| {
+                                narrowed.add_including_empty(t.dupe());
+                                Ok(())
+                            },
+                        )
+                    },
+                    Cont::Collect(u.collector.dupe()),
+                )?;
+                Ok(true)
+            })
+        },
+    )?;
     for l in &ts {
         concrete_to_string(cx, env, trace, reason, orig_t, l, use_op, out)?;
     }
@@ -1258,7 +1313,7 @@ fn flow_keys_to_use<'cx>(
                     Some(use_op) => type_util::mod_use_op_of_use_t(|_| use_op.dupe(), u),
                     None => u.clone(),
                 };
-                flow_in_trace(cx, env, trace, (key, &u))
+                flow_in_trace(cx, env, trace, (key, &u), &concretize_bound)
             },
             true,
         )
@@ -3244,12 +3299,13 @@ fn concretize_kept_intersection<'cx>(
     reason: &Reason,
     rep: &InterRep,
     data: &ConcretizeTData,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<Option<Type>, FlowJsException> {
     let concretized = match data.seen.start_kept_intersection(rep) {
         KeptIntersection::Done(t) => t,
         KeptIntersection::InProgress => return Ok(None),
         KeptIntersection::New => {
-            match concretize_intersection_members(cx, env, trace, l, reason, rep, data) {
+            match concretize_intersection_members(cx, env, trace, l, reason, rep, data, on_bound) {
                 Ok(t) => {
                     data.seen.finish_kept_intersection(rep, Some(t.dupe()));
                     t
@@ -3276,6 +3332,7 @@ fn concretize_intersection_members<'cx>(
     reason: &Reason,
     rep: &InterRep,
     data: &ConcretizeTData,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<Type, FlowJsException> {
     let mut members: Vec<Type> = vec![];
     let mut identities = HashSet::new();
@@ -3286,7 +3343,7 @@ fn concretize_intersection_members<'cx>(
     };
     let mut changed = false;
     for member in rep.members_iter() {
-        let ts = concretize_where_it_stands(cx, env, trace, member, data)?;
+        let ts = concretize_where_it_stands(cx, env, trace, member, data, on_bound)?;
         match ts.as_slice() {
             [t] if let IntersectionT(_, inner) = t.deref() => {
                 changed = true;
@@ -3328,6 +3385,7 @@ fn concretize_where_it_stands<'cx>(
     trace: DepthTrace,
     t: &Type,
     data: &ConcretizeTData,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     let u = ConcretizeTData {
@@ -3338,7 +3396,7 @@ fn concretize_where_it_stands<'cx>(
         collector: collector.dupe(),
     };
     let env = env.reaching_types(&collector, false);
-    rec_flow(cx, &env, trace, (t, &u))?;
+    __flow(cx, &env, (t, &u), DepthTrace::rec_trace(trace), on_bound)?;
     let mut ts = collector.collect_to_vec();
     ts.extend(
         env.take_reached_types()
@@ -3371,7 +3429,8 @@ fn concretize_super<'cx>(
     if helpers::is_concrete(&instance.super_) {
         return Ok(vec![l.dupe()]);
     }
-    let supers = concretize_where_it_stands(cx, env, trace, &instance.super_, data)?;
+    let supers =
+        concretize_where_it_stands(cx, env, trace, &instance.super_, data, &concretize_bound)?;
     if let [t] = supers.as_slice()
         && Type::ptr_eq(t, &instance.super_)
     {
@@ -3426,7 +3485,7 @@ fn concretize_kept_union<'cx>(
     };
     let mut changed = false;
     for member in rep.members_iter() {
-        let ts = concretize_where_it_stands(cx, env, trace, member, data)?;
+        let ts = concretize_where_it_stands(cx, env, trace, member, data, &concretize_bound)?;
         match ts.as_slice() {
             [t] if Type::ptr_eq(t, member) && (nested || !matches!(t.deref(), UnionT(..))) => {
                 add_member(&mut members, t.dupe())
@@ -5893,7 +5952,7 @@ fn this_specialize_constructor<'cx>(
     trace: DepthTrace,
     l: &Type,
     this: &Type,
-    k: &Cont,
+    resume: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
     let concretize = |cx: &mut Context<'_>, t: &Type, this_t: Option<&Type>| match this_t {
         Some(this_t) => helpers::possible_concrete_types_for_class_extends(
@@ -5909,20 +5968,21 @@ fn this_specialize_constructor<'cx>(
         }
     };
     match flow_js_utils::construct_base_instance(&concretize, cx, l, this)? {
-        Some(base) => continue_(cx, env, trace, &base, k),
+        Some(base) => resume(cx, env, trace, &base),
         // No instance to inherit after all. The eager specialization of the extends clause has
         // already reported that; carry on with `any` rather than reporting it twice.
         None => {
             let any = any_t::make(AnySource::AnyError(None), reason_of_t(l).dupe());
-            continue_(cx, env, trace, &any, k)
+            resume(cx, env, trace, &any)
         }
     }
 }
 
-/// Specializes `this` to `this` in the class `c`, and continues with `k` on the instance that
-/// results. A class can be its own super (`class S extends (R as Class<S>)`), and walking up its
-/// supers then reaches the same this-specialization for the same continuation again, which is not
-/// done again.
+/// Specializes `this` to `this` in the class `c`. `resume` runs the continuation `k` on the
+/// resulting instance, including any borrowed bound transformation. `k` identifies the
+/// continuation for cycle detection and default resolution. A class can be its own super
+/// (`class S extends (R as Class<S>)`), and walking up its supers then reaches the same
+/// this-specialization for the same continuation again, which is not done again.
 pub(super) fn this_specialize<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -5931,12 +5991,13 @@ pub(super) fn this_specialize<'cx>(
     this: &Type,
     c: &Type,
     k: &Cont,
+    resume: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
     let key = (c.dupe(), this.dupe(), k.clone());
     if !cx.enter_this_specialization(key.clone()) {
         return Ok(());
     }
-    let result = this_specialize_concrete(cx, env, trace, r, this, c, k);
+    let result = this_specialize_concrete(cx, env, trace, r, this, c, k, resume);
     cx.leave_this_specialization(&key);
     result
 }
@@ -5949,6 +6010,7 @@ fn this_specialize_concrete<'cx>(
     this: &Type,
     c: &Type,
     k: &Cont,
+    resume: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
     for l in helpers::possible_concrete_types_for_this_specialize(cx, env, Some(trace), r, c)? {
         match l.deref() {
@@ -5963,20 +6025,20 @@ fn this_specialize_concrete<'cx>(
                     &data.subst_name,
                     this,
                 );
-                continue_(cx, env, trace, &def_t, k)?;
+                resume(cx, env, trace, &def_t)?;
             }
             // this-specialization of non-this-abstracted classes is a no-op
             DefT(_, deref!(ClassT(i))) => {
                 // TODO: check that this is a subtype of i?
-                continue_(cx, env, trace, i, k)?;
+                resume(cx, env, trace, i)?;
             }
             // Extending a value with a construct signature; see
             // [this_specialize_constructor].
             DefT(_, deref!(InstanceT(_))) => {
-                this_specialize_constructor(cx, env, trace, &l, this, k)?;
+                this_specialize_constructor(cx, env, trace, &l, this, resume)?;
             }
             AnyT(_, _) | PlaceholderT(_) => {
-                continue_(cx, env, trace, &l, k)?;
+                resume(cx, env, trace, &l)?;
             }
             IntersectionT(_, rep) => {
                 let concretize =
@@ -5990,7 +6052,7 @@ fn this_specialize_concrete<'cx>(
                         )
                     };
                 if flow_js_utils::is_inheritable(&concretize, cx, &l)? {
-                    this_specialize_constructor(cx, env, trace, &l, this, k)?;
+                    this_specialize_constructor(cx, env, trace, &l, this, resume)?;
                 } else {
                     let members: Vec<Type> = rep.members_iter().duped().collect();
                     let cases: Vec<
@@ -6002,7 +6064,7 @@ fn this_specialize_concrete<'cx>(
                         .iter()
                         .map(|member| {
                             Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                                this_specialize(cx, env, trace, r, this, member, k)
+                                this_specialize(cx, env, trace, r, this, member, k, resume)
                             }) as _
                         })
                         .collect();
@@ -7559,7 +7621,7 @@ fn construct_concrete<'cx>(
 }
 
 /// NOTE: Do not call this function directly. Instead, call the wrapper
-/// functions `rec_flow`, `join_flow`, or `flow_opt` (described below) inside
+/// functions `rec_flow` or `flow_in_trace` inside
 /// this module, and the function `flow` outside this module.
 ///
 /// This is a trampoline wrapper that handles tail call optimization for
@@ -7640,8 +7702,9 @@ pub(super) fn __flow<'cx>(
     env: &FlowJsEnv,
     (l, u): (&Type, &ConcretizeTData),
     trace: DepthTrace,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
-    let mut tc = __flow_impl(cx, env, (l, u), trace)?;
+    let mut tc = __flow_impl(cx, env, (l, u), trace, on_bound)?;
     let mut tc_env: Option<FlowJsEnv> = None;
     let mut tc_u: Option<Box<ConcretizeTData>> = None;
     let mut expanding_guard = ExpandingTypeAppGuard::new();
@@ -7669,7 +7732,7 @@ pub(super) fn __flow<'cx>(
             expanding_guard.push(&cur_u.seen, app);
         }
         let cur_env = tc_env.as_ref().unwrap_or(env);
-        tc = __flow_impl(cx, cur_env, (&tc_l, cur_u), tc_trace)?;
+        tc = __flow_impl(cx, cur_env, (&tc_l, cur_u), tc_trace, on_bound)?;
     }
     Ok(())
 }
@@ -7980,7 +8043,21 @@ fn __flow_impl<'cx>(
     env: &FlowJsEnv,
     (l, u): (&Type, &ConcretizeTData),
     trace: DepthTrace,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<Option<TailCall>, FlowJsException> {
+    // Recursive steps of this traversal keep its borrowed action. A fresh concretization
+    // starts with its own, even when it runs under the same env.
+    let rec_flow =
+        |cx: &mut Context<'cx>, env: &FlowJsEnv, trace, pair: (&Type, &ConcretizeTData)| {
+            __flow(cx, env, pair, DepthTrace::rec_trace(trace), on_bound)
+        };
+    let flow_all_in_union = |cx: &mut Context<'cx>,
+                             env: &FlowJsEnv,
+                             trace,
+                             rep: &union_rep::UnionRep,
+                             u: &ConcretizeTData| {
+        helpers::flow_all_in_union(cx, env, trace, rep, u, on_bound)
+    };
     print_types_if_verbose(cx, &trace, None, l, u);
 
     // limit recursion depth
@@ -7993,9 +8070,9 @@ fn __flow_impl<'cx>(
     // def type: the latter typically when we have annotations.
     if match l.deref() {
         AnyT(_, _) => any_short_circuits(u),
-        _ if let Some((reason, bound, bounded_id)) = flow_js_utils::as_bounded(cx, l) => {
-            handle_bounded(cx, env, trace, l, reason, &bound, &bounded_id, u)?
-        }
+        GenericT(_) | NominalT { .. } => on_bound(cx, env, trace, l, u, &|cx, env, trace, t| {
+            rec_flow(cx, env, trace, (t, u))
+        })?,
         // No solve infers a placeholder.
         PlaceholderT(data @ deref!(PlaceholderTData { .. })) => {
             handle_placeholder(cx, env, trace, data, u)?
@@ -8432,7 +8509,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForDictKey { .. }
-                    | ConcretizationKind::ConcretizeForToString(_)
+                    | ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForObjectKit
@@ -8840,7 +8917,7 @@ fn __flow_impl<'cx>(
             let seen = &u.seen;
             if !seen.is_expanding_type_app(l) {
                 seen.push_expanding_type_app(l.dupe());
-                let result = FlowJs::instantiate_this_class_with_env(
+                let result = instantiate_this_class(
                     cx,
                     env,
                     trace,
@@ -8851,6 +8928,7 @@ fn __flow_impl<'cx>(
                     this,
                     *kind,
                     &Cont::Concretize(Rc::new(u.clone())),
+                    &|cx, env, trace, t| rec_flow(cx, env, trace, (t, u)),
                 );
                 seen.pop_expanding_type_app();
                 result?;
@@ -9089,7 +9167,7 @@ fn __flow_impl<'cx>(
         (
             NominalT { nominal_type, .. },
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForToString(_),
+                kind: ConcretizationKind::ConcretizeForToString,
                 collector,
                 ..
             },
@@ -9182,7 +9260,7 @@ fn __flow_impl<'cx>(
             KeysT(_, _),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForToString(_)
+                    ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForDictKey {
                         include_symbols: true,
                     },
@@ -9320,7 +9398,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForDictKey { .. }
-                    | ConcretizationKind::ConcretizeForToString(_)
+                    | ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForReactKit,
                 collector,
                 ..
@@ -9412,7 +9490,7 @@ fn __flow_impl<'cx>(
         ) => {
             if let KeptIntersection::New = seen.start_kept_intersection(rep) {
                 let walked = rep.members_iter().try_for_each(|member| {
-                    let types = concretize_where_it_stands(cx, env, trace, member, data)?;
+                    let types = concretize_where_it_stands(cx, env, trace, member, data, on_bound)?;
                     seen.record_member(member.dupe(), types);
                     Ok::<(), FlowJsException>(())
                 });
@@ -9464,7 +9542,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForElem { .. }
                     | ConcretizationKind::ConcretizeForDictKey { .. }
-                    | ConcretizationKind::ConcretizeForToString(_)
+                    | ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeKeepPoly
@@ -9482,7 +9560,9 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
+            if let Some(t) =
+                concretize_kept_intersection(cx, env, trace, l, r, rep, data, on_bound)?
+            {
                 data.collector.add(t);
             } else {
                 record_enum_cutoff(data, r);
@@ -9500,7 +9580,9 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
+            if let Some(t) =
+                concretize_kept_intersection(cx, env, trace, l, r, rep, data, on_bound)?
+            {
                 env.add_reached_type(&data.collector, t, trace, u.use_op.dupe());
             }
         }
@@ -10324,7 +10406,7 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForToString(_)
+                    ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForDictKey { .. },
                 collector,
                 ..

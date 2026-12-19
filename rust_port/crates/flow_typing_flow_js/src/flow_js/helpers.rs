@@ -839,8 +839,8 @@ pub(super) fn distribute_bound<'cx>(
     }
 }
 
-/// Flows `t` into the use that a type known only through its bound flows into.
-type BoundedCont<'cx, 'a> =
+/// Runs a continuation at the depth and under the env that produced its input.
+pub(super) type TypeCont<'cx, 'a> =
     dyn Fn(&mut Context<'cx>, &FlowJsEnv, DepthTrace, &Type) -> Result<(), FlowJsException> + 'a;
 
 /// The type with the identity `bounded_id` whose bound, once concrete, goes on to `cont`, under
@@ -852,7 +852,7 @@ pub(super) fn wait_for_concrete_bound<'cx>(
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
-    cont: &BoundedCont<'cx, '_>,
+    cont: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     seal_generic(
         cx,
@@ -875,7 +875,7 @@ fn distribute_union<'cx>(
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
-    cont: &BoundedCont<'cx, '_>,
+    cont: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     match distribute_bound(cx, env, trace, reason, bound, bounded_id)? {
         Some(union_t) => {
@@ -898,7 +898,7 @@ pub(super) fn on_distributed_bound<'cx>(
     reason: &Reason,
     bound: &Type,
     bounded_id: &BoundedId,
-    op: &BoundedCont<'cx, '_>,
+    op: &TypeCont<'cx, '_>,
 ) -> Result<(), FlowJsException> {
     if !is_concrete(bound) {
         wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, op)?;
@@ -921,7 +921,7 @@ fn handle_bounded_head<'cx>(
     bounded_id: &BoundedId,
     empty_handled: bool,
     keys_handled: &dyn Fn(&mut Context<'cx>, &Type) -> Result<bool, FlowJsException>,
-    cont: &BoundedCont<'cx, '_>,
+    cont: &TypeCont<'cx, '_>,
 ) -> Result<bool, FlowJsException> {
     match bound.deref() {
         TypeInner::GenericT(
@@ -1127,6 +1127,64 @@ pub(super) fn handle_bounded_sub_t<'cx>(
     }
 }
 
+/// A concretization's action on a generic or nominal type. The last argument resumes the
+/// same traversal, including this action, under the env and trace that produced its input.
+pub(super) type OnBound<'a, 'cx> = dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+        &ConcretizeTData,
+        &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException>
+    + 'a;
+
+/// Run `f` only for bounds the shared head rules leave to the operation, before leaving
+/// the current expansion and speculation scopes.
+pub(super) fn with_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    cont: &TypeCont<'cx, '_>,
+    f: impl FnOnce(&mut Context<'cx>, &Reason, &Type, &BoundedId) -> Result<bool, FlowJsException>,
+) -> Result<bool, FlowJsException> {
+    let Some((reason, bound, id)) = flow_js_utils::as_bounded(cx, l) else {
+        return Ok(false);
+    };
+    if leaves_bounded(&bound, &id) {
+        return Ok(false);
+    }
+    if handle_bounded_head(
+        cx,
+        env,
+        trace,
+        reason,
+        &bound,
+        &id,
+        empty_success(u),
+        &|_, _| Ok(false),
+        cont,
+    )? {
+        return Ok(true);
+    }
+    f(cx, reason, &bound, &id)
+}
+
+pub(super) fn concretize_bound<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    cont: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    with_bound(cx, env, trace, l, u, cont, |cx, reason, bound, id| {
+        handle_bounded(cx, env, trace, l, reason, bound, id, u)
+    })
+}
+
 /// A type `l` that is known only through its bound `bound` and has the identity `bounded_id`,
 /// such as a type parameter, is concretized for `u`. Concretizations that can narrow the bound
 /// give the type with the same identity and the narrowed bound; concretizations that distribute
@@ -1134,7 +1192,7 @@ pub(super) fn handle_bounded_sub_t<'cx>(
 /// bound is (`Normalizer::distribute`). As in TypeScript, an intersection bound is not distributed
 /// over its members: no member of it is the type's whole bound. Returns whether `u` was handled
 /// here; every other concretization sees the bound.
-pub(super) fn handle_bounded<'cx>(
+fn handle_bounded<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
@@ -1144,9 +1202,6 @@ pub(super) fn handle_bounded<'cx>(
     bounded_id: &BoundedId,
     u: &ConcretizeTData,
 ) -> Result<bool, FlowJsException> {
-    if leaves_bounded(bound, bounded_id) {
-        return Ok(false);
-    }
     let make_generic = |t: Type| -> Type { bounded_id.with_bound(reason.dupe(), t) };
     let cont = |cx: &mut Context<'cx>, env: &FlowJsEnv, trace: DepthTrace, t: &Type| {
         rec_flow(cx, env, trace, (t, u))
@@ -1178,20 +1233,6 @@ pub(super) fn handle_bounded<'cx>(
             cont,
         )
     };
-
-    if handle_bounded_head(
-        cx,
-        env,
-        trace,
-        reason,
-        bound,
-        bounded_id,
-        empty_success(u),
-        &|_, _| Ok(false),
-        &cont,
-    )? {
-        return Ok(true);
-    }
 
     match u {
         // Take the bound before a catch-all can capture the bounded type itself.
@@ -1243,41 +1284,6 @@ pub(super) fn handle_bounded<'cx>(
             } else {
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
-        }
-        // A generic or opaque type converted to a string keeps its identity, with its bound
-        // converted.
-        ConcretizeTData {
-            reason: to_string_reason,
-            kind: ConcretizationKind::ConcretizeForToString(orig_t),
-            collector,
-            ..
-        } => {
-            narrow_bound(
-                cx,
-                env,
-                trace,
-                reason,
-                bound,
-                bounded_id,
-                &|| Narrowing::ToString(to_string_reason.dupe(), orig_t.dupe()),
-                &|cx, bound_env, repos_bound, narrowed| {
-                    dispatch::to_string(
-                        cx,
-                        bound_env,
-                        Some(trace),
-                        to_string_reason,
-                        orig_t.as_ref(),
-                        repos_bound,
-                        None,
-                        &|_, _, _, _, t| {
-                            narrowed.add_including_empty(t.dupe());
-                            Ok(())
-                        },
-                    )
-                },
-                Cont::Collect(collector.dupe()),
-            )?;
-            Ok(true)
         }
         // A generic indexer key stays generic in the key set, the same way it does where a
         // non-symbol key is converted to a string.
@@ -2951,6 +2957,7 @@ pub(super) fn flow_all_in_union<'cx>(
     trace: DepthTrace,
     rep: &union_rep::UnionRep,
     u: &ConcretizeTData,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
     if env.defer_union(&u.collector, |env| DeferredUnion {
         rep: rep.dupe(),
@@ -2964,7 +2971,7 @@ pub(super) fn flow_all_in_union<'cx>(
         return Ok(());
     }
     flow_js_utils::iter_union(
-        |cx, trace, (t, u)| rec_flow(cx, env, *trace, (t, u)),
+        |cx, trace, pair| __flow(cx, env, pair, DepthTrace::rec_trace(*trace), on_bound),
         (),
         |_, _| (),
         cx,
@@ -3000,7 +3007,13 @@ pub(super) fn rec_flow<'cx>(
     trace: DepthTrace,
     (t1, t2): (&Type, &ConcretizeTData),
 ) -> Result<(), FlowJsException> {
-    __flow(cx, env, (t1, t2), DepthTrace::rec_trace(trace))
+    __flow(
+        cx,
+        env,
+        (t1, t2),
+        DepthTrace::rec_trace(trace),
+        &concretize_bound,
+    )
 }
 
 pub(super) fn rec_flow_t<'cx>(
@@ -3013,22 +3026,19 @@ pub(super) fn rec_flow_t<'cx>(
     sub_t(cx, env, DepthTrace::rec_trace(trace), use_op, t1, t2)
 }
 
-// Ideally this function would not be required: either we call `flow` from
-// outside without a trace (see below), or we call one of the functions above
-// with a trace. However, there are some functions that need to call __flow,
-// which are themselves called both from outside and inside (with or without
-// traces), so they call this function instead.
+// Start a flow or inherit a trace without trapping the caller's recursion limit.
 pub(super) fn flow_opt<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     (t1, t2): (&Type, &ConcretizeTData),
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
     let trace = match trace {
         None => DepthTrace::unit_trace(),
         Some(trace) => DepthTrace::rec_trace(trace),
     };
-    __flow(cx, env, (t1, t2), trace)
+    __flow(cx, env, (t1, t2), trace, on_bound)
 }
 
 /// Flows the values of one slot into another. An optional slot holds `undefined` anyway, so only
@@ -3050,7 +3060,7 @@ pub(super) fn flow_slot<'cx>(
         type_util::slot_value_t(t1, optional1)
     };
     let upper = type_util::slot_upper_t(t2, optional2);
-    // As `flow_opt`: a check with no trace of its own starts one, and a recursion limit it
+    // A check with no trace of its own starts one, and a recursion limit it
     // reaches is the caller's to trap.
     let trace = match trace {
         None => DepthTrace::unit_trace(),
@@ -3373,8 +3383,9 @@ pub(super) fn flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     (lower, upper): (&Type, &ConcretizeTData),
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
-    match flow_opt(cx, env, None, (lower, upper)) {
+    match flow_opt(cx, env, None, (lower, upper), on_bound) {
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
             let rl = reason_of_t(lower).dupe();
@@ -3644,7 +3655,7 @@ pub(super) fn possible_concrete_types<'cx>(
     let u = concretization_use(use_op, kind, reason, &collector);
     match trace {
         Some(trace) => rec_flow(cx, env, trace, (t, &u))?,
-        None => flow(cx, env, (t, &u))?,
+        None => flow(cx, env, (t, &u), &concretize_bound)?,
     }
     Ok(collector.collect_to_vec())
 }
@@ -4098,7 +4109,7 @@ pub(super) fn reached_concrete_types<'cx>(
     let env = env.reaching_types(&collector, false);
     match trace {
         Some(trace) => rec_flow(cx, &env, trace, (t, &u))?,
-        None => flow(cx, &env, (t, &u))?,
+        None => flow(cx, &env, (t, &u), &concretize_bound)?,
     }
     Ok(env
         .take_reached_types()
@@ -5241,25 +5252,6 @@ pub(super) fn possible_concrete_types_for_dict_key<'cx>(
     )
 }
 
-pub(super) fn possible_concrete_types_for_to_string<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    orig_t: Option<&Type>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForToString(orig_t.duped()),
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
 pub(super) fn possible_concrete_types_keep_poly<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -5333,7 +5325,7 @@ pub(super) fn reached_concrete_types_for_match_arg<'cx>(
     let env = env.reaching_types(&collector, true);
     // The match checker handles a recursion limit for the entire projection. A
     // prefix of the reached alternatives isn't proof of the remaining domain.
-    flow_opt(cx, &env, trace, (t, &u))?;
+    flow_opt(cx, &env, trace, (t, &u), &concretize_bound)?;
     let mut reached = Vec::new();
     let mut unions = Vec::new();
     for item in env.take_reached_types() {
