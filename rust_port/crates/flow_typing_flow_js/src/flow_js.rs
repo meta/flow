@@ -257,16 +257,6 @@ pub enum TryEvalDestructor {
 pub struct FlowJs;
 
 impl FlowJs {
-    // Base methods
-    pub fn flow_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        t: &Type,
-        use_t: &ConcretizeTData,
-    ) -> Result<(), FlowJsException> {
-        helpers::flow(cx, env, (t, use_t), &FlowJs)
-    }
-
     /// Flows the values of one slot into another. An optional slot holds `undefined` anyway, so
     /// only the type of the first slot is checked against it, and a slot of the same type fits.
     pub(super) fn flow_slot_with_env<'cx>(
@@ -1488,13 +1478,31 @@ impl FlowJs {
         // would let a prefix of the union stand for the entire input.
         helpers::concretize_with(
             None,
-            ConcretizationKind::ConcretizeForPredicate,
+            ConcretizationKind::Operand,
             cx,
             env,
             Some(DepthTrace::dummy_trace()),
             reason_of_t(t),
             t,
-            intercept,
+            &|cx, env, trace, l, u, recur| {
+                if intercept(cx, env, trace, l, u, recur)? {
+                    return Ok(true);
+                }
+                // Refine an intersection or a polymorphic value as written. A local opaque
+                // still exposes its representation; otherwise refine the opaque itself.
+                let keep = match l.deref() {
+                    TypeInner::IntersectionT(..)
+                    | TypeInner::DefT(_, deref!(DefTInner::PolyT(_))) => true,
+                    TypeInner::NominalT { nominal_type, .. } => {
+                        flow_js_utils::visible_underlying_t(cx, nominal_type).is_none()
+                    }
+                    _ => false,
+                };
+                if keep {
+                    u.collector.add(l.dupe());
+                }
+                Ok(keep)
+            },
         )
     }
 
@@ -1547,14 +1555,35 @@ impl FlowJs {
         t: &Type,
         seen: Rc<concretize_seen::ConcretizeSeen>,
     ) -> Result<Vec<Type>, FlowJsException> {
+        // Splitting a union here would test every pair of tags in `obj.tag !== sentinel`.
+        fn keep_tags<'cx>(
+            cx: &mut Context<'cx>,
+            env: &FlowJsEnv,
+            trace: DepthTrace,
+            l: &Type,
+            u: &ConcretizeTData,
+            recur: &helpers::TypeCont<'cx, '_>,
+        ) -> Result<bool, FlowJsException> {
+            if matches!(l.deref(), TypeInner::UnionT(..)) {
+                u.collector.add(l.dupe());
+                return Ok(true);
+            }
+            helpers::concretize_bound(cx, env, trace, l, u, recur)
+        }
         let u = ConcretizeTData {
             reason: reason.dupe(),
-            kind: ConcretizationKind::ConcretizeForSentinelPropTest,
+            kind: ConcretizationKind::Operand,
             use_op: None,
             seen,
             collector: type_collector::TypeCollector::create(),
         };
-        helpers::rec_flow(cx, env, DepthTrace::dummy_trace(), (t, &u))?;
+        helpers::flow_opt(
+            cx,
+            env,
+            Some(DepthTrace::dummy_trace()),
+            (t, &u),
+            &&keep_tags,
+        )?;
         Ok(u.collector.collect_to_vec())
     }
 
@@ -2058,13 +2087,13 @@ impl FlowJs {
     ) -> Result<(Type, bool), FlowJsException> {
         let collector = type_collector::TypeCollector::create();
         let reason = reason_of_t(t);
-        let u = helpers::concretization_use(
-            None,
-            ConcretizationKind::ConcretizeForOperatorsChecking,
-            reason,
-            &collector,
-        );
-        helpers::flow(cx, &FlowJsEnv::entry(), (t, &u), &FlowJs)?;
+        let u = helpers::concretization_use(None, ConcretizationKind::Operand, reason, &collector);
+        helpers::flow(
+            cx,
+            &FlowJsEnv::entry(),
+            (t, &u),
+            &&helpers::operator_operand,
+        )?;
         Ok((
             type_util::union_of_ts(reason.dupe(), collector.collect_to_vec(), None),
             u.seen.mapped_intersection(),
@@ -2076,13 +2105,8 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Type, FlowJsException> {
-        helpers::singleton_concrete_type_for_operators_checking(
-            cx,
-            &FlowJsEnv::entry(),
-            None,
-            reason,
-            t,
-        )
+        let ts = Self::possible_concrete_types_for_operators_checking(cx, reason, t)?;
+        Ok(type_util::union_of_ts(reason.dupe(), ts, None))
     }
 
     pub fn possible_concrete_types_keep_poly<'cx>(

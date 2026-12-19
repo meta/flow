@@ -8727,18 +8727,6 @@ fn __flow_impl<'cx>(
         // A union or an annotation reached again in the same concretization, such as a shared alias
         // in the members of a union, adds nothing: its first concretization collected all it gives.
         (UnionT(..) | AnnotT(..), ConcretizeTData { seen, .. }) if !seen.insert_shared(l) => {}
-        // For l.key !== sentinel when sentinel has a union type, don't split the union. This
-        // prevents a drastic blowup of cases which can cause perf problems.
-        (
-            UnionT(_, _),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSentinelPropTest,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
         // Filters and predicates can take a union whole. Runtime key enumeration splits a slot.
         (
             UnionT(..),
@@ -8746,7 +8734,7 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForNullishFilter
                     | ConcretizationKind::ConcretizeForKeys
-                    | ConcretizationKind::ConcretizeForPredicate,
+                    | ConcretizationKind::Operand,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9617,15 +9605,20 @@ fn __flow_impl<'cx>(
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
-        // Making a type hook-like keeps an intersection as it is, and so do predicates, so that a
-        // predicate upper bound does not prematurely decompose an intersection lower bound.
+        // A predicate refines an intersection as written, before inspecting its members.
+        (
+            IntersectionT(..),
+            ConcretizeTData {
+                kind: ConcretizationKind::Operand,
+                ..
+            },
+        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
         (
             IntersectionT(_, _),
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForHooklike
-                    | ConcretizationKind::ConcretizeForDefaultProps
-                    | ConcretizationKind::ConcretizeForPredicate,
+                    | ConcretizationKind::ConcretizeForDefaultProps,
                 collector,
                 ..
             },
@@ -9639,8 +9632,7 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::DistributeBeforePoly
                     | ConcretizationKind::ConcretizeForEnumExhaustiveCheck
-                    | ConcretizationKind::ConcretizeForOperatorsChecking
-                    | ConcretizationKind::ConcretizeForSentinelPropTest
+                    | ConcretizationKind::Operand
                     | ConcretizationKind::Distribute
                     | ConcretizationKind::ConcretizeForKeys
                     | ConcretizationKind::ConcretizeForHasOwnProp
@@ -9734,20 +9726,15 @@ fn __flow_impl<'cx>(
         ) => {
             env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
-        // A predicate may instantiate a bare polymorphic value before collecting it.
-        (
-            DefT(_, deref!(PolyT(_))),
-            ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForPredicate,
-                ..
-            },
-        ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
-        // A caller can keep a polymorphic definition before instantiation or a
-        // placeholder before a restrictive check takes its bound.
+        // A caller can keep or instantiate a polymorphic definition or inspect
+        // a placeholder's bound before collecting it.
         (
             DefT(_, deref!(PolyT(_))) | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::Distribute | ConcretizationKind::ConcretizeAll,
+                kind:
+                    ConcretizationKind::Operand
+                    | ConcretizationKind::Distribute
+                    | ConcretizationKind::ConcretizeAll,
                 ..
             },
         ) if visitor.intercept(cx, env, trace, l, u, &recur)? => {}
@@ -9755,8 +9742,7 @@ fn __flow_impl<'cx>(
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForPredicate
-                    | ConcretizationKind::ConcretizeForDefaultProps
+                    ConcretizationKind::ConcretizeForDefaultProps
                     | ConcretizationKind::ConcretizeForReactKit,
                 collector,
                 ..
@@ -10050,19 +10036,6 @@ fn __flow_impl<'cx>(
         // ***********************
         // * opaque types part 2 *
         // ***********************
-
-        // Predicate_kit should not see the unwrapped opaque type.
-        (
-            NominalT { .. },
-            ConcretizeTData {
-                reason: _,
-                kind: ConcretizationKind::ConcretizeForPredicate,
-                collector,
-                ..
-            },
-        ) => {
-            collector.add(l.dupe());
-        }
         (
             NominalT { .. },
             ConcretizeTData {
@@ -10107,10 +10080,7 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForOperatorsChecking
-                    | ConcretizationKind::ConcretizeForPredicate
-                    | ConcretizationKind::ConcretizeForSentinelPropTest,
+                kind: ConcretizationKind::Operand,
                 collector,
                 ..
             },

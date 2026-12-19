@@ -6351,8 +6351,9 @@ pub enum ConcretizationKind {
     /// kept as they are.
     ConcretizeForObjectKit,
     ConcretizeForEnumExhaustiveCheck,
-    ConcretizeForPredicate,
-    ConcretizeForOperatorsChecking,
+    /// An operand of an operator or refinement. Split unions and map intersection members
+    /// unless the caller takes them whole. Stop before converting values to their statics.
+    Operand,
     /// Distribute over unions and concretize intersection members in place. Stop before
     /// following generic and opaque upper bounds, keeping the bounded type's identity.
     Distribute,
@@ -6397,7 +6398,6 @@ pub enum ConcretizationKind {
     /// For the receiver of a method call ([MethodTData]). Keep intersections and unions of
     /// literals of one kind whole where they were reached, and bounded receivers as `this`.
     ConcretizeForMethod,
-    ConcretizeForSentinelPropTest,
     /// Keep bounded types and intersections intact for exhaustiveness and binding refinement.
     ConcretizeForMatchArg,
     /// Keep unions and intersections whole. Collecting the members of a union stops at
@@ -12875,12 +12875,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForEnumExhaustiveCheck => {
             "ConcretizeT ConcretizeForEnumExhaustiveCheck".to_string()
         }
-        ConcretizationKind::ConcretizeForPredicate => {
-            "ConcretizeT ConcretizeForPredicate".to_string()
-        }
-        ConcretizationKind::ConcretizeForSentinelPropTest => {
-            "ConcretizeT ConcretizeForSentinelPropTest".to_string()
-        }
+        ConcretizationKind::Operand => "ConcretizeT Operand".to_string(),
         ConcretizationKind::ConcretizeForUnionResolution => {
             "ConcretizeT ConcretizeForUnionResolution".to_string()
         }
@@ -12911,9 +12906,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
             "ConcretizeT ConcretizeForSpecialize".to_string()
         }
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
-        ConcretizationKind::ConcretizeForOperatorsChecking => {
-            "ConcretizeT ConcretizeForOperatorsChecking".to_string()
-        }
         ConcretizationKind::Distribute => "ConcretizeT Distribute".to_string(),
         ConcretizationKind::ConcretizeForValues => "ConcretizeT ConcretizeForValues".to_string(),
         ConcretizationKind::ConcretizeForKeys => "ConcretizeT ConcretizeForKeys".to_string(),

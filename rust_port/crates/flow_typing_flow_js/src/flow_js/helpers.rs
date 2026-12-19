@@ -1269,9 +1269,7 @@ fn handle_bounded<'cx>(
         // Take the bound before a catch-all can capture the bounded type itself.
         ConcretizeTData {
             kind:
-                ConcretizationKind::ConcretizeForOperatorsChecking
-                | ConcretizationKind::DistributeBeforePoly
-                | ConcretizationKind::ConcretizeForTestProp,
+                ConcretizationKind::DistributeBeforePoly | ConcretizationKind::ConcretizeForTestProp,
             ..
         } => {
             cont(cx, env, trace, bound)?;
@@ -1436,7 +1434,6 @@ pub(super) fn handle_placeholder<'cx>(
         ConcretizeTData {
             kind:
                 ConcretizationKind::ConcretizeForSpecialize
-                | ConcretizationKind::ConcretizeForOperatorsChecking
                 | ConcretizationKind::ConcretizeForReactKit
                 | ConcretizationKind::ConcretizeForConstructor
                 | ConcretizationKind::DistributeBeforePoly
@@ -4979,6 +4976,36 @@ pub(super) fn possible_concrete_types_for_extends<'cx>(
     )
 }
 
+/// Operators inspect the bound of a generic or opaque type, and see a restrictive
+/// placeholder as `mixed` rather than keeping it for a refinement.
+pub(super) fn operator_operand<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+) -> Result<bool, FlowJsException> {
+    if let TypeInner::PlaceholderT(data) = l.deref()
+        && env.restrictive_placeholders()
+    {
+        recur(cx, env, trace, &env.placeholder_bound(data))?;
+        return Ok(true);
+    }
+    with_bound(
+        cx,
+        env,
+        trace,
+        l,
+        empty_success(u),
+        recur,
+        |cx, _, bound, _| {
+            recur(cx, env, trace, bound)?;
+            Ok(true)
+        },
+    )
+}
+
 pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -4986,31 +5013,15 @@ pub(super) fn possible_concrete_types_for_operators_checking<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
+    concretize_with(
         None,
-        ConcretizationKind::ConcretizeForOperatorsChecking,
+        ConcretizationKind::Operand,
         cx,
         env,
         trace,
         reason,
         t,
-    )
-}
-
-pub(super) fn singleton_concrete_type_for_operators_checking<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Type, FlowJsException> {
-    singleton_concrete_type(
-        ConcretizationKind::ConcretizeForOperatorsChecking,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
+        &operator_operand,
     )
 }
 
