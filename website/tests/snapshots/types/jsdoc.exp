@@ -1,0 +1,328 @@
+=== block 1 ===
+Error ------------------------------------------------------------------------------- -:17:31
+
+Cannot call `formatUser` with object literal bound to `user` because in property `age`: `"36"` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   -:17:31
+   17| formatUser({name: 'Ada', age: '36'}); // ERROR
+                                     ^^^^ [1]
+
+References:
+   -:7:11
+    7|  *   age: number,
+                 ^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 2 ===
+Error --------------------------------------------------------------------------------- -:7:6
+
+Cannot assign `true` to `id` because: [incompatible-type]
+ - Either `true` [1] is incompatible with `number` [2].
+ - Or `true` [1] is incompatible with `string` [3].
+
+   -:7:6
+   7| id = true; // ERROR
+           ^^^^ [1]
+
+References:
+   -:4:12
+   4| /** @type {number | string} */
+                 ^^^^^^ [2]
+   -:4:21
+   4| /** @type {number | string} */
+                          ^^^^^^ [3]
+
+Error ------------------------------------------------------------------------------- -:12:13
+
+Cannot call `scores.push` because in array element: `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:12:13
+   12| scores.push('bad'); // ERROR
+                   ^^^^^ [1]
+
+References:
+   -:9:18
+    9| /** @type {Array<number>} */
+                        ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:19:13
+
+Cannot assign `y` to `bad` because `string` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:19:13
+   19| const bad = y; // ERROR
+                   ^
+
+References:
+   -:14:27
+   14| /** @type {{x: number, y: string}} */
+                                 ^^^^^^ [1]
+   -:18:12
+   18| /** @type {number} */
+                  ^^^^^^ [2]
+
+Error -------------------------------------------------------------------------------- -:23:5
+
+Cannot assign `'bad'` to `a` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:23:5
+   23| a = 'bad'; // ERROR
+           ^^^^^ [1]
+
+References:
+   -:22:16
+   22| let /** @type {number} */ a = 1, /** @type {string} */ b = 'hi';
+                      ^^^^^^ [2]
+
+Error -------------------------------------------------------------------------------- -:24:5
+
+Cannot assign `2` to `b` because `2` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:24:5
+   24| b = 2; // ERROR
+           ^ [1]
+
+References:
+   -:22:45
+   22| let /** @type {number} */ a = 1, /** @type {string} */ b = 'hi';
+                                                   ^^^^^^ [2]
+
+
+Found 5 errors
+
+=== block 3 ===
+Error -------------------------------------------------------------------------------- -:10:7
+
+Cannot call `check` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:10:7
+   10| check('bad'); // ERROR
+             ^^^^^ [1]
+
+References:
+   -:4:16
+    4| /** @type {(x: number, y?: string) => boolean} */
+                      ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:19:16
+
+Cannot assign `identity(...)` to `badNum` because `42` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:19:16
+   19| const badNum = identity(42); // ERROR
+                      ^^^^^^^^^^^^
+
+References:
+   -:19:25
+   19| const badNum = identity(42); // ERROR
+                               ^^ [1]
+   -:18:12
+   18| /** @type {string} */
+                  ^^^^^^ [2]
+
+Error -------------------------------------------------------------------------------- -:33:9
+
+Cannot call `toLabel` with `'bad'` bound to `x` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   -:33:9
+   33| toLabel('bad'); // ERROR
+               ^^^^^ [1]
+
+References:
+   -:30:16
+   30| /** @type {(x: number) => string} */
+                      ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:39:11
+
+Cannot call `join` because in array element: `1` [1] is incompatible with `string` [2]. [incompatible-type]
+
+   -:39:11
+   39| join(',', 1); // ERROR
+                 ^ [1]
+
+References:
+   -:35:59
+   35| function join(/** @type {string} */ sep, /** @type {Array<string>} */ ...parts) {
+                                                                 ^^^^^^ [2]
+
+
+Found 4 errors
+
+=== block 4 ===
+Error ------------------------------------------------------------------------------- -:29:17
+
+Cannot assign `false` to `counter.value` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   -:29:17
+   29| counter.value = false; // ERROR
+                       ^^^^^ [1]
+
+References:
+   -:5:14
+    5|   /** @type {number | string} */
+                    ^^^^^^ [2]
+   -:5:23
+    5|   /** @type {number | string} */
+                             ^^^^^^ [3]
+
+Error ------------------------------------------------------------------------------- -:30:13
+
+Cannot call `counter.add` with `'bad'` bound to `delta` because `"bad"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   -:30:13
+   30| counter.add('bad'); // ERROR
+                   ^^^^^ [1]
+
+References:
+   -:11:22
+   11|   /** @type {(delta: number) => number} */
+                            ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:31:16
+
+Cannot assign `'bad'` to `counter.step` because `"bad"` [1] is incompatible with `number` [2]. [incompatible-type]
+
+   -:31:16
+   31| counter.step = 'bad'; // ERROR
+                      ^^^^^ [1]
+
+References:
+   -:21:14
+   21|   /** @type {number} */
+                    ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:42:15
+
+Cannot assign `false` to `config.port` because: [incompatible-type]
+ - Either `false` [1] is incompatible with `number` [2].
+ - Or `false` [1] is incompatible with `string` [3].
+
+   -:42:15
+   42| config.port = false; // ERROR
+                     ^^^^^ [1]
+
+References:
+   -:34:14
+   34|   /** @type {number | string} */
+                    ^^^^^^ [2]
+   -:34:23
+   34|   /** @type {number | string} */
+                             ^^^^^^ [3]
+
+Error ------------------------------------------------------------------------------- -:43:18
+
+Cannot call `config.formatUrl` with `123` bound to `host` because `123` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   -:43:18
+   43| config.formatUrl(123); // ERROR
+                        ^^^ [1]
+
+References:
+   -:36:21
+   36|   /** @type {(host: string) => string} */
+                           ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:49:15
+
+Cannot assign `false` to `handler.tag` because: [incompatible-type]
+ - Either `boolean` [1] is incompatible with `number` [2].
+ - Or `boolean` [1] is incompatible with `string` [3].
+
+   -:49:15
+   49| handler.tag = false; // ERROR
+                     ^^^^^ [1]
+
+References:
+   -:46:12
+   46| /** @type {number | string} */
+                  ^^^^^^ [2]
+   -:46:21
+   46| /** @type {number | string} */
+                           ^^^^^^ [3]
+
+
+Found 6 errors
+
+=== block 5 ===
+Error -------------------------------------------------------------------------------- -:8:33
+
+Cannot cast object literal to `{code: number, ok: boolean}` because in property `code`: `"200"` [1] is incompatible with
+`number` [2]. [incompatible-type]
+
+   -:8:33
+   8| export default {ok: true, code: '200'}; // ERROR
+                                      ^^^^^ [1]
+
+References:
+   -:7:32
+   7| /** @type {{ok: boolean, code: number}} */
+                                     ^^^^^^ [2]
+
+
+Found 1 error
+
+=== block 6 ===
+Error ------------------------------------------------------------------------------- -:14:40
+
+Cannot assign object literal to `badEntry` because in property `value`: `"one"` [1] is incompatible with `number` [2].
+[incompatible-type]
+
+   -:14:40
+   14| const badEntry = {key: 'count', value: 'one'}; // ERROR
+                                              ^^^^^ [1]
+
+References:
+   -:6:17
+    6|  * @template [V=number]
+                       ^^^^^^ [2]
+
+Error ------------------------------------------------------------------------------- -:16:18
+
+Cannot instantiate `Entry` because in type argument `K`: `number` [1] is incompatible with `string` [2].
+[incompatible-type]
+
+   -:16:18
+   16| /** @type {Entry<number>} */ // ERROR: number does not satisfy string
+                        ^^^^^^ [1]
+
+References:
+   -:5:15
+    5|  * @template {string} K
+                     ^^^^^^ [2]
+
+
+Found 2 errors
+
+=== block 7 ===
+Error -------------------------------------------------------------------------------- -:7:12
+
+Cannot assign `undefined` to `nullable` because: [incompatible-type]
+ - Either `undefined` [1] is incompatible with `null` [2].
+ - Or `undefined` [1] is incompatible with `number` [3].
+
+Flow is showing the union/intersection branches that got closest to passing. Other branches were less compatible and are
+not shown. To see all branches, re-run Flow with --show-all-branches.
+
+   -:7:12
+   7| nullable = undefined; // ERROR: ?number in JSDoc is number | null
+                 ^^^^^^^^^ [1]
+
+References:
+   -:4:12
+   4| /** @type {?number} */
+                 ^ [2]
+   -:4:13
+   4| /** @type {?number} */
+                  ^^^^^^ [3]
+
+
+Found 1 error

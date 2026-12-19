@@ -211,7 +211,6 @@ pub struct Options {
     pub stylex_shorthand_prop: Option<String>,
     pub temp_dir: FlowSmolStr,
     pub export_star_excludes_default: bool,
-    pub check_jsdoc: bool,
     pub ts_syntax: bool,
     pub tsrs_checker: bool,
     pub typescript_library_definition_support: bool,

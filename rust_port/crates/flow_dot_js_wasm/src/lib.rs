@@ -264,7 +264,7 @@ fn file_sig_options(
         haste_module_ref_prefix: options.haste_module_ref_prefix.dupe(),
         relay_integration_module_prefix: options.relay_integration_module_prefix.dupe(),
         is_lib_file: false,
-        check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),
+        check_jsdoc: docblock.check_jsdoc(),
     }
 }
 
@@ -285,11 +285,7 @@ fn parse_file(file_key: FileKey, content: &str, options: &Options) -> ParsedFile
         file_key.dupe(),
         Ok(content),
     );
-    let ast = jsdoc_type::declare_typedefs(
-        &file_key,
-        options.check_jsdoc && docblock.check_jsdoc(),
-        ast,
-    );
+    let ast = jsdoc_type::declare_typedefs(&file_key, docblock.check_jsdoc(), ast);
     let file_sig = Arc::new(FileSig::from_program(
         &file_key,
         &ast,
@@ -1478,6 +1474,23 @@ mod tests {
         assert!(
             diagnostics(&value).is_empty(),
             "assertion function should refine its argument: {value}"
+        );
+    }
+
+    #[test]
+    fn check_content_supports_check_jsdoc() {
+        let value = check_content_value(
+            "// @check-jsdoc\n\
+             /** @typedef {{x: number}} Box */\n\
+             /** @type {Box} */\n\
+             const b = {x: 'bad'};\n",
+        );
+
+        assert!(
+            diagnostics(&value)
+                .iter()
+                .any(|diagnostic| level_is(diagnostic, "error")),
+            "@check-jsdoc should report JSDoc type errors by default: {value}"
         );
     }
 }

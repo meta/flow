@@ -254,7 +254,6 @@ pub mod opts {
         pub strict_es6_import_export: bool,
         pub strict_property_initialization: bool,
         pub export_star_excludes_default: Option<bool>,
-        pub check_jsdoc: bool,
         pub ts_syntax: Option<bool>,
         pub tsrs_checker: bool,
         pub typescript_library_definition_support: bool,
@@ -411,7 +410,6 @@ pub mod opts {
             strict_es6_import_export: false,
             strict_property_initialization: false,
             export_star_excludes_default: None,
-            check_jsdoc: false,
             ts_syntax: None,
             tsrs_checker: false,
             typescript_library_definition_support: false,
@@ -2295,14 +2293,7 @@ pub mod opts {
                 |values, config| parse_boolean(|_opts, _v| Ok(()), values, config),
             ),
             ("experimental.check_jsdoc", |values, config| {
-                parse_boolean(
-                    |opts, v| {
-                        opts.check_jsdoc = v;
-                        Ok(())
-                    },
-                    values,
-                    config,
-                )
+                enum_parser(&[("true", ())], |_opts, ()| Ok(()), values, config)
             }),
             ("experimental.ts_augmentation_support", |values, config| {
                 enum_parser(&[("all", ())], |_opts, ()| Ok(()), values, config)

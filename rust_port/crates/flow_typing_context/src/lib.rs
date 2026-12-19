@@ -212,7 +212,6 @@ pub struct FrozenMetadata {
     pub strip_root: bool,
     pub stylex_shorthand_prop: Option<String>,
     pub export_star_excludes_default: bool,
-    pub check_jsdoc: bool,
     pub ts_syntax: bool,
     pub typescript_library_definition_support: bool,
     pub type_expansion_recursion_limit: i32,
@@ -273,7 +272,6 @@ impl Default for FrozenMetadata {
             strip_root: true,
             stylex_shorthand_prop: None,
             export_star_excludes_default: false,
-            check_jsdoc: false,
             ts_syntax: false,
             typescript_library_definition_support: false,
             type_expansion_recursion_limit: 3,
@@ -1095,7 +1093,6 @@ pub fn mk_context_metadata(options: &Options, global_libdefs: Arc<BTreeSet<FileK
             strip_root: options.strip_root,
             stylex_shorthand_prop: options.stylex_shorthand_prop.clone(),
             export_star_excludes_default: options.export_star_excludes_default,
-            check_jsdoc: options.check_jsdoc,
             ts_syntax: options.ts_syntax,
             typescript_library_definition_support: options.typescript_library_definition_support,
             assert_operator: options.assert_operator,
@@ -1156,7 +1153,6 @@ pub fn docblock_overrides(
     }
 
     if docblock_info.check_jsdoc()
-        && metadata.frozen.check_jsdoc
         && !file_key.is_lib_file()
         && !flow_common::files::has_ts_ext(file_key)
     {

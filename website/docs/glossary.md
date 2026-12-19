@@ -50,6 +50,7 @@ A short glossary of Flow terminology. Each entry is a one-sentence definition fo
 ## Workflow
 
 - **`@flow` pragma** — A `// @flow` comment at the top of a file that, by default, opts that file into Flow type checking. See [Getting Started](./getting-started.md).
+- **`@check-jsdoc` pragma** — A `// @check-jsdoc` comment at the top of a Flow file that enables type checking for JSDoc `@type`, `@typedef`, and `@template` annotations in plain JavaScript files. See [JSDoc Types](./types/jsdoc.md).
 - **Flow Strict (`@flow strict` / `@flow strict-local`)** — A file-level pragma that turns on a configurable set of stricter lint rules (banning `any`, etc.) on a per-file basis; the more common `@flow strict-local` variant is the same but does not require dependencies to also be strict. See [Flow Strict](./strict/index.md).
 - **Suppression (`$FlowFixMe[code]`)** — A comment placed immediately above a Flow error that silences that specific error code without fixing the underlying issue, used when Flow is too conservative or a fix is deferred. See [Error Suppressions](./errors/index.md).
 - **Flowlint** — Flow's built-in lint system, which reports stylistic or risky patterns (e.g. `sketchy-null`, `untyped-import`) on top of regular type errors. See [Linting Overview](./linting/index.md).

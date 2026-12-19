@@ -1,8 +1,12 @@
 ---
 title: Comment Types
 slug: /types/comments
-description: "How to write Flow type annotations inside comments, so your code runs without a compilation step."
+description: "Legacy Flow comment syntax for writing Flow type annotations inside comments. Prefer JSDoc types (@check-jsdoc) for new plain JavaScript files."
 ---
+
+:::warning
+Prefer [JSDoc Types](./jsdoc.md) (`@check-jsdoc`) for new plain JavaScript files that run without a compilation step. Flow comment syntax (`/*: */`, `/*:: */`, `/*flow-include */`) is a legacy Flow-specific syntax that can conflict with JavaScript tooling and formatters such as [Prettier](../tools/prettier.md).
+:::
 
 Flow supports a comment-based syntax, which makes it possible to use Flow
 without having to compile your files. All [Flow type annotations](./index.md) can be embedded inside comments.
@@ -117,6 +121,7 @@ function method(param /*:: : string */) /*:: : number */ {
 
 ## See Also {#toc-see-also}
 
+- [JSDoc Types](./jsdoc.md) — recommended way to type-check plain JavaScript files without a compilation step
 - [Type Annotations](./index.md) — the standard (non-comment) syntax for Flow type annotations
 - [Type Aliases](./aliases.md) — defining named types (usable inside `/*:: */` comment blocks)
 - [Functions](./functions.md) — function parameter and return type syntax (used with `/*: */` shorthand)

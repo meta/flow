@@ -1,0 +1,316 @@
+---
+title: JSDoc Types
+slug: /types/jsdoc
+description: "How to type-check plain JavaScript files using JSDoc @type, @typedef, and @template annotations with @check-jsdoc."
+---
+
+import {SinceVersion} from '../../components/VersionTags';
+
+Flow can type-check JSDoc `@type`, `@typedef`, and `@template` annotations in plain JavaScript files that opt in with `@check-jsdoc`. Because JSDoc annotations are standard JavaScript comments, your code runs without a compilation step and stays compatible with formatters like [Prettier](../tools/prettier.md) and other JavaScript tooling.
+
+When your project uses a build step to strip types, prefer standard [Flow type annotations](./index.md). When a file must remain plain JavaScript (such as a Node script or config file), prefer JSDoc types over Flow's legacy [comment syntax](./comments.md).
+
+## Enabling JSDoc checking <SinceVersion version="0.349" /> {#toc-enabling}
+
+Add `@check-jsdoc` to the file's docblock alongside `@flow`:
+
+```js
+// @flow
+// @check-jsdoc
+```
+
+Block docblocks work as well:
+
+```js
+/**
+ * @flow
+ * @check-jsdoc
+ */
+```
+
+Without `@check-jsdoc`, Flow ignores JSDoc type tags for type checking. `@check-jsdoc` applies to JavaScript files (such as `.js`, `.jsx`, `.mjs`, `.cjs`) and is ignored in TypeScript files and library definitions. No `.flowconfig` option is required.
+
+## Basic Usage {#toc-basic-usage}
+
+```js flow-check
+// @check-jsdoc
+
+/**
+ * @typedef {{
+ *   name: string,
+ *   age: number,
+ * }} User
+ */
+
+/** @type {(user: User) => string} */
+function formatUser(user) {
+  return `${user.name} (${user.age})`;
+}
+
+formatUser({name: 'Ada', age: 36}); // OK
+formatUser({name: 'Ada', age: '36'}); // ERROR
+```
+
+## Annotating Values with `@type` {#toc-type-tag}
+
+### Variables and destructuring {#toc-variables}
+
+Place `/** @type {Type} */` immediately before a variable declaration, top-level destructuring pattern, or loop binding:
+
+```js flow-check
+// @check-jsdoc
+
+/** @type {number | string} */
+let id = 1;
+id = 'abc'; // OK
+id = true; // ERROR
+
+/** @type {Array<number>} */
+const scores = [];
+scores.push(10); // OK
+scores.push('bad'); // ERROR
+
+/** @type {{x: number, y: string}} */
+const {x, y} = {x: 1, y: 'hello'};
+/** @type {number} */
+const n = x; // OK
+/** @type {number} */
+const bad = y; // ERROR
+
+// Multi-declarator statements annotate each binding inline
+let /** @type {number} */ a = 1, /** @type {string} */ b = 'hi';
+a = 'bad'; // ERROR
+b = 2; // ERROR
+```
+
+### Functions and parameters {#toc-functions}
+
+Annotate an entire function declaration with a function type (including generics, `this` parameters, and [type guards](./type-guards.md)), or annotate individual parameters and rest parameters inline:
+
+```js flow-check
+// @check-jsdoc
+
+/** @type {(x: number, y?: string) => boolean} */
+function check(x, y) {
+  return x > 0 && y !== '';
+}
+check(1); // OK
+check(1, 'ok'); // OK
+check('bad'); // ERROR
+
+/** @type {<T>(value: T) => T} */
+function identity(value) {
+  return value;
+}
+/** @type {number} */
+const num = identity(42); // OK
+/** @type {string} */
+const badNum = identity(42); // ERROR
+
+/** @type {(x: unknown) => x is string} */
+function isString(x) {
+  return typeof x === 'string';
+}
+/** @type {(v: unknown) => number} */
+function measure(v) {
+  return isString(v) ? v.length : 0;
+}
+
+/** @type {(x: number) => string} */
+const toLabel = x => String(x);
+toLabel(1); // OK
+toLabel('bad'); // ERROR
+
+function join(/** @type {string} */ sep, /** @type {Array<string>} */ ...parts) {
+  return parts.join(sep);
+}
+join(',', 'a', 'b'); // OK
+join(',', 1); // ERROR
+```
+
+You can also annotate a function declaration with a named function type alias (`/** @type {MyCallback} */`).
+
+### Classes, objects, and assignments {#toc-classes-and-objects}
+
+`@type` works on class fields (public, static, `#private`, and uninitialized), class methods, getters, setters, object literal members, property assignments, and exports:
+
+```js flow-check
+// @check-jsdoc
+
+class Counter {
+  /** @type {number | string} */
+  value = 0;
+
+  /** @type {number} */
+  #step = 1;
+
+  /** @type {(delta: number) => number} */
+  add(delta) {
+    return delta + this.#step;
+  }
+
+  /** @type {string} */
+  get label() {
+    return String(this.value);
+  }
+
+  /** @type {number} */
+  set step(next) {
+    this.#step = next;
+  }
+}
+
+const counter = new Counter();
+counter.value = 'reset'; // OK
+counter.value = false; // ERROR
+counter.add('bad'); // ERROR
+counter.step = 'bad'; // ERROR
+
+const config = {
+  /** @type {number | string} */
+  port: 8080,
+  /** @type {(host: string) => string} */
+  formatUrl(host) {
+    return `https://${host}`;
+  },
+};
+config.port = '8080'; // OK
+config.port = false; // ERROR
+config.formatUrl(123); // ERROR
+
+function handler() {}
+/** @type {number | string} */
+handler.tag = 1;
+handler.tag = 'v2'; // OK
+handler.tag = false; // ERROR
+```
+
+On classes, constructors ignore method-level `@type` (annotate constructor parameters inline instead), and class methods require a literal function type (`(x: number) => string`) rather than a named function type alias.
+
+For CommonJS and ES modules, `@type` also applies to `exports.foo = ...`, `module.exports = ...`, `export const`, `export function`, and `export default`:
+
+```js flow-check
+// @check-jsdoc
+
+/** @type {number | string} */
+export const version = 1;
+
+/** @type {{ok: boolean, code: number}} */
+export default {ok: true, code: '200'}; // ERROR
+```
+
+## Type Aliases with `@typedef` and `@template` {#toc-typedef-and-template}
+
+Use `@typedef {Type} Name` to declare a [type alias](./aliases.md), and `@template` directly above a `@typedef` in the same comment to declare generic type parameters:
+
+```js flow-check
+// @check-jsdoc
+
+/**
+ * @template {string} K
+ * @template [V=number]
+ * @typedef {{key: K, value: V}} Entry
+ */
+
+/** @type {Entry<'count'>} */
+const okEntry = {key: 'count', value: 1}; // OK
+
+/** @type {Entry<'count'>} */
+const badEntry = {key: 'count', value: 'one'}; // ERROR
+
+/** @type {Entry<number>} */ // ERROR: number does not satisfy string
+const badKey = {key: 1, value: 1};
+
+/**
+ * @template out T
+ * @typedef {{readonly value: T}} ReadBox
+ */
+
+/** @type {ReadBox<number>} */
+const numBox = {value: 1};
+/** @type {ReadBox<number | string>} */
+const wideBox = numBox; // OK: T is covariant
+```
+
+Key `@typedef` and `@template` rules:
+
+- **Scope and exports**: A top-level `@typedef` is automatically exported (`export type Name = Type`), so other modules can import it with `import type {Name} from './...'` or `import('./...').Name`. A `@typedef` inside a block (such as a function body) is local to that block.
+- **Template parameters**: `@template` attaches only to the next `@typedef` in the same comment (for generic functions, write `<T>(...) => ...` inside `@type`). Multiple parameters can be comma-separated (`@template A, B`). A `{Constraint}` bounds the first parameter of that `@template` tag, `[T=Default]` sets a default type, and `in` / `out` variance modifiers are supported (put the modifier inside the brackets when combining with a default, e.g. `@template [out T=number]`).
+- **Forward references**: Like `type` aliases, `@typedef` names can be referenced earlier in the same scope.
+
+## Importing Types in Plain JavaScript {#toc-importing-types}
+
+Plain JavaScript files cannot contain `import type` statements, so use inline [`import()` types](./modules.md#toc-inline-import-types) and [`typeof import()`](./typeof.md#toc-imported-values) inside `@type` and `@typedef`:
+
+```js
+// @flow
+// @check-jsdoc
+
+/** @typedef {import('./types').User} User */
+
+/** @type {User} */
+const user = {name: 'Ada', age: 36};
+
+/** @type {typeof import('./config').defaultPort} */
+const port = 8080;
+```
+
+## Syntax Differences and Precedence {#toc-syntax-and-precedence}
+
+Full Flow type syntax works inside `{...}`: exact objects (`{a: number}`), inexact objects (`{a: number, ...}`), unions, intersections, tuples, `keyof`, indexed access (`T[K]`), mapped types, conditional types, `unique symbol`, and multiline types with `*` margins and `//` comments.
+
+### `?T` means `T | null` {#toc-nullable}
+
+Inside JSDoc `{...}`, Flow follows JSDoc and TypeScript semantics where `?T` and `T?` mean **`T | null`**, not Flow's [maybe type](./maybe.md) (`T | null | undefined`). Write `T | null | undefined` explicitly when `undefined` is also allowed. Inside tuple types, use `[?T]` or `[T | null]` rather than postfix `[T?]`.
+
+```js flow-check
+// @check-jsdoc
+
+/** @type {?number} */
+let nullable = null;
+nullable = 1; // OK
+nullable = undefined; // ERROR: ?number in JSDoc is number | null
+
+/** @type {number | null | undefined} */
+let maybe = null;
+maybe = undefined; // OK
+```
+
+### JSDoc and Closure shorthands {#toc-closure-shorthands}
+
+Flow also accepts common JSDoc and Closure Compiler type forms inside `{...}`:
+
+| JSDoc syntax | Flow equivalent |
+|---|---|
+| `?T`, `T?` | `T \| null` |
+| `T=` (top-level or `function(...)` parameter) | `T \| undefined` |
+| `*`, `?` (standalone) | `any` |
+| `!T`, `T!` | `T` |
+| `Array.<T>` | `Array<T>` |
+| `String`, `Number`, `Boolean`, `Void`, `Undefined`, `Null` | `string`, `number`, `boolean`, `void`, `undefined`, `null` |
+| `object` | `interface {}` (any non-primitive object) |
+| `Object<V>`, `Object<K, V>` | `{[key: string]: V}`, `{[key: K]: V}` |
+| `function(number, string=): boolean` | `(arg0: number, arg1?: string) => boolean` |
+| `function(...number): number` | `(...arg0: Array<number>) => number` |
+| `function(this: Ctx, number): void` | `(this: Ctx, arg0: number) => void` |
+| `function(new: Cls, number)` | `new (arg0: number) => Cls` |
+
+### Precedence {#toc-precedence}
+
+- Explicit Flow syntax annotations always take precedence over JSDoc `@type`.
+- When multiple comments precede a declaration, the last `@type` applies. A `@typedef` hides any `@type` written before it.
+- Empty, malformed, or `@type {const}` tags are ignored as type annotations and prevent fallback to an earlier `@type` comment.
+
+## Limitations {#toc-limitations}
+
+- **Unsupported tags**: Only `@type`, `@typedef`, and `@template` are type-checked. Tags such as `@param`, `@returns`, `@property`/`@prop`, `@callback`, and `@import` are not checked. Use a function `@type` instead of `@param`/`@returns`, an inline object type in `@typedef` instead of `@property`, and inline `import('./mod').T` instead of `@import`.
+- **No parenthesized casts**: `/** @type {T} */ (expr)` is not supported. Annotate a variable or property declaration instead.
+- **No `@type {const}` assertions**: `@type {const}` does not narrow values like `as const`.
+- **No dotted `@typedef` names**: Names such as `@typedef {number} NS.Member` are not declared.
+
+## See Also {#toc-see-also}
+
+- [Type Annotations](./index.md) — standard Flow type annotation syntax (recommended when using a build step)
+- [Modules](./modules.md#toc-inline-import-types) — inline `import()` types for importing types without `import type` statements
+- [Type Aliases](./aliases.md) — standard `type` alias declarations
+- [Comment Types](./comments.md) — legacy Flow comment syntax (prefer JSDoc types for new code)

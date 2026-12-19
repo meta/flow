@@ -1,7 +1,7 @@
 // @flow
 
-// Without the check-jsdoc pragma, JSDoc @type annotations are ignored even when
-// experimental.check_jsdoc=true in .flowconfig.
+// Without the check-jsdoc pragma, JSDoc @type and @typedef annotations are
+// ignored.
 
 /** @type {number} */
 const ignored = 'not a number';

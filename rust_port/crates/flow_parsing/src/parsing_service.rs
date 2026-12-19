@@ -253,7 +253,7 @@ pub fn parse_file_sig(
         haste_module_ref_prefix: options.haste_module_ref_prefix.dupe(),
         relay_integration_module_prefix,
         is_lib_file: semantic_role.is_global_libdef(),
-        check_jsdoc: options.check_jsdoc && docblock.check_jsdoc(),
+        check_jsdoc: docblock.check_jsdoc(),
     };
 
     FileSig::from_program(file, ast, &file_sig_opts)
@@ -331,11 +331,7 @@ pub fn do_parse(
                 ParseResult::ParseSkip(ParseSkipReason::SkipNonFlowFile)
             } else {
                 let (ast, parse_errors) = parse_source_file(options, content, file, is_lib_file);
-                let ast = jsdoc_type::declare_typedefs(
-                    file,
-                    options.check_jsdoc && docblock.check_jsdoc(),
-                    ast,
-                );
+                let ast = jsdoc_type::declare_typedefs(file, docblock.check_jsdoc(), ast);
                 let semantic_role = if is_lib_file {
                     FileSemanticRole::GlobalLibdef
                 } else {

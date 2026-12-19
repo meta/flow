@@ -63,6 +63,7 @@ module.exports = {
             'types/const-expression',
             'types/utilities',
             'types/modules',
+            'types/jsdoc',
             'types/comments',
           ],
         },

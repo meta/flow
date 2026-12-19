@@ -86,10 +86,7 @@ impl TypeSigOptions {
             for_builtins: false,
             is_ts_file: flow_common::files::has_ts_ext(file),
             is_dts_file: has_dts_ext(file.as_str()),
-            check_jsdoc: options.check_jsdoc
-                && check_jsdoc
-                && !is_lib_file
-                && !flow_common::files::has_ts_ext(file),
+            check_jsdoc: check_jsdoc && !is_lib_file && !flow_common::files::has_ts_ext(file),
             ts_augmentation_support: true,
             is_lib_file,
             object_this: options.object_this,

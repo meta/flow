@@ -59,3 +59,4 @@ you can have in Flow.
 - [Opaque Type Aliases](./opaque-types.md) — type aliases that hide their underlying type
 - [Type Casts and Satisfies Expressions](./casting.md#toc-as-vs-satisfies) — expose a target type with `as` or keep the inferred type with [`satisfies`](./casting.md#toc-satisfies)
 - [Utility Types](./utilities.md) — built-in type transformations like `Partial`, `Readonly`, `keyof`
+- [JSDoc Types](./jsdoc.md) — type-checking plain JavaScript files with `@check-jsdoc` without a compilation step

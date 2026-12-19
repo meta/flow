@@ -62,9 +62,10 @@ A modern equivalent exists. Some forms already error today; others still parse b
 
 The form is still recognized by the type checker and does not error, but new code should avoid it.
 
-| Type | Recommended approach |
+| Form | Recommended approach |
 |---|---|
 | `$Exact<T>` | Define the exact type first and derive inexact variants from it via [object type spread](./types/objects.md#object-type-spread) (`{...Exact, ...}`). See [`$Exact<T>` (Discouraged)](./types/utilities.md#toc-exact). |
+| Flow comment syntax (`/*: T */`, `/*:: ... */`, `/*flow-include ... */`) | Use [JSDoc types (`@check-jsdoc`)](./types/jsdoc.md) for plain JavaScript files that run without a compilation step, or standard [Flow type annotations](./types/index.md) when a build step strips types. See [Comment Types](./types/comments.md). |
 
 ## `$`-prefixed utilities that are not deprecated {#toc-not-deprecated}
 

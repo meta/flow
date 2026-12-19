@@ -155,10 +155,9 @@ pub fn get_rename_edits(
                         return Ok(uri_map);
                     };
                     let uri = flow_lsp_conversions::file_key_to_uri(Some(&file_key))?;
-                    opts.check_jsdoc = options.check_jsdoc
-                        && transaction
-                            .get_docblock(&file_key)
-                            .is_some_and(|docblock| docblock.check_jsdoc());
+                    opts.check_jsdoc = transaction
+                        .get_docblock(&file_key)
+                        .is_some_and(|docblock| docblock.check_jsdoc());
                     let dependent_file_sig = FileSig::from_program(&file_key, &ast, &opts);
                     let edits =
                         get_edits_for_file(old_haste_name, new_haste_name, &dependent_file_sig);
