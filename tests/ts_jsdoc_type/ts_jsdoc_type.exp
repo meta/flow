@@ -2533,9 +2533,9 @@ Cannot cast empty string to `CjsNum` because `""` [1] is incompatible with `CjsN
        ^^ [1]
 
 References:
-   typedef_consumer.js:13:7
-   13| '' as CjsNum; // ERROR
-             ^^^^^^ [2]
+   cjs_provider.js:12:15
+   12| /** @typedef {number} CjsNum */
+                     ^^^^^^ [2]
 
 
 Error ----------------------------------------------------------------------------------------- typedef_consumer.js:19:1
@@ -2609,9 +2609,9 @@ Cannot cast array literal to `Second` because in array element: `1` [1] is incom
         ^ [1]
 
 References:
-   typedefs.js:27:20
-   27|  * @typedef {Array<First>} Second
-                          ^^^^^ [2]
+   typedefs.js:26:14
+   26|  * @typedef {string} First
+                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ typedefs.js:43:12
@@ -2661,9 +2661,9 @@ Cannot assign empty string to `shown` because `""` [1] is incompatible with `Sho
                             ^^ [1]
 
 References:
-   typedefs.js:76:11
-   76|  * @type {Shown}
-                 ^^^^^ [2]
+   typedefs.js:75:14
+   75|  * @typedef {number} Shown
+                    ^^^^^^ [2]
 
 
 Error ------------------------------------------------------------------------------------------------ typedefs.js:86:29
