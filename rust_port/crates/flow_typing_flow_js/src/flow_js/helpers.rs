@@ -95,6 +95,7 @@ use flow_typing_type::type_::symbol_t;
 use super::any_helpers::any_short_circuits;
 use super::any_helpers::any_short_circuits_into;
 use super::dispatch::__flow;
+use super::dispatch::TailCall;
 use super::dispatch::sub_t;
 use super::unification_helpers::__unify;
 use super::*;
@@ -510,7 +511,7 @@ pub(super) fn empty_success(u: &ConcretizeTData) -> bool {
         ConcretizeTData {
             kind:
                 ConcretizationKind::ConcretizeForHooklike
-                | ConcretizationKind::ConcretizeForValueToTypeReference
+                | ConcretizationKind::Instantiate
                 | ConcretizationKind::ConcretizeForSealGeneric
                 | ConcretizationKind::ConcretizeForReposLower
                 | ConcretizationKind::ConcretizeForSpecialize,
@@ -1109,17 +1110,71 @@ pub(super) fn handle_bounded_sub_t<'cx>(
     }
 }
 
-/// A concretization's action on a generic, nominal type, key set or union. The last argument resumes the
-/// same traversal, including this action, under the env and trace that produced its input.
-pub(super) type OnBound<'a, 'cx> = dyn Fn(
+/// The action borrowed by one traversal. Bounds may resume it synchronously;
+/// an instantiated head returns its next step to the trampoline instead.
+pub(super) trait Concretizer<'cx> {
+    fn bound(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        concretize_bound(cx, env, trace, l, u, recur)
+    }
+
+    fn instantiated(
+        &self,
+        _cx: &mut Context<'cx>,
+        _trace: DepthTrace,
+        t: &Type,
+        collector: &type_collector::TypeCollector,
+    ) -> Option<TailCall> {
+        collector.add_including_empty(t.dupe());
+        None
+    }
+}
+
+impl<'cx, F> Concretizer<'cx> for F
+where
+    F: Fn(
         &mut Context<'cx>,
         &FlowJsEnv,
         DepthTrace,
         &Type,
         &ConcretizeTData,
         &TypeCont<'cx, '_>,
-    ) -> Result<bool, FlowJsException>
-    + 'a;
+    ) -> Result<bool, FlowJsException>,
+{
+    fn bound(
+        &self,
+        cx: &mut Context<'cx>,
+        env: &FlowJsEnv,
+        trace: DepthTrace,
+        l: &Type,
+        u: &ConcretizeTData,
+        recur: &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException> {
+        self(cx, env, trace, l, u, recur)
+    }
+}
+
+type OnHead =
+    fn(&mut Context<'_>, DepthTrace, &Type, &type_collector::TypeCollector) -> Option<TailCall>;
+
+impl<'cx> Concretizer<'cx> for OnHead {
+    fn instantiated(
+        &self,
+        cx: &mut Context<'cx>,
+        trace: DepthTrace,
+        t: &Type,
+        collector: &type_collector::TypeCollector,
+    ) -> Option<TailCall> {
+        self(cx, trace, t, collector)
+    }
+}
 
 /// Run `f` only for bounds the shared head rules leave to the operation, before leaving
 /// the current expansion and speculation scopes.
@@ -2305,16 +2360,7 @@ pub(super) fn get_builtin_react_typeapp<'cx>(
         cx,
         env,
         reason.loc().dupe(),
-        &|cx, reason, t| {
-            singleton_concrete_type(
-                ConcretizationKind::ConcretizeForImportsExports,
-                cx,
-                env,
-                trace,
-                &reason,
-                &t,
-            )
-        },
+        &|cx, reason, t| singleton_concretize_type_for_imports_exports(cx, env, trace, &reason, &t),
         purpose,
     )?;
     let use_desc = use_desc.unwrap_or(false);
@@ -2831,16 +2877,7 @@ pub(super) fn get_builtin_react_type<'cx>(
         cx,
         env,
         reason.loc().dupe(),
-        &|cx, reason, t| {
-            singleton_concrete_type(
-                ConcretizationKind::ConcretizeForImportsExports,
-                cx,
-                env,
-                trace,
-                &reason,
-                &t,
-            )
-        },
+        &|cx, reason, t| singleton_concretize_type_for_imports_exports(cx, env, trace, &reason, &t),
         purpose,
     )?;
     let use_desc = use_desc.unwrap_or(false);
@@ -2963,7 +3000,7 @@ pub(super) fn flow_all_in_union<'cx>(
     trace: DepthTrace,
     rep: &union_rep::UnionRep,
     u: &ConcretizeTData,
-    on_bound: &OnBound<'_, 'cx>,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Result<(), FlowJsException> {
     if env.defer_union(&u.collector, |env| DeferredUnion {
         rep: rep.dupe(),
@@ -2977,7 +3014,7 @@ pub(super) fn flow_all_in_union<'cx>(
         return Ok(());
     }
     flow_js_utils::iter_union(
-        |cx, trace, pair| __flow(cx, env, pair, DepthTrace::rec_trace(*trace), on_bound),
+        |cx, trace, pair| __flow(cx, env, pair, DepthTrace::rec_trace(*trace), visitor),
         (),
         |_, _| (),
         cx,
@@ -3038,13 +3075,13 @@ pub(super) fn flow_opt<'cx>(
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     (t1, t2): (&Type, &ConcretizeTData),
-    on_bound: &OnBound<'_, 'cx>,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Result<(), FlowJsException> {
     let trace = match trace {
         None => DepthTrace::unit_trace(),
         Some(trace) => DepthTrace::rec_trace(trace),
     };
-    __flow(cx, env, (t1, t2), trace, on_bound)
+    __flow(cx, env, (t1, t2), trace, visitor)
 }
 
 /// Flows the values of one slot into another. An optional slot holds `undefined` anyway, so only
@@ -3389,9 +3426,9 @@ pub(super) fn flow<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     (lower, upper): (&Type, &ConcretizeTData),
-    on_bound: &OnBound<'_, 'cx>,
+    visitor: &dyn Concretizer<'cx>,
 ) -> Result<(), FlowJsException> {
-    match flow_opt(cx, env, None, (lower, upper), on_bound) {
+    match flow_opt(cx, env, None, (lower, upper), visitor) {
         Ok(()) => Ok(()),
         Err(FlowJsException::LimitExceeded) => {
             let rl = reason_of_t(lower).dupe();
@@ -3657,9 +3694,7 @@ pub(super) fn possible_concrete_types<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    collect_concrete_types(use_op, kind, reason, |u| {
-        dispatch::flow_in_trace(cx, env, trace, (t, u), &concretize_bound)
-    })
+    possible_concrete_types_with_bound(use_op, kind, cx, env, trace, reason, t, &concretize_bound)
 }
 
 /// Collect in type order, running `on_bound` where each bound is reached, including
@@ -3672,24 +3707,18 @@ pub(super) fn possible_concrete_types_with_bound<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
-    on_bound: &OnBound<'_, 'cx>,
-) -> Result<Vec<Type>, FlowJsException> {
-    collect_concrete_types(use_op, kind, reason, |u| {
-        dispatch::flow_in_trace(cx, env, trace, (t, u), on_bound)
-    })
-}
-
-/// Share the collector without passing a dynamic bound visitor through every caller of
-/// `possible_concrete_types`. Only the entry is specialized, not the recursive traversal.
-fn collect_concrete_types(
-    use_op: Option<UseOp>,
-    kind: ConcretizationKind,
-    reason: &Reason,
-    flow: impl FnOnce(&ConcretizeTData) -> Result<(), FlowJsException>,
+    on_bound: &impl Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        DepthTrace,
+        &Type,
+        &ConcretizeTData,
+        &TypeCont<'cx, '_>,
+    ) -> Result<bool, FlowJsException>,
 ) -> Result<Vec<Type>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     let u = concretization_use(use_op, kind, reason, &collector);
-    flow(&u)?;
+    dispatch::flow_in_trace(cx, env, trace, (t, &u), on_bound)?;
     Ok(collector.collect_to_vec())
 }
 
@@ -4332,14 +4361,22 @@ pub(super) fn singleton_concretize_type_for_imports_exports<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Type, FlowJsException> {
-    singleton_concrete_type(
-        ConcretizationKind::ConcretizeForImportsExports,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
+    let ts = possible_concrete_types_for_imports_exports(cx, env, trace, reason, t)?;
+    Ok(type_util::union_of_ts(reason.dupe(), ts, None))
+}
+
+fn instantiate<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    on_head: OnHead,
+) -> Result<Vec<Type>, FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(None, ConcretizationKind::Instantiate, reason, &collector);
+    dispatch::flow_in_trace(cx, env, trace, (t, &u), &on_head)?;
+    Ok(collector.collect_to_vec())
 }
 
 pub(super) fn possible_concrete_types_for_imports_exports<'cx>(
@@ -4349,14 +4386,39 @@ pub(super) fn possible_concrete_types_for_imports_exports<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForImportsExports,
+    instantiate(
         cx,
         env,
         trace,
         reason,
         t,
+        |cx, trace, t, collector| match t.deref() {
+            TypeInner::UnionT(_, rep) => {
+                Some(TailCall::Members(rep.dupe(), DepthTrace::rec_trace(trace)))
+            }
+            TypeInner::ThisInstanceT(data) => {
+                let fixed = flow_js_utils::fix_this_instance(
+                    cx,
+                    data.reason.dupe(),
+                    data.reason.dupe(),
+                    &data.instance,
+                    data.is_this,
+                    data.subst_name.dupe(),
+                );
+                Some(TailCall::RecFlow(fixed, None, DepthTrace::rec_trace(trace)))
+            }
+            // Like `empty` itself, a type known only through an empty bound contributes no export.
+            _ if let Some((_, bound, id)) = flow_js_utils::as_bounded(cx, t)
+                && matches!(bound.deref(), TypeInner::DefT(_, deref!(DefTInner::EmptyT)))
+                && !leaves_bounded(&bound, &id) =>
+            {
+                None
+            }
+            _ => {
+                collector.add(t.dupe());
+                None
+            }
+        },
     )
 }
 
@@ -4544,14 +4606,31 @@ pub(super) fn possible_concrete_types_for_value_to_type_reference<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForValueToTypeReference,
+    instantiate(
         cx,
         env,
         trace,
         reason,
         t,
+        |_, trace, t, collector| match t.deref() {
+            TypeInner::NamespaceT(ns)
+                if !flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol) =>
+            {
+                Some(TailCall::RecFlow(
+                    ns.values_type.dupe(),
+                    None,
+                    DepthTrace::rec_trace(trace),
+                ))
+            }
+            TypeInner::UnionT(_, rep) if type_util::optional_slot_type(t).is_some() => {
+                Some(TailCall::Members(rep.dupe(), DepthTrace::rec_trace(trace)))
+            }
+            // A union other than an optional slot must reach the transform whole, as must `empty`.
+            _ => {
+                collector.add_including_empty(t.dupe());
+                None
+            }
+        },
     )
 }
 

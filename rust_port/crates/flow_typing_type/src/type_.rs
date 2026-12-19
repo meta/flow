@@ -6328,8 +6328,10 @@ pub enum ConcretizationKind {
     /// Resolve evaluations and type variables and reposition annotations, leaving applications,
     /// unions, intersections and abstract `this` intact.
     Expose,
+    /// Expose the head and expand type applications, leaving namespaces, abstract `this`
+    /// and unions for the caller while the expansions are still active.
+    Instantiate,
     ConcretizeForOptionalChain,
-    ConcretizeForImportsExports,
     ConcretizeForInspection,
     /// As `ConcretizeForInspection`, for the implicit-instantiation walk: a destructor that would
     /// act on one of these markers stays unevaluated.
@@ -6474,9 +6476,6 @@ pub enum ConcretizationKind {
     /// Specializing `this` in a class keeps an intersection whole, with its members concretized
     /// where it stands, and a this-abstracted instance as it is.
     ConcretizeForThisSpecialize,
-    /// Using a value as a type keeps unions other than optional slots, this-abstracted instances
-    /// and TS enum namespaces as they are, and keeps `empty`.
-    ConcretizeForValueToTypeReference,
     /// The override check keeps the concrete types of each intersection member separate.
     ConcretizeForSuperCheck,
     /// For the walk up a prototype chain of `check_extends`: keeps an intersection whole, and
@@ -12932,9 +12931,7 @@ pub fn string_of_predicate_concretizer_variant(
 
 pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
     match kind {
-        ConcretizationKind::ConcretizeForImportsExports => {
-            "ConcretizeT ConcretizeForImportsExports".to_string()
-        }
+        ConcretizationKind::Instantiate => "ConcretizeT Instantiate".to_string(),
         ConcretizationKind::Expose => "ConcretizeT Expose".to_string(),
         ConcretizationKind::ConcretizeForOptionalChain => {
             "ConcretizeT ConcretizeForOptionalChain".to_string()
@@ -12994,9 +12991,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForThisSpecialize => {
             "ConcretizeT ConcretizeForThisSpecialize".to_string()
-        }
-        ConcretizationKind::ConcretizeForValueToTypeReference => {
-            "ConcretizeT ConcretizeForValueToTypeReference".to_string()
         }
         ConcretizationKind::ConcretizeForSuperCheck => {
             "ConcretizeT ConcretizeForSuperCheck".to_string()
