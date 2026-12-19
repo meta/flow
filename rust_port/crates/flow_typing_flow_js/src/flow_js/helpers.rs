@@ -840,7 +840,7 @@ pub(super) fn distribute_bound<'cx>(
 }
 
 /// Runs a continuation at the depth and under the env that produced its input.
-pub(super) type TypeCont<'cx, 'a> =
+pub(crate) type TypeCont<'cx, 'a> =
     dyn Fn(&mut Context<'cx>, &FlowJsEnv, DepthTrace, &Type) -> Result<(), FlowJsException> + 'a;
 
 /// The type with the identity `bounded_id` whose bound, once concrete, goes on to `cont`, under
@@ -1112,7 +1112,12 @@ pub(super) fn handle_bounded_sub_t<'cx>(
 
 /// The action borrowed by one traversal. Bounds may resume it synchronously;
 /// an instantiated head returns its next step to the trampoline instead.
-pub(super) trait Concretizer<'cx> {
+pub(crate) trait Concretizer<'cx> {
+    /// Whether to force an evaluation at this head, including looking through an annotation.
+    fn should_evaluate(&self, _head: &Type) -> bool {
+        true
+    }
+
     fn bound(
         &self,
         cx: &mut Context<'cx>,
@@ -4124,24 +4129,36 @@ pub(super) fn possible_concrete_types_for_inspection<'cx>(
     reason: &Reason,
     t: &Type,
 ) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForInspection,
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
+    inspect(cx, env, trace, reason, t, &concretize_bound)
 }
 
-pub(super) fn reached_concrete_types_for_inspection<'cx>(
+pub(crate) fn inspect<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
-) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+    visitor: &dyn Concretizer<'cx>,
+) -> Result<Vec<Type>, FlowJsException> {
+    let collector = type_collector::TypeCollector::create();
+    let u = concretization_use(
+        None,
+        ConcretizationKind::ConcretizeForInspection,
+        reason,
+        &collector,
+    );
+    dispatch::flow_in_trace(cx, env, trace, (t, &u), visitor)?;
+    Ok(collector.collect_to_vec())
+}
+
+pub(crate) fn inspect_reached<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: Option<DepthTrace>,
+    reason: &Reason,
+    t: &Type,
+    visitor: &dyn Concretizer<'cx>,
+) -> Result<Vec<Reached>, FlowJsException> {
     reached_concrete_types(
         ConcretizationKind::ConcretizeForInspection,
         cx,
@@ -4149,6 +4166,7 @@ pub(super) fn reached_concrete_types_for_inspection<'cx>(
         trace,
         reason,
         t,
+        visitor,
     )
 }
 
@@ -4159,7 +4177,8 @@ pub(super) fn reached_concrete_types<'cx>(
     trace: Option<DepthTrace>,
     reason: &Reason,
     t: &Type,
-) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
+    visitor: &dyn Concretizer<'cx>,
+) -> Result<Vec<Reached>, FlowJsException> {
     let collector = type_collector::TypeCollector::create();
     let u = ConcretizeTData {
         reason: reason.dupe(),
@@ -4169,10 +4188,7 @@ pub(super) fn reached_concrete_types<'cx>(
         collector: collector.dupe(),
     };
     let env = env.reaching_types(&collector, false);
-    match trace {
-        Some(trace) => rec_flow(cx, &env, trace, (t, &u))?,
-        None => flow(cx, &env, (t, &u), &concretize_bound)?,
-    }
+    dispatch::flow_in_trace(cx, &env, trace, (t, &u), visitor)?;
     Ok(env
         .take_reached_types()
         .into_iter()
@@ -4181,43 +4197,6 @@ pub(super) fn reached_concrete_types<'cx>(
             ReachedItem::Union(_) => None,
         })
         .collect())
-}
-
-pub(super) fn possible_concrete_types_for_walk<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-    markers: Arc<BTreeSet<SubstName>>,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForWalk(markers),
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn reached_concrete_types_for_walk<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    reason: &Reason,
-    t: &Type,
-    markers: Arc<BTreeSet<SubstName>>,
-) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
-    reached_concrete_types(
-        ConcretizationKind::ConcretizeForWalk(markers),
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
 }
 
 pub(super) fn possible_concrete_types_for_class_extends<'cx>(

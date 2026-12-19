@@ -34,7 +34,6 @@
 //! (`check_instantiation`).
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use flow_aloc::ALoc;
 use flow_aloc::ALocId;
@@ -90,6 +89,7 @@ use flow_typing_type::type_::type_collector::TypeCollector;
 
 use super::*;
 use crate::check_polarity;
+use crate::flow_js;
 use crate::flow_js::multi_arg_helpers::is_generic_tuple_type;
 use crate::flow_js::multi_arg_helpers::pack_spread_tuple_from_items;
 use crate::subtyping_kit::arr_tuple_elements;
@@ -992,6 +992,14 @@ enum ReversalTarget {
 /// each type it keys on alive.
 fn addr(t: &Type) -> usize {
     std::ptr::from_ref::<TypeInner>(t) as usize
+}
+
+impl<'cx> flow_js::Concretizer<'cx> for Walker<'_> {
+    fn should_evaluate(&self, head: &Type) -> bool {
+        // Follow annotations one step at a time so each destructor is checked before
+        // evaluation can replace a marker with its bound.
+        !matches!(head.deref(), TypeInner::AnnotT(..)) && !self.reaches_marker(head)
+    }
 }
 
 impl<'e> Walker<'e> {
@@ -4041,47 +4049,53 @@ impl<'e> Walker<'e> {
         })
     }
 
+    /// Whether a destructor acts on a marker through its input or a spread operand.
+    fn reaches_marker(&self, t: &Type) -> bool {
+        match t.deref() {
+            TypeInner::GenericT(data) => self.vars.contains_key(&data.name),
+            TypeInner::UnionT(_, rep) => rep.members_iter().any(|t| self.reaches_marker(t)),
+            TypeInner::IntersectionT(_, rep) => rep.members_iter().any(|t| self.reaches_marker(t)),
+            TypeInner::EvalT {
+                type_, defer_use_t, ..
+            } => {
+                self.reaches_marker(type_)
+                    || matches!(
+                        defer_use_t.2.deref(),
+                        Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _, _)))
+                            if todo_rev.iter().any(|operand| matches!(
+                                operand,
+                                object::spread::Operand::Type(t, _) if self.reaches_marker(t)
+                            ))
+                    )
+            }
+            _ => false,
+        }
+    }
+
     /// The concrete types `t` stands for, as the flow-based solve concretizes it for inspection,
     /// without errors or flows that outlive it. A destructor that would act on a marker stays.
     fn concretize<'cx>(
-        &mut self,
+        &self,
         cx: &mut Context<'cx>,
         t: &Type,
     ) -> Result<Vec<Type>, FlowJsException> {
-        let markers = Arc::new(self.vars.keys().duped().collect::<BTreeSet<_>>());
-        let reason = type_util::reason_of_t(t).dupe();
-        let errors = cx.errors();
-        let result = run_keeping_clean_flows(cx, self.env, self.preserve, |cx| {
-            FlowJs::possible_concrete_types_for_walk_with_env(
-                cx, self.env, self.trace, &reason, t, markers,
-            )
-        });
-        cx.reset_errors(errors);
-        Ok(instantiation_solver::sandboxed(result)?.unwrap_or_default())
+        Ok(sandbox(cx, self.env, self.preserve, |cx| {
+            flow_js::inspect(cx, self.env, self.trace, type_util::reason_of_t(t), t, self)
+        })?
+        .unwrap_or_default())
     }
 
     fn concretize_reached<'cx>(
-        &mut self,
+        &self,
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
         trace: DepthTrace,
         t: &Type,
     ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
-        let markers = Arc::new(self.vars.keys().duped().collect::<BTreeSet<_>>());
-        let reason = type_util::reason_of_t(t).dupe();
-        let errors = cx.errors();
-        let result = run_keeping_clean_flows(cx, env, self.preserve, |cx| {
-            FlowJs::reached_concrete_types_for_walk_with_env(
-                cx,
-                env,
-                Some(trace),
-                &reason,
-                t,
-                markers,
-            )
-        });
-        cx.reset_errors(errors);
-        Ok(instantiation_solver::sandboxed(result)?.unwrap_or_default())
+        Ok(sandbox(cx, env, self.preserve, |cx| {
+            flow_js::inspect_reached(cx, env, Some(trace), type_util::reason_of_t(t), t, self)
+        })?
+        .unwrap_or_default())
     }
 
     /// Whether `t` is a generic value: a polymorphic type, or an object or an instance whose call

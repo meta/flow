@@ -5,7 +5,6 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::hash_map::Entry;
@@ -46,7 +45,6 @@ use flow_typing_type::type_::ConcretizeTData;
 use flow_typing_type::type_::DefT;
 use flow_typing_type::type_::DefTInner::*;
 use flow_typing_type::type_::DestructorConditionalTypeData;
-use flow_typing_type::type_::DestructorSpreadTypeData;
 use flow_typing_type::type_::GenericTData;
 use flow_typing_type::type_::ImplicitTypeParamLoc;
 use flow_typing_type::type_::IndexerFallbackData;
@@ -96,7 +94,7 @@ use crate::tvar_resolver;
 /// In OCaml, certain calls in __flow_impl are in tail position and are
 /// optimized by the compiler to reuse the stack frame. In Rust, we return
 /// these as continuations for the trampoline to process iteratively.
-pub(super) enum TailCall {
+pub(crate) enum TailCall {
     /// Visit the members at this depth, under the expansions that reached the union.
     Members(union_rep::UnionRep, DepthTrace),
     /// Replaces a tail call to `rec_flow()` (e.g. from EvalT, OpenT handlers):
@@ -3635,32 +3633,6 @@ fn same_generic_indexed_access<'cx>(
         return false;
     };
     g1.id == g2.id && flow_js_utils::is_same_non_generic_instance_annot(cx, t1, t2)
-}
-
-/// Whether evaluating the destructor `d` on `t` would act on one of the walk's `markers`: `t`, or
-/// an operand of a spread, is one, or is a union, an intersection or a destructor that does.
-fn acts_on_marker(t: &Type, d: &Destructor, markers: &BTreeSet<SubstName>) -> bool {
-    reaches_marker(t, markers)
-        || matches!(
-            d,
-            Destructor::SpreadType(deref!(DestructorSpreadTypeData(_, todo_rev, _, _)))
-                if todo_rev.iter().any(|operand| matches!(
-                    operand,
-                    object::spread::Operand::Type(t, _) if reaches_marker(t, markers)
-                ))
-        )
-}
-
-fn reaches_marker(t: &Type, markers: &BTreeSet<SubstName>) -> bool {
-    match t.deref() {
-        GenericT(deref!(GenericTData { name, .. })) => markers.contains(name),
-        UnionT(_, rep) => rep.members_iter().any(|t| reaches_marker(t, markers)),
-        IntersectionT(_, rep) => rep.members_iter().any(|t| reaches_marker(t, markers)),
-        EvalT {
-            type_, defer_use_t, ..
-        } => acts_on_marker(type_, &defer_use_t.2, markers),
-        _ => false,
-    }
 }
 
 /// Whether a member of the intersection `rep` is mapped as an array by a homomorphic mapped type.
@@ -8205,20 +8177,14 @@ fn __flow_impl<'cx>(
         // ********
         // * eval *
         // ********
-        // The walk keeps a destructor that would act on one of its markers: evaluating it would
-        // read the bound of the marker, or make a type from it, where the walk takes it apart.
         (
-            EvalT {
-                type_: t,
-                defer_use_t,
-                ..
-            },
+            EvalT { .. },
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForWalk(markers),
+                kind: ConcretizationKind::ConcretizeForInspection,
                 collector,
                 ..
             },
-        ) if acts_on_marker(t, &defer_use_t.2, markers) => {
+        ) if !visitor.should_evaluate(l) => {
             if collector.add_if_new(l.dupe()) {
                 env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
@@ -8233,9 +8199,8 @@ fn __flow_impl<'cx>(
         ) => {
             if let ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForMatchArg
-                    | ConcretizationKind::ConcretizeForWalk(_),
+                    ConcretizationKind::ConcretizeForMatchArg
+                    | ConcretizationKind::ConcretizeForInspection,
                 collector,
                 ..
             } = u
@@ -8349,9 +8314,8 @@ fn __flow_impl<'cx>(
             let tvar_id = tvar.id() as i32;
             if let ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForMatchArg
-                    | ConcretizationKind::ConcretizeForWalk(_),
+                    ConcretizationKind::ConcretizeForMatchArg
+                    | ConcretizationKind::ConcretizeForInspection,
                 seen,
                 collector,
                 ..
@@ -8626,9 +8590,8 @@ fn __flow_impl<'cx>(
         (AnnotT(_, t, _), data) => {
             if matches!(
                 data.kind,
-                ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForMatchArg
-                    | ConcretizationKind::ConcretizeForWalk(_)
+                ConcretizationKind::ConcretizeForMatchArg
+                    | ConcretizationKind::ConcretizeForInspection
             ) && env.is_reaching_collector(&data.collector)
                 && let OpenT(tvar) = t.deref()
             {
@@ -8644,10 +8607,10 @@ fn __flow_impl<'cx>(
                     DepthTrace::rec_trace(trace),
                 )));
             }
-            let t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
-                t.dupe()
-            } else {
+            let t = if visitor.should_evaluate(l) {
                 helpers::eval_top_level_eval_t(cx, env, trace, Some(&data.seen), t.dupe())?
+            } else {
+                t.dupe()
             };
             return Ok(Some(TailCall::RecFlow(
                 t,
@@ -9148,9 +9111,8 @@ fn __flow_impl<'cx>(
                 }));
             } else if let ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForMatchArg
-                    | ConcretizationKind::ConcretizeForWalk(_),
+                    ConcretizationKind::ConcretizeForMatchArg
+                    | ConcretizationKind::ConcretizeForInspection,
                 collector,
                 ..
             } = u
@@ -9201,7 +9163,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForWalk(_)
                     | ConcretizationKind::ConcretizeForClassExtends(_),
                 collector,
                 ..
@@ -9367,7 +9328,6 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForInspection
-                    | ConcretizationKind::ConcretizeForWalk(_)
                     | ConcretizationKind::ConcretizeForClassExtends(_),
                 collector,
                 ..

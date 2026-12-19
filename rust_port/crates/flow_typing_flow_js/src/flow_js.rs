@@ -228,7 +228,10 @@ mod eval_helpers;
 mod get_prop_helpers;
 pub(crate) use get_prop_helpers::prop_typo_suggestion_for_name;
 mod helpers;
+pub(crate) use helpers::Concretizer;
 pub use helpers::add_lower_bound;
+pub(crate) use helpers::inspect;
+pub(crate) use helpers::inspect_reached;
 pub(crate) use helpers::leaves_bounded;
 pub(crate) use helpers::mk_react_dro;
 pub(crate) use helpers::with_intersection_this;
@@ -742,7 +745,7 @@ impl FlowJs {
         reason: &Reason,
         t: &Type,
     ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
-        helpers::reached_concrete_types_for_inspection(cx, env, trace, reason, t)
+        inspect_reached(cx, env, trace, reason, t, &helpers::concretize_bound)
     }
 
     pub fn possible_concrete_types_for_extends_with_env<'cx>(
@@ -763,28 +766,6 @@ impl FlowJs {
         rep: &union_rep::UnionRep,
     ) -> Result<(Type, Option<ALoc>), FlowJsException> {
         helpers::resolve_union_rep(cx, env, trace, reason, rep)
-    }
-
-    pub fn possible_concrete_types_for_walk_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        reason: &Reason,
-        t: &Type,
-        markers: Arc<BTreeSet<SubstName>>,
-    ) -> Result<Vec<Type>, FlowJsException> {
-        helpers::possible_concrete_types_for_walk(cx, env, trace, reason, t, markers)
-    }
-
-    pub fn reached_concrete_types_for_walk_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        reason: &Reason,
-        t: &Type,
-        markers: Arc<BTreeSet<SubstName>>,
-    ) -> Result<Vec<flow_typing_flow_js_env::Reached>, FlowJsException> {
-        helpers::reached_concrete_types_for_walk(cx, env, trace, reason, t, markers)
     }
 
     pub fn possible_concrete_types_for_enum_exhaustive_check_with_env<'cx>(
@@ -859,6 +840,7 @@ impl FlowJs {
             Some(trace),
             reason,
             t,
+            &helpers::concretize_bound,
         )
     }
 

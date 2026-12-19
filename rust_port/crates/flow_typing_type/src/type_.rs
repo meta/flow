@@ -6333,9 +6333,6 @@ pub enum ConcretizationKind {
     Instantiate,
     ConcretizeForOptionalChain,
     ConcretizeForInspection,
-    /// As `ConcretizeForInspection`, for the implicit-instantiation walk: a destructor that would
-    /// act on one of these markers stays unevaluated.
-    ConcretizeForWalk(Arc<BTreeSet<SubstName>>),
     ConcretizeForClassExtends(Type),
     /// A nullish filter narrows bounds in place and takes a union whole only for a maybe type.
     ConcretizeForNullishFilter,
@@ -12939,7 +12936,6 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForInspection => {
             "ConcretizeT ConcretizeForInspection".to_string()
         }
-        ConcretizationKind::ConcretizeForWalk(_) => "ConcretizeT ConcretizeForWalk".to_string(),
         ConcretizationKind::ConcretizeForClassExtends(_) => {
             "ConcretizeT ConcretizeForClassExtends".to_string()
         }
