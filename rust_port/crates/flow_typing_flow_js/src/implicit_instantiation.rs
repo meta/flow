@@ -2038,7 +2038,7 @@ pub mod kit {
         } else {
             (poly_t.dupe(), final_subst_map)
         };
-        let result = type_subst::subst(
+        Ok(type_subst::subst(
             cx,
             Some(use_op.dupe()),
             true,
@@ -2046,16 +2046,7 @@ pub mod kit {
             type_subst::Purpose::Normal,
             &subst_map,
             poly_t,
-        );
-        FlowJs::reposition_with_env(
-            cx,
-            env,
-            Some(trace),
-            reason_tapp.loc().dupe(),
-            None,
-            None,
-            result,
-        )
+        ))
     }
 
     pub fn run_call<'cx>(
@@ -2758,6 +2749,6 @@ pub mod kit {
                 }
             }
         };
-        FlowJs::reposition_for_flow(cx, env, Some(trace), reason.loc().dupe(), None, None, t)
+        Ok(t)
     }
 }

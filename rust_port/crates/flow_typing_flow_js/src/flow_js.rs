@@ -302,18 +302,6 @@ impl FlowJs {
         helpers::flow_t(cx, env, use_op, (t1, t2))
     }
 
-    pub fn reposition_with_env<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        loc: ALoc,
-        desc: Option<Option<&ReasonDesc>>,
-        annot_loc: Option<ALoc>,
-        t: Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::reposition(cx, env, trace, loc, desc, annot_loc, t)
-    }
-
     pub(super) fn flow_repositioned_lower_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -908,29 +896,6 @@ impl FlowJs {
         helpers::possible_concrete_types_for_computed_object_keys(cx, env, None, reason, t)
     }
 
-    pub(crate) fn reposition_for_flow<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        loc: ALoc,
-        desc: Option<Option<&ReasonDesc>>,
-        annot_loc: Option<ALoc>,
-        t: Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::reposition_for_flow(cx, env, trace, loc, desc, annot_loc, t)
-    }
-
-    pub fn reposition_reason<'cx>(
-        cx: &mut Context<'cx>,
-        env: &FlowJsEnv,
-        trace: Option<DepthTrace>,
-        reason: &Reason,
-        use_desc: Option<bool>,
-        t: &Type,
-    ) -> Result<Type, FlowJsException> {
-        helpers::reposition_reason(cx, env, trace, reason, use_desc.unwrap_or(false), t)
-    }
-
     pub fn get_statics_with_env<'cx>(
         cx: &mut Context<'cx>,
         env: &FlowJsEnv,
@@ -976,11 +941,10 @@ impl FlowJs {
         trace: DepthTrace,
         use_op: &UseOp,
         reason_op: &Reason,
-        repos_reason: Option<&Reason>,
         t: &Type,
         key: &Type,
     ) -> Result<(), FlowJsException> {
-        dispatch::has_own_prop(cx, env, trace, use_op, reason_op, repos_reason, t, key)
+        dispatch::has_own_prop(cx, env, trace, use_op, reason_op, t, key)
     }
 
     pub fn react_kit_with_env<'cx>(
@@ -2367,15 +2331,6 @@ pub fn unify_with_env<'cx>(
     FlowJs::unify_with_env(cx, env, use_op, UnifyCause::Uncategorized, t1, t2)
 }
 
-pub fn reposition_with_env<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    loc: ALoc,
-    t: Type,
-) -> Result<Type, FlowJsException> {
-    FlowJs::reposition_with_env(cx, env, None, loc, None, None, t)
-}
-
 fn mk_typeapp_instance_annot_with_env<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
@@ -2622,14 +2577,6 @@ pub fn unify_non_speculating<'cx>(
         Err(FlowJsException::DebugThrow { loc }) => Err(JobError::DebugThrow { loc }),
         Err(err) => panic!("Non speculating: {:?}", err),
     }
-}
-
-pub fn reposition_non_speculating<'cx>(
-    cx: &mut Context<'cx>,
-    loc: ALoc,
-    t: Type,
-) -> Result<Type, JobError> {
-    flow_js_utils::flow_js_result_to_job_error(reposition_with_env(cx, &FlowJsEnv::entry(), loc, t))
 }
 
 pub fn filter_optional_non_speculating<'cx>(

@@ -597,14 +597,12 @@ fn try_promote_render_type_from_react_element_type<'cx>(
         )?;
     }
     for promoted_l in promoted_ts {
-        let repositioned =
-            FlowJs::reposition_reason(cx, env, Some(trace), elem_reason, Some(true), &promoted_l)?;
         FlowJs::rec_flow_t_with_env(
             cx,
             env,
             trace,
             use_op.dupe(),
-            &repositioned,
+            &promoted_l,
             &reconstruct_render_type(renders_r, upper_renders, elem_u),
         )?;
     }

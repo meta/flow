@@ -246,16 +246,7 @@ fn get_intrinsic_props<'cx>(
     if let TypeInner::DefT(_, def_t) = component.deref()
         && let DefTInner::StrGeneralT(_) = def_t.deref()
     {
-        FlowJs::has_own_prop_with_env(
-            cx,
-            env,
-            trace,
-            &use_op,
-            &reason,
-            None,
-            &intrinsics,
-            component,
-        )?;
+        FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason, &intrinsics, component)?;
     }
     FlowJs::mk_type_destructor_with_env(
         cx,

@@ -918,15 +918,13 @@ pub(super) fn get_keys<'cx>(
 }
 
 /// Checks that `key` is a key of `t`: a property or an index signature key of each type `t` may
-/// be, where a member of an intersection that has it is enough. With `repos_reason`, each type `t`
-/// may be is repositioned there first, as where `t` is used.
+/// be, where a member of an intersection that has it is enough.
 pub(super) fn has_own_prop<'cx>(
     cx: &mut Context<'cx>,
     env: &FlowJsEnv,
     trace: DepthTrace,
     use_op: &UseOp,
     reason_op: &Reason,
-    repos_reason: Option<&Reason>,
     t: &Type,
     key: &Type,
 ) -> Result<(), FlowJsException> {
@@ -939,12 +937,6 @@ pub(super) fn has_own_prop<'cx>(
         t,
     )?;
     for l in &ts {
-        let l = &match repos_reason {
-            Some(repos_reason) => {
-                helpers::reposition_reason(cx, env, Some(trace), repos_reason, false, l)?
-            }
-            None => l.dupe(),
-        };
         match l.deref() {
             DefT(reason_o, deref!(ObjT(obj))) => {
                 let (prop_ids, dict_keys) = flow_js_utils::key_sources_of_obj_t(
@@ -1162,7 +1154,7 @@ pub(super) fn has_own_prop<'cx>(
                     .map(|member| {
                         let spec_use_op = spec_use_op.dupe();
                         Box::new(move |cx: &mut Context<'cx>, env: &FlowJsEnv| {
-                            has_own_prop(cx, env, trace, &spec_use_op, reason_op, None, member, key)
+                            has_own_prop(cx, env, trace, &spec_use_op, reason_op, member, key)
                         }) as _
                     })
                     .collect();
@@ -2397,16 +2389,15 @@ fn elem_at_key<'cx>(
             && concrete_type_eq::eq_with_env(cx, env, l, key)
             && Polarity::compat(*dict_polarity, Polarity::Positive) =>
         {
-            let value = helpers::reposition_reason(cx, env, Some(trace), reason, false, value)?;
             let value = match &flags.react_dro {
                 Some(dro) => {
                     let frame_use_op = VirtualUseOp::frame(FrameUseOp::ReactDeepReadOnly(Box::new((
                             dro.0.dupe(),
                             dro.1.clone(),
                         ))), use_op.dupe());
-                    mk_react_dro(cx, frame_use_op, dro.clone(), value)
+                    mk_react_dro(cx, frame_use_op, dro.clone(), value.dupe())
                 }
-                None => value,
+                None => value.dupe(),
             };
             tout.add(value);
         }
@@ -2678,16 +2669,8 @@ fn elem_at_key<'cx>(
             // bound, and a template literal type as a string.
             let trace = DepthTrace::rec_trace(trace);
             match l.deref() {
-                GenericT(
-                    deref!(GenericTData {
-                        reason: generic_reason,
-                        bound,
-                        ..
-                    }),
-                ) => {
-                    let bound =
-                        helpers::reposition_reason(cx, env, None, generic_reason, false, bound)?;
-                    elem(cx, env, trace, use_op, reason, key_loc, &bound, obj, action)?;
+                GenericT(deref!(GenericTData { bound, .. })) => {
+                    elem(cx, env, trace, use_op, reason, key_loc, bound, obj, action)?;
                 }
                 NominalT {
                     reason: opaque_t_reason,
@@ -4161,10 +4144,7 @@ pub(super) fn lookup_repositioned<'cx>(
                 let t = cx.resolve_tvar(tvar.id() as i32);
                 lookup_repositioned(cx, &env, trace, reason, &t, data)
             }
-            _ => {
-                let repos = helpers::reposition_reason(cx, &env, Some(trace), reason, false, &t)?;
-                lookup(cx, &env, trace, &repos, data)
-            }
+            _ => lookup(cx, &env, trace, &t, data),
         },
     )
 }
@@ -5629,10 +5609,7 @@ pub(super) fn get_prop_repositioned<'cx>(
                 let t = cx.resolve_tvar(tvar.id() as i32);
                 get_prop_repositioned(cx, &env, trace, reason, &t, &data)
             }
-            _ => {
-                let repos = helpers::reposition_reason(cx, &env, Some(trace), reason, false, &t)?;
-                get_prop(cx, &env, Some(trace), &repos, data)
-            }
+            _ => get_prop(cx, &env, Some(trace), &t, data),
         },
     )
 }
@@ -5840,20 +5817,11 @@ fn get_prop_at<'cx>(
         // *****************************************
         // * classes can have their prototype read *
         // *****************************************
-        DefT(reason, deref!(ClassT(instance)))
+        DefT(_, deref!(ClassT(instance)))
             if let PropRef::Named { name, .. } = data.propref.as_ref()
                 && name == &Name::new("prototype") =>
         {
-            let instance = helpers::reposition(
-                cx,
-                env,
-                Some(trace),
-                reason.loc().dupe(),
-                None,
-                None,
-                instance.dupe(),
-            )?;
-            data.tout.add(instance);
+            data.tout.add(instance.dupe());
         }
         // *********
         // * enums *
@@ -5966,7 +5934,6 @@ fn this_specialize_constructor<'cx>(
     env: &FlowJsEnv,
     trace: DepthTrace,
     l: &Type,
-    r: &Reason,
     this: &Type,
     k: &Cont,
 ) -> Result<(), FlowJsException> {
@@ -5984,12 +5951,12 @@ fn this_specialize_constructor<'cx>(
         }
     };
     match flow_js_utils::construct_base_instance(&concretize, cx, l, this)? {
-        Some(base) => continue_repos(cx, env, trace, r, false, &base, k),
+        Some(base) => continue_(cx, env, trace, &base, k),
         // No instance to inherit after all. The eager specialization of the extends clause has
         // already reported that; carry on with `any` rather than reporting it twice.
         None => {
             let any = any_t::make(AnySource::AnyError(None), reason_of_t(l).dupe());
-            continue_repos(cx, env, trace, r, false, &any, k)
+            continue_(cx, env, trace, &any, k)
         }
     }
 }
@@ -6038,20 +6005,20 @@ fn this_specialize_concrete<'cx>(
                     &data.subst_name,
                     this,
                 );
-                continue_repos(cx, env, trace, r, false, &def_t, k)?;
+                continue_(cx, env, trace, &def_t, k)?;
             }
             // this-specialization of non-this-abstracted classes is a no-op
             DefT(_, deref!(ClassT(i))) => {
                 // TODO: check that this is a subtype of i?
-                continue_repos(cx, env, trace, r, false, i, k)?;
+                continue_(cx, env, trace, i, k)?;
             }
             // Extending a value with a construct signature; see
             // [this_specialize_constructor].
             DefT(_, deref!(InstanceT(_))) => {
-                this_specialize_constructor(cx, env, trace, &l, r, this, k)?;
+                this_specialize_constructor(cx, env, trace, &l, this, k)?;
             }
             AnyT(_, _) | PlaceholderT(_) => {
-                continue_repos(cx, env, trace, r, false, &l, k)?;
+                continue_(cx, env, trace, &l, k)?;
             }
             IntersectionT(_, rep) => {
                 let concretize =
@@ -6065,7 +6032,7 @@ fn this_specialize_concrete<'cx>(
                         )
                     };
                 if flow_js_utils::is_inheritable(&concretize, cx, &l)? {
-                    this_specialize_constructor(cx, env, trace, &l, r, this, k)?;
+                    this_specialize_constructor(cx, env, trace, &l, this, k)?;
                 } else {
                     let members: Vec<Type> = rep.members_iter().duped().collect();
                     let cases: Vec<
@@ -6912,16 +6879,7 @@ fn call_concrete<'cx>(
                     eval_id.dupe(),
                 )?;
             }
-            let repos_t1 = helpers::reposition(
-                cx,
-                env,
-                Some(trace),
-                reason_callsite.loc().dupe(),
-                None,
-                None,
-                eval_t1,
-            )?;
-            t2.add_call_result(repos_t1);
+            t2.add_call_result(eval_t1);
         }
         (AnyT(_, _) | PlaceholderT(_), CallAction::ConcretizeCallee(tout)) => {
             tout.add(l.dupe());
@@ -6984,9 +6942,7 @@ fn call_concrete<'cx>(
                     any_t::error(reason_op.dupe())
                 }
             };
-            let repos_fun_t =
-                helpers::reposition(cx, env, Some(trace), reason.loc().dupe(), None, None, fun_t)?;
-            self::call(cx, env, Some(trace), call, &repos_fun_t)?;
+            self::call(cx, env, Some(trace), call, &fun_t)?;
         }
         /*
           When a class value flows to a function annotation or call site, check for
@@ -7318,14 +7274,7 @@ fn construct_concrete<'cx>(
                     } else {
                         this
                     };
-                    t.add(helpers::reposition_reason(
-                        cx,
-                        env,
-                        Some(trace),
-                        &annot_r,
-                        false,
-                        ret_or_this,
-                    )?);
+                    t.add(ret_or_this.dupe());
                 }
             }
             Ok(())
@@ -7347,7 +7296,7 @@ fn construct_concrete<'cx>(
         // sig is the [inst_construct_t] slot plus anything inherited via
         // [extends]; [collect_construct_ts] collects both in
         // derived-first order.
-        DefT(reason, deref!(InstanceT(_))) => {
+        DefT(_, deref!(InstanceT(_))) => {
             let use_op = &ctor.use_op;
             let reason_op = &ctor.reason;
             let targs = &ctor.targs;
@@ -7382,15 +7331,6 @@ fn construct_concrete<'cx>(
                 l,
             )?) {
                 Some(construct_t) => {
-                    let construct_t = helpers::reposition(
-                        cx,
-                        env,
-                        Some(trace),
-                        reason.loc().dupe(),
-                        None,
-                        None,
-                        construct_t,
-                    )?;
                     let calltype = flow_typing_type::type_::mk_functioncalltype(
                         reason_op.dupe(),
                         targs.clone(),
@@ -8419,7 +8359,7 @@ fn __flow_impl<'cx>(
         {
             flow_all_in_union(cx, env, trace, urep, u)?;
         }
-        (AnnotT(r, t, use_desc), data) => {
+        (AnnotT(_, t, _), data) => {
             if matches!(
                 data.kind,
                 ConcretizationKind::ConcretizeForInspection
@@ -8427,58 +8367,25 @@ fn __flow_impl<'cx>(
             ) && env.is_reaching_collector(&data.collector)
                 && let OpenT(tvar) = t.deref()
             {
-                let tvar_id = tvar.id() as i32;
-                let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
+                if env.is_tvar_active(tvar.id() as i32) {
                     if data.collector.add_if_new(l.dupe()) {
                         env.add_reached_type(&data.collector, l.dupe(), trace, u.use_op.dupe());
                     }
                     return Ok(None);
-                };
-                let loc = r.loc().dupe();
-                let desc = if *use_desc { Some(r.desc(true)) } else { None };
-                let annot_loc = r.annot_loc().map(|l| l.dupe());
-                let repos_t = helpers::reposition_for_flow(
-                    cx,
-                    &next_env,
-                    Some(trace),
-                    loc,
-                    desc,
-                    annot_loc,
-                    t.dupe(),
-                )?;
-                if matches!(repos_t.deref(), OpenT(t2) if t2.id() as i32 == tvar_id) {
-                    return Ok(Some(TailCall::RecFlow(
-                        repos_t,
-                        None,
-                        DepthTrace::rec_trace(trace),
-                    )));
                 }
-                let repos_t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
-                    repos_t
-                } else {
-                    helpers::eval_top_level_eval_t(cx, &next_env, trace, Some(&data.seen), repos_t)?
-                };
-                return Ok(Some(TailCall::RecFlowInEnv {
-                    env: next_env,
-                    l: repos_t,
-                    u: None,
-                    trace: DepthTrace::rec_trace(trace),
-                    expanding_type_app: None,
-                }));
+                return Ok(Some(TailCall::RecFlow(
+                    t.dupe(),
+                    None,
+                    DepthTrace::rec_trace(trace),
+                )));
             }
-            // TODO: directly derive loc and desc from the reason of tvar
-            let loc = r.loc().dupe();
-            let desc = if *use_desc { Some(r.desc(true)) } else { None };
-            let annot_loc = r.annot_loc().map(|l| l.dupe());
-            let repos_t =
-                helpers::reposition_for_flow(cx, env, Some(trace), loc, desc, annot_loc, t.dupe())?;
-            let repos_t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
-                repos_t
+            let t = if matches!(data.kind, ConcretizationKind::ConcretizeForWalk(_)) {
+                t.dupe()
             } else {
-                helpers::eval_top_level_eval_t(cx, env, trace, Some(&data.seen), repos_t)?
+                helpers::eval_top_level_eval_t(cx, env, trace, Some(&data.seen), t.dupe())?
             };
             return Ok(Some(TailCall::RecFlow(
-                repos_t,
+                t,
                 None,
                 DepthTrace::rec_trace(trace),
             )));
@@ -10267,9 +10174,8 @@ fn __flow_impl<'cx>(
         // ***********************************************************
         // * generics                                                *
         // ***********************************************************
-        (GenericT(deref!(GenericTData { reason, bound, .. })), _) => {
-            let repos = helpers::reposition_reason(cx, env, None, reason, false, bound)?;
-            rec_flow(cx, env, trace, (&repos, u))?;
+        (GenericT(deref!(GenericTData { bound, .. })), _) => {
+            rec_flow(cx, env, trace, (bound, u))?;
         }
         // A restrictive check sees a placeholder as `mixed`.
         (PlaceholderT(data), _) if env.restrictive_placeholders() => {

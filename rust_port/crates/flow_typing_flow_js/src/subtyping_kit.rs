@@ -4389,10 +4389,7 @@ fn flow_as_bound<'cx>(
     u: &Type,
 ) -> Result<(), FlowJsException> {
     match l.deref() {
-        GenericT(_) => {
-            let t = FlowJs::reposition_reason(cx, env, Some(trace), reason, None, bound)?;
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
-        }
+        GenericT(_) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, bound, u),
         _ => {
             let mk_u = || Narrowing::Use(use_op.dupe(), u.dupe());
             let framed_use_op = VirtualUseOp::frame(
@@ -5324,10 +5321,7 @@ pub fn rec_sub_t<'cx>(
             l,
             t,
         ),
-        (AnnotT(r, t, use_desc), _) => {
-            let t = FlowJs::reposition_reason(cx, env, Some(trace), r, Some(*use_desc), t)?;
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
-        }
+        (AnnotT(_, t, _), _) => FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, t, u),
         // A this-abstracted instance is fixed before any rule looks at it.
         (
             _,
@@ -5501,8 +5495,8 @@ pub fn rec_sub_t<'cx>(
                 type_,
                 targs,
                 from_value,
-                use_desc: type_app_use_desc,
                 strictness_kind,
+                ..
             })),
             _,
         ) => {
@@ -5526,14 +5520,7 @@ pub fn rec_sub_t<'cx>(
                     targs.dupe(),
                     *strictness_kind,
                 )?;
-                let t = FlowJs::reposition_reason(
-                    cx, env,
-                    Some(trace),
-                    reason_tapp,
-                    Some(*type_app_use_desc),
-                    &inst,
-                )?;
-                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)?;
+                FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &inst, u)?;
             }
             Ok(())
         }
@@ -6158,39 +6145,19 @@ pub fn rec_sub_t<'cx>(
         // ****************************************************
         // keys
         // ****************************************************
-        (DefT(reason_s, deref!(SingletonStrT { .. })), KeysT(reason_op, o)) => {
-            flow_js_utils::update_lit_type_from_annot(cx,env,  l);
-            let reason_next = reason_s
-                .dupe()
-                .replace_desc_new(None);
+        (DefT(reason_s, deref!(SingletonStrT { .. })), KeysT(_, o)) => {
+            flow_js_utils::update_lit_type_from_annot(cx, env, l);
+            let reason_next = reason_s.dupe().replace_desc_new(None);
             // check that o has key x
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                &reason_next,
-                Some(reason_op),
-                o,
-                l,
-            )
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
-        (DefT(reason_s, deref!(UniqueSymbolT(_) | SymbolT)), KeysT(reason_op, o)) => {
+        (DefT(reason_s, deref!(UniqueSymbolT(_) | SymbolT)), KeysT(_, o)) => {
             // A `unique symbol` names one property, so `has_own_prop` can find it
             // by nominal identity. A general `symbol` names none, so it holds
             // only where an indexer accepts a symbol key.
             let reason_next = reason_s.dupe().replace_desc_new(None);
             // check that o has the symbol key
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                &reason_next,
-                Some(reason_op),
-                o,
-                l,
-            )
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
         (
             GenericT(deref!(GenericTData {
@@ -6198,36 +6165,16 @@ pub fn rec_sub_t<'cx>(
                 bound: deref!(DefT(_, deref!(SingletonStrT { .. }))),
                 ..
             })),
-            KeysT(reason_op, o),
+            KeysT(_, o),
         ) => {
-            flow_js_utils::update_lit_type_from_annot(cx,env,  l);
-            let reason_next = reason_s
-                .dupe()
-                .replace_desc_new(None);
-            // check that o has key x
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                &reason_next,
-                Some(reason_op),
-                o,
-                l,
-            )
-        }
-        (DefT(reason_s, deref!(StrGeneralT(_))), KeysT(reason_op, o)) => {
+            flow_js_utils::update_lit_type_from_annot(cx, env, l);
             let reason_next = reason_s.dupe().replace_desc_new(None);
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                &reason_next,
-                Some(reason_op),
-                o,
-                l,
-            )
+            // check that o has key x
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
+        }
+        (DefT(reason_s, deref!(StrGeneralT(_))), KeysT(_, o)) => {
+            let reason_next = reason_s.dupe().replace_desc_new(None);
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
         (
             GenericT(deref!(GenericTData {
@@ -6235,21 +6182,12 @@ pub fn rec_sub_t<'cx>(
                 bound: deref!(DefT(_, deref!(StrGeneralT(_)))),
                 ..
             })),
-            KeysT(reason_op, o),
+            KeysT(_, o),
         ) => {
             let reason_next = reason_s.dupe().replace_desc_new(None);
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                &reason_next,
-                Some(reason_op),
-                o,
-                l,
-            )
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, l)
         }
-        (DefT(reason_s, deref!(NumericStrKeyT(num_lit))), KeysT(reason_op, o)) => {
+        (DefT(reason_s, deref!(NumericStrKeyT(num_lit))), KeysT(_, o)) => {
             let reason_next = reason_s.dupe().replace_desc_new(None);
             let l_new = Type::new(DefT(
                 reason_s.dupe(),
@@ -6258,16 +6196,7 @@ pub fn rec_sub_t<'cx>(
                     from_annot: false,
                 }),
             ));
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                &reason_next,
-                Some(reason_op),
-                o,
-                &l_new,
-            )
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, &l_new)
         }
         (
             GenericT(deref!(GenericTData {
@@ -6275,7 +6204,7 @@ pub fn rec_sub_t<'cx>(
                 bound: deref!(DefT(_, deref!(NumericStrKeyT(num_lit)))),
                 ..
             })),
-            KeysT(reason_op, o),
+            KeysT(_, o),
         ) => {
             let reason_next = reason_s.dupe().replace_desc_new(None);
             let l_new = Type::new(DefT(
@@ -6285,16 +6214,7 @@ pub fn rec_sub_t<'cx>(
                     from_annot: false,
                 }),
             ));
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                &reason_next,
-                Some(reason_op),
-                o,
-                &l_new,
-            )
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, &reason_next, o, &l_new)
         }
         (
             TemplateLiteralT {
@@ -6303,7 +6223,7 @@ pub fn rec_sub_t<'cx>(
                 quasis,
                 types,
             },
-            KeysT(reason_op, o),
+            KeysT(_, o),
         ) => {
             let l_new = Type::new(TemplateLiteralT {
                 reason: reason_s.dupe(),
@@ -6311,16 +6231,7 @@ pub fn rec_sub_t<'cx>(
                 quasis: quasis.to_vec(),
                 types: types.to_vec(),
             });
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                reason_s,
-                Some(reason_op),
-                o,
-                &l_new,
-            )
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, reason_s, o, &l_new)
         }
         (
             GenericT(deref!(GenericTData {
@@ -6328,7 +6239,7 @@ pub fn rec_sub_t<'cx>(
                 bound: deref!(TemplateLiteralT { from_annot, quasis, types, .. }),
                 ..
             })),
-            KeysT(reason_op, o),
+            KeysT(_, o),
         ) => {
             let l_new = Type::new(TemplateLiteralT {
                 reason: reason_s.dupe(),
@@ -6336,16 +6247,7 @@ pub fn rec_sub_t<'cx>(
                 quasis: quasis.to_vec(),
                 types: types.to_vec(),
             });
-            FlowJs::has_own_prop_with_env(
-                cx,
-                env,
-                trace,
-                &use_op,
-                reason_s,
-                Some(reason_op),
-                o,
-                &l_new,
-            )
+            FlowJs::has_own_prop_with_env(cx, env, trace, &use_op, reason_s, o, &l_new)
         }
         (KeysT(_, o1), KeysT(_, o2))
             if flow_js_utils::is_same_non_generic_instance_annot(cx, o1, o2) =>
@@ -6765,7 +6667,7 @@ pub fn rec_sub_t<'cx>(
         // As in TypeScript (`structuredTypeRelatedToWorker`), a type parameter that is not a
         // subtype of any member of a union goes on to the rule for type parameters below: its bound
         // against the union as a whole.
-        (GenericT(deref!(GenericTData { reason, bound, .. })), UnionT(r, rep)) => {
+        (GenericT(deref!(GenericTData { bound, .. })), UnionT(r, rep)) => {
             let members_use_op = use_op.dupe();
             match speculation_kit::try_singleton_custom_throw_on_failure(
                 cx,
@@ -6784,8 +6686,7 @@ pub fn rec_sub_t<'cx>(
                 }),
             ) {
                 Err(FlowJsException::SpeculationSingletonError) => {
-                    let t = FlowJs::reposition_reason(cx, env, Some(trace), reason, None, bound)?;
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t, u)
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, bound, u)
                 }
                 result => result,
             }
@@ -8437,16 +8338,8 @@ pub fn rec_sub_t<'cx>(
         // ********************************************************
         // runtime types derive static types through annotation
         // ********************************************************
-        (DefT(rl, deref!(ClassT(l_inner))), DefT(_, deref!(ClassT(u_inner)))) => {
-            let repositioned = FlowJs::reposition_with_env(
-                cx, env,
-                Some(trace),
-                rl.loc().clone(),
-                None,
-                None,
-                l_inner.dupe(),
-            )?;
-            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &repositioned, u_inner)
+        (DefT(_, deref!(ClassT(l_inner))), DefT(_, deref!(ClassT(u_inner)))) => {
+            FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, l_inner, u_inner)
         }
 
         (DefT(reason_l, deref!(InstanceT(instance))), DefT(reason_u, deref!(ClassT(class_instance))))
@@ -9053,9 +8946,7 @@ pub fn rec_sub_t<'cx>(
             );
             match result {
                 GenericSatResult::Satisfied => {
-                    let t1 = FlowJs::reposition_reason(cx, env, Some(trace), reason1, None, bound1)?;
-                    let t2 = FlowJs::reposition_reason(cx, env, Some(trace), reason2, None, bound2)?;
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t1, &t2)
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, bound1, bound2)
                 }
                 GenericSatResult::Lower(id) => {
                     let name = if id == *id1 {
@@ -9071,11 +8962,9 @@ pub fn rec_sub_t<'cx>(
                         no_infer: *no_infer1,
                         id,
                     })));
-                    let t2 = FlowJs::reposition_reason(cx, env, Some(trace), reason2, None, bound2)?;
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &new_l, &t2)
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &new_l, bound2)
                 }
                 GenericSatResult::Upper(id) => {
-                    let t1 = FlowJs::reposition_reason(cx, env, Some(trace), reason1, None, bound1)?;
                     let name = if id == *id2 {
                         name2.dupe()
                     } else {
@@ -9089,7 +8978,7 @@ pub fn rec_sub_t<'cx>(
                         no_infer: *no_infer2,
                         id,
                     })));
-                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, &t1, &new_u)
+                    FlowJs::rec_flow_t_with_env(cx, env, trace, use_op, bound1, &new_u)
                 }
             }
         }
@@ -9161,13 +9050,12 @@ pub fn rec_sub_t<'cx>(
         // falls out of this: `any` has every prop.
         // NOTE: this has to stay below the union, intersection and generic
         // rules, which own their lower bound whatever the upper bound is.
-        (_, KeysT(reason_op, o)) => FlowJs::has_own_prop_with_env(
+        (_, KeysT(_, o)) => FlowJs::has_own_prop_with_env(
             cx,
             env,
             trace,
             &use_op,
             type_util::reason_of_t(l),
-            Some(reason_op),
             o,
             l,
         ),
