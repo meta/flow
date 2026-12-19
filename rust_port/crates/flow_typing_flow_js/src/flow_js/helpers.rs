@@ -1127,7 +1127,7 @@ pub(super) fn handle_bounded_sub_t<'cx>(
     }
 }
 
-/// A concretization's action on a generic or nominal type. The last argument resumes the
+/// A concretization's action on a generic, nominal type or key set. The last argument resumes the
 /// same traversal, including this action, under the env and trace that produced its input.
 pub(super) type OnBound<'a, 'cx> = dyn Fn(
         &mut Context<'cx>,
@@ -1284,41 +1284,6 @@ fn handle_bounded<'cx>(
             } else {
                 wait_for_concrete_bound(cx, env, trace, reason, bound, bounded_id, &cont)
             }
-        }
-        // A generic indexer key stays generic in the key set, the same way it does where a
-        // non-symbol key is converted to a string.
-        ConcretizeTData {
-            reason: keys_reason,
-            kind: ConcretizationKind::ConcretizeForDictKey { include_symbols },
-            collector,
-            ..
-        } => {
-            narrow_bound(
-                cx,
-                env,
-                trace,
-                reason,
-                bound,
-                bounded_id,
-                &|| Narrowing::DictKey(keys_reason.dupe(), *include_symbols),
-                &|cx, bound_env, repos_bound, narrowed| {
-                    dispatch::flow_dict_key_to_keys(
-                        cx,
-                        bound_env,
-                        Some(trace),
-                        repos_bound,
-                        keys_reason,
-                        None,
-                        &|_, _, _, _, t| {
-                            narrowed.add_including_empty(t.dupe());
-                            Ok(())
-                        },
-                        *include_symbols,
-                    )
-                },
-                Cont::Collect(collector.dupe()),
-            )?;
-            Ok(true)
         }
         ConcretizeTData {
             reason: dro_reason,
@@ -5225,25 +5190,6 @@ pub(super) fn possible_concrete_types_for_elem<'cx>(
     possible_concrete_types(
         Some(use_op),
         ConcretizationKind::ConcretizeForElem { indexer_key },
-        cx,
-        env,
-        trace,
-        reason,
-        t,
-    )
-}
-
-pub(super) fn possible_concrete_types_for_dict_key<'cx>(
-    cx: &mut Context<'cx>,
-    env: &FlowJsEnv,
-    trace: Option<DepthTrace>,
-    include_symbols: bool,
-    reason: &Reason,
-    t: &Type,
-) -> Result<Vec<Type>, FlowJsException> {
-    possible_concrete_types(
-        None,
-        ConcretizationKind::ConcretizeForDictKey { include_symbols },
         cx,
         env,
         trace,

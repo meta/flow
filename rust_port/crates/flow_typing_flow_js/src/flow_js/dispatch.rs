@@ -487,6 +487,43 @@ fn concrete_keys<'cx>(
     Ok(collector.collect_to_vec())
 }
 
+/// A bounded key keeps its identity, with the keys its bound contributes as its new bound.
+fn narrow_key<'cx>(
+    cx: &mut Context<'cx>,
+    env: &FlowJsEnv,
+    trace: DepthTrace,
+    l: &Type,
+    u: &ConcretizeTData,
+    recur: &TypeCont<'cx, '_>,
+    narrowing: &dyn Fn() -> Narrowing,
+    transform: &dyn Fn(
+        &mut Context<'cx>,
+        &FlowJsEnv,
+        &Type,
+        &FlowOut<'_, 'cx>,
+    ) -> Result<(), FlowJsException>,
+) -> Result<bool, FlowJsException> {
+    with_bound(cx, env, trace, l, u, recur, |cx, reason, bound, id| {
+        narrow_bound(
+            cx,
+            env,
+            trace,
+            reason,
+            bound,
+            id,
+            narrowing,
+            &|cx, bound_env, bound, narrowed| {
+                transform(cx, bound_env, bound, &|_, _, _, _, t| {
+                    narrowed.add_including_empty(t.dupe());
+                    Ok(())
+                })
+            },
+            Cont::Collect(u.collector.dupe()),
+        )?;
+        Ok(true)
+    })
+}
+
 /// Sends to `keys`, as into a use with the use op `use_op`, what the index signature key
 /// `dict_key` adds to the key set of `get_keys`. A string key or a template literal joins it as it
 /// is, and so does a symbol key or a key set where it includes symbols. A key set gives its keys
@@ -502,13 +539,42 @@ pub(super) fn flow_dict_key_to_keys<'cx>(
     keys: &FlowOut<'_, 'cx>,
     include_symbols: bool,
 ) -> Result<(), FlowJsException> {
-    let ts = helpers::possible_concrete_types_for_dict_key(
+    let ts = concrete_keys(
         cx,
         env,
         trace,
-        include_symbols,
         reason_op,
         dict_key,
+        ConcretizationKind::ConcretizeForDictKey,
+        &|cx, env, trace, l, u, recur| {
+            if matches!(l.deref(), KeysT(..)) {
+                if include_symbols {
+                    u.collector.add(l.dupe());
+                }
+                return Ok(include_symbols);
+            }
+            narrow_key(
+                cx,
+                env,
+                trace,
+                l,
+                u,
+                recur,
+                &|| Narrowing::DictKey(reason_op.dupe(), include_symbols),
+                &|cx, env, bound, out| {
+                    flow_dict_key_to_keys(
+                        cx,
+                        env,
+                        Some(trace),
+                        bound,
+                        reason_op,
+                        None,
+                        out,
+                        include_symbols,
+                    )
+                },
+            )
+        },
     )?;
     for key in &ts {
         flow_concrete_dict_key_to_keys(
@@ -599,34 +665,18 @@ pub(super) fn to_string<'cx>(
         t,
         ConcretizationKind::ConcretizeForToString,
         &|cx, env, trace, l, u, recur| {
-            with_bound(cx, env, trace, l, u, recur, |cx, r, bound, id| {
-                narrow_bound(
-                    cx,
-                    env,
-                    trace,
-                    r,
-                    bound,
-                    id,
-                    &|| Narrowing::ToString(reason.dupe(), orig_t.duped()),
-                    &|cx, bound_env, bound, narrowed| {
-                        to_string(
-                            cx,
-                            bound_env,
-                            Some(trace),
-                            reason,
-                            orig_t,
-                            bound,
-                            None,
-                            &|_, _, _, _, t| {
-                                narrowed.add_including_empty(t.dupe());
-                                Ok(())
-                            },
-                        )
-                    },
-                    Cont::Collect(u.collector.dupe()),
-                )?;
-                Ok(true)
-            })
+            narrow_key(
+                cx,
+                env,
+                trace,
+                l,
+                u,
+                recur,
+                &|| Narrowing::ToString(reason.dupe(), orig_t.duped()),
+                &|cx, env, bound, out| {
+                    to_string(cx, env, Some(trace), reason, orig_t, bound, None, out)
+                },
+            )
         },
     )?;
     for l in &ts {
@@ -1297,6 +1347,7 @@ fn flow_keys_to_use<'cx>(
     reason: &Reason,
     o: &Type,
     u: &ConcretizeTData,
+    on_bound: &OnBound<'_, 'cx>,
 ) -> Result<(), FlowJsException> {
     let use_op = u.use_op.dupe();
     unless_keys_flowing(cx, l, u, |cx| {
@@ -1313,7 +1364,7 @@ fn flow_keys_to_use<'cx>(
                     Some(use_op) => type_util::mod_use_op_of_use_t(|_| use_op.dupe(), u),
                     None => u.clone(),
                 };
-                flow_in_trace(cx, env, trace, (key, &u), &concretize_bound)
+                flow_in_trace(cx, env, trace, (key, &u), on_bound)
             },
             true,
         )
@@ -8508,7 +8559,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForCallElem
                     | ConcretizationKind::ConcretizeForPrivateProp
                     | ConcretizationKind::ConcretizeForPrivateMethod
-                    | ConcretizationKind::ConcretizeForDictKey { .. }
+                    | ConcretizationKind::ConcretizeForDictKey
                     | ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForReactKit
                     | ConcretizationKind::ConcretizeForSealGeneric
@@ -9157,7 +9208,7 @@ fn __flow_impl<'cx>(
         (
             NominalT { .. },
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDictKey { .. },
+                kind: ConcretizationKind::ConcretizeForDictKey,
                 collector,
                 ..
             },
@@ -9259,19 +9310,25 @@ fn __flow_impl<'cx>(
         (
             KeysT(_, _),
             ConcretizeTData {
-                kind:
-                    ConcretizationKind::ConcretizeForToString
-                    | ConcretizationKind::ConcretizeForDictKey {
-                        include_symbols: true,
-                    },
+                kind: ConcretizationKind::ConcretizeForToString,
                 collector,
                 ..
             },
         ) => {
             collector.add(l.dupe());
         }
+        // The dictionary key operation decides whether a key set needs expanding.
+        (
+            KeysT(..),
+            ConcretizeTData {
+                kind: ConcretizationKind::ConcretizeForDictKey,
+                ..
+            },
+        ) if on_bound(cx, env, trace, l, u, &|cx, env, trace, t| {
+            rec_flow(cx, env, trace, (t, u))
+        })? => {}
         (KeysT(reason1, o1), _) => {
-            flow_keys_to_use(cx, env, trace, l, reason1, o1, u)?;
+            flow_keys_to_use(cx, env, trace, l, reason1, o1, u, on_bound)?;
         }
         (
             _,
@@ -9397,7 +9454,7 @@ fn __flow_impl<'cx>(
             UnionT(_, rep),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForDictKey { .. }
+                    ConcretizationKind::ConcretizeForDictKey
                     | ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForReactKit,
                 collector,
@@ -9541,7 +9598,7 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForElem { .. }
-                    | ConcretizationKind::ConcretizeForDictKey { .. }
+                    | ConcretizationKind::ConcretizeForDictKey
                     | ConcretizationKind::ConcretizeForToString
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForObjectValues
@@ -10382,7 +10439,7 @@ fn __flow_impl<'cx>(
         (
             TemplateLiteralT { .. },
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForDictKey { .. },
+                kind: ConcretizationKind::ConcretizeForDictKey,
                 collector,
                 ..
             },
@@ -10406,8 +10463,7 @@ fn __flow_impl<'cx>(
             _,
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForToString
-                    | ConcretizationKind::ConcretizeForDictKey { .. },
+                    ConcretizationKind::ConcretizeForToString | ConcretizationKind::ConcretizeForDictKey,
                 collector,
                 ..
             },

@@ -6399,14 +6399,11 @@ pub enum ConcretizationKind {
     /// for the construction to narrow its bound. The types are recorded with where they were
     /// reached (`FlowJsEnv::reaching_types`).
     ConcretizeForConstructor,
-    /// For the key an index signature adds to a key set, with whether the key set includes
-    /// symbols. Intersections are kept whole, with their members concretized where they stand,
-    /// and so are unions of literals of one kind, opaque types, template literals and, where
-    /// symbols are included, key sets; elsewhere a key set gives its keys. A type known only
-    /// through its bound comes back with its bound narrowed to the keys it adds.
-    ConcretizeForDictKey {
-        include_symbols: bool,
-    },
+    /// For the key an index signature adds to a key set. Intersections are kept whole, with
+    /// their members concretized where they stand, and so are unions of literals of one kind,
+    /// opaque types and template literals. The caller narrows bounds and decides whether to
+    /// keep a key set or expand it to filter out symbols.
+    ConcretizeForDictKey,
     /// For converting a type to a string. Intersections are kept whole, with their members
     /// concretized where they stand, and so are unions of literals of one kind, key sets and
     /// opaque types whose underlying type or supertype is known. The conversion narrows a
@@ -13061,10 +13058,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForConstructor => {
             "ConcretizeT ConcretizeForConstructor".to_string()
         }
-        ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
-            "ConcretizeT ConcretizeForDictKey {{include_symbols={}}}",
-            include_symbols
-        ),
+        ConcretizationKind::ConcretizeForDictKey => "ConcretizeT ConcretizeForDictKey".to_string(),
         ConcretizationKind::ConcretizeForToString => {
             "ConcretizeT ConcretizeForToString".to_string()
         }
