@@ -2872,6 +2872,8 @@ impl FromIterator<ChainLink> for Chain {
 pub struct ConcretizeTData {
     pub reason: Reason,
     pub kind: ConcretizationKind,
+    /// The operation the traversal is for, rewritten as it passes through use frames.
+    pub use_op: Option<UseOp>,
     /// What the concretization has reached so far, updated in place as it goes. Every copy of the
     /// concretization shares it; a concretization made from another one gets its own.
     pub seen: Rc<concretize_seen::ConcretizeSeen>,
@@ -6377,51 +6379,44 @@ pub enum ConcretizationKind {
     ConcretizeForOperatorsChecking,
     ConcretizeForComputedObjectKeys,
     ConcretizeForObjectAssign,
-    /// For `Object.values`, with the use of the call.
-    ConcretizeForObjectValues(UseOp),
+    /// For `Object.values`.
+    ConcretizeForObjectValues,
     ConcretizeForValues,
-    /// For the keys of a type, with the use of the operation. Type-level keys, which include
-    /// symbols, are taken from a union as a whole.
+    /// Type-level keys, which include symbols, are taken from a union as a whole.
     ConcretizeForKeys {
-        use_op: UseOp,
         include_symbols: bool,
     },
-    /// For checking that a key is a key of a type, with the use of the check.
-    ConcretizeForHasOwnProp(UseOp),
-    /// For the key of an element access, with the use of the access. Unions and intersections
-    /// are kept whole. A union that is, as written, the indexer key a read of the access takes
-    /// its value from is kept as it is.
+    /// For checking that a key is a key of a type.
+    ConcretizeForHasOwnProp,
+    /// For the key of an element access. Unions and intersections are kept whole. A union that
+    /// is, as written, the indexer key a read of the access takes its value from is kept as it is.
     ConcretizeForElem {
-        use_op: UseOp,
         indexer_key: Option<Type>,
     },
-    /// For the object of an element read, with the use of the read. Intersections and unions of
-    /// literals are kept whole, and so is a type known only through a `mixed` bound whose keys are
-    /// a type parameter of their own.
-    ConcretizeForGetElem(UseOp),
-    /// For the object of an element write, with the use of the write. Intersections and unions of
-    /// literals are kept whole.
-    ConcretizeForSetElem(UseOp),
+    /// For the object of an element read. Intersections and unions of literals are kept whole,
+    /// and so is a type known only through a `mixed` bound whose keys are a type parameter of
+    /// their own.
+    ConcretizeForGetElem,
+    /// For the object of an element write. Intersections and unions of literals are kept whole.
+    ConcretizeForSetElem,
     /// For the object of an element call. Intersections and unions of literals are kept whole.
     ConcretizeForCallElem,
-    /// For the object of a private member read, with the use of the read. Intersections and unions
-    /// of literals are kept whole. The types are recorded with where they were reached
-    /// (`FlowJsEnv::reaching_types`).
-    ConcretizeForGetPrivateProp(UseOp),
-    /// For the object of a private member write, with the use of the write. Intersections and
-    /// unions of literals are kept whole. The types are recorded with where they were reached
-    /// (`FlowJsEnv::reaching_types`).
-    ConcretizeForSetPrivateProp(UseOp),
-    /// For the object of a private method call, with the use of the call. Intersections and unions
-    /// of literals are kept whole, type applications are taken as method calls take them, and so
-    /// is a type known only through its bound, which the call takes as `this`. The types are
-    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForPrivateMethod(UseOp),
-    /// For the class of a construction (`new`), with the use of the construction. Intersections
-    /// and unions of literals of one kind are kept whole, and so is a type known only through a
-    /// bound with a construct signature, for the construction to narrow its bound. The types are
-    /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForConstructor(UseOp),
+    /// For the object of a private member read. Intersections and unions of literals are kept
+    /// whole. The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForGetPrivateProp,
+    /// For the object of a private member write. Intersections and unions of literals are kept
+    /// whole. The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForSetPrivateProp,
+    /// For the object of a private method call. Intersections and unions of literals are kept
+    /// whole, type applications are taken as method calls take them, and so is a type known only
+    /// through its bound, which the call takes as `this`. The types are recorded with where they
+    /// were reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForPrivateMethod,
+    /// For the class of a construction (`new`). Intersections and unions of literals of one kind
+    /// are kept whole, and so is a type known only through a bound with a construct signature,
+    /// for the construction to narrow its bound. The types are recorded with where they were
+    /// reached (`FlowJsEnv::reaching_types`).
+    ConcretizeForConstructor,
     /// For the key an index signature adds to a key set, with whether the key set includes
     /// symbols. Intersections are kept whole, with their members concretized where they stand,
     /// and so are unions of literals of one kind, opaque types, template literals and, where
@@ -6443,36 +6438,34 @@ pub enum ConcretizationKind {
     /// bound as it is, for the rest to narrow its bound. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForObjRest,
-    /// For the object of a property read in a conditional test, with the use of the read: keeps an
+    /// For the object of a property read in a conditional test: keeps an
     /// intersection whole, for the read to look the property up in its members in turn. The types
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForTestProp(UseOp),
-    /// For the object of a property write, with the use of the write: keeps an intersection
+    ConcretizeForTestProp,
+    /// For the object of a property write: keeps an intersection
     /// whole, for the write to go through its members, and so are unions of literals of one kind.
     /// The types are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForSetProp(UseOp),
+    ConcretizeForSetProp,
     /// For the object of a lookup ([LookupData]): keeps an intersection whole, for the lookup to
     /// go through its members in turn, and so are unions of literals of one kind. The types are
     /// recorded with where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForLookup,
-    /// For the object of a method call ([MethodTData]), with the use of the call and the reason and
+    /// For the object of a method call ([MethodTData]), with the reason and
     /// name of the method, by which the read-only views of deep read-only arrays, maps and sets
     /// reject a call to a method that mutates them: keeps an intersection whole, for the call to go
     /// through its members, and so are unions of literals of one kind. The types are recorded with
     /// where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForMethod {
-        use_op: UseOp,
         prop_reason: Reason,
         prop_name: Option<Name>,
     },
-    /// For the object of a property read ([GetPropTData]), with the use and the property of the
+    /// For the object of a property read ([GetPropTData]), with the property of the
     /// read, by which the read-only views of deep read-only arrays, maps and sets reject a read of
     /// a method that mutates them, and the reads that have rules for a property of their own
     /// (`constructor`, `prototype`) are told apart: keeps an intersection whole, for the read to go
     /// through its members, and so are unions of literals of one kind. The types are recorded with
     /// where they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForGetProp {
-        use_op: UseOp,
         propref: PropRef,
     },
     ConcretizeForSentinelPropTest,
@@ -6496,12 +6489,11 @@ pub enum ConcretizationKind {
     /// they resolve to, a type known only through its bound comes back with its bound concrete, and
     /// every other type is kept as it is, unions, intersections and `empty` included.
     ConcretizeForTypeDestructor,
-    /// For the check type of a conditional type, with the use of the conditional type: a union is
+    /// For the check type of a conditional type: a union is
     /// distributed over where `distributive`, and kept whole otherwise, as an intersection is. A
     /// this-abstracted instance and `empty` are kept as they are. The types are recorded with where
     /// they were reached (`FlowJsEnv::reaching_types`).
     ConcretizeForConditional {
-        use_op: UseOp,
         distributive: bool,
     },
     /// For a prop that React's default props replace where it is empty: keeps `empty`. An opaque
@@ -6540,68 +6532,18 @@ pub enum ConcretizationKind {
     ConcretizeForReposUse,
     /// For the callee of a call, which the call goes on with (`call`): keeps intersections whole,
     /// with their members as they are, to be called in turn, and unions of literals, whose members
-    /// would all fail alike. The use is that of the call. The types are recorded with where they
+    /// would all fail alike. The types are recorded with where they
     /// were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForCall(UseOp),
+    ConcretizeForCall,
     /// For the polymorphic type that a type application compared with another one applies: keeps
     /// polymorphic types and intersections whole. The types are recorded with where they were
     /// reached (`FlowJsEnv::reaching_types`).
     ConcretizeForTypeApps,
-    /// For specializing a polymorphic definition or a class-like value, with the use of the
-    /// specialization: keeps definitions, `any`, placeholders and intersections whole. The types
+    /// For specializing a polymorphic definition or a class-like value: keeps definitions,
+    /// `any`, placeholders and intersections whole. The types
     /// are recorded with where they were reached (`FlowJsEnv::reaching_types`).
-    ConcretizeForSpecialize(UseOp),
+    ConcretizeForSpecialize,
     ConcretizeAll,
-}
-
-impl ConcretizationKind {
-    /// The use op of the operation the concretization is for, if the kind carries one.
-    pub fn use_op(&self) -> Option<UseOp> {
-        match self {
-            ConcretizationKind::ConcretizeForSpecialize(use_op)
-            | ConcretizationKind::ConcretizeForObjectValues(use_op)
-            | ConcretizationKind::ConcretizeForElem { use_op, .. }
-            | ConcretizationKind::ConcretizeForKeys { use_op, .. }
-            | ConcretizationKind::ConcretizeForHasOwnProp(use_op)
-            | ConcretizationKind::ConcretizeForGetElem(use_op)
-            | ConcretizationKind::ConcretizeForCall(use_op)
-            | ConcretizationKind::ConcretizeForSetElem(use_op)
-            | ConcretizationKind::ConcretizeForGetPrivateProp(use_op)
-            | ConcretizationKind::ConcretizeForSetPrivateProp(use_op)
-            | ConcretizationKind::ConcretizeForPrivateMethod(use_op)
-            | ConcretizationKind::ConcretizeForConditional { use_op, .. }
-            | ConcretizationKind::ConcretizeForConstructor(use_op)
-            | ConcretizationKind::ConcretizeForTestProp(use_op)
-            | ConcretizationKind::ConcretizeForSetProp(use_op)
-            | ConcretizationKind::ConcretizeForMethod { use_op, .. }
-            | ConcretizationKind::ConcretizeForGetProp { use_op, .. } => Some(use_op.dupe()),
-            _ => None,
-        }
-    }
-
-    /// The use op that `use_op` reads, to replace it.
-    pub fn use_op_mut(&mut self) -> Option<&mut UseOp> {
-        match self {
-            ConcretizationKind::ConcretizeForSpecialize(use_op)
-            | ConcretizationKind::ConcretizeForObjectValues(use_op)
-            | ConcretizationKind::ConcretizeForElem { use_op, .. }
-            | ConcretizationKind::ConcretizeForKeys { use_op, .. }
-            | ConcretizationKind::ConcretizeForHasOwnProp(use_op)
-            | ConcretizationKind::ConcretizeForGetElem(use_op)
-            | ConcretizationKind::ConcretizeForCall(use_op)
-            | ConcretizationKind::ConcretizeForSetElem(use_op)
-            | ConcretizationKind::ConcretizeForGetPrivateProp(use_op)
-            | ConcretizationKind::ConcretizeForSetPrivateProp(use_op)
-            | ConcretizationKind::ConcretizeForPrivateMethod(use_op)
-            | ConcretizationKind::ConcretizeForConditional { use_op, .. }
-            | ConcretizationKind::ConcretizeForConstructor(use_op)
-            | ConcretizationKind::ConcretizeForTestProp(use_op)
-            | ConcretizationKind::ConcretizeForSetProp(use_op)
-            | ConcretizationKind::ConcretizeForMethod { use_op, .. }
-            | ConcretizationKind::ConcretizeForGetProp { use_op, .. } => Some(use_op),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -12778,9 +12720,9 @@ pub fn primitive_promoting_use_t(use_t: &ConcretizeTData) -> bool {
     matches!(
         use_t.kind,
         ConcretizationKind::ConcretizeForGetProto
-            | ConcretizationKind::ConcretizeForGetElem(_)
+            | ConcretizationKind::ConcretizeForGetElem
             | ConcretizationKind::ConcretizeForCallElem
-            | ConcretizationKind::ConcretizeForGetPrivateProp(_)
+            | ConcretizationKind::ConcretizeForGetPrivateProp
             | ConcretizationKind::ConcretizeForMethod { .. }
             | ConcretizationKind::ConcretizeForGetProp { .. }
             // A lookup, which should not be made directly on a primitive, but it's OK if it is in
@@ -13148,7 +13090,7 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForTypeDestructor => {
             "ConcretizeT ConcretizeForTypeDestructor".to_string()
         }
-        ConcretizationKind::ConcretizeForConditional { distributive, .. } => {
+        ConcretizationKind::ConcretizeForConditional { distributive } => {
             format!(
                 "ConcretizeT ConcretizeForConditional {{distributive={}}}",
                 distributive
@@ -13184,11 +13126,11 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForReposUse => {
             "ConcretizeT ConcretizeForReposUse".to_string()
         }
-        ConcretizationKind::ConcretizeForCall(_) => "ConcretizeT ConcretizeForCall".to_string(),
+        ConcretizationKind::ConcretizeForCall => "ConcretizeT ConcretizeForCall".to_string(),
         ConcretizationKind::ConcretizeForTypeApps => {
             "ConcretizeT ConcretizeForTypeApps".to_string()
         }
-        ConcretizationKind::ConcretizeForSpecialize(_) => {
+        ConcretizationKind::ConcretizeForSpecialize => {
             "ConcretizeT ConcretizeForSpecialize".to_string()
         }
         ConcretizationKind::ConcretizeAll => "ConcretizeT ConcretizeAll".to_string(),
@@ -13201,39 +13143,33 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         ConcretizationKind::ConcretizeForObjectAssign => {
             "ConcretizeT ConcretizeForObjectAssign".to_string()
         }
-        ConcretizationKind::ConcretizeForObjectValues(_) => {
+        ConcretizationKind::ConcretizeForObjectValues => {
             "ConcretizeT ConcretizeForObjectValues".to_string()
         }
         ConcretizationKind::ConcretizeForValues => "ConcretizeT ConcretizeForValues".to_string(),
-        ConcretizationKind::ConcretizeForKeys {
-            include_symbols, ..
-        } => format!(
+        ConcretizationKind::ConcretizeForKeys { include_symbols } => format!(
             "ConcretizeT ConcretizeForKeys {{include_symbols={}}}",
             include_symbols
         ),
-        ConcretizationKind::ConcretizeForHasOwnProp(_) => {
+        ConcretizationKind::ConcretizeForHasOwnProp => {
             "ConcretizeT ConcretizeForHasOwnProp".to_string()
         }
         ConcretizationKind::ConcretizeForElem { .. } => "ConcretizeT ConcretizeForElem".to_string(),
-        ConcretizationKind::ConcretizeForGetElem(_) => {
-            "ConcretizeT ConcretizeForGetElem".to_string()
-        }
-        ConcretizationKind::ConcretizeForSetElem(_) => {
-            "ConcretizeT ConcretizeForSetElem".to_string()
-        }
+        ConcretizationKind::ConcretizeForGetElem => "ConcretizeT ConcretizeForGetElem".to_string(),
+        ConcretizationKind::ConcretizeForSetElem => "ConcretizeT ConcretizeForSetElem".to_string(),
         ConcretizationKind::ConcretizeForCallElem => {
             "ConcretizeT ConcretizeForCallElem".to_string()
         }
-        ConcretizationKind::ConcretizeForGetPrivateProp(_) => {
+        ConcretizationKind::ConcretizeForGetPrivateProp => {
             "ConcretizeT ConcretizeForGetPrivateProp".to_string()
         }
-        ConcretizationKind::ConcretizeForSetPrivateProp(_) => {
+        ConcretizationKind::ConcretizeForSetPrivateProp => {
             "ConcretizeT ConcretizeForSetPrivateProp".to_string()
         }
-        ConcretizationKind::ConcretizeForPrivateMethod(_) => {
+        ConcretizationKind::ConcretizeForPrivateMethod => {
             "ConcretizeT ConcretizeForPrivateMethod".to_string()
         }
-        ConcretizationKind::ConcretizeForConstructor(_) => {
+        ConcretizationKind::ConcretizeForConstructor => {
             "ConcretizeT ConcretizeForConstructor".to_string()
         }
         ConcretizationKind::ConcretizeForDictKey { include_symbols } => format!(
@@ -13248,12 +13184,10 @@ pub fn string_of_concretization_kind(kind: &ConcretizationKind) -> String {
         }
         ConcretizationKind::ConcretizeForArrRest => "ConcretizeT ConcretizeForArrRest".to_string(),
         ConcretizationKind::ConcretizeForObjRest => "ConcretizeT ConcretizeForObjRest".to_string(),
-        ConcretizationKind::ConcretizeForTestProp(_) => {
+        ConcretizationKind::ConcretizeForTestProp => {
             "ConcretizeT ConcretizeForTestProp".to_string()
         }
-        ConcretizationKind::ConcretizeForSetProp(_) => {
-            "ConcretizeT ConcretizeForSetProp".to_string()
-        }
+        ConcretizationKind::ConcretizeForSetProp => "ConcretizeT ConcretizeForSetProp".to_string(),
         ConcretizationKind::ConcretizeForLookup => "ConcretizeT ConcretizeForLookup".to_string(),
         ConcretizationKind::ConcretizeForMethod { .. } => {
             "ConcretizeT ConcretizeForMethod".to_string()

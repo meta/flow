@@ -398,20 +398,17 @@ pub fn mod_use_op_of_use_t<F>(f: F, u: &ConcretizeTData) -> ConcretizeTData
 where
     F: Fn(&UseOp) -> UseOp,
 {
-    let Some(op) = u.kind.use_op() else {
+    let Some(op) = &u.use_op else {
         return u.clone();
     };
-    let op_prime = f(&op);
-    if op_prime.ptr_eq(&op) {
+    let op_prime = f(op);
+    if op_prime.ptr_eq(op) {
         return u.clone();
-    }
-    let mut kind = u.kind.clone();
-    if let Some(op) = kind.use_op_mut() {
-        *op = op_prime;
     }
     ConcretizeTData {
         reason: u.reason.dupe(),
-        kind,
+        kind: u.kind.clone(),
+        use_op: Some(op_prime),
         seen: Rc::new(ConcretizeSeen::clone(&u.seen)),
         collector: u.collector.dupe(),
     }
@@ -2037,6 +2034,7 @@ pub fn collect_lower_bounds_use_t(reason: Reason, collector: TypeCollector) -> C
     ConcretizeTData {
         reason,
         kind: ConcretizationKind::ConcretizeForLowerBounds,
+        use_op: None,
         seen: Rc::new(ConcretizeSeen::new()),
         collector,
     }

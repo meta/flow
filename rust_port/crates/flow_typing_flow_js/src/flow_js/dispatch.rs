@@ -163,9 +163,9 @@ impl Drop for ExpandingTypeAppGuard {
 
 fn upper_operation_reason_or(u: &ConcretizeTData, fallback: &Reason) -> Reason {
     if let Some(reason) = u
-        .kind
-        .use_op()
-        .and_then(|use_op| flow_js_utils::primary_reason_of_use_op(&use_op))
+        .use_op
+        .as_ref()
+        .and_then(flow_js_utils::primary_reason_of_use_op)
     {
         return reason;
     }
@@ -1249,7 +1249,7 @@ fn flow_keys_to_use<'cx>(
     o: &Type,
     u: &ConcretizeTData,
 ) -> Result<(), FlowJsException> {
-    let use_op = u.kind.use_op();
+    let use_op = u.use_op.dupe();
     unless_keys_flowing(cx, l, u, |cx| {
         get_keys(
             cx,
@@ -1353,7 +1353,8 @@ pub(super) fn test_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        ConcretizationKind::ConcretizeForTestProp(data.use_op.dupe()),
+        Some(data.use_op.dupe()),
+        ConcretizationKind::ConcretizeForTestProp,
         cx,
         env,
         trace,
@@ -1516,7 +1517,8 @@ pub(super) fn set_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        ConcretizationKind::ConcretizeForSetProp(data.use_op.dupe()),
+        Some(data.use_op.dupe()),
+        ConcretizationKind::ConcretizeForSetProp,
         cx,
         env,
         trace,
@@ -1926,20 +1928,23 @@ fn elem_access_in_trace<'cx>(
     obj: &Type,
     action: &ElemAction<Cx>,
 ) -> Result<(), FlowJsException> {
-    let (kind, concretization_reason) = match action {
+    let (kind, op, concretization_reason) = match action {
         ElemAction::ReadElem(..) => (
-            ConcretizationKind::ConcretizeForGetElem(use_op.dupe()),
+            ConcretizationKind::ConcretizeForGetElem,
+            Some(use_op.dupe()),
             reason,
         ),
         ElemAction::WriteElem(..) => (
-            ConcretizationKind::ConcretizeForSetElem(use_op.dupe()),
+            ConcretizationKind::ConcretizeForSetElem,
+            Some(use_op.dupe()),
             reason,
         ),
         ElemAction::CallElem(reason_call, _) => {
-            (ConcretizationKind::ConcretizeForCallElem, reason_call)
+            (ConcretizationKind::ConcretizeForCallElem, None, reason_call)
         }
     };
     helpers::for_each_reached_concrete_type(
+        op,
         kind,
         cx,
         env,
@@ -2988,8 +2993,8 @@ fn conditional_type_impl<'cx>(
     for_constraint: bool,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        Some(use_op.dupe()),
         ConcretizationKind::ConcretizeForConditional {
-            use_op: use_op.dupe(),
             distributive: conditional.distributive_tparam_name.is_some(),
         },
         cx,
@@ -3363,6 +3368,7 @@ fn concretize_where_it_stands<'cx>(
     let u = ConcretizeTData {
         reason: data.reason.dupe(),
         kind: data.kind.clone(),
+        use_op: data.use_op.dupe(),
         seen: Rc::new(data.seen.for_members()),
         collector: collector.dupe(),
     };
@@ -3477,8 +3483,7 @@ fn concretize_kept_union<'cx>(
                             if matches!(
                                 data.kind,
                                 ConcretizationKind::ConcretizeForKeys {
-                                    include_symbols: true,
-                                    ..
+                                    include_symbols: true
                                 }
                             ) || type_util::optional_slot_type(&t).is_none() =>
                         {
@@ -3634,7 +3639,8 @@ pub(super) fn specialize<'cx>(
     c: &Type,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
-        ConcretizationKind::ConcretizeForSpecialize(spec.use_op.dupe()),
+        Some(spec.use_op.dupe()),
+        ConcretizationKind::ConcretizeForSpecialize,
         cx,
         env,
         trace.unwrap_or_else(DepthTrace::dummy_trace),
@@ -4120,6 +4126,7 @@ pub(super) fn lookup<'cx>(
     data: &LookupData,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        None,
         ConcretizationKind::ConcretizeForLookup,
         cx,
         env,
@@ -4142,6 +4149,7 @@ pub(super) fn lookup_repositioned<'cx>(
     data: &LookupData,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        None,
         ConcretizationKind::ConcretizeForReposLower,
         cx,
         env,
@@ -4985,8 +4993,8 @@ pub(super) fn method<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        Some(data.use_op.dupe()),
         ConcretizationKind::ConcretizeForMethod {
-            use_op: data.use_op.dupe(),
             prop_reason: data.prop_reason.dupe(),
             prop_name: name_of_propref(&data.propref),
         },
@@ -5557,8 +5565,8 @@ pub(super) fn get_prop<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
+        Some(data.use_op.dupe()),
         ConcretizationKind::ConcretizeForGetProp {
-            use_op: data.use_op.dupe(),
             propref: data.propref.as_ref().clone(),
         },
         cx,
@@ -5601,6 +5609,7 @@ pub(super) fn get_prop_repositioned<'cx>(
     data: &GetPropTData<Cx>,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        None,
         ConcretizationKind::ConcretizeForReposLower,
         cx,
         env,
@@ -6172,6 +6181,7 @@ fn for_each_applied_poly<'cx>(
     ) -> Result<(), FlowJsException>,
 ) -> Result<(), FlowJsException> {
     helpers::for_each_reached_concrete_type(
+        None,
         ConcretizationKind::ConcretizeForTypeApps,
         cx,
         env,
@@ -6534,7 +6544,8 @@ pub(super) fn call<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        ConcretizationKind::ConcretizeForCall(call.use_op.dupe()),
+        Some(call.use_op.dupe()),
+        ConcretizationKind::ConcretizeForCall,
         cx,
         env,
         trace,
@@ -7076,7 +7087,8 @@ pub(super) fn construct<'cx>(
         };
     };
     helpers::for_each_reached_concrete_type(
-        ConcretizationKind::ConcretizeForConstructor(ctor.use_op.dupe()),
+        Some(ctor.use_op.dupe()),
+        ConcretizationKind::ConcretizeForConstructor,
         cx,
         env,
         trace,
@@ -7952,7 +7964,7 @@ fn __flow_impl<'cx>(
             },
         ) if acts_on_marker(t, &defer_use_t.2, markers) => {
             if collector.add_if_new(l.dupe()) {
-                env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
         (
@@ -7974,7 +7986,7 @@ fn __flow_impl<'cx>(
             {
                 let Some(next_env) = env.push_eval_unless_loop(id) else {
                     if collector.add_if_new(l.dupe()) {
-                        env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+                        env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
                     }
                     return Ok(None);
                 };
@@ -8084,7 +8096,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) if tvar.implicit_type_param().is_some() => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (OpenT(tvar), _) => {
             let tvar_id = tvar.id() as i32;
@@ -8100,7 +8112,7 @@ fn __flow_impl<'cx>(
             {
                 let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
                     if collector.add_if_new(l.dupe()) {
-                        env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+                        env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
                     }
                     return Ok(None);
                 };
@@ -8172,7 +8184,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // A union or an annotation reached again in the same concretization, such as a shared alias
@@ -8269,7 +8281,7 @@ fn __flow_impl<'cx>(
         (
             UnionT(_, rep),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForObjectValues(_),
+                kind: ConcretizationKind::ConcretizeForObjectValues,
                 collector,
                 ..
             },
@@ -8298,6 +8310,7 @@ fn __flow_impl<'cx>(
                         keep_bounded,
                         intersections,
                     },
+                use_op,
                 seen,
                 collector,
             },
@@ -8320,6 +8333,7 @@ fn __flow_impl<'cx>(
                     keep_bounded: *keep_bounded,
                     intersections: union_intersections,
                 },
+                use_op: use_op.dupe(),
                 seen: Rc::new(ConcretizeSeen::clone(seen)),
                 collector: collector.dupe(),
             });
@@ -8404,12 +8418,12 @@ fn __flow_impl<'cx>(
                 data.kind,
                 ConcretizationKind::ConcretizeForKeys { .. }
                     | ConcretizationKind::ConcretizeForElem { .. }
-                    | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForSetElem(_)
+                    | ConcretizationKind::ConcretizeForGetElem
+                    | ConcretizationKind::ConcretizeForSetElem
                     | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                    | ConcretizationKind::ConcretizeForGetPrivateProp
+                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForReactKit
@@ -8417,10 +8431,10 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForObjectKit
                     | ConcretizationKind::ConcretizeForReposLower
                     | ConcretizationKind::ConcretizeForConditional { .. }
-                    | ConcretizationKind::ConcretizeForConstructor(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_)
-                    | ConcretizationKind::ConcretizeForCall(_)
+                    | ConcretizationKind::ConcretizeForConstructor
+                    | ConcretizationKind::ConcretizeForTestProp
+                    | ConcretizationKind::ConcretizeForSetProp
+                    | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod { .. }
                     | ConcretizationKind::ConcretizeForGetProp { .. }
@@ -8439,7 +8453,7 @@ fn __flow_impl<'cx>(
                 let tvar_id = tvar.id() as i32;
                 let Some(next_env) = env.push_tvar_unless_loop(tvar_id) else {
                     if data.collector.add_if_new(l.dupe()) {
-                        env.add_reached_type(&data.collector, l.dupe(), trace, u.kind.use_op());
+                        env.add_reached_type(&data.collector, l.dupe(), trace, u.use_op.dupe());
                     }
                     return Ok(None);
                 };
@@ -8534,7 +8548,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             DefT(r, deref!(InstanceT(instance))),
@@ -8567,9 +8581,9 @@ fn __flow_impl<'cx>(
 
             match u {
                 ConcretizeTData {
+                    use_op: Some(use_op),
                     kind:
                         ConcretizationKind::ConcretizeForMethod {
-                            use_op,
                             prop_reason: reason,
                             prop_name: Some(name),
                         },
@@ -8593,9 +8607,9 @@ fn __flow_impl<'cx>(
                 }
                 ConcretizeTData {
                     reason,
+                    use_op: Some(use_op),
                     kind:
                         ConcretizationKind::ConcretizeForGetProp {
-                            use_op,
                             propref: PropRef::Named { name, .. },
                         },
                     ..
@@ -8684,9 +8698,9 @@ fn __flow_impl<'cx>(
             let (_, _, elem_t, _) = &inst.type_args[0];
             match u {
                 ConcretizeTData {
+                    use_op: Some(use_op),
                     kind:
                         ConcretizationKind::ConcretizeForMethod {
-                            use_op,
                             prop_reason: reason,
                             prop_name: Some(name),
                         },
@@ -8710,9 +8724,9 @@ fn __flow_impl<'cx>(
                 }
                 ConcretizeTData {
                     reason,
+                    use_op: Some(use_op),
                     kind:
                         ConcretizationKind::ConcretizeForGetProp {
-                            use_op,
                             propref: PropRef::Named { name, .. },
                         },
                     ..
@@ -8775,15 +8789,14 @@ fn __flow_impl<'cx>(
                         kind: ConcretizationKind::ConcretizeForReposLower
                             | ConcretizationKind::ConcretizeForObjectKit
                             | ConcretizationKind::ConcretizeForKeys {
-                                include_symbols: true,
-                                ..
+                                include_symbols: true
                             },
                         ..
                     }
                 )
                 && match u {
                     ConcretizeTData {
-                        kind: ConcretizationKind::ConcretizeForConditional { distributive, .. },
+                        kind: ConcretizationKind::ConcretizeForConditional { distributive },
                         ..
                     } => *distributive,
                     _ => true,
@@ -8884,7 +8897,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             TypeAppT(
@@ -8901,7 +8914,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 reason: reason_op,
                 kind:
-                    ConcretizationKind::ConcretizeForPrivateMethod(_)
+                    ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
             },
@@ -8936,7 +8949,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             TypeAppT(
@@ -8997,7 +9010,7 @@ fn __flow_impl<'cx>(
                 && env.is_reaching_collector(collector)
                 && collector.add_if_new(l.dupe())
             {
-                env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
         // Concretize types for type inspection purpose up to this point. The rest are
@@ -9017,7 +9030,8 @@ fn __flow_impl<'cx>(
         (
             NamespaceT(ns),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProp { use_op, .. },
+                kind: ConcretizationKind::ConcretizeForGetProp { .. },
+                use_op: Some(use_op),
                 ..
             },
         ) if ns.namespace_symbol.kind() == flow_common::flow_symbol::SymbolKind::SymbolModule
@@ -9047,7 +9061,7 @@ fn __flow_impl<'cx>(
             },
         ) if flow_js_utils::is_ts_enum_symbol(&ns.namespace_symbol) => {
             if collector.add_if_new(l.dupe()) {
-                env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
         // unwrap namespace type into object type, drop all information about types in the namespace
@@ -9081,7 +9095,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // An opaque indexer key is converted to a string, like every key that is not a
@@ -9126,7 +9140,7 @@ fn __flow_impl<'cx>(
             nominal::Id::StuckEval(nominal::StuckEvalKind::StuckEvalForSpreadTupleType(_))
         ) =>
         {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             NominalT { nominal_type, .. },
@@ -9219,7 +9233,7 @@ fn __flow_impl<'cx>(
             },
         ) => {
             if collector.add_if_new(l.dupe()) {
-                env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+                env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
             }
         }
 
@@ -9276,7 +9290,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // A union key that is, as written, the key of the indexer an element access reads from
         // is kept as written: the access reads the value of the indexer for it.
@@ -9286,7 +9300,6 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForElem {
                         indexer_key: Some(key),
-                        ..
                     },
                 collector,
                 ..
@@ -9330,43 +9343,40 @@ fn __flow_impl<'cx>(
             UnionT(_, rep),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForSetElem(_)
+                    ConcretizationKind::ConcretizeForGetElem
+                    | ConcretizationKind::ConcretizeForSetElem
                     | ConcretizationKind::ConcretizeForCallElem,
                 collector,
                 ..
             },
         ) if rep.is_direct_enum_with_tag() => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             UnionT(_, rep),
             ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                    | ConcretizationKind::ConcretizeForConstructor(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_)
-                    | ConcretizationKind::ConcretizeForCall(_)
+                    ConcretizationKind::ConcretizeForGetPrivateProp
+                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    | ConcretizationKind::ConcretizeForPrivateMethod
+                    | ConcretizationKind::ConcretizeForConstructor
+                    | ConcretizationKind::ConcretizeForSetProp
+                    | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod { .. }
                     | ConcretizationKind::ConcretizeForGetProp { .. }
-                    | ConcretizationKind::ConcretizeForConditional {
-                        distributive: true, ..
-                    },
+                    | ConcretizationKind::ConcretizeForConditional { distributive: true },
                 collector,
                 ..
             },
         ) if matches!(rep.check_enum_with_tag(), Some((enums, Some(_))) if enums.len() > 1) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (UnionT(_, rep), _)
             if !matches!(
                 u.kind,
                 ConcretizationKind::ConcretizeForConditional {
-                    distributive: false,
-                    ..
+                    distributive: false
                 }
             ) =>
         {
@@ -9394,21 +9404,21 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForSealGeneric
                     | ConcretizationKind::ConcretizeForObjRest
                     | ConcretizationKind::ConcretizeForObjectKit
-                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
+                    | ConcretizationKind::ConcretizeForGetPrivateProp
+                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    | ConcretizationKind::ConcretizeForPrivateMethod
                     | ConcretizationKind::ConcretizeForConditional { .. }
-                    | ConcretizationKind::ConcretizeForConstructor(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_)
+                    | ConcretizationKind::ConcretizeForConstructor
+                    | ConcretizationKind::ConcretizeForTestProp
+                    | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForMethod { .. }
-                    | ConcretizationKind::ConcretizeForCall(_)
-                    | ConcretizationKind::ConcretizeForSpecialize(_),
+                    | ConcretizationKind::ConcretizeForCall
+                    | ConcretizationKind::ConcretizeForSpecialize,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // The override check compares the derived class with each member of an intersection on
         // its own.
@@ -9417,6 +9427,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 reason,
                 kind: kind @ ConcretizationKind::ConcretizeForSuperCheck(members),
+                use_op,
                 seen,
                 collector: _,
             },
@@ -9427,6 +9438,7 @@ fn __flow_impl<'cx>(
                     let member_u = Box::new(ConcretizeTData {
                         reason: reason.dupe(),
                         kind: kind.clone(),
+                        use_op: use_op.dupe(),
                         seen: Rc::new(seen.for_members()),
                         collector: member_collector.dupe(),
                     });
@@ -9469,12 +9481,12 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForComputedObjectKeys
                     | ConcretizationKind::ConcretizeForObjectAssign
                     | ConcretizationKind::ConcretizeForKeys { .. }
-                    | ConcretizationKind::ConcretizeForHasOwnProp(_)
+                    | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForElem { .. }
                     | ConcretizationKind::ConcretizeForDictKey { .. }
                     | ConcretizationKind::ConcretizeForToString(_)
                     | ConcretizationKind::ConcretizeForValues
-                    | ConcretizationKind::ConcretizeForObjectValues(_)
+                    | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeForDestructuring
                     | ConcretizationKind::ConcretizeForUnusedPromiseCheck
                     | ConcretizationKind::ConcretizeForArrRest
@@ -9500,14 +9512,14 @@ fn __flow_impl<'cx>(
             IntersectionT(r, rep),
             data @ ConcretizeTData {
                 kind:
-                    ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForSetElem(_)
+                    ConcretizationKind::ConcretizeForGetElem
+                    | ConcretizationKind::ConcretizeForSetElem
                     | ConcretizationKind::ConcretizeForCallElem,
                 ..
             },
         ) => {
             if let Some(t) = concretize_kept_intersection(cx, env, trace, l, r, rep, data)? {
-                env.add_reached_type(&data.collector, t, trace, u.kind.use_op());
+                env.add_reached_type(&data.collector, t, trace, u.use_op.dupe());
             }
         }
         (
@@ -9520,6 +9532,7 @@ fn __flow_impl<'cx>(
                         keep_bounded,
                         intersections: MatchArgIntersections::RecordOtherMembers(other_members),
                     },
+                use_op,
                 seen,
                 collector,
             },
@@ -9539,6 +9552,7 @@ fn __flow_impl<'cx>(
                         keep_bounded: *keep_bounded,
                         intersections: MatchArgIntersections::RecordOtherMembers(sub_other.dupe()),
                     },
+                    use_op: use_op.dupe(),
                     seen: Rc::new(ConcretizeSeen::clone(seen)),
                     collector: sub_collector.dupe(),
                 });
@@ -9580,6 +9594,7 @@ fn __flow_impl<'cx>(
                         keep_bounded: *keep_bounded,
                         intersections: MatchArgIntersections::Reduce,
                     },
+                    use_op: use_op.dupe(),
                     seen: Rc::new(ConcretizeSeen::clone(seen)),
                     collector: collector.dupe(),
                 });
@@ -9618,6 +9633,7 @@ fn __flow_impl<'cx>(
                         let branch_u = Box::new(ConcretizeTData {
                             reason: data.reason.dupe(),
                             kind: branch_kind,
+                            use_op: data.use_op.dupe(),
                             seen: Rc::new(ConcretizeSeen::clone(&data.seen)),
                             collector: branch_collector.dupe(),
                         });
@@ -9670,7 +9686,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // singleton lower bounds are equivalent to the corresponding
         // primitive with a literal constraint. These conversions are
@@ -9692,7 +9708,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // NullProtoT is necessary as an upper bound, to distinguish between
         // ObjT ~> NullProtoT constraints and ObjT ~> NullT ones, but as a lower
@@ -9731,12 +9747,12 @@ fn __flow_impl<'cx>(
         (
             DefT(..) | AnyT(_, _) | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSpecialize(_),
+                kind: ConcretizationKind::ConcretizeForSpecialize,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // A class, a this-abstracted interface, or a value with a construct signature, which
         // `this_specialize` specializes.
@@ -9763,7 +9779,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             DefT(_, deref!(ClassT(deref!(ThisInstanceT(..))))),
@@ -9773,7 +9789,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // Special case for `_ instanceof C` where C is polymorphic
         #[rustfmt::skip]
@@ -9859,7 +9875,7 @@ fn __flow_impl<'cx>(
             ) =>
         {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
-            let use_op = u.kind.use_op().unwrap_or_else(unknown_use);
+            let use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
             let ids = Vec1::try_from_vec(ids.to_vec()).unwrap();
             let targs = flow_js_utils::instantiate_poly_param_upper_bounds(cx, &ids)
                 .into_iter()
@@ -9884,23 +9900,23 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForCall(_),
+                kind: ConcretizationKind::ConcretizeForCall,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // A construction instantiates a polymorphic class itself (see `construct`).
         (
             DefT(_, deref!(PolyT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConstructor(_),
+                kind: ConcretizationKind::ConcretizeForConstructor,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // A callable object whose call is polymorphic is a polymorphic component, which the react
         // kit instantiates.
@@ -9941,7 +9957,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // As above, the statics of a polymorphic function do not depend on its type
         // parameters, so the function is not instantiated to read them.
@@ -9963,7 +9979,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         #[rustfmt::skip]
         (
@@ -9973,7 +9989,7 @@ fn __flow_impl<'cx>(
             _,
         ) => {
             let reason_op = upper_operation_reason_or(u, reason_tapp);
-            let use_op = match u.kind.use_op() {
+            let use_op = match u.use_op.dupe() {
                 Some(use_op) => use_op,
                 None => unknown_use(),
             };
@@ -10046,10 +10062,10 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForGetProp { .. }
-                    | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForSetElem(_)
-                    | ConcretizationKind::ConcretizeForTestProp(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_),
+                    | ConcretizationKind::ConcretizeForGetElem
+                    | ConcretizationKind::ConcretizeForSetElem
+                    | ConcretizationKind::ConcretizeForTestProp
+                    | ConcretizationKind::ConcretizeForSetProp,
                 ..
             },
         ) => {
@@ -10084,12 +10100,12 @@ fn __flow_impl<'cx>(
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForConstructor(_),
+                kind: ConcretizationKind::ConcretizeForConstructor,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // Since we don't know the signature of a method on AnyT, assume every
         // parameter is an AnyT (see `method`).
@@ -10101,7 +10117,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // ********************
         // * __proto__ getter *
@@ -10132,7 +10148,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // ********************************
         // * ... and their fields written *
@@ -10145,12 +10161,12 @@ fn __flow_impl<'cx>(
             | AnyT(_, _)
             | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSetProp(_),
+                kind: ConcretizationKind::ConcretizeForSetProp,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // *****************************
@@ -10164,7 +10180,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // ********************************
         // * ... and their methods called *
@@ -10177,7 +10193,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // *****************************************************************
@@ -10207,7 +10223,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // *******************************************
         // * objects may have their fields looked up *
@@ -10220,7 +10236,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             AnyT(_, _) | PlaceholderT(_),
@@ -10230,7 +10246,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // *****************************
@@ -10244,7 +10260,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // ********************************
         // * ... and their methods called *
@@ -10257,7 +10273,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // Expressions may be used as keys to access objects and arrays. In
         // general, we cannot evaluate such expressions at compile time. However,
@@ -10287,7 +10303,7 @@ fn __flow_impl<'cx>(
             | AnyT(_, _)
             | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetElem(_),
+                kind: ConcretizationKind::ConcretizeForGetElem,
                 collector,
                 ..
             },
@@ -10297,7 +10313,7 @@ fn __flow_impl<'cx>(
             | AnyT(_, _)
             | PlaceholderT(_),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForSetElem(_),
+                kind: ConcretizationKind::ConcretizeForSetElem,
                 collector,
                 ..
             },
@@ -10312,7 +10328,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // An element access takes the concrete key from here on: the rules above are the rules
         // that also applied to the key, and `elem` dispatches on the object.
@@ -10329,12 +10345,12 @@ fn __flow_impl<'cx>(
         (
             DefT(_, deref!(ArrT(_))),
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForGetProp { propref, .. },
+                kind: ConcretizationKind::ConcretizeForGetProp { propref },
                 collector,
                 ..
             },
         ) if name_of_propref(propref).is_some_and(|name| name.matches_str("constructor")) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             DefT(_, deref!(ArrT(_))),
@@ -10347,7 +10363,7 @@ fn __flow_impl<'cx>(
             .as_ref()
             .is_some_and(|name| name.matches_str("constructor")) =>
         {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // The rest of a generalized tuple type is taken from its elements, not from its upper bound.
         (
@@ -10378,7 +10394,7 @@ fn __flow_impl<'cx>(
             },
         ) => {
             for t in concretize_super(cx, env, trace, l, r, instance, data)? {
-                env.add_reached_type(&data.collector, t, trace, u.kind.use_op());
+                env.add_reached_type(&data.collector, t, trace, u.use_op.dupe());
             }
         }
         // The object kit goes on with every other type where it was reached.
@@ -10390,7 +10406,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // Keep opaque types in computed object keys
@@ -10399,8 +10415,8 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 reason: _,
                 kind: ConcretizationKind::ConcretizeForComputedObjectKeys,
-                seen: _,
                 collector,
+                ..
             },
         ) => {
             collector.add(l.dupe());
@@ -10418,8 +10434,8 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForPredicate(_)
                     | ConcretizationKind::ConcretizeForDefaultProps { keep_opaque: true },
-                seen: _,
                 collector,
+                ..
             },
         ) => {
             collector.add(l.dupe());
@@ -10432,7 +10448,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // Opaque types may be treated as their supertype when they are a lower bound for a use
         (
@@ -10500,13 +10516,12 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForGetProp {
                         propref: PropRef::Named { name, .. },
-                        ..
                     },
                 collector,
                 ..
             },
         ) if name == &Name::new("prototype") => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // *****************
@@ -10520,10 +10535,10 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (DefT(reason, deref!(ClassT(instance))), _) if flow_js_utils::object_like_op(u) => {
-            let statics_use_op = u.kind.use_op().unwrap_or_else(unknown_use);
+            let statics_use_op = u.use_op.dupe().unwrap_or_else(unknown_use);
             for static_ in
                 helpers::get_statics(cx, env, Some(trace), &statics_use_op, reason, instance)?
             {
@@ -10539,13 +10554,12 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForGetProp {
                         propref: PropRef::Named { .. },
-                        ..
                     },
                 collector,
                 ..
             },
         ) if let EnumInfoInner::ConcreteEnum(_) = EnumInfo::deref(enum_info) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             DefT(_, deref!(EnumObjectT { .. } | EnumValueT(_))),
@@ -10555,18 +10569,18 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // A property read in a conditional test (`test_prop`) takes the object from here on.
         (
             _,
             ConcretizeTData {
-                kind: ConcretizationKind::ConcretizeForTestProp(_),
+                kind: ConcretizationKind::ConcretizeForTestProp,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         (
             _,
@@ -10597,7 +10611,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
 
         // ***********************************************************
@@ -10630,7 +10644,7 @@ fn __flow_impl<'cx>(
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         // The super check only involves non-strict lookups, and these end the prototype chains
         // that the extends check goes up.
@@ -10744,8 +10758,8 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 reason: _,
                 kind: ConcretizationKind::ConcretizeForMatchArg { .. },
-                seen: _,
                 collector,
+                ..
             },
         ) => {
             collector.add(l.dupe());
@@ -10809,8 +10823,8 @@ fn __flow_impl<'cx>(
         ) => {
             match u {
                 ConcretizeTData {
+                    use_op: Some(use_op),
                     kind: ConcretizationKind::ConcretizeForMethod {
-                        use_op,
                         prop_reason: method_reason,
                         prop_name: Some(name),
                     },
@@ -10856,8 +10870,8 @@ fn __flow_impl<'cx>(
                 }
                 ConcretizeTData {
                     reason: get_reason,
+                    use_op: Some(use_op),
                     kind: ConcretizationKind::ConcretizeForGetProp {
-                        use_op,
                         propref: PropRef::Named { name, .. },
                     },
                     ..
@@ -10973,13 +10987,12 @@ fn __flow_impl<'cx>(
                 kind:
                     ConcretizationKind::ConcretizeForGetProp {
                         propref: PropRef::Named { name, .. },
-                        ..
                     },
                 collector,
                 ..
             },
         ) if name == &Name::new("length") => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
         #[rustfmt::skip]
         (
@@ -11082,7 +11095,7 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForGetProp { .. }
-                    | ConcretizationKind::ConcretizeForSetProp(_)
+                    | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForLookup
                     | ConcretizationKind::ConcretizeForMethod { .. },
                 ..
@@ -11115,16 +11128,16 @@ fn __flow_impl<'cx>(
                     | ConcretizationKind::ConcretizeForMixin
                     | ConcretizationKind::ConcretizeForGetProto
                     | ConcretizationKind::ConcretizeForThisSpecialize
-                    | ConcretizationKind::ConcretizeForObjectValues(_)
+                    | ConcretizationKind::ConcretizeForObjectValues
                     | ConcretizationKind::ConcretizeForValues
                     | ConcretizationKind::ConcretizeForArrRest
                     | ConcretizationKind::ConcretizeForSuperCheck(_)
                     | ConcretizationKind::ConcretizeForKeys { .. }
-                    | ConcretizationKind::ConcretizeForHasOwnProp(_)
+                    | ConcretizationKind::ConcretizeForHasOwnProp
                     | ConcretizationKind::ConcretizeForExtends
                     | ConcretizationKind::ConcretizeAll,
-                seen: _,
                 collector,
+                ..
             },
         ) => {
             collector.add(l.dupe());
@@ -11136,24 +11149,24 @@ fn __flow_impl<'cx>(
             ConcretizeTData {
                 kind:
                     ConcretizationKind::ConcretizeForObjRest
-                    | ConcretizationKind::ConcretizeForGetElem(_)
-                    | ConcretizationKind::ConcretizeForSetElem(_)
+                    | ConcretizationKind::ConcretizeForGetElem
+                    | ConcretizationKind::ConcretizeForSetElem
                     | ConcretizationKind::ConcretizeForCallElem
-                    | ConcretizationKind::ConcretizeForGetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForSetPrivateProp(_)
-                    | ConcretizationKind::ConcretizeForPrivateMethod(_)
-                    | ConcretizationKind::ConcretizeForSetProp(_)
+                    | ConcretizationKind::ConcretizeForGetPrivateProp
+                    | ConcretizationKind::ConcretizeForSetPrivateProp
+                    | ConcretizationKind::ConcretizeForPrivateMethod
+                    | ConcretizationKind::ConcretizeForSetProp
                     | ConcretizationKind::ConcretizeForTypeApps
-                    | ConcretizationKind::ConcretizeForSpecialize(_)
+                    | ConcretizationKind::ConcretizeForSpecialize
                     | ConcretizationKind::ConcretizeForMethod { .. }
                     | ConcretizationKind::ConcretizeForGetProp { .. }
-                    | ConcretizationKind::ConcretizeForCall(_)
+                    | ConcretizationKind::ConcretizeForCall
                     | ConcretizationKind::ConcretizeForLookup,
                 collector,
                 ..
             },
         ) => {
-            env.add_reached_type(collector, l.dupe(), trace, u.kind.use_op());
+            env.add_reached_type(collector, l.dupe(), trace, u.use_op.dupe());
         }
     }
     Ok(None)

@@ -452,17 +452,12 @@ pub(super) fn private_member_access<'cx>(
         };
     };
     let kind = match &access.action {
-        PrivateMemberAction::Get(_) => {
-            ConcretizationKind::ConcretizeForGetPrivateProp(access.use_op.dupe())
-        }
-        PrivateMemberAction::Set { .. } => {
-            ConcretizationKind::ConcretizeForSetPrivateProp(access.use_op.dupe())
-        }
-        PrivateMemberAction::Method { .. } => {
-            ConcretizationKind::ConcretizeForPrivateMethod(access.use_op.dupe())
-        }
+        PrivateMemberAction::Get(_) => ConcretizationKind::ConcretizeForGetPrivateProp,
+        PrivateMemberAction::Set { .. } => ConcretizationKind::ConcretizeForSetPrivateProp,
+        PrivateMemberAction::Method { .. } => ConcretizationKind::ConcretizeForPrivateMethod,
     };
     for_each_reached_concrete_type(
+        Some(access.use_op.dupe()),
         kind,
         cx,
         env,
